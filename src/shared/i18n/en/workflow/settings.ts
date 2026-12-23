@@ -221,6 +221,39 @@ export const settings: Pick<Messages['workflow'], 'config' | 'templates' | 'conf
       partial: (id, reason) => `The template is saved, but ${id} stayed as it was: ${reason}`,
       discardQuestion: (name) => `Discard changes to "${name}"?`,
       none: 'Pick a template on the left or create a new one.'
+    },
+    tabs: { templates: 'Templates', prompts: 'Prompt texts', variables: 'Variables' },
+    tabsLabel: 'Templates, prompt texts and variables',
+    variables: {
+      contexts: {
+        ticket: 'Ticket',
+        feature: 'Feature',
+        epic: 'Epic',
+        session: 'Session',
+        worktree: 'Worktree',
+        git: 'Git',
+        environment: 'Environment',
+        app: 'App',
+        provider: 'Provider'
+      },
+      uses: { start: 'Start', setup: 'Setup', 'setup-agents': 'Agents file', cli: 'Invocation' },
+      columns: { variable: 'Variable', uses: 'Available in', example: 'Example' },
+      required: 'required',
+      alias: 'Alias',
+      empty: 'empty',
+      more: (lines) => (lines === 1 ? '+1 line' : `+${lines} lines`),
+      filter: 'Filter',
+      allUses: 'Everywhere',
+      usesFilter: 'Available in',
+      count: (shown, total) => (shown === total ? `${total} variables` : `${shown} of ${total}`),
+      noHits: 'No matches',
+      ticket: (title) => `Ticket: ${title}`,
+      noTicket: 'No ticket selected',
+      noRepository: 'No Git repository',
+      inPrompt: 'Variables',
+      unknown: 'unknown',
+      elsewhere: 'not valid here',
+      baustein: 'Block'
     }
   },
   configSource: {

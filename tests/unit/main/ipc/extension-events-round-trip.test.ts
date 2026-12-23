@@ -50,9 +50,17 @@ const manifests: Record<string, ExtensionManifest> = {
     id: 'probe',
     main: 'main.js',
     events: { verschoben: { title: 'moved', payload: { ticket: { type: 'id' }, to: { type: 'id' } } } },
+    // Beide starten beim ersten Ereignis, auf das sie hören (erweiterungen/19).
+    activation: { events: ['ticket.moved'] },
     messages: { en: { moved: 'Ticket moved' } }
   }),
-  zweite: manifest({ id: 'zweite', main: 'main.js', uses: ['probe'], messages: { en: {} } })
+  zweite: manifest({
+    id: 'zweite',
+    main: 'main.js',
+    uses: ['probe'],
+    activation: { events: ['ext.probe.verschoben'] },
+    messages: { en: {} }
+  })
 }
 
 /** Die Bündel der beiden Haupt-Teile; `seen` hält, was die zweite empfängt. */
@@ -89,8 +97,13 @@ async function hosted(seen: CoreEvent[]) {
   const journal = memoryJournal()
   const sink = createEventSink({ boot: 'b1', now: () => 42, outlets: [journal, live] })
   const catalog = createExtensionEvents({
-    running: () => Object.values(manifests),
-    runningFor: async (sender, id) => (sender.kind === 'extension-host' ? manifests[id] : undefined),
+    running: (id) => manifests[id],
+    runningFor: async (sender, id) => {
+      const manifest = manifests[id]
+      return sender.kind === 'extension-host' && manifest
+        ? { manifest, origin: { version: 1, environment: null } }
+        : undefined
+    },
     sink
   })
   const subscribed: string[] = []
@@ -107,6 +120,7 @@ async function hosted(seen: CoreEvent[]) {
   routeExtensionHost(router, {
     parts: async () =>
       Object.values(manifests).map((one) => ({ key: one.id, id: one.id, manifest: one, code: one.id })),
+    startsAtOnce: () => false,
     cursor: () => undefined,
     enter: () => {},
     failed: () => {},
@@ -140,6 +154,7 @@ describe('Eigene Ereignisse im Rundlauf über den MessagePort (erweiterungen/16)
       name: 'ext.probe.verschoben',
       id: eventIdOf('b1', 2),
       at: 42,
+      origin: { version: 1, environment: null },
       payload: { ticket: '.scratch/a/issues/01.md', to: 'review' }
     })
     expect(journal.events.map((event) => event.name)).toEqual(['ticket.moved', 'ext.probe.verschoben'])

@@ -1,0 +1,11 @@
+[
+  {
+    "launcher": "run",
+    "args": [
+      "--bg",
+      "--mcp-config=/d/i.json"
+    ],
+    "env": {},
+    "cwd": "/projekt"
+  }
+]

@@ -1,3 +1,4 @@
+import { registeredArea } from '@tests/unit/renderer/src/frame/registered-area'
 import { flushPromises } from '@vue/test-utils'
 import { defineComponent } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -77,7 +78,7 @@ describe('SidePanel: Inhalt des gewählten Ribbon-Bereichs (app-rahmen/65)', () 
     ['explorer', 'Dateien'],
     ['workContexts', 'Arbeitsstände'],
     ['worktrees', 'Arbeitsstände'],
-    ['studio', 'Studio'],
+    [registeredArea('studio').id, 'Studio'],
     ['workspace', 'Workspace'],
     ['features', 'Feature Backlog'],
     ['inbox', 'Inbox'],
@@ -108,7 +109,7 @@ describe('SidePanel: Inhalt des gewählten Ribbon-Bereichs (app-rahmen/65)', () 
     expect(wrapper.get('#sidebar-panel-sessions').element.contains(document.activeElement)).toBe(true)
   })
 
-  it.each(['workContexts', 'studio', 'workspace', 'features', 'inbox'] as const)(
+  it.each(['workContexts', registeredArea('studio').id, 'workspace', 'features', 'inbox'] as const)(
     '„%s“: der Fokus in den Bereich scheitert nicht, auch ohne Baum',
     async (area) => {
       const wrapper = await panel(area)
@@ -116,7 +117,7 @@ describe('SidePanel: Inhalt des gewählten Ribbon-Bereichs (app-rahmen/65)', () 
     }
   )
 
-  it('wechselt den Inhalt, wenn sich der gewählte Bereich ändert', async () => {
+  it('wechselt den Inhalt, wenn sich der gewählte Bereich ändert, etwa zu Studio', async () => {
     const wrapper = await panel()
     useSidebarStore().setArea('/projekte/demo', 'workContexts')
     await flushPromises()

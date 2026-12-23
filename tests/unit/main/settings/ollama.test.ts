@@ -1,11 +1,12 @@
+import { jsonSettings } from '@src/main/adapters/app-data/settings'
 import { expect, it, vi } from 'vitest'
 import { createSettings, ollamaMcpServers, ollamaSettings } from '@src/main/settings'
 import { absolutePath } from '@src/shared/brands'
 import { fakeAppData } from '@tests/fakes/app-data'
 
 function settings(stored: Record<string, unknown>) {
-  const appData = fakeAppData({ read: () => stored })
-  return createSettings({ appData, broadcast: vi.fn(), log: { info: vi.fn(), error: vi.fn() } })
+  const appData = fakeAppData({ readChecked: () => ({ ok: true, value: stored }) })
+  return createSettings({ store: jsonSettings(appData), broadcast: vi.fn(), log: { info: vi.fn(), error: vi.fn() } })
 }
 
 it('liest Port und Kontext je Modell bei jedem Aufruf neu (ollama-integration/09)', () => {

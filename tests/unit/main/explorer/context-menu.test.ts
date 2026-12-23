@@ -21,6 +21,9 @@ const files = {
   kind: async (_environment: string, entry: string) => kinds[entry] ?? { reason: 'missing' as const }
 } as unknown as EnvironmentFiles
 
+it('öffnet die Importansicht am Ordner', async () => {
+  expect((await menuFor('src', 'entry-import')).sent).toEqual([[explorer.importChosen.channel, 'src']])
+})
 const offer = { canInsert: false, canOpenBeside: true, inPane: false, newSession: false, newSessionFiles: 1 }
 
 /** Zeigt das Menü, wählt `choose` (wenn es dasteht) und nennt die Kennungen und was die Seite bekam. */

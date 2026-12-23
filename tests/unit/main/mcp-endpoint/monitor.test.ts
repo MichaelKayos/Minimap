@@ -17,6 +17,14 @@ beforeEach(() => {
 })
 afterEach(() => vi.useRealTimers())
 
+/** Eine Antwort mit Bild (agenten-zugriff/06): Die Überwachung gibt sie unverändert weiter. */
+const picture = {
+  isError: false,
+  structured: { width: 1 },
+  text: 'Bild',
+  images: [{ mimeType: 'image/png' as const, data: 'iVBORw0KGgo=' }]
+}
+
 /** Ein Server, dessen Werkzeug je nach Name gelingt, mit Grund scheitert oder wirft. */
 const server: McpToolServer = {
   name: 'minimap-test',
@@ -28,6 +36,7 @@ const server: McpToolServer = {
   async call({ tool }) {
     await new Promise((resolve) => setTimeout(resolve, 5))
     if (tool === 'wirft') throw new Error('kaputt')
+    if (tool === 'bild') return picture
     if (tool === 'ordner') return { isError: true, structured: { reason: 'folder-not-open' }, text: 'nein' }
     if (tool === 'fremd') return { isError: true, structured: { reason: 'etwas-anderes' }, text: 'nein' }
     return { isError: false, structured: { geheim: 'Inhalt' }, text: 'Inhalt' }
@@ -115,6 +124,11 @@ describe('Protokoll der Aufrufe', () => {
     // Neueste zuerst; t0 ist herausgefallen.
     expect(inbox.calls[0]!.tool).toBe('t200')
     expect(inbox.calls.at(-1)!.tool).toBe('t1')
+  })
+
+  it('gibt eine Antwort mit Bildern unverändert weiter', async () => {
+    const { call } = await setup()
+    expect(await call(claude, 'bild')).toBe(picture)
   })
 
   it('ein Eintrag hat nur Werkzeug, Zeit, Dauer und ok oder Grund, keine Argumente und keine Inhalte', async () => {

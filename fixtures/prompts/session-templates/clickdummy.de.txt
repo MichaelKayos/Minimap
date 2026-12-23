@@ -1,0 +1,5 @@
+Baue einen Clickdummy: eine klickbare HTML-Datei unter .scratch/<bereich>/prototype/<thema>/clickdummy.html. Lies zuerst CLAUDE.md und, falls es sie gibt, docs/agents/.
+
+Frag mich zuerst nach Bereich, Thema und dem Bildschirm, den er zeigen soll, immer nur eine Frage auf einmal. Übernimm das Aussehen der App aus ihrem Code: Farben, Schrift, Abstände und Bausteine. Alles steht in dieser einen Datei, ohne Build und ohne Netz.
+
+Nenne zum Schluss den Pfad der Datei.

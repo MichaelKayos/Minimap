@@ -5,6 +5,7 @@
  * Linie hat für jede Zeile dieselbe Skala von 0 bis 100 %.
  */
 import { m, currentLocale } from '../composables/use-i18n'
+import { memoryText } from '../util/memory-text'
 import {
   appProcessOrder,
   monitorProcesses,
@@ -25,8 +26,6 @@ export interface HistorySample {
 /** Je PID die Messungen der letzten 60 s, die älteste zuerst. Nur im Speicher der Seite. */
 export type MonitorHistory = ReadonlyMap<number, readonly HistorySample[]>
 
-const MB = 1024 * 1024
-
 /** CPU mit einer Stelle, etwa „3,3 %“ / „3.3%“. */
 export function cpuText(percent: number): string {
   return new Intl.NumberFormat(currentLocale(), {
@@ -34,17 +33,6 @@ export function cpuText(percent: number): string {
     minimumFractionDigits: 1,
     maximumFractionDigits: 1
   }).format(percent / 100)
-}
-
-/** Speicher in MB, ab 1 GB in GB mit einer Stelle. */
-export function memoryText(bytes: number): string {
-  const megabytes = bytes / MB
-  const [value, unit, digits] = megabytes >= 1024 ? [megabytes / 1024, 'gigabyte', 1] : [megabytes, 'megabyte', 0]
-  return new Intl.NumberFormat(currentLocale(), {
-    style: 'unit',
-    unit,
-    maximumFractionDigits: digits
-  }).format(value)
 }
 
 /** Ein Wert unter „Ressourcen“ oben auf der Seite: Name und Wert als Text. */

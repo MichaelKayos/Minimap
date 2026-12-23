@@ -1,4 +1,7 @@
 import { nativeQueue } from './native-queue'
+import { nativeBlocks } from './native-blocks'
+import { nativeIntent } from './native-intent'
+import { nativeReading } from './native-reading'
 export const nativeChat = {
   /** Ordner im Übergang (Start, Fortsetzen, Stopp) oder von einem unbeaufsichtigten Auftrag belegt (ADR 0024). */
   writer: {
@@ -40,6 +43,9 @@ export const nativeChat = {
     assistant: 'Assistent'
   },
   queue: nativeQueue,
+  blocks: nativeBlocks,
+  intent: nativeIntent,
+  reading: nativeReading,
   nativeManagement: {
     close: 'Agenten-Session beenden',
     closeHint: 'Der Verlauf bleibt unter „Beendet“ lesbar. Du kannst die Session dort fortsetzen.',
@@ -170,8 +176,6 @@ export const nativeChat = {
     'context-full': 'Kontext voll',
     'server-crashed': 'Ollama abgestürzt (vermutlich zu wenig Speicher)'
   },
-  /** Die eingeklappten Denkschritte eines Modells (ollama-integration/08, G20). */
-  thinking: 'Denken',
   closed: 'Session beendet',
   lost: 'Verbindung verloren · Ausgang unbekannt',
   proposal: 'Vorschlag',

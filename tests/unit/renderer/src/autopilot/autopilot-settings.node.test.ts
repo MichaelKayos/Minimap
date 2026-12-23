@@ -14,7 +14,7 @@ import {
   draftWaiting,
   isDraftDirty,
   isEpicPicked,
-  permissionChoice,
+  profileChoice,
   pickEpic,
   pickFeature,
   pickGroups,
@@ -25,7 +25,7 @@ import {
   triggerChoices,
   withEffort,
   withModel,
-  withPermissionMode,
+  withProfile,
   withTemplate
 } from '@src/renderer/src/autopilot/autopilot-settings'
 import type { Ticket } from '@src/shared/workflow/model'
@@ -46,7 +46,7 @@ const workflow = {
     'F',
     'B'
   ),
-  epics: [{ id: 'agentic', title: 'Agentic Development', description: '' }]
+  epics: [{ id: 'agentic', title: 'Agentic Development', description: '', features: [] }]
 }
 
 const features = [
@@ -105,23 +105,37 @@ describe('Was der Entwurf holen würde („n ausgewählt · m in Bereit“)', ()
     one('dreaming', '01', { blockedBy: ['09'] })
   ]
 
-  it('zählt die abholbaren Tickets der Auslöserspalte im Geltungsbereich des Entwurfs', () => {
-    expect(draftWaiting({ trigger: 'ready', scope: picked(['kosten']) }, board(tickets))).toEqual({
-      count: 1,
-      column: 'Bereit'
-    })
-    expect(draftWaiting({ trigger: 'ready', scope: picked([], ['agentic']) }, board(tickets))?.count).toBe(1)
-    expect(draftWaiting({ trigger: 'ready', scope: { kind: 'all' } }, board(tickets))?.count).toBe(2)
+  /** Die Board-Features mit der Markierung „Autopilot“ an den genannten (always-on-agents/20). */
+  const marked = (ids: string[]) => ({
+    ...board(tickets),
+    features: features.map((one) => ({ ...one, autopilot: ids.includes(one.id) }))
+  })
+
+  it('zählt die abholbaren Tickets der Auslöserspalte in markierten Features, wie der Wächter (Q86)', () => {
+    expect(draftWaiting({ trigger: 'ready' }, marked(['kosten']))).toEqual({ count: 1, column: 'Bereit' })
+    expect(draftWaiting({ trigger: 'ready' }, marked(['kosten', 'terminal', 'dreaming']))?.count).toBe(2)
+    // Ohne markiertes Feature holt er nichts, auch mit „alle Features“ im Entwurf.
+    const all = { ...draftOf(DEFAULT_AUTOPILOT), scope: { kind: 'all' as const } }
+    expect(draftWaiting(all, board(tickets))?.count).toBe(0)
+  })
+
+  it('berücksichtigt vorgemerkte PR-Tickets und die Einzelabwahl auch bei markiertem Feature', () => {
+    const path = '.scratch/kosten/issues/01-t.md'
+    const pr = { worktree: '/paket', tickets: [path], scheduledTickets: [path], blockers: [] }
+    const draft = { trigger: 'ready' }
+    expect(draftWaiting(draft, marked([]), [], [pr])?.count).toBe(1)
+    expect(draftWaiting(draft, marked(['kosten']), [], [{ ...pr, scheduledTickets: [] }])?.count).toBe(0)
+    expect(draftWaiting(draft, marked([]), [], [{ ...pr, blockers: ['#9'] }])?.count).toBe(0)
   })
 
   it('ohne die Tickets, deren Start gerade läuft, wie der Wächter', () => {
     const starting = ['.scratch/kosten/issues/01-t.md']
-    expect(draftWaiting({ trigger: 'ready', scope: picked(['kosten']) }, board(tickets), starting)?.count).toBe(0)
+    expect(draftWaiting({ trigger: 'ready' }, marked(['kosten']), starting)?.count).toBe(0)
   })
 
   it('ohne geltende Auslöserspalte nichts', () => {
     const none = { ...board(tickets), workflow: { ...workflow, sessionTarget: '' } }
-    expect(draftWaiting({ trigger: 'ready', scope: { kind: 'all' } }, none)).toBeUndefined()
+    expect(draftWaiting({ trigger: 'ready' }, none)).toBeUndefined()
   })
 })
 
@@ -178,20 +192,23 @@ describe('Vorlagen und Berechtigungsmodus', () => {
     expect(withTemplate(other, 'auto-ticket', 'auto-ticket', 'auto-ticket').templates).toEqual({})
   })
 
-  it('Standard zuerst; „Alles erlauben“ fehlt, „Automatisch“ steht nur einmal da', () => {
+  it('Standard zuerst; die Profile seines Wegs ohne full (Q15, cli-aufrufe Q45)', () => {
     const choices = sessionChoices()
     expect(choices.models[0]).toEqual({ value: '', label: 'Standard' })
     expect(choices.efforts[0]).toEqual({ value: '', label: 'Standard' })
-    expect(choices.permissionModes.map(({ value }) => value)).not.toContain('bypassPermissions')
-    expect(choices.permissionModes.filter(({ label }) => label === 'Automatisch')).toHaveLength(1)
+    expect(choices.profiles).toEqual([
+      { value: 'read-only', label: 'Nur lesen' },
+      { value: 'approval', label: 'Mit Freigabe' },
+      { value: 'workspace', label: 'Arbeitsordner freigeben' }
+    ])
   })
 
-  it('ohne Wert gilt „Automatisch“; „Automatisch“ wird nicht gespeichert (Q15)', () => {
+  it('ohne Wert gilt workspace; die Vorgabe wird nicht gespeichert, full nie (cli-aufrufe Q45)', () => {
     const draft = draftOf(DEFAULT_AUTOPILOT)
-    expect(permissionChoice(draft)).toBe('auto')
-    expect(withPermissionMode(draft, 'plan').permissionMode).toBe('plan')
-    expect(withPermissionMode({ ...draft, permissionMode: 'plan' }, 'auto')).not.toHaveProperty('permissionMode')
-    expect(withPermissionMode(draft, 'bypassPermissions')).toBe(draft)
+    expect(profileChoice(draft)).toBe('workspace')
+    expect(withProfile(draft, 'read-only').profile).toBe('read-only')
+    expect(withProfile({ ...draft, profile: 'read-only' }, 'workspace')).not.toHaveProperty('profile')
+    expect(withProfile(draft, 'full')).toBe(draft)
   })
 
   it('Modell und Aufwand: „Standard“ steht ohne Eintrag (Q16)', () => {

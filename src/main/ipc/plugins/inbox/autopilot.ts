@@ -2,7 +2,15 @@ import { resumeQuestion } from './resume'
 import type { AttachId } from '../../../../shared/claude/claude-cli'
 import type { ListedNow } from '../../../../shared/sessions/listed-activity'
 import { sameFolder, pathPlatformFor } from '../../../../shared/path-containment'
-import { createAutopilotQuestions, type AutopilotQuestionSessions, type InboxReadModel } from '../../../agent-inbox'
+import { messages } from '../../../../shared/i18n/current'
+import {
+  createAutopilotDecisions,
+  createAutopilotQuestions,
+  type AutopilotQuestionSessions,
+  type InboxReadModel
+} from '../../../agent-inbox'
+import type { AutopilotDecisionRun, AutopilotDecisionRuns } from '../../../ports/autopilot-decisions'
+import type { WorkflowDecisions } from '../../../ports/workflow-decisions'
 import type { AgentSessions, BackgroundTurnControl } from '../../../ports/agent-provider'
 import type { AutopilotQuestionRun, AutopilotQuestionRuns } from '../../../ports/autopilot-questions'
 import type { AbsolutePath, SessionId } from '../../../../shared/brands'
@@ -97,8 +105,10 @@ function liveBackgroundState(listed: ListedNow): BackgroundState {
     : { state: 'busy' }
 }
 
+type SessionParts = Pick<Parts, 'files' | 'platform' | 'sessions' | 'terminals' | 'automation'>
+
 function backgroundSessions(
-  { files, platform, sessions, terminals, automation }: Parts,
+  { files, platform, sessions, terminals, automation }: SessionParts,
   provider: Pick<AgentSessions, 'listAgents'>,
   background: BackgroundTurnControl
 ): AutopilotQuestionSessions {
@@ -130,5 +140,32 @@ export function appAutopilotQuestions(parts: Parts) {
       wakingBackground(providerSessions.backgroundTurns, parts.wake)
     ),
     inbox
+  })
+}
+
+/** Der Auftrag nach der Freigabe einer Entscheidung, aus dem Katalog der Inbox. */
+export const decisionBody = (run: AutopilotDecisionRun, released: NonNullable<AutopilotDecisionRun['released']>) =>
+  messages().inboxBackground.decisionAnswered(run.interactionId, released.version)
+
+type DecisionParts = SessionParts &
+  Pick<Parts, 'providerSessions' | 'wake'> & {
+    decisionRuns?: AutopilotDecisionRuns | undefined
+    /** Die Entscheidungen der Interaktionsseiten (Beitrag `workflowDecisions`), bei jeder Frage neu. */
+    decisions: () => WorkflowDecisions | undefined
+  }
+
+/** Ticketläufe, die auf eine benannte Entscheidung warten (agent-driven-interactions/22): dieselbe Session-Steuerung. */
+export function appAutopilotDecisions(parts: DecisionParts) {
+  const { decisionRuns, providerSessions } = parts
+  if (!decisionRuns || !providerSessions?.backgroundTurns) return undefined
+  return createAutopilotDecisions({
+    runs: decisionRuns,
+    sessions: backgroundSessions(
+      parts,
+      providerSessions,
+      wakingBackground(providerSessions.backgroundTurns, parts.wake)
+    ),
+    decisions: parts.decisions,
+    body: decisionBody
   })
 }

@@ -1,26 +1,17 @@
-import * as v from 'valibot'
 import { randomUUID } from 'node:crypto'
-import { inboxIdSchema } from '../../shared/agent-inbox/model'
-import { reviewQuestion, type ReviewQuestion } from '../../shared/agent-inbox/review-thread'
+import type { ReviewQuestion } from '../../shared/workflow/review-thread'
 import type {
   NewChatInput,
   SendChatMessage,
   ChatWriteResult,
   IgnoreChatResult
 } from '../../shared/agent-inbox/chat-writes'
-import { APP_FILES, type AppData } from '../ports/app-data'
+import type { ReviewProfile } from '../ports/review-profile'
 import { ticketLocation } from '../../shared/workflow/markdown'
 import { relativePath } from '../../shared/workflow/paths'
 
-const link = v.object({
-  threadId: inboxIdSchema,
-  chatId: v.optional(inboxIdSchema),
-  pending: v.optional(reviewQuestion),
-  last: v.optional(inboxIdSchema)
-})
-type Link = v.InferOutput<typeof link>
+import type { StoredReviewLink as Link } from '../ports/review-profile'
 type Post = (input: NewChatInput | SendChatMessage) => Promise<ChatWriteResult>
-const file = APP_FILES.reviewChatLinks
 const unavailable = { reason: 'unavailable' } as const
 
 function matchesReference(current: Link, environment: string, { path, reference }: ReviewQuestion) {
@@ -55,23 +46,9 @@ function command(record: Link, question: ReviewQuestion): NewChatInput | SendCha
 type Serially = <T>(key: string, run: () => Promise<T>) => Promise<T>
 
 /** Der Verweis identifiziert das lokale Journal, chatId die reguläre Inbox-Unterhaltung. */
-export function reviewLinks(data: AppData, environment: string, serially: Serially) {
+export function reviewLinks(data: ReviewProfile, environment: string, serially: Serially) {
   const key = (path: string) => JSON.stringify([environment, path])
-  /** Ein kaputter Eintrag sperrt nur sein Ticket; `broken` verhindert, dass ein Senden ihn ersetzt. */
-  function entries() {
-    const stored = data.readChecked(file)
-    if (!stored.ok) return
-    const links = new Map<string, Link>()
-    const broken = new Set<string>()
-    for (const [name, value] of Object.entries(stored.value ?? {})) {
-      const parts = v.safeParse(v.pipe(v.string(), v.parseJson(), v.tuple([v.string(), v.string()])), name)
-      if (!parts.success || parts.output[0] !== environment) continue
-      const parsed = v.safeParse(link, value)
-      if (parsed.success) links.set(parts.output[1], parsed.output)
-      else broken.add(parts.output[1])
-    }
-    return { links, broken }
-  }
+  const entries = () => data.links(environment)
   function all() {
     return entries()?.links
   }
@@ -81,18 +58,18 @@ export function reviewLinks(data: AppData, environment: string, serially: Serial
   async function submit(current: Link, pending: ReviewQuestion, post: Post): Promise<ChatWriteResult> {
     const { path, requestId } = pending
     // Erst dauerhaft sichern. Nach einer verlorenen Antwort wird derselbe Auftrag wiederholt.
-    data.setKey(file, key(path), { ...current, pending })
+    if (!data.saveLink(environment, path, { ...current, pending })) return unavailable
     if (read(path)?.pending?.requestId !== requestId) return unavailable
     const result = await post(command(current, pending))
     if ('reason' in result) {
       // Nur eine endgültige Absage gibt frei. Sonst bleibt die Frage zum erneuten Senden oder Verwerfen (`discard`) stehen.
       if (['invalid-recipients', 'invalid-fields', 'unsafe-reference', 'archived'].includes(result.reason))
-        data.setKey(file, key(path), { ...current, pending: undefined })
+        data.saveLink(environment, path, { ...current, pending: undefined })
       return result
     }
     const chatId = current.chatId ?? result.id
     if (read(path)?.pending?.requestId !== requestId) return unavailable
-    data.setKey(file, key(path), { threadId: current.threadId, chatId, last: requestId })
+    if (!data.saveLink(environment, path, { threadId: current.threadId, chatId, last: requestId })) return unavailable
     return read(path)?.chatId === chatId ? { ok: true, id: chatId } : unavailable
   }
   async function trySend(question: ReviewQuestion, threadId: string | undefined, post: Post) {
@@ -122,7 +99,7 @@ export function reviewLinks(data: AppData, environment: string, serially: Serial
         const current = read(path)
         if (!current?.pending) return unavailable
         if (current.pending.requestId !== requestId) return { reason: 'changed' }
-        data.setKey(file, key(path), { ...current, pending: undefined })
+        data.saveLink(environment, path, { ...current, pending: undefined })
         return read(path)?.pending ? unavailable : { ok: true }
       } catch {
         return unavailable

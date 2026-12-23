@@ -23,15 +23,6 @@ export const inbox = {
     unavailable: 'Verlauf nicht verfügbar'
   },
   questions,
-  handoffHeadings: {
-    goal: 'Ziel',
-    source: 'Quelle',
-    decisions: 'Entscheidungen',
-    context: 'Kontext und getroffene Entscheidungen',
-    artifacts: 'Geänderte Artefakte',
-    questions: 'Offene Fragen',
-    nextStep: 'Nächster Schritt'
-  },
   title: 'Inbox',
   agents: 'Agenten',
   newChat: 'Neue Unterhaltung',
@@ -83,6 +74,5 @@ export const inbox = {
     questions: 'Fragen an dich',
     folder: 'Ordner'
   },
-  permissionQuestion: 'Freigabe nötig. Erlaube den benötigten Zugriff in Claude Code und versuche es erneut.',
   unavailable: 'Inbox nicht lesbar'
 }

@@ -1,3 +1,6 @@
+import type { AutopilotProfile } from '../ports/autopilot-profile'
+import type { GitHubClient } from '../ports/github-client'
+import type { IncrementReader } from '../ports/increment-plan'
 import type { NativeFolders } from '../ports/native-folders'
 import type { AbsolutePath } from '../../shared/brands'
 /**
@@ -8,8 +11,19 @@ import type { AbsolutePath } from '../../shared/brands'
  * seines Ordners am Leben, bis es schließt oder neu lädt. `autopilotWiring` baut
  * davor den Start ohne Klick (always-on-agents/03, `unattended-start-parts.ts`).
  */
-import { createAutopilot, createAutopilotStore, createRunsStore, type UnattendedStart } from '../autopilot'
-import type { Worktrees } from '../git'
+import type { GitAutomation } from '../ipc/plugins/git-assembly'
+import type { GitWorktrees } from '../ports/git'
+import type { HeadlessRun } from './headless'
+import type { AutopilotLocks } from '../ports/autopilot-locks'
+import { createPullRequests, incrementReader, type PrParts } from '../pull-requests'
+import {
+  automaticLimit,
+  cleanupOwned,
+  ownedWorktrees,
+  createAutopilot,
+  decidingSessions,
+  type UnattendedStart
+} from '../autopilot'
 import type { NativeSessions, Sessions } from '../sessions'
 import { ticketClaim } from '../../shared/autopilot/queue'
 import { sessionLookup } from '../../shared/workflow/board'
@@ -18,22 +32,38 @@ import { autopilot as contract } from '../../shared/contract/autopilot'
 import { pathPlatformFor, sameFolder, type PathPlatform } from '../../shared/path-containment'
 import { publish } from '../page/publish'
 import type { ScopeOf } from '../page/connection-scope'
-import type { AppData } from '../ports/app-data'
+import type { BoardConfig } from '../ports/board-config'
 import type { Disposable } from '../ports/disposable'
 import type { EnvironmentFiles } from '../ports/environment-files'
 import type { HostPlatform } from '../ports/host-platform'
 import type { Logger } from '../ports/logger'
-import { workflowConfigOf, type Board } from '../workflow'
+import { processLanguage } from '../../shared/i18n/current'
+import { setFeatureAutopilot, workflowConfigOf, type Board } from '../workflow'
 import { unattendedStartOf, type UnattendedStartParts } from './unattended-start-parts'
 
+export function incrementsOf(
+  parts: Pick<PrParts, 'files' | 'git' | 'workContexts' | 'ports'>,
+  profile: { pullRequests: PrParts['prProfile']; workflows: PrParts['workflows'] }
+) {
+  const sources = { ...parts, prProfile: profile.pullRequests, workflows: profile.workflows }
+  return incrementReader(sources, createPullRequests(sources), automaticLimit)
+}
+
 interface AutopilotParts {
+  github: Pick<GitHubClient, 'remotePulls'>
+  increments: IncrementReader
+  terminals: Pick<import('../terminal').Terminals, 'isStartingIn' | 'isResuming' | 'shellFolders'>
+  automation: GitAutomation
+  locks?: AutopilotLocks | undefined
+  headless?: HeadlessRun | undefined
   platform: Pick<HostPlatform, 'id'>
-  appData: AppData
+  pilotProfile: AutopilotProfile
+  boardConfig: BoardConfig
   files: EnvironmentFiles
   start: UnattendedStart
-  board: Pick<Board, 'read' | 'watch'>
-  worktrees: Pick<Worktrees, 'viewsOf' | 'hasViews' | 'onViewsChanged' | 'ticketWorktree'>
-  sessions: Pick<Sessions, 'markAutomatic'>
+  board: Pick<Board, 'read' | 'watch' | 'state'>
+  worktrees: Pick<GitWorktrees, 'cleanUpAutomatic' | 'viewsOf' | 'hasViews' | 'onViewsChanged' | 'ticketWorktree'>
+  sessions: Pick<Sessions, 'markAutomatic' | 'environmentSessions'>
   activity: ReturnType<typeof autopilotSessions>
   scopeOf: ScopeOf
   log: Pick<Logger, 'error'>
@@ -43,8 +73,15 @@ interface AutopilotParts {
 
 /** Die Wächter und ihre Anmeldungen; der Abbau meldet ab und beendet jeden Wächter. */
 function autopilotOf({
+  github,
+  increments,
+  terminals,
+  automation,
+  locks,
+  headless,
   platform,
-  appData,
+  pilotProfile,
+  boardConfig,
   files,
   start,
   board,
@@ -56,18 +93,71 @@ function autopilotOf({
   changed
 }: AutopilotParts) {
   const pathPlatform = pathPlatformFor(platform.id)
+  const { runs, store } = pilotProfile
   const autopilot = createAutopilot({
+    increments,
+    merged: automation.merged,
+    afterFetch: async (root, remote, active) => {
+      const cleanupEnabled = () => active() && (headless?.config ?? store.config(root)).cleanupMerged
+      const trees = ownedWorktrees(worktrees.viewsOf(root))
+      const issues = await automation.advance(
+        remote,
+        trees,
+        await activity.sessionsOf(root, true),
+        pathPlatform,
+        active,
+        () => headless?.synced?.('advanced')
+      )
+      if (cleanupEnabled()) {
+        await cleanupOwned(
+          root,
+          trees.filter((tree) => !issues.has(tree.path)),
+          runs,
+          pathPlatform,
+          () => activity.sessionsOf(root, true),
+          async (tree) => {
+            if (!tree.head || !tree.branch || !cleanupEnabled()) return false
+            return worktrees.cleanUpAutomatic(
+              root,
+              tree.path,
+              { branch: tree.branch, head: tree.head },
+              { sessions, terminals, end: async () => 'failed' }
+            )
+          }
+        )
+      }
+      return issues
+    },
+    synced: (_root, event) => headless?.synced?.(event),
+    sync: (root, active) => automation.sync(root, active, github.remotePulls),
+    // Ohne Fenster hält prepareProcess die Sperre bereits bis zum Prozessende.
+    locks: headless ? undefined : locks,
     start: start.start,
-    store: createAutopilotStore(appData, log, pathPlatform),
-    runs: createRunsStore(appData, log, pathPlatform),
-    workflowConfigOf: (environmentPath) => workflowConfigOf({ appData, files }, environmentPath),
+    store: headless ? { ...store, config: () => ({ ...headless.config, on: true }) } : store,
+    runs,
+    workflowConfigOf: (environmentPath) => workflowConfigOf({ boardConfig, files }, environmentPath),
     boardOf: (environmentPath, root) => board.read(environmentPath, root),
     worktreesOf: (environmentPath) =>
       worktrees.hasViews(environmentPath) ? worktrees.viewsOf(environmentPath) : undefined,
     sessionsOf: activity.sessionsOf,
     ticketWorktree: (environmentPath, ticket) => worktrees.ticketWorktree(environmentPath, ticket),
     markAutomatic: (sessionId) => sessions.markAutomatic(sessionId),
+    // Wessen Session wartet auf eine Entscheidung (Q94)? Dieselben Läufe wie beim Koordinator der Inbox.
+    decidingSessions: (environmentPath) => decidingSessions(pilotProfile.decisions, environmentPath),
+    // Der Umzug der lokalen Auswahl (always-on-agents/20, Q109) markiert über den Schreibweg der Spec.
+    markFeatures: async (environmentPath, features) =>
+      setFeatureAutopilot(
+        {
+          state: board.state,
+          files,
+          environmentPath,
+          config: await workflowConfigOf({ boardConfig, files }, environmentPath),
+          language: processLanguage()
+        },
+        { autopilot: true, features }
+      ),
     publish: (page, state) => {
+      if (headless) return headless.changed(state)
       publish(page, contract.changed, state)
       changed?.()
     },

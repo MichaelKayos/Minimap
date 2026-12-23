@@ -4,7 +4,7 @@ import { is } from 'valibot'
 import { preview } from '../../../shared/contract/preview'
 import type { ImageNetwork } from '../../ports/image-network'
 import type { Settings } from '../../settings'
-import type { AppData } from '../../ports/app-data'
+import type { EditorProfile } from '../../ports/editor-profile'
 import {
   reviewCurrent,
   reviewSource,
@@ -12,8 +12,6 @@ import {
   createMarkdownHistory,
   exportDiagram,
   saveDocumentImage,
-  readMarkdownDraft,
-  writeMarkdownDraft,
   loadExternalImage,
   readDocumentImage,
   type PreviewWatch,
@@ -35,7 +33,7 @@ import { environmentPathIn } from './window'
 /** Was die Routen der Vorschau brauchen. Kommt aus dem Zusammenbau (`app/compose.ts`). */
 interface PreviewParts {
   imageNetwork: ImageNetwork
-  appData: AppData
+  editor: EditorProfile
   settings: Pick<Settings, 'get'>
   host: PlatformId
   files: EnvironmentFiles
@@ -50,15 +48,15 @@ interface PreviewParts {
 export function routePreview(router: AppRouter, parts: PreviewParts): Disposable {
   const { files, registry } = parts
   const environmentPathOf = environmentPathIn(registry)
-  const history = createMarkdownHistory(parts.appData, () => {
+  const history = createMarkdownHistory(parts.editor.history, () => {
     const policy = parts.settings.get('markdownHistory')
     return { ...policy, bytes: policy.mib * 1024 * 1024 }
   })
   return router.area(preview, {
     reviewSource: ({ path, version }, sender) =>
-      reviewSource(files, parts.appData, environmentPathOf(sender), path, version),
+      reviewSource(files, parts.editor, environmentPathOf(sender), path, version),
     reviewCurrent: ({ path, version }, sender) =>
-      reviewCurrent(files, parts.appData, environmentPathOf(sender), path, version),
+      reviewCurrent(files, parts.editor, environmentPathOf(sender), path, version),
     markdownCurrent: ({ path, expectedHash }, sender) =>
       markdownCurrent(files, environmentPathOf(sender), path, expectedHash),
     externalImage: (request, sender) => {
@@ -68,8 +66,8 @@ export function routePreview(router: AppRouter, parts: PreviewParts): Disposable
     markdownHistory: (input, sender) => history.run(environmentPathOf(sender), input),
     exportDiagram: (request, sender) => exportDiagram(files, environmentPathOf(sender), request),
     saveDocumentImage: (request, sender) => saveDocumentImage(files, environmentPathOf(sender), request),
-    readMarkdownDraft: (path, sender) => readMarkdownDraft(parts.appData, environmentPathOf(sender), path),
-    writeMarkdownDraft: (change, sender) => writeMarkdownDraft(parts.appData, environmentPathOf(sender), change),
+    readMarkdownDraft: (path, sender) => parts.editor.readDraft(environmentPathOf(sender), path),
+    writeMarkdownDraft: (change, sender) => parts.editor.writeDraft(environmentPathOf(sender), change),
     documentImage: (path, sender) => readDocumentImage(files, environmentPathOf(sender), path),
     reviewNotes: (path, sender) => readReviewNotes(parts, environmentPathOf(sender), path),
     saveReviewNote: (change, sender) => saveReviewNote(parts, environmentPathOf(sender), change, 'user'),

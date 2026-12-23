@@ -23,8 +23,10 @@
   padding: 24px var(--page-inline) 48px;
 }
 
-/* Vorlagen stellen Liste und Entwurf nebeneinander: Der Inhalt nimmt die Breite des alten Dialogs (F14). */
-.settings-page[data-section='workflow-templates'] .settings-page-inner {
+/* Vorlagen stellen Liste und Entwurf nebeneinander: Der Inhalt nimmt die Breite des alten Dialogs (F14). Der Aufruf je
+   Anbieter ebenso breit, für lange Aufrufe und JSON-Werte (cli-aufrufe/10, Q20). */
+.settings-page[data-section='workflow-templates'] .settings-page-inner,
+.settings-page[data-section='calls'] .settings-page-inner {
   max-width: calc(860px + 2 * var(--page-inline));
 }
 

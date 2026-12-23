@@ -17,7 +17,6 @@ const props = defineProps<{
   draft: Draft
   title: string
   rows: NativeRow[]
-  texts: Map<string, string>
   cwd?: string | undefined
   disabled: boolean
   capabilities: NativeCapabilities | undefined
@@ -35,9 +34,9 @@ const chosen = ref<keyof typeof dialogs>()
 /** Ein eben aus dem Chat angelegter Stand, vorgewählt in der Übergabe (M15, Ticket 59). */
 const contextId = ref<string>()
 const bindings = computed(() => {
-  const { capabilities, rows, texts, cwd, ...base } = props
-  if (chosen.value === 'excerpts') return { rows, texts, title: props.title }
-  if (chosen.value === 'handoff') return { ...base, rows, texts, cwd, contextId: contextId.value }
+  const { capabilities, rows, cwd, ...base } = props
+  if (chosen.value === 'excerpts') return { rows, title: props.title }
+  if (chosen.value === 'handoff') return { ...base, rows, cwd, contextId: contextId.value }
   return chosen.value === 'preview' ? { ...base, capabilities } : { ...base, cwd }
 })
 function open(id: NativeSessionAction, trigger: HTMLElement | null) {

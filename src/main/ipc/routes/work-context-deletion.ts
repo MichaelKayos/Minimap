@@ -27,8 +27,8 @@ export function routeWorkContextDeletion(
         const reply = await contexts.deleteContext(environment, id, scope)
         if ('value' in reply)
           for (const { page } of registry.environmentPages()) {
-            publish(page, entries.deleted, { id })
-            publish(page, workContexts.sessionsChanged, {})
+            publish(page, entries.deleted, { id, at: Date.now() })
+            publish(page, workContexts.sessionsChanged, { at: Date.now() })
           }
         return reply
       })

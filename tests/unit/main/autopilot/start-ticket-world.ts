@@ -8,6 +8,9 @@ import { basename, join } from 'node:path'
 import { afterAll, afterEach, beforeAll, beforeEach, vi } from 'vitest'
 import type { UnattendedStartDependencies } from '@src/main/autopilot/start-ticket'
 import type { ClaudeProcess } from '@src/main/ports/claude-cli'
+import { claudeCli } from '@src/main/adapters/claude-cli'
+import type { StoredOverrides } from '@src/shared/cli-calls/types'
+import { cliCallsOn } from '@tests/fakes/cli-calls'
 import { createSerially } from '@src/main/workflow/board'
 import { createWorkflowReader } from '@src/main/workflow/read'
 import { absolutePath, type AbsolutePath } from '@src/shared/brands'
@@ -77,6 +80,8 @@ export function startDependencies(
     autoModeHidden?: boolean
     owner?: FakePage | undefined
     unavailable?: boolean
+    /** Gespeicherte Abweichungen je Weg (cli-aufrufe/08), wie der Startdienst sie nimmt. */
+    stored?: StoredOverrides
   } = {}
 ) {
   const roots: string[] = more.existing ? [more.existing] : []
@@ -101,6 +106,7 @@ export function startDependencies(
   const autoModeHidden = vi.fn(async () => more.autoModeHidden ?? false)
   const deps: UnattendedStartDependencies = {
     ...dependencies(runClaude, lookup),
+    ...(more.stored && { cli: claudeCli(cliCallsOn({ runClaude }, more.stored)) }),
     worktrees: {
       ...noWorktrees(),
       rootsOf: () => roots,

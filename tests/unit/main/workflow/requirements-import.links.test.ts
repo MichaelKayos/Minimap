@@ -79,7 +79,10 @@ describe('Verweise im Import schreiben', { timeout: 30_000 }, () => {
         text: '---\ntype: PBI\nparent: "[[Vormerkungen]]"\n---\nSiehe [[Mehr]], [[Story Warteliste|Warteliste]] und [[Vormerkungen]].'
       }
     ]
-    const known = { ...noSession, epics: first.epics.map(({ id, title }) => ({ id, title, description: '' })) }
+    const known = {
+      ...noSession,
+      epics: first.epics.map(({ id, title }) => ({ id, title, description: '', features: [] }))
+    }
     const second = planImport({
       files: more,
       mapping: mappingOf(more),
@@ -112,7 +115,10 @@ describe('Verweise im Import schreiben', { timeout: 30_000 }, () => {
     }) as ImportPlan
     await writeImport(write({ config: noSession }), first, labels, hooks())
     expect((await written()).get('vormerkungen/spec.md')).toContain('source_id: "F-12"')
-    const known = { ...noSession, epics: first.epics.map(({ id, title }) => ({ id, title, description: '' })) }
+    const known = {
+      ...noSession,
+      epics: first.epics.map(({ id, title }) => ({ id, title, description: '', features: [] }))
+    }
     const whole = planImport({
       files: fixtureFiles,
       mapping: mappingOf(fixtureFiles),

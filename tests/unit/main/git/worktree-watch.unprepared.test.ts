@@ -1,3 +1,4 @@
+import { jsonWorktrees } from '@src/main/adapters/app-data/worktree-profile'
 import { describe, expect, it, vi } from 'vitest'
 import { createWorktrees } from '@src/main/git/worktree-watch'
 import { createConnectionScopes } from '@src/main/page/connection-scope'
@@ -34,7 +35,7 @@ function watched(existing: string[] = ['/repo', WORKTREE]) {
     files: folders(...existing),
     platform: 'posix',
     log: { error: vi.fn() },
-    appData,
+    worktreeProfile: jsonWorktrees(appData),
     rootsChanged: vi.fn()
   })
   const window = page(1)

@@ -12,7 +12,7 @@ import {
 } from '../../../shared/new-session'
 import type { ProviderStatusKeeper } from '../../claude-check'
 import type { Settings } from '../../settings'
-import type { AppData } from '../../ports/app-data'
+import type { SessionChoices } from '../../ports/session-choices'
 import type { WindowRegistry } from '../../ports/window-registry'
 import { listFolders, resolveFolder } from '../../environment'
 import {
@@ -30,6 +30,7 @@ import { timeOperation } from '../../../shared/util/timing'
 import type { ClaudeData } from '../../ports/claude-data'
 import type { EnvironmentFiles } from '../../ports/environment-files'
 import type { HostPlatform } from '../../ports/host-platform'
+import type { CliCalls } from '../../ports/agent-cli'
 import type { Logger } from '../../ports/logger'
 import { runInStartTerminal, type Terminals } from '../../terminal'
 import type { WindowConnection } from '../../ports/connection'
@@ -38,7 +39,7 @@ import type { AppRouter } from '../sender'
 import { publish } from '../../page/publish'
 import type { Disposable } from '../../ports/disposable'
 import type { CopyNote, StartPhase } from '../../../shared/session-progress'
-import { environmentPathIn, reportSessionProgress } from './window'
+import { environmentPathIn, reportSessionProgress, windowStillIn } from './window'
 import { startCancels } from './start-cancels'
 import { manualReservation, type ManualCheckout } from './manual-reservation'
 
@@ -70,18 +71,18 @@ function outputReporter(sender: WindowConnection, requestId: number) {
 
 /** Sagt der Karte „Neue Session“, was jetzt gemerkt ist. */
 async function announceChoices(
-  appData: AppData,
+  sessionChoices: SessionChoices,
   files: EnvironmentFiles,
   sender: WindowConnection,
   environmentPath: AbsolutePath
 ): Promise<void> {
-  const choices = await startChoices(appData, files, environmentPath)
+  const choices = await startChoices(sessionChoices, files, environmentPath)
   publish(sender, newSession.choicesChanged, choices)
 }
 
 /** Merkt sich die Wahl aus dem Dialog, ohne Namen und erste Nachricht. */
 function dialogInput(
-  { appData, files, log }: Pick<NewSessionRouteDependencies, 'appData' | 'files' | 'log'>,
+  { sessionChoices, files, log }: Pick<NewSessionRouteDependencies, 'sessionChoices' | 'files' | 'log'>,
   environmentPath: AbsolutePath,
   request: NewSessionRequest,
   sender: WindowConnection
@@ -90,15 +91,12 @@ function dialogInput(
   // Den Arbeitsstand-Zugang (Ticket 69) merkt sich die App nie: Er gilt nur für diesen Start.
   const access = request.workContexts && { workContexts: true as const }
   if (request.remember === false) return { ...choices, name: request.name, prompt: request.prompt, ...access }
-  try {
-    rememberChoices(appData, environmentPath, choices)
-    void announceChoices(appData, files, sender, environmentPath).catch((error: unknown) =>
+  const failure = rememberChoices(sessionChoices, environmentPath, choices)
+  if (failure) log.error('Wahl für den Schnellstart merken', failure.reason)
+  else
+    void announceChoices(sessionChoices, files, sender, environmentPath).catch((error: unknown) =>
       log.error('Wahl melden', error)
     )
-  } catch (error) {
-    // Der Start geht vor.
-    log.error('Wahl für den Schnellstart merken', error)
-  }
   return { ...choices, name: request.name, prompt: request.prompt, ...(request.studio && { studio: true }), ...access }
 }
 
@@ -107,18 +105,30 @@ function quickStartInput(
   choices: NewSessionChoices,
   { settings, providersStatus }: Pick<NewSessionRouteDependencies, 'settings' | 'providersStatus'>
 ): StartInput {
+  const resolved = quickProvider(choices, settings, providersStatus)
+  if (!resolved || resolved === choices.providerId) return choices
+  return providerChoices(choices, resolved)
+}
+function quickProvider(
+  choices: NewSessionChoices,
+  settings: NewSessionRouteDependencies['settings'],
+  providersStatus: NewSessionRouteDependencies['providersStatus']
+) {
   const providers = providersStatus?.status().providers ?? []
   const usable = (id: AgentProviderId): boolean => {
     const entry = providers.find((item) => item.id === id)
     return entry === undefined || entry.state === 'ready' || entry.state === 'checking'
   }
   const defaultProvider = settings?.get('defaultProvider')
+  const available = (id?: AgentProviderId) => (id && usable(id) ? id : undefined)
   const resolved =
-    (choices.providerId && usable(choices.providerId) ? choices.providerId : undefined) ??
-    (defaultProvider && usable(defaultProvider) ? defaultProvider : undefined) ??
+    available(choices.providerId) ??
+    available(defaultProvider) ??
     providers.find((entry) => entry.state === 'ready')?.id ??
     choices.providerId
-  if (!resolved || resolved === choices.providerId) return choices
+  return resolved
+}
+function providerChoices(choices: NewSessionChoices, resolved: AgentProviderId) {
   const isClaudeModel = choices.model !== undefined && models.some((item) => item === choices.model)
   const incompatibleModel =
     choices.model !== undefined && (resolved === DEFAULT_PROVIDER_ID ? !isClaudeModel : isClaudeModel)
@@ -131,11 +141,13 @@ export interface NewSessionRouteDependencies extends NewSessionDependencies {
   chatAllowed?: (root: string, folder: string, providerId: string) => boolean
   settings?: Pick<Settings, 'get'>
   providersStatus?: Pick<ProviderStatusKeeper, 'status'>
-  platform: NewSessionDependencies['platform'] & Pick<HostPlatform, 'claudeTerminal' | 'shellVariables'>
+  platform: NewSessionDependencies['platform'] & Pick<HostPlatform, 'shellVariables'>
+  /** Der Startdienst für den Start im Terminal (`claude.terminal`, cli-aufrufe/03). */
+  claudeCalls: Pick<CliCalls, 'terminal'>
   data: NewSessionDependencies['data'] & Pick<ClaudeData, 'settingsVariables' | 'claudeDefaults'>
   pty: PtyPort
   terminals: NewSessionDependencies['terminals'] & Pick<Terminals, 'openStartTerminal' | 'stopStartTerminal' | 'close'>
-  appData: AppData
+  sessionChoices: SessionChoices
   registry: Pick<WindowRegistry, 'environmentOf'>
   log: Logger
   /** Dazu, was der Dialog zur Wahl eines Worktrees braucht (worktree-management/04). */
@@ -163,14 +175,14 @@ function manualStart(
     reserveManual: manualReservation(
       checkout,
       root,
-      () => !signal.aborted && !page.isClosed() && parts.registry.environmentOf(page)?.path === root,
+      () => !signal.aborted && windowStillIn(parts.registry, page, root),
       label
     )
   }
 }
 
 export function routeNewSession(router: AppRouter, dependencies: NewSessionRouteDependencies): Disposable {
-  const { platform, data, files, pty, terminals, appData, log } = dependencies
+  const { platform, claudeCalls, data, files, pty, terminals, sessionChoices, log } = dependencies
   const environmentPathOf = environmentPathIn(dependencies.registry)
   // Die Variablen gelten, bis der Dialog neu aufgeht: Die Login-Shell braucht
   // spürbar lange, und jeder Wechsel im Dialog fragt neu.
@@ -181,13 +193,7 @@ export function routeNewSession(router: AppRouter, dependencies: NewSessionRoute
     packageWorktree: async ({ title }, sender) => {
       const root = environmentPathOf(sender)
       const form = await dependencies.worktrees.form(root, {})
-      if (
-        form.unavailable ||
-        !form.base ||
-        sender.isClosed() ||
-        dependencies.registry.environmentOf(sender)?.path !== root
-      )
-        return { ok: false }
+      if (form.unavailable || !form.base || !windowStillIn(dependencies.registry, sender, root)) return { ok: false }
       const result = await dependencies.worktrees.create(root, {
         kind: 'new',
         base: form.base,
@@ -196,13 +202,12 @@ export function routeNewSession(router: AppRouter, dependencies: NewSessionRoute
       })
       if ('reason' in result)
         return result.reason === 'incomplete' ? { ok: false, incomplete: result.worktree } : { ok: false }
-      return { ok: true, path: result.path }
+      return { ok: true, path: result.path, branch: result.branch, base: result.base }
     },
     provision: async ({ worktree, providerId, requestId }, sender) => {
       const root = environmentPathOf(sender)
       const permitted = (path: string) =>
-        !sender.isClosed() &&
-        dependencies.registry.environmentOf(sender)?.path === root &&
+        windowStillIn(dependencies.registry, sender, root) &&
         path === worktree.expected.path &&
         !!dependencies.chatAllowed?.(root, path, providerId)
       if (!permitted(worktree.expected.path))
@@ -231,13 +236,13 @@ export function routeNewSession(router: AppRouter, dependencies: NewSessionRoute
         // Ohne `await` vor einer Eingabe aus dem Dialog: Sie ist schon vollständig.
         const input = request
           ? dialogInput(dependencies, path, request, sender)
-          : quickStartInput(await startChoices(appData, files, path), dependencies)
+          : quickStartInput(await startChoices(sessionChoices, files, path), dependencies)
         const viaTerminal: RunInTerminal | undefined =
           terminal &&
-          ((args, cwd, stop, env) =>
+          ((call, cwd, stop, env) =>
             runInStartTerminal(
-              platform,
-              args,
+              claudeCalls,
+              call,
               cwd,
               { size: terminal, connection },
               sender,
@@ -279,14 +284,15 @@ export function routeNewSession(router: AppRouter, dependencies: NewSessionRoute
       shellVariables = undefined
       return {
         // Wie beim Schnellstart.
-        choices: await startChoices(appData, files, environmentPathOf(sender))
+        choices: await startChoices(sessionChoices, files, environmentPathOf(sender))
       }
     },
-    choices: (_input, sender) => startChoices(appData, files, environmentPathOf(sender)),
+    choices: (_input, sender) => startChoices(sessionChoices, files, environmentPathOf(sender)),
     resetChoices: async (_input, sender) => {
       const path = environmentPathOf(sender)
-      forgetChoices(appData, path)
-      await announceChoices(appData, files, sender, path)
+      const failure = forgetChoices(sessionChoices, path)
+      if (failure) log.error('Wahl für den Schnellstart merken', failure.reason)
+      await announceChoices(sessionChoices, files, sender, path)
     },
     claudeDefaults: async ({ folder, model }, sender) => {
       const startFolder = await resolveFolder(files, environmentPathOf(sender), folder)

@@ -108,19 +108,28 @@ const tools = [
     priority: v.optional(v.picklist(['urgent', 'normal', 'low'])),
     waiting: v.optional(v.pipe(v.array(name), v.maxLength(20)))
   }),
-  tool('claim_delivery', 'Claim an assignment addressed to you before starting it.', {
-    ...write,
-    delivery_id: id,
-    expected_revision: positive(Number.MAX_SAFE_INTEGER),
-    lease_ms: v.optional(positive(86400000), 60000)
-  }),
-  tool('acknowledge', 'Acknowledge receipt, start, or completion of an assignment.', {
-    ...write,
-    delivery_id: id,
-    claim_id: id,
-    phase: v.picklist(['received', 'started', 'completed', 'failed']),
-    result_id: v.optional(id)
-  }),
+  tool(
+    'claim_delivery',
+    'Claim an assignment addressed to you before starting it. The claim expires after lease_ms (default 60 seconds) unless you acknowledge started.',
+    {
+      ...write,
+      delivery_id: id,
+      expected_revision: positive(Number.MAX_SAFE_INTEGER),
+      lease_ms: v.optional(positive(86400000), 60000)
+    }
+  ),
+  tool(
+    'acknowledge',
+    'Acknowledge receipt, start, progress, or completion of an assignment. started and working extend the claim to lease_ms from now (default 15 minutes). Send working before expires_at while you are still busy. After expiry the outcome is uncertain and completion is refused.',
+    {
+      ...write,
+      delivery_id: id,
+      claim_id: id,
+      phase: v.picklist(['received', 'started', 'working', 'completed', 'failed']),
+      lease_ms: v.optional(positive(86400000), 900000),
+      result_id: v.optional(id)
+    }
+  ),
   tool('wait_for_reply', 'Wait for a reply to your message.', {
     parent_id: id,
     timeout_ms: v.optional(positive(20000), 5000)

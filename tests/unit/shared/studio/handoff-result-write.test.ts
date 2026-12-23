@@ -1,12 +1,12 @@
+import { documentWords } from '@tests/support/studio-document'
 import { describe, expect, it } from 'vitest'
-import { messagesFor } from '@src/shared/i18n'
 import { splitHead } from '@src/shared/frontmatter'
 import { handoffText, type HandoffContent } from '@src/shared/studio/handoff'
 import { readHandoffBody } from '@src/shared/studio/handoff-result'
 import { withAgentNote } from '@src/shared/studio/handoff-result-write'
 
-const de = messagesFor('de').studio.handoff.document
-const en = messagesFor('en').studio.handoff.document
+const de = documentWords('de')
+const en = documentWords('en')
 const words = [de, en]
 const first = 'an-01m9j631vryj1tbam6'
 const second = 'an-01m9j6fccr5vx1ywcy'

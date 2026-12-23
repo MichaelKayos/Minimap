@@ -57,6 +57,7 @@ export const failures: FailuresMessages = {
     bypassDisclaimer: 'Claude Code wants you to confirm before it works without asking.',
     bypassDeclined:
       'The bypassPermissions notice was not accepted. Without it, Claude Code does not start a session that works without asking.',
+    promptTooLong: 'The start prompt is too long. Shorten it and start again.',
     endedInTerminal: (command, exitCode) => `"${command}" exited without a new session (exit code ${exitCode}).`,
     notAFolder: (folder) => `The start folder "${folder}" is not inside this folder.`,
     listFailed: (attachId) => `The session ${attachId} has started, but Claude Code could not list the sessions.`,

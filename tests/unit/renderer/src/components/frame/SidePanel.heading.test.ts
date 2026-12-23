@@ -1,52 +1,18 @@
+import { registeredArea } from '@tests/unit/renderer/src/frame/registered-area'
 import { DOMWrapper, flushPromises } from '@vue/test-utils'
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { mountWithApp } from '@tests/unit/mount'
+import { describe, expect, it, vi } from 'vitest'
 import { useDialogsStore } from '@src/renderer/src/stores/dialogs'
 import { useExplorerStore } from '@src/renderer/src/stores/explorer'
-import { useSettingsStore } from '@src/renderer/src/stores/settings'
 import { useViewStore } from '@src/renderer/src/stores/view'
 import { useWorkflowDialogsStore } from '@src/renderer/src/stores/workflow-dialogs'
 import { useWorkflowNavigationStore } from '@src/renderer/src/stores/workflow-navigation'
 import { useWorkspaceSwitcherStore } from '@src/renderer/src/stores/workspace-switcher'
-import { settingDefaults } from '@src/shared/settings'
 import type { HeadingArea } from '@src/renderer/src/frame/sidebar-heading'
+import { heading, panel, region, actionNames, type Panel } from './SidePanel.testutil'
 import { useWorkspaceLibraryStore } from '@src/renderer/src/stores/workspace-library'
 import { workspaceShapes } from '@src/renderer/src/frame/workspace-switcher'
 import type { SessionId } from '@src/shared/brands'
-import SidePanel from '@src/renderer/src/components/frame/SidePanel.vue'
 
-let mounted: { unmount(): void } | undefined
-afterEach(() => {
-  mounted?.unmount()
-  mounted = undefined
-})
-
-/** Der Abschnitt `sessions` steht im Workspace: Dann ist Workspace gewählt. */
-async function panel(area: HeadingArea, language: 'de' | 'en' = 'de') {
-  const stored = area === 'sessions' ? 'workspace' : area
-  const { wrapper } = mountWithApp(SidePanel, {
-    props: { environmentName: 'demo', environmentPath: '/projekte/demo' },
-    language,
-    attach: true,
-    api: {
-      settings: { all: () => Promise.resolve({ ...settingDefaults(), sidebarTabs: { '/projekte/demo': stored } }) },
-      newSession: { choices: () => Promise.resolve({ folder: '' }) }
-    },
-    stubs: { FileExplorer: true, SidebarResizer: true }
-  })
-  mounted = wrapper
-  useSettingsStore().follow()
-  await flushPromises()
-  return wrapper
-}
-
-type Panel = Awaited<ReturnType<typeof panel>>
-const region = (wrapper: Panel, area: HeadingArea) => wrapper.get(`#sidebar-panel-${area}`)
-const heading = (wrapper: Panel, area: HeadingArea) => region(wrapper, area).get('.sidebar-heading')
-const actionNames = (wrapper: Panel, area: HeadingArea) =>
-  heading(wrapper, area)
-    .findAll('button.icon-button.square')
-    .map((button) => button.attributes('aria-label'))
 const link = (wrapper: Panel, area: HeadingArea) => heading(wrapper, area).get('h2 button.heading-link')
 
 describe('Kopfzeile je Bereich: Name und genau seine Aktionen (app-rahmen/66)', () => {
@@ -57,7 +23,7 @@ describe('Kopfzeile je Bereich: Name und genau seine Aktionen (app-rahmen/66)', 
     ['inbox', 'Inbox', []],
     ['workflows', 'Workflows', ['Neuer Workflow']],
     ['explorer', 'Dateien', ['Alle zuklappen']],
-    ['studio', 'Studio', ['Prototyp hinzufügen']]
+    [registeredArea('studio').id, 'Studio', ['Prototyp hinzufügen']]
   ] as const)('„%s“: h2 „%s“ benennt die Region, Aktionen %j', async (area, name, actions) => {
     const wrapper = await panel(area)
     const h2 = heading(wrapper, area).get('h2')
@@ -85,8 +51,8 @@ describe('Kopfzeile je Bereich: Name und genau seine Aktionen (app-rahmen/66)', 
   })
 
   it('keine eigene Kopfzeile mehr in Studio und keine Zeile mit der Anzahl in der Worktree-Liste', async () => {
-    const wrapper = await panel('studio')
-    expect(region(wrapper, 'studio').findAll('h2')).toHaveLength(1)
+    const wrapper = await panel(registeredArea('studio').id)
+    expect(region(wrapper, registeredArea('studio').id).findAll('h2')).toHaveLength(1)
     expect(wrapper.find('.studio-panel .head').exists()).toBe(false)
     expect(wrapper.find('.worktree-list .caption').exists()).toBe(false)
   })
@@ -175,8 +141,8 @@ describe('Kopfzeile: die Aktionen öffnen dasselbe wie vorher (app-rahmen/66)', 
   })
 
   it('Studio: das Plus öffnet das Menü „Prototyp hinzufügen“', async () => {
-    const wrapper = await panel('studio')
-    const plus = heading(wrapper, 'studio').get('[data-action="plus"]')
+    const wrapper = await panel(registeredArea('studio').id)
+    const plus = heading(wrapper, registeredArea('studio').id).get('[data-action="plus"]')
     expect(plus.attributes('aria-haspopup')).toBe('menu')
     expect(plus.attributes('aria-expanded')).toBe('false')
     expect(plus.attributes('aria-controls')).toBeUndefined()
@@ -261,7 +227,7 @@ describe('Kopfzeile: der Name führt zur Übersicht (app-rahmen/66, Entscheidung
 
   it.each([
     ['inbox', 'inbox'],
-    ['studio', 'studio']
+    [registeredArea('studio').id, 'studio']
   ] as const)('„%s“: ein Klick zeigt die Seite, dann `aria-current`, nie ein Pfeil', async (area, kind) => {
     const wrapper = await panel(area)
     expect(link(wrapper, area).attributes('aria-current')).toBeUndefined()

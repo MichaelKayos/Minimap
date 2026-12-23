@@ -1,10 +1,10 @@
 /**
  * Was die Inbox zu den Behältern des Rahmens beiträgt, so weit es Stores liest (erweiterungen/05, 08): ihre Stores,
  * die dem Hauptprozess folgen, das Merken eines geöffneten Chats als zuletzt verwendet (suche/05), der Zähler ihres
- * Ribbon-Bereichs (app-rahmen/69) und ihre Profile als Agenten der Workflows. Der Renderer-Teil
- * (`plugins/inbox/`) setzt sie ein.
+ * Ribbon-Bereichs (app-rahmen/69) und die Fähigkeit `agent-directory` (erweiterungen/26): ihre Profile als Agenten
+ * der Workflows und die Vorgaben der Rollenwahl. Der Renderer-Teil (`plugins/inbox/`) setzt sie ein.
  */
-import type { AgentProfile } from '../../../shared/agent-profiles/model'
+import type { ImplOf } from '../../../shared/capabilities'
 import { matchesFilter } from '../agent-inbox/threads'
 import type { PluginAreaCount } from '../frame/ribbon-counts'
 import { useInboxStore } from '../stores/inbox'
@@ -13,6 +13,7 @@ import { useInboxChatOpenStore } from '../stores/inbox-chat-open'
 import { useInboxDelivery } from '../stores/inbox-delivery'
 import { useRecentItemsStore } from '../stores/recent-items'
 import { followOnce, type Follower } from './use-followers'
+import { coreAgentDefaults } from './use-agent-defaults'
 import { m } from './use-i18n'
 
 /** Ein Chat, den „Chat öffnen“ zeigt, zählt als zuletzt verwendet (suche/03, 05). */
@@ -46,5 +47,11 @@ export function inboxRibbonCount(): PluginAreaCount {
   }
 }
 
-/** Die Profile der Inbox: die Agenten, die Workflows als Schritt wählen. */
-export const inboxAgentProfiles = (): readonly AgentProfile[] => useInboxStore().profiles
+/**
+ * Die Auswahl der Agenten durch die Inbox: ihre Profile für die Workflows, für die Rollenwahl die Vorgaben, die sie
+ * aus dem Kern liest (Chief of Staff, Orchestrator).
+ */
+export const inboxAgentDirectory: ImplOf<'agent-directory', 'renderer'> = {
+  profiles: () => ({ value: [...useInboxStore().profiles] }),
+  defaults: () => ({ value: [...coreAgentDefaults()] })
+}

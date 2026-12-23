@@ -209,7 +209,7 @@ it('startet das direkte Terminal nur ausdrücklich und ohne die Rechte der vorig
     { providers }
   )
   const start = vi.spyOn(useShellsStore(pinia), 'startAgent').mockResolvedValueOnce(false).mockResolvedValueOnce(true)
-  await wrapper.findAll('#new-session-options select')[2]!.setValue('bypassPermissions')
+  await wrapper.findAll('#new-session-options select')[2]!.setValue('full')
   await wrapper.get('select.session-provider').setValue('codex')
   await flushPromises()
   expect(start).not.toHaveBeenCalled()

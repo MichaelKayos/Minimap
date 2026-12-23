@@ -1,0 +1,618 @@
+{
+  "git": {
+    "files": [
+      "src/shared/plugins/git/**",
+      "src/main/ipc/plugins/git/**",
+      "src/renderer/src/plugins/git/**",
+      "tests/unit/shared/plugins/git.test.ts",
+      "tests/unit/main/ipc/plugins/git.test.ts",
+      "tests/unit/main/ipc/plugins/git/**",
+      "tests/unit/renderer/src/plugins/git.node.test.ts"
+    ]
+  },
+  "design-studio": {
+    "files": [
+      "src/shared/plugins/design-studio/**",
+      "src/main/ipc/plugins/design-studio/**",
+      "src/renderer/src/plugins/design-studio/**",
+      "src/renderer/src/components/studio/**",
+      "src/renderer/src/components/browser/BrowserTabBar.vue",
+      "src/renderer/src/components/browser/CompareBar.vue",
+      "src/renderer/src/components/browser/NoteMarkers.vue",
+      "src/renderer/src/components/browser/StudioComparison.vue",
+      "src/renderer/src/components/browser/StudioDraftActions.vue",
+      "src/renderer/src/components/browser/StudioStage.vue",
+      "src/renderer/src/components/browser/StudioView.vue",
+      "src/renderer/src/components/browser/StudioWorkspace.vue",
+      "src/renderer/src/stores/studio-model.ts",
+      "src/renderer/src/composables/use-product-document.ts",
+      "src/renderer/src/stores/studio-anchoring.ts",
+      "src/renderer/src/stores/studio-check.ts",
+      "src/renderer/src/stores/studio-design-system-apply.ts",
+      "src/renderer/src/stores/studio-design-system-tab.ts",
+      "src/renderer/src/stores/studio-design-systems.ts",
+      "src/renderer/src/stores/studio-handoffs.ts",
+      "src/renderer/src/studio/anchoring.ts",
+      "src/renderer/src/studio/design-system-apply.ts",
+      "src/renderer/src/studio/design-system-delete.ts",
+      "src/renderer/src/studio/design-system-rows.ts",
+      "src/renderer/src/studio/design-system-tab.ts",
+      "src/renderer/src/studio/handoffs.ts",
+      "src/shared/i18n/de/studio.ts",
+      "src/shared/i18n/en/studio-design-system-apply.ts",
+      "src/shared/i18n/en/studio-design-systems.ts",
+      "src/shared/i18n/en/studio.ts",
+      "src/shared/studio/menu-commands.ts",
+      "tests/unit/shared/plugins/design-studio.test.ts",
+      "tests/unit/main/ipc/plugins/design-studio.test.ts",
+      "tests/unit/main/ipc/plugins/design-studio/**",
+      "tests/unit/renderer/src/plugins/design-studio.node.test.ts",
+      "tests/unit/renderer/src/components/studio/**",
+      "tests/unit/renderer/src/components/browser/NoteMarkers.test.ts",
+      "tests/unit/renderer/src/components/browser/StudioView*.test.ts",
+      "tests/unit/renderer/src/components/dialogs/EnvironmentDialogs.design-systems.test.ts",
+      "tests/unit/renderer/src/stores/studio-anchoring.test.ts",
+      "tests/unit/renderer/src/stores/studio-check.test.ts",
+      "tests/unit/renderer/src/stores/studio-design-systems*.test.ts",
+      "tests/unit/renderer/src/stores/studio-handoffs.test.ts",
+      "tests/unit/renderer/src/studio/anchoring.node.test.ts",
+      "tests/unit/renderer/src/studio/design-system-apply.node.test.ts",
+      "tests/unit/renderer/src/studio/design-system-delete.node.test.ts",
+      "tests/unit/renderer/src/studio/design-system-rows.node.test.ts",
+      "tests/unit/renderer/src/studio/design-system-tab.node.test.ts",
+      "tests/unit/shared/studio/menu-commands.test.ts",
+      "src/renderer/src/stores/studio.ts",
+      "src/renderer/src/stores/studio-notes.ts",
+      "src/renderer/src/stores/studio-sidebar.ts",
+      "src/renderer/src/studio/studio-rows.ts",
+      "tests/unit/renderer/src/stores/new-session.studio.test.ts",
+      "tests/unit/renderer/src/stores/prompt-texts.studio.test.ts",
+      "tests/unit/renderer/src/stores/studio-leave.test.ts",
+      "tests/unit/renderer/src/stores/studio.test.ts",
+      "tests/unit/renderer/src/stores/studio-notes.test.ts",
+      "tests/unit/renderer/src/stores/studio-sidebar.test.ts",
+      "tests/unit/renderer/src/stores/git-bar.studio.test.ts",
+      "tests/unit/renderer/src/studio/studio-rows.node.test.ts",
+      "tests/unit/renderer/src/studio/handoffs.test.ts",
+      "tests/unit/renderer/src/composables/use-ribbon-counts.studio.test.ts",
+      "src/renderer/src/components/browser/DevVersionOffer.vue",
+      "src/renderer/src/stores/studio-dev.ts",
+      "tests/unit/main/ipc/plugins/design-studio-dev.test.ts",
+      "tests/unit/renderer/src/components/browser/DevVersionOffer.test.ts",
+      "tests/unit/renderer/src/stores/studio-dev.test.ts"
+    ],
+    "except": [
+      {
+        "pattern": "tests/unit/renderer/src/stores/visual-review.test.ts",
+        "why": "Prüfspalte mit dem Studio als Anbieter von visual-check",
+        "followUp": "36"
+      },
+      {
+        "pattern": "tests/unit/shared/commands.test.ts",
+        "why": "Menübefehle des Studios als Beispiel",
+        "followUp": "36"
+      },
+      {
+        "pattern": "tests/unit/shared/commands.worktrees.test.ts",
+        "why": "Menübefehle des Studios als Beispiel",
+        "followUp": "36"
+      },
+      {
+        "pattern": "tests/unit/shared/i18n/count-line.test.ts",
+        "why": "Zählzeilen aus dem Katalog der Designsysteme des Studios",
+        "followUp": "36"
+      },
+      {
+        "pattern": "tests/unit/renderer/src/studio/design-system-start.node.test.ts",
+        "why": "Texte der Designsysteme aus dem Katalog des Studios",
+        "followUp": "36"
+      }
+    ]
+  },
+  "studio-assistants": {
+    "files": [
+      "src/shared/plugins/studio-assistants/**",
+      "src/main/ipc/plugins/studio-assistants/**",
+      "src/renderer/src/plugins/studio-assistants/**",
+      "src/main/studio-assistants/**",
+      "src/shared/i18n/*/studio-assistants.ts",
+      "src/shared/i18n/*/studio-interview.ts",
+      "src/shared/i18n/*/studio-personas.ts",
+      "src/shared/i18n/*/studio-insight.ts",
+      "src/renderer/src/components/studio-assistants/**",
+      "src/renderer/src/stores/studio-assistants/**",
+      "src/renderer/src/studio-assistants/**",
+      "tests/support/studio-tabs.ts",
+      "tests/unit/shared/plugins/studio-assistants.test.ts",
+      "tests/unit/main/ipc/plugins/studio-assistants.test.ts",
+      "tests/unit/main/ipc/plugins/studio-assistants/**",
+      "tests/unit/main/ipc/routes/model-proposals.test.ts",
+      "tests/unit/main/studio-assistants/**",
+      "tests/unit/renderer/src/plugins/studio-assistants.node.test.ts",
+      "tests/unit/renderer/src/components/studio-assistants/**",
+      "tests/unit/renderer/src/studio-assistants/**",
+      "tests/unit/renderer/src/stores/browser-tabs.studio.test.ts"
+    ],
+    "except": [
+      {
+        "pattern": "tests/unit/renderer/src/components/studio/StudioPanel.test.ts",
+        "why": "Interviews im Bereich „Studio“ als Teil der Tests des Studios",
+        "followUp": "31"
+      },
+      {
+        "pattern": "tests/unit/renderer/src/components/browser/StudioView*.test.ts",
+        "why": "Ideen und Recherche auf der Bühne des Studios; die Reiter vorab geladen",
+        "followUp": "31"
+      },
+      {
+        "pattern": "tests/unit/main/studio/design-system-links.test.ts",
+        "why": "Hash der Leitlinien einer Fassung der Ideen",
+        "followUp": "31"
+      },
+      {
+        "pattern": "tests/unit/main/studio/idea-design-system.test.ts",
+        "why": "Designsystem im Prompt der Ideen",
+        "followUp": "31"
+      },
+      {
+        "pattern": ".scratch/design-systems/prototype/design-systems/**",
+        "why": "Clickdummy der Designsysteme mit dem Ideenschritt (Texte `studioAssistants`)",
+        "followUp": "31"
+      }
+    ]
+  },
+  "system-monitor": {
+    "files": [
+      "src/shared/plugins/system-monitor/**",
+      "src/main/ipc/plugins/system-monitor/**",
+      "src/renderer/src/plugins/system-monitor/**",
+      "src/shared/contract/monitor.ts",
+      "src/shared/i18n/*/system-monitor.ts",
+      "src/main/system-monitor/**",
+      "src/main/ipc/routes/monitor.ts",
+      "src/renderer/src/system-monitor/**",
+      "src/renderer/src/components/system-monitor/**",
+      "src/renderer/src/composables/use-system-monitor.ts",
+      "tests/unit/shared/plugins/system-monitor.test.ts",
+      "tests/unit/main/ipc/plugins/system-monitor.test.ts",
+      "tests/unit/main/ipc/routes/monitor.test.ts",
+      "tests/unit/main/system-monitor/**",
+      "tests/unit/shared/system-monitor/**",
+      "tests/unit/renderer/src/plugins/system-monitor.node.test.ts",
+      "tests/unit/renderer/src/system-monitor/**",
+      "tests/unit/renderer/src/components/system-monitor/**",
+      "tests/unit/renderer/src/components/frame/EnvironmentView.system-monitor.test.ts",
+      "tests/web/plugins/system-monitor.ts",
+      "src/renderer/src/composables/use-history-messages.ts"
+    ]
+  },
+  "inbox": {
+    "files": [
+      "src/renderer/src/components/settings/SettingsInbox*.vue",
+      "tests/unit/renderer/src/components/settings/SettingsInbox.test.ts",
+      "tests/unit/shared/i18n/inbox-*.test.ts",
+      ".scratch/app-rahmen/prototype/einstellungen-neu/AbschnittInbox.vue",
+      "src/shared/plugins/inbox/**",
+      "src/main/ipc/plugins/inbox/**",
+      "src/renderer/src/plugins/inbox/**",
+      "src/shared/contract/inbox-artifacts.ts",
+      "src/shared/contract/inbox-exchange.ts",
+      "src/shared/contract/inbox-jobs.ts",
+      "src/shared/i18n/*/inbox*.ts",
+      "src/main/ipc/routes/inbox*.ts",
+      "src/renderer/src/agent-inbox/**",
+      "src/renderer/src/components/agent-inbox/**",
+      "src/renderer/src/composables/use-inbox-*.ts",
+      "src/renderer/src/stores/inbox.ts",
+      "src/renderer/src/stores/inbox-*.ts",
+      "tests/unit/shared/plugins/inbox.test.ts",
+      "tests/unit/main/ipc/plugins/inbox.test.ts",
+      "tests/unit/main/ipc/plugins/inbox/**",
+      "tests/unit/main/ipc/routes/inbox*.test.ts",
+      "tests/unit/renderer/src/plugins/inbox.node.test.ts",
+      "tests/unit/renderer/src/agent-inbox/**",
+      "tests/unit/renderer/src/components/agent-inbox/**",
+      "tests/unit/renderer/src/composables/use-inbox-*.ts",
+      "tests/unit/renderer/src/stores/inbox-chat-open.node.test.ts",
+      "tests/unit/renderer/src/stores/inbox-drafts.node.test.ts",
+      "tests/unit/renderer/src/stores/inbox-ipc.node.test.ts",
+      "tests/web/plugins/inbox.ts"
+    ],
+    "except": [
+      {
+        "pattern": "tests/unit/main/app/workflow-actors.test.ts",
+        "why": "Ersatz-Port der Inbox für die Zustellung des Workflows",
+        "followUp": "39"
+      },
+      {
+        "pattern": "tests/unit/main/ipc/routes/review-inbox.test.ts",
+        "why": "Prüf-Chats des Workflows über die Routen der Inbox",
+        "followUp": "39"
+      },
+      {
+        "pattern": "tests/unit/renderer/src/components/workflow/ReviewChat.test.ts",
+        "why": "Prüf-Chat des Workflows mit Dateien der Inbox",
+        "followUp": "39"
+      },
+      {
+        "pattern": "tests/unit/renderer/src/components/search/AppSearch.chat-text.test.ts",
+        "why": "Suchquelle der Inbox als Beispiel",
+        "followUp": "39"
+      },
+      {
+        "pattern": "tests/unit/renderer/src/components/search/AppSearch.sources.test.ts",
+        "why": "Suchquelle der Inbox als Beispiel",
+        "followUp": "39"
+      },
+      {
+        "pattern": "tests/unit/renderer/src/components/frame/SidePanel.activity.test.ts",
+        "why": "Liste der Inbox in der Seitenleiste als Beispiel",
+        "followUp": "39"
+      },
+      {
+        "pattern": "tests/unit/renderer/src/composables/use-recent-opens.test.ts",
+        "why": "zuletzt geöffnete Chats der Inbox als Beispiel",
+        "followUp": "39"
+      },
+      {
+        "pattern": "tests/unit/main/adapters/electron/app-tray.test.ts",
+        "why": "liest Texte aus dem Katalog der Inbox (`inboxBackground`)",
+        "followUp": "39"
+      },
+      {
+        "pattern": "tests/unit/main/app/compose.test.ts",
+        "why": "Ersatz-Port der Inbox (`inboxHost`) und ihr Katalog",
+        "followUp": "39"
+      },
+      {
+        "pattern": "tests/unit/renderer/src/components/frame/AppRibbon.counts.test.ts",
+        "why": "nutzt den Bereich `inbox` und ihre Antworten im Ersatz der API als Beispiel",
+        "followUp": "39"
+      },
+      {
+        "pattern": "tests/unit/renderer/src/components/frame/AppRibbon.customise.test.ts",
+        "why": "nutzt den Bereich `inbox` als Beispiel",
+        "followUp": "39"
+      },
+      {
+        "pattern": "tests/unit/renderer/src/components/frame/AppRibbon.test.ts",
+        "why": "nutzt die Seite `inbox` als Beispiel",
+        "followUp": "39"
+      },
+      {
+        "pattern": "tests/unit/renderer/src/components/frame/EnvironmentView.keys.test.ts",
+        "why": "nutzt die Übersicht `inbox` als Beispiel",
+        "followUp": "39"
+      },
+      {
+        "pattern": "tests/unit/renderer/src/components/settings/SettingsPage.links.test.ts",
+        "why": "nutzt den Vertrag der Inbox im Ersatz der API",
+        "followUp": "39"
+      },
+      {
+        "pattern": "tests/unit/renderer/src/components/frame/SidePanel.heading.test.ts",
+        "why": "nutzt den Bereich `inbox` als Beispiel",
+        "followUp": "39"
+      },
+      {
+        "pattern": "tests/unit/renderer/src/components/frame/SidePanel.test.ts",
+        "why": "nutzt den Bereich `inbox` als Beispiel",
+        "followUp": "39"
+      },
+      {
+        "pattern": "tests/unit/renderer/src/components/settings/SettingsGeneralSection.test.ts",
+        "why": "nutzt den Bereich `inbox` als Beispiel und den Austausch der Inbox (app-rahmen/85)",
+        "followUp": "39"
+      },
+      {
+        "pattern": "tests/unit/renderer/src/components/workflow/ReviewHandoff.test.ts",
+        "why": "nutzt den Vertrag der Inbox im Ersatz der API",
+        "followUp": "39"
+      },
+      {
+        "pattern": "tests/unit/renderer/src/composables/use-ribbon-areas.test.ts",
+        "why": "nutzt den Bereich `inbox` als Beispiel",
+        "followUp": "39"
+      },
+      {
+        "pattern": "tests/unit/renderer/src/composables/use-view-history.test.ts",
+        "why": "nutzt die Seite `inbox` als Beispiel",
+        "followUp": "39"
+      },
+      {
+        "pattern": "tests/unit/renderer/src/frame/go-commands.node.test.ts",
+        "why": "nutzt den Befehl `go-inbox` als Beispiel",
+        "followUp": "39"
+      },
+      {
+        "pattern": "tests/unit/renderer/src/frame/pages.node.test.ts",
+        "why": "nutzt die Seite `inbox` als Beispiel",
+        "followUp": "39"
+      },
+      {
+        "pattern": "tests/unit/renderer/src/frame/ribbon-counts.node.test.ts",
+        "why": "nutzt den Bereich `inbox` als Beispiel",
+        "followUp": "39"
+      },
+      {
+        "pattern": "tests/unit/renderer/src/frame/ribbon-entries.node.test.ts",
+        "why": "nutzt den Bereich `inbox` und ihren Katalog als Beispiel",
+        "followUp": "39"
+      },
+      {
+        "pattern": "tests/unit/renderer/src/frame/ribbon-order.node.test.ts",
+        "why": "nutzt den Bereich `inbox` als Beispiel",
+        "followUp": "39"
+      },
+      {
+        "pattern": "tests/unit/renderer/src/frame/ribbon.node.test.ts",
+        "why": "nutzt den Bereich `inbox` als Beispiel",
+        "followUp": "39"
+      },
+      {
+        "pattern": "tests/unit/renderer/src/frame/sidebar-heading-actions.node.test.ts",
+        "why": "nutzt den Bereich `inbox` als Beispiel",
+        "followUp": "39"
+      },
+      {
+        "pattern": "tests/unit/renderer/src/frame/sidebar-heading.node.test.ts",
+        "why": "nutzt den Bereich `inbox` als Beispiel",
+        "followUp": "39"
+      },
+      {
+        "pattern": "tests/unit/renderer/src/stores/settings.node.test.ts",
+        "why": "nutzt den Bereich `inbox` als Beispiel",
+        "followUp": "39"
+      },
+      {
+        "pattern": "tests/unit/renderer/src/stores/sidebar.test.ts",
+        "why": "nutzt den Bereich `inbox` als Beispiel",
+        "followUp": "39"
+      },
+      {
+        "pattern": ".scratch/mcp-server/prototype/einstellungen/Einstellungen.vue",
+        "why": "Prototyp aus mcp-server/02 (Zustände inbox-aus, inbox-verweis); geduldet ohne Folgeticket, der Prototyp ist ein Prüfmittel",
+        "followUp": "41"
+      },
+      {
+        "pattern": ".scratch/mcp-server/prototype/einstellungen/main.ts",
+        "why": "Prototyp aus mcp-server/02 (Zustände inbox-aus, inbox-verweis): Antworten über `contract.inboxAccess` und `contract.inbox`; geduldet ohne Folgeticket, der Prototyp ist ein Prüfmittel",
+        "followUp": "41"
+      }
+    ]
+  },
+  "canvas": {
+    "files": [
+      "src/shared/plugins/canvas/**",
+      "src/main/ipc/plugins/canvas/**",
+      "src/renderer/src/plugins/canvas/**",
+      "src/shared/contract/canvas.ts",
+      "src/shared/i18n/*/canvas.ts",
+      "src/shared/canvas/parse.ts",
+      "src/shared/canvas/serialize.ts",
+      "src/renderer/src/canvas/**",
+      "src/renderer/src/components/canvas/**",
+      "src/renderer/src/composables/use-canvas-*.ts",
+      "src/renderer/src/stores/canvas-writes.ts",
+      "tests/unit/shared/plugins/canvas.test.ts",
+      "tests/unit/shared/contract/canvas.test.ts",
+      "tests/unit/shared/canvas/parse.test.ts",
+      "tests/unit/shared/canvas/serialize.test.ts",
+      "tests/unit/main/ipc/plugins/canvas.test.ts",
+      "tests/unit/main/ipc/plugins/canvas/**",
+      "tests/unit/renderer/src/canvas/**",
+      "tests/unit/renderer/src/components/canvas/**",
+      "tests/unit/renderer/src/composables/use-canvas-*.ts"
+    ],
+    "except": [
+      {
+        "pattern": "src/renderer/src/canvas/connect.ts",
+        "why": "Bedienung der Fläche, die auch der Workflow-Canvas nutzt"
+      },
+      {
+        "pattern": "src/renderer/src/canvas/drag.ts",
+        "why": "Bedienung der Fläche, die auch der Workflow-Canvas nutzt"
+      },
+      {
+        "pattern": "src/renderer/src/canvas/flow.ts",
+        "why": "Bedienung der Fläche, die auch der Workflow-Canvas nutzt"
+      },
+      {
+        "pattern": "src/renderer/src/canvas/interaction.ts",
+        "why": "Bedienung der Fläche, die auch der Workflow-Canvas nutzt"
+      },
+      {
+        "pattern": "src/renderer/src/components/canvas/CanvasSurface.vue",
+        "why": "Fläche des Workflow-Canvas"
+      },
+      {
+        "pattern": "src/renderer/src/composables/use-canvas-connect.ts",
+        "why": "Bedienung der Fläche, die auch der Workflow-Canvas nutzt"
+      },
+      {
+        "pattern": "src/renderer/src/composables/use-canvas-flow.ts",
+        "why": "Bedienung der Fläche, die auch der Workflow-Canvas nutzt"
+      },
+      {
+        "pattern": "src/renderer/src/composables/use-canvas-keys.ts",
+        "why": "Bedienung der Fläche, die auch der Workflow-Canvas nutzt"
+      },
+      {
+        "pattern": "src/renderer/src/composables/use-canvas-surface.ts",
+        "why": "Bedienung der Fläche, die auch der Workflow-Canvas nutzt"
+      },
+      {
+        "pattern": "tests/unit/renderer/src/canvas/connect.node.test.ts",
+        "why": "Test einer Datei des Kerns"
+      },
+      {
+        "pattern": "tests/unit/renderer/src/canvas/drag.node.test.ts",
+        "why": "Test einer Datei des Kerns"
+      },
+      {
+        "pattern": "tests/unit/renderer/src/canvas/flow*.node.test.ts",
+        "why": "Test einer Datei des Kerns"
+      },
+      {
+        "pattern": "tests/unit/renderer/src/canvas/interaction*.test.ts",
+        "why": "Test einer Datei des Kerns"
+      },
+      {
+        "pattern": "tests/unit/renderer/src/components/canvas/CanvasSurface.test.ts",
+        "why": "Test einer Datei des Kerns"
+      },
+      {
+        "pattern": "tests/unit/renderer/src/components/canvas/xyflow-stub.testutil.ts",
+        "why": "Ersatz von Vue Flow für die Fläche des Kerns"
+      }
+    ]
+  },
+  "worktrees": {
+    "files": [
+      "src/renderer/src/components/work-contexts/WorktreeGroup.vue",
+      "src/shared/plugins/worktrees/**",
+      "src/main/ipc/plugins/worktrees/**",
+      "src/renderer/src/plugins/worktrees/**",
+      "src/shared/worktree-menu-commands.ts",
+      "src/shared/i18n/*/worktrees.ts",
+      "src/shared/git/worktree-step.ts",
+      "src/renderer/src/stores/worktree-commits.ts",
+      "src/renderer/src/stores/worktree-details.ts",
+      "src/renderer/src/stores/worktree-management.ts",
+      "src/renderer/src/sessions/worktree-cleanup.ts",
+      "src/renderer/src/sessions/worktree-offers.ts",
+      "src/renderer/src/search/sources/worktrees.ts",
+      "src/renderer/src/composables/use-worktree-actions.ts",
+      "src/renderer/src/composables/use-worktree-search-sources.ts",
+      "src/renderer/src/composables/use-worktree-view.ts",
+      "src/renderer/src/composables/use-step-announcer.ts",
+      "src/renderer/src/components/worktrees/**",
+      "src/renderer/src/components/sessions/MainFolderMeta.vue",
+      "src/renderer/src/components/sessions/WorktreeActions.vue",
+      "src/renderer/src/components/sessions/WorktreeCappedList.vue",
+      "src/renderer/src/components/sessions/WorktreeCommit.vue",
+      "src/renderer/src/components/sessions/WorktreeCommitList.vue",
+      "src/renderer/src/components/sessions/WorktreeDetails.vue",
+      "src/renderer/src/components/sessions/WorktreeEnded.vue",
+      "src/renderer/src/components/sessions/WorktreeFileList.vue",
+      "src/renderer/src/components/sessions/WorktreeFileRow.vue",
+      "src/renderer/src/components/sessions/WorktreeItem.vue",
+      "src/renderer/src/components/sessions/WorktreeList.vue",
+      "src/renderer/src/components/sessions/WorktreeListSection.vue",
+      "src/renderer/src/components/sessions/WorktreeMainRow.vue",
+      "src/renderer/src/components/sessions/WorktreeMergePicker.vue",
+      "src/renderer/src/components/sessions/WorktreeMeta.vue",
+      "src/renderer/src/components/sessions/WorktreeSection.vue",
+      "src/renderer/src/components/sessions/WorktreeTop.vue",
+      "src/renderer/src/components/dialogs/WorktreeCleanUpDialog.vue",
+      "src/renderer/src/components/dialogs/WorktreeQuestionDialog.vue",
+      "src/renderer/src/components/dialogs/WorktreeRemoveEntriesDialog.vue",
+      "tests/unit/shared/plugins/worktrees.test.ts",
+      "tests/unit/shared/commands.worktrees.test.ts",
+      "tests/unit/shared/git/worktree-step.test.ts",
+      "tests/unit/main/ipc/plugins/worktrees.test.ts",
+      "tests/unit/main/ipc/plugins/worktrees/**",
+      "tests/unit/renderer/src/plugins/worktrees.node.test.ts",
+      "tests/unit/renderer/src/plugins/worktrees.switched.node.test.ts",
+      "tests/unit/renderer/src/stores/worktree-commits.test.ts",
+      "tests/unit/renderer/src/stores/worktrees.feedback.test.ts",
+      "tests/unit/renderer/src/sessions/worktree-cleanup.node.test.ts",
+      "tests/unit/renderer/src/sessions/worktree-offers.node.test.ts",
+      "tests/unit/renderer/src/search/sources/worktrees.node.test.ts",
+      "tests/unit/renderer/src/composables/use-worktree-search-sources.test.ts",
+      "tests/unit/renderer/src/composables/use-step-announcer.test.ts",
+      "tests/unit/renderer/src/components/frame/EnvironmentView.worktree*.test.ts",
+      "tests/unit/renderer/src/components/worktrees/**",
+      "tests/unit/renderer/src/components/sessions/WorktreeContexts.test.ts",
+      "tests/unit/renderer/src/components/sessions/WorktreeCommitList.test.ts",
+      "tests/unit/renderer/src/components/sessions/WorktreeDetails.test.ts",
+      "tests/unit/renderer/src/components/sessions/WorktreeList.step.test.ts",
+      "tests/unit/renderer/src/components/sessions/WorktreeList.test.ts",
+      "tests/unit/renderer/src/components/sessions/WorktreeMergePicker.test.ts",
+      "tests/unit/renderer/src/components/sessions/WorktreeSection.test.ts",
+      "tests/unit/renderer/src/components/sessions/WorktreeTop.test.ts",
+      "tests/unit/renderer/src/components/dialogs/WorktreeCleanUpDialog*.test.ts",
+      "tests/unit/renderer/src/components/dialogs/WorktreeRemoveEntriesDialog.test.ts"
+    ]
+  },
+  "interactions": {
+    "files": [
+      "src/shared/plugins/interactions/**",
+      "src/main/ipc/plugins/interactions/**",
+      "src/renderer/src/plugins/interactions/**",
+      "src/renderer/src/components/interactions/**",
+      "src/renderer/src/composables/use-c4-form.ts",
+      "src/renderer/src/composables/use-c4-proposal.ts",
+      "src/renderer/src/composables/use-c4-review.ts",
+      "src/renderer/src/composables/use-decision-entry.ts",
+      "src/renderer/src/composables/use-decision-open.ts",
+      "src/renderer/src/composables/use-grilling-adoption.ts",
+      "src/renderer/src/composables/use-interaction-guest.ts",
+      "src/renderer/src/composables/use-interaction-handover.ts",
+      "src/renderer/src/composables/use-report-ticket.ts",
+      "src/renderer/src/composables/use-style-rules.ts",
+      "src/renderer/src/composables/use-terminal-decisions.ts",
+      "src/renderer/src/composables/use-version-history.ts",
+      "src/renderer/src/stores/interaction-*.ts",
+      "src/renderer/src/stores/interactions.ts",
+      "src/renderer/src/stores/studio-exchange.ts",
+      "tests/unit/shared/plugins/interactions.test.ts",
+      "tests/unit/main/ipc/plugins/interactions.test.ts",
+      "tests/unit/main/ipc/plugins/interactions/**",
+      "tests/unit/renderer/src/plugins/interactions.node.test.ts",
+      "tests/unit/main/interaction-frame/adoption-harness.ts",
+      "tests/unit/main/interaction-frame/adr-adoption.test.ts",
+      "tests/unit/main/interaction-frame/document-adoption*.test.ts",
+      "tests/unit/main/interaction-frame/grilling-agent.test.ts",
+      "tests/unit/main/interaction-frame/handover.test.ts",
+      "tests/unit/main/interaction-frame/report-followup.test.ts",
+      "tests/unit/main/interaction-frame/style-rules.test.ts",
+      "tests/unit/main/ipc/routes/interactions.test.ts",
+      "tests/unit/renderer/src/components/interactions/**",
+      "tests/unit/renderer/src/components/sessions/NativeChat.context.test.ts",
+      "tests/unit/renderer/src/components/sessions/NativeChat.interactions.test.ts",
+      "tests/unit/renderer/src/components/sessions/NativeChat.planning.test.ts",
+      "tests/unit/renderer/src/composables/use-decision-entry.test.ts",
+      "tests/unit/renderer/src/interactions/chat-binding.node.test.ts",
+      "tests/unit/renderer/src/interactions/feedback-view.node.test.ts",
+      "tests/unit/renderer/src/interactions/style-view.node.test.ts",
+      "tests/unit/renderer/src/stores/interactions.node.test.ts",
+      "tests/unit/shared/interactions/quick/grilling-summary.test.ts",
+      "tests/unit/shared/interactions/quick/style-rules.test.ts",
+      "tests/web/plugins/interactions.ts"
+    ]
+  },
+  "pull-requests": {
+    "files": [
+      "src/shared/plugins/pull-requests/**",
+      "src/main/ipc/plugins/pull-requests/**",
+      "src/renderer/src/plugins/pull-requests/**",
+      "tests/web/plugins/pull-requests.ts"
+    ]
+  },
+  "extension-development": {
+    "files": [
+      "src/shared/plugins/extension-development/**",
+      "src/main/ipc/plugins/extension-development/**",
+      "src/renderer/src/plugins/extension-development/**",
+      "src/shared/contract/extension-development.ts",
+      "src/shared/i18n/*/extension-development.ts",
+      "src/renderer/src/stores/extension-development.ts",
+      "src/renderer/src/components/extensions/ExtensionDevelopmentSection.vue",
+      "tests/unit/shared/plugins/extension-development.test.ts",
+      "tests/unit/main/ipc/plugins/extension-development/**",
+      "tests/unit/main/ipc/plugins/autoren-weg.test.ts",
+      "tests/unit/renderer/src/stores/extension-development.node.test.ts",
+      "tests/unit/renderer/src/plugins/extension-development/**",
+      "tests/unit/renderer/src/components/extensions/ExtensionDevelopmentSection.test.ts",
+      "tests/web/plugins/extension-development.ts"
+    ],
+    "except": [
+      {
+        "pattern": ".scratch/app-rahmen/prototype/einstellungen-neu/**",
+        "why": "Prototyp aus app-rahmen/83 (Zustände der Einstellungen) mit `contract.extensionDevelopment` im Ersatz der API in `zustaende.ts`; geduldet mit dem ganzen Prototyp, denn `main.ts` und `Fenster.vue` lesen `zustaende.ts`. Der Prototyp ist ein Prüfmittel und zieht mit dem Rest von 32 um",
+        "followUp": "32"
+      }
+    ]
+  }
+}

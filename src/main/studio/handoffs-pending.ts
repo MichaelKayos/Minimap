@@ -9,7 +9,7 @@ import type { AbsolutePath, SessionId } from '../../shared/brands'
 import type { Disposable } from '../ports/disposable'
 import type { HandoffQueue } from './handoff-queue'
 
-type Source = Pick<HandoffQueue, 'pending'>
+type Source = Pick<HandoffQueue, 'pending' | 'running'>
 
 export interface HandoffsPending extends Source {
   /** Die Warteschlange meldet sich an, bis `dispose`. */
@@ -21,6 +21,7 @@ export function createHandoffsPending(): HandoffsPending {
   return {
     pending: (environment: AbsolutePath, prototype: string, session: SessionId | undefined) =>
       current?.pending(environment, prototype, session) ?? false,
+    running: () => current?.running() ?? 0,
     provide(source) {
       current = source
       return {

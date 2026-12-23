@@ -52,7 +52,7 @@ function input(fields: Partial<CostDataInput> = {}): CostDataInput {
         ticket({ path: T2, feature: 'alpha', number: '02' })
       ]
     },
-    epics: [{ id: 'e1', title: 'Epos', description: '' }],
+    epics: [{ id: 'e1', title: 'Epos', description: '', features: [] }],
     epicLinks: { e2: [sid('b')] },
     sessions: [],
     prices: builtInPrices(),
@@ -150,7 +150,7 @@ describe('Momentaufnahme schreiben (kosten/09)', () => {
       epics: []
     })
     const linked = teamSnapshotOf(
-      costDataOf(input({ epics: [{ id: 'e2', title: 'Zwei', description: '' }] })),
+      costDataOf(input({ epics: [{ id: 'e2', title: 'Zwei', description: '', features: [] }] })),
       ME,
       '2026-12-19T10:00:00Z'
     )

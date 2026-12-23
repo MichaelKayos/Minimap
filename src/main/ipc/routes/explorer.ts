@@ -42,6 +42,7 @@ export function routeExplorer(router: AppRouter, parts: ExplorerParts): Disposab
         path,
         canInsert,
         insertTitle,
+        imported,
         canOpenBeside,
         inPane = false,
         reload,
@@ -56,7 +57,18 @@ export function routeExplorer(router: AppRouter, parts: ExplorerParts): Disposab
         parts,
         environmentPathOf(sender),
         path,
-        { canInsert, insertTitle, canOpenBeside, inPane, reload, paneLocked, paneLayout, newSession, newSessionFiles },
+        {
+          imported,
+          canInsert,
+          insertTitle,
+          canOpenBeside,
+          inPane,
+          reload,
+          paneLocked,
+          paneLayout,
+          newSession,
+          newSessionFiles
+        },
         sender
       ),
     linkTarget: async (path, sender) => {

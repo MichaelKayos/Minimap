@@ -15,7 +15,7 @@ interface TerminalCase {
   name: string
   shell: string
   fallbackLocale: string
-  /** `null`: `findClaude` wurde noch nicht gefragt. */
+  /** `null`: `locateClaude` wurde noch nicht gefragt. */
   resolved: { kind: string; file: string; env: Record<string, string> } | null
   /** Locale-Variablen des Prozesses, falls die Login-Shell das Terminal startet. */
   processEnv?: Record<string, string>
@@ -60,7 +60,7 @@ describe('Unix-Start: das Terminal', () => {
       for (const name of ['LANG', 'LC_ALL', 'LC_CTYPE']) vi.stubEnv(name, processEnv?.[name])
       const login = vi.fn<LoginShell>(async () => ok(resolved ? runtimeOutput(resolved) : ''))
       const platform = createUnixPlatform(flavorOf(shell, fallbackLocale), login, vi.fn<DirectRun>())
-      if (resolved) await platform.findClaude()
+      if (resolved) await platform.locateClaude()
 
       const terminal = platform.claudeTerminal(args)
 

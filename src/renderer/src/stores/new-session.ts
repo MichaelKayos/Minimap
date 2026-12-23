@@ -33,6 +33,7 @@ import { sameContent, type Pane } from '../frame/layout'
 import { useViewStore, type DropTarget } from './view'
 import { followCommands } from '../menus/window-commands'
 import type { SessionId } from '../../../shared/brands'
+import { usePersonalTargetStore } from './personal-target'
 import { retryRequest } from '../sessions/new-session-form'
 
 type StartDestination = Pick<NewSessionState, 'onStarted'>
@@ -128,12 +129,15 @@ export const useNewSessionStore = defineStore('newSession', () => {
     return request || ticket ? startBackground(request, ticket) : quickStart(false)
   }
 
+  async function startNativeOrAsk(fromMenu: boolean) {
+    if (!startup.sessionBlock && nativeQuickStart && (await nativeQuickStart())) return
+    const shown = fromMenu ? view.worktree : undefined
+    return openDialog(shown && { name: '', prompt: '', worktree: shown.path ?? NO_WORKTREE })
+  }
   async function quickStart(fromMenu: boolean) {
     if (fromMenu || !providerSettings.current) await providerSettings.refreshBackground()
     if (!providerSettings.backgroundDefault || settings.values.preferredSessionKind === 'native') {
-      if (!startup.sessionBlock && nativeQuickStart && (await nativeQuickStart())) return
-      const shown = fromMenu ? view.worktree : undefined
-      return openDialog(shown && { name: '', prompt: '', worktree: shown.path ?? NO_WORKTREE })
+      return startNativeOrAsk(fromMenu)
     }
     if (fromMenu && quickStartInWorktree?.()) return
     await startBackground()
@@ -234,9 +238,10 @@ export const useNewSessionStore = defineStore('newSession', () => {
       if (!target && (terminals.newSession?.requestId !== state.requestId || terminals.newSession.build.cancelling))
         return { ok: false, failure: { kind: 'worktree-cancelled', message: m().start.steps.cancelled.worktree } }
     }
-    return api.newSession
-      .start(startInput(state, terminal))
-      .catch((error: unknown) => ({ ok: false as const, failure: readableFailure(error) }))
+    return usePersonalTargetStore().startTerminal(
+      startInput(state, terminal),
+      () => !!target || terminals.newSession?.requestId === state.requestId
+    )
   }
   function completeStart(current: NewSessionState, sessionId: SessionId, target?: BackgroundTarget) {
     void providerSettings.remember(current.request?.providerId === 'gemini' ? targets.gemini : targets.background)
@@ -469,7 +474,7 @@ export const useNewSessionStore = defineStore('newSession', () => {
   /** Die Übergabe gilt erst mit der ID der gestarteten Session, auch nach einer Rückfrage. */
   function startHandoff(prompt: string, started: () => void): boolean {
     if (dialogs.busy() || dialogs.question || isStarting() || !startup.requireClaude()) return false
-    const request: LaunchRequest = { folder: '', name: '', permissionMode: 'manual', remember: false, prompt }
+    const request: LaunchRequest = { folder: '', name: '', profile: 'approval', remember: false, prompt }
     void startNewSessionNow(request, undefined, {
       onStarted(id) {
         showStartedSession(id, {})
@@ -496,10 +501,10 @@ export const useNewSessionStore = defineStore('newSession', () => {
     }),
     // Jedes Ende ohne Schlüssel; hier zählt nur das des Start-Terminals.
     api.terminal.onExit(({ kind, connection, exit }) => {
-      const id = startConnection?.connection === connection ? startConnection?.requestId : undefined
+      if (kind !== 'start' || !startConnection || startConnection.connection !== connection) return
       const current = terminals.newSession
-      if (kind !== 'start' || id === undefined || !current?.inTerminal || current.requestId !== id) return
-      if (exit.kind === 'host-lost' && exit.restartBlocked) blockedRequest = id
+      if (!current?.inTerminal || current.requestId !== startConnection.requestId) return
+      if (exit.kind === 'host-lost' && exit.restartBlocked) blockedRequest = current.requestId
     })
   ])
 

@@ -11,7 +11,7 @@ import {
 import { collect } from '../../shared/util/collect'
 import { follow, poll } from '../../shared/util/follow'
 import { createDeferrals } from './deferrals'
-import type { AppData } from '../ports/app-data'
+import type { InboxProfile } from '../ports/inbox-profile'
 import type { Disposable } from '../ports/disposable'
 import type { EnvironmentFiles } from '../ports/environment-files'
 import { inboxWatchRule } from './watch-rule'
@@ -33,7 +33,7 @@ export const emptyInboxSnapshot: InboxSnapshot = {
 type InboxListener = (snapshot: InboxSnapshot) => void
 
 interface InboxDependencies {
-  data?: AppData
+  data?: InboxProfile
   files: Pick<EnvironmentFiles, 'kind' | 'list' | 'readText' | 'checkReference'>
   watcher: FileWatcher
   /** Der Branch oder der abgelöste Commit des Ordners. Außerhalb eines Repositorys leer. */
@@ -328,6 +328,7 @@ export { createInboxSearch } from './search'
 export { previewInboxProfile, saveInboxProfile } from './profile-writer'
 
 export { createInboxDelivery, type InboxDelivery } from './delivery-service'
+export { inspectSessionIds } from './delivery-journal'
 export { createInboxThreadWriter, type InboxThreadWriter } from './thread-writer'
 export { writeInboxAnswer } from './write-answer'
 export { answerInboxQuestion } from './question-actions'
@@ -339,6 +340,7 @@ export {
   type AutopilotQuestions,
   type AutopilotQuestionSessions
 } from './autopilot-questions'
+export { createAutopilotDecisions } from './autopilot-decisions'
 export { createInboxAccess, type InboxAccess } from './access'
 
 export { createInboxCoordinator, type InboxCoordinator } from './coordinator'

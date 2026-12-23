@@ -6,7 +6,7 @@ import type { ReviewContext } from '../../composables/use-review-actions'
 import BugLinks from './BugLinks.vue'
 import GuideSummary from './GuideSummary.vue'
 import { useMessages } from '../../composables/use-i18n'
-import TicketChanges from '../git-bar/TicketChanges.vue'
+import { usePluginSlotsStore } from '../../stores/plugin-slots'
 import GuideNavigation from './GuideNavigation.vue'
 import GuidePoint from './GuidePoint.vue'
 import GuideVerdict from './GuideVerdict.vue'
@@ -17,6 +17,8 @@ const t = useMessages()
 const words = computed(() => t.value.workflow.guide)
 const point = computed(() => props.guide.current)
 const changes = computed(() => props.context.changes)
+/** Die Änderungen des Tickets zeigt die Erweiterung Git (architecture/134). */
+const pluginSlots = usePluginSlotsStore()
 const heading = useTemplateRef('heading')
 const body = useTemplateRef('body')
 function focus() {
@@ -69,7 +71,9 @@ function key(event: KeyboardEvent) {
       <template v-if="guide.diff">
         <p v-if="point">{{ point.expected }}</p>
         <div class="embedded">
-          <TicketChanges
+          <component
+            :is="pluginSlots.panes.ticketChanges"
+            v-if="pluginSlots.panes.ticketChanges"
             :ticket="context.ticket"
             :changes="changes"
             :notes="context.notes"

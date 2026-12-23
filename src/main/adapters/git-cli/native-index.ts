@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto'
 import { relativePath } from '../../../shared/workflow/paths'
 import type { HostPlatform } from '../../ports/host-platform'
 import type { IndexFile, NativeIndex } from '../../ports/native-index'
+import type { GitHubClient } from '../../ports/github-client'
 import { nativePublish } from './native-publish'
 
 type Run = (cwd: string, args: string[]) => Promise<string | undefined>
@@ -44,12 +45,19 @@ function changes(text: string) {
   return { files, partial }
 }
 
+function exactFile(data: string | undefined, path: string): data is string {
+  return !!data && mode.test(data) && data.endsWith('\t' + path + '\0') && data.split('\0').length === 2
+}
 async function blob(run: Run, cwd: string, path: string, head: boolean) {
   const data = await run(cwd, head ? ['ls-tree', '-z', 'HEAD', '--', path] : ['ls-files', '--stage', '-z', '--', path])
   if (data === '') return null
-  if (!data || !mode.test(data) || !data.endsWith('\t' + path + '\0') || data.split('\0').length !== 2) return
+  if (!exactFile(data, path)) return
   const oid = /^100644 (?:blob )?([a-f0-9]{40}(?:[a-f0-9]{24})?)(?: 0)?\t/.exec(data)?.[1]
   if (!oid) return
+  return readBlob(run, cwd, oid)
+}
+
+async function readBlob(run: Run, cwd: string, oid: string) {
   const size = Number(await run(cwd, ['cat-file', '-s', oid]))
   if (!Number.isSafeInteger(size) || size > limit) return
   const text = await run(cwd, ['cat-file', 'blob', oid])
@@ -120,7 +128,7 @@ async function clean(run: Run, cwd: string, path: string, raw: string) {
   }
 }
 
-export function nativeIndex(platform: Pick<HostPlatform, 'runGit'>): NativeIndex {
+export function nativeIndex(platform: Pick<HostPlatform, 'runGit'>, github: GitHubClient): NativeIndex {
   const run: Run = async (cwd, args) => {
     const result = await platform.runGit(
       [
@@ -139,7 +147,7 @@ export function nativeIndex(platform: Pick<HostPlatform, 'runGit'>): NativeIndex
     if (!('reason' in result) && result.exitCode === 0) return result.stdout
   }
   return {
-    publish: nativePublish(platform),
+    publish: nativePublish(platform, github),
     clean: (cwd, path, raw) => clean(run, cwd, path, raw),
     async list(cwd) {
       if ((await run(cwd, ['rev-parse', '--show-prefix']))?.replace(/\r?\n$/, '') !== '') return

@@ -85,17 +85,17 @@ describe('Zugriff einer nativen Session (infrastructure/27)', () => {
       disabled: true
     })
     const full = permissionItems({
-      profiles: ['read-only', 'approval', 'workspace', 'bypass'],
+      profiles: ['read-only', 'approval', 'workspace', 'full'],
       approval: true,
       commands: true,
       planAvailable: true,
       planReserved: true,
       claude: false
     })
-    expect(full.map(({ key }) => key)).toEqual(['read-only', 'plan', 'approval', 'shell', 'workspace', 'bypass'])
+    expect(full.map(({ key }) => key)).toEqual(['read-only', 'plan', 'approval', 'shell', 'workspace', 'full'])
     expect(full.find(({ key }) => key === 'workspace')).toMatchObject({ detail: words.workspaceHint })
-    expect(full.find(({ key }) => key === 'bypass')).toMatchObject({
-      label: words.profiles.bypass,
+    expect(full.find(({ key }) => key === 'full')).toMatchObject({
+      label: words.profiles.full,
       detail: words.bypassHint
     })
     expect(full.find(({ key }) => key === 'plan')).toMatchObject({ disabled: false, detail: m().nativePlan.reserved })

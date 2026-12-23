@@ -1,0 +1,1 @@
+Probe-Erweiterung mit eigener Ansicht im Feld (erweiterungen/24). Gehört nach userData/extensions/ansicht-probe/. Sie belegt die Endung `.count` (`contributes.paneKinds.zaehlung`); ihr Renderer-Bündel lädt erst, wenn ein Feld eine solche Datei öffnet. Die Ansicht zeigt Name und erste Zeile der Datei; steht dort `ungueltig`, zeigt das Feld den Quelltext mit ihrem Hinweis.

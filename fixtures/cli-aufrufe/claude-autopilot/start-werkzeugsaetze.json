@@ -1,0 +1,39 @@
+[
+  {
+    "launcher": "run",
+    "args": [
+      "--bg",
+      "--permission-mode=auto",
+      "--mcp-config",
+      "/d/studio.json",
+      "/d/ext.json",
+      "--strict-mcp-config",
+      "--allowedTools",
+      "mcp__studio__report_result",
+      "mcp__studio__check_snapshot",
+      "mcp__studio__check_expect",
+      "mcp__studio__check_capture",
+      "mcp__studio__check_open",
+      "mcp__studio__check_click",
+      "mcp__studio__check_fill",
+      "mcp__studio__check_select",
+      "mcp__studio__check_scroll",
+      "mcp__studio__dev_resize",
+      "mcp__studio__dev_refresh",
+      "mcp__studio__open_dev_browser",
+      "mcp__studio__dev_status",
+      "mcp__studio__dev_close",
+      "mcp__studio__dev_feedback",
+      "mcp__extensions__scaffold_extension",
+      "mcp__extensions__validate_manifest",
+      "mcp__extensions__build_extension",
+      "mcp__extensions__reload_extension",
+      "mcp__extensions__extension_status",
+      "mcp__extensions__describe_api",
+      "mcp__extensions__list_events",
+      "mcp__extensions__events_since"
+    ],
+    "env": {},
+    "cwd": "/projekt"
+  }
+]

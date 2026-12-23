@@ -4,6 +4,9 @@
  * fehlt eine, ist sie aus oder schlug sie fehl, startet nicht, wer sie braucht („braucht X“ in der Liste). Was eine
  * Instanz nutzen kann: die laufenden Kern-Erweiterungen, die Nutzerdaten und Erweiterungen desselben Ordners
  * (`<id>.<scope>`), nie die eines anderen Ordners.
+ *
+ * Hierher kommen nur die eingetragenen: Wer nicht im Register steht (`registerUserExtensions`, `name-conflict`), hat
+ * die Aufsicht vorher mit Grund abgeschaltet (erweiterungen/19).
  */
 import { startOrder } from '../../../shared/plugins/order'
 import type { MainPart } from './user-extensions'

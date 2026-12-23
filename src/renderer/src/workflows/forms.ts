@@ -1,5 +1,5 @@
 import * as v from 'valibot'
-import { templateReferences } from '../../../shared/workflows/bindings'
+import { fillReferences } from '../../../shared/workflows/bindings'
 import type { WorkflowDefinition, WorkflowNode } from '../../../shared/workflows/model'
 import { taskSettingsSchema, definitionSettingsSchema, type WorkflowField } from '../../../shared/workflows/settings'
 import { relativePath } from '../../../shared/workflow/paths'
@@ -62,17 +62,12 @@ export function previewPrompt(
   sources: Source[],
   examples: ReadonlyMap<string, string>
 ): { text: string } | { reason: 'syntax' | 'invalid' | 'unknown' } {
-  const keys = templateReferences(prompt)
-  if (!keys) return { reason: 'syntax' }
-  const values = new Map<string, string>()
-  for (const key of keys) {
+  return fillReferences(prompt, (key) => {
     const source = sources.find((item) => item.key === key)
     if (!source) return { reason: 'unknown' }
     const value = exampleValue(source.type, examples.get(key) ?? '')
-    if (value === undefined) return { reason: 'invalid' }
-    values.set(key, String(value))
-  }
-  return { text: prompt.replace(/\{\{([^{}]*)\}\}/gu, (_, key: string) => values.get(key.trim()) ?? '') }
+    return value === undefined ? { reason: 'invalid' } : { value: String(value) }
+  })
 }
 type Settings = Record<string, unknown>
 function update(current: Settings | undefined, patch: Settings) {

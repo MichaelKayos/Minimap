@@ -7,11 +7,10 @@
  * Rückfrage, die genau einmal beantwortet wird, auch über „Bestätigen“.
  */
 import { onMounted, useId, useTemplateRef } from 'vue'
-import { appShortcut } from '../../app/shortcut'
 import { useMessages } from '../../composables/use-i18n'
 import AppIcon from '../ui/AppIcon.vue'
 import ModalDialog from '../ui/ModalDialog.vue'
-import { dialogKey, type DialogKeyEvent } from '../../workflow/dialog-keys'
+import { dialogShortcuts, submitOnShortcut } from '../../workflow/dialog-shortcut'
 
 const props = defineProps<{
   title: string
@@ -30,7 +29,7 @@ defineSlots<{
 
 const form = useTemplateRef('form')
 const t = useMessages()
-const keys = { cancel: 'Esc', submit: appShortcut.label('Enter') }
+const keys = dialogShortcuts()
 // Eigene ID je Dialog: Die Auswahl der Vorlagen liegt über einem anderen (session-templates/05).
 const titleId = useId()
 
@@ -43,23 +42,8 @@ function submit(answer: (run: () => void) => void): void {
   else emit('submit')
 }
 
-const pick = ({ key, ctrlKey, metaKey, repeat, isComposing }: KeyboardEvent): Omit<DialogKeyEvent, 'target'> => ({
-  key,
-  ctrlKey,
-  metaKey,
-  repeat,
-  isComposing
-})
-
 function keydown(event: KeyboardEvent): void {
-  const target = event.target instanceof Element ? event.target : null
-  const action = dialogKey({ ...pick(event), target }, appShortcut.modifier, props.busy)
-  if (action === 'pass') return
-  event.preventDefault()
-  if (action !== 'submit') return
-  // Wie ein Klick auf den Knopf: Ist er gesperrt, geschieht nichts.
-  const submit = form.value?.querySelector<HTMLButtonElement>('button[type="submit"]')
-  if (submit && !submit.disabled) form.value?.requestSubmit(submit)
+  submitOnShortcut(event, form.value, props.busy)
 }
 </script>
 

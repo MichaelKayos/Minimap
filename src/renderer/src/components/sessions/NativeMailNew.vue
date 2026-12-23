@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useNativeTeam } from '../../composables/use-native-team'
+import { useAgentDefaults } from '../../composables/use-agent-defaults'
 import { useMessages } from '../../composables/use-i18n'
 import type { NativeMail } from '../../composables/use-native-mail'
 import type { NativeSnapshot } from '../../../../shared/sessions/native-session'
@@ -17,7 +18,8 @@ const { agent, providers, places, folder, data, model, role, account, checking, 
   () => {}
 )
 const name = ref('')
-const labels = computed(() => (role.value ? messages.value.inboxProfile.presets[role.value] : undefined))
+const { find } = useAgentDefaults()
+const chosen = computed(() => find(role.value))
 const normalized = (value: string) => value.trim().toLowerCase()
 const names = computed(
   () =>
@@ -28,7 +30,7 @@ const names = computed(
     )
 )
 const duplicate = computed(() => !!name.value.trim() && names.value.has(normalized(name.value)))
-const roleName = computed(() => labels.value?.[0] ?? '')
+const roleName = computed(() => chosen.value?.title ?? '')
 watch(roleName, (next, old) => {
   if (!name.value || name.value === old) name.value = next
 })
@@ -46,7 +48,7 @@ function add() {
     accountId: parse(accountId, account.value),
     folder: folder.value,
     model: model.value,
-    ...(labels.value ? { role: labels.value[0], instructions: labels.value[1] } : {})
+    ...(chosen.value ? { role: chosen.value.title, instructions: chosen.value.instructions } : {})
   })
 }
 </script>

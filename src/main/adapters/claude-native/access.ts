@@ -3,13 +3,33 @@ import * as v from 'valibot'
 import type { NativeConnection } from '../../../shared/sessions/native-provider'
 import { accountId, type NativeReason } from '../../../shared/sessions/native-values'
 import { parsedJson } from '../../../shared/workflow/repo-config'
+import { CLAUDE_AUTH_STATUS } from '../../../shared/cli-calls/claude-runs'
+import { isCliCallRefusal, stopReasonOf, type CallValues } from '../../../shared/cli-calls/types'
+import type { AgentCliOptions, CliCalls } from '../../ports/agent-cli'
 import type { ClaudeProcess } from '../../ports/claude-cli'
+import type { NativePrintResult } from './request'
 
+/** Proben und Anmeldung über den Startdienst (`claude.probe`, cli-aufrufe/03). */
+export type Probes = Pick<CliCalls, 'start'> & Partial<Pick<CliCalls, 'overrides'>>
+/** Wie die Plattform `claude -p` startet; der Startdienst kommt darüber (`claudeAgentCli`). */
 export type Print = NonNullable<ClaudeProcess['printClaude']>
 
-// printClaude startet nur direkt aufgelöste Programme in einer gefilterten Umgebung.
+/** Eine Probe; ein Aufruf, der sich nicht zusammensetzen lässt, startet nicht und behält seinen Grund (cli-aufrufe/08). */
+export async function probePrint(
+  probes: Probes,
+  values: CallValues,
+  options: AgentCliOptions,
+  stdout: (text: string) => void
+): Promise<NativePrintResult> {
+  const result = await probes.start('claude.probe', { values }, options, stdout)
+  return isCliCallRefusal(result) ? { reason: stopReasonOf(result.reason) } : result
+}
+
+// Der Startdienst startet `claude -p` nur direkt aufgelöst in einer gefilterten Umgebung.
 // --bare würde die Anmeldung des Nutzers abschalten und einen API-Schlüssel verlangen.
-export const isolated = ['--safe-mode', '--setting-sources', '']
+// Mit `--setting-sources ''` lädt Claude Code 2.1.353 keine CLAUDE.md, Skills, Plugins oder Hooks des Nutzers (Messung
+// in `.scratch/agenten-zugriff/research/codex-messung/ergebnis.md`). Proben und Anmeldung laufen mit `--safe-mode`,
+// wenn `cli-calls.json` ihn setzt (Q29); ihr Aufruf steht im Aufrufkatalog (`shared/cli-calls/claude-runs.ts`).
 const status = v.object({ loggedIn: v.boolean() })
 const subscription = v.object({
   authMethod: v.literal('claude.ai'),
@@ -41,7 +61,7 @@ function account(data: unknown, exitCode: number): NativeConnection {
 }
 
 export async function checkAccess(
-  print: Print | undefined,
+  print: Probes | undefined,
   available: () => Promise<boolean>,
   signal: AbortSignal,
   cwd?: string
@@ -50,9 +70,10 @@ export async function checkAccess(
   try {
     if (!(await available())) return unavailable('permission-required')
     let output = ''
-    const result = await print(
-      [...isolated, 'auth', 'status', '--json'],
-      { cwd, stdin: '', deadline: Date.now() + 10000, signal },
+    const result = await probePrint(
+      print,
+      CLAUDE_AUTH_STATUS,
+      { cwd, deadline: Date.now() + 10000, signal },
       (part) => {
         if (output.length <= 16384) output += part.slice(0, 16385)
       }

@@ -31,7 +31,7 @@ import { useNoticesStore } from '../../stores/notices'
 import { useWorkflowBoardStore } from '../../stores/workflow-board'
 import WorkflowDialog from '../workflow/WorkflowDialog.vue'
 import CreatedPaths from './CreatedPaths.vue'
-import { groupPlan } from '../../setup/plan-groups'
+import { groupPlan, skillItems } from '../../setup/plan-groups'
 import { providerAvailability, resolveInitialProvider } from '../../sessions/new-session-form'
 import { useSettingsStore } from '../../stores/settings'
 import { useSetupStore } from '../../stores/setup'
@@ -39,6 +39,7 @@ import { useStartupStore } from '../../stores/startup'
 import SetupActions from './SetupActions.vue'
 import SetupLanguage from './SetupLanguage.vue'
 import SetupPlanView from './SetupPlanView.vue'
+import SetupTicketsSkill from './SetupTicketsSkill.vue'
 
 const props = defineProps<{ environmentName: string }>()
 const emit = defineEmits<{ close: [] }>()
@@ -60,7 +61,7 @@ const providerId = ref<AgentProviderId>(
 const { busy, result, submit } = useSetupRun(
   {
     canSubmit: () => canSubmit.value,
-    request: () => runInput(locked.value, root.value, language.value),
+    request: () => runInput(locked.value, root.value, language.value, ticketsSkill.value),
     reload: () => load(locked.value ? undefined : root.value),
     // Ohne bereiten gewählten Anbieter keine Einrichtungs-Session.
     startWanted: () =>
@@ -79,16 +80,32 @@ const { busy, result, submit } = useSetupRun(
     startSession: (start) => workflow.startSetupSession(start)
   }
 )
-/** Ticket-Ordner, Sprache der Dateien (setup-onboarding/05, vorbelegt mit der der App) und der Plan dazu. */
-const { root, language, plan, items, checking, loadFailed, locked, load, input, chooseLanguage, dispose } =
-  useSetupPlan(currentLanguage(), {
-    plan: (request) => api.setup.plan(request),
-    setTimer: (run, ms) => {
-      const id = setTimeout(run, ms)
-      return () => clearTimeout(id)
-    },
-    busy: () => busy.value
-  })
+/**
+ * Ticket-Ordner, Sprache der Dateien (setup-onboarding/05, vorbelegt mit der der App), der Haken für den
+ * Standard-Skill (setup-onboarding/07, nicht vorbelegt) und der Plan dazu.
+ */
+const {
+  root,
+  language,
+  ticketsSkill,
+  plan,
+  items,
+  checking,
+  loadFailed,
+  locked,
+  load,
+  input,
+  chooseLanguage,
+  chooseTicketsSkill,
+  dispose
+} = useSetupPlan(currentLanguage(), {
+  plan: (request) => api.setup.plan(request),
+  setTimer: (run, ms) => {
+    const id = setTimeout(run, ms)
+    return () => clearTimeout(id)
+  },
+  busy: () => busy.value
+})
 onMounted(() => void load(undefined))
 onBeforeUnmount(dispose)
 
@@ -98,7 +115,11 @@ const notice = computed(() => configuredNotice(plan.value, result.value))
 const finished = computed(() => isFinished(result.value))
 const failure = computed(() => failureOf(result.value))
 const failureText = computed(() =>
-  setupFailureText(failure.value, { dialog: t.value.setup.dialog, file: t.value.failures.file })
+  setupFailureText(failure.value, {
+    dialog: t.value.setup.dialog,
+    file: t.value.failures.file,
+    skill: t.value.workflows.skillDialog.reasons
+  })
 )
 const canSubmit = computed(() =>
   canSubmitNow({ plan: plan.value, checking: checking.value, busy: busy.value, result: result.value })
@@ -106,6 +127,7 @@ const canSubmit = computed(() =>
 
 /** Was geschieht, nach Zweck geordnet; was schon da ist und bleibt, liegt eingeklappt darunter. */
 const groups = computed(() => groupPlan(items.value))
+const skillFolders = computed(() => skillItems(items.value))
 
 /** Während der ersten Prüfung gibt es noch keine Liste, die blass stehen bleiben könnte. */
 const firstCheck = computed(() => checking.value && !items.value.length)
@@ -181,6 +203,8 @@ const createdBefore = computed(() => t.value.setup.dialog[createdNote(failure.va
         <!-- Während geprüft wird oder der Pfad nicht taugt, ist die Liste die des letzten tauglichen Plans: blass. -->
         <SetupPlanView v-else :groups="groups" :stale="stale" />
       </section>
+
+      <SetupTicketsSkill :checked="ticketsSkill" :items="skillFolders" :disabled="busy" @choose="chooseTicketsSkill" />
 
       <p class="later">{{ t.setup.dialog.later }}</p>
     </template>

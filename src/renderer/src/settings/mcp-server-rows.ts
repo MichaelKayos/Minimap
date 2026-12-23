@@ -18,7 +18,7 @@ import {
 } from '../../../shared/mcp/endpoint'
 import type { McpCallEntry, McpCallOutcome, McpClientEntry, McpMonitorSnapshot } from '../../../shared/mcp/monitor'
 
-/** Die Zeilen: die beiden Server am Endpunkt und `studio`, der intern bleibt und nur lesend dasteht (Q2). */
+/** Die Zeilen: die Server am Endpunkt (auch `minimap`, agenten-zugriff/14) und `studio`, der intern bleibt und nur lesend dasteht (Q2). */
 export type McpServerRowId = McpServerName | 'studio'
 
 export interface McpServerRowView {
@@ -73,7 +73,8 @@ type StatusPart =
 
 /**
  * Der Zustand einer Zeile; die Zahlen nur, solange der Endpunkt läuft und der Server an ist. An, aber nicht
- * eingehängt (die Inbox ist aus), heißt *nicht verfügbar*: Anfragen bekämen `server-disabled`.
+ * eingehängt (die Inbox ist aus oder noch nicht gestartet: kein Ordner offen, erweiterungen/41), heißt
+ * *nicht verfügbar*: Anfragen bekämen `server-disabled`.
  */
 export function statusParts(row: McpServerRowView, endpointRunning: boolean): StatusPart[] {
   if (row.path === undefined) return [{ kind: 'internal' }]
@@ -120,6 +121,16 @@ export const clientLabel = (client: McpClientEntry, unknown: string): string =>
 /** Rot steht nur ein Fehlschlag; ein Grund wie „Ordner nicht offen“ ist eine Ablehnung und steht fett (Q27). */
 export const isFailedOutcome = (outcome: McpCallOutcome): boolean =>
   outcome === 'tool-failed' || outcome === 'call-failed' || outcome === 'failed'
+
+/** Das Werkzeug des Blicks am Server `minimap` (`toolNameOf('view.capture')`, agenten-zugriff/09). */
+export const GLANCE_TOOL = 'view_capture'
+
+/**
+ * Was die Spalte *Werkzeug* nennt: ein gelungener Blick als Wort aus dem Katalog („Blick aufgenommen“, 09.6), denn
+ * Minimap behält das Bild nicht; sonst der Name des Werkzeugs.
+ */
+export const callLabel = (call: Pick<McpCallEntry, 'tool' | 'outcome'>, glanceTaken: string): string =>
+  call.tool === GLANCE_TOOL && call.outcome === 'ok' ? glanceTaken : call.tool
 
 /** Uhrzeit in der Sprache des Fensters: Aufrufe mit Sekunden, Clients seit wann ohne. */
 export const clockTime = (at: number, language: string, seconds: boolean): string =>

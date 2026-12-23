@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { opensCommands } from '@src/renderer/src/composables/use-plugin-scopes'
 import { pluginPages } from '@src/renderer/src/plugins'
 import { systemMonitorRenderer } from '@src/renderer/src/plugins/system-monitor'
 
@@ -9,7 +10,8 @@ describe('Renderer-Teil des Systemmonitors (erweiterungen/04)', () => {
     expect(monitor && 'component' in monitor).toBe(true)
   })
 
-  it('hat einen Handler für seinen Befehl ans Fenster', () => {
-    expect(Object.keys(systemMonitorRenderer.commands)).toEqual(['system-monitor'])
+  it('hat einen Handler für seinen Befehl ans Fenster, aus `opens` statt aus einer Fabrik (erweiterungen/19)', () => {
+    expect(Object.keys(opensCommands(systemMonitorRenderer.plugin))).toEqual(['system-monitor'])
+    expect('commands' in systemMonitorRenderer).toBe(false)
   })
 })

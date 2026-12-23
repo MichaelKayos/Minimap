@@ -36,7 +36,7 @@ Stand: Grilling vom 2026-12-10, Entscheidungen Q1–Q30, nach dem Clickdummy Q31
 - **Ohne Nutzer entscheiden** (Q6): Basis ist der aktuelle `HEAD` des Hauptordners, das Ergebnis bleibt auf dem Worktree-Branch `minimap/<feature>/<nn-slug>`. Minimap legt den Worktree vor dem Start an; im Automatikbetrieb immer mit Worktree. Die Session fragt nur bei echter Unklarheit und steht dann auf *braucht dich*.
 - **Ende eines Laufs** (Q7): Ticket in der Prüfspalte (`stage: verify`). Worktree und Branch bleiben, kein Merge, kein Aufräumen. Ist der Check rot, bleibt das Ticket in „Bauen“ mit Kommentar; kein automatischer neuer Versuch.
 - **Gleichzeitigkeit** (Q8): ab Werk 1, einstellbar bis 4. Nur eine Session mit Status *läuft* belegt einen Platz; *braucht dich* und *frei* geben ihn frei.
-- **Reihenfolge** (Q9): Epic-Reihenfolge, dann Feature alphabetisch, dann kleinste Ticketnummer.
+- **Reihenfolge** (Q9, geändert durch [Q87](specs/rechneruebergreifend.md#priorität)): Wie im Feature Backlog, je Feature die kleinste Ticketnummer zuerst.
 - **Lebensdauer** (Q10): Der Wächter läuft nur, solange ein Fenster mit dem Ordner offen ist. Gestartete Sessions laufen als `claude --bg` trotzdem weiter. Der Schalter bleibt gespeichert; beim nächsten Öffnen macht der Wächter weiter. Betrieb ohne Fenster (Tray) später als eigenes Ticket.
 - **Ort im Code** (Q11): im Hauptprozess, mit dem vorhandenen Dateiwächter auf `.scratch/` und der Statusabfrage (`claude agents --json`). Er schreibt das Ticket selbst; dafür kommt ein Schreibweg für `sessions:` und `stage` in den Hauptprozess, den heute die Oberfläche geht.
 - **Der Worktree ist der Anspruch** (Q12): Minimap legt zuerst den Worktree mit Branch `minimap/<feature>/<nn-slug>` an; ein Ticket mit Worktree ist beansprucht, ablesbar aus `git worktree list`, auch nach einem Neustart. `stage` und `sessions:` schreibt Minimap in die Kopie des Tickets im Worktree (`worktree-management` Q10), nie in den Hauptordner.
@@ -119,6 +119,10 @@ Stand: Grilling vom 2026-12-10, Entscheidungen Q1–Q30, nach dem Clickdummy Q31
 - **Befehle und Dateien einer gescheiterten Vorbereitung** (Q82, präzisiert Q78): Sind die Befehle der Vorbereitung nicht zugelassen oder ließen sich Dateien nicht kopieren, stehen die Befehle bzw. Dateien als eigenes Feld unter dem Ursachenwort in „Hängengeblieben“, nicht unter „Ausgabe“.
 - **Session nach `launched`** (Q83): Taucht nach einem Start mit `launched` binnen 5 Minuten eine Session im Worktree auf, übernimmt der Autopilot sie als „automatisch“; eine spätere gilt als Session des Nutzers.
 - **Git-Prüfung scheitert** (Q84): Scheitert die Frage an Git, ob der Worktree eines Fehlstarts noch da ist, gilt er als vorhanden; das Ticket bleibt unter „Hängengeblieben“, nie zwei Worktrees für ein Ticket.
+
+### Über Rechner hinweg (Grilling 2026-12-19)
+
+Plan in [specs/rechneruebergreifend.md](specs/rechneruebergreifend.md), Entscheidungen Q85–Q116, Tickets 18–28, dazu `workflow-board/59–62` und `the-minimap-cli/01–05`. Kurz: Markierung „Autopilot“ und Priorität stehen im Repo (Q85, Q86, Q93; ändert Q3, Q4 und Q51), der Wächter holt in der Reihenfolge des Feature Backlogs (Q87; ändert Q9), holt und spult vor (Q89, [ADR 0029](../../docs/adr/0029-der-autopilot-holt-und-spult-vor.md)), erkennt Ansprüche anderer Rechner am Remote-Branch (Q94, Q108), bremst bei zu viel Ungeprüftem (Q96), und läuft auch ohne Fenster (Q91, [ADR 0030](../../docs/adr/0030-minimap-ohne-fenster.md)).
 
 ## Dialog „Autopilot“
 

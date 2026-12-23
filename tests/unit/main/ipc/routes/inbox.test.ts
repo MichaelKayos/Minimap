@@ -1,3 +1,4 @@
+import { jsonInbox } from '@src/main/adapters/app-data/inbox-profile'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { absolutePath, entryPath, type AbsolutePath } from '@src/shared/brands'
 import { inbox } from '@src/shared/contract/inbox'
@@ -76,7 +77,8 @@ function setup() {
     '.minimap/agents/architekt.md':
       '---\nschema_version: 2\nid: architekt\nname: Architektur\nprovider: claude-code\nactivation: manual\ncapability_profile: read-only\nallowed_targets: [human:owner]\n---\nPrüfe.'
   })
-  const data = memory()
+  const raw = memory()
+  const data = jsonInbox(raw)
   const writer = createInboxThreadWriter(files)
   const coordinator = createInboxCoordinator({
     host: {
@@ -149,7 +151,7 @@ function setup() {
     coordinator,
     writer,
     publish,
-    data,
+    data: raw,
     snapshotData,
     background,
     tray,

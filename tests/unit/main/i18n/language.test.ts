@@ -1,3 +1,4 @@
+import { jsonSettings } from '@src/main/adapters/app-data/settings'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -15,7 +16,11 @@ const log = { error: vi.fn(), info: vi.fn() }
 /** Ein frisches Objekt: wie ein neuer Start der App. `fixed`: was `MINIMAP_LANGUAGE` sagt (`host-parts.ts`). */
 const fresh = async (fixed?: () => Language | undefined) =>
   createLanguage(
-    createSettings({ appData: createAppData((name) => `${profile.userData}/${name}`), broadcast: vi.fn(), log }),
+    createSettings({
+      store: jsonSettings(createAppData((name) => `${profile.userData}/${name}`)),
+      broadcast: vi.fn(),
+      log
+    }),
     () => profile.system,
     fixed
   )

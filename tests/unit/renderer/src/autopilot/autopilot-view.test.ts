@@ -251,6 +251,27 @@ describe('ticketSections', () => {
     expect(sections.working).toEqual([expect.objectContaining({ status: 'needs-you', session: undefined })])
   })
 
+  it('ein Lauf, der auf eine Entscheidung wartet, steht in Arbeit mit seinem Wort, nach braucht dich (Q94)', () => {
+    const sessions = [
+      session({ id: 'a', status: 'free', automatic: true }),
+      session({ id: 'b', status: 'needs-you', automatic: true })
+    ]
+    const sections = ticketSections(
+      view({
+        runs: [
+          { ticket: path('02'), sessionId: sid('a'), start: 1, result: 'deciding' },
+          { ticket: path('03'), sessionId: sid('b'), start: 2, result: 'running' }
+        ]
+      }),
+      [],
+      sessions
+    )
+    expect(sections.working.map(({ label, status }) => [label.number, status])).toEqual([
+      ['03', 'needs-you'],
+      ['02', 'deciding']
+    ])
+  })
+
   it('ein hängengebliebenes Ticket steht nicht auch in Arbeit', () => {
     const sections = ticketSections(
       view({

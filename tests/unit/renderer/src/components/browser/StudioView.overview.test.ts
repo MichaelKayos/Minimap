@@ -1,5 +1,5 @@
 import { flushPromises } from '@vue/test-utils'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import StudioView from '@src/renderer/src/components/browser/StudioView.vue'
 import { useBrowserTabsStore } from '@src/renderer/src/stores/browser-tabs'
 import { useEnvironmentStore } from '@src/renderer/src/stores/environment'
@@ -11,6 +11,10 @@ import { emptyDesignSystems, type DesignSystemsSnapshot } from '@src/shared/stud
 import type { StudioEntry } from '@src/shared/studio/model'
 import { createFakeApi } from '@tests/unit/fake-api'
 import { mountWithApp } from '@tests/unit/mount'
+import { preloadStudioTabs } from '@tests/support/studio-tabs'
+
+// Die Reiter der Assistenten laden erst beim Zeigen (erweiterungen/31).
+beforeAll(preloadStudioTabs)
 
 const portal = 'ds-01m9ka00000000000a'
 const marketing = 'ds-01m9ka00000000000b'

@@ -24,7 +24,7 @@ interface StartOrder {
   readonly states: ReadonlyMap<string, PluginState>
 }
 
-type Node = Pick<Plugin, 'id' | 'uses'>
+type Node = Pick<Plugin, 'id' | 'uses' | 'switch'>
 
 /** Der Kreis ab `id`, falls einer über ihre Abhängigkeiten zu ihr zurückführt. */
 function cycleFrom(id: string, uses: ReadonlyMap<string, readonly string[]>): readonly string[] | undefined {
@@ -63,14 +63,48 @@ export function startOrder(list: readonly Node[]): StartOrder {
 }
 
 /**
- * Die Folge mit dem Schalter der Liste (erweiterungen/07, Q11): Eine abgeschaltete steht als „aus“ und startet
- * nicht; wer sie nutzt, steht als „braucht X“. Kennungen ohne Erweiterung in `disabled` zählen nicht.
+ * Die wirksam abgeschalteten (architecture/130): ohne feste Erweiterungen der Liste (`switch: 'fixed'`), deren
+ * gespeichertes „aus“ keine Wirkung hat. Kennungen ohne Erweiterung bleiben stehen. `switchedOff` nimmt sie schon
+ * heraus; `switchedOrder` prüft es für jede übergebene Liste noch einmal.
  */
-export function switchedOrder(list: readonly Node[], disabled: readonly string[]): StartOrder {
-  const off = new Set(disabled)
+export function effectiveDisabled(list: readonly Node[], disabled: readonly string[]): readonly string[] {
+  const fixed = new Set(list.flatMap(({ id, switch: kind }) => (kind === 'fixed' ? [id] : [])))
+  return disabled.filter((id) => !fixed.has(id))
+}
+
+/**
+ * Die Folge mit dem Schalter der Liste (erweiterungen/07, Q11): Eine abgeschaltete steht als „aus“ und startet
+ * nicht; wer sie nutzt, steht als „braucht X“. Kennungen ohne Erweiterung in `disabled` zählen nicht, feste
+ * Erweiterungen dort auch nicht (`effectiveDisabled`). `failed` sind die, deren Start fehlschlug: Sie zählen wie
+ * aus, auch wenn sie fest sind.
+ */
+export function switchedOrder(
+  list: readonly Node[],
+  disabled: readonly string[],
+  failed: readonly string[] = []
+): StartOrder {
+  const off = new Set([...effectiveDisabled(list, disabled), ...failed])
   const order = startOrder(list.filter(({ id }) => !off.has(id)))
   const states = new Map<string, PluginState>(
     list.map(({ id }) => [id, off.has(id) ? { state: 'off' } : (order.states.get(id) ?? { state: 'off' })])
   )
   return { start: order.start, states }
+}
+
+/** Der Schalter je Erweiterung (erweiterungen/37): ausdrücklich an oder aus; ohne Eintrag gilt die Vorgabe. */
+export type PluginSwitches = Readonly<Record<string, 'on' | 'off'>>
+
+/**
+ * Die abgeschalteten Erweiterungen (erweiterungen/37, Q11): jede `id` mit `'off'`, dazu jede der Liste mit Vorgabe
+ * `defaultSwitch: 'off'` ohne ausdrückliches `'on'`. Eine `id` ohne Eintrag in der Liste (eine Nutzer-Erweiterung,
+ * die dieser Leser nicht kennt) zählt nur mit `'off'`. Eine feste der Liste (`switch: 'fixed'`, architecture/130)
+ * ist nie aus. Jeder Leser des Schalters geht über diese Funktion.
+ */
+export function switchedOff(
+  list: readonly Pick<Plugin, 'id' | 'defaultSwitch' | 'switch'>[],
+  switches: PluginSwitches
+): string[] {
+  const off = Object.entries(switches).flatMap(([id, state]) => (state === 'off' ? [id] : []))
+  const byDefault = list.filter(({ id, defaultSwitch }) => defaultSwitch === 'off' && switches[id] === undefined)
+  return [...effectiveDisabled(list, off), ...byDefault.map(({ id }) => id)]
 }

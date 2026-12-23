@@ -16,7 +16,9 @@ import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'
 import { shortcutsFor } from '../../menus/shortcuts'
 import { useOverlaysStore } from '../../stores/overlays'
+import { useEnvironmentStore } from '../../stores/environment'
 import { usePluginSlotsStore } from '../../stores/plugin-slots'
+import { ticketRef } from '../../../../shared/workflow/ticket-ref'
 import TicketTools from './TicketTools.vue'
 import { useWorkflowStateStore } from '../../stores/workflow-state'
 import { useWorkflowNavigationStore } from '../../stores/workflow-navigation'
@@ -45,6 +47,13 @@ const panel = useTemplateRef('panel')
 const heading = useTemplateRef('heading')
 
 const ticket = computed(() => board.ticket)
+const environment = useEnvironmentStore()
+/** Was die Hinweise der Erweiterungen bekommen (erweiterungen/26): die gezeigte Fassung, im Worktree oder hier. */
+const reference = computed(
+  () =>
+    ticket.value &&
+    ticketRef(ticket.value.path, ticket.value.worktree ?? environment.environment?.path ?? '', 'details')
+)
 const book = useRunbook(() => ticket.value)
 const showBook = ref(false)
 const sunset = computed(() => !!ticket.value && board.isSunset(ticket.value.feature))
@@ -153,7 +162,7 @@ function keydown(event: KeyboardEvent): void {
             :is="hint"
             v-for="(hint, index) in slots.ticketHints"
             :key="`plugin-hint-${index}`"
-            :ticket="ticket"
+            :ticket="reference"
           />
         </p>
         <h2 ref="heading" tabindex="-1"><span class="number">#{{ ticket.number }}</span> {{ ticket.title }}</h2>

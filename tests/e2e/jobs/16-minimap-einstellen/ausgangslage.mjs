@@ -15,7 +15,7 @@ const seededSettings = {
   ribbonOrder: [],
   ribbonHidden: [],
   // Keine Erweiterung abgeschaltet (erweiterungen/07).
-  disabledPlugins: []
+  pluginSwitches: {}
 }
 
 /** Die Vorgabe der Testumgebung: Claude Code im Terminal für alle Ordner. */

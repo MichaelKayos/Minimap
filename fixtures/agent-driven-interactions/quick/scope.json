@@ -1,0 +1,31 @@
+{
+  "example": {
+    "requestKey": "example-scope-1",
+    "content": { "type": "scope", "subject": "CSV-Import" }
+  },
+  "answer": {
+    "include": "Den CSV-Import korrigieren",
+    "exclude": "Dateiformat und Export",
+    "acceptance": "Drei Spalten kommen an"
+  },
+  "invalid": [
+    {
+      "name": "Gegenstand fehlt",
+      "content": { "type": "scope" },
+      "path": "/content/subject",
+      "rule": "required"
+    },
+    {
+      "name": "Gegenstand nur Leerzeichen",
+      "content": { "type": "scope", "subject": "   " },
+      "path": "/content/subject",
+      "rule": "not_empty"
+    },
+    {
+      "name": "fremdes Feld",
+      "content": { "type": "scope", "subject": "CSV-Import", "paths": ["src"] },
+      "path": "/content/paths",
+      "rule": "unknown_field"
+    }
+  ]
+}

@@ -31,7 +31,7 @@ export const usePluginFailuresStore = defineStore('plugin-failures', () => {
 
   // Der Hauptprozess gleicht beim Setzen ab; die Anfrage danach kommt nach dem Setzen an.
   watch(
-    () => settings.values.disabledPlugins,
+    () => settings.values.pluginSwitches,
     () => {
       if (loaded) void load()
     }

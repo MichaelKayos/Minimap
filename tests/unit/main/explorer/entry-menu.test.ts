@@ -47,6 +47,7 @@ describe('Rechtsklick-Menü eines Eintrags, als Daten ohne Electron (architectur
   it('bietet „Terminal hier öffnen“ nur an Ordnern, auch ohne Claude Code (terminal/46)', () => {
     expect(labels({ folder: true, canOpenBeside: false, canStartSession: false })).toEqual([
       'In Session einfügen',
+      'Hier importieren …',
       'Terminal hier öffnen',
       'Rechts daneben öffnen',
       'Darunter öffnen',

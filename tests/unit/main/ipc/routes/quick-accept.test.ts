@@ -1,10 +1,14 @@
+import { workflowStores } from '@tests/fakes/workflow-profile'
+import { fileReviews } from '@src/main/adapters/app-data/file-review'
+import { jsonWorkflows } from '@src/main/adapters/app-data/workflow-profile'
 import { sid } from '@tests/fakes/session-id'
+import { acceptedReview } from '@src/main/git'
 import { it, expect, vi } from 'vitest'
 import { absolutePath, entryPath } from '@src/shared/brands'
 import { workflow } from '@src/shared/contract/workflow'
 import { memoryAppData } from '@tests/fakes/app-data'
 import { fakePage } from '@tests/fakes/connection'
-import { uid } from '@tests/fakes/inbox-snapshot'
+import { fakeReviewThreads, uid } from '@tests/fakes/review-threads'
 import { memoryFiles } from '@tests/fakes/memory-files'
 import { routeHarness } from '@tests/support/route-harness'
 import type { WindowConnection as Page } from '@src/main/ports/connection'
@@ -51,10 +55,10 @@ function setup(depth = 'standard') {
   const details = vi.fn(async () => info)
   const parts = {
     files,
-    appData,
+    ...workflowStores(appData),
     reviewBusy: () => false,
     registry: { environmentOf: () => ({ path: root, name: 'Test' }) },
-    inboxCoordinator: { reviewRoot: async () => ({ value: { root, id: uid(1), context: root, checkout: null } }) },
+    reviewThreads: () => fakeReviewThreads({ root, id: uid(1) }),
     board: {
       state: {
         readWorkflow: createWorkflowReader(),
@@ -65,6 +69,7 @@ function setup(depth = 'standard') {
     automaticReview: { read: async () => ({ enabled: false, state: 'idle', head: null, report: null }) },
     returnSources: {
       sessions: async () => [],
+      review: acceptedReview(fileReviews(appData)),
       trees: {
         viewsOf: () => [
           {
@@ -85,7 +90,7 @@ function setup(depth = 'standard') {
   function finish() {
     const box = { x: 0, y: 0, width: 20, height: 30 }
     const version = { id: 'check', version: 'v1' }
-    const runs = createWorkflowRuns(appData, root)
+    const runs = createWorkflowRuns(jsonWorkflows(appData), root)
     const start = runs.start(
       {
         ...version,
@@ -218,4 +223,22 @@ it('übersieht Minimaps eigene Prüfartefakte im Worktree, aber keinen offenen C
   expect(await route.call(workflow.quickAccept, request, sender)).toEqual({ reason: 'confirm' })
   details.mockResolvedValue({ ...info, uncommitted: artifacts })
   expect(await route.call(workflow.quickAccept, request, sender)).toMatchObject({ ticket: { status: 'resolved' } })
+})
+
+it('gibt die Schnellabnahme ohne Anbieter der Gespräche nicht frei (erweiterungen/27)', async () => {
+  const { route, request, finish, sender, parts } = setup()
+  finish()
+  parts.reviewThreads = () => undefined
+  expect(await route.call(workflow.quickAccept, request, sender)).toEqual({ reason: 'confirm' })
+  parts.reviewThreads = () => fakeReviewThreads({ root, id: uid(1) })
+  expect(await route.call(workflow.quickAccept, request, sender)).toMatchObject({ ticket: { status: 'resolved' } })
+})
+
+it('wirft der Anbieter beim Lesen des Chats, bleibt die Schnellabnahme beim Dialog (erweiterungen/27)', async () => {
+  const { route, request, finish, sender, parts } = setup()
+  finish()
+  const link = { threadId: uid(3), chatId: uid(900) }
+  const threads = fakeReviewThreads({ root, id: uid(1), links: [{ path, link }] })
+  parts.reviewThreads = () => ({ ...threads, messages: () => Promise.reject(new Error('weg')) })
+  expect(await route.call(workflow.quickAccept, request, sender)).toEqual({ reason: 'confirm' })
 })

@@ -10,7 +10,7 @@ import { computed } from 'vue'
 import { keyLabel } from '../../../../shared/command-keys'
 import { commandKeys } from '../../../../shared/commands'
 import { sameTarget, targets } from '../../../../shared/provider-settings'
-import type { ProviderTarget } from '../../../../shared/sessions/provider-offer'
+import type { ProviderTarget } from '../../../../shared/sessions/provider-target'
 import { providerSlots } from '../../../../shared/settings'
 import { api } from '../../app/api'
 import { useDisableQuestion } from '../../composables/use-disable-question'
@@ -19,6 +19,7 @@ import { useProviderAutosave } from '../../composables/use-provider-autosave'
 import { useProviderDraft } from '../../composables/use-provider-draft'
 import { providerName } from '../../sessions/session-identity'
 import { useProviderSettingsStore } from '../../stores/provider-settings'
+import ProviderClaudeSafeMode from './ProviderClaudeSafeMode.vue'
 import ProviderInstallationRows from './ProviderInstallationRows.vue'
 import ProviderPolicyRows from './ProviderPolicyRows.vue'
 import SettingsRow from './SettingsRow.vue'
@@ -52,6 +53,7 @@ const choices = computed(() => store.choices.filter((item) => draft.value?.direc
     <SettingsRow :label="p.remember" setting="remember">
       <input v-model="draft.remember" type="checkbox" />
     </SettingsRow>
+    <ProviderClaudeSafeMode />
 
     <h2 class="with-action" data-setting="shortcuts">{{ p.shortcuts }}<span class="scope">{{ s.allFolders }}</span></h2>
     <SettingsRow

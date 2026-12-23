@@ -1,9 +1,11 @@
+import { documentWords } from '@tests/support/studio-document'
+import { createHandoffJournal } from '@src/main/adapters/app-data/handoff-journal'
 import { cp, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { environmentFiles as files } from '@src/main/adapters/node-files/text-files'
-import { createHandoffJournal, createHandoffQueue, createHandoffResults } from '@src/main/studio'
+import { createHandoffQueue, createHandoffResults } from '@src/main/studio'
 import {
   applyFor,
   chooseDesignSystem,
@@ -14,8 +16,7 @@ import {
 import { readDesignSystem } from '@src/main/studio/design-systems-read'
 import type { AppData, AppFile } from '@src/main/ports/app-data'
 import { absolutePath, type AbsolutePath } from '@src/shared/brands'
-import { messages } from '@src/shared/i18n/current'
-import { LANGUAGES, messagesFor } from '@src/shared/i18n'
+import { LANGUAGES } from '@src/shared/i18n'
 import type { ListedNow } from '@src/shared/sessions/listed-activity'
 import { prototypeText, readPrototypeText, type DesignSystemLink } from '@src/shared/studio/prototype-file'
 import type { PrototypeSource } from '@src/shared/studio/source'
@@ -200,7 +201,7 @@ describe('Prototyp und Designsystem im Hauptprozess (design-systems/09)', () => 
         beginTyping: () => true,
         endTyping: () => {},
         platform: process.platform === 'win32' ? 'win32' : 'posix',
-        words: () => messages().studio.handoff.document,
+        words: () => documentWords(),
         resultWay: () => ({ kind: 'tool' }),
         now: () => new Date('2026-12-18T10:00:00.000Z'),
         pause: async () => {},
@@ -222,7 +223,7 @@ describe('Prototyp und Designsystem im Hauptprozess (design-systems/09)', () => 
       const text = await readFile(join(env, '.minimap/studio/handoffs', `${handoff}.md`), 'utf8')
       expect(text).toContain(`Designsystem: \`${designFile}\`, verbindlich`)
       expect(text).toContain('items: []')
-      expect(text).toContain(messages().studio.handoff.document.applyHint)
+      expect(text).toContain(documentWords().applyHint)
       // Keine Kopie der DESIGN.md: deren Leitlinien stehen nicht im Auftrag.
       expect(text).not.toContain((await readFile(join(env, designFile), 'utf8')).split('---')[2]!.trim())
       expect(queue.of(env)).toMatchObject([{ id: handoff, notes: [], apply: { designSystem: portal } }])
@@ -256,7 +257,7 @@ describe('Prototyp und Designsystem im Hauptprozess (design-systems/09)', () => 
         journal,
         sessionsOf: async () => [{ id: kunde, status: 'free' }],
         interruptedNow: async () => false,
-        words: () => LANGUAGES.map((language) => messagesFor(language).studio.handoff.document),
+        words: () => LANGUAGES.map((language) => documentWords(language)),
         changed: () => {},
         log: { error: vi.fn() },
         wait: async () => {},
@@ -299,7 +300,7 @@ describe('Prototyp und Designsystem im Hauptprozess (design-systems/09)', () => 
         journal,
         sessionsOf: async () => [{ id: kunde, status: 'free' }],
         interruptedNow: async () => false,
-        words: () => LANGUAGES.map((language) => messagesFor(language).studio.handoff.document),
+        words: () => LANGUAGES.map((language) => documentWords(language)),
         changed: () => {},
         log: { error: vi.fn() },
         wait: async () => {},

@@ -101,3 +101,29 @@ describe('newerThan', () => {
     expect(newerThan(version, than)).toBe(expected)
   })
 })
+
+describe('Reservierte Endungen der Inhaltsarten (erweiterungen/24)', () => {
+  const withEnding = (id: string, ending: string) =>
+    manifest(id, { contributes: { paneKinds: { ansicht: { files: [ending] } } } })
+  const resolveWith = (list: FoundExtension[]) =>
+    resolveExtensions(list, {
+      reserved: ['canvas'],
+      reservedFiles: ['.canvas', '.md', '.markdown', '.html', '.htm'],
+      appVersion: '0.4.0'
+    })
+
+  it('eine Endung des Kerns macht das Manifest ungültig, mit Manifest; eine freie bleibt bereit', () => {
+    const [taken, free] = resolveWith([
+      found('user', 'belegt', withEnding('belegt', '.canvas')),
+      found('user', 'frei', withEnding('frei', '.count'))
+    ])
+    expect(taken?.state).toEqual({ kind: 'failed', reason: 'invalid-manifest' })
+    expect(taken?.manifest?.id).toBe('belegt')
+    expect(free?.state).toEqual({ kind: 'ready' })
+  })
+
+  it.each(['.md', '.markdown', '.html', '.htm'])('die eingebaute Darstellung von %s ist reserviert', (ending) => {
+    const [one] = resolveWith([found('folder', 'eigen', withEnding('eigen', ending))])
+    expect(one?.state).toEqual({ kind: 'failed', reason: 'invalid-manifest' })
+  })
+})

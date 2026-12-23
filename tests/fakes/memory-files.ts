@@ -1,11 +1,12 @@
 /**
  * Dateien der Umgebung im Speicher für Unit-Tests ohne Platte (architecture/53). Ausgeführt
- * sind `kind`, `list`, `readText`, `writeText`, `update` und `stat` (dasselbe `update` wie im
- * Node-Adapter, `adapters/node-files/update.ts`), dazu `resolve` ohne Verweise und `readLines`; jede andere Methode wirft, damit ein
+ * sind `kind`, `list`, `readText`, `readBytes`, `writeText`, `update`, `stat`, `createExclusive`,
+ * `makeFolder`, `remove` und `removeEmptyFolder` (dasselbe `update` wie im Node-Adapter,
+ * `adapters/node-files/update.ts`), dazu `resolve` ohne Verweise und `readLines`; jede andere Methode wirft, damit ein
  * Test, der mehr braucht, es merkt. Diese Methoden bestehen dieselbe Konformitätssuite
  * wie der Node-Adapter (`tests/files/conformance.ts`, architecture/90). Einträge: Pfad
  * relativ zur Umgebung mit `/` und Inhalt als Text oder Bytes; Ordner ergeben sich aus
- * den Pfaden. Verweise kennt der Fake nicht; schreibgeschützt ist nur, was `readOnly` nennt. Übergeben wie der
+ * den Pfaden, dazu leere Ordner aus `folders` und aus `makeFolder` (workflows/31). Verweise kennt der Fake nicht; schreibgeschützt ist nur, was `readOnly` nennt. Übergeben wie der
  * Node-Adapter, etwa `readWorkflow(memoryFiles({ … }), umgebung, root)`.
  */
 import { absolutePath, entryPath, type AbsolutePath, type EntryPath } from '@src/shared/brands'
@@ -28,11 +29,25 @@ import type {
 } from '../../src/main/ports/environment-files'
 
 /** Die Methoden, die `memoryFiles` ausführt. */
-export const MEMORY_FILES_METHODS = ['kind', 'list', 'readText', 'writeText', 'update', 'stat'] as const
+export const MEMORY_FILES_METHODS = [
+  'kind',
+  'list',
+  'readText',
+  'readBytes',
+  'writeText',
+  'update',
+  'stat',
+  'createExclusive',
+  'makeFolder',
+  'remove',
+  'removeEmptyFolder'
+] as const
 
 /** `EnvironmentFiles` im Speicher, dazu der Inhalt zum Nachsehen (Pfad → Bytes). */
 export interface MemoryFiles extends EnvironmentFiles {
   contents(): ReadonlyMap<string, Uint8Array>
+  /** Die Ordner, die es ohne Datei darin gibt oder gab (angelegt, geleert); Ordner mit Dateien ergeben sich aus `contents`. */
+  folders(): ReadonlySet<string>
 }
 
 /** So groß darf ein Text ohne `maxBytes` sein, wie im Node-Adapter. */
@@ -54,10 +69,14 @@ function normalized(entry: string): string | undefined {
 
 const parentOf = (path: string): string => path.split('/').slice(0, -1).join('/')
 
-/** `readOnly`: Pfade der Dateien, die schreibgeschützt sind (für `stat` und damit `update`). */
+/**
+ * `readOnly`: Pfade der Dateien, die schreibgeschützt sind (für `stat` und damit `update`).
+ * `emptyFolders`: Ordner, die es auch ohne Datei darin gibt.
+ */
 export function memoryFiles(
   entries: Record<string, string | Uint8Array>,
-  readOnly: readonly string[] = []
+  readOnly: readonly string[] = [],
+  emptyFolders: readonly string[] = []
 ): MemoryFiles {
   const missing: Refused<'missing'> = { reason: 'missing' }
   const outside: Refused<'outside'> = { reason: 'outside' }
@@ -66,8 +85,16 @@ export function memoryFiles(
   )
   /** Wie oft eine Datei geschrieben wurde: ihr Stempel für `list(…, { stamps: true })`. */
   const generations = new Map<string, number>()
+  /** Ordner ohne eigene Datei; ihre Eltern gelten mit (`isFolder`). */
+  const folders = new Set<string>(emptyFolders)
+  const below = (path: string, keys: Iterable<string>) => [...keys].some((key) => key.startsWith(`${path}/`))
   const isFolder = (path: string): boolean =>
-    path === '' || [...files.keys()].some((file) => file.startsWith(`${path}/`))
+    path === '' || folders.has(path) || below(path, files.keys()) || below(path, folders)
+  /** Nach dem Löschen bleibt der Ordner darüber stehen, wie auf der Platte. */
+  const keepParent = (path: string) => {
+    const parent = parentOf(path)
+    if (parent) folders.add(parent)
+  }
   /** Warum `writeText` an `path` nicht schreibt, wie auf der Platte. */
   const refusalOf = (
     path: string,
@@ -79,6 +106,19 @@ export function memoryFiles(
     if (isFolder(path)) return { reason: 'not-a-file' }
     if (expect === 'any') return undefined
     return current !== undefined && sha256OfBytes(current) === expect.version ? undefined : { reason: 'changed' }
+  }
+  const removeFile = (path: string, expect: { version: string } | undefined): 'removed' | Refused => {
+    const data = files.get(path)
+    if (data && expect && sha256OfBytes(data) !== expect.version) return { reason: 'changed' }
+    files.delete(path)
+    keepParent(path)
+    return 'removed'
+  }
+  const removeFolder = (path: string): 'removed' => {
+    for (const key of [...files.keys()]) if (key.startsWith(`${path}/`)) files.delete(key)
+    for (const key of [...folders]) if (key === path || key.startsWith(`${path}/`)) folders.delete(key)
+    keepParent(path)
+    return 'removed'
   }
   const unsupported = (name: string) => (): never => {
     throw new Error(`memoryFiles: ${name} fehlt im Fake.`)
@@ -155,11 +195,58 @@ export function memoryFiles(
     update(environment: AbsolutePath, entry: EntryPath, change: UpdateChange<string>, options?: UpdateOptions) {
       return updateText(self, environment, entry, change, options)
     },
-    readBytes: unsupported('readBytes'),
-    createExclusive: unsupported('createExclusive'),
-    makeFolder: unsupported('makeFolder'),
-    remove: unsupported('remove'),
-    removeEmptyFolder: unsupported('removeEmptyFolder'),
+    async readBytes(_environment, entry, limit, options) {
+      const path = normalized(entry)
+      if (!path) return outside
+      if (isFolder(path)) return { reason: 'not-a-file' }
+      const data = files.get(path)
+      if (data === undefined) return missing
+      if (options?.mode === 'start') {
+        const part = data.slice(0, limit)
+        return part.length === data.length
+          ? { data: part, size: data.length, version: sha256OfBytes(data) }
+          : { data: part, size: data.length }
+      }
+      if (data.length > limit) return { reason: 'too-large' }
+      return { data: data.slice(), size: data.length, version: sha256OfBytes(data) }
+    },
+    async createExclusive(_environment, entry, data) {
+      const path = normalized(entry)
+      if (!path) return outside
+      if (!isFolder(parentOf(path))) return missing
+      if (files.has(path) || isFolder(path)) return { reason: 'exists' }
+      const bytes = typeof data === 'string' ? encoder.encode(data) : data.slice()
+      files.set(path, bytes)
+      return { version: sha256OfBytes(bytes) }
+    },
+    async makeFolder(_environment, entry, options) {
+      const path = normalized(entry)
+      if (!path) return path === '' ? 'exists' : outside
+      if (files.has(path) || isFolder(path)) return 'exists'
+      const parts = path.split('/')
+      const ancestors = parts.slice(0, -1).map((_, at) => parts.slice(0, at + 1).join('/'))
+      if (ancestors.some((ancestor) => files.has(ancestor))) return { reason: 'not-a-file' }
+      if (!options?.parents && !isFolder(parentOf(path))) return missing
+      folders.add(path)
+      return 'created'
+    },
+    async remove(_environment, entry, options) {
+      const path = normalized(entry)
+      if (!path) return outside
+      if (files.has(path)) return removeFile(path, options?.expect)
+      if (!isFolder(path)) return missing
+      return options?.recursive ? removeFolder(path) : { reason: 'not-a-file' }
+    },
+    async removeEmptyFolder(_environment, entry) {
+      const path = normalized(entry)
+      if (!path) return outside
+      if (files.has(path)) return { reason: 'not-a-file' }
+      if (!isFolder(path)) return missing
+      if (below(path, files.keys()) || below(path, folders)) return { reason: 'exists' }
+      folders.delete(path)
+      keepParent(path)
+      return 'removed'
+    },
     probeMove: unsupported('probeMove'),
     checkReference: unsupported('checkReference'),
     writing: unsupported('writing'),
@@ -174,7 +261,8 @@ export function memoryFiles(
     readTextAt: unsupported('readTextAt'),
     folderAt: unsupported('folderAt'),
     hash: { sha1OfBytes, sha256OfText },
-    contents: () => files
+    contents: () => files,
+    folders: () => folders
   }
   return self
 }

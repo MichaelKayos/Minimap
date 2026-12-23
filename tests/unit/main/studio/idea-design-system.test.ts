@@ -1,10 +1,13 @@
 import { describe, expect, it, vi } from 'vitest'
+import { catalogueTexts } from '@src/shared/prompts/text-of'
 import type { TurnEvent, TurnInput } from '@src/shared/agent-provider'
 import { absolutePath } from '@src/shared/brands'
 import { IDEA_DESIGN_LIMIT_BYTES } from '@src/shared/studio/design-system'
 import { tokenBlock } from '@src/shared/studio/token-block'
-import { generateIdea } from '@src/main/studio'
-import { carriesDesignBlock, ideaDesignSystem, type IdeaDesignSystem } from '@src/main/studio/idea-design-system'
+import { generateIdea } from '@src/main/studio-assistants'
+import { ideaDesignSystem } from '@src/main/studio/idea-design-system'
+import { carriesDesignBlock } from '@src/main/studio-assistants/idea-design'
+import type { IdeaDesignSystem } from '@src/shared/studio/idea-design'
 import { readDesignSystem } from '@src/main/studio/design-systems-read'
 import { memoryFiles } from '@tests/fakes/memory-files'
 
@@ -28,6 +31,7 @@ function reply(body: string) {
   const started = vi.fn<(input: TurnInput) => void>()
   const ports = {
     lease: async <T>(_: string, run: () => Promise<T>) => run(),
+    promptText: catalogueTexts('en'),
     provider: {
       id: 'test',
       authStatus: async (): Promise<'signed-in'> => 'signed-in',

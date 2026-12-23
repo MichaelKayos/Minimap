@@ -25,6 +25,8 @@ export async function realGitRepo() {
     expect(run).toMatchObject({ exitCode: 0 })
     return 'stdout' in run ? run.stdout : ''
   }
+  /** Ohne Erwartung an den Exit-Code, etwa ein Merge mit Konflikt. */
+  const gitMay = (...args: string[]) => spawnGit('git', args, { cwd: repo, timeoutMs: 10000, env })
   await git('init', '-b', 'main')
-  return { repo, cli, git }
+  return { repo, cli, git, gitMay, env }
 }

@@ -36,7 +36,7 @@ describe('NewSessionDialog', () => {
     // Session-Art, Modell, Effort, Berechtigungsmodus und Worktree.
     expect(html).toContain('class="session-kind"')
     expect(html.match(/<select/g)).toHaveLength(5)
-    expect(html).toContain('<option value="bypassPermissions">Alles erlauben</option>')
+    expect(html).toContain('<option value="full">Ohne Rückfragen</option>')
     expect(html).not.toContain('id="permission-mode-note"')
     expect(html).toContain('<textarea rows="4" autofocus>')
     expect(html).toContain(

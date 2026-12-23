@@ -15,6 +15,8 @@ import {
   ownEventCatalog,
   type EventDescription
 } from '../../../shared/extension-tools/catalog'
+import { eventsSinceInput, type EventsSinceQuery } from '../../../shared/extension-tools/events-since'
+import { sinceFits } from '../../../shared/extension-tools/events-since-page'
 import {
   EXTENSION_TOOL_NAMES,
   toolDescriptions,
@@ -39,8 +41,11 @@ export const extensionToolList: readonly McpTool[] = EXTENSION_TOOL_NAMES.map((n
 
 const isTool = (name: string): name is ExtensionToolName => (EXTENSION_TOOL_NAMES as readonly string[]).includes(name)
 
-/** Fragt den Kern (`status`, `reload`, `events`): über stdio durch das Gateway, am Endpunkt direkt. */
-export type AskApp = (op: GatewayRequest['op']) => Promise<ExtensionToolAnswer>
+/**
+ * Fragt den Kern (`status`, `reload`, `events`, `since` mit der Eingabe von `events_since`): über stdio durch das
+ * Gateway, am Endpunkt direkt.
+ */
+export type AskApp = (op: GatewayRequest['op'], since?: EventsSinceQuery) => Promise<ExtensionToolAnswer>
 
 /** Was ein Aufruf vom Weg bekommt: den aufgelösten Ordner der einen Erweiterung (oder den Grund), Vorlage, Kern. */
 interface ExtensionToolsContext {
@@ -73,6 +78,13 @@ async function events(context: ToolContext): Promise<ExtensionToolAnswer> {
   return { ok: true, result: { events: unique, app: 'ok' in running ? 'running' : running.reason } }
 }
 
+/** Nachlesen im Journal (architecture/126): Ein Filter, der zu einem genannten Namen nicht passt, fragt nicht. */
+async function since(context: ToolContext, input: unknown): Promise<ExtensionToolAnswer> {
+  const query = v.safeParse(eventsSinceInput, input)
+  if (!query.success || !sinceFits(query.output)) return { reason: 'invalid-input' }
+  return context.ask('since', query.output)
+}
+
 const nameOf = (input: unknown): string | undefined =>
   isRecord(input) && typeof input['name'] === 'string' ? input['name'] : undefined
 
@@ -86,7 +98,8 @@ const handlers: Readonly<
   reload_extension: (context) => context.ask('reload'),
   extension_status: (context) => context.ask('status'),
   describe_api: async () => ({ ok: true, result: describeApi() }),
-  list_events: (context) => events(context)
+  list_events: (context) => events(context),
+  events_since: since
 }
 
 /** Ein Aufruf eines Werkzeugs: ein Wert oder ein Grund aus `EXTENSION_TOOL_REASONS`. */

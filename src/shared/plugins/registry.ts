@@ -6,24 +6,27 @@
  * Disjunktheit: Erweiterung gegen Erweiterung prüft `merged` beim Start (`plugin-duplicate:<art>:<name>`), Kern
  * gegen Erweiterung prüft `withPlugins` beim Übersetzen (`Disjoint`). Jede Ableitung über die Vereinigung der
  * Liste ist distributiv: `keyof` einer Vereinigung hieße nur die gemeinsamen Schlüssel.
+ *
+ * Die Ableitungen setzen eine geprüfte Liste voraus: IDs und Kanäle prüft `checkedPlugins` einmal beim Eintrag in
+ * das Register (erweiterungen/23), keine Ableitung prüft sie erneut.
  */
 import type { OverviewAreaId } from '../key-catalog'
 import type { RibbonIcon, SearchIcon } from '../search-icon'
 import { isRecord } from '../util/as-object'
-import { checkPlugin, nameIn, type CatalogPart, type NameIn, type Plugin, type PluginPage } from './define'
+import { goCommandOf, nameIn, type CatalogPart, type NameIn, type Plugin, type PluginPage } from './define'
 import { switchedOrder } from './order'
 
 type Intersect<U> = (U extends unknown ? (x: U) => void : never) extends (x: infer I) => void ? I : never
 /** Die Schnittmenge als ein Objekt; aus einer leeren Liste ein leeres. */
 type Merge<U> = [U] extends [never] ? Record<never, never> : { [K in keyof Intersect<U>]: Intersect<U>[K] }
 
-type ContractOf<L extends readonly Plugin[]> = Merge<L[number]['contract']>
+type ContractOf<L extends readonly Plugin[]> = Merge<NonNullable<L[number]['contract']>>
 type MessagesOf<L extends readonly Plugin[]> = Merge<L[number]['messages']['de']>
 
-/** Die Seiten der Liste, distributiv. */
+/** Die Seiten der Liste mit ihrem Namen im Register (`NameIn`), distributiv. */
 export type PagesOf<L extends readonly Plugin[]> = L[number] extends infer P
   ? P extends Plugin
-    ? keyof P['pages'] & string
+    ? NameIn<P, keyof P['pages'] & string>
     : never
   : never
 
@@ -69,17 +72,27 @@ export type RibbonAreasOf<L extends readonly Plugin[]> = L[number] extends infer
 
 /** Ein Ribbon-Bereich einer Erweiterung, wie Ribbon, Seitenleiste und „Gehe zu“ ihn lesen (erweiterungen/18). */
 export interface PluginAreaInfo {
-  /** Sein Name im Register (`nameIn`): Wert in `sidebarTabs`, Befehl `go-<id>`. */
+  /** Sein Name im Register (`nameIn`): Wert in `sidebarTabs`. */
   id: string
+  /** Sein Befehl unter „Gehe zu“ (`goCommandOf`): `go-<id>`, bei Nutzer-Erweiterungen `<id>.go-<bereich>`. */
+  command: string
   title(m: CatalogPart): string
   icon: RibbonIcon
   before?: string | undefined
+  fallbackBefore?: string
   overview: boolean
-  /** Seine Übersichtsseite, eine Seite der Erweiterung. */
+  /** Seine Übersichtsseite, eine Seite der Erweiterung, mit ihrem Namen im Register (`nameIn`). */
   page?: string | undefined
   focus: boolean
+  /** Das „+“ seiner Kopfzeile mit seinem Namen (erweiterungen/30); ohne keines. */
+  add?: { title(m: CatalogPart): string } | undefined
   /** Die `id` der Erweiterung, zu der er gehört: Läuft sie nicht, zeigt das Ribbon ihn nicht (erweiterungen/08). */
   plugin: string
+  /**
+   * Nur bei Nutzer-Erweiterungen (erweiterungen/29): ihr Katalog und der Schlüssel des Namens darin. Ihr Name kommt
+   * aus dem eigenen Katalog in der Sprache des Fensters, mit der Sprache, in der er steht (Q19).
+   */
+  user?: { readonly messages: Plugin['messages']; readonly titleKey: string } | undefined
 }
 
 /** Ein Platz in der Übersicht der Kürzel; `where` liest den Katalog. */
@@ -136,13 +149,11 @@ function merged<T>(parts: readonly Readonly<Record<string, unknown>>[], what: st
 const named = <V>(list: readonly Plugin[], part: (plugin: Plugin) => readonly (readonly [string, V])[]) =>
   list.map((plugin) => Object.fromEntries(part(plugin).map(([name, value]) => [nameIn(plugin, name), value])))
 
-export const contractOf = <L extends readonly Plugin[]>(list: L): ContractOf<L> => {
-  list.forEach(checkPlugin)
-  return merged(
-    list.map((plugin) => plugin.contract),
+export const contractOf = <L extends readonly Plugin[]>(list: L): ContractOf<L> =>
+  merged(
+    list.map((plugin) => plugin.contract ?? {}),
     'contract'
   )
-}
 
 export const messagesOf = <L extends readonly Plugin[]>(list: L, language: 'de' | 'en'): MessagesOf<L> =>
   merged(
@@ -153,14 +164,30 @@ export const messagesOf = <L extends readonly Plugin[]>(list: L, language: 'de' 
 export const pagesOf = <L extends readonly Plugin[]>(list: L): PagesOf<L>[] =>
   Object.keys(
     merged(
-      list.map((plugin) => plugin.pages),
+      named(list, (plugin) => Object.entries(plugin.pages)),
       'page'
     )
   ) as PagesOf<L>[]
 
+/**
+ * Wem ein Name im Register gehört (Seite oder Befehl der Oberfläche) und wie er in der Erweiterung heißt: die
+ * Umkehrung von `nameIn`, durch Vergleich, nie durch Zerlegen des Namens (erweiterungen/25).
+ */
+export function ownerOf<P extends Plugin>(
+  list: readonly P[],
+  part: 'pages' | 'uiCommands',
+  name: string
+): { readonly plugin: P; readonly own: string } | undefined {
+  for (const plugin of list)
+    for (const own of Object.keys(plugin[part] ?? {})) if (nameIn(plugin, own) === name) return { plugin, own }
+  return undefined
+}
+
 /** Die Angaben einer Seite einer Erweiterung, oder `undefined`, wenn keine sie erklärt. */
-export const pageOptions = (list: readonly Plugin[], kind: string | undefined): PluginPage | undefined =>
-  kind === undefined ? undefined : list.find((plugin) => Object.hasOwn(plugin.pages, kind))?.pages[kind]
+export function pageOptions(list: readonly Plugin[], kind: string | undefined): PluginPage | undefined {
+  const owner = kind === undefined ? undefined : ownerOf(list, 'pages', kind)
+  return owner?.plugin.pages[owner.own]
+}
 
 export const settingsOf = <L extends readonly Plugin[]>(list: L): SettingsOf<L> =>
   merged(
@@ -171,7 +198,6 @@ export const settingsOf = <L extends readonly Plugin[]>(list: L): SettingsOf<L> 
 export function menuCommandsOf<L extends readonly Plugin[], AllMessages extends CatalogPart>(
   list: L
 ): MenuCommandsOf<L, AllMessages> {
-  list.forEach(checkPlugin)
   return merged(
     named(list, (plugin) =>
       Object.entries(plugin.menuCommands).map(
@@ -196,7 +222,7 @@ export function stoppedCommands(list: readonly Plugin[], disabled: readonly stri
       .flatMap((plugin) => [
         ...Object.keys(plugin.menuCommands).map((id) => nameIn(plugin, id)),
         ...Object.keys(plugin.uiCommands ?? {}).map((id) => nameIn(plugin, id)),
-        ...Object.keys(plugin.ribbonAreas ?? {}).map((id) => `go-${nameIn(plugin, id)}`)
+        ...Object.keys(plugin.ribbonAreas ?? {}).map((id) => goCommandOf(plugin, id))
       ])
   )
 }
@@ -205,7 +231,6 @@ export function stoppedCommands(list: readonly Plugin[], disabled: readonly stri
 export function uiCommandsOf<L extends readonly Plugin[], AllMessages extends CatalogPart>(
   list: L
 ): UiCommandsOf<L, AllMessages> {
-  list.forEach(checkPlugin)
   return merged(
     named(list, (plugin) =>
       Object.entries(plugin.uiCommands ?? {}).map(
@@ -230,23 +255,32 @@ export const overviewPlacesOf = <L extends readonly Plugin[]>(list: L): Overview
 
 /** Die Ribbon-Bereiche aller Erweiterungen in der Folge der Liste; ein Name zweier scheitert beim Start. */
 export function ribbonAreasOf(list: readonly Plugin[]): PluginAreaInfo[] {
-  list.forEach(checkPlugin)
-  const areas = merged<Record<string, NonNullable<Plugin['ribbonAreas']>[string] & { plugin: string }>>(
+  const areas = merged<Record<string, PluginAreaInfo>>(
     named(list, (plugin) =>
-      Object.entries(plugin.ribbonAreas ?? {}).map(([id, area]) => [id, { ...area, plugin: plugin.id }])
+      Object.entries(plugin.ribbonAreas ?? {}).map(([id, area]) => [id, areaInfo(plugin, id, area)])
     ),
     'ribbon-area'
   )
-  return Object.entries(areas).map(([id, area]) => ({
-    plugin: area.plugin,
-    id,
+  return Object.values(areas)
+}
+
+/** Ein Bereich mit seinen Namen im Register: Bereich, Seite und Befehl (erweiterungen/29). */
+function areaInfo(plugin: Plugin, id: string, area: NonNullable<Plugin['ribbonAreas']>[string]): PluginAreaInfo {
+  const { titleKey } = area
+  return {
+    plugin: plugin.id,
+    id: nameIn(plugin, id),
+    command: goCommandOf(plugin, id),
     title: (m) => area.title(m),
     icon: area.icon,
     before: area.before,
+    ...(area.fallbackBefore && { fallbackBefore: area.fallbackBefore }),
     overview: area.overview,
-    page: area.page,
-    focus: area.focus === true
-  }))
+    page: area.page === undefined ? undefined : nameIn(plugin, area.page),
+    focus: area.focus === true,
+    ...(area.add && { add: area.add }),
+    ...(plugin.origin === 'user' && titleKey !== undefined && { user: { messages: plugin.messages, titleKey } })
+  }
 }
 
 /** Die Inhaltsart eines Felds für eine Datei: welche Erweiterung sie mit welcher Ansicht zeigt (erweiterungen/08). */
@@ -257,7 +291,8 @@ interface PaneKindRef {
 
 /**
  * Welche Erweiterung der Liste eine Datei in ihrer eigenen Ansicht zeigt (`paneKinds`, an der Endung, ohne
- * Groß- und Kleinschreibung); keine: `undefined`, das Feld zeigt sie als Text. Die erste gewinnt.
+ * Groß- und Kleinschreibung); keine: `undefined`, das Feld zeigt sie als Text. Die erste gewinnt; wer fragt, welche
+ * Ansicht gilt, gibt die laufenden in der Folge des Registers (erweiterungen/24: die frühere unter den laufenden).
  */
 export function paneKindOf(list: readonly Plugin[], name: string): PaneKindRef | undefined {
   const lower = name.toLowerCase()
@@ -267,17 +302,39 @@ export function paneKindOf(list: readonly Plugin[], name: string): PaneKindRef |
   return undefined
 }
 
+/** Alle Endungen der Inhaltsarten der Liste (erweiterungen/24: die des Kerns sind für Nutzer reserviert). */
+export const paneKindFiles = (list: readonly Plugin[]): string[] =>
+  list.flatMap((plugin) => Object.values(plugin.paneKinds ?? {}).flatMap(({ files }) => files))
+
+/**
+ * Je Erweiterung die Endungen ihrer Inhaltsarten, die eine frühere der Liste schon belegt (erweiterungen/24); nur
+ * Erweiterungen mit einem Konflikt stehen darin. Die Liste in der Folge des Registers, nur die laufenden.
+ */
+export function paneKindConflicts(list: readonly Plugin[]): ReadonlyMap<string, readonly string[]> {
+  const taken = new Set<string>()
+  const conflicts = new Map<string, readonly string[]>()
+  for (const plugin of list) {
+    const own = [...new Set(paneKindFiles([plugin]))]
+    const clashing = own.filter((ending) => taken.has(ending))
+    if (clashing.length) conflicts.set(plugin.id, clashing)
+    for (const ending of own) taken.add(ending)
+  }
+  return conflicts
+}
+
 /** Die Symbole der Befehle in der Suche der App, auch von `go-<bereich>` der Ribbon-Bereiche (`searchIcon`). */
 export const iconsOf = (list: readonly Plugin[]): Readonly<Record<string, SearchIcon>> =>
   merged(
-    named(list, (plugin) => [
-      ...Object.entries(plugin.menuCommands).flatMap(([id, command]) =>
-        command.icon ? [[id, command.icon] as const] : []
-      ),
-      ...Object.entries(plugin.ribbonAreas ?? {}).flatMap(([id, area]) =>
-        area.searchIcon ? [[`go-${id}`, area.searchIcon] as const] : []
-      )
-    ]),
+    list.map((plugin) =>
+      Object.fromEntries([
+        ...Object.entries(plugin.menuCommands).flatMap(([id, command]) =>
+          command.icon ? [[nameIn(plugin, id), command.icon] as const] : []
+        ),
+        ...Object.entries(plugin.ribbonAreas ?? {}).flatMap(([id, area]) =>
+          area.searchIcon ? [[goCommandOf(plugin, id), area.searchIcon] as const] : []
+        )
+      ])
+    ),
     'icon'
   )
 

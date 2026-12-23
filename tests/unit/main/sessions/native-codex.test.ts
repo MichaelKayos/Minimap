@@ -6,10 +6,8 @@ it('führt Text und bestätigtes Ende im selben Eintrag des nativen Registers', 
   const { provider, latest } = setup()
   const sessions = createNativeSessions(
     {
-      readChecked: () => ({ ok: true, value: undefined }),
-      update: (_file, change) => {
-        change(undefined)
-      }
+      load: () => ({ value: [] }),
+      replace: () => ({ value: true })
     },
     provider,
     fakeNativeFolders()

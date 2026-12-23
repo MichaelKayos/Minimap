@@ -1,3 +1,4 @@
+import { jsonWorktrees } from '@src/main/adapters/app-data/worktree-profile'
 import { describe, expect, it, vi } from 'vitest'
 import { createWorktrees } from '@src/main/git/worktree-watch'
 import type { AppData } from '@src/main/ports/app-data'
@@ -40,7 +41,7 @@ describe('createWorktrees: Anlegen abbrechen', () => {
       files: folders('/repo', HALF),
       platform: 'posix',
       log: { error: vi.fn() },
-      appData: { read: () => undefined, setKey: vi.fn(), update: vi.fn() } as unknown as AppData,
+      worktreeProfile: jsonWorktrees({ read: () => undefined, setKey: vi.fn(), update: vi.fn() } as unknown as AppData),
       rootsChanged
     })
     return { cli, worktrees, stop, rootsChanged }

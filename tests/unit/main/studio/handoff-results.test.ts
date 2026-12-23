@@ -1,14 +1,15 @@
+import { documentWords } from '@tests/support/studio-document'
+import { createHandoffJournal } from '@src/main/adapters/app-data/handoff-journal'
 import { cp, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { environmentFiles } from '@src/main/adapters/node-files/text-files'
-import { createHandoffJournal } from '@src/main/studio'
 import { createHandoffResults, type HandoffResults } from '@src/main/studio/handoff-results'
 import type { EnvironmentFiles } from '@src/main/ports/environment-files'
 import type { AppData, AppFile } from '@src/main/ports/app-data'
 import { absolutePath, type AbsolutePath } from '@src/shared/brands'
-import { LANGUAGES, messagesFor } from '@src/shared/i18n'
+import { LANGUAGES } from '@src/shared/i18n'
 import type { SessionStatus } from '@src/shared/session'
 import type { HandoffRecord } from '@src/shared/studio/handoff'
 import { fakeFileWatcher, type FakeFileWatcher } from '@tests/fakes/file-watcher'
@@ -81,7 +82,7 @@ describe('Ergebnisse der Aufträge (Q15, N11, S8)', () => {
       journal,
       sessionsOf: async () => [session],
       interruptedNow: async () => interruptedNow,
-      words: () => LANGUAGES.map((language) => messagesFor(language).studio.handoff.document),
+      words: () => LANGUAGES.map((language) => documentWords(language)),
       changed,
       log: { error: vi.fn() },
       wait: async () => {},

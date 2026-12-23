@@ -3,6 +3,7 @@ import { contract } from '@src/shared/contract'
 import { canvas } from '@src/shared/contract/canvas'
 import { messagesFor } from '@src/shared/i18n'
 import { corePlugins } from '@src/shared/plugins'
+import { corePluginsWithContract } from '@src/shared/plugins/contracts'
 import { canvasPlugin } from '@src/shared/plugins/canvas'
 import { contractOf, paneKindOf, settingsOf } from '@src/shared/plugins/registry'
 
@@ -13,7 +14,7 @@ describe('Canvas als Kern-Erweiterung (erweiterungen/08)', () => {
   })
 
   it('Bereich und Texte kommen aus ihrem Eintrag, unter den alten Kanälen; keine Einstellungen', () => {
-    expect(contractOf(corePlugins)).toHaveProperty('canvas', canvas)
+    expect(contractOf(corePluginsWithContract)).toHaveProperty('canvas', canvas)
     expect(contract.canvas).toBe(canvas)
     expect(canvas.show.channel).toBe('canvas.show')
     expect(settingsOf([canvasPlugin])).toEqual({})

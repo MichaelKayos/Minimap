@@ -8,7 +8,7 @@
  */
 import { computed, nextTick, useTemplateRef } from 'vue'
 import { imageGrants, withImageDecision } from '../../../../shared/external-image'
-import { HISTORY_LIMITS } from '../../../../shared/markdown-history'
+import { HISTORY_LIMITS } from '../../../../shared/markdown-history-policy'
 import { useMessages } from '../../composables/use-i18n'
 import { useReaderReset } from '../../composables/use-reader-reset'
 import { useEnvironmentStore } from '../../stores/environment'

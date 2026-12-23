@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import type { SessionId } from '@src/shared/brands'
-import type { TicketChange } from '@src/shared/workflow/model'
+import type { BoardTicketChange } from '@src/shared/workflow/model'
 import { describeChange, statusLabel } from '@src/renderer/src/workflow/ticket-words'
 
 const column = (id: string): string => `Spalte ${id}`
 const session = 'abc' as SessionId
 
 describe('describeChange', () => {
-  it.each<[TicketChange, string]>([
+  it.each<[BoardTicketChange, string]>([
     [{ kind: 'stage', stage: 'review' }, 'nach „Spalte review“ verschieben'],
     [{ kind: 'criterion', index: 0, label: 'Test', checked: true }, 'Kriterium „Test“ abhaken'],
     [{ kind: 'criterion', index: 0, label: 'Test', checked: false }, 'Haken bei „Test“ entfernen'],

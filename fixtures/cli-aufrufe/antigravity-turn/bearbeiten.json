@@ -1,0 +1,15 @@
+{
+  "args": [
+    "--output-format",
+    "stream-json",
+    "--disable-slash-commands",
+    "--json-schema=<schema>",
+    "--mode",
+    "accept-edits",
+    "--print-timeout",
+    "95s",
+    "--print=<prompt>"
+  ],
+  "env": {},
+  "stdin": "ignore"
+}

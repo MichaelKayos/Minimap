@@ -18,6 +18,7 @@ import { isShown } from '../sessions/start-steps'
 import { useTerminalsStore } from '../stores/terminals'
 import { useTerminalConnectionsStore } from '../stores/terminal-connections'
 import { useEntryMenuStore } from '../stores/entry-menu'
+import { usePluginSlotsStore } from '../stores/plugin-slots'
 import { useEnvironmentStore } from '../stores/environment'
 import { pasteAllowed } from '../terminal/terminal-actions'
 import { terminalIsOperable, terminalKeysFor } from '../terminal/terminal-keys'
@@ -56,7 +57,9 @@ export function useSessionTerminal(props: SessionTerminalProps) {
   const entryMenu = useEntryMenuStore()
 
   const environment = useEnvironmentStore()
+  const slots = usePluginSlotsStore()
   // Adressen, Links des Programms (OSC 8) und Dateipfade (terminal/59): `useSessionLinks`.
+  // Verweise in die App öffnet die Erweiterung, die sie bietet, immer für diese Session (agent-driven-interactions/34).
   const links = useSessionLinks(
     {
       buffer: () => terminal.buffer.active,
@@ -69,7 +72,11 @@ export function useSessionTerminal(props: SessionTerminalProps) {
       existing: (entries) => api.explorer.existingFiles(entries),
       open: useOpenFile(),
       // Erst wenn der Dialog weg ist: Solange er modal offen ist, nimmt das Terminal keinen Fokus an.
-      answered: () => void focus.afterMove()
+      answered: () => void focus.afterMove(),
+      internal: () => {
+        const parts = slots.terminalSession
+        return parts && { open: (uri: string) => parts.openLink(props.sessionId, uri) }
+      }
     }
   )
 

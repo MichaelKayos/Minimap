@@ -1,3 +1,4 @@
+import { jsonReviews } from '@src/main/adapters/app-data/review-profile'
 import { it, expect, vi } from 'vitest'
 import { memoryAppData } from '@tests/fakes/app-data'
 import { uid } from '@tests/fakes/inbox-snapshot'
@@ -10,7 +11,7 @@ const question = { path, recipient: 'agent:tester', body: 'Bitte prüfen', reque
 it('verknüpft erst beim ausdrücklichen Senden und nutzt nach Neustart dieselbe Inbox-ID', async () => {
   const { appData } = memoryAppData()
   const post = vi.fn(async () => ({ ok: true as const, id: uid(9) }))
-  const links = () => reviewLinks(appData, uid(1))
+  const links = () => reviewLinks(jsonReviews(appData), uid(1))
   expect(links().read(path)).toBeUndefined()
   expect(post).not.toHaveBeenCalled()
   expect(await links().send(question, uid(2), post)).toEqual({ ok: true, id: uid(9) })
@@ -18,14 +19,14 @@ it('verknüpft erst beim ausdrücklichen Senden und nutzt nach Neustart dieselbe
     expect.objectContaining({ idempotencyKey: uid(2), body: question.body, to: [question.recipient] })
   )
   expect(links().read(path)?.chatId).toBe(uid(9))
-  expect(reviewLinks(appData, uid(3)).read(path)).toBeUndefined()
+  expect(reviewLinks(jsonReviews(appData), uid(3)).read(path)).toBeUndefined()
   expect(links().read('anderes Ticket')).toBeUndefined()
   await links().send({ ...question, requestId: uid(5) }, uid(2), post)
   expect(post).toHaveBeenLastCalledWith(expect.objectContaining({ threadId: uid(9), idempotencyKey: uid(5) }))
 })
 it('wiederholt nach Antwortverlust nur denselben Auftrag mit demselben Schlüssel', async () => {
   const { appData } = memoryAppData()
-  const links = reviewLinks(appData, uid(1))
+  const links = reviewLinks(jsonReviews(appData), uid(1))
   const post = vi
     .fn()
     .mockRejectedValueOnce(Error())
@@ -39,7 +40,7 @@ it('wiederholt nach Antwortverlust nur denselben Auftrag mit demselben Schlüsse
 })
 it('hält eine Frage nach einem Dateigrund offen, bis sie gesendet oder verworfen ist', async () => {
   const { appData } = memoryAppData()
-  const links = reviewLinks(appData, uid(1))
+  const links = reviewLinks(jsonReviews(appData), uid(1))
   const post = vi
     .fn()
     .mockResolvedValueOnce({ reason: 'locked' })
@@ -52,7 +53,7 @@ it('hält eine Frage nach einem Dateigrund offen, bis sie gesendet oder verworfe
 })
 it('verwirft nur die genannte offene Frage, danach geht eine andere', async () => {
   const { appData } = memoryAppData()
-  const links = reviewLinks(appData, uid(1))
+  const links = reviewLinks(jsonReviews(appData), uid(1))
   const post = vi
     .fn()
     .mockRejectedValueOnce(Error())
@@ -72,8 +73,8 @@ it('sendet gleichzeitige Fragen nacheinander, die zweite sieht die erste', async
   const post = vi.fn(
     () => new Promise<{ ok: true; id: string }>((done) => (release = () => done({ ok: true, id: uid(8) })))
   )
-  const first = reviewLinks(appData, uid(1)).send(question, uid(2), post)
-  const second = reviewLinks(appData, uid(1)).send(
+  const first = reviewLinks(jsonReviews(appData), uid(1)).send(question, uid(2), post)
+  const second = reviewLinks(jsonReviews(appData), uid(1)).send(
     { ...question, body: 'Andere Frage', requestId: uid(6) },
     uid(2),
     post
@@ -94,7 +95,7 @@ it('lässt einen kaputten Eintrag aus, ohne ihn beim Senden zu ersetzen', async 
       [JSON.stringify([uid(1), other])]: { threadId: uid(3), chatId: uid(4) }
     }
   })
-  const links = reviewLinks(appData, uid(1))
+  const links = reviewLinks(jsonReviews(appData), uid(1))
   expect([...links.all()!.keys()]).toEqual([other])
   const post = vi.fn()
   expect(await links.send(question, uid(2), post)).toEqual({ reason: 'unavailable' })

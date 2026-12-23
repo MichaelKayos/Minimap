@@ -1,3 +1,4 @@
+import { jsonBoardConfig } from '@src/main/adapters/app-data/board-config'
 /**
  * Überschneidung von Quelle und Basisordner (Spec anforderungen-importieren,
  * Entscheidung 9) auf echten Ordnern: aufgelöst über Verweise und, wo das
@@ -18,7 +19,7 @@ useWorkflowEnvironment()
 
 const platform = pathPlatformFor(process.platform)
 const parts = (markdownSource = nodeMarkdownSource) => ({
-  appData: memoryAppData().appData,
+  boardConfig: jsonBoardConfig(memoryAppData().appData),
   files: environmentFiles,
   markdownSource
 })

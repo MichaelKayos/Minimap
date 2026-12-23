@@ -10,6 +10,7 @@ import { useRibbonAreas } from '../../composables/use-ribbon-areas'
 import { pluginWindowCommands, providePluginSlots } from '../../plugins'
 import { useSidebarDrawer } from '../../composables/use-sidebar-drawer'
 import { useTerminalSlots } from '../../composables/use-terminal-slots'
+import { useUserExtensionCommands } from '../../composables/use-user-extension-commands'
 import { useWorkspaceSidebarDrop } from '../../composables/use-workspace-sidebar-drop'
 import { workspaceFocus } from '../../frame/workspace-focus'
 import { useMainArea } from '../../composables/use-main-area'
@@ -101,6 +102,8 @@ const {
 const { project, background } = useEnvironmentLifecycle(() => props.environment.path)
 // Stores, Suche und Einstellungen bekommen die Beiträge der Erweiterungen (erweiterungen/05).
 providePluginSlots()
+// Kürzel und Menü-Einträge der Nutzer-Erweiterungen (erweiterungen/28), mit „Gehe zu“ ihrer Bereiche (29).
+useUserExtensionCommands(areas.show)
 useEnvironmentFollowers({
   'sidebar-toggle': () => void sidebarDrawer.toggleSidebar(),
   'git-bar-toggle': () => useGitBarStore().toggle(),

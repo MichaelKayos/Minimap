@@ -6,10 +6,12 @@ import {
   backgroundFailure,
   isAgentList,
   isAttachHelp,
+  needsBypassDisclaimer,
   newSessionArguments,
   readAgents
 } from '@src/shared/claude/claude-cli'
 import { messagesFor } from '@src/shared/i18n'
+import { STUDIO_ALLOWED_TOOLS } from '@src/shared/studio/studio-tool'
 
 const german = messagesFor('de')
 
@@ -117,7 +119,9 @@ describe('Argumente für eine neue Claude-Session', () => {
         folder: '',
         model: 'haiku',
         studio: true,
-        mcpConfig: '/daten/studio-tool/k.json',
+        toolConfigs: [
+          { server: 'studio', config: '/daten/studio-tool/k.json', allowedTools: [...STUDIO_ALLOWED_TOOLS] }
+        ],
         prompt: 'Los'
       })
     ).toEqual([
@@ -133,6 +137,15 @@ describe('Argumente für eine neue Claude-Session', () => {
       'mcp__studio__check_capture',
       'mcp__studio__check_open',
       'mcp__studio__check_click',
+      'mcp__studio__check_fill',
+      'mcp__studio__check_select',
+      'mcp__studio__check_scroll',
+      'mcp__studio__dev_resize',
+      'mcp__studio__dev_refresh',
+      'mcp__studio__open_dev_browser',
+      'mcp__studio__dev_status',
+      'mcp__studio__dev_close',
+      'mcp__studio__dev_feedback',
       '--',
       'Los '
     ])
@@ -147,5 +160,19 @@ describe('Kurze IDs', () => {
     // Mit „-“ am Anfang wäre sie ein Schalter: `claude stop --all`.
     expect(attachIdFrom('--all')).toBeUndefined()
     expect(attachIdFrom(42)).toBeUndefined()
+  })
+})
+
+describe('Hinweis zu bypassPermissions beim Start im Terminal (cli-aufrufe/31)', () => {
+  const stored = (mode: string) => ({
+    of: (path: string) =>
+      path === 'claude.terminal' ? { profiles: { workspace: { 'permission-mode': { value: mode } } } } : {}
+  })
+
+  it('folgt dem wirksamen Modus, nicht der Kennung des Profils', () => {
+    expect(needsBypassDisclaimer('full', undefined)).toBe(true)
+    expect(needsBypassDisclaimer('workspace', undefined)).toBe(false)
+    expect(needsBypassDisclaimer('workspace', stored('bypassPermissions'))).toBe(true)
+    expect(needsBypassDisclaimer(undefined, stored('bypassPermissions'))).toBe(false)
   })
 })

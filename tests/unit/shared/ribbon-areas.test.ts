@@ -12,7 +12,7 @@ import {
 } from '@src/shared/ribbon-areas'
 
 describe('Ribbon-Bereiche als Modell (app-rahmen/64)', () => {
-  it('nennt die acht Bereiche in der Reihenfolge des Ribbons; Sessions steht im Workspace, Worktrees unter Arbeitsstände, der Systemmonitor am Ende (systemmonitor/04)', () => {
+  it('nennt die zehn Bereiche in der Reihenfolge des Ribbons; Sessions steht im Workspace, Worktrees unter Arbeitsstände, der Systemmonitor am Ende (systemmonitor/04)', () => {
     expect(ribbonAreas.map(({ id }) => id)).toEqual([
       'workspace',
       'features',
@@ -20,7 +20,9 @@ describe('Ribbon-Bereiche als Modell (app-rahmen/64)', () => {
       'workflows',
       'explorer',
       'workContexts',
+      'pull-requests',
       'studio',
+      'projectMap',
       'monitor'
     ])
     expect(RIBBON_AREAS).toEqual(ribbonAreas.map(({ id }) => id))
@@ -33,7 +35,9 @@ describe('Ribbon-Bereiche als Modell (app-rahmen/64)', () => {
       'inbox',
       'workflows',
       'workContexts',
+      'pull-requests',
       'studio',
+      'projectMap',
       'monitor'
     ])
   })
@@ -46,7 +50,9 @@ describe('Ribbon-Bereiche als Modell (app-rahmen/64)', () => {
       workflows: 'go-workflows',
       explorer: 'go-explorer',
       workContexts: 'go-workContexts',
+      'pull-requests': 'go-pull-requests',
       studio: 'go-studio',
+      projectMap: 'go-projectMap',
       monitor: 'go-monitor'
     })
     for (const { command } of ribbonAreas) expect(appMenuCommands[command].menu).toBe('go')
@@ -56,7 +62,7 @@ describe('Ribbon-Bereiche als Modell (app-rahmen/64)', () => {
   })
 
   it('die alten Reiter sind Ribbon-Bereiche mit derselben ID; ohne gemerkten gilt Workspace (app-rahmen/65)', () => {
-    expect(['explorer', 'studio'].every(isRibbonArea)).toBe(true)
+    expect(['explorer', 'studio'].every((id) => isRibbonArea(id))).toBe(true)
     expect(isRibbonArea('sessions')).toBe(false)
     expect(isRibbonArea('worktrees')).toBe(false)
     expect(isRibbonArea('nextNeedsYou')).toBe(false)
@@ -70,7 +76,9 @@ describe('Ribbon-Bereiche als Modell (app-rahmen/64)', () => {
       'inbox',
       'workflows',
       'explorer',
+      'pull-requests',
       'studio',
+      'projectMap',
       'monitor'
     ])
     expect(RIBBON_AREAS.indexOf('workContexts')).toBe(RIBBON_AREAS.indexOf('explorer') + 1)
@@ -87,8 +95,8 @@ describe('Ribbon-Bereiche als Modell (app-rahmen/64)', () => {
 
   it('gemerkte Listen des Ribbons: „worktrees“ steht als Arbeitsstände an seiner Stelle, jeder Bereich einmal', () => {
     expect(LISTED_RIBBON_AREAS).toEqual([...RIBBON_AREAS, 'worktrees'])
-    expect(storedRibbonAreas(['studio', 'worktrees', 'inbox'])).toEqual(['studio', 'workContexts', 'inbox'])
-    expect(storedRibbonAreas(['worktrees', 'studio', 'workContexts'])).toEqual(['workContexts', 'studio'])
+    expect(storedRibbonAreas(['explorer', 'worktrees', 'features'])).toEqual(['explorer', 'workContexts', 'features'])
+    expect(storedRibbonAreas(['worktrees', 'explorer', 'workContexts'])).toEqual(['workContexts', 'explorer'])
     expect(storedRibbonAreas([])).toEqual([])
   })
 })

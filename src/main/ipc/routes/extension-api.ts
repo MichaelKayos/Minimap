@@ -2,23 +2,25 @@
  * Die Routen der API v1 für Erweiterungen (erweiterungen/09, Q21, Vertrag `src/shared/contract/extension-api.ts`):
  * für Fenster (Renderer-Teile) und den Erweiterungs-Host (Haupt-Teile) dieselben Handler. Jede Anfrage nennt ihre
  * Umgebung; eine, die kein Fenster zeigt, ist `not-open`. Die Gurte (Q6) prüft `updateRefusal` vor dem Port am Text
- * des Eintrags und `blockedTarget` am Ziel nach Links; sie sind kein Sicherheitsrand. Was Tickets und Vorlagen lesen und schreiben, baut `extensionApiParts`
- * (`./extension-api-parts.ts`) aus dem Board, damit diese Datei nur Ports und Funktionen kennt.
+ * des Eintrags und `blockedTarget` am Ziel nach Links; sie sind kein Sicherheitsrand. Was Tickets und Vorlagen lesen und
+ * schreiben und wie Git gelesen wird, baut `extensionApiParts` (`./extension-api-parts.ts`), damit diese Datei nur Ports
+ * und Funktionen kennt.
  */
 import { relative, sep } from 'node:path'
 import type { AbsolutePath, EntryPath } from '../../../shared/brands'
 import { extensionApi } from '../../../shared/contract/extension-api'
 import { allowedCommand, blockedWrite, updateRefusal } from '../../../shared/extension-api/guards'
-import type { TicketChange, Ticket, TicketWriteResult } from '../../../shared/workflow/model'
+import type { BoardTicketChange, Ticket, TicketWriteResult } from '../../../shared/workflow/model'
 import type { SessionTemplate } from '../../../shared/workflow/templates'
 import { publish } from '../../page/publish'
-import type { AppData } from '../../ports/app-data'
+import type { ExtensionProfile } from '../../ports/extension-profile'
 import type { Connection, WindowConnection } from '../../ports/connection'
 import type { Disposable } from '../../ports/disposable'
 import type { EnvironmentFiles } from '../../ports/environment-files'
 import type { Logger } from '../../ports/logger'
 import type { AppCommands } from '../../ports/menu-host'
 import type { WindowRegistry } from '../../ports/window-registry'
+import type { GitCheckout } from '../../ports/git'
 import type { AppRouter } from '../sender'
 import { extensionSessions, type ExtensionSessionSources } from './extension-api-sessions'
 import { extensionStore } from './extension-api-store'
@@ -33,12 +35,22 @@ export interface ExtensionApiParts {
     /** Die Tickets des Boards, wie die Karten sie zeigen. */
     read(environment: AbsolutePath): Promise<readonly Ticket[]>
     /** Ändert ein Ticket über `writeTicket` (`updateTicket` im Board). */
-    write(environment: AbsolutePath, path: EntryPath, hash: string, change: TicketChange): Promise<TicketWriteResult>
+    write(
+      environment: AbsolutePath,
+      path: EntryPath,
+      hash: string,
+      change: BoardTicketChange
+    ): Promise<TicketWriteResult>
   }
   /** Die Session-Vorlagen der Umgebung, Repository und lokal zusammengeführt. */
   templates(environment: AbsolutePath): Promise<readonly SessionTemplate[]>
+  /**
+   * Git nur lesen (architecture/132): der Stand einer Arbeitskopie, ohne `checkout` der Umgebung selbst; die Gruppe
+   * `checkout` des Ports `Git` (architecture/134).
+   */
+  git: Pick<GitCheckout, 'state'>
   commands: Pick<AppCommands, 'run'>
-  appData: AppData
+  extensionProfile: ExtensionProfile
   log: Logger
 }
 
@@ -97,6 +109,11 @@ export function routeExtensionApi(router: AppRouter, parts: ExtensionApiParts): 
       pageOf(environment) ? { tickets: [...(await parts.tickets.read(environment))] } : notOpen,
     writeTicket: async ({ environment, path, hash, change }) =>
       pageOf(environment) ? parts.tickets.write(environment, path, hash, change) : notOpen,
+    gitState: async ({ environment, checkout }) => {
+      if (!pageOf(environment)) return { reason: 'unknown-environment' }
+      const read = await parts.git.state(environment, checkout)
+      return 'reason' in read ? read : read.value
+    },
     runCommand: ({ id }, sender) => {
       if (!allowedCommand(id)) return { reason: 'not-allowed' }
       const window = windowFor(sender)

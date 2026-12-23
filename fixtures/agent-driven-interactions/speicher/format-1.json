@@ -1,0 +1,433 @@
+{
+  "version": 1,
+  "format": 1,
+  "environments": {
+    "/projekte/alpha": {
+      "interactions": {
+        "i1": {
+          "revisions": [
+            {
+              "interaction": {
+                "id": "i1",
+                "owner": {
+                  "environmentId": "/projekte/alpha",
+                  "principal": "claude:run-1",
+                  "sessionId": "session-a"
+                },
+                "purpose": "decision",
+                "mode": "blocking",
+                "level": "quick",
+                "version": 1,
+                "revision": 1,
+                "state": "pending",
+                "acknowledged": 0,
+                "title": "Wer testet zuerst?",
+                "content": {
+                  "type": "choice",
+                  "question": "Wer testet zuerst?",
+                  "options": [
+                    {
+                      "id": "pilot",
+                      "label": "Pilotteam"
+                    },
+                    {
+                      "id": "all",
+                      "label": "Alle"
+                    }
+                  ]
+                },
+                "events": []
+              },
+              "view": {
+                "branches": {
+                  "active": {
+                    "optionId": {
+                      "answers": {
+                        "option": "pilot",
+                        "version": 1
+                      },
+                      "confirmed": false
+                    }
+                  },
+                  "inactive": {}
+                }
+              },
+              "savedAt": 1797501602000
+            },
+            {
+              "interaction": {
+                "id": "i1",
+                "owner": {
+                  "environmentId": "/projekte/alpha",
+                  "principal": "claude:run-1",
+                  "sessionId": "session-a"
+                },
+                "purpose": "decision",
+                "mode": "blocking",
+                "level": "quick",
+                "version": 2,
+                "revision": 2,
+                "state": "pending",
+                "acknowledged": 0,
+                "title": "Wer testet zuerst?",
+                "content": {
+                  "type": "choice",
+                  "question": "Wer testet zuerst?",
+                  "options": [
+                    {
+                      "id": "pilot",
+                      "label": "Pilotteam"
+                    },
+                    {
+                      "id": "all",
+                      "label": "Alle Nutzer"
+                    }
+                  ],
+                  "recommendedId": "pilot"
+                },
+                "events": []
+              },
+              "view": {
+                "branches": {
+                  "active": {},
+                  "inactive": {}
+                }
+              },
+              "savedAt": 1797501603000
+            },
+            {
+              "interaction": {
+                "id": "i1",
+                "owner": {
+                  "environmentId": "/projekte/alpha",
+                  "principal": "claude:run-1",
+                  "sessionId": "session-a"
+                },
+                "purpose": "decision",
+                "mode": "blocking",
+                "level": "quick",
+                "version": 2,
+                "revision": 3,
+                "state": "answered",
+                "acknowledged": 0,
+                "title": "Wer testet zuerst?",
+                "content": {
+                  "type": "choice",
+                  "question": "Wer testet zuerst?",
+                  "options": [
+                    {
+                      "id": "pilot",
+                      "label": "Pilotteam"
+                    },
+                    {
+                      "id": "all",
+                      "label": "Alle Nutzer"
+                    }
+                  ],
+                  "recommendedId": "pilot"
+                },
+                "events": [
+                  {
+                    "contract": 1,
+                    "interactionId": "i1",
+                    "version": 2,
+                    "sequence": 1,
+                    "eventId": "e1",
+                    "kind": "answer",
+                    "payload": {
+                      "optionId": "all"
+                    }
+                  }
+                ]
+              },
+              "view": {
+                "branches": {
+                  "active": {},
+                  "inactive": {}
+                }
+              },
+              "savedAt": 1797501604000
+            }
+          ],
+          "outbox": [
+            {
+              "interactionId": "i1",
+              "eventId": "e1",
+              "sequence": 1,
+              "recipient": "claude:run-1",
+              "state": "stored",
+              "attempts": 0,
+              "storedAt": 1797501604000
+            }
+          ]
+        },
+        "i2": {
+          "revisions": [
+            {
+              "interaction": {
+                "id": "i2",
+                "owner": {
+                  "environmentId": "/projekte/alpha",
+                  "principal": "claude:run-1",
+                  "sessionId": "session-a"
+                },
+                "purpose": "decision",
+                "mode": "blocking",
+                "level": "compose",
+                "version": 1,
+                "revision": 1,
+                "state": "pending",
+                "acknowledged": 0,
+                "title": "Release planen",
+                "content": {
+                  "type": "compose",
+                  "title": "Release planen",
+                  "children": [
+                    {
+                      "kind": "choice",
+                      "id": "track",
+                      "label": "Welcher Kanal?",
+                      "options": [
+                        {
+                          "id": "beta",
+                          "label": "Beta",
+                          "description": "Zuerst die Testgruppe"
+                        },
+                        {
+                          "id": "stable",
+                          "label": "Stabil"
+                        }
+                      ],
+                      "recommendedId": "beta"
+                    },
+                    {
+                      "kind": "steps",
+                      "id": "plan",
+                      "steps": [
+                        {
+                          "id": "order",
+                          "label": "Reihenfolge",
+                          "children": [
+                            {
+                              "kind": "ranking",
+                              "id": "platforms",
+                              "label": "Plattformen nach Priorität",
+                              "items": [
+                                {
+                                  "id": "mac",
+                                  "label": "macOS"
+                                },
+                                {
+                                  "id": "win",
+                                  "label": "Windows"
+                                },
+                                {
+                                  "id": "linux",
+                                  "label": "Linux"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "id": "rollout",
+                          "label": "Ausrollen",
+                          "children": [
+                            {
+                              "kind": "slider",
+                              "id": "share",
+                              "label": "Anteil der Nutzer",
+                              "min": 0,
+                              "max": 100,
+                              "step": 10,
+                              "unit": "%"
+                            },
+                            {
+                              "kind": "slider",
+                              "id": "days",
+                              "label": "Tage bis zur vollen Verteilung",
+                              "min": 1,
+                              "max": 14,
+                              "optional": true
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                "events": []
+              },
+              "view": {
+                "branches": {
+                  "active": {
+                    "values": {
+                      "answers": {
+                        "values": {
+                          "track": "stable"
+                        },
+                        "version": 1
+                      },
+                      "confirmed": false
+                    }
+                  },
+                  "inactive": {}
+                }
+              },
+              "savedAt": 1797501606000
+            }
+          ],
+          "outbox": []
+        },
+        "i3": {
+          "revisions": [
+            {
+              "interaction": {
+                "id": "i3",
+                "owner": {
+                  "environmentId": "/projekte/alpha",
+                  "principal": "claude:run-1",
+                  "sessionId": "session-a"
+                },
+                "purpose": "decision",
+                "mode": "blocking",
+                "level": "quick",
+                "version": 1,
+                "revision": 1,
+                "state": "pending",
+                "acknowledged": 0,
+                "title": "Release planen",
+                "content": {
+                  "type": "grilling",
+                  "title": "Release planen",
+                  "steps": [
+                    {
+                      "id": "audience",
+                      "label": "Zielgruppe",
+                      "question": "Wer erhält die erste Version?",
+                      "detail": "Die Zielgruppe bestimmt, ob wir eine Pilotdauer oder einen Starttag brauchen.",
+                      "options": [
+                        {
+                          "id": "pilot",
+                          "label": "Pilotteam",
+                          "description": "Fünf Personen testen zuerst. Der breite Start verschiebt sich."
+                        },
+                        {
+                          "id": "all",
+                          "label": "Alle Nutzer",
+                          "description": "Alle können sofort starten. Fehler betreffen das ganze Team."
+                        }
+                      ],
+                      "recommendedId": "pilot",
+                      "why": "Das Pilotteam begrenzt die Folgen eines Fehlers."
+                    },
+                    {
+                      "id": "feedback",
+                      "label": "Rückmeldungen",
+                      "question": "Wie sammeln wir Probleme?",
+                      "options": [
+                        {
+                          "id": "inbox",
+                          "label": "Agent Inbox",
+                          "description": "Direkte Zuordnung zur Session, dafür mehr einzelne Hinweise."
+                        },
+                        {
+                          "id": "review",
+                          "label": "Wöchentliches Review",
+                          "description": "Weniger Unterbrechungen, dringende Fehler warten länger."
+                        }
+                      ],
+                      "recommendedId": "inbox",
+                      "why": "Ein eigener Eingang hilft, frühe Fehler schnell zuzuordnen."
+                    },
+                    {
+                      "id": "duration",
+                      "label": "Pilotdauer",
+                      "question": "Wie lange soll der Pilot laufen?",
+                      "options": [
+                        {
+                          "id": "week",
+                          "label": "Eine Woche",
+                          "description": "Frühe Auswertung, kleinere Stichprobe."
+                        },
+                        {
+                          "id": "two",
+                          "label": "Zwei Wochen",
+                          "description": "Mehr Beobachtungen, späterer Start."
+                        }
+                      ],
+                      "recommendedId": "week",
+                      "why": "Für fünf Personen reicht eine erste Woche.",
+                      "when": {
+                        "step": "audience",
+                        "equals": "pilot"
+                      }
+                    },
+                    {
+                      "id": "start",
+                      "label": "Starttag",
+                      "question": "Wann soll die Veröffentlichung starten?",
+                      "options": [
+                        {
+                          "id": "monday",
+                          "label": "Montag",
+                          "description": "Das Team kann die ganze Woche reagieren."
+                        },
+                        {
+                          "id": "friday",
+                          "label": "Freitag",
+                          "description": "Mehr Vorbereitung, weniger Unterstützung am Wochenende."
+                        }
+                      ],
+                      "recommendedId": "monday",
+                      "why": "Am Montag ist das ganze Team erreichbar.",
+                      "when": {
+                        "step": "audience",
+                        "equals": "all"
+                      }
+                    }
+                  ]
+                },
+                "events": []
+              },
+              "view": {
+                "step": "audience",
+                "branches": {
+                  "active": {
+                    "audience": {
+                      "answers": {
+                        "option": "pilot"
+                      },
+                      "confirmed": true,
+                      "basis": {
+                        "prerequisites": {},
+                        "recommendation": "pilot"
+                      }
+                    }
+                  },
+                  "inactive": {}
+                },
+                "round": {
+                  "version": 1,
+                  "skipped": []
+                }
+              },
+              "savedAt": 1797501608000
+            }
+          ],
+          "outbox": []
+        }
+      },
+      "quarantine": [
+        {
+          "kind": "job",
+          "key": "i9",
+          "at": 1797501600000,
+          "data": {
+            "attempts": -1
+          }
+        }
+      ]
+    }
+  }
+}

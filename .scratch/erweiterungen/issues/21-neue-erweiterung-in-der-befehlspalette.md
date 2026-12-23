@@ -4,7 +4,7 @@
 
 **Type:** task
 
-**Status:** ready-for-agent
+**Status:** wontfix — aufgegangen in 32, 2026-12-18
 
 Entschieden am 2026-12-18 in der Fragerunde vor dem Merge von PR #49 (Q5). Umsetzung nach dem Merge.
 
@@ -16,3 +16,5 @@ Entschieden am 2026-12-18 in der Fragerunde vor dem Merge von PR #49 (Q5). Umset
   - Prüfung: standard · Komponenten- oder Unit-Test für Register und abgesicherten Modus · manual
 
 ## Comments
+
+2026-12-18: Aufgegangen in [32](32-erweiterungs-entwicklung-als-kern-erweiterung.md); die Kriterien stehen dort. Entscheidung des Nutzers nach dem Review der Pläne.

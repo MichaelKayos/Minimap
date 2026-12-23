@@ -10,12 +10,12 @@ Worked example: `.scratch/architecture/specs/politur.md`, built in waves from 9 
 2. **Für den Orchestrator.** Four blocks, as in the example:
    - *Vor dem Start:* what to read; the working branch, the branch it builds on and the base for `npm run quality:change` (the user's answers from step 1, with the date); tickets created per wave, when the wave begins, one per package, in the package's area with the next free number, in the tracker's format, German, "Was", "Abnahme" and "Blockiert von" taken over and "Bezug" naming the review section; the ticket number then entered beside the package in the plan.
    - *Beim Arbeiten:* one commit per ticket; writers check with `npm run check:fast` and targeted tests, the coordinator runs `npm run check`, `npm run quality:change`, E2E and the reviews once per wave on the merged state, and only then are criteria ticked and tickets moved to the review column; worktrees made by hand from the working branch; a finding the review marks *inferred* is reproduced first, and one that cannot be reproduced ends with that statement in the ticket and without a change; an abstraction the plan does not name is not built, and a writer who sees a package create more ceremony than it removes stops and reports; what only a person, a Mac or Windows can settle stays an open criterion with a comment.
-   - *Unteragenten und Modelle:* the coordinator plans, merges and verifies and writes no feature code; one writer per package on the model of the table's column; how many run at once follows the resource budget in `CLAUDE.md`, measured when the wave starts; packages that share files run one after another; two reviewers per wave (standards and spec).
-   - *Am Ende jeder Welle:* the three runs green, with the output of a red run as a comment in the ticket it concerns; push and CI gate as the user decided in step 1; the recipes in `docs/howto/` and `docs/architecture.md` true again; a new column in the Messlatte; a section "Stand nach Welle N" (done, left open and why); and the wave after which the orchestrator stops for the re-cut (see "Order of the waves").
+   - *Unteragenten und Modelle:* the coordinator plans, merges and verifies and writes no feature code; one writer per package on the model of the table's column; how many run at once follows the current repository resource budget, measured when the wave starts; packages that share files run one after another; two reviewers per wave (standards and spec).
+   - *Am Ende jeder Welle:* the applicable checks from the current repository instructions green, with the output of a red run as a comment in the ticket it concerns; push and CI gate as the user decided in step 1; the recipes in `docs/howto/` and `docs/architecture.md` true again; a new column in the Messlatte; a section "Stand nach Welle N" (done, left open and why); and the wave after which the orchestrator stops for the re-cut (see "Order of the waves").
 3. **Messlatte.** A table `Maß | Heute | Ziel`: the cost-of-change counts and the baseline numbers the plan means to move. Every goal is a number or a yes/no that a command or a count can show.
 4. **Wellen.** Per wave one sentence on why it comes here, a table `Paket | Titel | Bereich | Art | Größe | Blockiert von | Modell`, a line on which packages run side by side and which share files, then one block per package.
 5. **Entscheidungen für einen Menschen.** A table `Ticket | Frage | Empfehlung`: open decision tickets and new questions, each with the review's recommendation.
-6. **Vorhandene Tickets, die dazugehören.** Tickets still to be built that a package closes, builds on or supersedes, and the unbuilt packages of an unfinished earlier plan. A finding such a ticket covers gets a line here and no package.
+6. **Vorhandene Tickets, die dazugehören.** Tickets still to be built that a package implements, builds on or supersedes, and the unbuilt packages of an unfinished earlier plan. A finding such a ticket covers gets a line here and no package.
 7. **Bewusst nicht Teil.** What the research or the reviewers suggested and the plan leaves out, each with its reason.
 
 ## Order of the waves
@@ -46,6 +46,10 @@ Bezug: Review 5.3. **Was:** <what changes and where, in three to six sentences; 
 - **Abnahme is checkable and exhaustive.** Criteria that worked in the example: a probe ("an entry without a handler fails `npm run typecheck`; probe discarded, result in the ticket"), a count with its value before and after, "no caller outside the adapters", a named E2E file still green.
 - **Blockiert von** lists packages by number and existing tickets by `area/NN`. Two packages that rewrite the same file are ordered, or the line under the table says how the file is shared.
 - **Evidence stays in the review.** The package cites the section; path and line live there.
+
+## Architecture and verification in each package
+
+Name the owning layer, the contract being reused, and the smallest change a second consumer would have to make. For stateful work include the shutdown path, migration or rollback, one refused operation and the observable result. Identify the evidence that must be refreshed after a change. List any remaining manual acceptance separately. Follow the repository's current ticket rules for verification, review and closure.
 
 ## Before the plan is done
 

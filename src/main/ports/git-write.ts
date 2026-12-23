@@ -9,7 +9,7 @@
  */
 import type { GitRunReason } from '../../shared/git/git-availability'
 import type { OpenOperation } from '../../shared/git/git-actions'
-import type { ShellResult } from './claude-cli'
+import type { ShellResult } from '../../shared/claude/claude-cli'
 
 /** Dieselbe Form wie `GitRun` in `git-cli.ts`; hier eigens, damit die Ports einander nicht im Kreis importieren. */
 type WriteRun = ShellResult | { reason: GitRunReason }

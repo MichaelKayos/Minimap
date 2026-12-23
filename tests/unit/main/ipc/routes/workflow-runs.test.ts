@@ -1,3 +1,6 @@
+import { createActivityLedger } from '@src/shared/registration'
+import { jsonBoardConfig } from '@src/main/adapters/app-data/board-config'
+import { jsonWorkflows } from '@src/main/adapters/app-data/workflow-profile'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -6,6 +9,7 @@ import { createAppData } from '@src/main/adapters/app-data'
 import { routeWorkflowRuns } from '@src/main/ipc/routes/workflow-runs'
 import type { WindowConnection as Page } from '@src/main/ports/connection'
 import type { WindowRegistry } from '@src/main/ports/window-registry'
+import type { WorkflowDecisions } from '@src/main/ports/workflow-decisions'
 import type { Disposable } from '@src/main/ports/disposable'
 import { createWorkflowLibrary, type WorkflowExecutor } from '@src/main/workflows'
 import { absolutePath } from '@src/shared/brands'
@@ -49,6 +53,8 @@ function windows() {
     focusedPage: () => sender,
     focusPage: vi.fn(),
     pageShown: () => true,
+    windowPresence: () => ({ visible: true, minimized: false, focused: true }),
+    reportView: vi.fn(),
     closePage: vi.fn(),
     setProgress: vi.fn(),
     showAttention: vi.fn()
@@ -60,7 +66,7 @@ function windows() {
   return { sender, peer, other, root, registry, switchProject }
 }
 const box = { x: 0, y: 0, width: 40, height: 30 }
-async function bind(kind: 'human' | 'prompt' | 'wait') {
+async function bind(kind: 'human' | 'prompt' | 'wait' | 'decision', decisions?: WorkflowDecisions) {
   const { root, registry, sender, peer, other, switchProject } = windows()
   const files = memoryFiles({ '.minimap/workflows/README.md': 'Test' })
   const docs = createWorkflowLibrary(files, root.path)
@@ -71,12 +77,18 @@ async function bind(kind: 'human' | 'prompt' | 'wait') {
     lanes: [],
     nodes: [
       { ...box, id: 'start', kind: 'start' },
-      kind === 'wait'
+      kind === 'wait' || kind === 'decision'
         ? {
             ...box,
             id: 'reviewer',
             kind: 'human',
-            settings: { completion: 'result', wait: { kind: 'timer', minutes: 1 } }
+            settings: {
+              completion: 'result',
+              wait:
+                kind === 'wait'
+                  ? { kind: 'timer', minutes: 1 }
+                  : { kind: 'decision', interactionId: 'release-1', approve: ['yes'] }
+            }
           }
         : { ...box, id: 'reviewer', kind, settings: { completion: 'confirmation', prompt: 'Prüfen' } },
       { ...box, id: 'end', kind: 'end' }
@@ -92,19 +104,24 @@ async function bind(kind: 'human' | 'prompt' | 'wait') {
     value: { kind: 'complete' },
     measured: { cost: 0.1, tokens: 2 }
   }))
-  const authority = { allowed: true, connected: true, level: 'edit' as const }
+  const authority = { allowed: true, connected: true, level: 'workspace' as const }
+  const activity = createActivityLedger()
   const { call } = routeHarness<Page>((router) => {
+    const data = createAppData((name) => join(folder, name))
     bound = routeWorkflowRuns(router, {
+      trackActivity: activity.start,
+      boardConfig: jsonBoardConfig(data),
       registry,
       files,
-      appData: createAppData((name) => join(folder, name)),
-      gitCli: { head: async () => ({ reason: 'failed' }) },
+      workflows: jsonWorkflows(data),
+      git: { workflow: { head: async () => ({ reason: 'failed' }) } },
       workflowActors:
-        kind === 'wait' ? undefined : { executors: [{ available: () => true, execute }], authority: () => authority }
+        kind === 'wait' ? undefined : { executors: [{ available: () => true, execute }], authority: () => authority },
+      contributions: { workflowDecisions: () => decisions }
     })
   })
   const source = { id: definition.id, version: 'v1', file: published.file }
-  return { call, sender, peer, other, execute, authority, switchProject, source, registry }
+  return { call, sender, peer, other, execute, authority, switchProject, source, registry, activity, root }
 }
 async function setup(kind: 'human' | 'prompt' = 'human') {
   const { call, sender, peer, other, execute, authority, switchProject, source } = await bind(kind)
@@ -128,8 +145,8 @@ it('teilt einen Monitor je Projekt, trennt fremde Fenster und meldet gemessene l
     usage: [{ estimate: { cost: 0, tokens: 0 }, measured: { cost: 0.1, tokens: 2 } }]
   })
   expect(await items(other)).toEqual([])
-  expect(sender.send).toHaveBeenCalledWith(workflowRuns.changed.channel, runId)
-  expect(peer.send).toHaveBeenCalledWith(workflowRuns.changed.channel, runId)
+  expect(sender.send).toHaveBeenCalledWith(workflowRuns.changed.channel, { part: 'runs', revision: 1 })
+  expect(peer.send).toHaveBeenCalledWith(workflowRuns.changed.channel, { part: 'runs', revision: 1 })
   expect(other.send).not.toHaveBeenCalled()
   expect(await call(workflowRuns.control, { runId, sequence: 2, kind: 'restart' }, other)).toEqual({
     reason: 'missing'
@@ -198,4 +215,29 @@ it('verweigert ohne lokale Rechte auch den eingebauten Warteauftrag und beendet 
   } finally {
     vi.useRealTimers()
   }
+})
+
+it('gibt dem Monitor die Entscheidungen aus dem Behälter der Beiträge; ohne sie startet kein Entscheidungsschritt', async () => {
+  const without = await bind('decision')
+  expect(await without.call(workflowRuns.preview, without.source, without.sender)).toEqual({ reason: 'unavailable' })
+  bound?.dispose()
+  const decisions: WorkflowDecisions = { verdict: vi.fn(async () => ({ kind: 'open', cause: 'pending' }) as const) }
+  const given = await bind('decision', decisions)
+  const { plan } = checked(await given.call(workflowRuns.preview, given.source, given.sender))
+  checked(
+    await given.call(workflowRuns.start, { plan, keys: plan.permissions.map((p) => p.key), values: {} }, given.sender)
+  )
+  const items = async () => checked(await given.call(workflowRuns.list, undefined, given.sender)).items
+  await vi.waitFor(async () => expect((await items())[0]?.run.checkpoints.at(-1)?.state.status).toBe('waiting'))
+  expect(given.execute).not.toHaveBeenCalled()
+}, 10000)
+
+it('teilt eine regelmäßige Abfrage zwischen Fenstern derselben Umgebung und beendet sie beim Abbau', async () => {
+  const { call, activity, root, sender, peer } = await bind('human')
+  await call(workflowRuns.list, undefined, sender)
+  await call(workflowRuns.list, undefined, peer)
+  expect(activity.read(root.path)).toMatchObject([{ source: 'workflowTick', deliveries: 1 }])
+  bound?.dispose()
+  bound = undefined
+  expect(activity.read(root.path)[0]?.ended).toBeDefined()
 })

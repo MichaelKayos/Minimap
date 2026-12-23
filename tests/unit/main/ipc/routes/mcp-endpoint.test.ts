@@ -64,7 +64,8 @@ describe('Route des MCP-Endpunkts', () => {
       clients: [],
       servers: {
         extensions: { mounted: false, tools: [], callCount: 0, calls: [] },
-        inbox: { mounted: true, tools: [], callCount: 0, calls: [] }
+        inbox: { mounted: true, tools: [], callCount: 0, calls: [] },
+        minimap: { mounted: false, tools: [], callCount: 0, calls: [] }
       }
     })
   })

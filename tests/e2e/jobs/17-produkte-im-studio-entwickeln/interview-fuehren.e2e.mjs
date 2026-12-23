@@ -2,15 +2,20 @@
 import { host } from '../../support/driver.mjs'
 import { byRole, expect, find, inPage, page, test, waitUntil } from '../../support/harness.mjs'
 import { nordlicht } from '../../support/nordlicht.mjs'
-import { withDialogs } from '../../support/shared.mjs'
+import { sidebarTab, withDialogs } from '../../support/shared.mjs'
 import { useStartState } from './ausgangslage.mjs'
 
 const idea = 'Ideen direkt im Arbeitsfluss festhalten'
 const changed = 'Ideen beim Wechsel festhalten'
 const answer = 'Erster Versuch mit der schmalen Ansicht'
 
-/** „Idee ausarbeiten“ in der Titelleiste; der gleichnamige Knopf im Studio steht in der Seitenleiste. */
-const titleBarButton = () => byRole('button', 'Idee ausarbeiten', page().getByRole('banner'))
+/** „Idee ausarbeiten“ im Studio in der Seitenleiste; die Titelleiste hat den Knopf nicht mehr (erweiterungen/31). */
+const studioButton = () => byRole('button', 'Idee ausarbeiten', byRole('complementary', 'Seitenleiste'))
+/** Reiter Studio, „Idee ausarbeiten“: der einzige Einstieg ins Interview. */
+async function openInterview() {
+  await sidebarTab('studio').click()
+  await studioButton().click()
+}
 /** Das Eingabefeld des Interviews: erst für die Idee, im Gespräch für die Antwort. */
 const input = () => byRole('textbox', /^(Beschreibe deine Idee|Deine Antwort) …$/, find('main'))
 /** Der Gesprächsverlauf des Interviews, ein Protokoll ohne eigenen Namen. */
@@ -25,14 +30,14 @@ nordlicht(({ openProject, restartAndOpenProject }) => {
   test.describe('Produkte im Studio entwickeln › Ideation-Interview führen', () => {
     useStartState()
 
-    // 1. Umgebung Nordlicht öffnen, im schmalen Fenster „Idee ausarbeiten“ in der Titelleiste → das Interview mit
+    // 1. Umgebung Nordlicht öffnen, im schmalen Fenster Studio, „Idee ausarbeiten“ → das Interview mit
     //    fokussiertem Eingabefeld, „Senden“ ganz sichtbar, nichts läuft seitlich über; das Studio in der Seitenleiste.
     // 2. Idee eingeben, Enter, die Rückfrage ablehnen → die Idee steht lokal im Feature-Entwurf.
     // 3. „Erneut versuchen“, die Rückfrage erlauben → „Welche Richtung möchtest du verfolgen?“ im Gespräch.
     // 4. „Später sortieren“ antworten → „Was ist heute das Problem?“, ohne weitere Rückfrage (zwei insgesamt).
     // 5. Antwort eintippen, Abschnitt „Idee“ bearbeiten und speichern → der Entwurf zeigt die neue Idee, die Antwort
     //    bleibt im Eingabefeld.
-    // 6. App neu starten, „Idee ausarbeiten“, das Interview fortsetzen → Entwurf, Gespräch und ungesendete Antwort
+    // 6. App neu starten, Studio, „Idee ausarbeiten“, das Interview fortsetzen → Entwurf, Gespräch und ungesendete Antwort
     //    sind wieder da.
     // Ersatzteile: Die Fragen des Interviews liefert die Ersatz-CLI (`tests/fakes/studio-idea.ts`).
     test('Das Interview geht nach dem Neustart mit Entwurf, Gespräch und ungesendeter Antwort weiter', async () => {
@@ -40,7 +45,7 @@ nordlicht(({ openProject, restartAndOpenProject }) => {
         await openProject()
         await host.viewport.set(1030, 820)
         await waitUntil(() => inPage(() => window.innerWidth === 1030 && window.innerHeight === 820))
-        await titleBarButton().click()
+        await openInterview()
         await expect(input()).toBeFocused()
         await expect(byRole('button', 'Idee ausarbeiten', byRole('complementary', 'Seitenleiste'))).toBeVisible()
         const send = byRole('button', 'Senden', find('main'))
@@ -88,7 +93,7 @@ nordlicht(({ openProject, restartAndOpenProject }) => {
 
       await test.step('App neu starten, „Idee ausarbeiten“, das Interview fortsetzen', async () => {
         await restartAndOpenProject()
-        await titleBarButton().click()
+        await openInterview()
         await byRole('button', new RegExp(`^${changed}`), find('main')).click()
         await expect(draft()).toContainText(changed)
         await expect(conversation()).toContainText(idea)

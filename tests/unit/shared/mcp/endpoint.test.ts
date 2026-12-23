@@ -26,6 +26,7 @@ describe('Pfade des Endpunkts', () => {
   it('kennt je Server genau einen Pfad, auch mit Abfrage', () => {
     expect(serverOfPath('/mcp/extensions')).toBe('extensions')
     expect(serverOfPath('/mcp/inbox?x=1')).toBe('inbox')
+    expect(serverOfPath('/mcp/minimap')).toBe('minimap')
   })
 
   it('kennt keinen anderen Pfad', () => {

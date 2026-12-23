@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { uiCommands } from '@src/shared/commands'
 import { commandPlaces } from '@src/shared/key-overview'
 import { corePlugins } from '@src/shared/plugins'
-import { definePlugin } from '@src/shared/plugins/define'
+import { checkedPlugins, definePlugin } from '@src/shared/plugins/define'
 import { overviewPlacesOf, uiCommandsOf, withPlugins } from '@src/shared/plugins/registry'
 import { createFakeTransport } from '@tests/support/fake-transport'
 import { pluginDefaults, samplePlugins } from '@tests/web/plugin-samples'
@@ -62,7 +62,7 @@ describe('Befehle der Oberfläche aus der Liste (erweiterungen/05)', () => {
       // @ts-expect-error Der Titel kennt nur den Katalog der eigenen Erweiterung, nicht `Messages`.
       uiCommands: { other: { title: (m) => m.menu.file.label } }
     })
-    expect(() => uiCommandsOf([{ ...probe, uiCommands: { 'Suche bitte': {} as never } }])).toThrow(
+    expect(() => checkedPlugins([{ ...probe, uiCommands: { 'Suche bitte': {} as never } }])).toThrow(
       'plugin-command-id:probe:Suche bitte'
     )
   })

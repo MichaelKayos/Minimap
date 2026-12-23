@@ -14,7 +14,7 @@
  * (beim Abbau) schreibt den Rest.
  *
  * Ist die Datei kaputt, wird sie aus den Transkripten neu aufgebaut, mit
- * `rebuiltAt` für den Hinweis; die kaputte bleibt als Sicherung (Port `AppData`).
+ * `rebuiltAt` für den Hinweis; die kaputte bleibt als Sicherung (Port `CostProfile`).
  * Ist sie gerade nicht lesbar, wird gelesen, aber nicht geschrieben, und der
  * nächste Aufruf versucht es wieder. Eine Datei einer neueren Fassung bleibt
  * unverändert.
@@ -25,11 +25,10 @@ import {
   type UsageScope,
   type UsageState
 } from '../../shared/claude-data/usage-session'
-import type { PathPlatform } from '../../shared/path-containment'
-import type { AppData, AppFile } from '../ports/app-data'
+import { folderKey, type PathPlatform } from '../../shared/path-containment'
+import type { CostProfile, SessionLinks, CostBookContent } from '../ports/cost-profile'
 import type { Logger } from '../ports/logger'
 import type { UsageTranscripts } from '../ports/usage-transcripts'
-import { costBookFile, costBookValue, readCostBookFile, type SessionLinks } from './cost-book-file'
 import { sameReading } from './same-reading'
 
 /**
@@ -53,7 +52,7 @@ export interface CostBookRead {
 }
 
 interface CostBookParts {
-  appData: Pick<AppData, 'readChecked' | 'update'>
+  costProfile: Pick<CostProfile, 'readBook' | 'saveBook'>
   usage: UsageTranscripts
   /** Die Ordner der Worktrees der Umgebung, auch entfernter: Ihre Transkripte zählen mit. */
   worktreesOf(environment: string): readonly string[]
@@ -69,7 +68,6 @@ interface CostBookParts {
 /** Der Stand einer Umgebung im Speicher. */
 interface Book {
   environment: string
-  file: AppFile
   /** Die Datei ist gelesen (oder war kaputt); vorher gilt `state` nur für dieses Lesen. */
   loaded: boolean
   status: CostBookStatus
@@ -91,16 +89,15 @@ const sameLinks = (a: SessionLinks | undefined, b: SessionLinks) =>
   JSON.stringify([a.tickets, a.features, a.epics]) === JSON.stringify([b.tickets, b.features, b.epics])
 
 export function createCostBook(parts: CostBookParts) {
-  const { appData, usage, log, now, saveEveryMs = SAVE_EVERY_MS } = parts
-  const books = new Map<AppFile, Book>()
+  const { costProfile, usage, log, now, saveEveryMs = SAVE_EVERY_MS } = parts
+  const books = new Map<string, Book>()
 
   function bookOf(environment: string): Book {
-    const file = costBookFile(environment, parts.platform)
+    const file = folderKey(environment, parts.platform)
     const known = books.get(file)
     if (known) return known
     const book: Book = {
       environment,
-      file,
       loaded: false,
       status: 'unavailable',
       state: { sessions: {} },
@@ -115,8 +112,8 @@ export function createCostBook(parts: CostBookParts) {
   /** Liest die Datei, solange sie noch nicht gelesen ist. */
   function load(book: Book): void {
     if (book.loaded) return
-    const stored = appData.readChecked(book.file)
-    if (stored.ok) take(book, readCostBookFile(stored.value, book.environment, parts.platform), 'entries')
+    const stored = costProfile.readBook(book.environment)
+    if (stored.ok) take(book, stored.value, 'entries')
     else if (stored.reason === 'io') {
       log.warn('cost-book.read', { reason: stored.reason })
       book.status = 'unavailable'
@@ -128,7 +125,11 @@ export function createCostBook(parts: CostBookParts) {
   }
 
   /** Übernimmt den gelesenen Inhalt; was nur im Speicher gelesen wurde, weicht ihm, Zuordnungen kommen dazu. */
-  function take(book: Book, { content, dropped }: ReturnType<typeof readCostBookFile>, reason: string): void {
+  function take(
+    book: Book,
+    { content, dropped }: { content: CostBookContent; dropped: boolean },
+    reason: string
+  ): void {
     book.loaded = true
     book.status = 'stored'
     book.state = { sessions: content.sessions }
@@ -142,21 +143,16 @@ export function createCostBook(parts: CostBookParts) {
 
   function save(book: Book): void {
     if (book.status !== 'stored' || !book.dirty) return
-    let written = false
-    try {
-      appData.update(book.file, () => {
-        written = true
-        return costBookValue(book.environment, {
-          sessions: book.state.sessions,
-          links: book.links,
-          ...(book.rebuiltAt === undefined ? {} : { rebuiltAt: book.rebuiltAt })
-        })
-      })
-    } catch {
+    const result = costProfile.saveBook(book.environment, {
+      sessions: book.state.sessions,
+      links: book.links,
+      ...(book.rebuiltAt === undefined ? {} : { rebuiltAt: book.rebuiltAt })
+    })
+    if (result === 'io') {
       log.warn('cost-book.save', { reason: 'io' })
       return
     }
-    if (!written) {
+    if (result === 'newer') {
       book.status = 'newer'
       return
     }

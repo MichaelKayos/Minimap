@@ -1,6 +1,5 @@
 import { sessionIdFrom, type AbsolutePath, type SessionId } from '../../shared/brands'
 import type { Failure } from '../../shared/failure'
-import { fillWorktreePlaceholders, type AgentWorktree } from '../../shared/git/worktree-agent'
 import { messages } from '../../shared/i18n/current'
 import type { StartPhase } from '../../shared/session-progress'
 import type { DirectTerminalSessions } from '../ports/agent-provider'
@@ -10,15 +9,6 @@ import type { DirectCommand } from '../terminal'
 export type DirectStartOutcome =
   | { sessionId: SessionId; cwd: AbsolutePath; directCommand: DirectCommand }
   | { failure: Failure }
-
-export function prepareStartInput(
-  input: StartInput,
-  worktree: AgentWorktree | undefined,
-  literalPrompt: boolean | undefined
-): StartInput {
-  if (input.prompt === undefined || literalPrompt) return input
-  return { ...input, prompt: fillWorktreePlaceholders(input.prompt, worktree) }
-}
 
 export async function launchDirect(
   dependencies: { canLaunch?: (() => Promise<boolean>) | undefined; createSessionId?: (() => SessionId) | undefined },

@@ -1,11 +1,12 @@
-import { appMenuKeys } from '../../../shared/app-menu-commands'
+import { appMenuKeys, type AppMenuCommandId } from '../../../shared/app-menu-commands'
 import { ariaKeys } from '../../../shared/command-keys'
 import type { HostInfo } from '../../../shared/host'
-import type { Messages } from '../../../shared/i18n'
+import type { Language, Messages } from '../../../shared/i18n'
+import type { PluginAreaInfo } from '../../../shared/plugins/registry'
 import { isCoreRibbonArea, pluginRibbonArea, type CoreRibbonArea, type RibbonArea } from '../../../shared/ribbon-areas'
 import type { RibbonIcon } from '../../../shared/search-icon'
 import { shortcutsFor } from '../menus/shortcuts'
-import { areaName } from './ribbon'
+import { areaLabel } from './ribbon'
 import { badgeText, type AreaCount, type AreaCounts } from './ribbon-counts'
 
 /** Je Bereich des Kerns sein Symbol (Clickdummy `PLACE_ICON`); das eines Bereichs einer Erweiterung steht in ihren Daten. */
@@ -15,11 +16,11 @@ const ICONS = {
   workflows: 'workflow',
   explorer: 'folder',
   workContexts: 'layers',
-  studio: 'studio'
+  projectMap: 'cards'
 } as const satisfies Record<CoreRibbonArea, RibbonIcon>
 
-const iconOf = (area: RibbonArea): RibbonIcon =>
-  isCoreRibbonArea(area) ? ICONS[area] : (pluginRibbonArea(area)?.icon ?? 'panel')
+const iconOf = (area: RibbonArea, users: readonly PluginAreaInfo[]): RibbonIcon =>
+  isCoreRibbonArea(area) ? ICONS[area] : (pluginRibbonArea(area, users)?.icon ?? 'panel')
 
 /** Ein Knopf des Ribbons, wie ihn RibbonButton.vue zeigt. */
 interface RibbonEntry {
@@ -27,8 +28,10 @@ interface RibbonEntry {
   id: string
   /** Nur an einem Bereich: Er lässt sich ziehen und hat Aktionen im Kontextmenü. */
   area?: RibbonArea | undefined
-  icon: RibbonIcon | 'left' | 'right'
+  icon: RibbonIcon | 'imports' | 'left' | 'right'
   name: string
+  /** Die Sprache des Namens, wenn er aus dem Katalog einer Nutzer-Erweiterung kommt (Q19, erweiterungen/29). */
+  lang?: Language | undefined
   /** Der Name für Vorleser, mit dem Wort des Zählers. */
   label: string
   title: string
@@ -48,6 +51,8 @@ export interface RibbonState {
   /** Die sichtbaren Bereiche in ihrer Reihenfolge (app-rahmen/77). */
   visible: readonly RibbonArea[]
   /** Die Einstellungen stehen im Hauptbereich. */
+  alertImports?: boolean
+  onImports: boolean
   onSettings: boolean
   expanded: boolean
   /** Im schmalen Fenster fehlt Ein-/Ausklappen. */
@@ -56,11 +61,14 @@ export interface RibbonState {
   badges: Partial<Record<RibbonArea, number>>
   /** Die Id des Knopfs mit dem Fokus; ohne Fokus im Ribbon trägt der gewählte Bereich den Tabstopp. */
   focused: string | undefined
+  /** Die Ribbon-Bereiche der Nutzer-Erweiterungen (erweiterungen/29); ohne Angabe keine. */
+  users?: readonly PluginAreaInfo[]
 }
 
 /** Was ein Klick auf einen Knopf auslöst. */
 interface RibbonActions {
   pick: (area: RibbonArea) => unknown
+  imports: () => unknown
   settings: () => unknown
   setExpanded: (expanded: boolean) => unknown
 }
@@ -75,19 +83,23 @@ type RibbonTexts = Messages['sidebar']['ribbon']
  */
 function areaEntries(texts: RibbonTexts, state: RibbonState, actions: RibbonActions): RibbonEntry[] {
   const shortcut = shortcutsFor(state.host)
+  const users = state.users ?? []
   return state.visible.map((id) => {
-    const command = `go-${id}` as const
-    const name = areaName(texts.areas, id)
-    const keys = appMenuKeys(state.host.id, command)
+    // Bereiche von Nutzer-Erweiterungen haben kein Kürzel (erweiterungen/29); ihr Befehl heißt `<id>.go-<bereich>`.
+    const command = users.some((area) => area.id === id) ? undefined : (`go-${id}` as AppMenuCommandId)
+    const label = areaLabel(texts.areas, id, users)
+    const name = label.text
+    const keys = command && appMenuKeys(state.host.id, command)
     const count = state.counts[id]
     const badge = state.badges[id]
     return {
       id: `ribbon-${id}`,
       area: id,
-      icon: iconOf(id),
+      icon: iconOf(id, users),
       name,
+      lang: label.lang,
       label: count?.spoken ? texts.areaLabel(name, count.text) : name,
-      title: keys ? shortcut.titled(name, command) : name,
+      title: keys && command ? shortcut.titled(name, command) : name,
       keys: keys ? ariaKeys(keys) : undefined,
       current: state.current === id ? 'true' : undefined,
       word: count,
@@ -108,7 +120,18 @@ function endEntries(texts: RibbonTexts, state: RibbonState, actions: RibbonActio
     current: state.onSettings ? 'page' : undefined,
     run: () => actions.settings()
   }
-  if (state.narrow) return [settings]
+  const imports: RibbonEntry = {
+    id: 'ribbon-imports',
+    icon: 'imports',
+    name: texts.imports,
+    badge: state.alertImports ? '!' : undefined,
+    word: state.alertImports ? { text: texts.warning, tone: 'needs-you', spoken: true } : undefined,
+    label: state.alertImports ? texts.areaLabel(texts.imports, texts.warning) : texts.imports,
+    title: texts.imports,
+    current: state.onImports ? 'page' : undefined,
+    run: actions.imports
+  }
+  if (state.narrow) return [imports, settings]
   const toggleLabel = state.expanded ? texts.collapse : texts.expand
   const toggle: RibbonEntry = {
     id: 'ribbon-toggle',
@@ -119,7 +142,7 @@ function endEntries(texts: RibbonTexts, state: RibbonState, actions: RibbonActio
     controls: 'environment-ribbon',
     run: () => actions.setExpanded(!state.expanded)
   }
-  return [settings, toggle]
+  return [imports, settings, toggle]
 }
 
 /**

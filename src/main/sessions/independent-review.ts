@@ -8,8 +8,8 @@ import type { ProviderUse } from '../../shared/sessions/provider-policy'
 import { relativePath } from '../../shared/workflow/paths'
 import { parsedJson } from '../../shared/workflow/repo-config'
 import { latestReviewVerdict, type ReviewVerdict } from '../../shared/workflow/review-verdict'
-import { independentReviewTasks } from '../../shared/workflow/independent-review'
 import { processLanguage } from '../../shared/i18n/current'
+import { catalogueTexts, type PromptTextOf } from '../../shared/prompts/text-of'
 import type { EnvironmentFiles } from '../ports/environment-files'
 import type { NativeAgentProvider, NativeReply } from '../ports/native-agent-provider'
 
@@ -50,15 +50,19 @@ function validate(text: string, sessionId: SessionId, revision: string): NativeR
 type Files = Pick<EnvironmentFiles, 'readText'>
 type Access = (root: AbsolutePath, use: ProviderUse, cwd: AbsolutePath) => boolean
 
-function promptOf(brief: string, revision: string, sources: { entry: EntryPath; text: string }[]) {
+/** Ohne Dienst die Vorgaben des Katalogs in der Sprache des Prozesses. */
+const defaultTexts: PromptTextOf = (id) => catalogueTexts(processLanguage())(id)
+
+/** Aufgabe aus dem Katalog, dann das Material als JSON: Es wird nie nach Platzhaltern gelesen. */
+function promptOf(task: string, brief: string, revision: string, sources: { entry: EntryPath; text: string }[]) {
   // Das Material ist schon JSON: einmal kodieren, sonst verdoppelt jedes Escape seine Länge.
   const parsed = parsedJson(brief)
   const data = JSON.stringify({ brief: parsed === undefined ? brief : parsed, revision, sources })
-  const prompt = independentReviewTasks[processLanguage()] + '\n' + data
+  const prompt = task + '\n' + data
   return prompt.length <= MAX_PROMPT ? prompt : undefined
 }
 
-async function material(files: Files, root: AbsolutePath, input: ReviewRequest, allowed: () => boolean) {
+async function material(files: Files, root: AbsolutePath, input: ReviewRequest, allowed: () => boolean, task: string) {
   const sources: { entry: EntryPath; text: string }[] = []
   const { brief, revision, reads } = input
   if (!brief.trim() || !v.is(identifier, revision) || reads.length > 50) return
@@ -70,14 +74,18 @@ async function material(files: Files, root: AbsolutePath, input: ReviewRequest, 
     sources.push({ entry, text: read.text })
     remaining -= read.text.length
   }
-  return promptOf(brief, revision, sources)
+  return promptOf(task, brief, revision, sources)
 }
 
-/** Nur der Hauptprozess liest die freigegebenen Fassungen. Die Review sieht keinen arbeitenden Chat. */
+/**
+ * Nur der Hauptprozess liest die freigegebenen Fassungen. Die Review sieht keinen arbeitenden Chat. `promptText`: die
+ * Texte des Katalogs in der Sprache der App mit den Abweichungen (cli-aufrufe/16).
+ */
 export function independentReview(
   providerFor: (id: ReviewRequest['providerId']) => NativeAgentProvider | undefined,
   files: Files | undefined,
-  permits: Access
+  permits: Access,
+  promptText: PromptTextOf = defaultTexts
 ) {
   return async (root: AbsolutePath, input: ReviewRequest): Promise<NativeReply<Report>> => {
     try {
@@ -96,7 +104,7 @@ export function independentReview(
         !capabilities.value.models.some((item) => item.id === model)
       )
         return { reason: 'unsupported' }
-      const prompt = await material(files, root, request, allowed)
+      const prompt = await material(files, root, request, allowed, promptText('review.independent'))
       if (!allowed()) return denied
       if (!prompt) return { reason: 'invalid-input' }
       const sessionId = v.parse(nativeSessionId, randomUUID())

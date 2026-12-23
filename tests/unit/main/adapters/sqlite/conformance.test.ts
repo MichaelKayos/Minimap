@@ -23,19 +23,22 @@ const event = { kind: 'event', sessionId, generation: 1, sequence: 1, id: 'a', d
 const ok = { value: true }
 const conflict = { reason: 'conflict' }
 
-describe.each(['SQLite', 'Speicherersatz'])('%s', (backend) => {
+describe.each([
+  {
+    name: 'SQLite',
+    create: (directory: string) => () => {
+      const execute = database(join(directory, 'test.db'))
+      return storageClient(async (request) => execute(request))
+    }
+  },
+  { name: 'Speicherersatz', create: memorySessionStorage }
+])('$name', ({ create }) => {
   let store: SessionStorage
   let open: () => SessionStorage
   let directory: string
   beforeEach(async () => {
     directory = await mkdtemp(join(tmpdir(), 'minimap-storage-'))
-    open =
-      backend === 'SQLite'
-        ? () => {
-            const execute = database(join(directory, 'test.db'))
-            return storageClient(async (request) => execute(request))
-          }
-        : memorySessionStorage()
+    open = create(directory)
     store = open()
   })
   afterEach(async () => {

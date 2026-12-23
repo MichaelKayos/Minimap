@@ -14,12 +14,13 @@
  *
  * Tastatur: die Tabelle als Fläche, die mit den Pfeiltasten rollt.
  */
-import { computed } from 'vue'
+import { computed, defineAsyncComponent } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
 import { useSystemMonitor } from '../../composables/use-system-monitor'
 import { monitorRows, resourceRows } from '../../system-monitor/monitor-rows'
 import { terminalRows } from '../../system-monitor/terminal-rows'
 import { claudeCodeRow } from '../../system-monitor/claude-code-row'
+import SystemMonitorTrace from './SystemMonitorTrace.vue'
 import SystemMonitorHead from './SystemMonitorHead.vue'
 import SystemMonitorProcess from './SystemMonitorProcess.vue'
 import SystemMonitorTerminals from './SystemMonitorTerminals.vue'
@@ -32,7 +33,10 @@ const props = withDefaults(defineProps<{ hidden?: boolean }>(), { hidden: false 
 const LINE = { width: 60, height: 16 }
 
 const t = useMessages()
-const { snapshot, history } = useSystemMonitor(() => props.hidden)
+// Die Überschrift erhält sofort den Fokus. Erst der erste Stand benötigt den Verlauf.
+const ExtensionMeasurements = defineAsyncComponent(() => import('./ExtensionMeasurements.vue'))
+const SystemMonitorHistory = defineAsyncComponent(() => import('./SystemMonitorHistory.vue'))
+const { snapshot, history, traces } = useSystemMonitor(() => props.hidden)
 // `t` im computed: Ein Wechsel der Sprache schreibt die Werte neu.
 const resources = computed(() => (t.value && snapshot.value ? resourceRows(snapshot.value) : []))
 const rows = computed(() => (t.value && snapshot.value ? monitorRows(snapshot.value, history.value) : []))
@@ -71,6 +75,9 @@ const claudeCode = computed(() =>
         <SystemMonitorTerminals :groups="terminals" :line="LINE" />
       </template>
       <SystemMonitorOutside v-if="claudeCode" :row="claudeCode" :line="LINE" />
+      <SystemMonitorTrace v-if="snapshot?.observations?.length" :observations="snapshot.observations" />
+      <ExtensionMeasurements v-if="snapshot?.extensionSamples?.length" :samples="snapshot.extensionSamples" />
+      <SystemMonitorHistory v-if="snapshot" :history="traces" />
     </div>
   </section>
 </template>

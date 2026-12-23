@@ -4,6 +4,7 @@
  * über den Helfer in `adapters/node-pty/win32/`). Signatur aus dem Review,
  * Abschnitt C (`docs/review/tauri-readiness.md`).
  */
+import type { SessionId } from '../../shared/brands'
 import type { PtyExit } from '../../shared/terminal'
 import type { Disposable } from './disposable'
 
@@ -28,6 +29,11 @@ export interface PtySpawnRequest {
   cols: number
   rows: number
   tree: PtyProcessTree
+  /**
+   * Die Session, die selbst in dieser PTY läuft (direkte Sessions wie Codex im Terminal); dann bekommt sie ein Token
+   * je Session (`withSessionTokens`, agenten-zugriff/15). Der Adapter sieht das Feld nie.
+   */
+  agentSession?: SessionId
 }
 
 /**

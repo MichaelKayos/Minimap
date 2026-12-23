@@ -9,7 +9,7 @@ const features = [
   feature({ id: 'dreaming', title: 'Dreaming', epic: 'agentic' }),
   feature({ id: 'terminal', title: 'Terminal' })
 ]
-const epics = [{ id: 'agentic', title: 'Agentic Development', description: '' }]
+const epics = [{ id: 'agentic', title: 'Agentic Development', description: '', features: [] }]
 
 const picked = (ids: string[], epicIds: string[] = []): AutopilotScope => ({
   kind: 'picked',

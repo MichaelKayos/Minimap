@@ -2,13 +2,16 @@
 import type { AbsolutePath } from '../../../shared/brands'
 import { setup } from '../../../shared/contract/setup'
 import type { Language } from '../../../shared/i18n'
+import type { Serially } from '../../../shared/util/serially'
 import { processLanguage } from '../../../shared/i18n/current'
 import type { SetupStatus, SetupResult } from '../../../shared/setup/model'
 import { USER_SETUP_TEMPLATES_FOLDER } from '../../../shared/setup/templates'
 import type { AppFiles } from '../../host'
 import type { Settings } from '../../settings'
 import type { Logger } from '../../ports/logger'
+import type { Prompts } from '../../prompts'
 import { sessionTemplateSeeder, planSetup, runSetup, setupState, type SetupContext } from '../../setup'
+import { standardSkillFolders } from '../../workflows'
 import type { WindowRegistry } from '../../ports/window-registry'
 import { publish } from '../../page/publish'
 import type { EnvironmentFiles } from '../../ports/environment-files'
@@ -31,6 +34,10 @@ export interface SetupParts {
   appFiles: Pick<AppFiles, 'file' | 'info'>
   registry: Pick<WindowRegistry, 'environmentOf' | 'environmentPages'>
   log: Pick<Logger, 'error'>
+  /** Die Prompttexte mit Abweichungen, für Bausteine der Setup-Vorlagen (cli-aufrufe/23); fehlt: die Vorgaben. */
+  prompts?: Pick<Prompts, 'filled'> | undefined
+  /** Die Warteschlange der Schreibvorgänge je Projekt, geteilt mit `routeWorkflows`. */
+  skillWrites: Serially
 }
 
 /** Merkt den Ordner unter `key`; die übrigen Einstellungen bleiben, wie sie sind. */
@@ -39,12 +46,22 @@ function addFolder({ settings }: Pick<SetupParts, 'settings'>, key: FolderKey, e
   if (!folders.includes(environmentPath)) settings.set(key, [...folders, environmentPath])
 }
 
-/** Die Dateien entstehen in der Sprache, die der Dialog wählt; ohne Wahl in der der Oberfläche (setup-onboarding/05). */
-const context = ({ files, appFiles }: SetupParts, language: Language = processLanguage()): SetupContext => ({
+/**
+ * Die Dateien entstehen in der Sprache, die der Dialog wählt; ohne Wahl in der der Oberfläche (setup-onboarding/05).
+ * Den Skill `minimap-tickets` nur mit Haken (setup-onboarding/07).
+ */
+const context = (
+  { files, appFiles, skillWrites, prompts }: SetupParts,
+  language: Language = processLanguage(),
+  ticketsSkill = false
+): SetupContext => ({
   userTemplatePath: (name) => appFiles.file(USER_SETUP_TEMPLATES_FOLDER, name),
   appVersion: appFiles.info().version,
   language,
-  sessionTemplates: sessionTemplateSeeder(files, language)
+  sessionTemplates: sessionTemplateSeeder(files, language),
+  texts: prompts && ((id) => prompts.filled(id, language)),
+  ticketsSkill,
+  standardSkills: standardSkillFolders(files, skillWrites)
 })
 
 async function statusOf(parts: SetupParts, environmentPath: AbsolutePath): Promise<SetupStatus> {
@@ -74,8 +91,9 @@ export function routeSetup(router: AppRouter, parts: SetupParts): Disposable {
   const environmentPathOf = environmentPathIn(parts.registry)
   return router.area(setup, {
     status: (_input, sender) => statusOf(parts, environmentPathOf(sender)),
-    plan: ({ root, language }, sender) => planSetup(files, environmentPathOf(sender), root, context(parts, language)),
-    run: async ({ root, language }, sender) => {
+    plan: ({ root, language, ticketsSkill }, sender) =>
+      planSetup(files, environmentPathOf(sender), root, context(parts, language, ticketsSkill)),
+    run: async ({ root, language, ticketsSkill }, sender) => {
       const environmentPath = environmentPathOf(sender)
       if (parts.setupAllowed && !parts.setupAllowed(environmentPath))
         return {
@@ -85,7 +103,7 @@ export function routeSetup(router: AppRouter, parts: SetupParts): Disposable {
           fileReason: 'denied' as const,
           created: []
         }
-      const result = await runSetup(files, environmentPath, root, context(parts, language))
+      const result = await runSetup(files, environmentPath, root, context(parts, language, ticketsSkill))
       if (result.kind === 'failed') reportFailure(parts.log, result)
       await publishStatus(parts, environmentPath)
       return result

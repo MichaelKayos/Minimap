@@ -19,6 +19,7 @@
  */
 
 import * as v from 'valibot'
+import type { CORE_PLUGIN_RIBBON_AREAS } from '../core-ribbon-areas'
 import type { RunnableCommandId } from '../app-menu-commands'
 
 /** Ordnernamen, unter denen nichts geschrieben wird, in jeder Tiefe. */
@@ -71,6 +72,7 @@ export function updateRefusal(entry: string, expect: Expectation | undefined): U
   return blockedWrite(entry) ? 'blocked' : undefined
 }
 
+type OptionalNavigation = `go-${(typeof CORE_PLUGIN_RIBBON_AREAS)[number]}`
 /**
  * Die Befehle des App-Menüs, die `commands.run` auslösen darf: nur Ansicht und Navigation, und „Neue Session…“, das
  * den Dialog öffnet, in dem der Nutzer startet. Nicht dabei, was Erweiterungen, Vertrauen, Neustart, Diagnose,
@@ -101,7 +103,7 @@ const EXTENSION_COMMANDS = [
   'go-paneUp',
   'go-paneDown',
   'key-overview'
-] as const satisfies readonly RunnableCommandId[]
+] as const satisfies readonly (RunnableCommandId | OptionalNavigation)[]
 
 type ExtensionCommandId = (typeof EXTENSION_COMMANDS)[number]
 

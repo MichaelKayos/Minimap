@@ -4,6 +4,8 @@
  */
 import type { AbsolutePath, EntryPath } from '../../shared/brands'
 import type { Refused } from '../../shared/file-problem'
+import { catalogueTexts, fillPlaceholders } from '../../shared/prompts/text-of'
+import type { PromptTextId } from '../../shared/prompts/texts/ids'
 import {
   ownToolDescriptions,
   ownToolInputs,
@@ -31,6 +33,13 @@ export function ownTool<N extends OwnToolName>(
     run
   })
 }
+
+/**
+ * Ein Hinweis des Katalogs (`ollama.result.*`, cli-aufrufe/42) in der Sprache des Aufrufs; die Werte gehen in einem
+ * Durchgang hinein, ein `{{…}}` in einem Pfad bleibt stehen.
+ */
+export const said = (context: ToolContext, id: PromptTextId, values: Readonly<Record<string, string>> = {}): string =>
+  fillPlaceholders((context.text ?? catalogueTexts('en'))(id), values)
 
 /**
  * So groß darf eine Datei für `edit_file` sein: Bearbeiten braucht den ganzen Text, größer ist `too-large`.

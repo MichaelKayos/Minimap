@@ -1,0 +1,11 @@
+{
+  "leere-datei": "(empty file)",
+  "zeilen-von": "4\ta\n5\tb\n(lines 4-5 of 10; read on with offset=6)",
+  "zeilen-mehr": "4\ta\n5\tb\n(lines 4-5; more follow; read on with offset=6)",
+  "weitere-eintraege": "(24 more entries not shown)",
+  "leerer-ordner": "(empty folder)",
+  "keine-treffer": "No matches.",
+  "nach-treffern-gestoppt": "(stopped after 50 matches; narrow the pattern or path)",
+  "bearbeitet": "Edited a.txt.",
+  "angelegt": "Created src/{{path}} $&.ts."
+}

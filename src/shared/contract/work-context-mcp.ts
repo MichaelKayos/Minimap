@@ -8,7 +8,7 @@ import * as v from 'valibot'
 import { mcpBindingSchema } from '../work-contexts/mcp-access'
 import { idSchema } from '../work-contexts/model'
 import { event, none, request } from './define'
-import { access } from './work-contexts'
+import { access, confirmedAt } from './work-contexts'
 
 const session = v.pipe(v.string(), v.nonEmpty(), v.maxLength(200))
 const binding = v.pipe(v.string(), v.uuid())
@@ -41,5 +41,5 @@ export const workContextMcp = {
     out: access<{ grant: string }>(v.object({ grant: idSchema }))
   }),
   /** Die Bindungen eines Ordners haben sich geändert. */
-  changed: event('work-context-mcp.changed', v.object({}))
+  changed: event('work-context-mcp.changed', v.object(confirmedAt), { role: 'state' })
 }

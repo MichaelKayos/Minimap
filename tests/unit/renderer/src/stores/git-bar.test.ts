@@ -1,6 +1,3 @@
-import { useShellsStore } from '@src/renderer/src/stores/shells'
-import { useRightSidebarStore } from '@src/renderer/src/stores/right-sidebar'
-import { useStudioNotesStore } from '@src/renderer/src/stores/studio-notes'
 import { useDocumentFocusStore } from '@src/renderer/src/stores/document-focus'
 import { useViewStore } from '@src/renderer/src/stores/view'
 import { useDrawerStore } from '@src/renderer/src/stores/drawer'
@@ -143,22 +140,4 @@ it('im Dokumentfokus sperrt die ausgeblendete Git-Ansicht nach dem Verkleinern n
   expect(drawer.rightDrawerVisible).toBe(false)
   focus.exit(false)
   expect(drawer.rightDrawerVisible).toBe(true)
-})
-
-it('zeigt beim Andocken nach dem Schließen von Git im Studio das gewählte Terminal', async () => {
-  const drawer = useDrawerStore()
-  const notes = useStudioNotesStore()
-  useSidebarStore().windowWidth = 1030
-  useSidebarStore().setCollapsed(true)
-  await useViewStore().navigate([{ type: 'park' }, { type: 'page', kind: 'studio' }])
-  notes.sidebarTab = 'notes'
-  useGitBarStore().toggle()
-  drawer.toggleRight()
-  expect(drawer.rightExpanded).toBe(false)
-  const shell = useShellsStore().create()
-  useRightSidebarStore().showShell(shell)
-  expect(notes.inSidebar).toBe(true)
-  expect(notes.sidebarTab).toBe('chat')
-  expect(drawer.rightContent).toBe('standard')
-  expect(useRightSidebarStore().shellId).toBe(shell)
 })

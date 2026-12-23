@@ -18,7 +18,11 @@ const trigger = computed(() => triggerOf(props.definition))
 const current = computed(() => store.automation?.entries.find((row) => row.id === props.definition.id))
 const automatic = computed(() => (trigger.value?.kind === 'manual' ? undefined : trigger.value))
 const activeDialog = computed(() => (visible.value ? automatic.value : undefined))
-const status = computed(() => (current.value ? l.value[current.value.status] : l.value.disabled))
+const status = computed(() => {
+  const row = current.value
+  if (!row) return l.value.disabled
+  return row.reason === 'unwatched-path' ? l.value.unwatchedPath : l.value[row.status]
+})
 const owner = computed(() => automatic.value?.owner || l.value.personal)
 const missed = computed(() => current.value?.missed && current.value.file === props.file && !props.disabled)
 const nextDate = computed(() => (current.value?.next ? new Date(current.value.next).toLocaleString() : ''))
@@ -35,6 +39,7 @@ const detail = computed(() => {
   if (!value) return ''
   if ('path' in value) return value.path
   if (value.kind === 'completion') return value.workflowId
+  if (value.kind === 'event') return value.event
   if (value.kind === 'schedule') return value.minutes + ' ' + l.value.minutes + ' · ' + l.value[value.missed]
   return ''
 })

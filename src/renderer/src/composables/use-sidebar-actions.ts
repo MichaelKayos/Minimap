@@ -1,10 +1,16 @@
-import { pluginRibbonArea, type CoreRibbonArea, type PluginRibbonArea } from '../../../shared/ribbon-areas'
+import {
+  pluginRibbonArea,
+  type CoreRibbonArea,
+  type PluginRibbonArea,
+  type UserRibbonArea
+} from '../../../shared/ribbon-areas'
 import type { Session } from '../../../shared/session'
 import type { SimplePage } from '../frame/pages'
 import { isFullscreen } from '../frame/workspace-view'
 import { useDragStore } from '../stores/drag'
 import { useDrawerStore } from '../stores/drawer'
 import { useNewSessionStore } from '../stores/new-session'
+import { usePluginRegisterStore } from '../stores/plugin-register'
 import { useRecentItemsStore } from '../stores/recent-items'
 import { useSettingsPageStore } from '../stores/settings-page'
 import { sectionFor, type SettingsTarget } from '../settings/settings-sections'
@@ -48,7 +54,7 @@ export function useOpenSession(): (session: Session) => void {
 /** Ein Bereich des Kerns mit Übersicht, dazu der Abschnitt Sessions im Workspace mit dem Raster „Alle Sessions“. */
 type CoreOverviewArea = Exclude<CoreRibbonArea, 'explorer'> | 'sessions'
 /** Dazu die Bereiche der Erweiterungen; ihre Übersicht ist ihre Seite (`page` in den Daten, erweiterungen/18). */
-export type OverviewArea = CoreOverviewArea | PluginRibbonArea
+export type OverviewArea = CoreOverviewArea | PluginRibbonArea | UserRibbonArea
 
 /** Nach einer Session oder Datei aus der Schublade geht der Fokus in den Arbeitsbereich. */
 const intoWorkspace = { focusWorkspace: true }
@@ -96,12 +102,6 @@ export function useSidebarActions() {
       drawer.close()
       drag.closePicker()
       return mainView.navigate([{ type: 'park' }, create ? { type: 'workflows', create: true } : { type: 'workflows' }])
-    },
-    /** Die Seite des Studios, etwa über „Gehe zu → Studio“ (app-rahmen/64). */
-    async studio(): Promise<boolean> {
-      drawer.close()
-      drag.closePicker()
-      return mainView.navigate([{ type: 'park' }, { type: 'page', kind: 'studio' }])
     },
     /**
      * Die Seite „Einstellungen“ aus dem Ribbon und „Gehe zu“ (app-rahmen/65, 84). Mit `target` zeigt sie diesen
@@ -249,6 +249,7 @@ export function useSidebarActions() {
    * Kopfzeile. `false`: Die Navigation wurde verweigert (etwa eine Canvas mit Änderungen), der
    * Hauptbereich blieb. Der Workspace ohne gemerkte Anordnung zeigt trotzdem seine Liste.
    */
+  const register = usePluginRegisterStore()
   const overviews: Record<CoreOverviewArea, () => Promise<boolean> | boolean> = {
     workspace: async () => {
       await actions.workspace()
@@ -262,12 +263,13 @@ export function useSidebarActions() {
     },
     workflows: () => actions.workflows(),
     workContexts: () => actions.openWorkContext(),
-    studio: () => actions.studio()
+    projectMap: () => actions.openPage('projectMap')
   }
 
-  /** Die Übersicht eines Bereichs einer Erweiterung: ihre Seite, wie Studio (etwa die Inbox). */
+  /** Die Übersicht eines Bereichs einer Erweiterung: ihre Seite (etwa die Inbox oder das Studio). */
   async function pluginOverview(area: string): Promise<boolean> {
-    const page = pluginRibbonArea(area)?.page
+    // Bei einer Nutzer-Erweiterung `<id>.<seite>` (erweiterungen/29); `MainPages.vue` zeigt sie als ihre Seite.
+    const page = pluginRibbonArea(area, register.userAreas)?.page
     if (!page) return true
     drawer.close()
     drag.closePicker()

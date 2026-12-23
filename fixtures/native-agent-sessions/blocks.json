@@ -1,0 +1,102 @@
+{
+  "markdown": {
+    "blockId": "b-1",
+    "messageId": "m-1",
+    "order": 0,
+    "author": "agent",
+    "origin": "provider",
+    "version": 1,
+    "status": "complete",
+    "alt": "Zusammenfassung mit Link",
+    "type": "markdown",
+    "text": "## Ergebnis\n\nSiehe [Doku](https://example.com) und ![Bild](https://example.com/a.png)."
+  },
+  "code": {
+    "blockId": "b-2",
+    "messageId": "m-1",
+    "order": 1,
+    "author": "agent",
+    "origin": "tool",
+    "version": 1,
+    "status": "complete",
+    "alt": "TypeScript-Ausschnitt aus src/a.ts",
+    "type": "code",
+    "language": "ts",
+    "path": "src/a.ts",
+    "code": "const a = 1\nconsole.log(a)\n"
+  },
+  "math": {
+    "blockId": "b-3",
+    "messageId": "m-1",
+    "order": 2,
+    "author": "agent",
+    "origin": "provider",
+    "version": 1,
+    "status": "complete",
+    "alt": "Formel: a hoch zwei plus b hoch zwei",
+    "type": "math",
+    "tex": "a^2 + b^2 = c^2"
+  },
+  "diagram": {
+    "blockId": "b-4",
+    "messageId": "m-1",
+    "order": 3,
+    "author": "agent",
+    "origin": "provider",
+    "version": 1,
+    "status": "complete",
+    "alt": "Ablauf von A nach B",
+    "type": "diagram",
+    "syntax": "mermaid",
+    "source": "flowchart LR\n  A --> B\n"
+  },
+  "unknownType": {
+    "blockId": "b-5",
+    "messageId": "m-1",
+    "order": 4,
+    "author": "agent",
+    "origin": "provider",
+    "version": 1,
+    "status": "complete",
+    "alt": "Drei Messwerte: 1, 2, 3",
+    "type": "hologram",
+    "frames": [1, 2, 3]
+  },
+  "invalidContent": {
+    "blockId": "b-6",
+    "messageId": "m-1",
+    "order": 5,
+    "author": "agent",
+    "origin": "provider",
+    "version": 1,
+    "status": "complete",
+    "alt": "Codeausschnitt ohne Inhalt",
+    "type": "code",
+    "code": 42
+  },
+  "withAction": {
+    "blockId": "b-7",
+    "messageId": "m-1",
+    "order": 6,
+    "author": "agent",
+    "origin": "provider",
+    "version": 1,
+    "status": "complete",
+    "alt": "Freigabe für npm publish",
+    "type": "markdown",
+    "text": "Bitte freigeben",
+    "action": { "kind": "approve", "command": "npm publish" }
+  },
+  "invalidEnvelope": {
+    "blockId": "",
+    "messageId": "m-1",
+    "order": 7,
+    "author": "agent",
+    "origin": "provider",
+    "version": 1,
+    "status": "complete",
+    "alt": "ohne ID",
+    "type": "markdown",
+    "text": "x"
+  }
+}

@@ -1,3 +1,4 @@
+import { jsonExtensions } from '@src/main/adapters/app-data/extension-profile'
 /**
  * `sessions.list` der Erweiterungs-API mit nativen Sessions (session-ereignisse/07, Q12–Q17): über den echten Router
  * (`routeHarness`), das Register aus Einträgen mit der echten Zusammenfassung (`nativeOverview`).
@@ -78,8 +79,9 @@ function setup({
     },
     tickets: { read: vi.fn(async () => []), write: vi.fn(async () => ({ kind: 'changed' as const })) },
     templates: vi.fn(async () => []),
+    git: { state: vi.fn() },
     commands: { run: vi.fn() },
-    appData,
+    extensionProfile: jsonExtensions(appData, { error: () => {} }),
     log: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() }
   }
   const route = routeHarness<Connection>((router) => routeExtensionApi(router, parts))

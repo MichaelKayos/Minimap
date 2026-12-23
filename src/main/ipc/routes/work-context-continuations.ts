@@ -24,7 +24,7 @@ export function routeWorkContextContinuations(
   const inWindow = windowEnvironment(registry)
   function changed<T>(session: string, reply: WorkContextAccess<T>) {
     if ('value' in reply)
-      for (const { page } of registry.environmentPages()) publish(page, entries.changed, { session })
+      for (const { page } of registry.environmentPages()) publish(page, entries.changed, { session, at: Date.now() })
     return reply
   }
   return router.area(entries, {

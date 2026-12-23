@@ -23,7 +23,7 @@
  * `commit-details.ts`, `working-changes.ts` und `diff-lines.ts`.
  */
 import type { GitRunReason } from '../../shared/git/git-availability'
-import type { ShellResult } from './claude-cli'
+import type { ShellResult } from '../../shared/claude/claude-cli'
 import type { GitWriteCommands } from './git-write'
 
 /** Ein Exit-Code ungleich 0 ist ein Ergebnis, kein Grund. */
@@ -83,7 +83,7 @@ export interface GitBarCli {
   /** `git for-each-ref --sort=-committerdate --format=<LOCAL_BRANCHES_FORMAT> refs/heads`: lokale Branches mit Upstream, Stand und Worktree (git-integration/11). */
   localBranches(repo: string): Promise<GitRun>
   /** `git for-each-ref --sort=-committerdate --format=<REMOTE_BRANCHES_FORMAT> refs/remotes/origin`: Branches auf origin (git-integration/11). */
-  remoteBranches(repo: string): Promise<GitRun>
+  remoteBranches(repo: string, remote?: string): Promise<GitRun>
 }
 
 /** Der Vergleich einer committeten Datei: der Branch (oder Commit) gegen seine Abzweigung von der Basis. */
@@ -100,6 +100,12 @@ export interface ConfirmedIndex {
 }
 
 export interface GitCli extends GitWriteCommands, GitBarCli {
+  /** Nur für den eingeschalteten Autopilot (ADR 0029). */
+  checkUpstream(repo: string, remote: string, ref: string): Promise<GitRun>
+  upstream(repo: string): Promise<GitRun>
+  fetch(repo: string, remote: string): Promise<GitRun>
+  remoteTip(repo: string, remote: string, branch: string): Promise<GitRun>
+  fastForward(repo: string, commit?: string): Promise<GitRun>
   /** Prüfdiff seit der Abzweigung im Hauptordner, bei Umbenennung mit beiden Pfaden (ADR 0023). */
   branchPatch(repo: string, base: string, branch: string, paths: readonly string[]): Promise<GitRun>
   /** Offene Änderungen im Worktree gegen HEAD, einschließlich vorgemerkter Änderungen. */

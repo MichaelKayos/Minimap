@@ -1,3 +1,4 @@
+import { jsonWindowProfile } from '@src/main/adapters/app-data/window-profile'
 import type { Mock } from 'vitest'
 import { vi } from 'vitest'
 import { absolutePath } from '@src/shared/brands'
@@ -59,7 +60,7 @@ export function electronModule(electron: ElectronFake) {
 }
 
 export type Windows = typeof import('@src/main/adapters/electron/windows') & AppWindows
-export const appData = fakeAppData()
+export const appData = jsonWindowProfile(fakeAppData(), { error: vi.fn() }).bounds
 export const dialog = { message: vi.fn() }
 /** Die Rückfrage vor dem Schließen, ersetzt; der Zusammenbau reicht sie (architecture/94). */
 export const leave = { askToLeave: vi.fn(), stillAllowed: vi.fn(() => true), closed: vi.fn() }
@@ -106,7 +107,7 @@ export function loaderFor(electron: ElectronFake, quitting: () => boolean, hides
           bundled: (...parts: string[]) => ['C:/repo', ...parts].join('/'),
           logFolder: () => 'C:/Users/x/AppData/Roaming/Minimap/logs'
         },
-        appData,
+        bounds: appData,
         language: { chosenLanguage },
         dialog,
         scopeOf: scopes.scopeOf,

@@ -2,7 +2,9 @@ import { afterEach, it, expect, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { parse } from 'valibot'
 import { mountWithApp } from '@tests/unit/mount'
+import type { FakeApiOverrides } from '@tests/unit/fake-api'
 import { nativeSnapshot } from '@src/shared/sessions/native-session'
+import { nativeChangesResult } from '@src/shared/sessions/native-changes'
 import { useSettingsStore } from '@src/renderer/src/stores/settings'
 import { useRightSidebarStore } from '@src/renderer/src/stores/right-sidebar'
 import { newDraft } from '@src/renderer/src/sessions/native-queue'
@@ -26,15 +28,15 @@ afterEach(async () => {
   await vi.dynamicImportSettled()
   for (const m of mounted.splice(0)) m.unmount()
 })
-function desk() {
+function desk(api: FakeApiOverrides = {}) {
   const draft = newDraft()
   draft.text = 'Behalten'
   const props = { draft, snapshot, cwd: '/local', title: 'Chat', capabilities: undefined, disabled: false }
   const { wrapper } = mountWithApp(NativeWorkspace, {
+    api,
     props: { ...props, busy: false, sessionId, planPanel: undefined },
     slots: {
-      default: () =>
-        h(NativeChatHeader, { ...props, sessionId, status: 'free', viewOnly: false, rows: [], texts: new Map() })
+      default: () => h(NativeChatHeader, { ...props, sessionId, status: 'free', viewOnly: false, rows: [] })
     },
     stubs: {
       NativeChangesDialog: true,
@@ -110,4 +112,30 @@ it('übernimmt nur das Ziel und die Modellwahl und widerruft beim Ausblenden', a
   await wrapper.setProps({ hidden: true })
   expect(preview).toHaveBeenCalledWith({ sessionId, action: { kind: 'revoke' } })
   expect(draft.options.shell).toBe(true)
+})
+it('behält den Reiter Umgebung nach dem Neueinhängen und wechselt von dort zu den Änderungen', async () => {
+  const first = desk()
+  first.settings.set('nativeCompanions', { [sessionId]: 'team' })
+  await flushPromises()
+  await first.wrapper.get('[data-companion=environment]').trigger('click')
+  expect(first.settings.values.nativeCompanions[sessionId]).toBe('environment')
+  const saved = { ...first.settings.values.nativeCompanions }
+  first.wrapper.unmount()
+  const file = { entry: 'a.ts', sequence: 1, origin: 'agent', state: 'added', version: 'v' }
+  const changes = vi.fn().mockResolvedValue({
+    value: parse(nativeChangesResult, {
+      cwd: '/local',
+      partial: false,
+      turns: [],
+      files: [{ ...file, before: null, after: 'x', hunks: [{ start: 1, removed: [], added: ['x'] }], actions: [] }]
+    })
+  })
+  const again = desk({ native: { changes } })
+  again.settings.set('nativeCompanions', saved)
+  await vi.dynamicImportSettled()
+  await flushPromises()
+  expect(again.wrapper.get('[data-companion=environment]').attributes('aria-pressed')).toBe('true')
+  await again.wrapper.get('[data-row=review]').trigger('click')
+  expect(again.wrapper.get('[data-companion=changes]').attributes('aria-pressed')).toBe('true')
+  expect(again.settings.values.nativeCompanions[sessionId]).toBe('changes')
 })

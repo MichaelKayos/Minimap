@@ -1,0 +1,222 @@
+{
+  "full": {
+    "requestKey": "quiz-39",
+    "content": {
+      "type": "quiz",
+      "title": "Agentenwissen: Abläufe",
+      "quizId": "agentenwissen-ablaeufe",
+      "version": 1,
+      "goal": "Teile und Ablauf einer Entscheidung zuordnen",
+      "items": [
+        {
+          "id": "roles",
+          "kind": "matching",
+          "question": "Welcher Teil übernimmt welche Aufgabe?",
+          "prompts": [
+            { "id": "wait", "label": "Auf eine Antwort warten", "match": "mcp" },
+            { "id": "show", "label": "Die Frage zeigen", "match": "frame" },
+            { "id": "keep", "label": "Den Entwurf behalten", "match": "store" }
+          ],
+          "options": [
+            { "id": "frame", "label": "App-Rahmen" },
+            { "id": "store", "label": "Speicher" },
+            { "id": "mcp", "label": "MCP-Server" },
+            { "id": "terminal", "label": "Terminal" }
+          ],
+          "points": 3,
+          "partial": { "perCorrect": 1, "perWrong": 0, "rounding": "down", "minPercent": 0, "maxPercent": 100 },
+          "explanation": "Der Server wartet, der Rahmen zeigt, der Speicher behält den Entwurf.",
+          "evidence": "specs/architektur.md, Schichten"
+        },
+        {
+          "id": "flow",
+          "kind": "ordering",
+          "question": "In welcher Reihenfolge läuft eine Frage?",
+          "options": [
+            { "id": "answer", "label": "Nutzer antwortet" },
+            { "id": "create", "label": "Agent erstellt die Frage" },
+            { "id": "ack", "label": "Agent bestätigt das Ereignis" },
+            { "id": "show", "label": "Minimap zeigt die Frage" }
+          ],
+          "correct": ["create", "show", "answer", "ack"],
+          "hint": "Bestätigt wird erst, was verarbeitet ist.",
+          "explanation": "Erst nach der Verarbeitung bestätigt der Agent mit ackThrough."
+        },
+        {
+          "id": "gaps",
+          "kind": "cloze",
+          "question": "Ergänze den Satz.",
+          "text": "Liefert [[tool]] den Zustand [[state]], fragt der Agent nicht erneut.",
+          "gaps": [
+            { "id": "tool", "accepted": ["wait_for_response"] },
+            { "id": "state", "accepted": ["pending"] }
+          ],
+          "points": 2,
+          "partial": { "perCorrect": 1, "perWrong": 0, "rounding": "down", "minPercent": 0, "maxPercent": 100 },
+          "explanation": "pending heißt: Der Nutzer hat noch nicht geantwortet."
+        },
+        {
+          "id": "images",
+          "kind": "true_false",
+          "question": "Soll das Quiz auch ein Schaubild abfragen?",
+          "correct": true
+        },
+        {
+          "id": "figure",
+          "kind": "hotspot",
+          "question": "Markiere die Teile, die im Fenster von Minimap laufen.",
+          "image": { "path": "quiz-schaubild.svg", "alt": "Schaubild mit Agent, MCP-Server, App-Rahmen und Gast" },
+          "regions": [
+            { "id": "agent", "label": "Agent", "x": 20, "y": 100, "width": 200, "height": 300 },
+            { "id": "server", "label": "MCP-Server", "x": 280, "y": 100, "width": 200, "height": 300 },
+            { "id": "frame", "label": "App-Rahmen", "x": 540, "y": 100, "width": 200, "height": 300 },
+            { "id": "guest", "label": "Gast", "x": 780, "y": 100, "width": 200, "height": 300 }
+          ],
+          "correct": ["frame", "guest"],
+          "when": { "step": "images", "equals": "true" },
+          "explanation": "Rahmen und Gast laufen im Fenster, Agent und Server außerhalb."
+        }
+      ]
+    }
+  },
+  "invalid": [
+    {
+      "name": "Zuordnung zu einer fremden Option",
+      "item": {
+        "id": "a",
+        "kind": "matching",
+        "question": "Zuordnen",
+        "prompts": [
+          { "id": "p1", "label": "Eins", "match": "x" },
+          { "id": "p2", "label": "Zwei", "match": "z" }
+        ],
+        "options": [
+          { "id": "x", "label": "X" },
+          { "id": "y", "label": "Y" }
+        ]
+      },
+      "path": "/content/items/0/prompts/1/match",
+      "rule": "known_option"
+    },
+    {
+      "name": "Reihenfolge ohne alle Einträge",
+      "item": {
+        "id": "a",
+        "kind": "ordering",
+        "question": "Ordnen",
+        "options": [
+          { "id": "x", "label": "X" },
+          { "id": "y", "label": "Y" },
+          { "id": "z", "label": "Z" }
+        ],
+        "correct": ["z", "x"]
+      },
+      "path": "/content/items/0/correct",
+      "rule": "too_few"
+    },
+    {
+      "name": "Reihenfolge schon gelöst gezeigt",
+      "item": {
+        "id": "a",
+        "kind": "ordering",
+        "question": "Ordnen",
+        "options": [
+          { "id": "x", "label": "X" },
+          { "id": "y", "label": "Y" }
+        ],
+        "correct": ["x", "y"]
+      },
+      "path": "/content/items/0/correct",
+      "rule": "invalid_value"
+    },
+    {
+      "name": "Lücke ohne Stelle im Text",
+      "item": {
+        "id": "a",
+        "kind": "cloze",
+        "question": "Ergänzen",
+        "text": "Nur [[eins]] steht hier.",
+        "gaps": [
+          { "id": "eins", "accepted": ["1"] },
+          { "id": "zwei", "accepted": ["2"] }
+        ]
+      },
+      "path": "/content/items/0/gaps/1/id",
+      "rule": "invalid_value"
+    },
+    {
+      "name": "Stelle im Text ohne Lücke",
+      "item": {
+        "id": "a",
+        "kind": "cloze",
+        "question": "Ergänzen",
+        "text": "[[eins]] und [[drei]]",
+        "gaps": [{ "id": "eins", "accepted": ["1"] }]
+      },
+      "path": "/content/items/0/text",
+      "rule": "known_option"
+    },
+    {
+      "name": "Bereich außerhalb des Bildes",
+      "item": {
+        "id": "a",
+        "kind": "hotspot",
+        "question": "Markieren",
+        "image": { "path": "bild.svg", "alt": "Bild" },
+        "regions": [
+          { "id": "x", "label": "X", "x": 0, "y": 0, "width": 500, "height": 500 },
+          { "id": "y", "label": "Y", "x": 600, "y": 0, "width": 500, "height": 500 }
+        ],
+        "correct": ["x"]
+      },
+      "path": "/content/items/0/regions/1/width",
+      "rule": "out_of_range"
+    },
+    {
+      "name": "Bild außerhalb des Projekts",
+      "item": {
+        "id": "a",
+        "kind": "hotspot",
+        "question": "Markieren",
+        "image": { "path": "../geheim.png", "alt": "Bild" },
+        "regions": [
+          { "id": "x", "label": "X", "x": 0, "y": 0, "width": 500, "height": 500 },
+          { "id": "y", "label": "Y", "x": 500, "y": 0, "width": 500, "height": 500 }
+        ],
+        "correct": ["x"]
+      },
+      "path": "/content/items/0/image/path",
+      "rule": "invalid_value"
+    },
+    {
+      "name": "Bildmarkierung ohne Bild",
+      "item": {
+        "id": "a",
+        "kind": "hotspot",
+        "question": "Markieren",
+        "regions": [
+          { "id": "x", "label": "X", "x": 0, "y": 0, "width": 500, "height": 500 },
+          { "id": "y", "label": "Y", "x": 500, "y": 0, "width": 500, "height": 500 }
+        ],
+        "correct": ["x"]
+      },
+      "path": "/content/items/0/image",
+      "rule": "required"
+    },
+    {
+      "name": "Lücken bei einer Einzelwahl",
+      "item": {
+        "id": "a",
+        "question": "Welche?",
+        "options": [
+          { "id": "x", "label": "X" },
+          { "id": "y", "label": "Y" }
+        ],
+        "correct": ["x"],
+        "gaps": [{ "id": "eins", "accepted": ["1"] }]
+      },
+      "path": "/content/items/0/gaps",
+      "rule": "unknown_field"
+    }
+  ]
+}

@@ -130,3 +130,15 @@ Die Journey startet die App mit dem Ersatz des Trays neu und danach ohne ihn; oh
 7. Hinweis schließen, Fenster schließen, Linksklick auf den Tray → das Fenster, ohne Hinweis.
 8. Fenster schließen, „Beenden“ im Tray → Rückfrage „… 1 Terminal wird geschlossen.“
 9. „Abbrechen“ → die Rückfrage ist weg, alle Fenster bleiben.
+
+## 7. Priorität von Pull Requests
+
+- **Auslöser:** In der PR-Übersicht einen lokalen Entwurf vorziehen.
+- **Ergebnis:** Das Projekt zeigt die neue Rangfolge auch nach dem Neustart.
+- **Grenzen:** Zwei Markdown-Dateien im Projekt, IPC, Speicherung der Reihenfolge im Profil und Neustart von Electron.
+
+### Journey: Der vorgezogene Pull Request bleibt nach dem Neustart auf Rang 1
+
+1. Nordlicht mit zwei lokalen Entwürfen öffnen, „Gehe zu → Pull Requests“ wählen.
+2. Die Exportvorschau vor den CSV-Export ziehen, ihre neue Rangzahl prüfen.
+3. Neu starten und die Ränge beider PRs in der Übersicht erneut prüfen.

@@ -12,10 +12,9 @@ import { LANGUAGES, languageNames, type LanguageSetting } from '../../../../shar
 import { api } from '../../app/api'
 import { reportError } from '../../errors/report-error'
 import { useMessages } from '../../composables/use-i18n'
-import { usePluginStates } from '../../composables/use-plugin-states'
+import { usePluginSlotsStore } from '../../stores/plugin-slots'
 import { shownCloseButton } from '../../settings/close-button'
 import { useSettingsStore } from '../../stores/settings'
-import InboxExchange from '../agent-inbox/InboxExchange.vue'
 import SettingsRibbonRows from './SettingsRibbonRows.vue'
 import SettingsContextHints from './SettingsContextHints.vue'
 import SettingsRow from './SettingsRow.vue'
@@ -23,7 +22,7 @@ import SettingsRow from './SettingsRow.vue'
 const t = useMessages()
 const words = computed(() => t.value.settingsPage)
 const settings = useSettingsStore()
-const { running } = usePluginStates()
+const plugins = usePluginSlotsStore()
 
 /** Die Sprache geht über den Hauptprozess, wie im Menü (`settings.setLanguage`). */
 const language = computed({
@@ -90,10 +89,5 @@ const closeButton = computed({
 
   <SettingsContextHints />
 
-  <template v-if="running.has('inbox')">
-    <h2 class="with-action" data-setting="inbox-exchange">
-      {{ t.inboxExchange.heading }}<span class="scope">{{ words.allFolders }}</span>
-    </h2>
-    <InboxExchange />
-  </template>
+  <component v-if="plugins.panes.inboxExchange" :is="plugins.panes.inboxExchange" />
 </template>

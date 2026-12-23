@@ -10,6 +10,7 @@ import type { conversation } from '../../../shared/contract/native'
 import { applyNativeEvent, type NativeEvent, type NativeSnapshot } from '../../../shared/sessions/native-session'
 import { nextGrants, type NativeGrant } from '../../../shared/sessions/native-grants'
 import { planMonitor } from '../sessions/native-plan'
+import { lastTokens, tokensOf, type RunTokens } from '../sessions/native-run-tokens'
 import { api } from '../app/api'
 import { useNativeChatStore } from '../stores/native-chat'
 import { useNativeDraft } from './use-native-draft'
@@ -19,7 +20,7 @@ type Conversation = InferOutput<typeof conversation>
 
 export function useConversation(sessionId: SessionId, observed: (event?: NativeEvent) => void, pane?: PaneId) {
   const persisted = useNativeDraft(sessionId, pane)
-  const stream = useNativeStream(sessionId)
+  const stream = useNativeStream()
   const store = useNativeChatStore()
   const plans = planMonitor(store.draftFor(sessionId))
   const snapshot = shallowRef<NativeSnapshot>()
@@ -27,6 +28,8 @@ export function useConversation(sessionId: SessionId, observed: (event?: NativeE
   const observing = ref(false)
   // Nur aus dem Hauptprozess und den bestätigten Ereignissen, nie aus dem gespeicherten Verlauf (G15).
   const grants = shallowRef<readonly NativeGrant[]>([])
+  // Die Tokens des letzten Laufs stehen neben dem Verlauf, nicht in ihm (ollama-integration/08, ADR 0044).
+  const usage = shallowRef<RunTokens>()
   let disposed = false
   const backlog: NativeEvent[] = []
   let loading = false
@@ -36,6 +39,7 @@ export function useConversation(sessionId: SessionId, observed: (event?: NativeE
       return
     if (!observing.value) plans.reset(value.history)
     stream.reset(value.history)
+    usage.value = lastTokens(value.history)
     snapshot.value = value.snapshot
     disconnected.value = false
   }
@@ -49,6 +53,7 @@ export function useConversation(sessionId: SessionId, observed: (event?: NativeE
     if ('reason' in next) return false
     if (!observing.value) plans.append(event)
     grants.value = nextGrants(grants.value, state, event)
+    if (event.kind === 'usage') usage.value = tokensOf(event)
     stream.append(event)
     snapshot.value = next
     return true
@@ -119,5 +124,5 @@ export function useConversation(sessionId: SessionId, observed: (event?: NativeE
     store.unsubscribe(sessionId)
   })
   void sync()
-  return { ...stream, snapshot, reset, disconnected, sync, persisted, observing, grants }
+  return { ...stream, usage, snapshot, reset, disconnected, sync, persisted, observing, grants }
 }

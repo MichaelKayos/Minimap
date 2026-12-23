@@ -16,6 +16,7 @@ import {
   threadId,
   tool
 } from './native-values'
+import { nativeBlock } from './native-blocks'
 const binding = { sessionId, providerId, accountId, threadId }
 // `tool`: ein Werkzeug ohne Diff, etwa Minimaps eigene MCP-Werkzeuge in der Schleife von Ollama
 // (ollama-integration/10); `subject` nennt Werkzeug und Eingabe, `tool` den Namen für eine Erlaubnis je Werkzeug (11).
@@ -64,6 +65,26 @@ export type NativeSnapshot = v.InferOutput<typeof nativeSnapshot>
 
 const event = { sessionId, sequence }
 const runEvent = { ...event, runId }
+// Überlegung des Modells (native-agent-sessions/56): leerer Text markiert Beginn oder Ende, `redacted` eine
+// verschlüsselte Überlegung, die nur als Wort und Dauer erscheint. Die Grenze gleicht der des Antworttexts.
+const reasoning = v.strictObject({
+  ...runEvent,
+  kind: v.literal('reasoning'),
+  text: v.pipe(v.string(), v.maxLength(100000)),
+  observedAt: v.pipe(v.number(), v.safeInteger(), v.minValue(0)),
+  redacted: v.optional(v.literal(true))
+})
+// Altform: Ollama meldete Denkschritte bis zum 21.12.2026 als `thinking-delta` (ollama-integration/06, G20). Ein
+// gespeichertes Ereignis wird beim Lesen zur Überlegung mit derselben Folgenummer; ohne gemessenen Zeitpunkt
+// zählt 0, die Dauer bleibt darum 0.
+const thinkingDelta = v.pipe(
+  v.strictObject({
+    ...runEvent,
+    kind: v.literal('thinking-delta'),
+    text: v.pipe(v.string(), v.nonEmpty(), v.maxLength(100000))
+  }),
+  v.transform((event): v.InferOutput<typeof reasoning> => ({ ...event, kind: 'reasoning', observedAt: 0 }))
+)
 export const nativeEvent = v.variant('kind', [
   v.strictObject({ ...runEvent, kind: v.literal('context-usage'), usage: v.nullable(contextReading) }),
   v.strictObject({ ...runEvent, kind: v.literal('started'), config }),
@@ -77,15 +98,11 @@ export const nativeEvent = v.variant('kind', [
     kind: v.literal('text-delta'),
     text: v.pipe(v.string(), v.nonEmpty(), v.maxLength(100000))
   }),
-  // Denkschritte eines Modells, getrennt vom Text (ollama-integration/06, G20); die Oberfläche klappt sie ein.
-  v.strictObject({
-    ...runEvent,
-    kind: v.literal('thinking-delta'),
-    text: v.pipe(v.string(), v.nonEmpty(), v.maxLength(100000))
-  }),
+  reasoning,
   // Verbrauch eines Laufs in Tokens, ohne Preis (G21): bei lokalen Modellen gibt es keinen.
   v.strictObject({ ...runEvent, kind: v.literal('usage'), inputTokens: sequence, outputTokens: sequence }),
   v.strictObject({ ...runEvent, kind: v.literal('tool'), tool }),
+  v.strictObject({ ...runEvent, kind: v.literal('block'), block: nativeBlock }),
   v.strictObject({ ...runEvent, kind: v.literal('unknown-message'), interactive: v.boolean() }),
   v.strictObject({ ...runEvent, kind: v.literal('requested'), request }),
   v.strictObject({
@@ -111,6 +128,9 @@ export const nativeEvent = v.variant('kind', [
   v.strictObject({ ...event, kind: v.literal('closed') })
 ])
 export type NativeEvent = v.InferOutput<typeof nativeEvent>
+/** Ein gespeichertes Ereignis: dieselben Arten und die Altform `thinking-delta`, nur beim Lesen des Journals.
+ * Außerhalb des Speichers (IPC, Anbieter) gilt `nativeEvent` ohne Umwandlung. */
+export const storedNativeEvent = v.union([nativeEvent, thinkingDelta])
 
 export function nativeStatus(state: NativeSnapshot): SessionStatus {
   if (state.phase !== 'active') return state.phase
@@ -185,13 +205,14 @@ type RunEvent = Exclude<NativeEvent, { kind: 'closed' | 'connection-lost' | 'sta
 // Ereignisse, die am Stand nur die Folgenummer ändern.
 type Passing = Extract<
   RunEvent,
-  { kind: 'steered' | 'tool' | 'text-delta' | 'thinking-delta' | 'usage' | 'unknown-message' }
+  { kind: 'steered' | 'tool' | 'block' | 'text-delta' | 'reasoning' | 'usage' | 'unknown-message' }
 >
 const passing: ReadonlySet<NativeEvent['kind']> = new Set<Passing['kind']>([
   'steered',
   'tool',
+  'block',
   'text-delta',
-  'thinking-delta',
+  'reasoning',
   'usage',
   'unknown-message'
 ])

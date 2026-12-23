@@ -1,6 +1,6 @@
-import type { InboxMessage } from '../agent-inbox/model'
 import type { ReturnSnapshot } from './return-history'
 import type { ReviewNote } from './review-notes'
+import { REVIEW_OWNER, type ReviewMessage } from './review-thread'
 import type { ReviewOverview } from './review-overview'
 import { reviewDecision } from './review-decision'
 import { repeatOptions } from './repeat-check'
@@ -35,11 +35,11 @@ export function correctionRows(history: ReturnSnapshot[], notes: ReviewNote[], c
     })
 }
 
-export function newAnswers(previous: ReturnSnapshot, messages: InboxMessage[]) {
+export function newAnswers<M extends ReviewMessage>(previous: ReturnSnapshot, messages: M[]) {
   const known = new Set(previous.chat?.messages?.map((item) => item.id))
   return messages.filter(
     (item) =>
-      item.from !== 'human:owner' &&
+      item.from !== REVIEW_OWNER &&
       !known.has(item.id) &&
       (!!previous.chat?.messages || Date.parse(item.createdAt) > previous.at)
   )

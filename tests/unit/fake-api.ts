@@ -25,6 +25,9 @@ import { settingDefaults } from '../../src/shared/settings'
 import { targets } from '../../src/shared/provider-settings'
 import { models, efforts } from '../../src/shared/new-session'
 import { emptyCostData } from '../fakes/cost-data'
+import { PROMPT_CATALOGUE } from '../../src/shared/prompts/catalogue'
+import { promptTextViews } from '../../src/shared/prompts/prompt-file'
+import { previewCall } from '../../src/shared/cli-calls/preview'
 
 /** Die Bereiche mit Einträgen je Name; `events` ist `events.on` (erweiterungen/14). */
 type Section = Exclude<keyof typeof contract, 'events'>
@@ -63,8 +66,11 @@ export type FakeApi = Mocked<Omit<MinimapApi, 'host' | 'language'>> & {
   emit<N extends EventName<false>>(name: N, value: EventValue<N>): void
   /** Meldet ein Ereignis mit Schlüssel (`terminal.onData` und Verwandte); das Feld des Schlüssels setzt es selbst. */
   emitFor<N extends EventName<true>>(name: N, key: string, value: EventValue<N>): void
-  /** Wie viele Anmeldungen ein Ereignis gerade hat; bei einem mit Schlüssel zählt je Schlüssel eine. */
-  listeners(name: EventName): number
+  /**
+   * Wie viele Anmeldungen ein Ereignis gerade hat; bei einem mit Schlüssel zählt je Schlüssel eine. Ein Ereignis des
+   * Katalogs zählt die Anmeldungen über `events.on`.
+   */
+  listeners(name: EventName | CoreEventName): number
   /**
    * Beantwortet eine Anfrage oder nimmt eine Nachricht an, wie der Hauptprozess:
    * Eingabe und Ergebnis prüft der Fake-Transport gegen den Vertrag. Die Funktion
@@ -83,11 +89,22 @@ export type FakeApiOverrides = {
 
 export function createFakeApi(overrides: FakeApiOverrides = {}): FakeApi {
   const fake = createFakeTransport()
+  // Ohne Vorgabe abonniert der Kern jeden Namen des Katalogs (architecture/123).
+  fake.answer(contract.events.subscribe, () => ({ refused: [] }))
   // Die Einstellungen liest fast jedes Fenster; ohne Vorgabe des Tests gelten die Vorgaben der Liste.
   fake.answer(contract.workflow.beginAssignment, () => true)
   fake.answer(contract.workflow.returnHistory, () => ({ entries: [] }))
   fake.answer(contract.native.overview, () => ({ revision: 0, sessions: [] }))
   fake.answer(contract.settings.all, settingDefaults)
+  // Die CLI-Aufrufe ohne Abweichungen (cli-aufrufe/10): der Teil „Aufruf“ der Einstellungen liest sie beim Öffnen.
+  fake.answer(contract.cliCalls.preview, ({ path }) => {
+    const preview = previewCall(path, {})
+    if ('reason' in preview) return preview
+    return { preview: JSON.parse(JSON.stringify(preview)), overrides: {}, profiles: [], variables: [] }
+  })
+  fake.answer(contract.cliCalls.program, () => ({ reason: 'program-missing', chosen: false }))
+  // Die Prompttexte ohne Abweichungen (cli-aufrufe/22): der Dokument-Prüfprompt holt sie beim Öffnen.
+  fake.answer(contract.prompts.texts, () => ({ language: 'de', texts: promptTextViews(PROMPT_CATALOGUE, {}) }))
   fake.answer(contract.providers.preferences, () => ({
     value: {
       primary: targets.background,
@@ -121,6 +138,8 @@ export function createFakeApi(overrides: FakeApiOverrides = {}): FakeApi {
   fake.answer(contract.recent.list, () => [])
   // Arbeitsstände (M15, Ticket 53): Die Seitenleiste lädt die Liste, sobald ihr Bereich zu sehen ist.
   fake.answer(contract.workContexts.list, () => ({ value: [] }))
+  // Die Probe-Erweiterung ersetzt alle Kern-Erweiterungen, dann fehlt auch der PR-Kanal.
+  fake.answer(contract.projectMap.show, () => ({ nodes: [], folded: {} }))
   // Ein Entwurf, den ein Test nebenbei sichert, gilt als gesichert: Sonst lehnte `save` nach dem Test unbehandelt ab.
   fake.answer(contract.workContexts.saveDraft, ({ draft }) => ({ value: { ...draft, saved: 0 } }))
   fake.answer(contract.environments.recent, () => [])
@@ -133,19 +152,24 @@ export function createFakeApi(overrides: FakeApiOverrides = {}): FakeApi {
   // Kein abgesicherter Start (erweiterungen/12).
   fake.answer(contract.userExtensions.mode, () => ({ safeMode: false, announce: false }))
   // Entwicklermodus aus, ohne Entwicklungsordner (erweiterungen/13).
-  fake.answer(contract.extensionDevelopment.state, () => ({ on: false, here: false }))
   // Der MCP-Endpunkt ab Werk: aus, ohne Clients und Aufrufe (mcp-server/07); der Token in der Form des Vertrags.
   fake.answer(contract.mcpEndpoint.state, () => ({ state: 'off' }))
   fake.answer(contract.mcpEndpoint.monitor, () => ({
     clients: [],
     servers: {
       extensions: { mounted: false, tools: [], callCount: 0, calls: [] },
-      inbox: { mounted: false, tools: [], callCount: 0, calls: [] }
+      inbox: { mounted: false, tools: [], callCount: 0, calls: [] },
+      minimap: { mounted: false, tools: [], callCount: 0, calls: [] }
     }
   }))
   fake.answer(contract.mcpEndpoint.token, () => ({ token: `mm_${'A'.repeat(43)}` }))
   // Die Einrichtung im Projekt ohne offenen Ordner (mcp-server/08); Tests mit Ordner antworten selbst.
   fake.answer(contract.mcpProject.status, () => ({ reason: 'folder-not-open' }))
+  // Kein Zugriff der Agenten-API (agenten-zugriff/17): Statusleiste und Stapel bleiben leer.
+  fake.answer(contract.agentAccess.list, () => ({ grants: [], requests: [] }))
+  fake.answer(contract.agentAccess.preGrants, () => [])
+  // Keine benannten Client-Tokens (agenten-zugriff/15): die Liste in den Einstellungen bleibt leer.
+  fake.answer(contract.clientTokens.list, () => [])
   // Die Antworten der Kern-Erweiterungen, je eine Datei unter `tests/web/plugins/` (erweiterungen/05).
   pluginDefaults(fake)
   // Die Ansicht „Kosten“ (kosten/06): ein Ordner ohne Sessions; Speichern als CSV bricht ab.
@@ -173,7 +197,18 @@ export function createFakeApi(overrides: FakeApiOverrides = {}): FakeApi {
     onListenerError: vi.fn(real.onListenerError),
     pathOfFile: vi.fn(() => '')
   }
-  api['events'] = { on: vi.fn(real.events.on) }
+  api['events'] = {
+    on: vi.fn((name: CoreEventName, handler: never, options?: never) => {
+      counts.set(name, (counts.get(name) ?? 0) + 1)
+      const off = real.events.on(name, handler, options)
+      let active = true
+      return () => {
+        if (active) counts.set(name, (counts.get(name) ?? 1) - 1)
+        active = false
+        off()
+      }
+    })
+  }
   for (const [section, entries] of Object.entries(contract)) {
     if (section === 'events') continue
     const part = real[section as Section] as Record<string, (...args: never[]) => unknown>

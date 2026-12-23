@@ -46,9 +46,9 @@ describe('Import schreiben', { timeout: 30_000 }, () => {
     expect(result.created).toHaveLength(first.features.length + tickets)
     expect(result.epics).toEqual(['ausleihe-digital', 'bestand-und-katalog', 'veranstaltungen'])
     expect(calls.saveEpics).toHaveBeenCalledWith([
-      { id: 'ausleihe-digital', title: 'Ausleihe digital', description: expect.any(String) },
-      { id: 'bestand-und-katalog', title: 'Bestand und Katalog', description: expect.any(String) },
-      { id: 'veranstaltungen', title: 'Veranstaltungen', description: expect.any(String) }
+      { id: 'ausleihe-digital', title: 'Ausleihe digital', description: expect.any(String), features: [] },
+      { id: 'bestand-und-katalog', title: 'Bestand und Katalog', description: expect.any(String), features: [] },
+      { id: 'veranstaltungen', title: 'Veranstaltungen', description: expect.any(String), features: [] }
     ])
     expect(calls.progress).toHaveBeenLastCalledWith(result.created.length, result.created.length)
 
@@ -79,7 +79,10 @@ describe('Import schreiben', { timeout: 30_000 }, () => {
     const first = await plan()
     await writeImport(write({ config: noSession }), first, labels, hooks())
     const before = await readdir(join(environment, '.scratch'), { recursive: true })
-    const known = { ...noSession, epics: first.epics.map(({ id, title }) => ({ id, title, description: '' })) }
+    const known = {
+      ...noSession,
+      epics: first.epics.map(({ id, title }) => ({ id, title, description: '', features: [] }))
+    }
     const existing = await readExisting(write({ config: known }))
     const second = planImport({
       files: fixtureFiles,
@@ -138,7 +141,10 @@ describe('Import schreiben', { timeout: 30_000 }, () => {
       ...fixtureFiles,
       { path: 'Neu/Mehr.md', text: '---\ntype: PBI\nparent: "[[Vormerkungen]]"\n---\nMehr.' }
     ]
-    const known = { ...noSession, epics: first.epics.map(({ id, title }) => ({ id, title, description: '' })) }
+    const known = {
+      ...noSession,
+      epics: first.epics.map(({ id, title }) => ({ id, title, description: '', features: [] }))
+    }
     const existing = await readExisting(write({ config: known }))
     const second = planImport({ files: more, mapping, existing, labels: { withoutFeature: texts.withoutFeature } })
     expect((second as ImportPlan).features[0]?.tickets[0]?.number).toBe('05')

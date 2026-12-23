@@ -23,5 +23,5 @@ export const settings = {
   /** Der Nutzer hat eine Einstellung geändert. */
   set: message('settings.set', { in: settingChange }),
   /** Eine Einstellung hat sich geändert, auch in einem anderen Fenster oder im Menü. Geht an alle Fenster. */
-  changed: event('settings.changed', settingChange)
+  changed: event('settings.changed', settingChange, { role: 'state' })
 }

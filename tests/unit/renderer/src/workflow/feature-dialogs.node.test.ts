@@ -28,6 +28,10 @@ describe('editDirty', () => {
   it('ist ohne Feature nein', () => {
     expect(editDirty(undefined, 'x', 'y')).toBe(false)
   })
+
+  it('ist ja, wenn sich ein anderes Feld geändert hat: Epic oder Autopilot (workflow-board/62)', () => {
+    expect(editDirty(alpha, 'Alpha', 'Erstes Feature.', true)).toBe(true)
+  })
 })
 
 describe('Knöpfe', () => {
@@ -106,5 +110,12 @@ describe('featureEditRequest', () => {
   it('nimmt ein geändertes Epic mit, auch leer zum Entfernen', () => {
     expect(featureEditRequest(feature, 'Alpha', '', { changed: true, id: 'welt' })).toMatchObject({ epic: 'welt' })
     expect(featureEditRequest(feature, 'Alpha', '', { changed: true, id: '' })).toMatchObject({ epic: '' })
+  })
+
+  it('nimmt den Autopilot nur mit, wenn er sich geändert hat (workflow-board/62)', () => {
+    const epic = { changed: false, id: '' }
+    expect(featureEditRequest(feature, 'Alpha', '', epic, true)).toMatchObject({ autopilot: true })
+    expect(featureEditRequest(feature, 'Alpha', '', epic, false)).toMatchObject({ autopilot: false })
+    expect(featureEditRequest(feature, 'Alpha', '', epic)).not.toHaveProperty('autopilot')
   })
 })

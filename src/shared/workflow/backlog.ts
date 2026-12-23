@@ -2,15 +2,14 @@
  * Was das Feature Backlog zeigt, ohne Oberfläche (workflow-board/49): die Epic-
  * Karten in ihrer Reihenfolge, ihre Summen und die Zeile „braucht dich: … ·
  * läuft: …“, die Features ohne Epic, die Zeile „brauchen dich“ im Kopf und die
- * flache Suche. Das Epic eines Features löst `epics.ts` auf.
+ * flache Suche. Das Epic eines Features löst `epics.ts` auf; die Features in
+ * Epic und ohne Epic stehen nach der Priorität (`priority.ts`, workflow-board/60).
  */
 import { matchesFeature, type AttentionCounts } from './board'
 import { featureEpic, unlistedEpicIds } from './epics'
+import type { BacklogSection } from './backlog-sections'
 import type { Feature, WorkflowEpic } from './model'
-
-/** Die einklappbaren Abschnitte des Feature Backlogs: die Epics und die Features ohne Epic. */
-export const BACKLOG_SECTIONS = ['epics', 'loose', 'review'] as const
-export type BacklogSection = (typeof BACKLOG_SECTIONS)[number]
+import { ordered } from './priority'
 
 /** Der Abschnitt klappt zu, war er offen, und auf, war er zu. */
 export function toggled(sections: readonly BacklogSection[], section: BacklogSection): BacklogSection[] {
@@ -84,10 +83,10 @@ export interface EpicCard {
   description: string
   /** Alle Features des Epics, auch eingestellte. */
   featureCount: number
-  /** Die sichtbaren Features nach Dringlichkeit; Zahl und Summen zählen nur sie. */
+  /** Die sichtbaren Features nach der Priorität des Epics; Zahl und Summen zählen nur sie. */
   members: Feature[]
   sums: Sums
-  /** Features, die dich brauchen, und, ohne diese, die mit laufender Session; nach Dringlichkeit. */
+  /** Features, die dich brauchen, und, ohne diese, die mit laufender Session; in der Folge von `members`. */
   needsYou: Feature[]
   running: Feature[]
   /** `empty`: kein Feature. `all-sunset`: Features da, aber alle eingestellt und ausgeblendet. */
@@ -102,9 +101,9 @@ export interface BacklogInput extends Lookups {
 
 function buildCard(input: BacklogInput, id: string, entry: WorkflowEpic | undefined): EpicCard {
   const all = input.features.filter((feature) => feature.epic === id)
-  const members = byAttention(
+  const members = ordered(
     all.filter((feature) => input.showSunset || !feature.sunset),
-    input.attentionOf
+    entry?.features ?? []
   )
   return {
     id,
@@ -141,11 +140,15 @@ export function epicCardOf(input: BacklogInput, id: string): EpicCard | undefine
   return input.features.some((feature) => feature.epic === id) ? buildCard(input, id, undefined) : undefined
 }
 
-/** Die sichtbaren Features ohne Epic nach Dringlichkeit, wie heute. Ein Feature mit unbekanntem Epic gehört zu dessen Karte. */
-export function looseFeatures(visible: readonly Feature[], attentionOf: (id: string) => AttentionCounts): Feature[] {
-  return byAttention(
+/**
+ * Die sichtbaren Features ohne Epic in der Reihenfolge von `looseFeatures` der
+ * Konfiguration (`list`), nicht gelistete alphabetisch dahinter. Ein Feature mit
+ * unbekanntem Epic gehört zu dessen Karte.
+ */
+export function looseFeatures(visible: readonly Feature[], list: readonly string[]): Feature[] {
+  return ordered(
     visible.filter((feature) => !feature.epic),
-    attentionOf
+    list
   )
 }
 

@@ -1,0 +1,30 @@
+{
+  "unbekanntes-werkzeug": [
+    "Fehler: Es gibt kein Werkzeug mit diesem Namen."
+  ],
+  "abgelehnt": [
+    "Der Nutzer hat diese Änderung abgelehnt. Wiederhole sie nicht ungefragt."
+  ],
+  "freigabe-unterbrochen": [
+    "Nicht angewendet: Der Nutzer hat den Lauf vor seiner Entscheidung unterbrochen. Frag, bevor du es wiederholst."
+  ],
+  "nicht-freigebbar": [
+    "Fehler: Dieser Aufruf kann in dieser Session nicht freigegeben werden."
+  ],
+  "schrittgrenze": [
+    "Nicht ausgeführt: Die Schrittgrenze dieses Laufs ist erreicht."
+  ],
+  "unterbrochen": [
+    "1: # a.txt",
+    "Nicht ausgeführt: Der Nutzer hat den Lauf unterbrochen."
+  ],
+  "antwort-abgebrochen": [
+    "Nicht ausgeführt: Die Antwort brach ab, bevor der Lauf dieses Werkzeug aufrufen konnte."
+  ],
+  "antwort-abgebrochen-beim-unterbrechen": [
+    "Nicht ausgeführt: Der Nutzer hat den Lauf unterbrochen."
+  ],
+  "kontext-voll": [
+    "Nicht ausgeführt: Der Kontext ist voll."
+  ]
+}

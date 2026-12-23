@@ -12,7 +12,7 @@ const input = v.strictObject({
   selection: v.optional(v.pipe(text, v.maxLength(200)))
 })
 const success = v.union([v.object({ changes: v.array(suggestionSchema) }), v.object({ notes: v.array(text) })])
-const reason = v.picklist(['denied', 'auth', 'unavailable', 'invalid', 'sensitive', 'cancelled', 'failed'])
+const reason = v.picklist(['denied', 'auth', 'unavailable', 'invalid', 'too-large', 'sensitive', 'cancelled', 'failed'])
 export type AssistantRequest = v.InferOutput<typeof input>
 export type AssistantResult = v.InferOutput<typeof success> | Refused<v.InferOutput<typeof reason>>
 const output = schemaOf<AssistantResult>()(v.union([...success.options, v.object({ reason })]))

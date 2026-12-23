@@ -6,6 +6,7 @@
 import type { Messages } from '../../../shared/i18n'
 import { searchBacklog, searchEpic, type BacklogInput, type EpicCard } from '../../../shared/workflow/backlog'
 import type { Feature } from '../../../shared/workflow/model'
+import { ordered } from '../../../shared/workflow/priority'
 import { shownFeatures } from './feature-list'
 
 /** Was die Übersicht gerade zeigt und findet. */
@@ -19,7 +20,7 @@ interface BacklogResults {
   searching: boolean
   /** Wie viele Features sichtbar sind. */
   visible: number
-  /** Ohne Epics: die flache Liste nach Dringlichkeit. */
+  /** Ohne Epics: die flache Liste, nach der Priorität (`looseFeatures`), beim Suchen nach Dringlichkeit. */
   plain: readonly Feature[]
   /** Mit Epics: passende Epic-Karten und Features. */
   found: { epics: readonly EpicCard[]; features: readonly Feature[] }
@@ -63,12 +64,14 @@ interface BacklogSearchState {
   epicMode: boolean
   /** Die sichtbaren Features (`visibleFeatures`). */
   visible: readonly Feature[]
+  /** Die Priorität der Features ohne Epic (`looseFeatures` der Konfiguration, workflow-board/60). */
+  looseOrder: readonly string[]
 }
 
 /**
- * Die Treffer der Suche mit Überschrift und Beschriftung: ohne Epics eine flache Liste nach
- * Dringlichkeit (`plain`), mit Epics Epic-Karten und Features (`found`), auf der Seite eines
- * Epics nur seine Features (`inEpic`).
+ * Die Treffer der Suche mit Überschrift und Beschriftung: ohne Epics eine flache Liste (`plain`),
+ * ohne Suchbegriff nach der Priorität, mit Suchbegriff wie bisher nach Dringlichkeit; mit Epics
+ * Epic-Karten und Features (`found`), auf der Seite eines Epics nur seine Features (`inEpic`).
  */
 export function backlogSearch(state: BacklogSearchState, words: Messages['workflow']['features']) {
   const query = state.query.trim()
@@ -78,7 +81,10 @@ export function backlogSearch(state: BacklogSearchState, words: Messages['workfl
     query,
     searching: query !== '',
     visible: state.visible.length,
-    plain: shownFeatures(state.visible, state.query, state.input.attentionOf),
+    plain: query
+      ? shownFeatures(state.visible, state.query, state.input.attentionOf)
+      : // Alle sichtbaren: Vor dem Lesen der Konfiguration stehen auch Features mit Epic hier.
+        ordered(state.visible, state.looseOrder),
     found: searchBacklog(state.input, state.query),
     inEpic: state.openCard ? searchEpic(state.openCard, state.query) : []
   }

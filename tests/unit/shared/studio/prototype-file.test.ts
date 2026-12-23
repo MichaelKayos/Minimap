@@ -271,3 +271,32 @@ describe('Prototyp-Dateien schreiben', () => {
     expect(patchPrototypeText(prototypeText(own)!, { name: '' })).toEqual({ reason: 'invalid-fields' })
   })
 })
+
+describe('Herkunft aus einer Interaktion (agent-driven-interactions/20)', () => {
+  const copied: Prototype = {
+    ...own,
+    source: { kind: 'file', path: '.minimap/studio/imports/pr-01m9fh5nt0garhjtdh/index.html' },
+    origin: { interactionId: 'i-frage', version: 3, copiedAt: '2026-12-20T09:00:00.000Z' }
+  }
+
+  it('schreibt und liest Frage, Fassung und Zeitpunkt der Kopie', () => {
+    const text = prototypeText(copied)!
+    expect(JSON.parse(text)).toMatchObject({
+      origin: { interaction_id: 'i-frage', version: 3, copied_at: '2026-12-20T09:00:00.000Z' }
+    })
+    expect(readPrototypeText(text)).toEqual({ kind: 'ok', prototype: copied })
+  })
+
+  it('lässt eine unpassende Herkunft weg und liest den Prototyp trotzdem', () => {
+    const text = JSON.stringify({ ...JSON.parse(prototypeText(own)!), origin: { interaction_id: 'x', version: 0 } })
+    expect(readPrototypeText(text)).toEqual({ kind: 'ok', prototype: own })
+  })
+
+  it('behält die Herkunft beim Umbenennen', () => {
+    const patched = patchPrototypeText(prototypeText(copied)!, { name: 'Neu' })
+    expect('text' in patched && readPrototypeText(patched.text)).toEqual({
+      kind: 'ok',
+      prototype: { ...copied, name: 'Neu' }
+    })
+  })
+})

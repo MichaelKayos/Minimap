@@ -18,6 +18,7 @@ import type {
   McpToolServer
 } from '@src/main/ports/mcp-endpoint'
 import { MCP_SESSION_IDLE_MS } from '@src/shared/mcp/endpoint'
+import { MCP_REPLY_MAX_BYTES } from '@src/shared/mcp/tool-content'
 
 const opened: McpListening[] = []
 const blockers: NetServer[] = []
@@ -36,6 +37,28 @@ const echo: McpToolServer = {
     calls.push(call)
     return { isError: false, structured: { said: call.arguments['text'] }, text: String(call.arguments['text']) }
   }
+}
+
+/** Ein Punkt als PNG, base64: Der SDK-Client prüft, dass Bilddaten base64 sind. */
+const PIXEL = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='
+/** Ein Server mit Bild und Hinweisen (agenten-zugriff/06); `bild` mit `gross` sprengt die Obergrenze je Antwort. */
+const pictures: McpToolServer = {
+  name: 'minimap-bild',
+  version: '1.0.0',
+  tools: () => [
+    {
+      name: 'bild',
+      description: 'Liefert ein Bild.',
+      inputSchema: { properties: {} },
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
+    }
+  ],
+  call: async (call) => ({
+    isError: false,
+    structured: { width: 1 },
+    text: 'ein Punkt',
+    images: [{ mimeType: 'image/png', data: call.arguments['gross'] ? 'A'.repeat(MCP_REPLY_MAX_BYTES + 1) : PIXEL }]
+  })
 }
 
 /** Bindet auf einem freien Port; `admit` sieht jede Anfrage. */
@@ -213,6 +236,46 @@ describe('Eingehängter Server über Streamable HTTP', () => {
     expect(sessions.opened).toEqual([
       expect.objectContaining({ server: 'inbox', name: 'test-client', version: '1.0.0' })
     ])
+    await client.close()
+  })
+
+  it('gibt Hinweise in tools/list aus; ein Server ohne bleibt ohne', async () => {
+    const { listening } = await listen(() => ({ server: 'inbox', handler: pictures }))
+    const client = await connect(listening.port)
+    expect((await client.listTools()).tools[0]?.annotations).toEqual({
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false
+    })
+    await client.close()
+    const plain = await connect((await listen()).listening.port)
+    expect((await plain.listTools()).tools[0]).not.toHaveProperty('annotations')
+    await plain.close()
+  })
+
+  it('schickt Bilder als Inhalt image nach dem Textblock', async () => {
+    const { listening } = await listen(() => ({ server: 'inbox', handler: pictures }))
+    const client = await connect(listening.port)
+    const result = await client.callTool({ name: 'bild', arguments: {} })
+    expect(result).toMatchObject({ isError: false, structuredContent: { width: 1 } })
+    expect(result.content).toEqual([
+      { type: 'text', text: 'ein Punkt' },
+      { type: 'image', mimeType: 'image/png', data: PIXEL }
+    ])
+    await client.close()
+  })
+
+  it('schickt eine übergroße Antwort nicht, sondern reply-too-large; die Sitzung bleibt', async () => {
+    const { listening } = await listen(() => ({ server: 'inbox', handler: pictures }))
+    const client = await connect(listening.port)
+    const result = await client.callTool({ name: 'bild', arguments: { gross: true } })
+    expect(result).toEqual({
+      isError: true,
+      structuredContent: { reason: 'reply-too-large' },
+      content: [{ type: 'text', text: 'reply-too-large' }]
+    })
+    expect(await client.callTool({ name: 'bild', arguments: {} })).toMatchObject({ isError: false })
     await client.close()
   })
 

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { nextTick } from 'vue'
 import { de } from '@src/shared/i18n/de'
-import { announce, buildAnnouncement, liveText } from '@src/renderer/src/composables/use-announcer'
+import { buildAnnouncement } from '@src/renderer/src/sessions/build-announcement'
+import { announce, liveText } from '@src/renderer/src/composables/use-announcer'
 import { attachBuild, fail, finish, reach, startBuild } from '@src/renderer/src/sessions/start-steps'
 
 describe('Ansagen eines Aufbaus (T17)', () => {

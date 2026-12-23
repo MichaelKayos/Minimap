@@ -119,6 +119,24 @@ describe('Was der Dialog zur Wahl eines Worktrees bekommt', () => {
 describe('Einen Worktree anlegen', () => {
   const memory = () => ({ remember: vi.fn() })
 
+  it('merkt den tatsächlichen Branch beim automatischen Anlegen', async () => {
+    const remembered = memory()
+    const { parts } = sources(repo())
+    await createWorktree(
+      '/repo',
+      { kind: 'new', base: 'main', ticket, short: 'x' },
+      parts,
+      remembered,
+      undefined,
+      'autopilot'
+    )
+    expect(remembered.remember).toHaveBeenCalledWith(
+      '/repo',
+      '/repo.worktrees/board-12',
+      expect.objectContaining({ automaticBranch: 'minimap/board/12-karte' })
+    )
+  })
+
   it('legt gesperrt an, merkt Besitzer und Basis, kopiert nichts ohne Änderung am Ticket', async () => {
     const cli = repo()
     const { parts, copies } = sources(cli)

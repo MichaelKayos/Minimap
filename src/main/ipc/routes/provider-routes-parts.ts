@@ -4,7 +4,6 @@
  */
 import type { ScopeOf } from '../../page/connection-scope'
 import type { Disposable } from '../../ports/disposable'
-import type { DialogHost } from '../../ports/host-dialog'
 import type { OllamaProbe } from '../../ports/ollama-api'
 import type { WindowRegistry } from '../../ports/window-registry'
 import type { ProviderPolicy, ProviderPreferencesPort, ProviderRegistry } from '../../providers'
@@ -24,11 +23,10 @@ export function routeProviderSection(
   parts: ProviderRouteParts,
   windows: Pick<WindowRegistry, 'environmentOf'>,
   scopeOf: ScopeOf,
-  dialog: DialogHost,
   settingsChanged: (() => void) | undefined
 ): Disposable[] {
   return [
-    routeProviders(router, parts.providers, windows, scopeOf, parts.policy, parts.preferences, dialog, settingsChanged),
+    routeProviders(router, parts.providers, windows, scopeOf, parts.policy, parts.preferences, settingsChanged),
     routeOllama(router, parts.ollama)
   ]
 }

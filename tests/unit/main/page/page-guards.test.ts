@@ -1,6 +1,6 @@
 import { EventEmitter } from 'node:events'
 import { describe, expect, it, vi } from 'vitest'
-import { denyWindowOpen, guardEveryPage, mayNavigate, type GuardedPage } from '@src/main/page/page-guards'
+import { anyGuest, denyWindowOpen, guardEveryPage, mayNavigate, type GuardedPage } from '@src/main/page/page-guards'
 import { asContents, createFakeWebContents } from '@tests/unit/fake-window'
 
 describe('Fenster bleiben bei der App', () => {
@@ -81,5 +81,14 @@ describe('Schutz für jede Seite an einer Stelle (security/07)', () => {
     const page = createFakeWebContents()
     app.emitter.emit('web-contents-created', {}, asContents(page))
     expect(page.setWindowOpenHandler).not.toHaveBeenCalled()
+  })
+})
+
+describe('Gäste mehrerer Hosts', () => {
+  it('ist ein Gast, sobald einer der Hosts die Seite kennt (Studio oder Interaktionsseiten)', () => {
+    const studio = { isGuest: (page: { pageId: string }) => page.pageId === 'studio' }
+    const interactions = { isGuest: (page: { pageId: string }) => page.pageId === 'frage' }
+    const isGuest = anyGuest(studio, interactions)
+    expect(['studio', 'frage', 'fenster'].map((pageId) => isGuest({ pageId }))).toEqual([true, true, false])
   })
 })

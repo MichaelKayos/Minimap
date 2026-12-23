@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createRunsStore } from '@src/main/autopilot/runs-store'
+import { createRunsStore } from '@src/main/adapters/app-data/runs-store'
 import { SETTLE_MS } from '@src/shared/autopilot/watch'
 import { ENV, path, settled, started, ticket, world, worktreeOf } from './watcher-world'
 

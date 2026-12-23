@@ -19,9 +19,22 @@ function started(exitCode = 0) {
   })
   const access = { config, bind: vi.fn(), cancel: vi.fn() }
   const workContextMcp = { start: vi.fn(async () => access) }
-  const studio = { config: '/daten/studio-tool/k.json', bind: vi.fn(), cancel: vi.fn() }
-  const studioTool = { start: vi.fn(async () => studio) }
-  const deps = { ...dependencies(runClaude, async () => session), workContextMcp, studioTool }
+  // Wie das Studio: ein Werkzeugsatz nur für Starts aus dem Studio (erweiterungen/36).
+  const studio = { server: 'studio', config: '/daten/studio-tool/k.json', allowedTools: ['mcp__studio__report_result'] }
+  const none = async () => ({ value: undefined })
+  const provider = {
+    start: async ({ start }: { start: { studio?: boolean | undefined } }) => ({
+      value: start.studio ? studio : undefined
+    }),
+    bind: none,
+    cancel: none,
+    wake: none
+  }
+  const deps = {
+    ...dependencies(runClaude, async () => session),
+    workContextMcp,
+    sessionTools: { all: () => [provider] }
+  }
   const run = async (request: Parameters<typeof startNewSession>[2]) => {
     const owner = fakePage(pageId())
     const result = await startNewSession(deps, folder, request, owner)

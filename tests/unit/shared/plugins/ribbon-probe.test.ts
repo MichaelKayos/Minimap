@@ -15,8 +15,16 @@ vi.mock('@src/shared/plugins', async () => (await import('@tests/support/ribbon-
 
 describe('Probe-Erweiterung mit Ribbon-Bereich in der Liste (erweiterungen/18)', () => {
   it('steht im Ribbon an ihrem Platz, mit Übersicht; die Bereiche des Kerns behalten ihre Folge', () => {
-    // Nur die Probe steht in der Liste; die Inbox (erweiterungen/08) fehlt darum hier.
-    expect(RIBBON_AREAS).toEqual(['workspace', 'features', 'probe', 'workflows', 'explorer', 'workContexts', 'studio'])
+    // Nur die Probe steht in der Liste; die Inbox (erweiterungen/08) und das Studio (erweiterungen/36) fehlen darum hier.
+    expect(RIBBON_AREAS).toEqual([
+      'workspace',
+      'features',
+      'probe',
+      'workflows',
+      'explorer',
+      'workContexts',
+      'projectMap'
+    ])
     expect(isRibbonArea('probe')).toBe(true)
     expect(ribbonAreas.find(({ id }) => id === ('probe' as string))).toEqual({
       id: 'probe',
@@ -41,13 +49,13 @@ describe('Probe-Erweiterung mit Ribbon-Bereich in der Liste (erweiterungen/18)',
     expect(STORED_RIBBON_AREAS).toContain('probe')
     const { values, invalid } = readSettings({
       sidebarTabs: { '/a': 'probe' },
-      ribbonOrder: ['probe', 'studio'],
+      ribbonOrder: ['probe', 'explorer'],
       ribbonHidden: ['probe']
     })
     expect(invalid).toEqual([])
     expect(values).toMatchObject({
       sidebarTabs: { '/a': 'probe' },
-      ribbonOrder: ['probe', 'studio'],
+      ribbonOrder: ['probe', 'explorer'],
       ribbonHidden: ['probe']
     })
   })

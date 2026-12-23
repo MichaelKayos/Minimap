@@ -19,6 +19,7 @@ import type { Refused } from '../file-problem'
 import { isRecord } from '../util/as-object'
 import { PREVIEW_FILE } from './design-system'
 import { isStudioId } from './ids'
+import { originFields, readOrigin, type PrototypeOrigin } from './prototype-origin'
 import { prototypeSourceSchema, type PrototypeSource } from './source'
 
 /** Die Fassung von Rückmeldungen und Aufträgen; Prototypen haben eine eigene (`PROTOTYPE_SCHEMA_VERSION`). */
@@ -61,6 +62,8 @@ export interface Prototype {
   prototypeKind?: PrototypeKind | undefined
   /** Fehlt: „Kein Designsystem“ (D11). */
   designSystem?: DesignSystemLink | undefined
+  /** Aus welcher Interaktion und Fassung er kopiert wurde (Ticket 20); nur Anzeige. */
+  origin?: PrototypeOrigin | undefined
 }
 
 /** Was sich aus einer neueren Fassung zeigen lässt; was nicht passt, fehlt. */
@@ -209,7 +212,8 @@ export function readPrototypeText(text: string): PrototypeRead {
   const second = secondFields(raw)
   if (!parsed.success || !second) return { reason: 'invalid-fields' }
   const { id, name, created_at: createdAt, source } = parsed.output
-  const prototype: Prototype = { id, name, createdAt, source, ...second }
+  const origin = readOrigin(raw['origin'])
+  const prototype: Prototype = { id, name, createdAt, source, ...second, ...(origin && { origin }) }
   return fitsKind(prototype) ? { kind: 'ok', prototype } : { reason: 'invalid-fields' }
 }
 
@@ -236,13 +240,15 @@ function fileFields(prototype: Prototype): Record<string, unknown> {
     name: prototype.name,
     created_at: prototype.createdAt
   }
-  if (!needsSecond(prototype)) return { ...plain, source: prototype.source }
+  const origin = prototype.origin && { origin: originFields(prototype.origin) }
+  if (!needsSecond(prototype)) return { ...plain, source: prototype.source, ...origin }
   return {
     ...plain,
     schema_version: PROTOTYPE_SCHEMA_VERSION,
     kind: prototype.prototypeKind ?? 'prototype',
     source: prototype.source,
-    ...(prototype.designSystem && { design_system: linkFields(prototype.designSystem) })
+    ...(prototype.designSystem && { design_system: linkFields(prototype.designSystem) }),
+    ...origin
   }
 }
 

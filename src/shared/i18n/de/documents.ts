@@ -1,6 +1,6 @@
 import { handoffFeedback } from './handoff-feedback'
 import { reviewHandoff } from './review-handoff'
-import { reviewPrompt } from './review-prompt'
+import { reviewRequest } from './review-request'
 import { reviewNotes } from './review-notes'
 import { tasks } from './tasks'
 import { selectionActions } from './selection-actions'
@@ -17,7 +17,7 @@ export const documents = {
   handoffFeedback,
   reviewHandoff,
   reviewNotes,
-  reviewPrompt,
+  reviewRequest,
   tasks,
   selectionActions,
   documentLinks,

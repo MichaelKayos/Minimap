@@ -31,7 +31,9 @@ export interface ImportSources {
 
 /** Was die Routen des Imports brauchen; der Rest wie beim Board. */
 interface WorkflowImportParts
-  extends Pick<WorkflowParts, 'files' | 'board' | 'appData' | 'appFiles' | 'registry' | 'log'>, ImportSources {
+  extends
+    Pick<WorkflowParts, 'files' | 'board' | 'reviewProfile' | 'boardConfig' | 'appFiles' | 'registry' | 'log'>,
+    ImportSources {
   system: { dialog: Pick<DialogHost, 'chooseFolder'> }
   scopes: { scopeOf: ScopeOf }
   platform: Pick<HostPlatform, 'id'>

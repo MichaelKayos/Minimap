@@ -1,3 +1,4 @@
+import { jsonNativeHistory } from '@src/main/adapters/app-data/native-history'
 import { expect, it, vi } from 'vitest'
 import { absolutePath } from '@src/shared/brands'
 import { createNativeSessions } from '@src/main/sessions'
@@ -15,7 +16,14 @@ async function running() {
   const ownership = createSessionOwnership()
   const provider = fakeNativeProvider('wait')
   const source = vi.spyOn(provider, 'open')
-  const registry = createNativeSessions(data, provider, fakeNativeFolders(), undefined, undefined, ownership)
+  const registry = createNativeSessions(
+    jsonNativeHistory(data),
+    provider,
+    fakeNativeFolders(),
+    undefined,
+    undefined,
+    ownership
+  )
   const opened = await registry.open(root)
   if ('reason' in opened) throw Error(opened.reason)
   const { sessionId } = opened.value.snapshot
@@ -39,7 +47,14 @@ it('zeigt nach Wiederanbindung den früheren Kontextwert nur als zuletzt bekannt
   expect(reattached(item.snapshot, item.snapshot).contextUsage).toEqual({ ...usage, model: 'm', current: false })
   expect(await item.close()).toEqual({ value: true })
 
-  const second = createNativeSessions(data, fakeNativeProvider(), fakeNativeFolders(), undefined, undefined, ownership)
+  const second = createNativeSessions(
+    jsonNativeHistory(data),
+    fakeNativeProvider(),
+    fakeNativeFolders(),
+    undefined,
+    undefined,
+    ownership
+  )
   const again = second.find(root, sessionId)
   if ('reason' in again) throw Error(again.reason)
   expect(await again.value.resume()).toHaveProperty('value')

@@ -6,6 +6,9 @@
 import type { SetupPlanItem } from '../../../shared/setup/model'
 import { shownPath } from './setup-state'
 
+/** Wer den Skill-Ordner liest: Claude Code `.claude/skills/`, die übrigen Agenten `.agents/skills/`. */
+type SkillAgent = 'claude' | 'agents'
+
 export type SetupGroupId = 'agents' | 'tickets' | 'board'
 
 /**
@@ -13,7 +16,7 @@ export type SetupGroupId = 'agents' | 'tickets' | 'board'
  * Ordners in einer Zeile (`docs/agents/` mit drei Namen).
  */
 export type SetupRow =
-  | { kind: 'item'; item: SetupPlanItem }
+  | { kind: 'item'; item: SetupPlanItem; agent?: SkillAgent }
   | { kind: 'folder'; folder: string; items: SetupPlanItem[] }
 
 export interface SetupGroup {
@@ -51,7 +54,31 @@ const rank = (item: SetupPlanItem): number =>
 
 const changes = (item: SetupPlanItem): boolean => item.action === 'create' || item.action === 'section'
 
-export function groupPlan(items: readonly SetupPlanItem[]): SetupGroups {
+/** Die Ordner des Standard-Skills stehen beim Haken, nicht in den Gruppen (setup-onboarding/07). */
+export const skillItems = (items: readonly SetupPlanItem[]): SetupPlanItem[] =>
+  items.filter((item) => item.kind === 'skill')
+
+const agentOf = (item: SetupPlanItem): SkillAgent | undefined =>
+  item.path.startsWith('.claude/') ? 'claude' : item.path.startsWith('.agents/') ? 'agents' : undefined
+
+/** Die Zeilen der Skill-Gruppe, jede mit dem Agenten, der den Ordner liest. */
+export const skillRows = (items: readonly SetupPlanItem[]): SetupRow[] =>
+  items.map((item): SetupRow => {
+    const agent = agentOf(item)
+    return agent ? { kind: 'item', item, agent } : { kind: 'item', item }
+  })
+
+/** Das Zustandswort der Skill-Gruppe: Zahl der neuen Ordner, oder „schon da“, wenn keiner fehlt; ohne Plan leer. */
+type SkillState = { kind: 'none' } | { kind: 'present' } | { kind: 'new'; created: number }
+
+export function skillState(checked: boolean, items: readonly SetupPlanItem[]): SkillState {
+  if (!checked || items.length === 0) return { kind: 'none' }
+  const created = items.filter((item) => item.action === 'create').length
+  return created > 0 ? { kind: 'new', created } : { kind: 'present' }
+}
+
+export function groupPlan(all: readonly SetupPlanItem[]): SetupGroups {
+  const items = all.filter((item) => item.kind !== 'skill')
   const changing = ORDER.map((id): SetupGroup => {
     const mine = items.filter((item) => changes(item) && groupOf(item) === id)
     const templates = mine.filter((item) => item.kind === 'template')
@@ -98,6 +125,10 @@ export function rowsOf(items: readonly SetupPlanItem[]): SetupRow[] {
 export function splitPath(item: SetupPlanItem): { folder: string; name: string } {
   const path = shownPath(item)
   if (item.kind === 'folder') return { folder: '', name: path }
+  if (item.kind === 'skill') {
+    const cut = item.path.lastIndexOf('/') + 1
+    return { folder: item.path.slice(0, cut), name: `${item.path.slice(cut)}/` }
+  }
   const cut = path.lastIndexOf('/') + 1
   return { folder: path.slice(0, cut), name: path.slice(cut) }
 }

@@ -1,0 +1,1376 @@
+[
+  {
+    "id": 1,
+    "file": ".scratch/workflows/issues/01-prozessmodell-und-aenderungen.md",
+    "title": "Prozessmodell und Änderungen",
+    "criteria": [
+      {
+        "text": "Eine Definition mit stabilen IDs bildet Start, Ende, die vier Aufgabentypen, Gateways, Teilprozesse, Bahnen und gerichtete Kanten ab.",
+        "checked": true
+      },
+      {
+        "text": "Anlegen, Verschieben, Verbinden und Löschen ergeben neue Zustände. Löschen entfernt nur betroffene Kanten, Rückgängig stellt IDs und Positionen wieder her.",
+        "checked": true
+      },
+      {
+        "text": "Ungültige Referenzen und doppelte IDs ergeben feste Fehlergründe. Bestehende Canvas- und Boarddaten bleiben unverändert.",
+        "checked": true
+      },
+      {
+        "text": "Automatisierte Tests belegen den Erfolgsfall und mindestens einen Fehler- oder Grenzfall der beschriebenen Funktion.",
+        "checked": true
+      }
+    ],
+    "state": "verify",
+    "manual": "Eine Verbindung zeichnen, einen Knoten versetzen und die Änderung rückgängig machen."
+  },
+  {
+    "id": 2,
+    "file": ".scratch/workflows/issues/02-canvas-bedienung-gemeinsam-nutzen.md",
+    "title": "Canvas-Bedienung gemeinsam nutzen",
+    "criteria": [
+      {
+        "text": "Die vorhandene Canvas-Zeichenfläche stellt Navigation, Ausschnitt, Auswahl und Bewegungen über eine wiederverwendbare Schnittstelle bereit.",
+        "checked": true
+      },
+      {
+        "text": "Die bestehende Canvas-Ansicht nutzt diese Schnittstelle weiterhin. Ziehen, Zoom, Verbindungen und Tastatur lassen sich ohne Dateizugriff testen.",
+        "checked": true
+      },
+      {
+        "text": "Öffnen, Bearbeiten, Konfliktschutz und Speichern normaler .canvas-Dateien bleiben durch Regressionstests belegt.",
+        "checked": true
+      },
+      {
+        "text": "Automatisierte Tests belegen den Erfolgsfall und mindestens einen Fehler- oder Grenzfall der beschriebenen Funktion.",
+        "checked": true
+      }
+    ],
+    "state": "verify",
+    "manual": "Eine gewöhnliche .canvas-Datei parallel zum Workflow öffnen und in beiden Ansichten Auswahl und Zoom prüfen."
+  },
+  {
+    "id": 3,
+    "file": ".scratch/workflows/issues/03-projektdateien-sicher-verwalten.md",
+    "title": "Projektdateien sicher verwalten",
+    "criteria": [
+      {
+        "text": "Der Hauptprozess listet und liest ausschließlich zugehörige .bpmn-Dateien unter .minimap/workflows im gewählten Projekt über den Dateiport.",
+        "checked": true
+      },
+      {
+        "text": "Anlegen, Umbenennen und Speichern erkennen Namenskollisionen, externe Änderungen und fehlende Rechte ohne stilles Überschreiben.",
+        "checked": true
+      },
+      {
+        "text": "Tests mit dem Datei-Fake schließen Pfadausbruch, unzulässige Verweise und Schreiben allein durch Öffnen aus.",
+        "checked": true
+      },
+      {
+        "text": "Automatisierte Tests belegen den Erfolgsfall und mindestens einen Fehler- oder Grenzfall der beschriebenen Funktion.",
+        "checked": true
+      }
+    ],
+    "state": "verify",
+    "manual": "Eine extern geänderte Datei beim Speichern und Umbenennen abgleichen."
+  },
+  {
+    "id": 4,
+    "file": ".scratch/workflows/issues/04-bpmn-xml-mit-diagrammlayout-austauschen.md",
+    "title": "BPMN-XML mit Diagrammlayout austauschen",
+    "criteria": [
+      {
+        "text": "Die unterstützten Knoten, Typen, Bedingungen und Verbindungen überstehen einen XML-Rundlauf mit BPMN-DI für Positionen, Größen und Wegpunkte.",
+        "checked": true
+      },
+      {
+        "text": "Minimap-spezifische Aufgabeneinstellungen haben einen eigenen Namensraum. Ein fremdes Testmodell lässt sich lesen und nach Verschieben wieder öffnen.",
+        "checked": true
+      },
+      {
+        "text": "Unbekannte Inhalte bleiben erhalten oder sperren verlustbehaftetes Speichern. Beschädigtes XML und externe Entitäten lösen weder Zugriffe noch Starts aus.",
+        "checked": true
+      },
+      {
+        "text": "Automatisierte Tests belegen den Erfolgsfall und mindestens einen Fehler- oder Grenzfall der beschriebenen Funktion.",
+        "checked": true
+      }
+    ],
+    "state": "verify",
+    "manual": "Eine Testdatei mit Wegpunkten aus einem zweiten BPMN-Werkzeug importieren und den Export dort öffnen."
+  },
+  {
+    "id": 5,
+    "file": ".scratch/workflows/issues/05-aufgaben-variablen-und-modellpruefung.md",
+    "title": "Aufgaben, Variablen und Modellprüfung",
+    "criteria": [
+      {
+        "text": "Valibot prüft Startfelder, Ein- und Ausgaben, Vorlagen, Abhängigkeiten und begrenzte Bedingungen ohne freie Codeauswertung.",
+        "checked": true
+      },
+      {
+        "text": "Fehlende Start- oder Endereignisse, unerreichbare Aufgaben, offene Pfade, ungültige Verweise, Zyklen in Aufgabenlisten und fehlende Abschlussregeln liefern elementbezogene Befunde.",
+        "checked": true
+      },
+      {
+        "text": "Unvollständige Entwürfe bleiben speicherbar. Fehler sperren Veröffentlichung und produktiven Start, Hinweise allein nicht.",
+        "checked": true
+      },
+      {
+        "text": "Automatisierte Tests belegen den Erfolgsfall und mindestens einen Fehler- oder Grenzfall der beschriebenen Funktion.",
+        "checked": true
+      }
+    ],
+    "state": "verify",
+    "manual": "Eine ungültige Verzweigung als Entwurf speichern und vor der Veröffentlichung berichtigen."
+  },
+  {
+    "id": 6,
+    "file": ".scratch/workflows/issues/06-workflows-als-hauptansicht-oeffnen.md",
+    "title": "Workflows als Hauptansicht öffnen",
+    "criteria": [
+      {
+        "text": "Der Eintrag Workflows öffnet eine eigene Hauptseite, das Plus öffnet die Anlage. Zurück und Vorwärts behalten Projekt und Auswahl.",
+        "checked": true
+      },
+      {
+        "text": "Wechsel zwischen Projekten, ungültige IDs und leere Projekte sind abgedeckt. Features, Inbox und Arbeitsbereich bleiben erreichbar.",
+        "checked": true
+      },
+      {
+        "text": "Deutsch und Englisch nutzen die Kataloge. Tastaturfokus und schmale Hauptbereiche folgen der bestehenden Navigation.",
+        "checked": true
+      },
+      {
+        "text": "Automatisierte Tests belegen den Erfolgsfall und mindestens einen Fehler- oder Grenzfall der beschriebenen Funktion.",
+        "checked": true
+      }
+    ],
+    "state": "verify",
+    "manual": "Neuanlage, Vor und Zurück sowie Ordnerwechsel mit Tastatur in beiden Sprachen prüfen."
+  },
+  {
+    "id": 7,
+    "file": ".scratch/workflows/issues/07-definitionen-und-versionen-anbinden.md",
+    "title": "Definitionen und Versionen anbinden",
+    "criteria": [
+      {
+        "text": "Typisierte Anfragen verbinden Projektliste, Entwurf, Kopie, Umbenennen, Archiv, Löschschutz und Veröffentlichung mit dem Hauptprozess.",
+        "checked": true
+      },
+      {
+        "text": "Veröffentlichte Fassungen sind unveränderlich. Wiederherstellen erzeugt einen Entwurf. Historie und referenzierte Fassungen bleiben erhalten.",
+        "checked": true
+      },
+      {
+        "text": "Externe Änderungen lösen einen nachvollziehbaren Vergleich aus. Bei Konflikten bleibt die eigene Arbeit erhalten und die Ausführung gesperrt.",
+        "checked": true
+      },
+      {
+        "text": "Automatisierte Tests belegen den Erfolgsfall und mindestens einen Fehler- oder Grenzfall der beschriebenen Funktion.",
+        "checked": true
+      }
+    ],
+    "state": "verify",
+    "manual": "Eine Fassung veröffentlichen, extern verändern und die Sperre vor dem Start prüfen."
+  },
+  {
+    "id": 8,
+    "file": ".scratch/workflows/issues/08-workflow-modus-im-canvas-modellieren.md",
+    "title": "Workflow-Modus im Canvas modellieren",
+    "criteria": [
+      {
+        "text": "Start, Aufgaben, Verzweigungen und Ende lassen sich per Palette, Tastatur und Kontext-Plus anlegen und verbinden. Verschieben allein verändert keine Folge.",
+        "checked": true
+      },
+      {
+        "text": "Kanten, Bahnen und eingebettete Teilprozesse sind bearbeitbar. Automatisches Layout, Kopieren, Einfügen, Rückgängig und Wiederholen bleiben lokal zum Dokument.",
+        "checked": true
+      },
+      {
+        "text": "Semantischer Zoom und zugängliche Namen erhalten die Bedeutung. F6 wechselt zur Auswahl zurück. Prüfung führt zum betroffenen Element.",
+        "checked": true
+      },
+      {
+        "text": "Automatisierte Tests belegen den Erfolgsfall und mindestens einen Fehler- oder Grenzfall der beschriebenen Funktion.",
+        "checked": true
+      }
+    ],
+    "state": "verify",
+    "manual": "Bei schmalem Fenster Knoten verbinden, F6 drücken und zurück zum ausgewählten Element wechseln."
+  },
+  {
+    "id": 9,
+    "file": ".scratch/workflows/issues/09-ablaufsteuerung-ohne-nebenwirkungen.md",
+    "title": "Ablaufsteuerung ohne Nebenwirkungen",
+    "criteria": [
+      {
+        "text": "Ein deterministischer Zustandsübergang liefert Folgeaufträge für Aufgaben, exklusive Entscheidungen, parallele Verzweigungen, Zusammenführung und Teilprozesse.",
+        "checked": true
+      },
+      {
+        "text": "Bedingte Schleifen, Listen mit Abhängigkeiten und Grenzen sowie angeheftete Fehler- und Zeitereignisse sind durch Testfälle abgedeckt.",
+        "checked": true
+      },
+      {
+        "text": "Rückfrage, Abbruch, Fehler, Ablehnung und doppelte Antworten führen nicht zu falschem Erfolg oder Doppelstart. Revision entwertet überholte Ergebnisse.",
+        "checked": true
+      },
+      {
+        "text": "Automatisierte Tests belegen den Erfolgsfall und mindestens einen Fehler- oder Grenzfall der beschriebenen Funktion.",
+        "checked": true
+      }
+    ],
+    "state": "verify",
+    "manual": "Beide Entscheidungspfade und die Zusammenführung paralleler Zweige mit Testdaten ausführen."
+  },
+  {
+    "id": 10,
+    "file": ".scratch/workflows/issues/10-bibliothek-und-entwuerfe-integrieren.md",
+    "title": "Bibliothek und Entwürfe integrieren",
+    "criteria": [
+      {
+        "text": "Galerie und Liste zeigen echte Vorschaudaten, Suche, Filter, Aktionen sowie leere, archivierte und umfangreiche Bestände. Die Ansicht bleibt lokal erhalten.",
+        "checked": true
+      },
+      {
+        "text": "Neuanlage, Kopie und fünf Vorlagen öffnen den gemeinsamen Editor. Umbenennen, Speichern, Wiederöffnen, Archivieren und Löschschutz funktionieren im Projekt.",
+        "checked": true
+      },
+      {
+        "text": "Versionsvergleich zeigt Zielversion, Einstellungen und Kanten. Veröffentlichung fordert keine Laufrechte an. Verlassen schützt ungespeicherte Eingaben.",
+        "checked": true
+      },
+      {
+        "text": "Automatisierte Tests belegen den Erfolgsfall und mindestens einen Fehler- oder Grenzfall der beschriebenen Funktion.",
+        "checked": true
+      }
+    ],
+    "state": "verify",
+    "manual": "Eine Vorlage kopieren, speichern, erneut öffnen und mit der Vorversion vergleichen."
+  },
+  {
+    "id": 11,
+    "file": ".scratch/workflows/issues/11-aufgabeninspektor-und-startformulare.md",
+    "title": "Aufgabeninspektor und Startformulare",
+    "criteria": [
+      {
+        "text": "Der typabhängige Inspektor zeigt vererbte Werte und lokale Abweichungen für Session, Modell, Rechte, Isolation, Abschluss und Fehlerbehandlung.",
+        "checked": true
+      },
+      {
+        "text": "Markdown, Skills, Variablen, Dateien und Ausgaben sind auswählbar. Vorschau und Beispielwerte zeigen die aufgelöste Anweisung ohne Geheimnisse.",
+        "checked": true
+      },
+      {
+        "text": "Start- und Menschenformulare sowie Ausgabeschemata lassen sich bearbeiten und prüfen. Unterschiede zwischen interaktiver und verwalteter Aufgabe sind erkennbar.",
+        "checked": true
+      },
+      {
+        "text": "Automatisierte Tests belegen den Erfolgsfall und mindestens einen Fehler- oder Grenzfall der beschriebenen Funktion.",
+        "checked": true
+      }
+    ],
+    "state": "verify",
+    "manual": "Geerbte und lokal gesetzte Sessionziele im Teilprozess und die Variablenvorschau vergleichen."
+  },
+  {
+    "id": 12,
+    "file": ".scratch/workflows/issues/12-laufjournal-und-wiederaufnahme.md",
+    "title": "Laufjournal und Wiederaufnahme",
+    "criteria": [
+      {
+        "text": "Ein lokales Journal speichert pro Lauf Definitionsstand, Schritte, Entscheidungen, Eingriffe und Prüfpunkte vor Wirkungen und nach Abschluss ohne Geheimnisse.",
+        "checked": true
+      },
+      {
+        "text": "Nach Neustart werden laufende und ungeklärte Wirkungen abgeglichen. Ein unsicherer Start wird nie automatisch wiederholt.",
+        "checked": true
+      },
+      {
+        "text": "Pause, Stopp, Abbruch, erneuter Versuch, Neustart und Abzweigung haben getrennte Übergänge. Neue Läufe erhalten eigene IDs.",
+        "checked": true
+      },
+      {
+        "text": "Automatisierte Tests belegen den Erfolgsfall und mindestens einen Fehler- oder Grenzfall der beschriebenen Funktion.",
+        "checked": true
+      }
+    ],
+    "state": "verify",
+    "manual": "Einen Lauf nach dem Neustart öffnen und einen unklaren Schritt vor jeder Wiederholung abgleichen."
+  },
+  {
+    "id": 13,
+    "file": ".scratch/workflows/issues/13-simulieren-und-schrittweise-pruefen.md",
+    "title": "Simulieren und schrittweise prüfen",
+    "criteria": [
+      {
+        "text": "Die Simulation verwendet die Ablaufsteuerung mit Testdaten. Kein Test startet echte Sessions, Befehle oder Projektänderungen.",
+        "checked": true
+      },
+      {
+        "text": "Die neun freigegebenen Szenarien einschließlich Überarbeitung, Parallelität und Wiederherstellung sind reproduzierbar. Tempo, Haltepunkte, Einzelschritte, Teilprozesse und Variablen funktionieren.",
+        "checked": true
+      },
+      {
+        "text": "Die Referenzstrecke vom leeren Modell bis zur simulierten Revision läuft als E2E-Test. Auswahl und Ausschnitt bleiben beim Moduswechsel erhalten.",
+        "checked": true
+      },
+      {
+        "text": "Automatisierte Tests belegen den Erfolgsfall und mindestens einen Fehler- oder Grenzfall der beschriebenen Funktion.",
+        "checked": true
+      }
+    ],
+    "state": "verify",
+    "manual": "Die Revision mit Haltepunkt vor einem Gateway und einer geänderten Testvariablen durchspielen."
+  },
+  {
+    "id": 14,
+    "file": ".scratch/workflows/issues/14-lokale-rechte-kosten-und-geheimnisse.md",
+    "title": "Lokale Rechte, Kosten und Geheimnisse",
+    "criteria": [
+      {
+        "text": "Vor jedem Effekt werden lokale Freigabe, Profil, Umgebung, Ziel und Fassungsstand neu geprüft. Import und Öffnen erteilen keine Rechte.",
+        "checked": true
+      },
+      {
+        "text": "Der Start zeigt betroffene Aufgaben je Recht ohne Vorwahl. Widerruf, Budgetüberschreitung und Änderungen halten den betroffenen Schritt mit Grund an.",
+        "checked": true
+      },
+      {
+        "text": "Sichere lokale Geheimnisreferenzen verlassen den Speicher nur für zugelassene Aktionen. Protokoll, Export und Vorschau bleiben frei von Geheimnissen. Schätzung und Messwert sind getrennt.",
+        "checked": true
+      },
+      {
+        "text": "Automatisierte Tests belegen den Erfolgsfall und mindestens einen Fehler- oder Grenzfall der beschriebenen Funktion.",
+        "checked": true
+      }
+    ],
+    "state": "verify",
+    "manual": "Eine einzelne Berechtigung verweigern und den betroffenen Schritt prüfen. Nur Testwerte für Geheimnisse verwenden."
+  },
+  {
+    "id": 15,
+    "file": ".scratch/workflows/issues/15-portabilitaet-und-dokumentation.md",
+    "title": "Portabilität und Dokumentation",
+    "criteria": [
+      {
+        "text": "Standard-XML und Minimap-Paket sind getrennte Exportwege. Das Paket enthält Manifest, Abhängigkeiten und Dokumentation ohne lokale Freigaben, Historie oder Geheimnisse.",
+        "checked": true
+      },
+      {
+        "text": "Import prüft Pfade und Zuordnungen vor Übernahme. Persönliche Vorlagen benötigen pro Projekt Aktivierung.",
+        "checked": true
+      },
+      {
+        "text": "Dokumentation und Versionsvergleich enthalten Ein- und Ausgaben, Aufgaben, Rechte, Regeln, Abhängigkeiten und Änderungen. Markdown-Export ist geprüft.",
+        "checked": true
+      },
+      {
+        "text": "Automatisierte Tests belegen den Erfolgsfall und mindestens einen Fehler- oder Grenzfall der beschriebenen Funktion.",
+        "checked": true
+      }
+    ],
+    "state": "verify",
+    "manual": "Ein Paket in einen zweiten Testordner importieren, Referenzen neu zuordnen und die lokale Aktivierung prüfen."
+  },
+  {
+    "id": 16,
+    "file": ".scratch/workflows/issues/16-laeufe-ueberwachen-und-steuern.md",
+    "title": "Läufe überwachen und steuern",
+    "criteria": [
+      {
+        "text": "Das Live-Diagramm zeigt Textstatus je Zweig, Aktivität, Zeitverlauf, Variablen, Artefakte und Protokoll. Seitenleiste und Arbeitsbereich erlauben gezielte Rückkehr.",
+        "checked": true
+      },
+      {
+        "text": "Eingriffe, Freigaben, Abgleich und Neustart benennen Wirkung und Quellfassung. Das Zurücksetzen einer Simulation ist von einem echten Neustart getrennt.",
+        "checked": true
+      },
+      {
+        "text": "Berichte als Markdown und JSON enthalten Entscheidungen, Ressourcen und offene Punkte. Status bleibt bei kleinem Zoom und per Tastatur erkennbar.",
+        "checked": true
+      },
+      {
+        "text": "Automatisierte Tests belegen den Erfolgsfall und mindestens einen Fehler- oder Grenzfall der beschriebenen Funktion.",
+        "checked": true
+      }
+    ],
+    "state": "verify",
+    "manual": "Eine Entscheidung protokollieren, den Monitor als Feld öffnen, die Berichte und die fortgesetzte Historie prüfen."
+  },
+  {
+    "id": 17,
+    "file": ".scratch/workflows/issues/17-interaktive-prompts-und-menschliche-entscheidungen.md",
+    "title": "Interaktive Prompts und menschliche Entscheidungen",
+    "criteria": [
+      {
+        "text": "Promptaufgaben verwenden die bestehende Session-Reservierung. Neue, vorherige, benannte und gewählte Sessions erlauben nie zwei Schreiber.",
+        "checked": true
+      },
+      {
+        "text": "Die Anweisung wird einmal zugestellt. Eine Rückfrage gilt nicht als Erfolg. Bei unbekanntem Zustand bleibt der Lauf angehalten.",
+        "checked": true
+      },
+      {
+        "text": "Lokale Menschenaufgaben zeigen Artefakt, Grund, Folgen und mögliche Ziele. Die Auswahl ist ausdrücklich, korreliert und nur einmal wirksam.",
+        "checked": true
+      },
+      {
+        "text": "Automatisierte Tests belegen den Erfolgsfall und mindestens einen Fehler- oder Grenzfall der beschriebenen Funktion.",
+        "checked": true
+      }
+    ],
+    "state": "verify",
+    "manual": "Eine vorhandene Testsession auswählen und den konkreten Versanddialog abbrechen. Die manuelle Übergabe separat prüfen."
+  },
+  {
+    "id": 18,
+    "file": ".scratch/workflows/issues/18-dienstaufgaben-und-kompensation.md",
+    "title": "Dienstaufgaben und Kompensation",
+    "criteria": [
+      {
+        "text": "Typisierte lokale Aktionen für Shell, Skript, Datei, Ticket, Nachricht und Teilworkflow beachten Rechte, Arbeitsordner, Zeitlimit und Ausgabeprüfung.",
+        "checked": true
+      },
+      {
+        "text": "Fehlerpfade unterscheiden sichere Wiederholung und unklare Wirkung. Kompensation ist konfiguriert, protokolliert und bei möglichen Verlusten separat bestätigt.",
+        "checked": true
+      },
+      {
+        "text": "Einzeltests zeigen Eingaben und Ergebnisse. Vorschau allein führt keine externe Aktion aus.",
+        "checked": true
+      },
+      {
+        "text": "Automatisierte Tests belegen den Erfolgsfall und mindestens einen Fehler- oder Grenzfall der beschriebenen Funktion.",
+        "checked": true
+      }
+    ],
+    "state": "verify",
+    "manual": "Eine lokale Testaktion mit anschließender Kompensation in einem Wegwerfprojekt gezielt freigeben und danach abbrechen."
+  },
+  {
+    "id": 19,
+    "file": ".scratch/workflows/issues/19-git-isolation-und-integration.md",
+    "title": "Git-Isolation und Integration",
+    "criteria": [
+      {
+        "text": "Isolation wird vererbt. Änderungen erhalten standardmäßig einen eigenen Worktree, parallele Zweige kollidieren nicht.",
+        "checked": true
+      },
+      {
+        "text": "Commit, Vergleich, Merge, Rebase und Konfliktklärung verwenden vorhandene Git-Zugänge und zeigen Zustand und Ziel.",
+        "checked": true
+      },
+      {
+        "text": "Aufräumen ist nie vorgewählt. Ungeklärte Änderungen bleiben erhalten. Tests decken den Abbruch mit offener Arbeit ab.",
+        "checked": true
+      },
+      {
+        "text": "Automatisierte Tests belegen den Erfolgsfall und mindestens einen Fehler- oder Grenzfall der beschriebenen Funktion.",
+        "checked": true
+      }
+    ],
+    "state": "verify",
+    "manual": "Nur in einem temporären Git-Projekt Änderungen vergleichen und beim Aufräumen eine offene Änderung erhalten."
+  },
+  {
+    "id": 20,
+    "file": ".scratch/workflows/issues/20-ausloeser-zeitplaene-und-wartezustaende.md",
+    "title": "Auslöser, Zeitpläne und Wartezustände",
+    "criteria": [
+      {
+        "text": "Manuelle, Ticket-, Feature-, Datei-, Git-, Zeit- und Abschlussereignisse sind getrennt konfigurierbar. Nur lokal aktivierte veröffentlichte Fassungen starten automatisch.",
+        "checked": true
+      },
+      {
+        "text": "Persönliche und zugewiesene Ausführung prüfen Zuständigkeit. Verpasste Termine bieten vier Strategien und zeigen vor dem Nachholen die betroffenen Termine.",
+        "checked": true
+      },
+      {
+        "text": "Duplikate und rekursive Ereignisse werden abgefangen. Dauerhaftes Warten belegt keine Session. Relevante externe Änderungen pausieren die Aktivierung.",
+        "checked": true
+      },
+      {
+        "text": "Automatisierte Tests belegen den Erfolgsfall und mindestens einen Fehler- oder Grenzfall der beschriebenen Funktion.",
+        "checked": true
+      }
+    ],
+    "state": "verify",
+    "manual": "Einen lokal freigegebenen Auslöser in einem Testordner aktivieren, deaktivieren und nach einem Neustart kontrollieren."
+  },
+  {
+    "id": 21,
+    "file": ".scratch/workflows/issues/21-gemeinsame-agenten-und-inbox-einbinden.md",
+    "title": "Gemeinsame Agenten und Inbox einbinden",
+    "criteria": [
+      {
+        "text": "Die Auswahl verwendet das gemeinsame Verzeichnis und stabile Adressen. Fehlende, belegte und reine Postfachprofile werden korrekt behandelt.",
+        "checked": false
+      },
+      {
+        "text": "Profilfingerabdruck und zulässige Abweichungen werden festgehalten. Widerruf bleibt wirksam. Warten und Neuzuweisung respektieren Kapazitäten.",
+        "checked": false
+      },
+      {
+        "text": "Rückfragen und Antworten laufen über den gemeinsamen Dienst mit stabiler Zuordnung. Empfang ist kein Abschluss. Doppelte Antworten erzeugen keinen Folgestart.",
+        "checked": false
+      },
+      {
+        "text": "Automatisierte Tests belegen den Erfolgsfall und mindestens einen Fehler- oder Grenzfall der beschriebenen Funktion.",
+        "checked": false
+      }
+    ],
+    "state": "needs-triage"
+  },
+  {
+    "id": 22,
+    "file": ".scratch/workflows/issues/22-ki-entwurf-und-qualitaetsanalyse.md",
+    "title": "KI-Entwurf und Qualitätsanalyse",
+    "criteria": [
+      {
+        "text": "Freitext erzeugt über eine autorisierte Session einen geprüften Entwurf. Unbekannte Zuordnungen bleiben sichtbar und lösen nichts aus.",
+        "checked": true
+      },
+      {
+        "text": "Änderungsvorschläge sind auf Auswahl oder Modell anwendbar, einzeln prüfbar, verwerfbar und rückgängig zu machen.",
+        "checked": true
+      },
+      {
+        "text": "Regelbasierte Hinweise zu Aufwand, Rechten, Schleifen und fehlender Wiederherstellung sind ohne KI verfügbar. KI-Analyse erfordert einen ausdrücklichen Aufruf.",
+        "checked": true
+      },
+      {
+        "text": "Automatisierte Tests belegen den Erfolgsfall und mindestens einen Fehler- oder Grenzfall der beschriebenen Funktion.",
+        "checked": true
+      }
+    ],
+    "state": "verify",
+    "manual": "Einen Vorschlag am ausgewählten Element prüfen, ablehnen und anschließend eine andere Änderung rückgängig machen."
+  },
+  {
+    "id": 23,
+    "file": ".scratch/workflows/issues/23-externe-dienste-und-veroeffentlichung.md",
+    "title": "Externe Dienste und Veröffentlichung",
+    "criteria": [
+      {
+        "text": "HTTP-Aktionen und Pull Requests verwenden ausgewählte Ziele und lokal zugelassene Verbindungen. Ausgehende Daten sind vorab prüfbar.",
+        "checked": true
+      },
+      {
+        "text": "Externe Veröffentlichung und Kompensation erfordern die passende ausdrückliche Freigabe. Unklarer Ausgang wird abgeglichen.",
+        "checked": true
+      },
+      {
+        "text": "Tests mit Fakes prüfen verweigerte Rechte, Zeitüberschreitung und Schutz von Geheimnissen ohne Netzwerkzugriff.",
+        "checked": true
+      },
+      {
+        "text": "Automatisierte Tests belegen den Erfolgsfall und mindestens einen Fehler- oder Grenzfall der beschriebenen Funktion.",
+        "checked": true
+      }
+    ],
+    "state": "verify",
+    "manual": "Ziel und Nutzdaten nur gegen einen Testdienst prüfen und vor dem tatsächlichen Versand abbrechen."
+  },
+  {
+    "id": 24,
+    "file": ".scratch/workflows/issues/24-autopilot-auf-gemeinsamen-ablauf-abbilden.md",
+    "title": "Autopilot auf gemeinsamen Ablauf abbilden",
+    "criteria": [
+      {
+        "text": "Die einfache Aktivierung nutzt die gemeinsame Ablaufsteuerung und eine kopierbare Vorlage. Der Wächter und der Workflow beanspruchen ein Ticket höchstens einmal.",
+        "checked": false
+      },
+      {
+        "text": "Bei deaktivierter Automatik bleiben laufende Sessions erhalten. Verwaiste Arbeit fordert Abgleich.",
+        "checked": false
+      },
+      {
+        "text": "Die Referenzstrecke endet im Review ohne automatischen Merge. Wiederanlauf und konkurrierender Start sind getestet.",
+        "checked": false
+      },
+      {
+        "text": "Automatisierte Tests belegen den Erfolgsfall und mindestens einen Fehler- oder Grenzfall der beschriebenen Funktion.",
+        "checked": false
+      }
+    ],
+    "state": "needs-triage"
+  },
+  {
+    "id": 25,
+    "file": ".scratch/workflows/issues/25-workflow-zugriff-ueber-mcp.md",
+    "title": "Workflow-Zugriff über MCP",
+    "criteria": [
+      {
+        "text": "Der gemeinsame MCP-Zugang bietet Liste, Einsicht, Entwurf, autorisierten Start, Fortschritt, Ergebnis und Rückfrage mit denselben Regeln wie die Oberfläche.",
+        "checked": false
+      },
+      {
+        "text": "Authentisierte Herkunft, Widerruf und Projektgrenzen gelten für jede Aktion. Doppelte Aufträge starten keinen zweiten Lauf.",
+        "checked": false
+      },
+      {
+        "text": "Ein autorisiertes Inbox-Ereignis kann einen freigegebenen Workflow auslösen. Ohne Aktivierung bleibt es eine Nachricht.",
+        "checked": false
+      },
+      {
+        "text": "Automatisierte Tests belegen den Erfolgsfall und mindestens einen Fehler- oder Grenzfall der beschriebenen Funktion.",
+        "checked": false
+      }
+    ],
+    "state": "needs-triage"
+  },
+  {
+    "id": 26,
+    "file": ".scratch/workflows/issues/26-gemeinsame-uebernahme-und-entfernte-aufgaben.md",
+    "title": "Gemeinsame Übernahme und entfernte Aufgaben",
+    "criteria": [
+      {
+        "text": "Die spätere gemeinsame Übernahme braucht einen festgelegten Koordinationsdienst mit eindeutiger Zuständigkeit über mehrere Rechner.",
+        "checked": false
+      },
+      {
+        "text": "Entfernte Antworten verwenden überprüfbare Identitäten und eine zugelassene Zustellung. Ohne Infrastruktur bleiben diese Optionen gesperrt.",
+        "checked": false
+      },
+      {
+        "text": "Ein Test mit zwei Rechnern belegt einmalige Übernahme und sichere Wiederaufnahme nach einem Verbindungsverlust.",
+        "checked": false
+      },
+      {
+        "text": "Die Freigabe zur gemeinsamen Ausführung und der zugelassene Kommunikationsweg sind vor dem Bau dokumentiert.",
+        "checked": false
+      }
+    ],
+    "state": "needs-info"
+  },
+  {
+    "id": 29,
+    "file": ".scratch/workflows/issues/29-skill-aus-veroeffentlichter-fassung.md",
+    "title": "Skill aus einer veröffentlichten Fassung erzeugen",
+    "criteria": [
+      {
+        "text": "Die Funktion nimmt nur eine veröffentlichte Fassung an; ein Entwurf ergibt einen Grund aus geschlossener Menge (`draft`), keinen Skill.",
+        "checked": true
+      },
+      {
+        "text": "Die Frontmatter enthält nur `name`, `description` und `metadata` mit `minimap-workflow`, `minimap-version` und `minimap-fingerprint`; der Fingerabdruck ist über den erzeugten Inhalt ohne sich selbst stabil.",
+        "checked": true
+      },
+      {
+        "text": "Der Name folgt dem Standard (`a-z0-9-`, höchstens 64, kein `-` am Rand oder doppelt) und wird aus dem Workflow-Namen abgeleitet; ein übergebener gemerkter Name für dieselbe ID hat Vorrang.",
+        "checked": true
+      },
+      {
+        "text": "Jedes Element wird nach der Tabelle in S9 abgebildet: Schritte, „Halte an und frage“, Entscheidungen mit Bedingungen, parallele Schritte, „Fertig, wenn“, Grenzen, „Wenn du abbrichst“, „Wenn es scheitert“, Verweise auf Skills mit Pfad.",
+        "checked": true
+      },
+      {
+        "text": "Auch `wait`, `timeout`, `retries`, `taskList`, `dependsOn`, `maxParallel`, Bahnen mit `suggestedAgentId`, `agentId` und Flüsse zurück werden nach S9 abgebildet; `model` und `effort` fallen weg und ergeben einen Hinweis, Agentenadressen erscheinen nur als Rolle.",
+        "checked": true
+      },
+      {
+        "text": "Eingebettete Teilprozesse stehen im Skill; ein `call` ergibt einen Verweis auf den Skill des aufgerufenen Workflows.",
+        "checked": true
+      },
+      {
+        "text": "Lange Prompts landen unter `references/<aufgabe>.md`, eine Ebene tief; `SKILL.md` beginnt mit Zweck, Eingaben und Schritten.",
+        "checked": true
+      },
+      {
+        "text": "Gerüsttexte kommen aus dem Katalog in der übergebenen Sprache (de, en); Prompts bleiben wie geschrieben. Geheimnisse und HTTP-Ziele erscheinen nur beim Namen.",
+        "checked": true
+      },
+      {
+        "text": "Der Text nennt keine Werkzeugnamen nur eines Anbieters; die Ausgabe ist für alle Ziele gleich, außer `disable-model-invocation: true` im Ziel `claude` bei Workflows mit Wirkung.",
+        "checked": true
+      }
+    ],
+    "state": "verify"
+  },
+  {
+    "id": 30,
+    "file": ".scratch/workflows/issues/30-skill-pruefen-vor-dem-schreiben.md",
+    "title": "Skill vor dem Schreiben prüfen",
+    "criteria": [
+      {
+        "text": "Formfehler aus geschlossener Menge sperren: Name ungültig oder ungleich dem Ordner, `description` leer oder über 1024 Zeichen, Schlüssel der Frontmatter außerhalb der erlaubten Menge des Ziels (überall `name`, `description`, `metadata`; im Ziel `claude` zusätzlich `disable-model-invocation`), `SKILL.md` über 500 Zeilen, Verweis tiefer als eine Ebene.",
+        "checked": true
+      },
+      {
+        "text": "Hinweise sperren nicht: fehlende verlinkte Datei im Projekt, fehlender Skill eines aufgerufenen Workflows oder eines `skill:`-Verweises, weggelassenes `model` oder `effort`, Schleife ohne Grenze.",
+        "checked": true
+      },
+      {
+        "text": "Ein Skill, den 29 erzeugt, besteht die Prüfung ohne Formfehler für alle Fixtures und beide Ziele, auch mit `disable-model-invocation` im Ziel `claude`.",
+        "checked": true
+      }
+    ],
+    "state": "verify"
+  },
+  {
+    "id": 31,
+    "file": ".scratch/workflows/issues/31-skill-ordner-schreiben-und-zustaende.md",
+    "title": "Skill-Ordner schreiben, Zustände und Entfernen",
+    "criteria": [
+      {
+        "text": "Der Zustand je Ziel ist einer von *nicht eingerichtet*, *aktuell*, *veraltet*, *abweichend*, abgeleitet aus Marker, veröffentlichter Fassung und Fingerabdruck; ein Ordner ohne Marker gilt als fremd und wird nie geschrieben.",
+        "checked": true
+      },
+      {
+        "text": "Schreiben geht nur mit dem gezeigten Diff: Hat sich eine Datei seitdem geändert, kommt `file-changed` und nichts wird geschrieben; *abweichend* wird nur nach ausdrücklicher Bestätigung ersetzt.",
+        "checked": true
+      },
+      {
+        "text": "Beide Ziele sind echte Kopien ohne Symlink und werden einzeln geschrieben; ein Fehler in einem Ziel lässt das andere unverändert oder vollständig, nie halb.",
+        "checked": true
+      },
+      {
+        "text": "Außerhalb der eigenen Ordner bleibt jede Datei Byte für Byte gleich; Minimap schreibt nie beim Öffnen, beim Start oder bei einer Veröffentlichung.",
+        "checked": true
+      },
+      {
+        "text": "Entfernen löscht nur Ordner mit Marker, in jedem gewählten Ziel; leere Elternordner bleiben.",
+        "checked": true
+      },
+      {
+        "text": "Ist der Workflow umbenannt, bleibt der Name des Skills; der Zustand ist *abweichend* mit Grund `renamed`, und Umbenennen des Ordners geschieht nur auf Bestätigung.",
+        "checked": true
+      }
+    ],
+    "state": "verify"
+  },
+  {
+    "id": 32,
+    "file": ".scratch/workflows/issues/32-als-skill-speichern-in-der-bibliothek.md",
+    "title": "„Als Skill speichern …“ in der Bibliothek",
+    "criteria": [
+      {
+        "text": "Die Einträge stehen nur bei veröffentlichten Definitionen; „Skill aktualisieren …“ und „Skill entfernen …“ nur, wenn ein Ziel eingerichtet ist.",
+        "checked": true
+      },
+      {
+        "text": "Der Dialog wählt die Ziele nach den verbundenen Anbietern vor (Claude: `.claude/skills/`; Codex, Gemini und andere: `.agents/skills/`), jedes abwählbar; die Sprache ist mit der der App vorbelegt.",
+        "checked": true
+      },
+      {
+        "text": "Der Dialog zeigt den Diff je Ziel und die Befunde aus 30; Formfehler sperren „Speichern“, Hinweise nicht. Keine erklärenden Sätze, Status als Wort.",
+        "checked": true
+      },
+      {
+        "text": "Die Zeile der Definition zeigt *aktuell*, *veraltet* oder *abweichend*; bei zwei Zielen mit verschiedenem Zustand den ungünstigeren.",
+        "checked": true
+      },
+      {
+        "text": "Eine E2E-Journey speichert einen veröffentlichten Workflow als Skill, veröffentlicht eine neue Fassung, sieht *veraltet* und aktualisiert nach Diff.",
+        "checked": true
+      }
+    ],
+    "state": "verify"
+  },
+  {
+    "id": 33,
+    "file": ".scratch/workflows/issues/33-mit-minimap-berichten.md",
+    "title": "Später: Abschnitt „Wenn Minimap läuft“",
+    "criteria": [
+      {
+        "text": "Der Abschnitt ist im Dialog wählbar, ist nicht vorbelegt und nennt nur Operationen des Katalogs; ohne erreichbares Minimap überspringt der Agent ihn.",
+        "checked": false
+      }
+    ],
+    "state": "needs-info — zurückgestellt (S18), wartet auf die Agenten-API (agenten-zugriff/14)."
+  },
+  {
+    "id": 34,
+    "file": ".scratch/workflows/issues/34-vorlage-projekt-aufsetzen.md",
+    "title": "Vorlage „Projekt aufsetzen“",
+    "criteria": [
+      {
+        "text": "Die Vorlage erscheint neben den vorhandenen Vorlagen in beiden Sprachen und ergibt einen gültigen Entwurf ohne Befunde der Modellprüfung.",
+        "checked": true
+      },
+      {
+        "text": "Sie enthält eine menschliche Aufgabe für offene Fragen und Abschlussregeln, die ein Agent ohne Minimap prüfen kann (Befehl erfolgreich, Datei vorhanden); sie nennt keine projektbezogenen Befehle, sondern Platzhalter, die der Nutzer füllt.",
+        "checked": true
+      }
+    ],
+    "state": "verify"
+  },
+  {
+    "id": 35,
+    "file": ".scratch/workflows/issues/35-doku-und-zusage-fuer-skills.md",
+    "title": "Doku und Zusage für Workflow-Skills",
+    "criteria": [
+      {
+        "text": "`docs/workflows-austausch.md` hat einen Abschnitt „Als Skill speichern“: Ziele, Zustände, Marker, Entfernen, keine Skripte und keine Rechte.",
+        "checked": false
+      },
+      {
+        "text": "Die Zusage „Restrained toward the agent tools“ in `PRODUCT.md` nennt die eigenen Skill-Ordner mit Verweis auf ADR 0035; ADR 0028 verweist im Abschnitt „Was unberührt bleibt“ auf die Ausnahme.",
+        "checked": false
+      }
+    ],
+    "state": "needs-info — wartet auf den Merge von `claude/produktwissen-anbieter` (`bbe0014e8`)."
+  },
+  {
+    "id": 36,
+    "file": ".scratch/workflows/issues/36-evals-fuer-workflow-skills.md",
+    "title": "Später: Evals für Workflow-Skills",
+    "criteria": [
+      {
+        "text": "Für einen Skill entstehen Anfragen, die ihn auslösen sollen und die ihn nicht auslösen sollen, abgeleitet aus Auslösern und Startfeldern des Workflows.",
+        "checked": false
+      }
+    ],
+    "state": "needs-info — zurückgestellt (S19)."
+  },
+  {
+    "id": 37,
+    "file": ".scratch/workflows/issues/37-lesbare-knoten-und-schrittliste.md",
+    "title": "Lesbare Knoten bei Einpassung und Schrittliste",
+    "criteria": [
+      {
+        "text": "Bei Einpassung zeigt jeder Knoten Typmarke und Namen; ein Name bricht auf zwei Zeilen um, bevor er gekürzt wird; nie steht ein Name ohne Typ.",
+        "checked": false
+      },
+      {
+        "text": "Agent- und Promptknoten zeigen Rolle · Skill, Serviceknoten den Kopf des Befehls, Aufrufknoten das Ziel (sobald 38 da ist), sonst nichts.",
+        "checked": false
+      },
+      {
+        "text": "Bedingungen an Kanten sind bei jeder Zoomstufe ab Einpassung sichtbar und nie kleiner als 12 px.",
+        "checked": false
+      },
+      {
+        "text": "Die Einpassung rechnet ohne die Breite des Inspektors, wenn der Workflow sonst unter 0,6 fiele; unter 900 px ist der Inspektor beim Öffnen zu.",
+        "checked": false
+      },
+      {
+        "text": "Eine Schrittliste zeigt die Schritte in Flussreihenfolge mit Typ, Name, Rolle oder Befehl und den ausgehenden Wegen samt Bedingung; Auswahl in der Liste wählt den Knoten auf der Fläche und umgekehrt.",
+        "checked": false
+      }
+    ],
+    "state": "needs-triage"
+  },
+  {
+    "id": 38,
+    "file": ".scratch/workflows/issues/38-aufruf-anderer-workflows-und-skills.md",
+    "title": "Aufruf anderer Workflows und Skills",
+    "criteria": [
+      {
+        "text": "Das Ziel eines Aufrufs wird aus einer Auswahl über die veröffentlichten Workflows des Projekts gewählt; Freitext ist nicht mehr möglich, ein unbekanntes Ziel aus einer Datei bleibt lesbar und ist ein Befund.",
+        "checked": false
+      },
+      {
+        "text": "Die Version ist „zuletzt veröffentlicht“ oder eine feste Version; der Knoten zeigt Ziel und Version („→ Ticket umsetzen v2.0“).",
+        "checked": false
+      },
+      {
+        "text": "Eingaben des Ziels werden aus Variablen des Aufrufers belegt, Ausgaben des Ziels landen als Ausgaben des Aufrufknotens; unbelegte Pflichteingaben sind ein Befund der Prüfung.",
+        "checked": false
+      },
+      {
+        "text": "Die Prüfung meldet direkte und indirekte Aufrufzyklen mit dem Pfad und verhindert Veröffentlichen.",
+        "checked": false
+      },
+      {
+        "text": "„Öffnen“ am Aufrufknoten öffnet das Ziel in der gewählten Version; zurück führt zum Aufrufer.",
+        "checked": false
+      }
+    ],
+    "state": "needs-triage"
+  },
+  {
+    "id": 39,
+    "file": ".scratch/workflows/issues/39-mehrfachinstanz-und-dynamische-parallelitaet.md",
+    "title": "Mehrfachinstanz: eine Aufgabe für jedes Element einer Liste",
+    "criteria": [
+      {
+        "text": "Eine Aufgabe kann als Mehrfachinstanz über eine Liste aus Eingabe oder Ausgabe eines Vorgängers markiert werden; das Element steht in der Aufgabe als Variable bereit.",
+        "checked": false
+      },
+      {
+        "text": "`maxParallel` begrenzt gleichzeitige Instanzen; weitere warten mit dem Wort „wartet“.",
+        "checked": false
+      },
+      {
+        "text": "Die Join-Regel (alle, erste erfolgreiche, Quorum n) entscheidet, wann der Fluss weiterläuft; abgebrochene Instanzen werden beendet, nicht vergessen.",
+        "checked": false
+      },
+      {
+        "text": "Der Knoten zeigt „× n“; der Monitor listet jede Instanz mit Element, Statuswort und „Session öffnen“.",
+        "checked": false
+      },
+      {
+        "text": "Ausgaben der Instanzen werden je Element gesammelt und haben eindeutige Namen.",
+        "checked": false
+      }
+    ],
+    "state": "needs-triage"
+  },
+  {
+    "id": 40,
+    "file": ".scratch/workflows/issues/40-menschliche-aufgaben-mit-arten-und-ausgaengen.md",
+    "title": "Menschliche Aufgaben mit Arten und benannten Ausgängen",
+    "criteria": [
+      {
+        "text": "Art „Fragen“ zeigt ein Formular mit den modellierten Feldern; Art „Freigabe“ und „Wahl“ zeigen die benannten Ausgänge als Antworten, keiner vorausgewählt.",
+        "checked": false
+      },
+      {
+        "text": "Jeder Ausgang ist eine ausgehende Kante mit Namen; ein Ausgang ohne Ziel ist ein Befund der Prüfung und wird in der Entscheidung nicht angeboten.",
+        "checked": false
+      },
+      {
+        "text": "Die Entscheidungsgrundlage zeigt die Ausgaben aller Zweige, die in die Aufgabe münden, mit Links auf Artefakte.",
+        "checked": false
+      },
+      {
+        "text": "Ein Kommentar zur Antwort steht dem Ziel des gewählten Ausgangs als Eingabe zur Verfügung.",
+        "checked": false
+      },
+      {
+        "text": "Bestehende Workflows mit Mensch-Aufgabe plus Gateway laden unverändert und laufen wie bisher.",
+        "checked": false
+      }
+    ],
+    "state": "needs-triage"
+  },
+  {
+    "id": 41,
+    "file": ".scratch/workflows/issues/41-typisierte-eingaben-aus-dem-backlog.md",
+    "title": "Typisierte Eingaben aus dem Backlog",
+    "criteria": [
+      {
+        "text": "Der Editor listet jeden Platzhalter ohne erklärte Eingabe als Befund mit „Als Eingabe anlegen“.",
+        "checked": false
+      },
+      {
+        "text": "Eingaben haben einen Typ aus einer geschlossenen Menge; Ticket, Feature und Bereich werden im Start aus den Ordnern unter `.scratch/` gewählt.",
+        "checked": false
+      },
+      {
+        "text": "Der Start ist gesperrt, solange eine Pflichteingabe fehlt, und nennt sie.",
+        "checked": false
+      },
+      {
+        "text": "Der Lauf heißt „<Workflow> · <Eingabe>“ (etwa „Ticket umsetzen · workflows/31“) in Monitor, Verlauf und Seitenleiste.",
+        "checked": false
+      }
+    ],
+    "state": "needs-triage"
+  },
+  {
+    "id": 42,
+    "file": ".scratch/workflows/issues/42-monitor-mit-kindlaeufen-und-ergebnis.md",
+    "title": "Monitor mit Kindläufen, eindeutiger Steuerung und Ergebnis",
+    "criteria": [
+      {
+        "text": "Während ein Lauf läuft, bietet die Steuerung „Pause“ und kein aktives „Fortsetzen“; pausiert umgekehrt.",
+        "checked": false
+      },
+      {
+        "text": "Ein Aufrufknoten im Lauf listet seine Kindläufe mit Statuswort; ein Klick öffnet den Kindlauf, die Brotkrume führt zurück.",
+        "checked": false
+      },
+      {
+        "text": "Ein fertiger Lauf zeigt oben sein Ergebnis (benannter Endzustand und Zusammenfassung, siehe 44) statt der Liste aller Knotennamen; Verlauf und Bibliothek zeigen dasselbe Wort.",
+        "checked": false
+      },
+      {
+        "text": "Die Statusleiste eines Laufs zählt Aufgaben („7 von 11“), nicht Gateways.",
+        "checked": false
+      }
+    ],
+    "state": "needs-triage"
+  },
+  {
+    "id": 43,
+    "file": ".scratch/workflows/issues/43-schleifen-mit-sichtbaren-durchlaeufen.md",
+    "title": "Schleifen mit Höchstzahl und sichtbaren Durchläufen",
+    "criteria": [
+      {
+        "text": "Eine Rückkante kann `maxIterations` und ein Ziel bei Überschreitung tragen; die Prüfung verlangt beides oder keines.",
+        "checked": false
+      },
+      {
+        "text": "Die Engine nimmt nach der Höchstzahl das Ersatzziel und vermerkt das im Verlauf.",
+        "checked": false
+      },
+      {
+        "text": "Der Knoten im Lauf zeigt „Durchlauf n“, die genommene Kante ist hervorgehoben.",
+        "checked": false
+      },
+      {
+        "text": "Der Kommentar der Rückgabe steht der ersten Aufgabe des neuen Durchlaufs als Eingabe bereit.",
+        "checked": false
+      }
+    ],
+    "state": "needs-triage"
+  },
+  {
+    "id": 44,
+    "file": ".scratch/workflows/issues/44-ausgaben-und-bedingungen-als-daten.md",
+    "title": "Ausgaben und Bedingungen als Daten, Endzustände mit Ergebnis",
+    "criteria": [
+      {
+        "text": "Ausgaben haben Name und Typ aus einer geschlossenen Menge; gleiche Namen in parallelen Zweigen sind ein Befund.",
+        "checked": false
+      },
+      {
+        "text": "Eine Bedingung ist ein Ausdruck über erklärte Ausgaben oder Eingaben (Vergleich, und, oder, nicht); ein Verweis auf Unbekanntes ist ein Befund.",
+        "checked": false
+      },
+      {
+        "text": "Jedes exklusive Gateway hat genau einen Weg „sonst“ oder Bedingungen, die die Prüfung als vollständig erkennt; sonst Befund.",
+        "checked": false
+      },
+      {
+        "text": "Freitext-Bedingungen aus älteren Dateien laden, gelten als Beschriftung und sind ein Befund, der Veröffentlichen sperrt.",
+        "checked": false
+      },
+      {
+        "text": "Ein Ende hat einen Namen als Ergebnis und optional eine Zusammenfassung aus Ausgaben („12 Befunde, 2 P1“), die Monitor und Verlauf zeigen.",
+        "checked": false
+      }
+    ],
+    "state": "needs-triage"
+  },
+  {
+    "id": 45,
+    "file": ".scratch/workflows/issues/45-befehle-als-vollwertige-schritte.md",
+    "title": "Befehle als vollwertige Schritte mit Rechteprofil",
+    "criteria": [
+      {
+        "text": "Der Inspektor eines Befehls zeigt Befehl, Arbeitsordner, Umgebung, Timeout und Ausgabe; keine Modell- oder Agentenwahl.",
+        "checked": false
+      },
+      {
+        "text": "Exit-Codes lassen sich auf Wege abbilden (0 und sonst als Vorgabe); stdout oder eine Datei wird zur Ausgabe nach 44.",
+        "checked": false
+      },
+      {
+        "text": "Ein Workflow mit Profil „nur lesend“ fordert beim Start keine Schreibrechte an und legt keinen Worktree an; ein schreibender Schritt darin ist ein Befund.",
+        "checked": false
+      },
+      {
+        "text": "Der Knoten zeigt den Kopf des Befehls.",
+        "checked": false
+      }
+    ],
+    "state": "needs-triage"
+  },
+  {
+    "id": 46,
+    "file": ".scratch/workflows/issues/46-rollen-und-agenten-als-bahnen.md",
+    "title": "Rollen und Agenten als Bahnen, Modelle je Anbieter",
+    "criteria": [
+      {
+        "text": "Bahnen lassen sich anlegen, benennen und mit einem vorgeschlagenen Agenten belegen; Schritte darin zeigen den Agenten der Bahn, solange sie ihn nicht überschreiben.",
+        "checked": false
+      },
+      {
+        "text": "Überall stehen lesbare Agentennamen, nie rohe IDs wie `agent:researcher`.",
+        "checked": false
+      },
+      {
+        "text": "Die Modellwahl listet die Modelle des Anbieters des gewählten Agenten (Claude, Codex, Gemini, Ollama …) und „Vorgabe“.",
+        "checked": false
+      },
+      {
+        "text": "Ein belegter Agent steht mit dem Wort „belegt“ neben dem Namen.",
+        "checked": false
+      }
+    ],
+    "state": "needs-triage"
+  },
+  {
+    "id": 47,
+    "file": ".scratch/workflows/issues/47-skill-bezug-in-beide-richtungen.md",
+    "title": "Skill-Bezug in beide Richtungen",
+    "criteria": [
+      {
+        "text": "Die Skill-Auswahl zeigt Name und `description` aus dem Frontmatter; ein unbekannter Skill ist ein Befund.",
+        "checked": false
+      },
+      {
+        "text": "Ein Schritt kann auf eine Überschrift der `SKILL.md` verweisen; der Inspektor zeigt den Abschnitt gekürzt.",
+        "checked": false
+      },
+      {
+        "text": "Hat sich die `SKILL.md` seit der veröffentlichten Version geändert (Fingerabdruck), zeigt der Schritt „Skill geändert“.",
+        "checked": false
+      },
+      {
+        "text": "„Skill als Workflow importieren“ legt einen Entwurf an: Überschriften und nummerierte Schritte werden zu Aufgaben, Befehle in Codeblöcken zu Serviceschritten; nichts wird ohne Bestätigung gespeichert.",
+        "checked": false
+      }
+    ],
+    "state": "needs-triage"
+  },
+  {
+    "id": 48,
+    "file": ".scratch/workflows/issues/48-versionen-die-sich-erklaeren.md",
+    "title": "Versionen mit Notiz, Autor und markiertem Diff",
+    "criteria": [
+      {
+        "text": "Veröffentlichen fragt eine Notiz ab (leer erlaubt) und speichert Datum und Autor (Git-Name, sonst Systemname).",
+        "checked": false
+      },
+      {
+        "text": "Die Versionsliste zeigt Version, Datum, Autor, Notiz und „veröffentlicht“ an genau einer Version.",
+        "checked": false
+      },
+      {
+        "text": "Der Vergleich hebt hinzugefügte, entfernte und geänderte Knoten auf der Fläche hervor, mit Wort und nicht nur Farbe.",
+        "checked": false
+      },
+      {
+        "text": "Eine Version nennt die Zahl ihrer Läufe und führt zum Verlauf, gefiltert auf sie.",
+        "checked": false
+      }
+    ],
+    "state": "needs-triage"
+  },
+  {
+    "id": 49,
+    "file": ".scratch/workflows/issues/49-bibliothek-fuer-viele-workflows.md",
+    "title": "Bibliothek für viele Workflows",
+    "criteria": [
+      {
+        "text": "Einträge lassen sich nach Quelle filtern; die Wahl bleibt je Projekt erhalten.",
+        "checked": false
+      },
+      {
+        "text": "Jede Karte zeigt Beschreibung (eine Zeile, gekürzt) und den letzten Lauf als Wort mit Alter („Zuletzt abgeschlossen · 2 Tg.“); ohne Lauf keine Statusfarbe.",
+        "checked": false
+      },
+      {
+        "text": "Karte, Vergleich und Versionen zählen dieselbe Einheit (Aufgaben).",
+        "checked": false
+      },
+      {
+        "text": "Mit 50 Einträgen bleibt die Bibliothek ohne Ruckeln bedienbar.",
+        "checked": false
+      }
+    ],
+    "state": "needs-triage"
+  },
+  {
+    "id": 50,
+    "file": ".scratch/workflows/issues/50-navigation-in-grossen-ablaeufen.md",
+    "title": "Navigation in großen Abläufen",
+    "criteria": [
+      {
+        "text": "Pfeil rechts und links folgen ausgehenden und eingehenden Kanten; bei mehreren Wegen wählt Pfeil hoch und runter; der Fokus bleibt sichtbar.",
+        "checked": false
+      },
+      {
+        "text": "Strg/Cmd+F sucht Knoten nach Name und springt zum Treffer.",
+        "checked": false
+      },
+      {
+        "text": "„?“ zeigt die Kürzel des Editors aus dem Katalog.",
+        "checked": false
+      },
+      {
+        "text": "Das Auto-Layout legt Rückkanten außen um den Block und keine Kante durch eine Beschriftung.",
+        "checked": false
+      }
+    ],
+    "state": "needs-triage"
+  },
+  {
+    "id": 51,
+    "file": ".scratch/workflows/issues/51-entwurfszustand-sichtbar.md",
+    "title": "Entwurfszustand sichtbar und Varianten",
+    "criteria": [
+      {
+        "text": "Die Bibliothek leitet den Zustand aus Arbeitsdatei und Fassungen ab, ohne neues Dateifeld; Karte, Editor und Liste zeigen dasselbe Wort.",
+        "checked": false
+      },
+      {
+        "text": "Ein Entwurf lässt sich simulieren, aber nicht live starten und an keinen Auslöser binden; der Start nennt den Grund.",
+        "checked": false
+      },
+      {
+        "text": "„Als Variante kopieren“ legt einen Entwurf mit eigener Kennung und `derivedFrom` an; der Vergleich zeigt beide nebeneinander.",
+        "checked": false
+      },
+      {
+        "text": "Ein Entwurf ohne Fassung lässt sich verwerfen; eine veröffentlichte Fassung nie.",
+        "checked": false
+      }
+    ],
+    "state": "ready-for-agent"
+  },
+  {
+    "id": 52,
+    "file": ".scratch/workflows/issues/52-aenderungen-als-operationen.md",
+    "title": "Änderungen als Operationen mit Basisrevision",
+    "criteria": [
+      {
+        "text": "`applyChanges(definition, changes)` liefert die neue Definition oder einen Grund je Änderung aus einer geschlossenen Menge; bekannte Agenten, Skills und Aufrufziele werden geprüft.",
+        "checked": false
+      },
+      {
+        "text": "Der Assistent im Canvas nutzt dasselbe Modul; seine bisherigen Änderungen bleiben gültig.",
+        "checked": false
+      },
+      {
+        "text": "Schreiben mit veralteter Revision liefert `revision-changed` und schreibt nichts.",
+        "checked": false
+      },
+      {
+        "text": "Ein offener Canvas ohne ungespeicherte Änderungen lädt nach einer fremden Änderung neu und markiert die geänderten Knoten mit Wort; mit ungespeicherten Änderungen lädt er nicht und die fremde Schreibung wird abgelehnt.",
+        "checked": false
+      },
+      {
+        "text": "Ohne Positionen setzt das Auto-Layout neue Knoten, ohne bestehende zu verschieben.",
+        "checked": false
+      }
+    ],
+    "state": "ready-for-agent"
+  },
+  {
+    "id": 53,
+    "file": ".scratch/workflows/issues/53-kopfloses-rendern-als-bild.md",
+    "title": "Workflow ohne App als Bild rendern",
+    "criteria": [
+      {
+        "text": "`renderWorkflow(definition, options)` liefert SVG; Optionen: Ausschnitt um Knoten, hervorgehobene Knoten, hell oder dunkel, Breite, Sprache.",
+        "checked": false
+      },
+      {
+        "text": "Knoten, Marken, Bedingungen und Namen entsprechen dem Canvas: ein Test vergleicht Positionen und Texte von Renderer und Canvas an den Skill-Workflows des Clickdummys als Fixtures.",
+        "checked": false
+      },
+      {
+        "text": "PNG entsteht ohne DOM und ohne Electron, unter 1 s für 20 Knoten auf CI.",
+        "checked": false
+      },
+      {
+        "text": "Keine Schrift unter 12 px bei der Vorgabebreite; Statusfarbe immer mit Wort.",
+        "checked": false
+      }
+    ],
+    "state": "ready-for-agent"
+  },
+  {
+    "id": 54,
+    "file": ".scratch/workflows/issues/54-agenten-api-bereich-workflows.md",
+    "title": "Agenten-API: Bereich `workflows`",
+    "criteria": [
+      {
+        "text": "Jede Operation steht einmal im Katalog mit Schemas, Gründen, Stufe, Wirkung und `needsApp: false`; MCP-Werkzeug und CLI-Befehl werden daraus abgeleitet.",
+        "checked": false
+      },
+      {
+        "text": "`workflows.show` liefert Gliederung (Schritte in Flussreihenfolge mit Typ, Rolle, Skill oder Befehl, Wegen, Bedingungen), Definition, Befunde und Revision.",
+        "checked": false
+      },
+      {
+        "text": "`workflows.render` liefert am MCP-Gesicht `type: \"image\"`, an der CLI eine Datei oder stdout.",
+        "checked": false
+      },
+      {
+        "text": "`draft.change` mit veralteter Revision liefert `revision-changed`; `draft.discard` lehnt veröffentlichte Fassungen ab.",
+        "checked": false
+      },
+      {
+        "text": "Ohne laufende App funktionieren alle Operationen über die CLI; mit und ohne App ist die Antwort gleich, ein Aufruf außerhalb des Projektordners liefert `outside-scope`.",
+        "checked": false
+      },
+      {
+        "text": "Schreibende Operationen erreichen nur Dateien unter `.minimap/workflows/` des Projekts; ein Pfad außerhalb ist ein Grund.",
+        "checked": false
+      }
+    ],
+    "state": "ready-for-agent"
+  },
+  {
+    "id": 55,
+    "file": ".scratch/workflows/issues/55-mit-agent-entwerfen.md",
+    "title": "„Mit Agent entwerfen“ aus dem Editor",
+    "criteria": [
+      {
+        "text": "Der Start nimmt den Anbieter wie andere Sessionstarts und gibt Entwurf, Gliederung und Bild als Kontext mit; der Agent kennt die Operationen `workflows.*`.",
+        "checked": false
+      },
+      {
+        "text": "Während die Session läuft, zeigt der Editor ihren Namen und „ändert …“, nach einer Änderung „geändert von <Agent> · vor n Min.“ an den Knoten.",
+        "checked": false
+      },
+      {
+        "text": "Ein Klick auf den Teilnehmer öffnet die Session; der Mensch kann den Entwurf weiter selbst bearbeiten (Revisionsregel aus 52).",
+        "checked": false
+      },
+      {
+        "text": "Veröffentlichen bleibt ein Klick des Menschen; die Session hat dafür keine Operation.",
+        "checked": false
+      }
+    ],
+    "state": "ready-for-agent"
+  },
+  {
+    "id": 56,
+    "file": ".scratch/workflows/issues/56-skill-workflow-entwerfen.md",
+    "title": "Skill `workflow-entwerfen` für fremde Agenten",
+    "criteria": [
+      {
+        "text": "Der Skill nennt CLI-Befehle und MCP-Werkzeuge aus dem Katalog, nie Namen nur eines Anbieters; ohne Minimap verweist er auf die Datei und die Grenzen (kein Bild, keine Prüfung).",
+        "checked": false
+      },
+      {
+        "text": "Er wird nur auf Klick mit Diff geschrieben, mit Marker, in beiden Zielen.",
+        "checked": false
+      }
+    ],
+    "state": "ready-for-agent"
+  },
+  {
+    "id": 57,
+    "file": ".scratch/workflows/issues/57-clickdummy-entwerfen-mit-agent.md",
+    "title": "Clickdummy: Entwurf, Varianten und Entwerfen mit Agent",
+    "criteria": [
+      {
+        "text": "Bibliothek und Editor zeigen *Entwurf* und *Entwurf seit v1.2* an Beispielen.",
+        "checked": false
+      },
+      {
+        "text": "„Als Variante kopieren“ und Vergleich zweier Entwürfe sind klickbar.",
+        "checked": false
+      },
+      {
+        "text": "„Mit Agent entwerfen“ startet eine simulierte Session; ihre Änderungen erscheinen markiert im Canvas.",
+        "checked": false
+      }
+    ],
+    "state": "ready-for-human"
+  },
+  {
+    "id": 58,
+    "file": ".scratch/workflows/issues/58-minimap-mcp-stdio-programm.md",
+    "title": "`minimap mcp`: stdio-Server der Agenten-API in der CLI",
+    "criteria": [
+      {
+        "text": "`minimap mcp` spricht MCP über stdio und listet die Werkzeuge des Katalogs mit `needsApp: false`; Werkzeuge mit `needsApp: true` antworten ohne App mit ihrem Grund.",
+        "checked": false
+      },
+      {
+        "text": "Der Befehl startet ohne Electron und ohne laufende App in unter einer Sekunde.",
+        "checked": false
+      },
+      {
+        "text": "Läuft die App, nimmt derselbe Aufruf denselben Weg durch das Tor wie über die lokale Tür; die Antwort ist gleich.",
+        "checked": false
+      },
+      {
+        "text": "Die Doku nennt die Einträge für Codex und Claude Code; Minimap schreibt sie nicht von selbst (ADR 0028).",
+        "checked": false
+      }
+    ],
+    "state": "ready-for-agent"
+  }
+]

@@ -61,6 +61,7 @@ async function claim(session: Session, request: Request, eligible: InboxClaimRow
             ...common,
             claimId: request.arguments.claim_id,
             phase: request.arguments.phase,
+            leaseMs: request.arguments.lease_ms,
             resultId: request.arguments.result_id
           },
           live

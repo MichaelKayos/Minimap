@@ -7,7 +7,9 @@
  *
  * - `request`: Die Oberfläche fragt und wartet auf ein Ergebnis (`invoke`).
  * - `message`: Die Oberfläche schickt, ohne zu warten (`send`).
- * - `event`: Der Hauptprozess meldet der Oberfläche etwas.
+ * - `event`: Der Hauptprozess meldet der Oberfläche etwas, in einer von drei Klassen (`role`, architecture/135):
+ *   Zustand für eine Ansicht, Strom oder Befehl. Eine Tatsache „etwas ist passiert“ ist kein Kanal, sondern ein
+ *   Ereignis des Katalogs (`./events`); Regeln in docs/ereignisse.md, Abschnitt „Kanäle neben dem Katalog“.
  *
  * Anfrage oder Nachricht: Eine Anfrage, wenn die Oberfläche das Ergebnis zeigt
  * oder darauf wartet. Eine Nachricht nur, wenn ein Scheitern für den Nutzer
@@ -86,10 +88,31 @@ export type ClientsOf<E> =
       ? Kind
       : never
 
+/**
+ * Die Klasse eines Kanals neben dem Katalog (architecture/135, docs/ereignisse.md):
+ *
+ * - `state`: Zustand für eine Ansicht. Der Wert ist der Stand selbst (oft mit Revision), kein bloßes „neu lesen“.
+ * - `stream`: hohe Frequenz oder Teile einer Antwort, etwa Ausgabe eines Terminals oder Treffer einer Suche.
+ * - `command`: Frage, Befehl oder Antwort an eine Verbindung, oft mit `requestId`, etwa eine Wahl im Menü.
+ *
+ * Reine Änderungssignale gibt es nicht: Eine Tatsache ist ein Ereignis des Katalogs. `tests/lint/kanalklassen.test.ts`
+ * prüft jeden Kanal.
+ */
+export const CHANNEL_ROLES = ['state', 'stream', 'command'] as const
+
+type ChannelRole = (typeof CHANNEL_ROLES)[number]
+
+/** Die Klasse, die `event()` verlangt. */
+interface Role {
+  readonly role: ChannelRole
+}
+
 export interface EventEntry<T> {
   readonly kind: 'event'
   readonly channel: string
   readonly value: v.GenericSchema<unknown, T>
+  /** Die Klasse des Kanals; bei Ereignissen des Katalogs (`coreEvent`) keine, sie sind Tatsachen. */
+  readonly role: ChannelRole | undefined
   /** Das Feld, nach dem der Client zuordnet; siehe `KeyedEventEntry`. */
   readonly key: string | undefined
   /**
@@ -134,19 +157,19 @@ type TextKeys<T> = { [K in keyof T]-?: T[K] extends string ? K : never }[keyof T
 export function event<S extends v.GenericSchema>(
   channel: string,
   value: S,
-  options?: Clients<ClientKind>
+  options: Role & Clients<ClientKind>
 ): EventEntry<v.InferOutput<S>>
 export function event<S extends v.GenericSchema, Key extends TextKeys<v.InferOutput<S>>>(
   channel: string,
   value: S,
-  options: { key: Key }
+  options: Role & { key: Key }
 ): KeyedEventEntry<v.InferOutput<S>, Key>
 export function event(
   channel: string,
   value: v.GenericSchema,
-  options?: { key?: string } & Clients<ClientKind>
+  options: Role & { key?: string } & Clients<ClientKind>
 ): EventEntry<unknown> {
-  return { kind: 'event', channel, value, key: options?.key, clients: clientsOf(options ?? {}) }
+  return { kind: 'event', channel, value, key: options.key, clients: clientsOf(options), role: options.role }
 }
 
 export type OutputOf<E> = E extends RequestEntry<v.GenericSchema, infer Out> ? Out : never

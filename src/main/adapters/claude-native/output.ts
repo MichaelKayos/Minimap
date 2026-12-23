@@ -1,8 +1,10 @@
 import * as v from 'valibot'
 import { parsedJson } from '../../../shared/workflow/repo-config'
 import type { SessionId } from '../../../shared/brands'
-import type { ClaudePrintResult } from '../../ports/claude-cli'
+import { isCliCallStop } from '../../../shared/cli-calls/types'
+import type { NativePrintResult } from './request'
 import type { NativeReason } from '../../../shared/sessions/native-values'
+import { INTERACTIONS_SERVER } from '../../../shared/interactions/mcp'
 import { activities, type OutputHooks } from './activities'
 import { messages } from './messages'
 import { contextUsage } from './context-usage'
@@ -17,6 +19,12 @@ const final = v.object({
   result: v.optional(v.string()),
   permission_denials: v.optional(v.array(v.unknown()), [])
 })
+/** Die Antwort der CLI auf `mcp_set_servers` (`request_id` ist der Name des Servers, `serversRequest`). */
+const serversReply = v.object({
+  response: v.object({ subtype: v.string(), request_id: v.literal(INTERACTIONS_SERVER) })
+})
+/** Das init nennt alle Server; zählt nur unserer mit Status `connected`, ein anderer (etwa `failed`) als fehlend. */
+const initServers = v.object({ mcp_servers: v.array(v.object({ name: v.string(), status: v.string() })) })
 type Outcome =
   | { kind: 'completed' }
   | { kind: 'interrupted' }
@@ -47,7 +55,8 @@ export function readOutput(id: SessionId, send: (text: string) => void, stop: ()
   let streamed = 0
   const actions = activities(extra)
   const context = contextUsage(extra?.usage, extra?.compacted)
-  const content = messages(actions, delta, context)
+  let pondered = 0
+  const content = messages(actions, delta, context, reasoning)
 
   function invalidate() {
     invalid = true
@@ -59,10 +68,33 @@ export function readOutput(id: SessionId, send: (text: string) => void, stop: ()
     if (streamed > replyLimit) return invalidate()
     for (let i = 0; i < text.length; i += 100000) send(text.slice(i, i + 100000))
   }
+  /** Dieselbe Grenze wie der Antworttext; darüber hinaus fällt die Überlegung weg, der Lauf geht weiter. */
+  function reasoning(text: string, redacted?: true) {
+    const hook = extra?.reasoning
+    if (!hook) return
+    if (!text) return redacted ? hook('', true) : hook('')
+    const kept = text.slice(0, Math.max(0, replyLimit - pondered))
+    pondered += kept.length
+    for (let i = 0; i < kept.length; i += 100000) hook(kept.slice(i, i + 100000))
+  }
   function initialize(data: unknown, key: string | undefined) {
     if (bound || key !== id || !actions.initialize(data)) return invalidate()
     bound = true
+    // Ein vorbereiteter Lauf ohne Server läuft weiter, aber nicht mehr still (Ticket 05, 10).
+    if (extra?.interactions) extra.servers?.(serverOf(data) ? 'connected' : 'missing')
     extra?.initialized()
+  }
+  const serverOf = (data: unknown) => {
+    const read = v.safeParse(initServers, data)
+    return (
+      read.success &&
+      read.output.mcp_servers.some(({ name, status }) => name === INTERACTIONS_SERVER && status === 'connected')
+    )
+  }
+  /** Eine Fehlerantwort auf `mcp_set_servers`; jede andere Antwort ändert nichts. */
+  function reply(data: unknown) {
+    const read = v.safeParse(serversReply, data)
+    if (extra?.interactions && read.success && read.output.response.subtype === 'error') extra.servers?.('refused')
   }
   function finish(data: unknown) {
     const result = v.safeParse(final, data)
@@ -91,6 +123,7 @@ export function readOutput(id: SessionId, send: (text: string) => void, stop: ()
     if (session_id !== undefined && session_id !== id) return invalidate()
     if (type === 'control_request' || type === 'control_cancel_request')
       return extra ? extra.control(data) : invalidate()
+    if (type === 'control_response') return reply(data)
     if (type === 'system') return system(data, subtype, session_id)
     if (type === 'rate_limit_event' && bound) return extra?.quota?.(data)
     if (!['stream_event', 'assistant', 'user', 'result'].includes(type)) return
@@ -110,15 +143,20 @@ export function readOutput(id: SessionId, send: (text: string) => void, stop: ()
       if (line.trim()) parse(line)
     }
   }
-  function end(result: ClaudePrintResult): Outcome {
+  function end(result: NativePrintResult): Outcome {
     if (actions.blocked() && 'reason' in result && result.reason === 'canceled') {
       return { kind: 'failed', reason: 'permission-required', reusable: true }
     }
     if (invalid) return lost
-    if ('reason' in result) return result.reason === 'canceled' ? { kind: 'interrupted' } : lost
+    if ('reason' in result) return stopped(result.reason)
     if (pending) read('\n')
     if (invalid || !finalResult) return lost
     return confirmed(finalResult, result.exitCode)
+  }
+  /** Ohne Ausgabe beendet; ein Grund des Startdiensts (cli-aufrufe/08): Es lief nichts, nach einer Änderung wiederholbar. */
+  function stopped(reason: Extract<NativePrintResult, { reason: unknown }>['reason']): Outcome {
+    if (reason === 'canceled') return { kind: 'interrupted' }
+    return isCliCallStop(reason) ? { kind: 'failed', reason, reusable: true } : lost
   }
   function confirmed(response: v.InferOutput<typeof final>, exitCode: number): Outcome {
     if (denied(response.permission_denials)) return { kind: 'failed', reason: 'permission-required', reusable: !!extra }

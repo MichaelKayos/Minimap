@@ -1,8 +1,4 @@
 export const delivery = {
-  explainChanges:
-    'Begründe unter ## Comments jede Änderung ohne Zuordnung zum ursprünglichen Auftrag oder einer übergebenen Prüfnotiz je Datei mit `- Zusatzänderung: <Pfad relativ zum Projekt> · <Begründung>`. Nicht umgesetzte Ideen separat als `- Vorschlag: <Text>`.',
-  reworkPrompt: (column: string) =>
-    `Arbeite den letzten Rückgabe-Kommentar unter ## Comments in {{datei}} ab. Prüfe jede Korrektur, erneuere die Belege mit Commit und schiebe das Ticket anschließend wieder in die Prüfspalte ${column}. Schließe es nicht. Ein verknüpfter Inbox-Chat steht als historischer Kontext unten im Auftrag. Melde je korrigierter Notiz unter ## Comments eine eigene Zeile „- Korrektur: <ID>@<Version> · <geändertes Verhalten>“. Übernimm ID und Version aus dem letzten Rückgabekommentar.`,
   giveBack: 'Zurückgeben …',
   returnTitle: 'Zurückgeben',
   accepted: 'Abgenommen · geschlossen',

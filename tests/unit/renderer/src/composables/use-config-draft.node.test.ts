@@ -20,8 +20,8 @@ function setup(start: WorkflowConfig = config) {
     stages: () => ['build'],
     checkRoot: vi.fn(async (): Promise<RootProblem | undefined> => undefined),
     // Wie der Store: Der geschriebene Stand gilt sofort als neuer Stand.
-    saveConfig: vi.fn(async (next: WorkflowConfig) => {
-      stored.value = next
+    updateConfig: vi.fn(async (build: (current: WorkflowConfig | undefined) => WorkflowConfig) => {
+      stored.value = build(stored.value)
       return { kind: 'saved' } as const
     })
   }
@@ -36,14 +36,15 @@ const renamed = (from: WorkflowConfig, title: string): WorkflowConfig => ({
 
 describe('useConfigDraft (Workflow › Board, app-rahmen/90)', () => {
   it('ändert eine Kopie; Speichern schreibt sie, danach gilt sie als Stand, ohne Konflikt mit sich selbst', async () => {
-    const { form, services } = setup()
+    const { form, services, stored } = setup()
     await settled()
     expect(form.draft.value).not.toBe(config)
     form.change(renamed(form.draft.value!, 'Ganz anders'))
     expect(form.dirty.value).toBe(true)
     await form.save()
     await nextTick()
-    expect(services.saveConfig).toHaveBeenCalledWith(expect.objectContaining({ root: config.root }))
+    expect(services.updateConfig).toHaveBeenCalledOnce()
+    expect(stored.value?.root).toBe(config.root)
     expect(form.conflict.value).toBeUndefined()
     expect(form.dirty.value).toBe(false)
   })
@@ -52,11 +53,13 @@ describe('useConfigDraft (Workflow › Board, app-rahmen/90)', () => {
     const { form, services, stored } = setup()
     await settled()
     const pending = deferred<{ kind: 'saved' }>()
-    services.saveConfig.mockImplementationOnce(async (next: WorkflowConfig) => {
-      await pending.promise
-      stored.value = next
-      return { kind: 'saved' } as const
-    })
+    services.updateConfig.mockImplementationOnce(
+      async (build: (current: WorkflowConfig | undefined) => WorkflowConfig) => {
+        await pending.promise
+        stored.value = build(stored.value)
+        return { kind: 'saved' } as const
+      }
+    )
     form.change(renamed(form.draft.value!, 'Erst'))
     const first = form.save()
     form.change(renamed(form.draft.value!, 'Dann'))
@@ -65,8 +68,8 @@ describe('useConfigDraft (Workflow › Board, app-rahmen/90)', () => {
     pending.resolve({ kind: 'saved' })
     await first
     await nextTick()
-    expect(services.saveConfig).toHaveBeenCalledTimes(2)
-    expect(services.saveConfig.mock.calls[1]![0].columns[0]!.title).toBe('Dann')
+    expect(services.updateConfig).toHaveBeenCalledTimes(2)
+    expect(stored.value!.columns[0]!.title).toBe('Dann')
     expect(form.draft.value?.columns[0]?.title).toBe('Dann')
     expect(form.conflict.value).toBeUndefined()
     expect(form.dirty.value).toBe(false)
@@ -112,7 +115,7 @@ describe('useConfigDraft (Workflow › Board, app-rahmen/90)', () => {
     await nextTick()
     await form.save()
     await form.save(true)
-    expect(services.saveConfig).not.toHaveBeenCalled()
+    expect(services.updateConfig).not.toHaveBeenCalled()
     expect(form.conflict.value).toBe('outside')
   })
 
@@ -128,7 +131,7 @@ describe('useConfigDraft (Workflow › Board, app-rahmen/90)', () => {
     await nextTick()
     expect(form.valid.value).toBe(false)
     await form.save()
-    expect(services.saveConfig).not.toHaveBeenCalled()
+    expect(services.updateConfig).not.toHaveBeenCalled()
     second.resolve(undefined)
     await settled()
     first.resolve('unreadable')
@@ -144,18 +147,18 @@ describe('useConfigDraft (Workflow › Board, app-rahmen/90)', () => {
     expect(form.rootError.value).toBe(true)
     await form.save()
     await form.save(true)
-    expect(services.saveConfig).not.toHaveBeenCalled()
+    expect(services.updateConfig).not.toHaveBeenCalled()
   })
 
   it('bemerkt Speichern einen neuen Stand, bleibt der Entwurf und der Abschnitt fragt; ein Fehler steht als Fehler', async () => {
     const { form, services } = setup()
     await settled()
     form.change(renamed(form.draft.value!, 'Meins'))
-    services.saveConfig.mockResolvedValueOnce({ kind: 'changed', message: 'x' } as never)
+    services.updateConfig.mockResolvedValueOnce({ kind: 'changed', message: 'x' } as never)
     await form.save()
     expect(form.conflict.value).toBe('save')
     form.keepEditing()
-    services.saveConfig.mockRejectedValueOnce(new Error('voll'))
+    services.updateConfig.mockRejectedValueOnce(new Error('voll'))
     await form.save()
     expect(form.failure.value).toContain('voll')
     expect(form.busy.value).toBe(false)

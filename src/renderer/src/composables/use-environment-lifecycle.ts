@@ -1,3 +1,5 @@
+import { watch } from 'vue'
+import { usePersonalTargetStore } from '../stores/personal-target'
 import { useProjectStart } from './use-project-start'
 import { useDragStore } from '../stores/drag'
 import { useNativeQuickStartStore } from '../stores/native-quick-start'
@@ -18,6 +20,14 @@ import { useWorkspaceSwitcherKey } from './use-workspace-switcher'
  * Neuladen und der Weg von „Neue Session“. In dieser Reihenfolge, wie zuvor in der Komponente.
  */
 export function useEnvironmentLifecycle(path: () => string) {
+  const personal = usePersonalTargetStore()
+  watch(
+    [path, () => personal.enabled],
+    () => {
+      if (personal.enabled) void personal.refresh()
+    },
+    { immediate: true }
+  )
   const shells = useShellsStore()
   const navigation = useWorkflowNavigationStore()
   const workspaceSwitcher = useWorkspaceSwitcherStore()

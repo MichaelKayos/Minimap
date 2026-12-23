@@ -4,15 +4,17 @@
  * gehalten: eine Abschrift von `docs/agents/` und dem Abschnitt „Agent skills“
  * in `CLAUDE.md` von Minimap, ohne dessen Bereiche und Regeln.
  *
- * Platzhalter: `{{project}}` (Name des Ordners), `{{tickets}}` (der gewählte
- * Ticket-Ordner) und in `agents` `{{section}}` (der Minimap-Abschnitt, wie
- * `agents-section` ihn ergibt). Eine gleichnamige Datei im Benutzerdatenordner
- * (`setup-templates/<id>.md`) ersetzt die eingebaute.
+ * Platzhalter: Welche Variablen in einer Setup-Vorlage gelten (`use` `setup`, in `agents` auch `setup-agents`), steht im
+ * Verzeichnis `src/shared/template-variables/` (`registry.ts`; Rezept `docs/howto/vorlagenvariable.md`), nicht hier;
+ * dazu Bausteine des Prompt-Katalogs (`{{baustein:…}}`, cli-aufrufe/23) mit den wirksamen Prompttexten. Eine
+ * gleichnamige Datei im Benutzerdatenordner (`setup-templates/<id>.md`) ersetzt die eingebaute.
  *
  * `version` steigt, sobald sich der Inhalt einer Vorlage ändert; eine spätere
  * Aktualisierung vergleicht damit (`templateVersion` in `setup.json`).
  */
 import { LANGUAGES, type Language } from '../i18n'
+import type { PromptTextOf } from '../prompts/text-of'
+import { substitute } from '../template-variables/substitute'
 import { setupTemplateIds, type SetupTemplateId } from './model'
 
 interface BuiltinTemplate {
@@ -22,21 +24,24 @@ interface BuiltinTemplate {
 
 const files = import.meta.glob<string>('./content/*/*.md', { query: '?raw', import: 'default', eager: true })
 
-/** Der Inhalt einer Datei unter `content/`, mit LF, auch wenn Git sie mit CRLF ausgecheckt hat. */
-function content(language: Language, id: SetupTemplateId): string {
-  const text = files[`./content/${language}/${id}.md`]
-  if (text === undefined) throw new Error(`setup template missing: ${language}/${id}`)
+/**
+ * Der Inhalt einer Datei `content/<sprache>/<name>.md`, mit LF, auch wenn Git sie mit CRLF
+ * ausgecheckt hat. Neben den Vorlagen auch der Standard-Skill `minimap-tickets` (setup-onboarding/07).
+ */
+export function content(language: Language, name: string): string {
+  const text = files[`./content/${language}/${name}.md`]
+  if (text === undefined) throw new Error(`setup template missing: ${language}/${name}`)
   return text.replace(/\r\n/g, '\n')
 }
 
 /** Die Fassung je Vorlage. */
 const versions: Partial<Record<SetupTemplateId, number>> = {
   'agents-section': 2,
-  'issue-tracker': 3,
+  'issue-tracker': 4,
   'triage-labels': 2
 }
 
-export const builtinTemplates: Record<SetupTemplateId, BuiltinTemplate> = Object.fromEntries(
+export const builtinSetupTemplates: Record<SetupTemplateId, BuiltinTemplate> = Object.fromEntries(
   setupTemplateIds.map((id) => [
     id,
     {
@@ -55,14 +60,14 @@ interface SetupPlaceholders {
   tickets: string
 }
 
-/** Setzt `{{project}}` und `{{tickets}}` ein; andere `{{…}}` bleiben stehen. */
-export function fillPlaceholders(text: string, values: SetupPlaceholders): string {
-  return text.replace(/\{\{(project|tickets)\}\}/g, (_match, name: keyof SetupPlaceholders) => values[name])
+/** Setzt `{{project}}`, `{{tickets}}` und mit `texts` Bausteine ein; andere `{{…}}` bleiben stehen. */
+export function fillSetupPlaceholders(text: string, values: SetupPlaceholders, texts?: PromptTextOf): string {
+  return substitute(text, 'setup', { setup: values, texts }).text
 }
 
 /** Setzt den Minimap-Abschnitt für `{{section}}` ein (samt Zeilenende danach). */
 export const fillSection = (text: string, section: string): string =>
-  text.replace(/\{\{section\}\}\r?\n?/g, () => section)
+  substitute(text, 'setup-agents', { setup: { project: '', tickets: '', section } }).text
 
 /** Der Name einer Benutzervorlage im Ordner `setup-templates/` des Benutzerdatenordners. */
 export const userTemplateFile = (id: SetupTemplateId, language?: Language): string =>

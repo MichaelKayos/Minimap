@@ -28,6 +28,7 @@ export const ticket = v.object({
   status: v.string(),
   statusText: v.string(),
   stage: v.string(),
+  studio: v.exactOptional(v.string()),
   blockedBy: v.array(v.string()),
   criteria: v.array(
     v.object({

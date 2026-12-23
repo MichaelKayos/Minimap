@@ -5,7 +5,7 @@
  * deshalb beim Dialog „Arbeit übergeben“.
  */
 import type { Messages } from '../../../shared/i18n/de'
-import type { ProviderTarget } from '../../../shared/sessions/provider-offer'
+import type { ProviderTarget } from '../../../shared/sessions/provider-target'
 import type { ContinuationBlock } from '../../../shared/work-contexts/continuations'
 
 type Words = Messages['nativeContinuation']

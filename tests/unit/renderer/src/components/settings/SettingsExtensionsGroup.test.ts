@@ -24,12 +24,11 @@ const row = (wrapper: Awaited<ReturnType<typeof group>>['wrapper']) => wrapper.g
 describe('Einstellungen › Erweiterungen (erweiterungen/07, Abnahme 06)', () => {
   it('zeigt die Kern-Erweiterungen mit Schalter, Namen, Kennung und Status als Wort, dazu die festen Kernteile', async () => {
     const { wrapper } = await group()
-    // Seit dem Lader (10) alle drei Orte (Q16), seit 13 dazu „Entwicklung“.
+    // Seit dem Lader (10) alle drei Orte (Q16); „Entwicklung“ ist seit 32 der Abschnitt der Erweiterungs-Entwicklung.
     expect(wrapper.findAll('h3').map((heading) => heading.text())).toEqual([
       'Eingebaut',
       'Für alle Ordner',
-      'Aus diesem Ordner',
-      'Entwicklung'
+      'Aus diesem Ordner'
     ])
     expect(row(wrapper).get('.name').text()).toBe('Systemmonitor')
     expect(row(wrapper).get('.meta').text()).toBe('system-monitor')
@@ -38,37 +37,50 @@ describe('Einstellungen › Erweiterungen (erweiterungen/07, Abnahme 06)', () =>
     expect(wrapper.get('.fixed').text()).toBe(
       'Immer anSessions · Terminal · Dateien · Feature Backlog · Fenster · Einrichtung'
     )
-    // Ohne Fehlschlag keine Summenzeile; „Entwicklung“ (13) ohne Modus nur mit dem Schalter.
+    // Ohne Fehlschlag keine Summenzeile; die Erweiterungs-Entwicklung steht frisch als „aus“, ohne Abschnitt (32).
     expect(wrapper.find('.summary').exists()).toBe(false)
     expect(wrapper.find('[data-origin="developer"] .folder').exists()).toBe(false)
+    expect(wrapper.get('[data-extension="extension-development"] .state').text()).toBe('aus')
     wrapper.unmount()
   })
 
-  it('der Schalter schaltet ohne Neustart aus und wieder an: gemerkt in disabledPlugins, Status folgt', async () => {
+  it('Git steht fest, ohne Schalter, auch mit gespeichertem „aus“ (architecture/130)', async () => {
+    const { wrapper } = await group({ pluginSwitches: { git: 'off' } })
+    const git = wrapper.get('[data-extension="git"]')
+    expect(git.get('.name').text()).toBe('Git')
+    expect(git.get('.state').text()).toBe('fest')
+    expect(git.attributes('data-state')).toBe('fixed')
+    expect(git.find('input').exists()).toBe(false)
+    // Die Worktrees nutzen Git und laufen.
+    expect(wrapper.get('[data-extension="worktrees"] .state').text()).toBe('an')
+    wrapper.unmount()
+  })
+
+  it('der Schalter schaltet ohne Neustart aus und wieder an: gemerkt in pluginSwitches, Status folgt', async () => {
     const { wrapper, api } = await group()
     const box = row(wrapper).get('input[name="extension-system-monitor"]')
     await box.setValue(false)
-    expect(api.settings.set).toHaveBeenLastCalledWith({ key: 'disabledPlugins', value: ['system-monitor'] })
+    expect(api.settings.set).toHaveBeenLastCalledWith({ key: 'pluginSwitches', value: { 'system-monitor': 'off' } })
     expect(row(wrapper).get('.state').text()).toBe('aus')
     expect(row(wrapper).attributes('data-state')).toBe('off')
     await box.setValue(true)
-    expect(api.settings.set).toHaveBeenLastCalledWith({ key: 'disabledPlugins', value: [] })
+    expect(api.settings.set).toHaveBeenLastCalledWith({ key: 'pluginSwitches', value: { 'system-monitor': 'on' } })
     expect(row(wrapper).get('.state').text()).toBe('an')
     wrapper.unmount()
   })
 
   it('liest den gemerkten Zustand nach einem Neustart und folgt einer Änderung aus einem anderen Fenster', async () => {
-    const { wrapper, api } = await group({ disabledPlugins: ['system-monitor'] })
+    const { wrapper, api } = await group({ pluginSwitches: { 'system-monitor': 'off' } })
     expect(row(wrapper).get<HTMLInputElement>('input').element.checked).toBe(false)
     expect(row(wrapper).get('.state').text()).toBe('aus')
-    api.emit('settings.changed', { key: 'disabledPlugins', value: [] })
+    api.emit('settings.changed', { key: 'pluginSwitches', value: { 'system-monitor': 'on' } })
     await flushPromises()
     expect(row(wrapper).get('.state').text()).toBe('an')
     wrapper.unmount()
   })
 
   it('Englisch aus dem Katalog; der Schalter nennt seinen Status (aria-describedby)', async () => {
-    const { wrapper } = await group({ disabledPlugins: ['system-monitor'] }, 'en')
+    const { wrapper } = await group({ pluginSwitches: { 'system-monitor': 'off' } }, 'en')
     expect(wrapper.get('h3').text()).toBe('Built in')
     expect(row(wrapper).get('.name').text()).toBe('System monitor')
     const state = row(wrapper).get('.state')

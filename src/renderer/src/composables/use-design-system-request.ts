@@ -6,18 +6,24 @@
  */
 import { computed, ref, watch } from 'vue'
 import { designSystemRequest, type DesignSystemStart } from '../studio/design-system-start'
-import { useMessages } from './use-i18n'
+import { usePluginSlotsStore } from '../stores/plugin-slots'
 
 export function useDesignSystemRequest(start: DesignSystemStart | undefined, input: { name: string; prompt: string }) {
   if (!start) return undefined
-  const t = useMessages()
+  const frame = usePluginSlotsStore().studioFrame
+  if (!frame) return undefined
   const description = ref('')
-  const words = computed(() => t.value.studio.designSystems.start)
+  const words = computed(() => frame.designStart())
   const generated = computed(() => designSystemRequest(start, input.name, description.value, words.value))
   watch(generated, (next, before) => {
     if (input.prompt === before) input.prompt = next
   })
   const edited = computed(() => input.prompt !== generated.value)
   const subtitle = computed(() => (start.from === 'derive' ? words.value.deriveSubtitle : words.value.describeSubtitle))
-  return { description, edited, subtitle, describes: start.from === 'describe', words }
+  // Die Beschriftung des Auftrags: Pflicht, von Hand geändert „angepasst“.
+  const caption = computed(() => ({
+    text: words.value.request,
+    edited: edited.value ? words.value.requestEdited : undefined
+  }))
+  return { description, edited, subtitle, caption, describes: start.from === 'describe', words }
 }

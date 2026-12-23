@@ -12,7 +12,8 @@ import { join, resolve } from 'node:path'
 import electron from 'electron'
 import { build } from 'electron-vite'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { mcpServerArguments } from '@src/shared/mcp/server-switch'
+import { INTERACTIONS_SERVER } from '@src/shared/interactions/mcp'
+import { mcpServerArguments, type McpServerKind } from '@src/shared/mcp/server-switch'
 import { isRecord } from '@src/shared/util/as-object'
 
 let directory: string
@@ -93,7 +94,7 @@ function readMessages(
 }
 
 /** Startet das Bündel wie `claude` den Server aus `--mcp-config`; `request` schickt eine Zeile JSON-RPC. */
-function started(folder: string) {
+function started(folder: string, kind: McpServerKind = 'extensions') {
   const env: Record<string, string | undefined> = {
     ...process.env,
     MINIMAP_EXTENSION_FOLDER: folder,
@@ -101,7 +102,7 @@ function started(folder: string) {
   }
   delete env['ELECTRON_RUN_AS_NODE']
   const args = mcpServerArguments({
-    kind: 'extensions',
+    kind,
     entry: join(directory, 'main', 'index.js'),
     profile: join(directory, 'profil'),
     system: process.platform
@@ -178,6 +179,33 @@ describe('Hauptbündel als MCP-Server „extensions“ (Spec-Review P1-9)', () =
     }
     expect(made.result.isError, made.result.content[0]?.text).toBeFalsy()
     expect(JSON.parse(await readFile(join(folder, 'extension.json'), 'utf8'))).toMatchObject({ id: 'zaehler' })
+
+    endInput()
+    const [code] = await exited
+    expect(code, errors()).toBe(0)
+    expect(strayAfterwards()).toBeUndefined()
+  }, 60_000)
+})
+
+describe('Hauptbündel als MCP-Server „interactions“ (agent-driven-interactions/02)', () => {
+  it('antwortet über stdio mit seinen Werkzeugen, ohne Token nur mit Abweisung, und endet mit seiner Eingabe', async () => {
+    const project = await realpath(await mkdtemp(join(tmpdir(), 'minimap-mcp-mode-')))
+    projects.push(project)
+    const { child, request, endInput, errors, strayAfterwards } = started(project, 'interactions')
+    const exited = once(child, 'close')
+
+    const hello = await request('initialize', {
+      protocolVersion: '2025-06-18',
+      capabilities: {},
+      clientInfo: { name: 'test', version: '1.0.0' }
+    })
+    expect(hello).toMatchObject({ result: { serverInfo: { name: INTERACTIONS_SERVER } } })
+    const listed = (await request('tools/list')) as { result: { tools: { name: string }[] } }
+    expect(listed.result.tools.map((tool) => tool.name)).toContain('create_interaction')
+    const refused = (await request('tools/call', { name: 'get_capabilities', arguments: {} })) as {
+      result: { isError?: boolean; structuredContent?: unknown }
+    }
+    expect(refused.result).toMatchObject({ isError: true, structuredContent: { reason: 'unauthorized' } })
 
     endInput()
     const [code] = await exited

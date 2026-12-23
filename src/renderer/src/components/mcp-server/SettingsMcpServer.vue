@@ -6,9 +6,11 @@
  * (`SettingsMcpServerGroup.vue` verbindet sie mit den Stores). Ohne offenen Ordner steht unter *Im Projekt* nur
  * „Kein Ordner offen“ (Q23); unter Windows nennt dort eine ruhige Zeile, dass der Agent `PWD` braucht (die Einträge
  * nennen den Ordner über diese Variable, PowerShell setzt sie nicht). *stdio* zeigt, was Erweiterungen beitragen (die Inbox ihre MCP-Konfiguration, Q28);
- * ohne Beitrag fehlt der Abschnitt.
+ * ohne Beitrag fehlt der Abschnitt. Unter dem Endpunkt steht der Zustand der lokalen Tür der CLI als Wort
+ * (agenten-zugriff/16, `McpDoor.vue`), wenn die Gruppe ihn bekommt.
  */
 import { computed, ref, useId } from 'vue'
+import type { AgentDoorState } from '../../../../shared/agent-api/door-state'
 import type { McpEndpointState, McpServerName } from '../../../../shared/mcp/endpoint'
 import type {
   ProjectSetupAction,
@@ -18,6 +20,7 @@ import type {
 } from '../../../../shared/mcp/project-setup'
 import { useMessages } from '../../composables/use-i18n'
 import type { McpServerRowId, McpServerRowView } from '../../settings/mcp-server-rows'
+import McpDoor from './McpDoor.vue'
 import McpEndpoint from './McpEndpoint.vue'
 import McpProject from './McpProject.vue'
 import McpServerRow from './McpServerRow.vue'
@@ -25,6 +28,8 @@ import McpStdio from './McpStdio.vue'
 
 const props = defineProps<{
   endpoint: McpEndpointState
+  /** Der Zustand der lokalen Tür (agenten-zugriff/16); ohne ihn fehlt die Zeile. */
+  door?: AgentDoorState | undefined
   withApp: boolean
   port: number
   token: string | undefined
@@ -95,6 +100,7 @@ function disconnect(id: McpServerRowId): void {
         @update:port="(value) => emit('update:port', value)"
         @renew="emit('renew')"
       />
+      <McpDoor v-if="door" :door="door" />
     </section>
     <section class="servers" :aria-labelledby="`${headingId}-servers`" data-section="servers">
       <h3 :id="`${headingId}-servers`">{{ words.servers }}</h3>
@@ -111,6 +117,8 @@ function disconnect(id: McpServerRowId): void {
         />
       </ul>
     </section>
+    <!-- Abschnitt *Zugriff* der Agenten-API (agenten-zugriff/17), gefüllt von SettingsMcpServerGroup.vue. -->
+    <slot name="access" />
     <section class="project" :aria-labelledby="`${headingId}-project`" data-section="project">
       <h3 :id="`${headingId}-project`">{{ words.project }}</h3>
       <template v-if="projectFiles && folder">

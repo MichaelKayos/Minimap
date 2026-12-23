@@ -251,10 +251,11 @@ export async function clickClosingWindow(locator) {
 export const launchedAt = () => session.launchedAt
 
 /**
- * Beendet die App und startet sie mit demselben Profil neu (früher `reloadSession`), mit `args` als Schaltern.
- * @param {{ afterCrash?: boolean, env?: Record<string, string>, args?: string[] }} [options]
+ * Beendet die App und startet sie mit demselben Profil neu (früher `reloadSession`), mit `args` als Schaltern;
+ * `whileClosed` läuft, solange die App zu ist.
+ * @param {{ afterCrash?: boolean, env?: Record<string, string>, args?: string[], whileClosed?: () => Promise<void> }} [options]
  */
-export async function restartApp({ afterCrash = false, env = {}, args = [] } = {}) {
+export async function restartApp({ afterCrash = false, env = {}, args = [], whileClosed } = {}) {
   if (afterCrash) {
     const process = electronApp().process()
     await waitUntil(() => process.exitCode !== null || process.signalCode !== null, {
@@ -262,7 +263,7 @@ export async function restartApp({ afterCrash = false, env = {}, args = [] } = {
       timeoutMsg: 'Der absichtlich abgestürzte Hauptprozess wurde nicht beendet.'
     })
   }
-  await shutdown()
+  await shutdown().then(whileClosed)
   await launch(env, args)
 }
 

@@ -74,8 +74,11 @@ export function joinedLine(buffer: BufferReader, y: number): JoinedLine {
   return joined
 }
 
-/** Wo der Kandidat im Puffer steht; das Ende gehört dazu. */
-function rangeOf(line: JoinedLine, { start, end }: PathCandidate): IBufferRange | undefined {
+/** Wo der Kandidat (oder ein anderer Treffer im Text, `internal-links.ts`) im Puffer steht; das Ende gehört dazu. */
+export function rangeOf(
+  line: JoinedLine,
+  { start, end }: Pick<PathCandidate, 'start' | 'end'>
+): IBufferRange | undefined {
   const first = line.cells[start]
   const last = line.cells[end - 1]
   if (!first || !last) return undefined

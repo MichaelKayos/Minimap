@@ -1,9 +1,5 @@
 import type { Messages } from '../../de'
 export const delivery: Messages['workflow']['delivery'] = {
-  explainChanges:
-    'Under ## Comments explain every change outside the original assignment and handed-off review notes, one line per file: `- Zusatzänderung: <project-relative path> · <reason>`. Record unimplemented ideas separately as `- Vorschlag: <text>`.',
-  reworkPrompt: (column: string) =>
-    `Address the latest return comment under ## Comments in {{file}}. Check each correction, renew the evidence with the commit and move the ticket back to the review column ${column}. Leave it open. A linked inbox chat is provided as historical context below this request. For each corrected note, add a separate line “- Korrektur: <ID>@<version> · <changed behaviour>” under ## Comments. Copy the ID and version from the latest return comment.`,
   giveBack: 'Return…',
   returnTitle: 'Return',
   accepted: 'Accepted · closed',

@@ -6,7 +6,9 @@
  */
 import * as v from 'valibot'
 import type { SessionId } from '../../../shared/brands'
-import { imageFile } from '../../../shared/sessions/native-context'
+import { ollamaUserText } from '../../../shared/prompts/encode/ollama'
+import { lacksContent, wireReferences } from '../../../shared/prompts/encode/references'
+import { catalogueTexts, type PromptTextOf } from '../../../shared/prompts/text-of'
 import type { NativeStart, ProviderAnswer } from '../../../shared/sessions/native-provider'
 import { nativeEvent, type NativeEvent, type NativeSnapshot } from '../../../shared/sessions/native-session'
 import type { NativeReason } from '../../../shared/sessions/native-values'
@@ -20,6 +22,7 @@ import { chatModel } from './models'
 import { systemPrompt } from './prompt'
 import { runLoop, type RunBody } from './run'
 import { offeredTools } from './tool-events'
+import { OLLAMA_PROFILES, profileList } from '../../../shared/cli-calls/profiles'
 
 type Emit = (event: NativeEvent) => void
 type Request = Extract<NativeEvent, { kind: 'requested' }>['request']
@@ -40,6 +43,8 @@ export interface ConversationDeps {
   mail?: () => MailToolHandler | undefined
   /** Das Ende der Session (Schließen, Löschen, Ende der App): Ihre MCP-Server enden mit ihr (ollama-integration/11). */
   ended?: ((sessionId: SessionId) => void) | undefined
+  /** Die Prompttexte in der Sprache der App, je Lauf gefragt (cli-aufrufe/21); ohne die englischen Vorgaben. */
+  promptText?: PromptTextOf | undefined
 }
 
 interface Active {
@@ -57,24 +62,27 @@ async function modelOf(api: OllamaApi, name: string): Promise<NativeReply<Ollama
   return model ? { value: model } : { reason: 'unsupported' }
 }
 
-/** Bezüge wie bei Codex als JSON-Zeilen vor dem Auftrag; Bilder und Skills kann die Schleife nicht. */
+/**
+ * Die Nachricht des Nutzers über den Kodierer `ollama`: Bezüge als JSON-Zeilen vor dem Auftrag. Bilder und Skills
+ * (`unsupported-part`) kann die Schleife nicht; ein Bezug ohne Inhalt, der einen braucht, ist ungültig.
+ */
 function userText(input: NativeStart): NativeReply<string> {
-  const contents = new Map(input.contents?.map((item) => [item.index, item.text]))
-  const lines: string[] = []
-  for (const [index, ref] of input.references.entries()) {
-    if (ref.kind === 'skill' || (ref.kind === 'attachment' && imageFile.test(ref.name)))
-      return { reason: 'unsupported' }
-    const text = contents.get(index)
-    if (ref.kind !== 'quote' && ref.kind !== 'review-line' && text === undefined) return { reason: 'invalid-input' }
-    lines.push(JSON.stringify(text === undefined ? ref : { ...ref, text }))
-  }
-  return { value: [...lines, input.prompt].join('\n') }
+  const references = wireReferences(input.references, input.contents)
+  const encoded = ollamaUserText({ text: input.prompt, references: [], images: [], skills: [] }, references)
+  if ('reason' in encoded) return { reason: encoded.reason === 'unsupported-part' ? 'unsupported' : 'invalid-input' }
+  return lacksContent(input.references, input.contents) ? { reason: 'invalid-input' } : { value: encoded.text }
 }
+
+/**
+ * Die Freigaben der Werkzeuge, die ein Profil anbietet, aus dem Aufrufkatalog (cli-aufrufe/28, Q16); ohne Abbildung
+ * bietet Ollama das Profil nicht an.
+ */
+const offeredApprovals = (profile: NativeStart['config']['profile']) => profileList(OLLAMA_PROFILES, profile, 'tools')
 
 /** Was ein Start prüft, bevor er etwas sendet: Profil, Shell, festes Modell (G22), Denken nur mit `thinking`. */
 function refusal(input: NativeStart, context: OllamaContext, model: OllamaModel): NativeReason | undefined {
   const { profile, shell, effort } = input.config
-  if (shell || (profile !== 'read-only' && profile !== 'approval')) return 'unsupported'
+  if (shell || !offeredApprovals(profile)) return 'unsupported'
   if (context.model !== null && context.model !== model.name) return 'unsupported'
   if (effort !== null && (effort !== 'high' || !model.thinking)) return 'unsupported'
 }
@@ -127,15 +135,15 @@ export function ollamaConversation(
    * Ereignis mehr nach `closed`, und das Ende der Session hat ihre Server schon geschlossen.
    */
   async function begin(input: NativeStart, model: OllamaModel, text: string): Promise<boolean> {
-    const readOnly = input.config.profile === 'read-only'
+    const readOnly = !offeredApprovals(input.config.profile)?.includes('required')
     const registry = model.tools ? await registryFor(input, readOnly) : undefined
     if (closed) return false
     const offered = registry ? offeredTools(registry.list(), readOnly) : []
-    const system = await systemPrompt(deps.files, {
-      cwd: input.config.cwd,
-      tools: offered.map((tool) => tool.name),
-      writes: !readOnly
-    })
+    const system = await systemPrompt(
+      deps.files,
+      { cwd: input.config.cwd, tools: offered.map((tool) => tool.name), writes: !readOnly },
+      deps.promptText ?? catalogueTexts('en')
+    )
     if (closed) return false
     prompt = system
     context.system = system
@@ -159,6 +167,7 @@ export function ollamaConversation(
         think: input.config.effort === 'high',
         contextLength: deps.contextLength(model.name),
         system,
+        text: deps.promptText ?? catalogueTexts('en'),
         cwd: input.config.cwd,
         context,
         save: () => deps.store.write(threadId, context),

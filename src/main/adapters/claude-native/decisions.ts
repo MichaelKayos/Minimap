@@ -2,6 +2,7 @@ import { lstat, realpath } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 import * as v from 'valibot'
 import { entryInside, type PathPlatform, sameFolder } from '../../../shared/path-containment'
+import { catalogueTexts, type PromptTextOf } from '../../../shared/prompts/text-of'
 import type { ProviderAnswer, NativeStart } from '../../../shared/sessions/native-provider'
 import { actionId, identifier, nativeRequestId, subject } from '../../../shared/sessions/native-values'
 import type { NativeEvent } from '../../../shared/sessions/native-session'
@@ -160,11 +161,13 @@ async function safeFile(path: string, platform: PathPlatform) {
   }
 }
 
+/** `text`: die Prompttexte in der Sprache der App, je Ablehnung gefragt (`claude.result.denied`, cli-aufrufe/42). */
 export function decisions(
   input: NativeStart,
   emit: (change: Update) => void,
   stop: () => void,
-  platform: PathPlatform
+  platform: PathPlatform,
+  text: PromptTextOf = catalogueTexts('en')
 ) {
   const pending = new Map<string, Pending>()
   const seen = new Set<string>()
@@ -180,7 +183,7 @@ export function decisions(
   function reply(id: string, updatedInput?: object) {
     const response = updatedInput
       ? { behavior: 'allow', updatedInput }
-      : { behavior: 'deny', message: 'Permission denied' }
+      : { behavior: 'deny', message: text('claude.result.denied') }
     const line =
       JSON.stringify({ type: 'control_response', response: { subtype: 'success', request_id: id, response } }) + '\n'
     if (!ended && write?.(line)) return true

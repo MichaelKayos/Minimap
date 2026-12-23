@@ -5,6 +5,7 @@
  * „Markdown als Arbeitsstand“). Beim Schreiben bleiben Zeilenenden, unbekannte
  * Felder und der übrige Text erhalten.
  */
+import * as v from 'valibot'
 import { splitHead } from '../frontmatter'
 import { markdownShape, stripBom, toLf } from '../text-shape'
 import { sessionIdsIn, type Feature, type Ticket } from './model'
@@ -170,6 +171,12 @@ export function ticketLocation(path: string): { feature: string; file: string; n
   return { feature, file, number: pad(number) }
 }
 
+/** Eine Kennung, kein Link, Pfad oder Befehl. Unbekannte Ziele löst erst die Bibliothek auf. */
+function studioLink(value: string) {
+  const studio = value.trim()
+  return /^[\w.-]{1,100}(?::[\w.-]{1,120})?$/.test(studio) ? { studio } : {}
+}
+
 /** Liest ein Ticket. `path` relativ zur Umgebung, `hash` vom Leser. */
 export function readTicket(path: Ticket['path'], text: string, hash: string): Ticket | undefined {
   const location = ticketLocation(path)
@@ -189,6 +196,7 @@ export function readTicket(path: Ticket['path'], text: string, hash: string): Ti
     status: statusLineWord(statusText),
     statusText,
     stage: field('stage'),
+    ...studioLink(field('studio')),
     blockedBy:
       blockedByField === undefined
         ? legacyBlockers(legacyField(body, 'Blocked by'))
@@ -205,6 +213,9 @@ export function readTicket(path: Ticket['path'], text: string, hash: string): Ti
   }
 }
 
+/** `true` in YAML (Kernschema); alles andere, auch `"true"`, `yes` oder eine Liste, ist aus. */
+const AUTOPILOT_ON = v.picklist(['true', 'True', 'TRUE'])
+
 /**
  * Titel, Beschreibung, ob es eingestellt ist und sein Epic: aus `spec.md`,
  * der Titel ersatzweise aus dem Ordnernamen.
@@ -212,7 +223,10 @@ export function readTicket(path: Ticket['path'], text: string, hash: string): Ti
 export function featureInfo(
   id: string,
   spec: string | undefined
-): Pick<Feature, 'title' | 'description' | 'sunset' | 'sunsetReason' | 'epic' | 'sessions'> {
+): Pick<
+  Feature,
+  'title' | 'description' | 'sunset' | 'sunsetReason' | 'epic' | 'ideas' | 'studio' | 'sessions' | 'autopilot'
+> {
   const { frontmatter, body } = splitMarkdown(normalize(spec ?? ''))
   const sunset = statusLineWord(fieldText(frontmatter, 'status') || legacyField(body, 'Status') || '') === 'sunset'
   const sunsetReason = sunset ? fieldText(frontmatter, 'sunset_reason') || legacyField(body, 'Sunset reason') || '' : ''
@@ -222,9 +236,26 @@ export function featureInfo(
   const description = fieldText(frontmatter, 'description')
   // Das Epic steht nur im Frontmatter (workflow-board/48).
   const epic = fieldText(frontmatter, 'epic').trim()
+  const ideas = [
+    ...new Set(readList(frontmatterField(frontmatter, 'ideas')).filter((id) => /^ideen\/\d{2,}$/.test(id)))
+  ]
   // Sessions am Feature selbst (sessions/54), wie `sessions:` im Ticket.
   const sessions = sessionIdsIn(readList(frontmatterField(frontmatter, 'sessions')))
-  return { title: title || fallback, description, sunset, sunsetReason, epic, sessions }
+  // Die Markierung „Autopilot“ (always-on-agents/20): roh gelesen, damit `"true"` als Text aus bleibt;
+  // ein YAML-Kommentar dahinter (`#` nach Leerraum) zählt nicht.
+  const rawAutopilot = frontmatterField(frontmatter, 'autopilot')
+  const autopilot = typeof rawAutopilot === 'string' && v.is(AUTOPILOT_ON, rawAutopilot.replace(/[ \t]+#.*$/, ''))
+  return {
+    title: title || fallback,
+    description,
+    sunset,
+    sunsetReason,
+    epic,
+    ...(ideas.length && { ideas }),
+    ...studioLink(fieldText(frontmatter, 'studio')),
+    sessions,
+    autopilot
+  }
 }
 
 /**
@@ -234,8 +265,9 @@ export function featureInfo(
 const jsonLine = (value: string | readonly string[]): string =>
   JSON.stringify(value).replace(/[\u2028\u2029]/g, (char) => `\\u${char.charCodeAt(0).toString(16)}`)
 
-/** Ein Wert fürs Frontmatter: Listen und Text mit Sonderzeichen als JSON, das YAML ebenso liest. */
-function yamlValue(value: string | readonly string[]): string {
+/** Ein Wert fürs Frontmatter: Listen und Text mit Sonderzeichen als JSON, das YAML ebenso liest; ein Wahrheitswert bloß. */
+function yamlValue(value: string | readonly string[] | boolean): string {
+  if (typeof value === 'boolean') return String(value)
   if (typeof value !== 'string') return jsonLine(value)
   return /^[\w./-]+$/.test(value) && !/^(true|false|null|yes|no|on|off|~)$/i.test(value) && !/^[\d.]+$/.test(value)
     ? value
@@ -244,17 +276,17 @@ function yamlValue(value: string | readonly string[]): string {
 
 /**
  * Setzt ein Feld im Frontmatter oder legt es an. Andere Felder bleiben, wie sie sind.
- * `quoted`: Text immer in Anführungszeichen, etwa `epic: "farm"`.
+ * `quoted`: Text immer in Anführungszeichen, etwa `epic: "farm"`. Ein Wahrheitswert steht bloß, etwa `autopilot: true`.
  */
 export function setField(
   markdown: string,
   name: string,
-  value: string | readonly string[],
+  value: string | readonly string[] | boolean,
   options: { quoted?: boolean } = {}
 ): string {
   return edit(markdown, (text) => {
     const { frontmatter, body } = splitMarkdown(text)
-    const line = `${name}: ${options.quoted ? jsonLine(value) : yamlValue(value)}`
+    const line = `${name}: ${options.quoted && typeof value !== 'boolean' ? jsonLine(value) : yamlValue(value)}`
     if (frontmatter === undefined) return `---\n${line}\n---\n\n${body}`
     // Auch die `- …`-Zeilen einer Liste darunter.
     const pattern = new RegExp(`^${escapeRegExp(name)}:[^\\n]*(?:\\n[ \\t]*-[ \\t]+[^\\n]*)*`, 'm')
@@ -415,8 +447,15 @@ const LEGACY_SUNSET_REASON = /^(?:\*\*)?Sunset reason:(?:\*\*)?[^\n]*\n?/im
 /**
  * Stellt ein Feature ein (`reason` gesetzt, auch leer) oder belebt es wieder
  * (`undefined`): Status `sunset` oder `active` in `spec.md`, der Grund daneben.
+ * Beim Einstellen fällt die Markierung `autopilot` weg (workflow-board/62):
+ * Wiederbelebt holt der Autopilot erst wieder, wenn jemand ihn einschaltet.
  */
 export function setSunset(markdown: string, reason: string | undefined): string {
+  const next = withSunset(markdown, reason)
+  return reason === undefined ? next : removeField(next, 'autopilot')
+}
+
+function withSunset(markdown: string, reason: string | undefined): string {
   const text = reason?.replace(/\s+/g, ' ').trim()
   const next = setStatus(markdown, reason === undefined ? 'active' : 'sunset')
   if (frontmatterField(splitMarkdown(normalize(next)).frontmatter, 'status') !== undefined) {

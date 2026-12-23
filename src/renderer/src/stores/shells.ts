@@ -25,6 +25,7 @@ import {
 } from '../terminal/shell-title'
 import { folderName, shellEndOf, shellIdPrefix, type ShellEnd } from '../terminal/shell-facts'
 import { useEditingStore } from './editing'
+import { usePersonalTargetStore } from './personal-target'
 import { useEnvironmentStore } from './environment'
 
 /**
@@ -208,7 +209,14 @@ export const useShellsStore = defineStore('shells', () => {
 
   /** „Neues Terminal“ für die gezeigte Ansicht (`startHere`). */
   function openHere(): void {
-    openNew(startHere())
+    withStartHere(openNew)
+  }
+
+  function withStartHere(open: (start?: ShellStart) => void) {
+    const explicit = startHere()
+    const personal = usePersonalTargetStore()
+    if ((view.worktree && !personal.isPersonal(view.worktree.path ?? '')) || !personal.managed) return open(explicit)
+    personal.shell(open)
   }
 
   async function startAgent(input: {
@@ -218,7 +226,12 @@ export const useShellsStore = defineStore('shells', () => {
     name?: string | undefined
   }): Promise<boolean> {
     const { name, folder, instanceId, prompt } = input
-    const result = await api.shell.startAgent({ instanceId, prompt, ...(folder && { folder }) }).catch(() => undefined)
+    const choice = folder ? undefined : await usePersonalTargetStore().destination()
+    if (choice === null) return false
+    const location = choice && choice.path !== environment.environment?.path ? { worktree: choice.path } : {}
+    const result = await api.shell
+      .startAgent({ instanceId, prompt, ...location, ...(folder && { folder }) })
+      .catch(() => undefined)
     if (!result || 'reason' in result) return false
     return attachAgent(result.value, name, folder)
   }
@@ -259,12 +272,15 @@ export const useShellsStore = defineStore('shells', () => {
    */
   function openAt(target: DropTarget): void {
     if (!view.layout || (target.pane !== 'root' && !view.panes.some(({ id }) => id === target.pane))) return
-    view.splitAt(target, { kind: 'shell', shell: create(startHere()) })
+    withStartHere((start) => {
+      if (view.layout && (target.pane === 'root' || view.panes.some((p) => p.id === target.pane)))
+        view.splitAt(target, { kind: 'shell', shell: create(start) })
+    })
   }
 
   /** „Neues Terminal“ im leeren Feld: Die Shell füllt genau dieses Feld. */
   function openInto(pane: PaneId): void {
-    fillWithShell(pane, startHere())
+    withStartHere((start) => fillWithShell(pane, start))
   }
 
   /** Die neue Shell füllt das leere, nicht gesperrte Feld `pane`; ohne `start` im Hauptordner. */
@@ -503,7 +519,7 @@ export const useShellsStore = defineStore('shells', () => {
     openNew,
     startAgent,
     attachAgent,
-    startHere,
+    withStartHere,
     openHere,
     openAt,
     follow,

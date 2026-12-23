@@ -21,6 +21,11 @@
   "boundaries": {
     "zones": [
       {
+        "name": "agent-api",
+        "patterns": ["src/main/agent-api/**"],
+        "publicFiles": ["src/main/agent-api/index.ts"]
+      },
+      {
         "name": "agent-profiles",
         "patterns": ["src/main/agent-profiles/**"],
         "publicFiles": ["src/main/agent-profiles/index.ts"]
@@ -30,7 +35,13 @@
         "patterns": ["src/main/agent-inbox/**"],
         "publicFiles": ["src/main/agent-inbox/index.ts"]
       },
-      { "name": "browser", "patterns": ["src/main/browser/**"], "publicFiles": ["src/main/browser/index.ts"] },
+      // Die Chat-Vorschau der nativen Sessions und der Gast-Motor (erweiterungen/30): Kern, nicht Studio. Das Studio
+      // meldet seine Quellen und Aufnahmen über `register` an.
+      {
+        "name": "chat-preview",
+        "patterns": ["src/main/chat-preview/**"],
+        "publicFiles": ["src/main/chat-preview/index.ts"]
+      },
       {
         "name": "autopilot",
         "patterns": ["src/main/autopilot/**"],
@@ -43,6 +54,11 @@
       },
       { "name": "costs", "patterns": ["src/main/costs/**"], "publicFiles": ["src/main/costs/index.ts"] },
       {
+        "name": "cli-calls",
+        "patterns": ["src/main/cli-calls/**"],
+        "publicFiles": ["src/main/cli-calls/index.ts"]
+      },
+      {
         "name": "diagnostics",
         "patterns": ["src/main/diagnostics/**"],
         "publicFiles": ["src/main/diagnostics/index.ts"]
@@ -50,12 +66,39 @@
       {
         "name": "environment",
         "patterns": ["src/main/environment/**"],
-        "publicFiles": ["src/main/environment/index.ts"]
+        // `watch-hub.ts`: Der Verteiler der Wächter (architecture/137) auch für die stdio-Inbox, ohne die übrigen
+        // Teile des Ordners in ihr Bündel zu ziehen.
+        "publicFiles": ["src/main/environment/index.ts", "src/main/environment/watch-hub.ts"]
+      },
+      {
+        "name": "outside-file-sync",
+        "patterns": ["src/main/outside-file-sync/**"],
+        "publicFiles": ["src/main/outside-file-sync/index.ts"]
       },
       { "name": "explorer", "patterns": ["src/main/explorer/**"], "publicFiles": ["src/main/explorer/index.ts"] },
-      { "name": "git", "patterns": ["src/main/git/**"], "publicFiles": ["src/main/git/index.ts"] },
+      // `port-commands.ts` auch einzeln: Die stdio-Inbox bündelt nur ihn, nicht den ganzen Einstieg (architecture/134).
+      {
+        "name": "git",
+        "patterns": ["src/main/git/**"],
+        "publicFiles": ["src/main/git/index.ts", "src/main/git/port-commands.ts"]
+      },
+      // Die rohen Git-Ports (architecture/134): Nur `src/main/git` und die Erweiterung Git importieren sie; die Adapter
+      // und die übrigen Ports haben hier keine Zone und regelt .fallowrc.jsonc.
+      { "name": "git-ports", "patterns": ["src/main/ports/git-cli.ts", "src/main/ports/git-write.ts"] },
+      // Die Pfadregeln zu einer `PathPlatform` (architecture/134): keine Git-Funktion.
+      { "name": "platform", "patterns": ["src/main/platform/**"], "publicFiles": ["src/main/platform/index.ts"] },
       { "name": "host", "patterns": ["src/main/host/**"], "publicFiles": ["src/main/host/index.ts"] },
       { "name": "i18n", "patterns": ["src/main/i18n/**"], "publicFiles": ["src/main/i18n/index.ts"] },
+      {
+        "name": "interaction-frame",
+        "patterns": ["src/main/interaction-frame/**"],
+        "publicFiles": ["src/main/interaction-frame/index.ts"]
+      },
+      {
+        "name": "interaction-mcp",
+        "patterns": ["src/main/interaction-mcp/**"],
+        "publicFiles": ["src/main/interaction-mcp/index.ts"]
+      },
       {
         "name": "independent-review",
         "patterns": ["src/main/independent-review/**"],
@@ -73,11 +116,18 @@
         "publicFiles": ["src/main/mcp-endpoint/index.ts"]
       },
       { "name": "menu", "patterns": ["src/main/menu/**"], "publicFiles": ["src/main/menu/index.ts"] },
+      { "name": "prompts", "patterns": ["src/main/prompts/**"], "publicFiles": ["src/main/prompts/index.ts"] },
       { "name": "providers", "patterns": ["src/main/providers/**"], "publicFiles": ["src/main/providers/index.ts"] },
       { "name": "quit", "patterns": ["src/main/quit/**"], "publicFiles": ["src/main/quit/index.ts"] },
       { "name": "rename", "patterns": ["src/main/rename/**"], "publicFiles": ["src/main/rename/index.ts"] },
       { "name": "sessions", "patterns": ["src/main/sessions/**"], "publicFiles": ["src/main/sessions/index.ts"] },
       { "name": "studio", "patterns": ["src/main/studio/**"], "publicFiles": ["src/main/studio/index.ts"] },
+      // Interviews, Personas, Ideen und Recherche-Pool (erweiterungen/30): Kern bis zur eigenen Erweiterung (31).
+      {
+        "name": "studio-assistants",
+        "patterns": ["src/main/studio-assistants/**"],
+        "publicFiles": ["src/main/studio-assistants/index.ts"]
+      },
       {
         "name": "system-monitor",
         "patterns": ["src/main/system-monitor/**"],
@@ -86,9 +136,15 @@
       { "name": "setup", "patterns": ["src/main/setup/**"], "publicFiles": ["src/main/setup/index.ts"] },
       { "name": "settings", "patterns": ["src/main/settings/**"], "publicFiles": ["src/main/settings/index.ts"] },
       { "name": "terminal", "patterns": ["src/main/terminal/**"], "publicFiles": ["src/main/terminal/index.ts"] },
+      { "name": "view", "patterns": ["src/main/view/**"], "publicFiles": ["src/main/view/index.ts"] },
       { "name": "windows", "patterns": ["src/main/windows/**"], "publicFiles": ["src/main/windows/index.ts"] },
       { "name": "workflow", "patterns": ["src/main/workflow/**"], "publicFiles": ["src/main/workflow/index.ts"] },
       { "name": "workflows", "patterns": ["src/main/workflows/**"], "publicFiles": ["src/main/workflows/index.ts"] },
+      {
+        "name": "pull-requests",
+        "patterns": ["src/main/pull-requests/**"],
+        "publicFiles": ["src/main/pull-requests/index.ts"]
+      },
       {
         "name": "work-contexts",
         "patterns": ["src/main/work-contexts/**"],
@@ -96,37 +152,85 @@
       },
       // Was der Hauptprozess von einer Seite weiß: keine Funktion, jede Datei darf importiert werden.
       { "name": "page", "patterns": ["src/main/page/**"] },
-      // Zusammenbau, IPC und der Einstieg src/main/index.ts: kennen jede Funktion über ihren Einstieg.
+      // Die feste Erweiterung Git (architecture/134): Ihr Haupt-Teil mit seiner Zusammenbau-Datei `service.ts` ist der
+      // einzige Teil des Zusammenbaus, der `src/main/git` und die rohen Git-Ports kennt.
+      { "name": "git-plugin", "patterns": ["src/main/ipc/plugins/git/**"] },
+      // Der Haupt-Teil des Design-Studios (erweiterungen/36) mit seinen Routen: der einzige Teil des Zusammenbaus, der
+      // `src/main/studio` kennt. Die Liste `plugins/index.ts` bleibt im Zusammenbau.
+      { "name": "design-studio", "patterns": ["src/main/ipc/plugins/design-studio/**"] },
+      // Der Haupt-Teil der Assistenten des Studios (erweiterungen/31) mit seinen Routen: der einzige Teil des
+      // Zusammenbaus, der `src/main/studio-assistants` kennt. Er nutzt das Studio (`uses: ['design-studio']`).
+      { "name": "studio-assistants-plugin", "patterns": ["src/main/ipc/plugins/studio-assistants/**"] },
+      // Nur diese beiden Einstiegspunkte binden die privaten Git-Adapter. Der allgemeine Host bleibt unabhängig.
+      {
+        "name": "git-entry",
+        "patterns": ["src/main/ipc/plugins/git-assembly.ts", "src/main/ipc/plugins/git-inbox.ts"]
+      },
+      // Der Haupt-Teil der Interaktionsseiten (agent-driven-interactions/04): Für den Austausch mit dem Studio (Ticket 20)
+      // legt er Prototypen an und kennt dazu `src/main/studio`.
+      { "name": "interactions-plugin", "patterns": ["src/main/ipc/plugins/interactions/**"] },
+      // Der Host der Haupt-Teile (ohne die Liste `index.ts`) und der Router (erweiterungen/36): Haupt-Teile wie das
+      // Studio nutzen ihn, ohne den Zusammenbau zu kennen.
+      {
+        "name": "plugin-host",
+        "patterns": [
+          "src/main/ipc/plugins/[!i]*.ts",
+          "src/main/ipc/sender.ts",
+          "src/main/ipc/router.ts",
+          "src/main/ipc/frame-server.ts",
+          "src/main/ipc/routes/window.ts"
+        ]
+      },
+      // Zusammenbau, IPC und der Einstieg src/main/index.ts: kennen jede Funktion über ihren Einstieg, außer Git und
+      // Studio.
       { "name": "assembly", "patterns": ["src/main/app/**", "src/main/ipc/**", "src/main/*.ts"] }
     ],
     "rules": [
       // Von unten nach oben; eine Zeile nennt nur Ordner, die über ihr stehen.
       // Agentenprofile gehören zum Kern (erweiterungen/08); die Inbox liest sie, schreibt und zeigt sie.
       { "from": "agent-profiles", "allow": [] },
+      // Die Agenten-API (agenten-zugriff/07): das Register der Zugriffe kennt nur Ports und shared; die Handler von
+      // Anwendungsfall 1 lesen den Stand der Ansicht je Fenster (agenten-zugriff/08).
+      { "from": "agent-api", "allow": ["view"] },
       { "from": "agent-inbox", "allow": ["agent-profiles"] },
       { "from": "claude-check", "allow": [] },
+      // Der Startdienst der CLI-Aufrufe (cli-aufrufe/02): nur Ports und shared; der Zusammenbau gibt ihn den Anbietern.
+      { "from": "cli-calls", "allow": [] },
       { "from": "diagnostics", "allow": [] },
+      // Ein Eintrag je Ordner in einer Datei der App-Daten (Autopilot, Interaktionsseiten).
       { "from": "host", "allow": [] },
       { "from": "lifecycle", "allow": [] },
       // Werkzeugregister und eigene Werkzeuge der eigenen Schleife (ollama-integration/05): nur Ports und shared.
       { "from": "local-agent", "allow": [] },
       // Der MCP-Endpunkt (mcp-server/03) kennt nur Ports und shared; Einstellungen und Fenster gibt ihm der Zusammenbau.
       { "from": "mcp-endpoint", "allow": [] },
+      // Die Prompttexte (cli-aufrufe/15): Katalog aus shared, Abweichungen über den Port der App-Daten.
+      { "from": "prompts", "allow": [] },
       { "from": "providers", "allow": [] },
       { "from": "rename", "allow": [] },
       { "from": "page", "allow": ["diagnostics", "lifecycle"] },
-      // Die Browser-Tabs des Studios melden ihren Stand über `publish` und schließen mit dem Fensterbereich.
-      { "from": "browser", "allow": ["page", "terminal"] },
+      // Die Gäste (Chat-Vorschau, Browser-Tabs des Studios) melden ihren Stand über `publish` und schließen mit dem
+      // Fensterbereich.
+      { "from": "chat-preview", "allow": ["page", "terminal"] },
       { "from": "environment", "allow": ["page"] },
-      { "from": "git", "allow": ["page", "terminal"] },
+      { "from": "outside-file-sync", "allow": ["page"] },
+      { "from": "platform", "allow": [] },
+      { "from": "git", "allow": ["git-ports", "page", "platform", "terminal"] },
       { "from": "settings", "allow": ["page"] },
+      // Die Ansicht je Fenster (agenten-zugriff/05): Ihr Stand endet mit dem Fensterbereich; sonst Ports und shared.
+      { "from": "view", "allow": ["page"] },
       { "from": "i18n", "allow": ["settings"] },
       { "from": "workflows", "allow": ["providers"] },
-      // Rückgabe, schnelle Abnahme und Hintergrundprüfungen lesen Worktrees, Laufjournal und Chat der Prüfung.
-      { "from": "workflow", "allow": ["agent-inbox", "git", "lifecycle", "page", "workflows"] },
+      // Rückgabe, schnelle Abnahme und Hintergrundprüfungen lesen Laufjournal und Worktrees über den Port `Git`
+      // (architecture/134); die Gespräche der Prüfung kommen über die Fähigkeit `review-threads`, nicht aus der
+      // Inbox (erweiterungen/27).
+      { "from": "workflow", "allow": ["lifecycle", "page", "workflows"] },
       // Arbeitsstände (M15): nur Ports, kein anderer Ordner.
       { "from": "work-contexts", "allow": [] },
+      { "from": "pull-requests", "allow": ["work-contexts", "workflows"] },
       { "from": "studio", "allow": ["page", "providers"] },
+      // Die Assistenten kennen das Studio nicht, nur den Ordner `.minimap/studio` aus shared und die Anbieter.
+      { "from": "studio-assistants", "allow": ["providers"] },
       // Der Systemmonitor schickt seinen Stand über `publish` und endet mit dem Fensterbereich (systemmonitor/01);
       // die Terminals nennen ihm ihre Prozessbäume und wohin „Zeigen“ führt (systemmonitor/02). Sein Messen
       // startet ohne die Kennung der Anfrage (diagnostics: `outsideRequests`, architecture/120).
@@ -137,35 +241,101 @@
       // Board und Einrichtung nichts aus dem Explorer (architecture/37): Auflösen und Lesen gehen über den Port.
       { "from": "setup", "allow": ["workflow"] },
       { "from": "terminal", "allow": ["page", "providers", "rename"] },
-      { "from": "windows", "allow": ["host", "i18n", "page"] },
+      { "from": "windows", "allow": ["host", "i18n", "page", "view"] },
       // Die HTML-Vorschau drosselt Link-Anfragen und das Neuladen (diagnostics: `rateLimit`), Links mit
       // derselben Grenze wie `app.openExternal` (windows: `LINKS_PER_WINDOW`).
       { "from": "explorer", "allow": ["diagnostics", "environment", "host", "page", "windows"] },
       { "from": "quit", "allow": ["page", "terminal", "windows"] },
       { "from": "sessions", "allow": ["environment", "page", "providers", "quit", "rename", "terminal"] },
       // Die automatische unabhängige Review (verified-delivery/09): Material aus dem Worktree, Lauf über die Sessions.
-      { "from": "independent-review", "allow": ["git", "sessions"] },
+      { "from": "independent-review", "allow": ["sessions"] },
       // Der Start ohne Klick (always-on-agents/03): der Start der Sessions und das Schreiben ins Ticket.
       { "from": "autopilot", "allow": ["sessions", "workflow"] },
+      { "from": "interaction-mcp", "allow": [] },
+      // Der Rahmen beantwortet Fragen über den Controller.
+      { "from": "interaction-frame", "allow": ["interaction-mcp"] },
       {
         "from": "menu",
         "allow": ["claude-check", "environment", "explorer", "host", "i18n", "page", "settings", "windows"]
       },
+      // Die Erweiterung Git: was der Zusammenbau kennt, dazu `src/main/git` und die rohen Git-Ports.
       {
-        "from": "assembly",
+        "from": "git-plugin",
         "allow": [
           "agent-inbox",
           "agent-profiles",
-          "browser",
+          "chat-preview",
+          "autopilot",
+          "claude-check",
+          "cli-calls",
+          "costs",
+          "diagnostics",
+          "environment",
+          "explorer",
+          "host",
+          "i18n",
+          "interaction-frame",
+          "interaction-mcp",
+          "independent-review",
+          "lifecycle",
+          "local-agent",
+          "mcp-endpoint",
+          "menu",
+          "prompts",
+          "providers",
+          "quit",
+          "rename",
+          "sessions",
+          "settings",
+          "setup",
+          "studio",
+          "studio-assistants",
+          "system-monitor",
+          "terminal",
+          "windows",
+          "workflow",
+          "workflows",
+          "work-contexts",
+          "pull-requests",
+          "page",
+          "platform",
+          "assembly",
+          "plugin-host",
+          "git",
+          "git-ports"
+        ]
+      },
+      // Der Host der Haupt-Teile kennt keine Erweiterung (Regel 2: `design-studio` steht nie hier).
+      { "from": "git-entry", "allow": ["git-plugin", "git-ports"] },
+      { "from": "plugin-host", "allow": ["lifecycle", "page", "platform", "quit", "settings", "workflows"] },
+      // Das Studio: seine Logik, die Gäste der Chat-Vorschau, Sessions, Terminals und der Host der Teile.
+      {
+        "from": "design-studio",
+        "allow": ["chat-preview", "diagnostics", "host", "page", "sessions", "studio", "terminal", "plugin-host"]
+      },
+      // Die Assistenten: ihre Logik, das Studio, das sie nutzen (Designsystem der Ideen, Hash der Leitlinien), und der
+      // Host der Teile.
+      {
+        "from": "studio-assistants-plugin",
+        "allow": ["page", "studio", "studio-assistants", "terminal", "plugin-host"]
+      },
+      // Die Interaktionsseiten: was der Zusammenbau kennt, dazu das Studio (Prototyp aus einem Stand, Ticket 20).
+      {
+        "from": "interactions-plugin",
+        "allow": [
+          "agent-inbox",
+          "agent-profiles",
+          "chat-preview",
           "autopilot",
           "claude-check",
           "costs",
           "diagnostics",
           "environment",
           "explorer",
-          "git",
           "host",
           "i18n",
+          "interaction-frame",
+          "interaction-mcp",
           "independent-review",
           "lifecycle",
           "local-agent",
@@ -184,7 +354,60 @@
           "workflow",
           "workflows",
           "work-contexts",
-          "page"
+          "pull-requests",
+          "page",
+          "platform",
+          "assembly",
+          "plugin-host"
+        ]
+      },
+      {
+        "from": "assembly",
+        "allow": [
+          "agent-api",
+          "agent-inbox",
+          "agent-profiles",
+          "chat-preview",
+          "autopilot",
+          "claude-check",
+          "cli-calls",
+          "costs",
+          "diagnostics",
+          "environment",
+          "explorer",
+          "outside-file-sync",
+          "host",
+          "i18n",
+          "interaction-frame",
+          "interaction-mcp",
+          "independent-review",
+          "lifecycle",
+          "local-agent",
+          "mcp-endpoint",
+          "menu",
+          "prompts",
+          "providers",
+          "quit",
+          "rename",
+          "sessions",
+          "settings",
+          "setup",
+          "system-monitor",
+          "terminal",
+          "windows",
+          "workflow",
+          "workflows",
+          "work-contexts",
+          "pull-requests",
+          "page",
+          "view",
+          "git-plugin",
+          "git-entry",
+          "design-studio",
+          "studio-assistants-plugin",
+          "interactions-plugin",
+          "plugin-host",
+          "platform"
         ]
       }
     ],

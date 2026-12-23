@@ -1,10 +1,11 @@
+import { jsonReviews } from '@src/main/adapters/app-data/review-profile'
 import { it, expect, vi } from 'vitest'
 import { absolutePath, sessionIdFrom } from '@src/shared/brands'
 import { ticket } from '@tests/unit/builders'
 import { memoryAppData } from '@tests/fakes/app-data'
 import { config } from '../autopilot/start-ticket-world'
 import { createAutomaticReview, VERSION_PROBE_MS } from '@src/main/independent-review/automatic-review'
-import { KEEP_DAYS } from '@src/main/independent-review/independent-store'
+import { KEEP_DAYS } from '@src/main/adapters/app-data/independent-store'
 import type { NativeSessions } from '@src/main/sessions'
 
 const root = absolutePath('/demo')
@@ -31,7 +32,7 @@ function setup(cliVersion?: () => Promise<string | undefined>, account?: () => P
   const finding = vi.fn()
   const make = () =>
     createAutomaticReview({
-      appData,
+      reviewProfile: jsonReviews(appData),
       review,
       material,
       notify: vi.fn(),

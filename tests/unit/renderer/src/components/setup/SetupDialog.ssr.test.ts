@@ -25,7 +25,11 @@ describe('SetupDialog', () => {
         '<button type="button" lang="de" aria-pressed="true">Deutsch</button>\n<button type="button" lang="en" aria-pressed="false">English</button>\n</div>'
     )
     expect(html).toContain(
-      '<section class="files" aria-label="Was geschieht" aria-busy="true">\n<p class="muted">Wird geprüft …</p>\n</section>\n<p class="later">'
+      '<section class="files" aria-label="Was geschieht" aria-busy="true">\n<p class="muted">Wird geprüft …</p>\n</section>\n<section class="tickets-skill group">'
+    )
+    // Der Haken für den Standard-Skill ist nicht vorbelegt und zeigt ohne ihn keine Ordner (setup-onboarding/07).
+    expect(html).toContain(
+      '<section class="tickets-skill group">\n<header class="group-heading">\n<label class="toggle check-toggle">\n<input type="checkbox"> Skill minimap-tickets für Agenten anlegen</label>\n</header>\n</section>\n<p class="later">'
     )
     expect(html).toMatch(
       /<div class="dialog-actions">\n<div class="session-choice in-footer">\n<label class="toggle check-toggle">\n<input checked type="checkbox" aria-describedby="setup-session-hint"> Danach eine Einrichtungs-Session starten<\/label>\n<small id="setup-session-hint" class="toggle-hint check-hint">[^<]+<\/small>\n<\/div>\n<div class="provider-picker compact setup-provider">[\s\S]*?<\/div>\n<\/div>\n<div class="buttons">\n<button type="button" class="button quiet">Abbrechen <kbd>Esc<\/kbd>\n<\/button>\n<button type="submit" class="button primary" disabled>\n<svg class="ui-icon"[^>]*>\n<path d="m7 4 8.5 6L7 16z">\n<\/path>\n<\/svg> Einrichten und Session starten <kbd>Ctrl\+Enter<\/kbd>\n<\/button>\n<\/div>\n<\/div>/

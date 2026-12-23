@@ -23,16 +23,15 @@ import {
 import { useClickdummy } from '@clickdummy/kit'
 import NativePopover from '@src/renderer/src/components/sessions/NativePopover.vue'
 import DefaultAgentChoice from '@src/renderer/src/components/sessions/DefaultAgentChoice.vue'
-import type { DefaultAgent } from '@src/shared/agent-inbox/profile-presets'
-import { useMessages } from '@src/renderer/src/composables/use-i18n'
+import { useAgentDefaults } from '@src/renderer/src/composables/use-agent-defaults'
 import { examples, recruit, type Job, type Target, type Voice } from './model'
 const bench = useClickdummy()
-const messages = useMessages()
-const preset = ref<DefaultAgent | ''>('')
-function selectAgent(key: DefaultAgent | '') {
+const preset = ref('')
+const agentDefaults = useAgentDefaults()
+function selectAgent(key: string) {
   const rename = !role.value.trim() || role.value === suggested.value
   preset.value = key
-  suggested.value = key ? (messages.value.inboxProfile.presets[key][0] ?? '') : ''
+  suggested.value = agentDefaults.find(key)?.title ?? ''
   if (exists(suggested.value)) {
     let n = 2
     while (exists(suggested.value + ' ' + n)) n++
@@ -151,7 +150,7 @@ function exists(n: string) {
 function add() {
   if (!role.value.trim() || exists(role.value)) return
   const target = recruit(role.value, provider.value, folder.value, preset.value)
-  if (preset.value) target.roleTitle = messages.value.inboxProfile.presets[preset.value][0] ?? ''
+  if (preset.value) target.roleTitle = agentDefaults.find(preset.value)?.title ?? ''
   selected.value.push(target)
   close()
 }

@@ -6,6 +6,7 @@ import { event, none, request } from './define'
 import { name } from './values'
 import { effectPlanSchema, secretName, usageSchema } from '../workflows/effects'
 import { workflowRunSchema, holdReasonSchema } from '../workflows/journal'
+import { interceptorIdSchema } from '../workflows/intercept'
 
 const key = v.pipe(name, v.nonEmpty())
 const index = v.pipe(v.number(), v.safeInteger(), v.minValue(1))
@@ -16,6 +17,13 @@ const control = v.variant('kind', [
   v.object({ ...reference, kind: v.picklist(['pause', 'resume', 'stop', 'cancel', 'restart', 'fork']) }),
   v.object({ ...reference, kind: v.literal('answer'), invocationId: index, questionId: text, answer: text }),
   v.object({ ...reference, kind: v.literal('retry'), invocationId: index }),
+  // Nach einem Ausfall eines Eingreifers: noch einmal prüfen, auf Wunsch ohne ihn (architecture/136).
+  v.object({
+    ...reference,
+    kind: v.literal('intercept'),
+    skip: v.optional(interceptorIdSchema),
+    authorize: v.optional(interceptorIdSchema)
+  }),
   v.object({
     ...reference,
     kind: v.literal('reconcile'),
@@ -56,11 +64,17 @@ const start = v.pipe(
 )
 const serviceTest = v.strictObject({ run: start, nodeId: key, confirmed: v.literal(true) })
 export type ServiceTest = v.InferOutput<typeof serviceTest>
+/**
+ * Warum eine Aktivierung ausgesetzt ist, als Wort (architecture/129): `unwatched-path`, ihr Pfad liegt außerhalb des
+ * Wächters der Umgebung und bekäme nie ein Ereignis. Ohne Grund: Fassung oder Rechte prüfen.
+ */
+export const PAUSE_REASONS = ['unwatched-path'] as const
 const activation = v.object({
   id: key,
   version: key,
   file: key,
   status: v.picklist(['waiting', 'active', 'paused']),
+  reason: v.optional(v.picklist(PAUSE_REASONS)),
   next: v.number(),
   missed: v.number()
 })
@@ -101,5 +115,15 @@ export const workflowRuns = {
   activate: request('workflow-runs.activate', { in: start, out: ok }),
   deactivate: request('workflow-runs.deactivate', { in: v.object({ file: key }), out: ok }),
   catchUp: request('workflow-runs.catch-up', { in: catchUp, out: ok }),
-  changed: event('workflow-runs.changed', v.string())
+  /**
+   * Die Revision eines Teils der Ansicht dieser Umgebung (architecture/135): `runs` die Liste der Läufe mit ihren
+   * Prüfpunkten und Prüfläufen, `triggers` die Aktivierungen. Die Ansicht liest den Teil neu, dessen Revision kam. Die
+   * Tatsachen der Läufe stehen im Katalog (`workflow.*`); sie decken nicht jeden Prüfpunkt, keine Testläufe und keine
+   * Prüfläufe im Hintergrund, darum bleibt dieser Zustand.
+   */
+  changed: event(
+    'workflow-runs.changed',
+    v.object({ part: v.picklist(['runs', 'triggers']), revision: v.pipe(v.number(), v.integer(), v.minValue(1)) }),
+    { role: 'state' }
+  )
 }

@@ -1,16 +1,20 @@
+/**
+ * Der Prüfchat eines Tickets im Fenster: Gespräche der Prüfung über die Fähigkeit `review-threads` (erweiterungen/27).
+ * Ohne Anbieter, oder wenn er `unavailable` antwortet, sind Liste und Gespräch nicht verfügbar, ohne Wurf; geht der
+ * Anbieter aus, gilt das ohne Neustart.
+ */
 import { defineStore } from 'pinia'
 import { computed, ref, shallowReactive, shallowRef, watch } from 'vue'
-import type { ReviewThread } from '../../../shared/agent-inbox/review-thread'
 import type { ReviewNote } from '../../../shared/workflow/review-notes'
-import { openQuestions } from '../../../shared/agent-inbox/questions'
-import { api } from '../app/api'
+import { openQuestions, REVIEW_OWNER, type ReviewThread } from '../../../shared/workflow/review-thread'
+import { useCapabilitiesStore } from './capabilities'
 import { useDrawerStore } from './drawer'
 import { useEnvironmentStore } from './environment'
-import { useInboxStore } from './inbox'
 
 export const useReviewChatStore = defineStore('review-chat', () => {
   const drawer = useDrawerStore()
-  const inbox = useInboxStore()
+  const capabilities = useCapabilitiesStore()
+  const provider = () => capabilities.get('review-threads')
   const rows = shallowReactive(new Map<string, ReviewThread>())
   const selected = shallowRef<{ path: string; key?: string | undefined }>()
   const origin = shallowRef<{ path: string; note: ReviewNote; line: boolean }>()
@@ -38,37 +42,38 @@ export const useReviewChatStore = defineStore('review-chat', () => {
   function thread(path: string) {
     const row = rows.get(path)
     if (!row) return
-    const chat = inbox.snapshot.threads.find((item) => item.id === row.chatId)
+    const read = row.chatId ? provider()?.chat({ chatId: row.chatId }) : undefined
+    const chat = read && 'value' in read ? read.value : null
     return { ...row, messages: chat?.messages ?? [], participants: chat?.participants }
   }
   function waiting(path: string) {
     const list = thread(path)?.messages ?? []
-    const agents = new Set(list.flatMap((item) => (item.from === 'human:owner' ? item.to : [])))
+    const agents = new Set(list.flatMap((item) => (item.from === REVIEW_OWNER ? item.to : [])))
     const open = new Set([...agents].flatMap((id) => openQuestions(list, id)))
-    return list.filter((item) => item.from === 'human:owner' && item.expectsResponse && open.has(item))
+    return list.filter((item) => item.from === REVIEW_OWNER && item.expectsResponse && open.has(item))
   }
   async function refresh(path: string) {
     const requested = (requests.get(path) ?? 0) + 1
     requests.set(path, requested)
-    const result = await api.inbox.reviewThread({ path }).catch(() => undefined)
+    const result = (await provider()?.read({ path })) ?? { reason: 'unavailable' }
     if (requests.get(path) !== requested) return
-    if (!result || ('reason' in result && result.reason === 'unavailable')) {
+    if ('reason' in result) {
       failed.value.add(path)
       return
     }
     failed.value.delete(path)
-    if ('thread' in result) rows.set(path, result.thread)
+    if (result.value) rows.set(path, result.value)
     else rows.delete(path)
   }
   async function list() {
-    const data = await api.inbox.reviewThreads().catch(() => undefined)
-    if (!data || 'reason' in data) {
+    const data = (await provider()?.list()) ?? { reason: 'unavailable' }
+    if ('reason' in data) {
       unavailable.value = true
       return
     }
     unavailable.value = false
     rows.clear()
-    for (const row of data.threads) rows.set(row.reference.ticket, row)
+    for (const row of data.value) rows.set(row.reference.ticket, row)
   }
   function open(path: string, key?: string) {
     if (!selected.value) wasOpen = drawer.rightExpanded
@@ -109,10 +114,10 @@ export const useReviewChatStore = defineStore('review-chat', () => {
     sending.set(path, { body, recipient, requestId })
     busy.value.add(path)
     try {
-      const reply = await api.inbox.askReview({ path, recipient, body, reference: row?.reference, requestId })
+      const reply = await provider()?.ask({ path, recipient, body, reference: row?.reference, requestId })
       await refresh(path)
       if (!reply || 'reason' in reply) return false
-      if (rows.get(path)?.chatId !== reply.id) return false
+      if (rows.get(path)?.chatId !== reply.value.id) return false
       sending.delete(path)
       if (box.get(path) === draft) box.delete(path)
       return true
@@ -129,7 +134,7 @@ export const useReviewChatStore = defineStore('review-chat', () => {
     if (!pending || !requestId || busy.value.has(path)) return false
     busy.value.add(path)
     try {
-      const reply = await api.inbox.discardReview({ path, requestId })
+      const reply = await provider()?.discard({ path, requestId })
       await refresh(path)
       if (!reply || 'reason' in reply) return false
       sending.delete(path)

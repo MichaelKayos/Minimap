@@ -6,6 +6,7 @@ import { childEntry, ROOT_ENTRY, type AbsolutePath, type EntryPath } from '../..
 import type { ChangeChat, ChatWriteResult, NewChatInput, SendChatMessage } from '../../shared/agent-inbox/chat-writes'
 import { inboxIdSchema, messageSchema, threadSchema, type Thread } from '../../shared/agent-inbox/model'
 import { splitHead } from '../../shared/frontmatter'
+import { createSerially } from '../../shared/util/serially'
 import type { EnvironmentFiles, ReadTextResult } from '../ports/environment-files'
 import { readMessage, readThread } from './markdown'
 import { completeHandoff } from './handoff'
@@ -374,18 +375,8 @@ function matchingMessage(source: ReadTextResult, fingerprint: string): Message |
 
 export function createInboxThreadWriter(files: Files) {
   // Archivieren, Wiederöffnen, Löschen und Senden laufen je Umgebung geordnet.
-  const queue = new Map<AbsolutePath, Promise<unknown>>()
+  const serially = createSerially()
   const publish = createPublisher((text) => files.hash.sha256OfText(text))
-
-  async function serialize<T>(root: AbsolutePath, work: () => Promise<T>): Promise<T> {
-    const next = (queue.get(root) ?? Promise.resolve()).then(work)
-    queue.set(root, next)
-    try {
-      return await next
-    } finally {
-      if (queue.get(root) === next) queue.delete(root)
-    }
-  }
 
   return {
     publish: (
@@ -395,7 +386,7 @@ export function createInboxThreadWriter(files: Files) {
       live: () => Promise<boolean>,
       checks?: { witness: (() => Promise<boolean>) | undefined; before: BeforeReservation }
     ) =>
-      serialize(root, async () => {
+      serially(root, async () => {
         if (checks?.witness && !(await checks.witness())) return { reason: 'missing' } as const
         return publish(
           journal,
@@ -407,15 +398,15 @@ export function createInboxThreadWriter(files: Files) {
           checks?.before
         )
       }),
-    create: (root: AbsolutePath, input: NewChatInput) => serialize(root, () => createChat(files, root, input)),
+    create: (root: AbsolutePath, input: NewChatInput) => serially(root, () => createChat(files, root, input)),
     send: (root: AbsolutePath, input: SendChatMessage) =>
-      serialize(root, () => publishMessage(files, root, localMessage(randomUUID(), input.threadId, input))),
+      serially(root, () => publishMessage(files, root, localMessage(randomUUID(), input.threadId, input))),
     publishMessage: (root: AbsolutePath, message: Message, live?: () => Promise<boolean>) =>
-      serialize(root, () => publishMessage(files, root, message, live)),
+      serially(root, () => publishMessage(files, root, message, live)),
     sourceMatches: (root: AbsolutePath, threadId: string, messageId: string, fingerprint: string) =>
       sourceMatches(files, root, threadId, messageId, fingerprint),
     change: (root: AbsolutePath, input: ChangeChat, guard?: (thread: Thread) => Promise<boolean>) =>
-      serialize(root, () => changeChat(files, root, input, guard)),
+      serially(root, () => changeChat(files, root, input, guard)),
     ...inboxIgnore(files)
   }
 }

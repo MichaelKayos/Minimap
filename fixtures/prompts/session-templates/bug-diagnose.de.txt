@@ -1,0 +1,11 @@
+/diagnosing-bugs .scratch/anmeldung/issues/01-login.md
+
+Lies zuerst CLAUDE.md und docs/agents/issue-tracker.md. Ziehe .scratch/anmeldung/spec.md heran.
+
+Dateireferenzen:
+- docs/login.md
+- src/login.ts
+
+Stelle den Fehler zuerst mit einem scheiternden Test nach, bevor du ihn behebst.
+
+Behebe den Fehler im Ticket. Stelle ihn zuerst mit den Schritten nach und schreibe einen Test, der an ihm scheitert. Behebe dann die Ursache, prüfe die Abnahmekriterien und halte Ursache und Ergebnis im Ticket fest. Hake danach jedes erfüllte und geprüfte Kriterium ab und stelle das Ticket in die Spalte „Nachprüfen“: Setze im Frontmatter stage: verify. Setze den Status nicht auf resolved; geschlossen wird erst nach der Nachprüfung.

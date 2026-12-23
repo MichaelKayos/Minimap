@@ -1,4 +1,4 @@
-import { afterEach, it, expect } from 'vitest'
+import { afterEach, it, expect, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { createFakeApi } from '@tests/unit/fake-api'
 import { mountWithApp } from '@tests/unit/mount'
@@ -88,6 +88,8 @@ it('nennt die Begründung und die fehlende Antwort, lässt Vorschläge zu und sp
   expect(w.get('.suggestions').attributes('open')).toBeUndefined()
   expect(api.workflow.chooseExtra).not.toHaveBeenCalled()
   await w.get('.extra-diff').trigger('click')
+  // Die Änderungen des Tickets lädt die Erweiterung Git erst beim Zeigen (`panes`, architecture/134).
+  await vi.dynamicImportSettled()
   await flushPromises()
   expect(w.get('.review .title').text()).toBe('package.json')
   await w.get('.diff-pane > button').trigger('click')

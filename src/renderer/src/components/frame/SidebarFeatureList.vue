@@ -2,7 +2,9 @@
 /**
  * Der Bereich Feature Backlog der Seitenleiste (app-rahmen/70, Clickdummy Variante D,
  * `backlogList` und `backlogSideMeta`): je sichtbarem Feature eine Zeile, in der Folge
- * des Feature Backlogs und mit denselben Features, die das Ribbon zählt. Rechts „n läuft“
+ * des Feature Backlogs (Priorität, workflow-board/60: Epics in ihrer Reihenfolge mit ihren
+ * Features, dann die ohne Epic; vor der Konfiguration wie gelesen) und mit denselben
+ * Features, die das Ribbon zählt. Rechts „n läuft“
  * in Blau, wenn eine Session darin läuft, sonst die Zahl der Tickets; kein Amber
  * (Zählregel, Entscheidung 3). Klick oder Enter öffnet das Board; das offene Feature
  * trägt `aria-current`.
@@ -16,6 +18,7 @@ import { useWorkflowNavigationStore } from '../../stores/workflow-navigation'
 import { useWorkflowSessionsStore } from '../../stores/workflow-sessions'
 import { useWorkflowStateStore } from '../../stores/workflow-state'
 import { visibleFeatures } from '../../workflow/feature-list'
+import { priorityOrder } from '../../../../shared/workflow/priority'
 import { useDrawerStore } from '../../stores/drawer'
 import AppIcon from '../ui/AppIcon.vue'
 import SidebarReviewList from './SidebarReviewList.vue'
@@ -70,9 +73,15 @@ const ticketCounts = computed(() => {
   return counts
 })
 
+/** Die sichtbaren Features in der Folge des Feature Backlogs. */
+const ordered = computed(() => {
+  const visible = visibleFeatures(board.features, navigation.showSunset)
+  return board.config ? priorityOrder(visible, board.config) : visible
+})
+
 const rows = computed(() =>
   featureRows(
-    visibleFeatures(board.features, navigation.showSunset),
+    ordered.value,
     {
       tickets: (id) => ticketCounts.value.get(id) ?? 0,
       running: (id) => boardSessions.attentionOf(id).running,

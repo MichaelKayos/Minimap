@@ -20,7 +20,7 @@ export function reviewAssetRoutes(
   environmentPathOf: (page: Connection) => AbsolutePath,
   build: (parts: WorkflowParts, base: AbsolutePath) => Promise<BoardWrite>
 ) {
-  const { files, appData } = parts
+  const { files, reviewProfile } = parts
   async function book(sender: Connection, path: string) {
     const environment = environmentPathOf(sender)
     const config = await workflowConfigOf(parts, environment)
@@ -28,7 +28,13 @@ export function reviewAssetRoutes(
   }
   async function evidence(sender: Connection) {
     const base = environmentPathOf(sender)
-    return createPointEvidence(appData, files, parts.board.state, base, (await workflowConfigOf(parts, base)).root)
+    return createPointEvidence(
+      reviewProfile,
+      files,
+      parts.board.state,
+      base,
+      (await workflowConfigOf(parts, base)).root
+    )
   }
   return {
     adoptReview: async (input: ReviewAdoption, sender: Connection) => {
@@ -48,7 +54,7 @@ export function reviewAssetRoutes(
       (await evidence(sender)).asset(path, id),
     changePointEvidence: async (input: EvidenceChange, sender: Connection) => (await evidence(sender)).change(input),
     reportBug: async (input: BugRequest, sender: Connection) => {
-      const result = await reportReviewBug(await build(parts, environmentPathOf(sender)), appData, input)
+      const result = await reportReviewBug(await build(parts, environmentPathOf(sender)), reviewProfile, input)
       if ('path' in result) parts.board.watch.refreshWorkflow(sender)
       return result
     }

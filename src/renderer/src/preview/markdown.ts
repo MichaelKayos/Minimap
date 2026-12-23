@@ -3,7 +3,7 @@
  * erscheint als Text, Bilder bleiben inaktive Platzhalter, und nur Adressen aus dem Netz
  * bleiben Ziel eines Links. Mermaid-Blöcke werden zu Diagrammen.
  */
-import MarkdownIt, { type Token } from 'markdown-it'
+import MarkdownIt, { type Env, type Token } from 'markdown-it'
 import { messagesFor, type Language } from '../../../shared/i18n'
 import type { FilesMessages } from '../../../shared/i18n/de/files'
 import { type Diagram, isDiagram, renderDiagram } from './diagram'
@@ -120,9 +120,25 @@ function lazyDocumentParser() {
 
 const loadParser = lazyDocumentParser()
 
-/** Die Agent-Inbox bleibt ohne Callouts, Diagramme und nachladende Syntaxhervorhebung. */
-export function renderMessageMarkdown(source: string, language: Language): string {
-  return markdown.render(source, { texts: messagesFor(language).files.markdown } satisfies RenderEnv)
+/** Linkdefinitionen (`[name]: ziel`) einer Nachricht, wie markdown-it sie in `env.references` sammelt. */
+export type LinkReferences = Readonly<NonNullable<Env['references']>>
+
+/**
+ * Die Agent-Inbox bleibt ohne Callouts, Diagramme und nachladende Syntaxhervorhebung. `references` sind
+ * Linkdefinitionen aus anderen Teilen derselben Nachricht (native-agent-sessions/55); eigene gehen vor.
+ */
+export function renderMessageMarkdown(source: string, language: Language, references?: LinkReferences): string {
+  const env: RenderEnv & Env = { texts: messagesFor(language).files.markdown }
+  // Eine Kopie: markdown-it trägt die Definitionen des Blocks in `env.references` nach.
+  if (references) env.references = { ...references }
+  return markdown.render(source, env)
+}
+
+/** Die Linkdefinitionen einer Nachricht, ohne sie darzustellen. */
+export function messageReferences(source: string): LinkReferences {
+  const env: Env = {}
+  markdown.parse(source, env)
+  return env.references ?? {}
 }
 
 /** Nur Überschriften auf erster Dokumentebene zählen, nie Zitate oder Codeblöcke. */
@@ -144,6 +160,22 @@ export function handoffSections(source: string) {
   }
   finish(lines.length)
   return sections
+}
+
+/** Ein Block oberster Ebene einer Nachricht: Art ohne `_open`, Zeilen `[start, end)` und Zeichen (Zaun, Überschrift). */
+export interface MessageBlock {
+  type: string
+  start: number
+  end: number
+  markup: string
+}
+
+/** Die Blöcke oberster Ebene, so wie `renderMessageMarkdown` sie sieht (native-agent-sessions/55). */
+export function messageBlocks(source: string): MessageBlock[] {
+  return markdown.parse(source, {}).flatMap((token) => {
+    if (token.level !== 0 || token.nesting === -1 || !token.map) return []
+    return [{ type: token.type.replace(/_open$/, ''), start: token.map[0], end: token.map[1], markup: token.markup }]
+  })
 }
 
 export function renderMarkdownFile(source: string, language: Language, deferDiagrams = false) {

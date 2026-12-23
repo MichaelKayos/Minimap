@@ -4,6 +4,7 @@ import type { rootNotices } from '../../workflow/feature-list'
 import FeatureProblems from './FeatureProblems.vue'
 import BugLinks from './BugLinks.vue'
 import ReviewList from './ReviewList.vue'
+import PullRequestQueue from './PullRequestQueue.vue'
 
 defineProps<{
   environmentPath?: string | undefined
@@ -20,5 +21,6 @@ const board = useWorkflowStateStore()
     :unreadable-count="board.snapshot.unreadable.length"
   />
   <ReviewList v-if="!searching" :environment-path="environmentPath" />
+  <PullRequestQueue v-if="!searching" />
   <BugLinks v-if="!searching" />
 </template>

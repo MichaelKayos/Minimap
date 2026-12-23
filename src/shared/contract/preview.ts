@@ -148,9 +148,9 @@ export const preview = {
     in: v.object({ slot: previewSlot, path: v.optional(entry) }),
     reads: true
   }),
-  update: event('preview.update', previewUpdate),
+  update: event('preview.update', previewUpdate, { role: 'state' }),
   /** Ein Link aus der HTML-Vorschau; geöffnet ist nichts. Höchstens fünf je Fenster und 10 s. */
-  linkRequested: event('preview.link-requested', previewLinkRequest),
+  linkRequested: event('preview.link-requested', previewLinkRequest, { role: 'command' }),
   /** Öffnet die Datei im Standardprogramm. Scheitert es, kommt der Grund. */
   openFile: request('preview.open-file', { in: entry, out: v.nullable(v.string()), reads: true }),
   /**

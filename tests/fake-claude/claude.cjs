@@ -44,7 +44,9 @@ const fail = (text, code = 1) => {
 const args = process.argv.slice(2)
 const [command, ...rest] = args
 
-if (command === 'agents' && rest[0] === '--json') {
+if (args.slice(-3).join(' ') === 'auth status --json') {
+  process.stdout.write(JSON.stringify({ loggedIn: true, authMethod: 'claude.ai' }))
+} else if (command === 'agents' && rest[0] === '--json') {
   // Wie in agents.json und agents-all.json: Gestoppte nur mit --all.
   const agents = readAgents().filter((agent) => rest.includes('--all') || agent.state !== 'stopped')
   process.stdout.write(`${JSON.stringify(agents, null, 2)}\n`)

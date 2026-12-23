@@ -2,7 +2,15 @@
  * Tableiste des Studios (design-studio/09, Konzept §4): Tasten bei Fokus auf einem
  * Tab, wohin der Fokus nach dem Schließen geht und welche Fläche ein Tab zeigt.
  */
-import type { BrowserReason, GuestState, StoredTab, TabSource, Viewport } from '../../../shared/browser'
+import type {
+  BrowserReason,
+  CommentDraft,
+  GuestState,
+  StoredBrowserTabs,
+  StoredTab,
+  TabSource,
+  Viewport
+} from '../../../shared/browser'
 import type { NoteDraftFields } from '../../../shared/studio/note-schema'
 import { devUrlSource } from '../../../shared/studio/source'
 import { presetOf, readCustomViewport } from './viewport'
@@ -109,6 +117,23 @@ export function storedTab(tab: BrowserTab | undefined): StoredTab | undefined {
   if (!tab?.source || tab.chat) return undefined
   const { source, viewport, prototypeId } = tab
   return { source, viewport, ...(prototypeId !== undefined && { prototypeId }) }
+}
+
+/** Was gespeichert wird: nur Tabs mit Quelle; ein leerer Tab ist nach dem Neustart nichts wert, ein Prüftab auch nicht. */
+export function storedTabsOf(
+  tabs: readonly BrowserTab[],
+  activeId: string | undefined,
+  draft: CommentDraft | null
+): StoredBrowserTabs {
+  const kept = tabs.filter((tab) => tab.source && !tab.check)
+  return {
+    tabs: kept.map((tab) => storedTab(tab)!),
+    active: Math.max(
+      kept.findIndex((tab) => tab.id === activeId),
+      0
+    ),
+    draft
+  }
 }
 
 export function showsOrigin(tab: BrowserTab | undefined, origin: StoredTab): boolean {

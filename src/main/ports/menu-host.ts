@@ -5,8 +5,9 @@
  * und `MenuState` für ihr System.
  * Umgesetzt in `adapters/electron/menus.ts`.
  */
-import type { MainCommandId, RunnableCommandId, WindowCommandId } from '../../shared/app-menu-commands'
-import type { LanguageSetting, Messages } from '../../shared/i18n'
+import type { AppSubmenu, MainCommandId, RunnableCommandId, WindowCommandId } from '../../shared/app-menu-commands'
+import type { AbsolutePath } from '../../shared/brands'
+import type { Language, LanguageSetting, Messages } from '../../shared/i18n'
 import type { WindowConnection } from './connection'
 
 /** Ein Eintrag eines Kontextmenüs. `separated`: ein Strich davor. */
@@ -36,6 +37,23 @@ export interface MenuActions {
   /** Ein Befehl, den der Hauptprozess ausführt (Tabelle in `menu/menu.ts`). */
   run(context: MenuContext, id: MainCommandId): void
   setLanguage(setting: LanguageSetting): void
+  /** Ein Befehl einer Nutzer-Erweiterung (`<id>.<befehl>`, erweiterungen/28): geht an das Fenster, in dem gewählt wurde. */
+  toUser?(context: MenuContext, id: string): void
+}
+
+/**
+ * Ein Befehl einer Nutzer-Erweiterung im App-Menü (erweiterungen/28): Titel aus ihrem Katalog, die geltende Taste
+ * als Accelerator dieses Systems. Das Fenster fängt die Taste ab; das Menü zeigt sie nur.
+ */
+export interface UserMenuEntry {
+  /** `<id>.<befehl>`. */
+  id: string
+  label: string
+  accelerator?: string
+  menu: AppSubmenu
+  section: string
+  /** Vor diesem Befehl des Kerns im selben Untermenü; sonst am Ende. */
+  before?: string
 }
 
 /**
@@ -62,6 +80,8 @@ export interface MenuState {
   autoSave: boolean
   /** Die Seitenleiste ist eingeklappt: „Seitenleiste“ unter „Ansicht“ ist ohne Häkchen. */
   sidebarCollapsed: boolean
+  /** Die Befehle der Nutzer-Erweiterungen des Fensters vorn (erweiterungen/28). */
+  user?: readonly UserMenuEntry[]
 }
 
 /** Eine Stelle in der Seite, in CSS-Pixeln. */
@@ -89,4 +109,12 @@ export interface MenuHost {
   setChecked(id: string, checked: boolean): void
   /** Das App-Menü als Popup an einer Stelle der Seite: ☰ oder Alt allein (app-rahmen/28). Unter macOS nichts. */
   popupAppMenu(page: Pick<WindowConnection, 'pageId'>, point: PagePoint): void
+}
+
+/** Die Befehle der Nutzer-Erweiterungen für das App-Menü (erweiterungen/28, `createUserMenu`). */
+export interface UserCommands {
+  /** Die Einträge für das Fenster vorn mit dem Ordner `environment`, in der Folge des Registers. */
+  commands(environment: AbsolutePath | undefined, language: Language): readonly UserMenuEntry[]
+  /** Etwas, das die Einträge ändern kann (Lesung, Vertrauen, Schalter, Fehlschlag, Neuladen). */
+  onChanged(listener: () => void): () => void
 }

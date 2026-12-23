@@ -6,6 +6,8 @@ import { useWorkflowRunsStore } from '../../../stores/workflow-runs'
 import { triggerSchema, waitSchema } from '../../../../../shared/workflows/triggers'
 import { asObject } from '../../../../../shared/util/as-object'
 import TriggerSchedule from './TriggerSchedule.vue'
+import TriggerEvent from './TriggerEvent.vue'
+import { coreEventNames } from '../../../../../shared/contract/events'
 
 const props = defineProps<{ value: unknown; wait?: boolean }>()
 const emit = defineEmits<{ change: [value: Record<string, unknown> | undefined] }>()
@@ -16,8 +18,8 @@ const raw = computed(() => asObject(props.value))
 const kind = computed(() => raw.value['kind'] ?? (props.wait ? 'none' : 'manual'))
 const kinds = computed(() =>
   props.wait
-    ? (['none', 'timer', 'file', 'ticket', 'feature', 'git'] as const)
-    : (['manual', 'schedule', 'file', 'ticket', 'feature', 'git', 'completion'] as const)
+    ? (['none', 'timer', 'file', 'ticket', 'feature', 'git', 'event'] as const)
+    : (['manual', 'schedule', 'file', 'ticket', 'feature', 'git', 'completion', 'event'] as const)
 )
 const valid = computed(() => props.value === undefined || v.is(props.wait ? waitSchema : triggerSchema, props.value))
 const owned = computed(() => raw.value['owner'] !== undefined)
@@ -25,6 +27,7 @@ const path = computed(() => ['ticket', 'feature', 'file'].includes(String(kind.v
 function patch(fields: Record<string, unknown>) {
   const result: Record<string, unknown> = { kind: kind.value, ...raw.value, ...fields }
   if (result['owner'] === undefined) delete result['owner']
+  if (result['where'] === undefined) delete result['where']
   emit('change', result)
 }
 function select(next: string) {
@@ -36,6 +39,7 @@ function select(next: string) {
   if (owned.value) item['owner'] = raw.value['owner']
   if (next === 'schedule') Object.assign(item, { minutes: 60, limit: 3, missed: 'ask' })
   if (next === 'timer') item['minutes'] = 5
+  if (next === 'event') item['event'] = coreEventNames[0]
   emit('change', item)
 }
 function assign(value: string) {
@@ -63,6 +67,7 @@ function assign(value: string) {
         @change="patch({ workflowId: ($event.target as HTMLInputElement).value.trim() })"
     /></label>
     <TriggerSchedule v-if="kind === 'schedule' || kind === 'timer'" :raw="raw" @patch="patch" />
+    <TriggerEvent v-if="kind === 'event'" :raw="raw" @patch="patch" />
     <template v-if="!wait">
       <label class="field"
         ><span class="caption">{{ l.owner }}</span>

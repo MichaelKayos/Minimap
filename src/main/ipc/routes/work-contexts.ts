@@ -69,13 +69,14 @@ export function routeWorkContexts(
   /** Nach einer geänderten Freigabe oder Rolle prüfen offene Ansichten neu. */
   function rightsChanged<T>(id: string, reply: WorkContextAccess<T>) {
     if ('value' in reply)
-      for (const { page } of registry.environmentPages()) publish(page, entries.accessChanged, { id })
+      for (const { page } of registry.environmentPages()) publish(page, entries.accessChanged, { id, at: Date.now() })
     return reply
   }
   /** Nach einer geänderten Struktur lesen offene Ansichten sie neu (Ticket 54). */
   function structureChanged<T>(id: string, reply: WorkContextAccess<T>) {
     if ('value' in reply)
-      for (const { page } of registry.environmentPages()) publish(page, entries.structureChanged, { id })
+      for (const { page } of registry.environmentPages())
+        publish(page, entries.structureChanged, { id, at: Date.now() })
     return reply
   }
   /** Die bestätigte Identität einer nativen Session dieses Ordners; sonst keine. */
@@ -86,24 +87,27 @@ export function routeWorkContexts(
   /** Nach Zustand oder Verknüpfungen lesen offene Listen und Editoren neu (Ticket 57). */
   function lifecycleChanged<T>(id: string, reply: WorkContextAccess<T>) {
     if ('value' in reply)
-      for (const { page } of registry.environmentPages()) publish(page, entries.lifecycleChanged, { id })
+      for (const { page } of registry.environmentPages())
+        publish(page, entries.lifecycleChanged, { id, at: Date.now() })
     return reply
   }
   /** Nach einer Entscheidung über Vorschläge lesen offene Editoren sie neu (Ticket 61). */
   function suggestionsChanged<T>(id: string, reply: WorkContextAccess<T>) {
     if ('value' in reply)
-      for (const { page } of registry.environmentPages()) publish(page, entries.suggestionsChanged, { id })
+      for (const { page } of registry.environmentPages())
+        publish(page, entries.suggestionsChanged, { id, at: Date.now() })
     return reply
   }
   /** Nach einer Zuordnung lesen Editor und Worktree-Ansicht neu (Ticket 75). */
   function assignmentsChanged<T>(reply: WorkContextAccess<T>) {
     if ('value' in reply)
-      for (const { page } of registry.environmentPages()) publish(page, entries.assignmentsChanged, {})
+      for (const { page } of registry.environmentPages()) publish(page, entries.assignmentsChanged, { at: Date.now() })
     return reply
   }
   /** Nach einer geänderten Beziehung lesen Reiter „Sessions“ und Chat neu (Ticket 58). */
   function sessionsChanged<T>(reply: WorkContextAccess<T>) {
-    if ('value' in reply) for (const { page } of registry.environmentPages()) publish(page, entries.sessionsChanged, {})
+    if ('value' in reply)
+      for (const { page } of registry.environmentPages()) publish(page, entries.sessionsChanged, { at: Date.now() })
     return reply
   }
   /** Das heutige Schreibziel der Session, bevor es wechselt. */
@@ -116,7 +120,8 @@ export function routeWorkContexts(
   /** Wechselt oder löst die Session ihr Ziel, entfällt dort die Zielfreigabe (D12): Die Rechteansicht lädt neu. */
   function released<T>(prior: string | undefined, next: string | undefined, reply: WorkContextAccess<T>) {
     if ('value' in reply && prior && prior !== next)
-      for (const { page } of registry.environmentPages()) publish(page, entries.accessChanged, { id: prior })
+      for (const { page } of registry.environmentPages())
+        publish(page, entries.accessChanged, { id: prior, at: Date.now() })
     return sessionsChanged(reply)
   }
   const bindingOf = (root: AbsolutePath, session: string) => sessionBinding(sessions, root, session)
@@ -184,7 +189,8 @@ export function routeWorkContexts(
     relink: ({ target }, sender) =>
       inWindow(sender, async (environment) => {
         const reply = await contexts.relink(environment, target)
-        if ('value' in reply) for (const { page } of registry.environmentPages()) publish(page, entries.relinked, {})
+        if ('value' in reply)
+          for (const { page } of registry.environmentPages()) publish(page, entries.relinked, { at: Date.now() })
         return reply
       }),
     assignments: (_input, sender) => inWindow(sender, (environment) => contexts.assignments(environment)),
@@ -211,7 +217,8 @@ export function routeWorkContexts(
       inWindow(sender, async (environment) => {
         const reply = await own().mark(environment, id, revision, name)
         if ('value' in reply)
-          for (const { page } of registry.environmentPages()) publish(page, entries.milestonesChanged, { id })
+          for (const { page } of registry.environmentPages())
+            publish(page, entries.milestonesChanged, { id, at: Date.now() })
         return reply
       }),
     compare: ({ id, from, to }, sender) => inWindow(sender, (environment) => own().compare(environment, id, from, to)),

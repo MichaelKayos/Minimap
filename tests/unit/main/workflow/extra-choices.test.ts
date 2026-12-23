@@ -1,6 +1,6 @@
 import { it, expect } from 'vitest'
 import { memoryAppData, failingAppData } from '@tests/fakes/app-data'
-import { extraDecisions } from '@src/main/workflow/extra-choices'
+import { extraDecisions } from '@src/main/adapters/app-data/extra-choices'
 
 const scope = { ticket: 'one', worktree: '/wt', assignment: 'original', head: 'abc' }
 const choice = {

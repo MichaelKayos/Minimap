@@ -18,17 +18,20 @@ const props = defineProps<{
   sunsetCount: number
   missingInEmpty: boolean
   root: string
+  configured: boolean
+  looseOrder: readonly string[]
   environmentPath?: string | undefined
 }>()
-const loose = computed(() => looseFeatures(props.visible, props.input.attentionOf))
+const loose = computed(() => looseFeatures(props.visible, props.looseOrder))
 const epicFeatures = computed(() => props.visible.filter((feature) => feature.epic))
 const epicTitleOf = (feature: Feature) => epicLabel(feature, props.input.epics)
 </script>
 <template>
-  <!-- Die Seite eines Epics: seine Features nach Dringlichkeit. -->
+  <!-- Die Seite eines Epics: seine Features nach Priorität. -->
   <EpicMemberList
     v-if="openCard"
     :card="openCard"
+    :configured="configured"
     :features="backlog.inEpic"
     :stats="stats"
     :query="backlog.query"
@@ -60,6 +63,7 @@ const epicTitleOf = (feature: Feature) => epicLabel(feature, props.input.epics)
   <PlainFeatureList
     v-else
     :features="backlog.plain"
+    :configured="configured"
     :stats="stats"
     :query="backlog.query"
     :visible-count="visible.length"

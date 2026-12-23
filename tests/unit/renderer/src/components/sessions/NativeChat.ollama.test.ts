@@ -2,16 +2,18 @@ import { flushPromises } from '@vue/test-utils'
 import * as v from 'valibot'
 import { afterEach, expect, it, vi } from 'vitest'
 import { mountWithApp } from '@tests/unit/mount'
-import { conversation } from '@src/shared/contract/native'
+import { conversation, storedConversation } from '@src/shared/contract/native'
 import { nativeEvent } from '@src/shared/sessions/native-session'
 import NativeChat from '@src/renderer/src/components/sessions/NativeChat.vue'
 
-// Eine Ollama-Session im Chat (ollama-integration/08): Denkschritte eingeklappt (G20), Tokens und „lokal“ (G21).
+// Eine Ollama-Session im Chat (ollama-integration/08): Denkschritte eingeklappt als Überlegung (G20, Entscheidung
+// 21.12.), Tokens und „lokal“ (G21).
 const sessionId = '0b2bcfa8-161a-4896-ae95-df56a14b722f'
 const config = { cwd: '/repo', model: 'qwen3:1.7b', effort: 'high', profile: 'read-only' }
 const base = { sessionId, providerId: 'ollama', accountId: 'local', threadId: 'thread' }
 const first = { sessionId, runId: 'one' }
-const stored = v.parse(conversation, {
+// Ein Journal von vor dem 21.12.2026: Der Speicher liest `thinking-delta` als Überlegung und reicht sie so weiter.
+const stored = v.parse(storedConversation, {
   snapshot: {
     ...base,
     sequence: 5,
@@ -73,10 +75,14 @@ async function open(value = stored) {
   return result
 }
 
-it('zeigt die Tokens des letzten Laufs mit „lokal“ und die Denkschritte eingeklappt', async () => {
+it('zeigt die Tokens des letzten Laufs mit „lokal“ und alte Denkschritte eingeklappt als Überlegung', async () => {
   const { wrapper, api } = await open()
   expect(wrapper.get('.session-words').text()).toBe('1.234 ein · 56 auslokal')
-  expect(wrapper.get('details.thinking summary').text()).toBe('Denken')
+  // Ein gespeichertes `thinking-delta` hat keinen Zeitpunkt: Die Überlegung zeigt 0 s, ihr Text bleibt.
+  const reasoning = wrapper.get<HTMLDetailsElement>('details.reasoning')
+  expect(reasoning.element.open).toBe(false)
+  expect(reasoning.get('summary').text()).toBe('Überlegt · 0 s')
+  expect(reasoning.get('.thought').text()).toBe('Erst lesen.')
   const usage = { sessionId, runId: 'two', kind: 'usage', inputTokens: 2000, outputTokens: 7, sequence: 6 }
   api.emitFor('native.updated', sessionId, v.parse(nativeEvent, usage))
   await flushPromises()

@@ -20,5 +20,10 @@
   { "name": "skip: der Ordner selbst fällt weg", "rule": { "depth": 5, "skip": [".git"] }, "parts": [".git"], "expected": false },
   { "name": "skip: ein Name, der nur ähnlich ist, bleibt", "rule": { "depth": 5, "skip": [".git"] }, "parts": [".github", "ci.yml"], "expected": true },
   { "name": "skip vor keep: was keep behielte, fällt trotzdem weg", "rule": { "depth": 1, "skip": ["dist"], "keep": [{ "depth": 0, "name": "dist" }] }, "parts": ["dist", "a.js"], "expected": false },
-  { "name": "Tiefe 5: genau die Tiefe der Regel", "rule": { "depth": 5 }, "parts": ["a", "b", "c", "d", "e", "f.md"], "expected": true }
+  { "name": "Tiefe 5: genau die Tiefe der Regel", "rule": { "depth": 5 }, "parts": ["a", "b", "c", "d", "e", "f.md"], "expected": true },
+  {"name": "prune: der Eintrag selbst bleibt", "rule": {"depth": 3, "prune": [".git"]}, "parts": ["a", ".git"], "expected": true},
+  {"name": "prune: nichts darunter", "rule": {"depth": 3, "prune": [".git"]}, "parts": ["a", ".git", "HEAD"], "expected": false},
+  {"name": "anyOf: was eine der Regeln behält", "rule": {"depth": 2, "anyOf": [{"depth": 0}, {"depth": 2, "keep": [{"depth": 0, "name": ".minimap"}]}]}, "parts": [".minimap", "a", "b"], "expected": true},
+  {"name": "anyOf: was keine behält, nicht", "rule": {"depth": 2, "anyOf": [{"depth": 0}, {"depth": 2, "keep": [{"depth": 0, "name": ".minimap"}]}]}, "parts": ["src", "a"], "expected": false},
+  {"name": "anyOf: die Tiefe außen gilt zuerst", "rule": {"depth": 1, "anyOf": [{"depth": 3}]}, "parts": ["a", "b", "c"], "expected": false}
 ]

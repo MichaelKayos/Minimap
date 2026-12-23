@@ -28,13 +28,20 @@ function source(scan: InboxScan, row: InboxClaimRow): Origin | undefined {
   if (!thread || thread.lifecycle !== 'open' || !thread.participants.includes(INBOX_OWNER)) return
   const message = thread.messages.find((m) => m.id === row.messageId)
   if (!message || message.fingerprint !== row.fingerprint || !message.to.includes(row.recipient)) return
-  if (!['assignment', 'handoff', 'question'].includes(message.kind)) return
+  // Nach einem Anspruch zählt die Zustellung. Auch eine einfache Nachricht kann als Auftrag scheitern.
+  if (!row.claimId && !['assignment', 'handoff', 'question'].includes(message.kind)) return
   return { thread, message }
 }
 
-function permitted(scan: Pick<InboxScan, 'profiles'>, origin: Origin, action: JobAction) {
+function newTarget({ message }: Origin, row: InboxClaimRow, target: string) {
+  // Nur ein gescheiterter Versuch hat noch einen Anspruch. Derselbe Empfänger bekommt dafür einen neuen Auftrag.
+  if (row.claimId && target === row.recipient) return true
+  return !message.to.includes(target) && message.from !== target
+}
+
+function permitted(scan: Pick<InboxScan, 'profiles'>, origin: Origin, row: InboxClaimRow, action: JobAction) {
   if (action.kind !== 'reassign') return true
-  if (origin.message.to.includes(action.target) || origin.message.from === action.target) return false
+  if (!newTarget(origin, row, action.target)) return false
   const profile = scan.profiles.find((p) => 'agent:' + p.id === action.target)
   if (!profile || (profile.activation === 'disabled' && profile.provider !== 'mailbox')) return false
   if (origin.message.from === INBOX_OWNER) return true
@@ -46,7 +53,7 @@ function notification(inboxId: string, origin: Origin, recipient: string, decisi
   const { thread, message } = origin
   const action = decision.action
   const target = action.kind === 'reassign' ? ' → ' + action.target : ''
-  const title = messagesFor(decision.language).inboxJobs.outcome[action.kind]
+  const title = messagesFor(decision.language).agentMessages.jobOutcome[action.kind]
   const to = [...new Set([recipient, message.from])].filter((person) => person !== INBOX_OWNER)
   return {
     inboxId,
@@ -126,14 +133,14 @@ export function createInboxJobs(coordinator: InboxCoordinator, claims: InboxClai
     }
     const scan = await createInboxScanner(files, root.value.root)()
     const origin = source(scan, row)
-    if (!scan.complete || !origin || !permitted(scan, origin, command.action)) return refused
+    if (!scan.complete || !origin || !permitted(scan, origin, row, command.action)) return refused
     const allowed = async () => {
       if (!live() || !(await coordinator.claimProof.source(root.value, row))) return false
       const current = await coordinator.resolve(context)
       if ('reason' in current || current.value.id !== root.value.id || current.value.checkout !== root.value.checkout)
         return false
       const profiles = await scanProfiles(files, root.value.root)
-      return live() && profiles.scan.result.complete && permitted(profiles.scan.result, origin, command.action)
+      return live() && profiles.scan.result.complete && permitted(profiles.scan.result, origin, row, command.action)
     }
     return publishDecision(context, command, row, origin, root.value.id, allowed)
   }

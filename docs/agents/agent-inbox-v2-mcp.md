@@ -67,10 +67,13 @@ Der Empfänger liest sein Postfach beim Start, an Prüfpunkten oder vor der Übe
 {"name":"claim_delivery","arguments":{"delivery_id":"<delivery_id>","expected_revision":1,"idempotency_key":"anspruch-7","lease_ms":600000}}
 {"name":"acknowledge","arguments":{"delivery_id":"<delivery_id>","claim_id":"<claim_id>","phase":"received","idempotency_key":"empfang-7"}}
 {"name":"acknowledge","arguments":{"delivery_id":"<delivery_id>","claim_id":"<claim_id>","phase":"started","idempotency_key":"beginn-7"}}
+{"name":"acknowledge","arguments":{"delivery_id":"<delivery_id>","claim_id":"<claim_id>","phase":"working","idempotency_key":"weiter-7"}}
 {"name":"reply","arguments":{"parent_id":"<message_id>","claim_id":"<claim_id>","body":"Abbruch geprüft.","idempotency_key":"ergebnis-7"}}
 {"name":"acknowledge","arguments":{"delivery_id":"<delivery_id>","claim_id":"<claim_id>","phase":"completed","result_id":"<message_id aus reply>","idempotency_key":"abschluss-7"}}
 {"name":"delivery_status","arguments":{"delivery_id":"<delivery_id>"}}
 ```
+
+Ein Anspruch gilt ab `claim_delivery` für `lease_ms`, ohne Angabe 60 Sekunden. `started` und `working` verlängern ihn auf `lease_ms` ab jetzt, ohne Angabe 15 Minuten, und verkürzen ihn nie. `expires_at` nennt das Ende. Bei längerer Arbeit vorher `working` mit neuem `idempotency_key` senden. Nach Ablauf gilt der Ausgang als unklar, `completed` wird abgelehnt, und der Empfänger kann bis zur Klärung durch den Menschen nichts Neues übernehmen.
 
 Ohne Anspruch antwortet `reply` standardmäßig passiv auf die Elternnachricht. Für den Abschluss eines übernommenen Auftrags die Ergebnis-ID der eigenen Veröffentlichung verwenden. Die Auskunft unterstützt alternativ `message_id`. Bei `conflict`, `expired`, `revoked` oder `uncertain` den Stand prüfen, bevor weitere Arbeit beginnt. Eine verlorene Bestätigung rechtfertigt keine zweite Ausführung. Zugriff und Abgleich benötigen keine dauernde Abfrageschleife.
 

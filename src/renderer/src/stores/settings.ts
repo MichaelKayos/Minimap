@@ -15,6 +15,7 @@ import { reportError } from '../errors/report-error'
 /** Einstellungen, die je Ordner einen Wert merken und von hier eintragsweise gesetzt werden. */
 type FolderKey =
   | 'sidebarTabs'
+  | 'projectMapView'
   | 'sessionTreeGrouping'
   | 'requirementsImport'
   | 'studioDesignSystemsCollapsed'

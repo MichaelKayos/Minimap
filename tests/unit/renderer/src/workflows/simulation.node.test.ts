@@ -36,7 +36,7 @@ describe('Simulation über die Ablaufsteuerung', () => {
     expect(current.state.status).toBe(scenario === 'compensation' ? 'cancelled' : 'completed')
     if (scenario === 'compensation') expect(current.compensated).toEqual(['task-0'])
   })
-  it.each([0, 1, 2, 3, 4])('führt die vollständige Bibliotheksvorlage %i bis ans Ende', (index) => {
+  it.each([0, 1, 2, 3, 4, 5])('führt die vollständige Bibliotheksvorlage %i bis ans Ende', (index) => {
     const run = finish(begin('success', index))
     expect(run.state.status).toBe('completed')
   })

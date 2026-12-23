@@ -1,39 +1,16 @@
 import * as v from 'valibot'
 import type { AbsolutePath, EntryPath } from '../../shared/brands'
-import { asObject } from '../../shared/util/as-object'
 import { returnSnapshot, type ReturnSnapshot } from '../../shared/workflow/return-history'
-import { reviewNotes } from '../../shared/workflow/review-notes'
-import { APP_FILES, type AppData } from '../ports/app-data'
+import type { ReviewNotes } from '../../shared/workflow/review-notes'
+import type { ReviewProfile } from '../ports/review-profile'
 import type { EnvironmentFiles } from '../ports/environment-files'
 import type { BoardState } from './board'
 import { applyNoteChange } from './review-notes'
 import { copyOfTicket } from './worktree-board'
 
-// Derselbe atomare Austausch veröffentlicht die Rückgabe und, wenn ihre Fassungen
-// noch gelten, die ausgewählten Notizen.
-const file = APP_FILES.reviewNotes
-/** Die Kommentarzeilen, die die Rückgabe ins Ticket schreibt, mit ihrer Anzahl im geschriebenen Text. */
-const marker = v.array(v.object({ line: v.string(), count: v.pipe(v.number(), v.safeInteger(), v.minValue(1)) }))
-const ledger = v.object({
-  entries: v.array(returnSnapshot),
-  pending: v.optional(returnSnapshot),
-  marker: v.optional(marker)
-})
-type Ledger = v.InferOutput<typeof ledger>
-type ReturnMarker = v.InferOutput<typeof marker>
+import type { ReturnMarker } from '../ports/review-profile'
 const unavailable = { reason: 'unavailable' } as const
-const empty = { notes: [], journal: [] }
-const historyKey = (root: string, path: string) => JSON.stringify([root, path, 'returns'])
 const linesOf = (text: string) => text.split(/\r?\n/)
-
-function decode(raw: unknown, path: string) {
-  const parsed = v.safeParse(ledger, raw === undefined ? { entries: [] } : raw)
-  if (!parsed.success) return
-  const { entries, pending } = parsed.output
-  if (pending && pending.ticket.path !== path) return
-  if (entries.every((entry) => entry.ticket.path === path)) return parsed.output
-  return
-}
 
 /**
  * Woran die Rückgabe im Ticket wiederzuerkennen ist: ihre neuen Kommentarzeilen
@@ -62,15 +39,14 @@ function written(entry: ReturnSnapshot, marks: ReturnMarker | undefined, current
 }
 
 /** Übergibt die ausgewählten Notizen, wenn ihre Fassungen noch gelten; sonst bleiben sie, wie sie sind. */
-function handOver(all: Record<string, unknown>, notesKey: string, entry: ReturnSnapshot) {
+function handOver(notes: ReviewNotes | undefined, entry: ReturnSnapshot) {
   const selected = entry.action.selected
   const targets = entry.notes.filter((note) => selected.includes(note.id))
   if (!targets.length) return true
-  const saved = v.safeParse(reviewNotes, all[notesKey])
-  if (!saved.success) return false
-  const next = applyNoteChange(saved.output, { kind: 'handoff', targets })
+  if (!notes) return false
+  const next = applyNoteChange(notes, { kind: 'handoff', targets })
   if ('reason' in next) return false
-  all[notesKey] = next
+  Object.assign(notes, next)
   return true
 }
 
@@ -88,37 +64,16 @@ export function currentTicket(
   }
 }
 
-export function returnArchive(data: AppData, root: AbsolutePath, path: string) {
-  const id = historyKey(root, path)
-  const notesKey = JSON.stringify([root, path])
-  function read() {
-    const stored = data.readChecked(file)
-    if (!stored.ok) return
-    return decode(stored.value?.[id], path)
-  }
-  function update(change: (history: Ledger, all: Record<string, unknown>) => boolean) {
-    let written = false
-    try {
-      if (!data.readChecked(file).ok) return false
-      data.update(file, (current) => {
-        const all = asObject(current)
-        const history = decode(all[id], path)
-        if (!history || !change(history, all)) return undefined
-        written = true
-        return { ...all, [id]: history }
-      })
-      return written
-    } catch {
-      return false
-    }
-  }
+export function returnArchive(data: ReviewProfile, root: AbsolutePath, path: string) {
+  const read = () => data.documents.history(root, path)
+  const update = (change: Parameters<typeof data.documents.changeHistory>[2]) =>
+    data.documents.changeHistory(root, path, change)
   function prepare(entry: ReturnSnapshot, marks: ReturnMarker = []) {
     const parsed = v.safeParse(returnSnapshot, entry)
     if (!parsed.success) return false
-    return update((history, all) => {
+    return update((history, notes) => {
       if (history.pending) return false
-      const current = v.safeParse(reviewNotes, all[notesKey] ?? empty)
-      if (!current.success || JSON.stringify(current.output.notes) !== JSON.stringify(entry.notes)) return false
+      if (!notes || JSON.stringify(notes.notes) !== JSON.stringify(entry.notes)) return false
       history.pending = parsed.output
       history.marker = marks
       return true
@@ -131,13 +86,13 @@ export function returnArchive(data: AppData, root: AbsolutePath, path: string) {
    */
   function finish(token: string, success: boolean) {
     let handedOver = false
-    const recorded = update((history, all) => {
+    const recorded = update((history, notes) => {
       const entry = history.pending
       if (entry?.id !== token) return false
       delete history.pending
       delete history.marker
       if (!success) return true
-      handedOver = handOver(all, notesKey, entry)
+      handedOver = handOver(notes, entry)
       history.entries.push(entry)
       return true
     })

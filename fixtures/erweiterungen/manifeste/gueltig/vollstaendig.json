@@ -10,7 +10,6 @@
     "pages": { "uebersicht": { "title": "overview", "filter": true } },
     "paneKinds": { "zaehlung": { "files": [".count"] } }
   },
-  "provides": ["zaehlung"],
   "uses": ["andere"],
   "events": {
     "gezaehlt": { "title": "counted", "payload": { "environment": { "type": "id" }, "art": { "type": "choice", "options": ["offen", "alle"] } } },

@@ -2,11 +2,11 @@
 import type { AbsolutePath } from '../../shared/brands'
 import type { Language } from '../../shared/i18n'
 import { messagesFor } from '../../shared/i18n'
-import { defaultConfig, normalizeConfig, withUnknownKeys } from '../../shared/workflow/config'
+import { defaultConfig, normalizeConfig } from '../../shared/workflow/config'
 import type { WorkflowConfig } from '../../shared/workflow/model'
 import { defaultBoardPrompts, defaultFeaturePrompts, defaultPrompts } from '../../shared/workflow/prompt'
-import { asObject } from '../../shared/util/as-object'
-import { APP_FILES, type AppData } from '../ports/app-data'
+import { Failed } from '../../shared/failure'
+import type { BoardConfig } from '../ports/board-config'
 
 /** Was gilt, bis der Nutzer etwas speichert. Spaltennamen und Vorlage folgen der Sprache. */
 export function workflowDefaults(language: Language): WorkflowConfig {
@@ -19,15 +19,18 @@ export function workflowDefaults(language: Language): WorkflowConfig {
 }
 
 /** Ohne gespeicherten Eintrag gilt die Vorgabe. Von Hand Geändertes wird geprüft. */
-export function workflowConfig(data: AppData, environmentPath: AbsolutePath, language: Language): WorkflowConfig {
+export function workflowConfig(data: BoardConfig, environmentPath: AbsolutePath, language: Language): WorkflowConfig {
   const defaults = workflowDefaults(language)
-  const stored = asObject(data.read(APP_FILES.workflow))[environmentPath]
-  return stored === undefined ? defaults : normalizeConfig(stored, defaults)
+  const read = data.read(environmentPath, defaults)
+  if ('reason' in read) throw new Failed('unexpected')
+  return read.value
 }
 
 /** Der gespeicherte lokale Eintrag, so wie er in der Datei steht, samt unbekannter Schlüssel. */
-export function storedWorkflowEntry(data: AppData, environmentPath: AbsolutePath): unknown {
-  return asObject(data.read(APP_FILES.workflow))[environmentPath]
+export function storedWorkflowEntry(data: BoardConfig, environmentPath: AbsolutePath): unknown {
+  const exported = data.exportEntry(environmentPath)
+  if ('reason' in exported) throw new Failed('unexpected')
+  return exported.value
 }
 
 /**
@@ -36,13 +39,12 @@ export function storedWorkflowEntry(data: AppData, environmentPath: AbsolutePath
  * `epics` (workflow-board/48); zurück kommt nur die geprüfte Konfiguration.
  */
 export function saveWorkflowConfig(
-  data: AppData,
+  data: BoardConfig,
   environmentPath: AbsolutePath,
   config: WorkflowConfig,
   language: Language
 ): WorkflowConfig {
   const next = normalizeConfig(config, workflowDefaults(language))
-  const previous = asObject(data.read(APP_FILES.workflow))[environmentPath]
-  data.setKey(APP_FILES.workflow, environmentPath, withUnknownKeys({ ...next }, previous))
+  if (data.save(environmentPath, next)) throw new Failed('unexpected')
   return next
 }

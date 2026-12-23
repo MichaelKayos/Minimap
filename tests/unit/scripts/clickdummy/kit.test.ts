@@ -14,6 +14,8 @@ import { beispielDaten, beispielOrte, langerName } from '@clickdummy/beispiel/da
 const mountClickdummy = async (options: ClickdummyOptions) => (await import('@clickdummy/kit')).mountClickdummy(options)
 const text = (): string => document.querySelector('#app')?.textContent ?? ''
 const mounted: App[] = []
+/** Der erste Test lädt die ganze App kalt; auf ausgelasteten CI-Läufern (macOS) dauert das mehr als 5 s. */
+const COLD_START = 15_000
 
 beforeEach(() => {
   vi.resetModules()
@@ -26,16 +28,23 @@ afterEach(() => {
 })
 
 describe('mountClickdummy', () => {
-  it('zeichnet im Beispiel die echte Startseite mit seinen eigenen Orten statt der Beispieldaten', async () => {
-    await import('@clickdummy/beispiel/main')
+  it(
+    'zeichnet im Beispiel die echte Startseite mit seinen eigenen Orten statt der Beispieldaten',
+    async () => {
+      await import('@clickdummy/beispiel/main')
 
-    await vi.waitFor(() => {
-      for (const { name } of beispielOrte) expect(text()).toContain(name)
-    })
-    expect(text()).toContain(messagesFor('de').start.recent)
-    // Die Orte aus tests/web/sample-data.ts sind ersetzt.
-    expect(text()).not.toContain('Werkstatt')
-  })
+      await vi.waitFor(
+        () => {
+          for (const { name } of beispielOrte) expect(text()).toContain(name)
+        },
+        { timeout: COLD_START }
+      )
+      expect(text()).toContain(messagesFor('de').start.recent)
+      // Die Orte aus tests/web/sample-data.ts sind ersetzt.
+      expect(text()).not.toContain('Werkstatt')
+    },
+    2 * COLD_START
+  )
 
   it('ergänzt die Beispieldaten nur: Was `data` nicht beantwortet, kommt aus tests/web/', async () => {
     const { app } = await mountClickdummy({

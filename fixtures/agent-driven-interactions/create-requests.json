@@ -1,0 +1,60 @@
+{
+  "valid": [
+    {
+      "name": "Kurzformat choice aus quick.mjs, ohne Zweck",
+      "args": {"requestKey":"example-choice-1","content":{"type":"choice","question":"Welche Navigation soll ich einbauen?","options":[{"id":"side","label":"Seitenleiste"},{"id":"top","label":"Kopfleiste"}]}},
+      "expect": { "purpose": "decision", "mode": "blocking", "level": "quick", "waitMs": 0 }
+    },
+    {
+      "name": "Kurzformat aus README mit waitMs",
+      "args": {"requestKey":"release-1","content":{"type":"choice","question":"Wer soll zuerst testen?","options":[{"id":"pilot","label":"Pilotteam"},{"id":"all","label":"Alle Nutzer"}]},"waitMs":15000},
+      "expect": { "purpose": "decision", "mode": "blocking", "level": "quick", "waitMs": 15000 }
+    },
+    {
+      "name": "ausführliches Beispiel aus vertrag.md",
+      "args": {
+        "requestKey": "navigation-1", "title": "Navigation auswählen", "purpose": "decision", "mode": "blocking", "level": "quick",
+        "content": { "type": "choice", "options": [{"id":"side","label":"Seitenleiste"},{"id":"top","label":"Kopfleiste"}], "recommendedId": "side" },
+        "schema": { "type":"object", "properties":{"variant":{"enum":["side","top"]}}, "required":["variant"], "additionalProperties":false }
+      },
+      "expect": { "purpose": "decision", "mode": "blocking", "level": "quick", "waitMs": 0 }
+    },
+    {
+      "name": "Quiz aus quick.mjs",
+      "args": {"requestKey":"example-quiz-1","content":{"type":"quiz","title":"Agentenwissen","items":[{"id":"count","question":"Wie viele offene Entscheidungen erzeugt ein reiner Bericht?","options":[{"id":"none","label":"Keine"},{"id":"one","label":"Eine"}],"correct":["none"],"explanation":"Ein Bericht ohne Entscheidungsbedarf wird nicht gezählt."}]}},
+      "expect": { "purpose": "quiz", "mode": "informational", "level": "quick", "waitMs": 0 }
+    },
+    {
+      "name": "Bericht aus quick.mjs",
+      "args": {"requestKey":"example-report-1","content":{"type":"report","title":"MCP im Code prüfen","revision":"97a83bd4b","findings":[{"id":"server","text":"Die Serverliste ist leer.","source":"src/main/adapters/claude-native/request.ts:54"},{"id":"live","text":"Kein Live-Test","unverified":true}]}},
+      "expect": { "purpose": "report", "mode": "informational", "level": "quick", "waitMs": 0 }
+    },
+    {
+      "name": "Custom-Seite mit eigener Stufe",
+      "args": {"requestKey":"custom-1","content":{"type":"custom","html":"<p>Test</p>"}},
+      "expect": { "purpose": "decision", "mode": "blocking", "level": "custom", "waitMs": 0 }
+    }
+  ],
+  "invalid": [
+    { "name": "requestKey mit Leerzeichen", "args": {"requestKey":"release 1","content":{"type":"scope","subject":"x"}}, "reason": "invalid_input", "path": "/requestKey", "rule": "pattern" },
+    { "name": "requestKey länger als 64 Zeichen", "args": {"requestKey":"a1234567890123456789012345678901234567890123456789012345678901234","content":{"type":"scope","subject":"x"}}, "reason": "invalid_input", "path": "/requestKey", "rule": "pattern" },
+    { "name": "waitMs über 30000", "args": {"requestKey":"k1","content":{"type":"scope","subject":"x"},"waitMs":30001}, "reason": "invalid_input", "path": "/waitMs", "rule": "out_of_range" },
+    { "name": "waitMs negativ", "args": {"requestKey":"k1","content":{"type":"scope","subject":"x"},"waitMs":-1}, "reason": "invalid_input", "path": "/waitMs", "rule": "out_of_range" },
+    { "name": "unbekannter Zweck", "args": {"requestKey":"k1","purpose":"poll","content":{"type":"scope","subject":"x"}}, "reason": "unsupported", "path": "/purpose" },
+    { "name": "Zweck als Zahl", "args": {"requestKey":"k1","purpose":3,"content":{"type":"scope","subject":"x"}}, "reason": "invalid_input", "path": "/purpose", "rule": "wrong_type" },
+    { "name": "unbekannter Modus", "args": {"requestKey":"k1","mode":"async","content":{"type":"scope","subject":"x"}}, "reason": "unsupported", "path": "/mode" },
+    { "name": "unbekannte Stufe", "args": {"requestKey":"k1","level":"wizard","content":{"type":"scope","subject":"x"}}, "reason": "unsupported", "path": "/level" },
+    { "name": "Inhalt ohne Typ", "args": {"requestKey":"k1","content":{"subject":"x"}}, "reason": "invalid_input", "path": "/content/type", "rule": "required" },
+    { "name": "Option doppelt (Negativfall choice aus quick.mjs)", "args": {"requestKey":"k1","content":{"type":"choice","question":"Q","options":[{"id":"side","label":"A"},{"id":"side","label":"B"}]}}, "reason": "invalid_input", "path": "/content/options/1/id", "rule": "unique_ids" },
+    { "name": "Empfehlung ohne passende Option", "args": {"requestKey":"k1","content":{"type":"choice","options":[{"id":"side","label":"A"},{"id":"top","label":"B"}],"recommendedId":"bottom"}}, "reason": "invalid_input", "path": "/content/recommendedId", "rule": "known_option" },
+    { "name": "nur eine Option", "args": {"requestKey":"k1","content":{"type":"choice","options":[{"id":"side","label":"A"}]}}, "reason": "invalid_input", "path": "/content/options", "rule": "too_few" },
+    { "name": "Schema mit $ref", "args": {"requestKey":"k1","content":{"type":"scope","subject":"x"},"schema":{"type":"object","properties":{"a":{"$ref":"#/defs/a"}}}}, "reason": "unsupported", "path": "/schema/properties/a/$ref" },
+    { "name": "Schema mit pattern", "args": {"requestKey":"k1","content":{"type":"scope","subject":"x"},"schema":{"type":"object","properties":{"a":{"type":"string","pattern":"^(a+)+$"}}}}, "reason": "unsupported", "path": "/schema/properties/a/pattern" },
+    { "name": "Schema mit unbekanntem Typ", "args": {"requestKey":"k1","content":{"type":"scope","subject":"x"},"schema":{"type":"object","properties":{"a":{"type":"date"}}}}, "reason": "unsupported", "path": "/schema/properties/a/type" },
+    { "name": "Schema-Wurzel ist kein Objekt", "args": {"requestKey":"k1","content":{"type":"scope","subject":"x"},"schema":{"type":"string"}}, "reason": "invalid_input", "path": "/schema/type", "rule": "allowed_value" },
+    { "name": "required nennt ein unbekanntes Feld", "args": {"requestKey":"k1","content":{"type":"scope","subject":"x"},"schema":{"type":"object","properties":{"a":{"type":"string"}},"required":["b"]}}, "reason": "invalid_input", "path": "/schema/required", "rule": "known_option" },
+    { "name": "Knoten ohne Typ, enum und const", "args": {"requestKey":"k1","content":{"type":"scope","subject":"x"},"schema":{"type":"object","properties":{"a":{"title":"A"}}}}, "reason": "invalid_input", "path": "/schema/properties/a", "rule": "invalid_value" },
+    { "name": "Ablaufdatum ohne Zeitzone", "args": {"requestKey":"k1","content":{"type":"scope","subject":"x"},"expiresAt":"2026-12-17T10:00"}, "reason": "invalid_input", "path": "/expiresAt", "rule": "timestamp" },
+    { "name": "unbekanntes Feld", "args": {"requestKey":"k1","content":{"type":"scope","subject":"x"},"target":"other-session"}, "reason": "invalid_input", "path": "/target", "rule": "unknown_field" }
+  ]
+}

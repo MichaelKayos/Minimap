@@ -2,12 +2,11 @@ import * as v from 'valibot'
 import { pointAsset, pointProof, type PointEvidence } from './point-evidence'
 import { bugSelected, type ReviewBug } from './review-bug'
 import type { ReviewNote } from './review-notes'
-import { thread } from '../agent-inbox/review-thread'
-import type { InboxMessage } from '../agent-inbox/model'
+import { reviewReference, type ReviewMessage, type ReviewReference } from './review-thread'
 
 const bugLink = v.object({ path: v.string(), hash: v.string(), title: v.string(), number: v.string() })
 const chatLink = v.object({
-  ...thread.entries.reference.entries,
+  ...reviewReference.entries,
   eventKeys: v.array(v.string()),
   messageIds: v.array(v.string())
 })
@@ -25,11 +24,7 @@ type Item = (
   | { kind: 'asset'; asset: Handoff['assets'][number] }
 ) & { key: string; selected: boolean; sources: string[] }
 
-export function linkOf(chat: {
-  reference: v.InferOutput<typeof thread.entries.reference>
-  events: { key: string }[]
-  messages: InboxMessage[]
-}) {
+export function linkOf(chat: { reference: ReviewReference; events: { key: string }[]; messages: ReviewMessage[] }) {
   return {
     ...chat.reference,
     eventKeys: chat.events.map((item) => item.key),

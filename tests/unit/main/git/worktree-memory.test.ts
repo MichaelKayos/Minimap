@@ -1,3 +1,4 @@
+import { jsonWorktrees } from '@src/main/adapters/app-data/worktree-profile'
 import { describe, expect, it, vi } from 'vitest'
 import { createWorktreeMemory } from '@src/main/git/worktree-memory'
 import type { PathPlatform } from '@src/shared/path-containment'
@@ -7,10 +8,21 @@ function memoryOf(stored: unknown, read = () => stored, platform: PathPlatform =
   const setKey = vi.fn()
   const log = { error: vi.fn() }
   const appData = fakeAppData({ read, setKey })
-  return { memory: createWorktreeMemory(appData, log, platform), setKey, log }
+  return { memory: createWorktreeMemory(jsonWorktrees(appData), log, platform), setKey, log }
 }
 
 describe('Gedächtnis der Worktrees im Benutzerdatenordner', () => {
+  it('merkt den vom Autopiloten angelegten Branch über den Neustart bis zur Wiederverwendung des Pfades', () => {
+    const { memory, setKey } = memoryOf({})
+    const owner = { kind: 'ticket' as const, feature: 'f', number: '01' }
+    const branch = 'minimap/f/01-test'
+    memory.remember('/repo', '/tree', { owner, base: 'main', automaticBranch: branch })
+    const restored = memoryOf({ '/repo': setKey.mock.calls[0]![2] }).memory
+    expect(restored.recall('/repo', '/tree', branch).automaticBranch).toBe(branch)
+    restored.remember('/repo', '/tree', { owner, base: 'main' })
+    expect(restored.recall('/repo', '/tree', branch).automaticBranch).toBeUndefined()
+  })
+
   it('liest je Umgebung und Worktree Besitzer, Basis und den Branch, der Commits voraus hatte', () => {
     const { memory } = memoryOf({
       '/repo': {
@@ -72,7 +84,7 @@ describe('Gedächtnis der Worktrees im Benutzerdatenordner', () => {
       throw new Error('gesperrt')
     })
     expect(memory.recall('/repo', '/wt', 'b')).toEqual({ hadCommits: false })
-    expect(log.error).toHaveBeenCalledWith('worktrees.read', expect.any(Error))
+    expect(log.error).toHaveBeenCalledWith('worktrees.read', 'io')
   })
 
   it('schreibt „hatte Commits“ nur beim ersten Mal je Branch und behält andere Worktrees', () => {

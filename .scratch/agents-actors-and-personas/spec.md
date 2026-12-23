@@ -55,6 +55,7 @@ Produktentscheidungen vom 16. Dezember 2026 für die nächste Iteration. Der Cli
 
 ## Pläne und Entwürfe
 
+- [Minimap-Agenten: Mini-Brain, Big-Brain, Laufzeit und Harness](specs/minimap-agenten.md) (2026-12-20, Entwurf): Agent wie ein NPC mit Verhaltensbaum und angebundenem LLM, mitgelieferter Agent, Module und Grenzen, Zusammenstöße mit PR #115; Tickets 69–71.
 - [Akteure, Teams und Nutzerperspektiven](specs/akteure.md) beschreibt Systemgrenzen, Datengrundlage und Simulationen am Beispiel des Wareneingangs.
 - [Zusammenarbeit mit KI-Teammitgliedern](specs/zusammenarbeit.md) beschreibt Präsenz, Projektwissen, Delegation, Rechte, Vorlagen und die offenen Architekturvarianten.
 - [Interview und Freigabe](specs/ideation-interview.md) dokumentiert den Weg von der ersten Nachricht zum überarbeiteten Entwurf und die geplante Übergabe.

@@ -18,10 +18,10 @@ export function announceSettled(
 ): Disposable {
   return contexts.onSettled(({ area, session, contexts: ids }) => {
     for (const { page } of registry.environmentPages()) {
-      if (area === 'context') publish(page, entries.sessionsChanged, {})
-      if (area === 'sources') publish(page, workContextSources.changed, { session })
-      if (area === 'continuation') publish(page, workContextContinuations.changed, { session })
-      for (const id of ids) publish(page, entries.accessChanged, { id })
+      if (area === 'context') publish(page, entries.sessionsChanged, { at: Date.now() })
+      if (area === 'sources') publish(page, workContextSources.changed, { session, at: Date.now() })
+      if (area === 'continuation') publish(page, workContextContinuations.changed, { session, at: Date.now() })
+      for (const id of ids) publish(page, entries.accessChanged, { id, at: Date.now() })
     }
   })
 }

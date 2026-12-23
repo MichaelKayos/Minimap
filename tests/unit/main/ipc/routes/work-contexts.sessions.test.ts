@@ -112,9 +112,9 @@ describe('Sessions eines Arbeitsstands in der Route (Ticket 58)', () => {
     )
     route.values.length = 0
     await route.call(workContexts.attachSession, { contextId: second, session: 'sitzung-1', origin: false }, page(1))
-    expect(route.values).toContainEqual(['work-contexts.access-changed', { id: first }])
+    expect(route.values).toContainEqual(['work-contexts.access-changed', { id: first, at: expect.any(Number) }])
     route.values.length = 0
     await route.call(workContexts.detachSession, { session: 'sitzung-1' }, page(1))
-    expect(route.values).toContainEqual(['work-contexts.access-changed', { id: second }])
+    expect(route.values).toContainEqual(['work-contexts.access-changed', { id: second, at: expect.any(Number) }])
   })
 })

@@ -1,92 +1,51 @@
+import { jsonWorkflows } from '@src/main/adapters/app-data/workflow-profile'
 import { afterEach, beforeEach, it, expect, vi } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createAppData } from '@src/main/adapters/app-data'
-import { createWorkflowRuns, createRunMonitor, type WorkflowExecutor } from '@src/main/workflows'
+import { createWorkflowRuns } from '@src/main/workflows'
 import { absolutePath } from '@src/shared/brands'
 import type { WorkflowDefinition } from '@src/shared/workflows/model'
 import { scheduleDue } from '@src/shared/workflows/triggers'
+import { harness, ok, shape, version } from './trigger-harness'
 
-const shape = { x: 1, y: 1, width: 20, height: 30 }
-const version = { id: 'def', version: '1' }
 let directory = ''
 beforeEach(() => {
   directory = mkdtempSync(join(tmpdir(), 'triggers-'))
 })
 afterEach(() => rmSync(directory, { recursive: true, force: true }))
-function ok<T extends object>(result: T): Exclude<T, { reason: string }>
-function ok(result: object) {
-  if ('reason' in result) throw new Error(String(result.reason))
-  return result
-}
-function setup(trigger: Record<string, unknown>, wait?: Record<string, unknown>) {
-  const node: WorkflowDefinition = {
-    ...version,
-    name: 'Test',
-    nodes: [
-      { ...shape, id: 'start', kind: 'start', settings: { trigger } },
-      { ...shape, id: 'job', kind: 'human', settings: { completion: wait ? 'result' : 'confirmation', wait } },
-      { ...shape, id: 'end', kind: 'end' }
-    ],
-    lanes: [],
-    flows: [
-      { id: 'one', sourceId: 'start', targetId: 'job' },
-      { id: 'two', sourceId: 'job', targetId: 'end' }
-    ]
-  }
-  const document = { definition: node, file: 'file', revision: 'one', metadata: { targetNamespace: 'test' } }
-  const actor: WorkflowExecutor = {
-    available: () => true,
-    execute: vi.fn(async () => ({ value: { kind: 'complete' as const } }))
-  }
-  const source = { now: 1_000_000, stamp: 'baseline', fingerprint: 'allowed' }
-  const fresh = () =>
-    createRunMonitor({
-      data: createAppData((name) => join(directory, name)),
-      environment: absolutePath('/a'),
-      library: { version: async () => document },
-      executors: [actor],
-      authority: () => ({ allowed: true, level: 'full', connected: true, fingerprint: source.fingerprint }),
-      changed: vi.fn(),
-      triggers: { now: () => source.now, read: async () => source.stamp }
-    })
-  const monitor = fresh()
-  const plan = async () => ok(await monitor.preview(version)).plan
-  async function activate() {
-    const p = await plan()
-    return monitor.triggers.activate({ plan: p, values: {}, keys: p.permissions.map((row) => row.key) })
-  }
-  const list = () => ok(monitor.list()).items
-  return { monitor, fresh, source, actor, document, plan, activate, list }
-}
+const setup = (trigger: Record<string, unknown>, wait?: Record<string, unknown>) => harness(directory, trigger, wait)
+const docs = { environment: '/a', folder: 'docs' }
+const head = { environment: '/a', checkout: '', from: 'a'.repeat(40), to: 'b'.repeat(40), branch: 'main' }
 
 it('startet erst nach lokaler Freigabe und verarbeitet eine Änderung auch nach Neustart nur einmal', async () => {
-  const { monitor, fresh, source, plan, activate, list } = setup({ kind: 'file', path: 'docs/a.md' })
-  await monitor.tick()
+  const { monitor, fresh, source, plan, activate, list, deliver, happen } = setup({ kind: 'file', path: 'docs/a.md' })
+  await deliver('files.changed', docs)
   expect(list()).toEqual([])
   expect(await monitor.triggers.activate({ plan: await plan(), values: {}, keys: [] })).toEqual({ reason: 'denied' })
   ok(await activate())
-  await monitor.tick()
+  await deliver('files.changed', docs)
   expect(list()).toEqual([])
   source.stamp = 'new'
-  await Promise.all([monitor.tick(), monitor.tick()])
+  const event = happen('files.changed', docs)
+  await Promise.all([monitor.wake(event), monitor.wake(event)])
   await vi.waitFor(() => expect(list()[0]?.run.checkpoints.at(-1)?.state.status).toBe('completed'))
-  await fresh().tick()
+  await fresh().open()
   expect(list()).toHaveLength(1)
 })
 it('setzt nach Entzug oder Profilwechsel aus und genehmigt niemals automatisch', async () => {
-  const { monitor, source, activate, list } = setup({ kind: 'git' })
+  const { monitor, source, activate, list, deliver } = setup({ kind: 'git' })
   ok(await activate())
   ok(monitor.revoke('file'))
   source.stamp = 'next'
-  await monitor.tick()
+  await deliver('git.head-moved', head)
   expect(list()).toHaveLength(0)
   expect(ok(monitor.triggers.status()).entries[0]?.status).toBe('paused')
   ok(await activate())
   source.fingerprint = 'other'
   source.stamp = 'next2'
-  await monitor.tick()
+  await deliver('git.head-moved', head)
   expect(list()).toHaveLength(0)
 })
 it('prüft Zuständigkeit und verweigert automatische Starts für manuelle Auslöser', async () => {
@@ -129,7 +88,7 @@ it.each([
   { kind: 'timer', minutes: 1 },
   { kind: 'file', path: 'docs/result.md' }
 ])('wartet dauerhaft ohne eine interaktive Session zu starten', async (wait) => {
-  const { monitor, source, actor, fresh, plan, list } = setup({ kind: 'manual' }, wait)
+  const { monitor, source, actor, fresh, plan, list, deliver } = setup({ kind: 'manual' }, wait)
   const p = await plan()
   ok(await monitor.start({ plan: p, keys: p.permissions.map((r) => r.key), values: {} }))
   await vi.waitFor(() => expect(list()[0]?.run.checkpoints.at(-1)?.state.status).toBe('waiting'))
@@ -138,7 +97,9 @@ it.each([
   expect(list()[0]?.run.checkpoints.at(-1)?.state.status).toBe('waiting')
   source.now += 60000
   source.stamp = 'next'
-  await restored.tick()
+  // Der Zeitgeber an der Uhr, die Datei auf ihr Ereignis.
+  if (wait.kind === 'timer') await restored.tick()
+  else await deliver('files.changed', docs, restored)
   await vi.waitFor(() => expect(list()[0]?.run.checkpoints.at(-1)?.state.status).toBe('completed'))
   expect(actor.execute).not.toHaveBeenCalled()
 })
@@ -152,7 +113,7 @@ it('pausiert nach geänderter Fassung und behält die Wahl der zugewiesenen Pers
   ok(await context.activate())
   context.document.file = 'changed'
   context.source.stamp = 'new'
-  await context.monitor.tick()
+  await context.deliver('git.head-moved', head)
   expect(context.list()).toHaveLength(0)
   expect(ok(context.monitor.triggers.status()).entries[0]?.status).toBe('paused')
   ok(context.monitor.triggers.deactivate('file'))
@@ -170,7 +131,7 @@ it('verweigert die Übernahme eines Zeitereignisses durch eine manuelle Antwort'
   const pending = list()[0]?.run.checkpoints.at(-1)?.state.pending[0]
   if (!pending?.questionId) throw new Error('Zeitereignis fehlt')
   expect(
-    monitor.control({
+    await monitor.control({
       kind: 'answer',
       runId,
       sequence: 2,
@@ -183,10 +144,7 @@ it('verweigert die Übernahme eines Zeitereignisses durch eine manuelle Antwort'
 
 it('überspringt über Aufrufe vermittelte Zyklen und übernimmt unabhängige Abschlüsse nur einmal', async () => {
   const context = setup({ kind: 'completion', workflowId: 'child' })
-  const runs = createWorkflowRuns(
-    createAppData((name) => join(directory, name)),
-    absolutePath('/a')
-  )
+  const runs = createWorkflowRuns(jsonWorkflows(createAppData((name) => join(directory, name))), absolutePath('/a'))
   function finish(id: string, runId: string, parent?: string) {
     const simple: WorkflowDefinition = {
       id,
@@ -205,11 +163,12 @@ it('überspringt über Aufrufe vermittelte Zyklen und übernimmt unabhängige Ab
   ok(await context.activate())
   finish('def', 'parent')
   finish('child', 'nested', 'parent')
-  await context.monitor.tick()
+  const ended = (run: string) => context.deliver('workflow.run-ended', { environment: '/a', run, outcome: 'completed' })
+  await ended('nested')
   expect(context.actor.execute).not.toHaveBeenCalled()
   finish('child', 'independent')
-  await context.monitor.tick()
+  await ended('independent')
   await vi.waitFor(() => expect(context.actor.execute).toHaveBeenCalledOnce())
-  await context.monitor.tick()
+  await ended('independent')
   expect(context.actor.execute).toHaveBeenCalledOnce()
 })

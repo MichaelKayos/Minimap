@@ -2,6 +2,7 @@ import type { NativeDraft } from '../../../shared/contract/native'
 import type { Messages } from '../../../shared/i18n'
 import { referenceLabel } from './native-options'
 import type { NativeReason } from '../../../shared/sessions/native-values'
+import type { NativeCapabilities } from '../../../shared/sessions/native-provider'
 import { maxContextBytes, imageFile, officeFile } from '../../../shared/sessions/native-context'
 
 type Reference = NativeDraft['references'][number]
@@ -74,7 +75,19 @@ export function referenceName(ref: Reference, messages: Messages) {
   if (ref.kind === 'skill' || ref.kind === 'attachment') return messages.nativeReferences[ref.kind] + ' · ' + name
   if (ref.kind === 'review-line') return messages.nativeChat.review[ref.side] + ' · ' + name
   if (ref.kind === 'quote') return messages.nativeChat.quoted + ' · ' + name
+  if (ref.kind === 'glance') return messages.nativeReferences.glance
   return name
+}
+/**
+ * Ob der Composer den Blick anhängen kann (agenten-zugriff/11): nur mit bestätigten Anhängen des Anbieters und einem
+ * Modell mit Bildern; sonst der Grund. Ohne Fähigkeiten oder Modell `undefined`: noch nichts zu sagen.
+ */
+export function glanceAvailability(capabilities: NativeCapabilities | undefined, model: string | undefined) {
+  if (!capabilities || model === undefined) return undefined
+  if (capabilities.features.attachments !== 'confirmed') return 'no-attachments' as const
+  return capabilities.models.find((item) => item.id === model)?.images === true
+    ? ('ready' as const)
+    : ('no-images' as const)
 }
 export function contextFailure(reason: NativeReason) {
   if (reason === 'invalid-input') return 'stale'

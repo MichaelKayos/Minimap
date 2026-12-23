@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { SECTION_END, SECTION_START, setupTemplateIds, type SetupTemplateId } from '@src/shared/setup/model'
-import { builtinTemplates, fillPlaceholders, fillSection } from '@src/shared/setup/templates'
+import { builtinSetupTemplates, fillSetupPlaceholders, fillSection } from '@src/shared/setup/templates'
 import {
   appendSection,
   planContent,
@@ -12,20 +12,31 @@ import {
 } from '@src/shared/setup/plan'
 
 it.each(['de', 'en'] as const)('erklärt in %s das Urteil der schreibgeschützten Review', (language) => {
-  const tracker = builtinTemplates['issue-tracker'].text[language]
+  const tracker = builtinSetupTemplates['issue-tracker'].text[language]
   expect(tracker).toContain('  - Prüfung: <Art> · <Erwartung> · <Referenz>')
   expect(tracker).toContain('Review: abnehmen —')
   expect(tracker).toContain('Review: zurückgeben —')
   expect(tracker).toContain(language === 'de' ? 'schreibgeschützt' : 'read-only')
 })
 
+it.each([
+  ['de', 'Einstellungen › Workflow › Vorlagen › Variablen'],
+  ['en', 'Settings › Workflow › Templates › Variables']
+] as const)('verweist in %s auf den Katalog der Vorlagenvariablen (cli-aufrufe/38, Q27)', (language, place) => {
+  const tracker = builtinSetupTemplates['issue-tracker']
+  expect(tracker.version).toBe(4)
+  expect(tracker.text[language]).toContain(place)
+  // Die Variablen des Katalogs bleiben in der Datei stehen, nur `{{tickets}}` und `{{project}}` setzt die Einrichtung ein.
+  expect(fillSetupPlaceholders(tracker.text[language], { project: 'P', tickets: 't' })).toContain('`{{branch}}`')
+})
+
 const templates = Object.fromEntries(
   setupTemplateIds.map((id) => [
     id,
     {
-      text: fillPlaceholders(builtinTemplates[id].text.de, { project: 'Demo', tickets: 'tickets' }),
+      text: fillSetupPlaceholders(builtinSetupTemplates[id].text.de, { project: 'Demo', tickets: 'tickets' }),
       source: 'builtin',
-      version: builtinTemplates[id].version
+      version: builtinSetupTemplates[id].version
     }
   ])
 ) as Record<SetupTemplateId, ResolvedTemplate>
@@ -41,14 +52,14 @@ const actions = (files: Record<string, Probe>) =>
 describe('Platzhalter', () => {
   it('setzt Projektname und Ticket-Ordner ein und lässt andere stehen', () => {
     expect(
-      fillPlaceholders('{{project}} in {{tickets}}/ mit {{file}}', { project: 'Nordlicht', tickets: '.scratch' })
+      fillSetupPlaceholders('{{project}} in {{tickets}}/ mit {{file}}', { project: 'Nordlicht', tickets: '.scratch' })
     ).toBe('Nordlicht in .scratch/ mit {{file}}')
   })
 
   it('setzt in die eingebauten Vorlagen beider Sprachen alles ein', () => {
     for (const id of setupTemplateIds) {
       for (const language of ['de', 'en'] as const) {
-        const text = fillPlaceholders(builtinTemplates[id].text[language], { project: 'P', tickets: 't' })
+        const text = fillSetupPlaceholders(builtinSetupTemplates[id].text[language], { project: 'P', tickets: 't' })
         expect(text).not.toMatch(/\{\{(project|tickets)\}\}/)
         expect(text.endsWith('\n')).toBe(true)
       }
@@ -62,7 +73,7 @@ describe('Platzhalter', () => {
   it('bringt keine Minimap-eigenen Bereiche oder Sprachregeln mit', () => {
     for (const id of setupTemplateIds) {
       for (const language of ['de', 'en'] as const) {
-        expect(builtinTemplates[id].text[language]).not.toMatch(/app-rahmen|workflow-board|Früher:|German|Deutsch/)
+        expect(builtinSetupTemplates[id].text[language]).not.toMatch(/app-rahmen|workflow-board|Früher:|German|Deutsch/)
       }
     }
   })
@@ -201,7 +212,7 @@ describe('setup.json', () => {
         'GLOSSARY.md': { template: 'glossary', templateVersion: 1, source: 'builtin', mode: 'skipped' },
         'docs/agents/issue-tracker.md': {
           template: 'issue-tracker',
-          templateVersion: 3,
+          templateVersion: 4,
           source: 'builtin',
           mode: 'file',
           hash: hashText(templates['issue-tracker'].text)

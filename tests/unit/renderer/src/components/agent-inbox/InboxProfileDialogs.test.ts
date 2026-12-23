@@ -13,7 +13,7 @@ const profile: AgentProfile = {
   description: 'Prüft Änderungen',
   body: 'Nur prüfen',
   activation: 'manual',
-  capabilityProfile: 'edit',
+  capabilityProfile: 'workspace',
   allowedTargets: ['human:owner'],
   model: 'default',
   effort: 'default',
@@ -28,9 +28,10 @@ const snapshot: InboxSnapshot = {
 }
 let mounted: VueWrapper | undefined
 
-function show(initial: 'list' | 'new', overrides = {}) {
+function show(initial: 'list' | 'new', overrides = {}, attach = false) {
   const { wrapper, pinia, api } = mountWithApp(InboxProfileDialogs, {
     props: { initial },
+    attach,
     api: {
       inbox: {
         previewProfile: vi.fn().mockResolvedValue({ ok: true, id: 'tester', markdown: '---' }),
@@ -137,5 +138,29 @@ it('behält Gemini und das gewählte Modell vom ersten Schritt bis zum Speichern
   await flushPromises()
   expect(api.inbox.saveProfile).toHaveBeenCalledWith(
     expect.objectContaining({ fields: expect.objectContaining({ provider: 'gemini', model: 'gemini-test-dynamic' }) })
+  )
+})
+
+it('fragt beim Speichern mit `full` an Ort und Stelle nach und schreibt erst nach „Bestätigen“ (cli-aufrufe/41)', async () => {
+  const { wrapper, api } = show('new', {}, true)
+  await wrapper.get('[name=agent-name]').setValue('Bau')
+  await wrapper.get('form').trigger('submit')
+  await wrapper.get('[name=inbox-capability][value=full]').setValue(true)
+  await wrapper.get('form').trigger('submit')
+  await flushPromises()
+  const group = wrapper.get('.full-confirmation')
+  expect(group.attributes('aria-label')).toBe('eigene Einstellungen')
+  expect(group.get('.state').text()).toBe('Bestätigung offen')
+  expect(document.activeElement).toBe(group.get('.confirm').element)
+  await wrapper.get('form').trigger('submit')
+  await group.get('.cancel').trigger('click')
+  await flushPromises()
+  expect(api.inbox.saveProfile).not.toHaveBeenCalled()
+  expect(wrapper.find('.full-confirmation').exists()).toBe(false)
+  await wrapper.get('form').trigger('submit')
+  await wrapper.get('.full-confirmation .confirm').trigger('click')
+  await flushPromises()
+  expect(api.inbox.saveProfile).toHaveBeenCalledWith(
+    expect.objectContaining({ fields: expect.objectContaining({ capabilityProfile: 'full' }) })
   )
 })

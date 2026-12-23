@@ -120,7 +120,7 @@ describe('EnvironmentView: Verlauf der Ansichten', () => {
     const titles = { inbox: 'E', clarify: 'K', ready: 'B', build: 'B', verify: 'N', closed: 'G' }
     useWorkflowStateStore().config = {
       ...defaultConfig(titles, 'a', 'b', 'c'),
-      epics: [{ id: 'welt', title: 'Welt', description: '' }]
+      epics: [{ id: 'welt', title: 'Welt', description: '', features: [] }]
     }
     useWorkflowStateStore().snapshot = snapshot({
       features: [feature({ id: 'dorf', path: '.scratch/dorf', epic: 'welt' })]

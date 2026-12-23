@@ -5,18 +5,22 @@ import { parsedJson } from '../../../shared/workflow/repo-config'
 import { attachCommand } from '../claude-cli'
 import { fromSession, sessionReadSupport } from '../turn-stream'
 import type { AgentProvider, AgentSessions } from '../../ports/agent-provider'
-import type { ClaudeCli, ClaudeProcess } from '../../ports/claude-cli'
+import type { ClaudeCli } from '../../ports/claude-cli'
+import type { CliCalls } from '../../ports/agent-cli'
+import { CLAUDE_AUTH_STATUS } from '../../../shared/cli-calls/claude-runs'
 import type { ClaudeData } from '../../ports/claude-data'
 import { createBackgroundTurns } from './background-turns'
 import { claudePrintAuth, claudeTurns } from './turns'
 import type { ClaudeTurnSettings } from './turn-settings'
+import type { PromptText } from '../../../shared/prompts/compose'
 export { claudeTurnSettings } from './turn-settings'
 
 const authSchema = v.object({ loggedIn: v.boolean(), authMethod: v.optional(v.string()) })
 
-async function authStatus(platform: Pick<ClaudeProcess, 'runClaude'>): Promise<ProviderAuthStatus> {
-  const status = await fromSession(() => platform.runClaude(['auth', 'status', '--json']))
-  if (!status.ok) return 'unavailable'
+/** Ohne Pipes: `claude auth status --json` mit der Umgebung der Plattform (`claude.sessions`). */
+async function authStatus(calls: Pick<CliCalls, 'run'>): Promise<ProviderAuthStatus> {
+  const status = await fromSession(() => calls.run('claude.sessions', { values: CLAUDE_AUTH_STATUS }))
+  if (!status.ok || 'reason' in status.value) return 'unavailable'
   const result = status.value
   const read = v.safeParse(authSchema, parsedJson(result.stdout))
   if (!read.success) return 'unknown'
@@ -32,13 +36,9 @@ const printAuthStates: Partial<Record<Awaited<ReturnType<typeof claudePrintAuth>
   unsupported: 'unavailable'
 }
 
-async function printAuthStatus(
-  print: NonNullable<ClaudeProcess['printClaude']>,
-  settings?: ClaudeTurnSettings
-): Promise<ProviderAuthStatus> {
+async function printAuthStatus(calls: CliCalls, settings?: ClaudeTurnSettings): Promise<ProviderAuthStatus> {
   if (settings && !(await settings.available().catch(() => false))) return 'unavailable'
-  const state = await claudePrintAuth(print, {
-    stdin: '',
+  const state = await claudePrintAuth(calls, {
     deadline: Date.now() + 10_000,
     signal: new AbortController().signal
   })
@@ -46,10 +46,11 @@ async function printAuthStatus(
 }
 
 export function claudeProvider(
-  platform: ClaudeProcess,
+  calls: CliCalls,
   cli: ClaudeCli,
   data: ClaudeData,
-  turnSettings?: ClaudeTurnSettings
+  turnSettings?: ClaudeTurnSettings,
+  promptText?: PromptText
 ): AgentProvider & { sessions: AgentSessions } {
   const {
     listSessions,
@@ -58,19 +59,19 @@ export function claudeProvider(
     claudeDefaults: _claudeDefaults,
     ...metadata
   } = data
-  const print = platform.printClaude?.bind(platform)
+  const print = calls.pipes
   return {
     id: 'claude',
-    authStatus: () => (print ? printAuthStatus(print, turnSettings) : authStatus(platform)),
-    ...(print && turnSettings ? { turns: claudeTurns(print, turnSettings) } : {}),
+    authStatus: () => (print ? printAuthStatus(calls, turnSettings) : authStatus(calls)),
+    ...(print && turnSettings ? { turns: claudeTurns(calls, turnSettings, promptText) } : {}),
     sessions: {
-      ...(print && turnSettings ? { backgroundTurns: createBackgroundTurns(print, turnSettings) } : {}),
+      ...(print && turnSettings ? { backgroundTurns: createBackgroundTurns(calls, turnSettings) } : {}),
       listAgents: (options) => fromSession(() => cli.listAgents(options)),
       startInBackground: (...args) => cli.startInBackground(...args),
       resumeInBackground: (...args) => cli.resumeInBackground(...args),
-      attach(attachId) {
+      attach(attachId, cwd) {
         try {
-          return { ok: true, value: attachCommand(platform, attachId) }
+          return { ok: true, value: attachCommand(calls, attachId, cwd) }
         } catch (error) {
           return { ok: false, failure: failureOf(error) }
         }

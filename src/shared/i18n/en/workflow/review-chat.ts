@@ -19,5 +19,8 @@ export const reviewChat: Messages['workflow']['reviewChat'] = {
   missing: 'Original revision unavailable',
   retry: 'Try again',
   discard: 'Discard question',
-  empty: 'No messages yet'
+  empty: 'No messages yet',
+  recipient: 'Recipient',
+  draft: 'Draft',
+  send: 'Send'
 }

@@ -63,7 +63,7 @@ async function setup(attachments = 'confirmed') {
   const { wrapper, api, pinia } = mountWithApp(NativeHandoff, {
     attach: true,
     language: 'de',
-    props: { snapshot, draft: newDraft(), title: 'Test', cwd: '/repo', disabled: false, rows: [], texts: new Map() },
+    props: { snapshot, draft: newDraft(), title: 'Test', cwd: '/repo', disabled: false, rows: [] },
     api: {
       providers: { targets: vi.fn().mockResolvedValue(Object.values(targets)) },
       native: {

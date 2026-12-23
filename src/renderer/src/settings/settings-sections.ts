@@ -11,8 +11,10 @@ export const SETTINGS_GROUPS = {
   general: ['general'],
   documents: ['documents'],
   'environment-file': ['environment-file'],
-  providers: ['providers', 'connections', 'ollama'],
+  providers: ['providers', 'connections', 'calls', 'ollama'],
   inbox: ['inbox-messages', 'inbox-execution', 'inbox-communication', 'inbox-connections'],
+  /** Die Aktivierung der Entscheidungen in diesem Ordner (agent-driven-interactions/10). */
+  interactions: ['interactions'],
   autopilot: ['autopilot'],
   workflow: ['workflow', 'workflow-templates'],
   extensions: ['extensions'],
@@ -26,7 +28,10 @@ const groupIds = Object.keys(SETTINGS_GROUPS) as SettingsGroupId[]
 export const sectionIds: readonly SectionId[] = groupIds.flatMap((group) => [...SETTINGS_GROUPS[group]])
 
 /** Gruppen, die eine Kern-Erweiterung mitbringt: Läuft sie nicht, fehlt die Gruppe. */
-const GROUP_PLUGINS: Partial<Record<SettingsGroupId, string>> = { inbox: 'inbox' }
+const GROUP_PLUGINS: Partial<Record<SettingsGroupId, string>> = {
+  inbox: 'inbox',
+  interactions: 'interactions'
+}
 
 export function groupOf(section: SectionId): SettingsGroupId {
   return groupIds.find((group) => (SETTINGS_GROUPS[group] as readonly string[]).includes(section)) ?? 'general'
@@ -47,7 +52,13 @@ export function shownGroups(running: ReadonlySet<string>): SettingsGroupId[] {
 }
 
 /** Abschnitte, die als Ganzes nur für den geöffneten Ordner gelten: Die Geltung steht einmal im Kopf (Entscheidung 16). */
-const FOLDER_GROUPS: ReadonlySet<SettingsGroupId> = new Set(['environment-file', 'inbox', 'autopilot', 'workflow'])
+const FOLDER_GROUPS: ReadonlySet<SettingsGroupId> = new Set([
+  'environment-file',
+  'inbox',
+  'interactions',
+  'autopilot',
+  'workflow'
+])
 
 export const isFolderSection = (section: SectionId): boolean => FOLDER_GROUPS.has(groupOf(section))
 

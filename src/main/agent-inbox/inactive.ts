@@ -3,7 +3,7 @@ import { INBOX_OWNER } from '../../shared/agent-inbox/questions'
 import type { InboxSnapshot } from '../../shared/agent-inbox/model'
 import type { DeliverySnapshot } from '../../shared/agent-inbox/delivery'
 import type { InboxMemory } from '../../shared/agent-inbox/view-memory'
-import { APP_FILES, type AppData } from '../ports/app-data'
+import type { InboxProfile } from '../ports/inbox-profile'
 import type { EnvironmentFiles } from '../ports/environment-files'
 import { readInboxMemory } from './notices'
 import type { InboxThreadWriter } from './thread-writer'
@@ -38,13 +38,6 @@ function settled(message: Conversation['messages'][number], cutoff: number, seen
   return Date.parse(message.createdAt) <= cutoff && (message.from === INBOX_OWNER || seen.has(message.id))
 }
 
-function hasDraft(data: AppData, path: AbsolutePath, id: string) {
-  const stored = data.readChecked(APP_FILES.inboxDrafts)
-  if (!stored.ok) return true
-  if (stored.value === undefined) return false
-  return Object.hasOwn(stored.value, JSON.stringify([path, id]))
-}
-
 async function unchanged(files: EnvironmentFiles, root: AbsolutePath, thread: Conversation) {
   const dir = childEntry(childEntry(childEntry(ROOT_ENTRY, '.minimap'), 'chats'), thread.id)
   if (!dir) return false
@@ -67,7 +60,7 @@ interface Parts {
   files: EnvironmentFiles
   writer: Pick<InboxThreadWriter, 'change'>
   delivery: Pick<InboxDelivery, 'read'>
-  data: AppData
+  data: InboxProfile
   current: (root: AbsolutePath) => InboxSnapshot | undefined
   live: () => boolean
 }
@@ -85,7 +78,7 @@ export async function archiveInactive(parts: Parts) {
     let count = 0
     for (const thread of snapshot.threads) {
       if (thread.id === parts.visible) continue
-      if (!archiveEligible(thread, status, memory, Date.now(), hasDraft(data, root, thread.id))) continue
+      if (!archiveEligible(thread, status, memory, Date.now(), data.hasDraft(root, thread.id))) continue
       const saved = await writer.change(root, { threadId: thread.id, change: { kind: 'archive' } }, async (loaded) => {
         if (
           loaded.lifecycle !== 'open' ||
@@ -98,7 +91,7 @@ export async function archiveInactive(parts: Parts) {
         return (
           live() &&
           current(root) === snapshot &&
-          archiveEligible(thread, latest, readInboxMemory(data, root), Date.now(), hasDraft(data, root, thread.id))
+          archiveEligible(thread, latest, readInboxMemory(data, root), Date.now(), data.hasDraft(root, thread.id))
         )
       })
       if ('ok' in saved) count++

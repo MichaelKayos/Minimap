@@ -11,8 +11,8 @@ import { useWorkflowBoardStore } from '@src/renderer/src/stores/workflow-board'
 import { useWorkflowNoticesStore } from '@src/renderer/src/stores/workflow-notices'
 
 const epics = [
-  { id: 'welt', title: 'Welt', description: '' },
-  { id: 'farm', title: 'Farm', description: '' }
+  { id: 'welt', title: 'Welt', description: '', features: [] },
+  { id: 'farm', title: 'Farm', description: '', features: [] }
 ]
 const alpha = feature({
   id: 'alpha',
@@ -170,7 +170,8 @@ describe('Neues Feature: Feld „Epic“', () => {
     expect(api.workflow.saveConfig.mock.calls[0]![0].config.epics.at(-1)).toEqual({
       id: 'farm-und-wirtschaft',
       title: 'Farm und Wirtschaft',
-      description: 'Felder.'
+      description: 'Felder.',
+      features: []
     })
     expect(api.workflow.createFeature).toHaveBeenCalledWith(expect.objectContaining({ epic: 'farm-und-wirtschaft' }))
     wrapper.unmount()
@@ -261,7 +262,8 @@ describe('Feature bearbeiten: Feld „Epic“', () => {
     expect(api.workflow.saveConfig.mock.calls[0]![0].config.epics.at(-1)).toEqual({
       id: 'aussen',
       title: 'Außen',
-      description: ''
+      description: '',
+      features: []
     })
     expect(api.workflow.editFeature).toHaveBeenCalledWith(expect.objectContaining({ epic: 'aussen' }))
     wrapper.unmount()

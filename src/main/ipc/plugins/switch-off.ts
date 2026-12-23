@@ -3,7 +3,7 @@
  * schließt jedes Fenster eines Ordners ihre Felder ab (Speichern, Verwerfen, Abbrechen wie beim Schließen einer
  * geänderten Datei), das schaltende zuerst, dann die übrigen eines nach dem anderen, wie beim Beenden der App. Dann
  * fragt das schaltende Fenster nach ihrer laufenden Arbeit mit der Rückfrage des Beendens (Inbox: laufende Turns).
- * „Abbrechen“ an einer Stelle lässt die Erweiterung an. Abschalten selbst geht danach über `disabledPlugins`.
+ * „Abbrechen“ an einer Stelle lässt die Erweiterung an. Abschalten selbst geht danach über `pluginSwitches`.
  */
 import { app } from '../../../shared/contract/app'
 import { messages } from '../../../shared/i18n/current'

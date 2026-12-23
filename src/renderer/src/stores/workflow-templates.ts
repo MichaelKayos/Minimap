@@ -11,6 +11,7 @@ import { adoptsConfigPrompts, builtinTemplates as builtinSet } from '../../../sh
 import type { Ticket } from '../../../shared/workflow/model'
 import { fillWorktreePlaceholders } from '../../../shared/git/worktree-agent'
 import { fillPrompt, freeSessionPrompt, type PromptSubject } from '../../../shared/workflow/prompt'
+import { fillBausteine } from '../../../shared/template-variables/bausteine'
 import {
   defaultFor,
   mergeTemplates,
@@ -30,6 +31,7 @@ import { currentLanguage } from '../composables/use-i18n'
 import { errorText } from '../errors/readable-error'
 import type { TemplateChoice } from '../workflow/template-picker'
 import { useWorkflowStateStore } from './workflow-state'
+import { usePromptTextsStore } from './prompt-texts'
 
 /**
  * Eine Anfrage an Vorlagen, die selbst scheiterte: Der Router hat den Fehler
@@ -39,6 +41,7 @@ const requestFailed = { kind: 'failed', reason: 'failed', entry: '' } as const
 
 export const useWorkflowTemplatesStore = defineStore('workflow-templates', () => {
   const state = useWorkflowStateStore()
+  const promptTexts = usePromptTextsStore()
 
   /**
    * Die Session-Vorlagen aus `.minimap/templates/` und den lokalen, getrennt
@@ -70,15 +73,20 @@ export const useWorkflowTemplatesStore = defineStore('workflow-templates', () =>
    * Füllt den Text einer Vorlage mit Konfiguration und Sprache der App, für Vorschau und Start.
    * Eine Session ohne Feature braucht keine Konfiguration: Die Datei kommt auch ohne sie in den Prompt.
    * Ebenso ein Worktree (worktree-management/10): nur Name, Branch und Basis.
+   * Bausteine (`{{baustein:…}}`) mit den wirksamen Prompttexten, auch überschriebenen (cli-aufrufe/23).
    */
-  const fillTemplate = (text: string, subject: PromptSubject): string =>
-    subject.kind === 'session'
-      ? freeSessionPrompt(text, subject.file)
+  const fillTemplate = (text: string, subject: PromptSubject): string => {
+    const texts = promptTexts.textsOf(currentLanguage())
+    return subject.kind === 'session'
+      ? freeSessionPrompt(text, subject.file, texts)
       : subject.kind === 'worktree'
-        ? fillWorktreePlaceholders(text, subject.worktree)
+        ? fillWorktreePlaceholders(text, subject.worktree, texts)
         : state.config
-          ? fillPrompt(text, subject, state.config, currentLanguage())
+          ? fillPrompt(text, subject, state.config, currentLanguage(), texts)
           : text
+  }
+  /** Nur die Bausteine, für eine Vorlage ohne Gegenstand („Clickdummy“ im Studio). */
+  const fillBlocksOf = (text: string): string => fillBausteine(text, promptTexts.textsOf(currentLanguage()))
   /** Der Prompt zum Start: der geänderte Text wörtlich, sonst die Vorlage gefüllt. */
   const promptOf = (choice: TemplateChoice, subject: PromptSubject): string =>
     choice.text ?? fillTemplate(choice.template.prompt, subject)
@@ -168,6 +176,7 @@ export const useWorkflowTemplatesStore = defineStore('workflow-templates', () =>
     defaultTemplate,
     templateTargetOf,
     fillTemplate,
+    fillBlocksOf,
     promptOf,
     moveOf,
     ticketSubject,

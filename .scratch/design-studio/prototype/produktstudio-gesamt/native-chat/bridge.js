@@ -73,7 +73,10 @@ export function attach({
   dispose()
   const draft = draftFor(session)
   draft.text = text
-  const texts = new Map(rows.map((row) => [row.id, row.text]))
+  // Antworten tragen Text und Zustand selbst (native-agent-sessions/57); die letzte läuft, solange der Auftrag aktiv ist.
+  const shown = rows.map((row, index) =>
+    row.kind === 'assistant' ? { ...row, state: active && index === rows.length - 1 ? 'streaming' : 'done' } : row
+  )
   const focused = () => field.querySelector('.editor textarea')?.focus({ preventScroll: true })
   const restore = ref()
   const context = ref()
@@ -186,7 +189,7 @@ export function attach({
                 searching.value
                   ? h(NativeFind, {
                       history,
-                      texts,
+                      rows: shown,
                       count: rows.length,
                       onClose: () => {
                         searching.value = false
@@ -197,8 +200,7 @@ export function attach({
               ])
             : null,
           h(NativeTranscript, {
-            rows,
-            texts,
+            rows: shown,
             cwd,
             provider,
             ready: !active,

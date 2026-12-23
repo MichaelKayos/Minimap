@@ -1,3 +1,4 @@
+import { jsonSettings } from '@src/main/adapters/app-data/settings'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -52,7 +53,7 @@ function routes(setupAllowed?: SetupParts['setupAllowed']) {
     setupAllowed,
     files: memoryFiles({}),
     settings: createSettings({
-      appData: createAppData((name) => `${state.userData}/${name}`),
+      store: jsonSettings(createAppData((name) => `${state.userData}/${name}`)),
       broadcast: vi.fn(),
       log
     }),

@@ -1,6 +1,7 @@
 import { flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { de } from '@src/shared/i18n/de'
+import { cliCallMessages } from '@src/shared/i18n/cli-calls'
 import type { RootProblem, WorkflowConfig } from '@src/shared/workflow/model'
 import SettingsWorkflow from '@src/renderer/src/components/settings/SettingsWorkflow.vue'
 import { SAVE_DELAY_MS } from '@src/renderer/src/composables/use-save-soon'
@@ -76,7 +77,7 @@ async function afterDelay(): Promise<void> {
 describe('Workflow › Board: Zeilen der Seite (app-rahmen/90)', () => {
   it('jeder Eintrag des Filters findet seine Stelle im Abschnitt', async () => {
     const { wrapper } = await mountSection()
-    const entries = settingEntries(de).filter((entry) => entry.section === 'workflow')
+    const entries = settingEntries({ ...de, ...cliCallMessages.de }).filter((entry) => entry.section === 'workflow')
     expect(entries.length).toBeGreaterThan(4)
     for (const { setting } of entries) expect(wrapper.find(`[data-setting="${setting}"]`).exists(), setting).toBe(true)
     wrapper.unmount()
@@ -232,12 +233,13 @@ describe('Workflow › Board: sofort speichern (Entscheidung 4)', () => {
   it('nur die Epics änderten sich von außen: kein Konflikt, geschrieben werden die aktuellen Epics (workflow-board/50)', async () => {
     const { wrapper, api, workflow } = await mountSection()
     await wrapper.get('input[aria-label="Name der Spalte 2"]').setValue('Anders')
-    const fresh = [{ id: 'farm', title: 'Farm', description: '' }]
-    workflow.config = { ...workflow.config!, epics: fresh }
+    const fresh = [{ id: 'farm', title: 'Farm', description: '', features: ['hof'] }]
+    workflow.config = { ...workflow.config!, epics: fresh, looseFeatures: ['z', 'a'] }
     await flushPromises()
     await afterDelay()
     expect(wrapper.find('.config-notice').exists()).toBe(false)
     expect(saves(api)[0]!.epics).toEqual(fresh)
+    expect(saves(api)[0]!.looseFeatures).toEqual(['z', 'a'])
     expect(saves(api)[0]!.columns[1]!.title).toBe('Anders')
     wrapper.unmount()
   })

@@ -7,6 +7,7 @@ import type { EnvironmentFiles } from '../../../ports/environment-files'
 import type { Logger } from '../../../ports/logger'
 import type { AppRouter } from '../../sender'
 import type { Disposable } from '../../../ports/disposable'
+import type { AbsolutePath, EntryPath } from '../../../../shared/brands'
 import type { ScopeOf } from '../../../page/connection-scope'
 import { environmentPathIn } from '../../routes/window'
 
@@ -16,7 +17,7 @@ export function routeCanvas(
   registry: Pick<WindowRegistry, 'environmentOf'>,
   scopeOf: ScopeOf,
   log: Pick<Logger, 'error'>,
-  canvases: CanvasWatch
+  { watch: canvases, saved }: { watch: CanvasWatch; saved(environment: AbsolutePath, canvas: EntryPath): void }
 ): Disposable {
   const environmentPathOf = environmentPathIn(registry)
   return router.area(canvas, {
@@ -28,7 +29,12 @@ export function routeCanvas(
       const environment = registry.environmentOf(sender)
       if (environment) canvases.watchFilesOf(environment.path, slot, canvasPath, paths, sender)
     },
-    save: ({ path, baseHash, text, create }, sender) =>
-      saveCanvas(files, environmentPathOf(sender), path, baseHash, text, create ?? false)
+    // Nur ein geschriebener Stand ist ein Ereignis (architecture/127), nicht „anders“ oder „gescheitert“.
+    save: async ({ path, baseHash, text, create }, sender) => {
+      const environment = environmentPathOf(sender)
+      const result = await saveCanvas(files, environment, path, baseHash, text, create ?? false)
+      if (result.kind === 'saved') saved(environment, path)
+      return result
+    }
   })
 }

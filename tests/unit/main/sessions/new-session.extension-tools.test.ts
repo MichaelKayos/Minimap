@@ -1,8 +1,12 @@
 /**
- * Start mit dem Werkzeugsatz „extensions“ (erweiterungen/17, Q35): Nur eine Session, die eine Erweiterung baut
- * (Vorlage „Neue Erweiterung“ oder Freigabe des Nutzers für diese Session), bekommt den Server. Test am Aufrufbau.
+ * Start mit Werkzeugsätzen (erweiterungen/17, Q35; `session-tools`, erweiterungen/32): Der Kern fragt jeden Anbieter
+ * der Fähigkeit; hier eine Probe, die wie die Erweiterungs-Entwicklung nur einer Session, die eine Erweiterung baut,
+ * den Server „extensions“ gibt. Test am Aufrufbau.
  */
 import { describe, expect, it, vi } from 'vitest'
+import type { ImplOf } from '@src/shared/capabilities'
+import { EXTENSION_ALLOWED_TOOLS } from '@src/shared/extension-tools/tools'
+import { STUDIO_ALLOWED_TOOLS } from '@src/shared/studio/studio-tool'
 import type { WindowConnection as Page } from '@src/main/ports/connection'
 import { startNewSession } from '@src/main/sessions/new-session'
 import { sid } from '@tests/fakes/session-id'
@@ -18,28 +22,52 @@ function started() {
     calls.push([...args])
     return { stdout: 'backgrounded · abcd1234 · Zähler\n', stderr: '', exitCode: 0 }
   })
-  const extensionTools = { start: vi.fn(async () => ({ config: '/daten/extension-tools/ext-1.json' })) }
-  const studioTool = {
-    start: vi.fn(async () => ({ config: '/daten/studio-tool/k.json', bind: vi.fn(), cancel: vi.fn() }))
+  const start = vi.fn<ImplOf<'session-tools', 'main'>['start']>(async ({ start }) => ({
+    value:
+      start.extension && !start.studio
+        ? {
+            server: 'extensions',
+            config: '/daten/extension-tools/ext-1.json',
+            allowedTools: [...EXTENSION_ALLOWED_TOOLS]
+          }
+        : undefined
+  }))
+  const none = async () => ({ value: undefined })
+  // Wie das Studio (erweiterungen/36): nur für Starts aus dem Studio.
+  const studio: ImplOf<'session-tools', 'main'>['start'] = async ({ start }) => ({
+    value: start.studio
+      ? { server: 'studio', config: '/daten/studio-tool/k.json', allowedTools: [...STUDIO_ALLOWED_TOOLS] }
+      : undefined
+  })
+  // Wie `Capabilities.all` mit dem Studio und der Probe als Anbietern.
+  const capabilities = {
+    all: () => [
+      { start: studio, bind: none, cancel: none, wake: none },
+      { start, bind: none, cancel: none, wake: none }
+    ]
   }
-  const deps = { ...dependencies(runClaude, async () => session), extensionTools, studioTool }
-  const start = async (request: Parameters<typeof startNewSession>[2]) => {
+  const deps = { ...dependencies(runClaude, async () => session), sessionTools: capabilities }
+  const launch = async (request: Parameters<typeof startNewSession>[2]) => {
     const owner = { ...fakePage(pageId()), isClosed: () => false } as Page
     const result = await startNewSession(deps, folder, request, owner)
     releaseNewSessionsOf(owner)
     return result
   }
-  return { calls, extensionTools, start }
+  return { calls, provider: start, start: launch }
 }
 
 describe('Werkzeugsatz „extensions“ beim Start (erweiterungen/17)', () => {
   it('eine Session, die eine Erweiterung baut: --mcp-config nur mit den Werkzeugen von „extensions“', async () => {
-    const { calls, extensionTools, start } = started()
+    const { calls, provider, start } = started()
     expect(await start({ folder: '', extension: target, prompt: 'Baue die Erweiterung' })).toEqual({
       ok: true,
       sessionId: session
     })
-    expect(extensionTools.start).toHaveBeenCalledExactlyOnceWith(folder, target)
+    expect(provider).toHaveBeenCalledExactlyOnceWith({
+      environment: folder,
+      root: folder,
+      start: { extension: target }
+    })
     expect(calls[0]).toEqual([
       '--bg',
       '--mcp-config',
@@ -53,22 +81,21 @@ describe('Werkzeugsatz „extensions“ beim Start (erweiterungen/17)', () => {
       'mcp__extensions__extension_status',
       'mcp__extensions__describe_api',
       'mcp__extensions__list_events',
+      'mcp__extensions__events_since',
       '--',
       'Baue die Erweiterung'
     ])
   })
 
-  it('andere Sessions bekommen den Server nicht: kein Grant, kein MCP-Schalter', async () => {
-    const { calls, extensionTools, start } = started()
+  it('andere Sessions bekommen den Server nicht: der Anbieter gibt nichts, kein MCP-Schalter', async () => {
+    const { calls, start } = started()
     await start({ folder: '', prompt: 'Hallo du' })
-    expect(extensionTools.start).not.toHaveBeenCalled()
     expect(calls[0]).toEqual(['--bg', '--', 'Hallo du'])
   })
 
   it('eine Session aus dem Studio bekommt nur dessen Server, nie beide', async () => {
-    const { calls, extensionTools, start } = started()
+    const { calls, start } = started()
     await start({ folder: '', studio: true, extension: target })
-    expect(extensionTools.start).not.toHaveBeenCalled()
     expect(calls[0]?.join(' ')).toContain('mcp__studio__report_result')
     expect(calls[0]?.join(' ')).not.toContain('mcp__extensions__')
   })

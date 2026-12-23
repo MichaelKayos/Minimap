@@ -3,9 +3,12 @@
  * eigenen Werkzeuge als Valibot-Schemas und die Sätze, mit denen ein Grund ans Modell zurückgeht. Rein, ohne
  * Dateisystem; die Werkzeuge selbst stehen in `src/main/local-agent/`.
  *
- * Die Sätze für das Modell sind englisch und kein Text der Oberfläche: Sie stehen darum nicht im Katalog.
+ * Die Sätze für das Modell stehen im Katalog der Prompttexte (`ollama.result.*`, cli-aufrufe/42), in der Sprache, die
+ * der Aufrufer als `PromptTextOf` gibt; ohne die englischen Vorgaben.
  */
 import * as v from 'valibot'
+import { catalogueTexts, fillPlaceholders, type PromptTextOf } from '../prompts/text-of'
+import type { PromptTextId } from '../prompts/texts/ids'
 import { FILE_REASONS } from '../file-problem'
 import { MCP_REASONS } from './mcp-servers'
 
@@ -123,38 +126,15 @@ export const ownToolDescriptions: Readonly<Record<OwnToolName, string>> = {
     'Create a new file with the given content. Fails if the file exists; use edit_file to change it. The user approves the file first.'
 }
 
-const reasonMessages: Readonly<Record<ToolReason, string>> = {
-  missing: 'The file or folder does not exist.',
-  'not-a-file': 'The path is not a file.',
-  outside: 'The path is outside the working folder. Use a path relative to the working folder.',
-  'too-large': 'The file is too large to read.',
-  'not-text': 'The file is not a UTF-8 text file.',
-  locked: 'Another program holds the file. Try again later.',
-  changed: 'The file changed since it was read. Read it again and retry.',
-  exists: 'The file already exists. Use edit_file to change it.',
-  denied: 'Permission denied.',
-  'no-space': 'The disk is full.',
-  'read-only': 'The file or disk is read-only.',
-  failed: 'The tool failed.',
-  'unknown-tool': 'There is no tool with this name.',
-  'invalid-input': 'The arguments do not match the tool parameters.',
-  'not-a-folder': 'The path is not a folder.',
-  'offset-out-of-range': 'offset is past the end of the file.',
-  'old-not-found': 'old does not occur in the file. Read the file and copy the exact text.',
-  'old-ambiguous': 'old occurs more than once in the file. Include more surrounding lines to make it unique.',
-  'no-change': 'old and new are the same.',
-  'search-unavailable': 'Search is not available on this machine.',
-  'not-granted': 'This tool is not available in this session.',
-  'server-unavailable': 'The MCP server of this tool could not be started or reached.',
-  'server-exited': 'The MCP server of this tool has stopped.',
-  aborted: 'The tool call was stopped.',
-  timeout: 'The MCP server did not answer in time.',
-  'invalid-reply': 'The MCP server sent a reply that could not be read.'
-}
+/** Der Satz eines Grunds im Katalog; ein neuer Grund ohne Text fällt beim Typprüfen auf. */
+const reasonText = (reason: ToolReason): PromptTextId => `ollama.result.reason.${reason}`
 
-/** Der Satz, mit dem ein Grund ans Modell zurückgeht (G14). */
-export const toolReasonMessage = (reason: ToolReason): string => `Error: ${reasonMessages[reason]}`
+/** Der Satz, mit dem ein Grund ans Modell zurückgeht (G14); der Satz geht als Wert in den Rahmen, nie als Vorlage. */
+export const toolReasonMessage = (reason: ToolReason, text: PromptTextOf = catalogueTexts('en')): string =>
+  fillPlaceholders(text('ollama.result.error'), { message: text(reasonText(reason)) })
 
 /** Der Text für das Modell zu einem Ergebnis eines Werkzeugs; ein Grund als kurzer Satz (G14). */
-export const toolResultText = (result: { text: string } | { reason: ToolReason }): string =>
-  'reason' in result ? toolReasonMessage(result.reason) : result.text
+export const toolResultText = (
+  result: { text: string } | { reason: ToolReason },
+  text: PromptTextOf = catalogueTexts('en')
+): string => ('reason' in result ? toolReasonMessage(result.reason, text) : result.text)

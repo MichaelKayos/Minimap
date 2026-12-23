@@ -1,35 +1,19 @@
 import { blockedRuntime, type RuntimeReport } from '../../../shared/sessions/native-runtime'
-import { isolated, type Print } from './access'
+import { probePrint, type Probes } from './access'
+import { CLAUDE_SAFE_MODE } from '../../../shared/cli-calls/claude'
+import { requiredFlags } from '../../../shared/cli-calls/compose'
 
-const required = [
-  '--print',
-  '--safe-mode',
-  '--restricted',
-  '--setting-sources',
-  '--settings',
-  '--strict-mcp-config',
-  '--mcp-config',
-  '--disable-slash-commands',
-  '--tools',
-  '--disallowedTools',
-  '--no-chrome',
-  '--permission-mode',
-  '--permission-prompt-tool',
-  '--include-partial-messages',
-  '--input-format',
-  '--output-format',
-  '--verbose',
-  '--model',
-  '--effort',
-  '--resume',
-  '--session-id'
-]
 /** Die erste Version, mit der Freigaben geprüft wurden; neuere 2.x mit denselben Optionen gelten mit (kompatibilitaet.md). */
 const minimumPatch = 346
 
 /** Profile ohne Einzelfreigabe, die die installierte CLI laut `--help` anbietet. */
 export type ClaudeModes = { workspace: boolean; bypass: boolean }
-export type ClaudeRuntime = RuntimeReport & { modes: ClaudeModes }
+/**
+ * `interactions`: Die CLI nennt `--allowedTools`, mit dem ein Lauf genau die Werkzeuge von
+ * `minimap-interactions` erlaubt bekommt. Fehlt der Schalter, bleibt die Fähigkeit aus; der Lauf
+ * startet wie ohne Server, nie mit einem weiteren Profil.
+ */
+export type ClaudeRuntime = RuntimeReport & { modes: ClaudeModes; interactions: boolean }
 const noModes: ClaudeModes = { workspace: false, bypass: false }
 
 /** Liest die Auswahl hinter `--permission-mode` (`choices: "a", "b"`). Ohne Liste gilt kein Modus als belegt. */
@@ -42,14 +26,24 @@ export function unattendedModes(help: string): ClaudeModes {
   }
 }
 
-function qualifiedFlags(help: string) {
+/**
+ * Die Pflichtliste entsteht aus der wirksamen Zusammensetzung des Wegs mit seinen gespeicherten Abweichungen
+ * (cli-aufrufe/02, 08): ein entferntes Flag wird nicht verlangt, `--safe-mode` nur, wenn der Weg ihn mit `safe-mode`
+ * setzt (Q29); die werkzeuglose Prüfung dazu `--no-session-persistence`.
+ */
+function qualifiedFlags(help: string, sealed: boolean, safeMode: boolean, print: Probes) {
   const flags = new Set(help.match(/--[A-Za-z][A-Za-z-]*/g))
-  return required.every((name) => flags.has(name)) && help.includes('stream-json')
+  const path = sealed ? 'claude.sealed-review' : 'claude.chat'
+  const own = print.overrides?.(path) ?? {}
+  const overrides = safeMode ? { ...own, entries: { ...own.entries, ...CLAUDE_SAFE_MODE.entries } } : own
+  const needed = requiredFlags(path, overrides)
+  return !!needed && needed.every((name) => flags.has(name)) && help.includes('stream-json')
 }
 
-async function probe(print: Print, signal: AbortSignal, flag: '--version' | '--help') {
+async function probe(print: Probes, signal: AbortSignal, flag: 'version' | 'help') {
   let data = ''
-  const result = await print([...isolated, flag], { deadline: Date.now() + 10000, stdin: '', signal }, (part) => {
+  const values = { [flag]: 'present' as const }
+  const result = await probePrint(print, values, { deadline: Date.now() + 10000, signal }, (part) => {
     if (data.length <= 131072) data += part.slice(0, 131073)
   })
   if ('reason' in result) return result
@@ -57,47 +51,44 @@ async function probe(print: Print, signal: AbortSignal, flag: '--version' | '--h
   return { value: data }
 }
 
-/** Was die werkzeuglose Prüfung zusätzlich zu `required` braucht. */
-const sealedFlags = ['--no-session-persistence', '--tools', '--setting-sources', '--strict-mcp-config', '--restricted']
-
-// Die werkzeuglose Prüfung gilt für dieselben Versionen wie Sitzungen; `--help` muss ihre Optionen nennen.
-function supportsSealedReview(help: string) {
-  const flags = new Set(help.match(/--[A-Za-z][A-Za-z-]*/g))
-  return sealedFlags.every((name) => flags.has(name))
-}
-
 export async function inspectClaude(
-  print: Print | undefined,
+  print: Probes | undefined,
   available: () => Promise<boolean>,
   signal: AbortSignal,
-  sealed = false
+  sealed = false,
+  safeMode = false
 ): Promise<RuntimeReport> {
-  const { version, protocol, reason } = await probeClaude(print, available, signal, sealed)
+  const { version, protocol, reason } = await probeClaude(print, available, signal, sealed, safeMode)
   return { version, protocol, reason }
 }
 
 // Der lokale Test liest die Optionen; die tatsächliche Werkzeugliste und der Modus werden bei jedem init geprüft.
 export async function probeClaude(
-  print: Print | undefined,
+  print: Probes | undefined,
   available: () => Promise<boolean>,
   signal: AbortSignal,
-  sealed = false
+  sealed = false,
+  safeMode = false
 ): Promise<ClaudeRuntime> {
-  const blocked = (...args: Parameters<typeof blockedRuntime>) => ({ ...blockedRuntime(...args), modes: noModes })
+  const blocked = (...args: Parameters<typeof blockedRuntime>) => ({
+    ...blockedRuntime(...args),
+    modes: noModes,
+    interactions: false
+  })
   if (!print) return blocked('not-installed')
   try {
     if (signal.aborted || !(await available())) return blocked('permission-required')
-    const result = await probe(print, signal, '--version')
+    const result = await probe(print, signal, 'version')
     if ('reason' in result) return blocked(result.reason)
     const version = /^(\d{1,5}\.\d{1,5}\.\d{1,5}) \(Claude Code\)$/.exec(result.value.trim())?.[1]
     if (!version) return blocked('incompatible')
     const [major, minor, patch] = version.split('.').map(Number)
     if (major !== 2 || !minor || (minor === 1 && Number(patch) < minimumPatch)) return blocked('incompatible', version)
-    const help = await probe(print, signal, '--help')
+    const help = await probe(print, signal, 'help')
     if ('reason' in help) return blocked(help.reason, version)
-    if (sealed && !supportsSealedReview(help.value)) return blocked('incompatible', version)
-    if (!qualifiedFlags(help.value)) return blocked('incompatible', version)
-    return { version, protocol: 'approval', reason: null, modes: unattendedModes(help.value) }
+    if (!qualifiedFlags(help.value, sealed, safeMode, print)) return blocked('incompatible', version)
+    const interactions = /--allowedTools\b/.test(help.value)
+    return { version, protocol: 'approval', reason: null, modes: unattendedModes(help.value), interactions }
   } catch {
     return blocked('unavailable')
   }

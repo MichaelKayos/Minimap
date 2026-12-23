@@ -2,7 +2,7 @@ import type { Refused } from '../../shared/file-problem'
 import { sameBranch } from './inbox-root'
 import * as v from 'valibot'
 import { randomUUID } from 'node:crypto'
-import { continuationSummary, jobDecision, jobState } from '../../shared/agent-inbox/jobs'
+import { continuationSummary, jobDecision, jobState, type JobAction } from '../../shared/agent-inbox/jobs'
 import { inboxAgentAddress as agent } from '../../shared/agent-inbox/access'
 import { inboxIdSchema as id } from '../../shared/agent-inbox/model'
 import { parsedJson } from '../../shared/workflow/repo-config'
@@ -29,18 +29,20 @@ const rowSchema = v.strictObject({
   resultId: v.optional(id)
 })
 const label = v.pipe(v.string(), v.nonEmpty(), v.maxLength(256))
+const leaseMs = v.pipe(v.number(), v.safeInteger(), v.minValue(1), v.maxValue(86400000))
 const common = { deliveryId: id, actor: agent, holder: v.optional(label), idempotencyKey: label }
 export const reserveSchema = v.strictObject({
   ...common,
   expectedRevision: time,
   via,
-  leaseMs: v.pipe(v.number(), v.safeInteger(), v.minValue(1), v.maxValue(86400000)),
+  leaseMs,
   deadline: v.optional(time)
 })
 export const acknowledgmentSchema = v.strictObject({
   ...common,
   claimId: id,
-  phase: v.picklist(['received', 'started', 'completed', 'failed']),
+  phase: v.picklist(['received', 'started', 'working', 'completed', 'failed']),
+  leaseMs: v.optional(leaseMs),
   resultId: v.optional(id)
 })
 
@@ -75,14 +77,15 @@ const damaged = { reason: 'damaged' } as const
 
 const keyOf = (row: Offer) => JSON.stringify([row.messageId, row.recipient])
 
+export const settlesFailure = (kind: JobAction['kind']) => kind === 'complete' || kind === 'reassign'
+
 function permittedSuccessor(old: InboxClaimRow, row: InboxClaimRow) {
-  if (old.state !== 'uncertain') return !['completed', 'failed', 'reassigned'].includes(old.state)
-  return (
-    row.state === 'failed' &&
-    row.claimId === old.claimId &&
-    row.decision?.revision === old.revision &&
-    row.decision.action.kind === 'resolve'
-  )
+  if (old.state !== 'uncertain' && old.state !== 'failed') return !['completed', 'reassigned'].includes(old.state)
+  if (row.claimId !== old.claimId || row.decision?.revision !== old.revision) return false
+  const { kind } = row.decision.action
+  if (old.state === 'uncertain') return row.state === 'failed' && kind === 'resolve'
+  // Ein gescheiterter Auftrag startet nie erneut. Er lässt sich nur abschließen oder durch einen neuen ersetzen.
+  return row.state === 'blocked' && settlesFailure(kind)
 }
 function consistent(event: Event, previous?: Event) {
   const { row } = event

@@ -58,6 +58,7 @@ const paths = {
   grip: 'M7 5.5h.01m5.99 0h.01M7 10h.01m5.99 0h.01M7 14.5h.01m5.99 0h.01',
   // „Alle zuklappen“ über Explorer und Session-Baum.
   collapseAll: 'M6 4h9a1 1 0 0 1 1 1v9M4 7h8a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Zm2 5h4',
+  imports: 'M10 2v10m-4-4 4 4 4-4M3 12v5h14v-5',
   arrow: 'M4 10h11m-5-5 5 5-5 5',
   list: 'M7.5 5.5h9m-9 4.5h9m-9 4.5h9M3.5 5.5h.5m-.5 4.5h.5m-.5 4.5h.5',
   cards: 'M3.5 3.5h5v5h-5zm8 0h5v5h-5zm-8 8h5v5h-5zm8 0h5v5h-5z',

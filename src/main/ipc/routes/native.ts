@@ -1,3 +1,5 @@
+import { startNative } from './start-native'
+import { remoteShares, type RemoteSources } from './remote-control'
 import { verifyPreview } from '../../sessions'
 import type { AbsolutePath, SessionId } from '../../../shared/brands'
 import type { LaunchTransfer } from './handoff-terminal'
@@ -15,10 +17,12 @@ import type { WindowRegistry } from '../../ports/window-registry'
 import type { NativeSessions, NativeAutomations } from '../../sessions'
 import { createNativeTeam, createNativeMail } from '../../sessions'
 import type { AppRouter } from '../sender'
-import type { ChatPreview } from '../../browser'
+import type { ChatPreview } from '../../chat-preview'
 import type { NativeExtensions } from '../../ports/native-extensions'
 import { routeExtensions } from './extensions'
-import { chainGates, withoutContext, type ContextGate } from '../../work-contexts'
+import type { NativeGlance } from './agent-access'
+import type { PromptTextOf } from '../../../shared/prompts/text-of'
+import { chainGates, type ContextGate } from '../../work-contexts'
 
 type Item = Extract<ReturnType<NativeSessions['find']>, { value: unknown }>['value']
 type ProviderId = NativeSnapshot['providerId']
@@ -48,10 +52,15 @@ export function routeNative(
   jobs?: NativeAutomations,
   preview?: ChatPreview,
   extensions?: NativeExtensions,
+  remote?: RemoteSources,
+  glance?: NativeGlance,
+  // Die Prompttexte aus dem einen Dienst, für die Zusammenfassung der Mail (cli-aufrufe/22).
+  promptText?: PromptTextOf,
   // Grundkontext (58), dann Wissensquellen (63): verkettet auf einem Auftrag.
   ...gates: ContextGate[]
 ) {
   const gate = gates.length > 0 ? chainGates(gates) : undefined
+  const shares = remoteShares(remote?.host, sessions, remote, gate)
   const transfers = createHandoffs(sessions)
   const overviews = new WindowPart<Disposable>()
   const team = createNativeTeam(sessions)
@@ -60,14 +69,29 @@ export function routeNative(
   const controls = new Map<SessionId, Connection>()
   const observing = (page: Connection, id: SessionId) => controls.has(id) && controls.get(id) !== page
   const rootOf = (page: Connection) => (page.isClosed() ? undefined : registry.environmentOf(page)?.path)
-  const mail = createNativeMail(sessions, (id) => {
-    const page = controls.get(id)
-    const root = page && rootOf(page)
-    if (page && root && 'value' in sessions.find(root, id)) publish(page, native.mailChanged, id)
-  })
+  // Der neue Stand der Post an das Fenster, das die Session bedient, wie es ihn mit `mail` läse (architecture/135).
+  const mail = createNativeMail(
+    sessions,
+    (id) => {
+      const page = controls.get(id)
+      const root = page && rootOf(page)
+      const found = page && root ? sessions.find(root, id) : undefined
+      if (!page || !found || !('value' in found)) return
+      publish(page, native.mailChanged, { sessionId: id, mail: mail.state(found.value, mailOwner(page, found.value)) })
+    },
+    promptText
+  )
   function mailOwner(page: Connection, item: Item) {
     const scope = scopeOf(page)
     return (id: SessionId) => scope.alive && rootOf(page) === item.entry.environment && !observing(page, id)
+  }
+  /** Der Blick des Fensters, aus dem die Nachricht kommt, nur für einen Verweis „Bild“; ohne Aufnahme `unavailable`. */
+  function glanceFor(page: Connection, draft: { references: readonly { kind: string }[] }) {
+    if (!glance || !draft.references.some((ref) => ref.kind === 'glance')) return undefined
+    return async () => {
+      const shot = await glance(page.id)
+      return 'reason' in shot ? ({ reason: 'unavailable' } as const) : shot
+    }
   }
   function capabilities(page: Connection, id: ProviderId) {
     const root = rootOf(page)
@@ -96,6 +120,14 @@ export function routeNative(
     if ((method === 'connection' || method === 'signIn') && !sessions.canProbe(root, id))
       return { state: 'unavailable', subscription: false, reason: 'permission-required' }
     if (method === 'connection') return provider.connection()
+    return changeLogin(page, id, provider, method)
+  }
+  function changeLogin(
+    page: Connection,
+    id: ProviderId,
+    provider: NativeAgentProvider,
+    method: 'signOut' | 'signIn' | 'cancelSignIn'
+  ): NativeConnection | Promise<NativeConnection> {
     if (method === 'signOut' && sessions.runningCount(undefined, id))
       return { state: 'unavailable', subscription: false, reason: 'busy' }
     if (method === 'signOut') mail.revokeProvider(id)
@@ -198,6 +230,7 @@ export function routeNative(
       sessions.gitAllowed(item, writing)
   }
   const nativeRoutes = router.area(native, {
+    remote: (input, page) => (page.isClosed() ? ({ reason: 'unavailable' } as const) : shares.change(input)),
     mail: (id, page) => write(page, id, (item) => mail.state(item, mailOwner(page, item))),
     mailCommand: (input, page) =>
       write(page, input.sessionId, (item) =>
@@ -270,29 +303,14 @@ export function routeNative(
     start: (input, page) =>
       write(page, input.sessionId, async (item) => {
         const scope = scopeOf(page)
-        // Der Grundkontext (M15, Ticket 58) entsteht im selben Schritt wie der Auftrag und wird dort geprüft.
-        const prepared = gate ? await gate.prepare(item, input) : withoutContext(input)
-        if ('reason' in prepared) return prepared
-        // Sperrt erst der Arbeitsstand unmittelbar vor der Übergabe, ist das keine Frage des Rechteprofils.
-        let locked = false
-        const alive = async () => {
-          if (!scope.alive || rootOf(page) !== item.entry.environment || observing(page, input.sessionId)) return false
-          locked = !(await prepared.allowed())
-          return !locked
-        }
-        // Wirft der Start, bleibt offen, ob der Auftrag hinausging: ungewiss, nie erneut (D22).
-        let reply: Awaited<ReturnType<typeof item.start>> | { reason: 'unclear' } = { reason: 'unclear' }
-        // Ein Speicherfehler vor `provider.start` ist eine Ablehnung, danach ungewiss (D22).
-        let handedOver = false
-        try {
-          reply = await item.start(prepared.draft, alive, !input.after, undefined, () => {
-            handedOver = true
-          })
-          if (locked && 'reason' in reply && reply.reason === 'permission-required') reply = { reason: 'wrong-request' }
-          return reply
-        } finally {
-          await prepared.settle(reply, handedOver)
-        }
+        return startNative(
+          item,
+          input,
+          gate,
+          () => scope.alive && rootOf(page) === item.entry.environment && !observing(page, input.sessionId),
+          undefined,
+          (draft) => glanceFor(page, draft)
+        )
       }),
     interrupt: (input, page) => write(page, input.sessionId, (item) => item.interrupt(input)),
     // Eine beobachtende Ansicht verdichtet nicht (`write`); lesen darf sie das Protokoll.
@@ -307,6 +325,8 @@ export function routeNative(
     unarchive: (id, page) => shelve(page, (root) => sessions.unarchive(root, id)),
     files: (id, page) => run(page, id, (item) => item.files()),
     inventory: (id, page) => write(page, id, (item) => sessions.inventory(item)),
+    folderFacts: (id, page) => run(page, id, (item) => sessions.folderFacts(item)),
+    openMemory: (id, page) => run(page, id, (item) => sessions.openMemory(item)),
     automations: (id, page) => write(page, id, (item) => jobs?.list(item) ?? missing),
     automation: (input, page) =>
       write(page, input.sessionId, (item) => {
@@ -383,6 +403,7 @@ export function routeNative(
   })
   return {
     dispose() {
+      shares.dispose()
       tools.dispose()
       mail.dispose()
       nativeRoutes.dispose()

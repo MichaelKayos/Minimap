@@ -11,7 +11,13 @@ import type { HostPlatform } from '../../ports/host-platform'
 import { existsSync } from 'node:fs'
 import type { GitRun } from '../../ports/git-cli'
 import { findInFolders, gitEnvironment, gitRunner, gitTerminalCommand, hasGitOverrides, isFile } from './git-launch'
-import { claudeEnvironment, findClaudeLaunch, searchFoldersOf, type ClaudeLaunch } from './win32-launch'
+import {
+  chosenProgramLaunch,
+  claudeEnvironment,
+  findClaudeLaunch,
+  searchFoldersOf,
+  type ClaudeLaunch
+} from './win32-launch'
 import printWorker from './claude-print-process?modulePath'
 import {
   printEnvironment,
@@ -220,6 +226,8 @@ function printInWorker(
 
 interface WindowsLaunchDependencies {
   find(): ClaudeLaunch | undefined
+  /** Wie ein gewählter Pfad startet (cli-aufrufe/07); ohne Angabe wie `chosenProgramLaunch` mit dem PATH. */
+  launchOf?(file: string): ClaudeLaunch | undefined
   exists(file: string): boolean
   /** `env` kommt zu den Variablen für `claude` dazu (worktree-management/07). */
   run(
@@ -242,7 +250,7 @@ interface WindowsLaunchDependencies {
 /**
  * Die Plattform Windows. Wo `claude` liegt, sucht sie wie macOS einmal und
  * merkt es sich (A7): Die Suche prüft je Ordner im PATH mehrere Dateien, und
- * `claude agents` läuft alle zwei Sekunden. Neu gesucht wird mit `findClaude`
+ * `claude agents` läuft alle zwei Sekunden. Neu gesucht wird mit `locateClaude`
  * (Start der App, „Erneut prüfen“) und wenn das Gemerkte nicht mehr da ist.
  */
 export function createWindowsPlatform(
@@ -256,9 +264,12 @@ export function createWindowsPlatform(
   shellHost: ShellHost = systemShellHost
 ): HostPlatform {
   let known: ClaudeLaunch | undefined
+  /** Der gewählte Pfad aus der Programmsuche (cli-aufrufe/07); `undefined`: was die Suche findet. */
+  let chosen: string | undefined
+  const launchOf = deps.launchOf ?? ((file: string) => chosenProgramLaunch(file, process.env['PATH'] ?? ''))
 
   function findAfresh(): ClaudeLaunch | undefined {
-    known = deps.find()
+    known = chosen ? launchOf(chosen) : deps.find()
     return known
   }
 
@@ -276,9 +287,10 @@ export function createWindowsPlatform(
 
   return {
     id: 'win32',
-    async findClaude() {
+    async locateClaude(file) {
+      chosen = file
       const found = findAfresh()
-      return { stdout: found?.found ?? '', stderr: '', exitCode: found ? 0 : 1 }
+      return found && { file: found.found }
     },
     async runClaude(args, { cwd, timing, env } = {}) {
       const used = launch()

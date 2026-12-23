@@ -6,7 +6,8 @@
  */
 import { m } from '../composables/use-i18n'
 import type { MonitorSnapshot } from '../../../shared/system-monitor/snapshot'
-import { cpuText, memoryText, type HistorySample, type MonitorHistory } from './monitor-rows'
+import { memoryText } from '../util/memory-text'
+import { cpuText, type HistorySample, type MonitorHistory } from './monitor-rows'
 
 /** Der Schlüssel ihres Verlaufs; keine echte PID ist negativ. */
 const CLAUDE_CODE_HISTORY = -1

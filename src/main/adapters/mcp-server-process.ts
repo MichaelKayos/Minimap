@@ -1,6 +1,7 @@
 /**
- * Ein MCP-Prozess „studio“, „extensions“ oder „work-contexts“ an stdin und stdout dieses Prozesses (Spec-Review P1-9), mit seiner
- * Umgebung aus der Datei für `--mcp-config`. Gestartet vom Server-Modus der App (`src/main/app/mcp-server-mode.ts`).
+ * Ein MCP-Prozess „studio“, „extensions“, „interactions“, „minimap“ oder „work-contexts“ an stdin und stdout dieses
+ * Prozesses (Spec-Review P1-9), mit seiner Umgebung aus der Datei für `--mcp-config`. Gestartet vom Server-Modus der
+ * App (`src/main/app/mcp-server-mode.ts`).
  */
 import { PassThrough, type Readable } from 'node:stream'
 import type { McpServerKind } from '../../shared/mcp/server-switch'
@@ -36,6 +37,24 @@ export async function serveMcpOnProcess(kind: McpServerKind): Promise<void> {
   if (kind === 'studio') {
     const { runStudioServer } = await import('./studio-tool/server-run')
     await runStudioServer({ ...io, pid: process.pid, ppid: process.ppid, cwd: process.cwd() })
+  } else if (kind === 'minimap') {
+    const { runAgentApiStdio } = await import('./agent-api-stdio/serve')
+    await runAgentApiStdio({ ...io, cwd: process.cwd() })
+  } else if (kind === 'interactions') {
+    // Das MCP-SDK liest über seinen Transport, aus derselben überwachten Eingabe (agent-driven-interactions/02).
+    const [{ runInteractionsServer }, { StdioServerTransport }] = await Promise.all([
+      import('./interactions-mcp/server-run'),
+      import('@modelcontextprotocol/sdk/server/stdio.js')
+    ])
+    const transport = new StdioServerTransport(stdin, process.stdout)
+    await runInteractionsServer({
+      ...io,
+      transport,
+      input: stdin,
+      pid: process.pid,
+      ppid: process.ppid,
+      cwd: process.cwd()
+    })
   } else if (kind === 'work-contexts') {
     const { runWorkContextServer } = await import('./work-context-mcp/server-run')
     await runWorkContextServer({

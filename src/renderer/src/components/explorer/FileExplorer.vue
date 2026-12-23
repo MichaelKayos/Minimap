@@ -23,6 +23,11 @@ import ExplorerHeader from './ExplorerHeader.vue'
 defineProps<{ environmentName: string }>()
 const emit = defineEmits<{ 'open-file': [path: string] }>()
 
+import { useImportDrop } from '../../composables/use-import-drop'
+import { folderOf } from '../../outside-import/selection'
+import { useImportStore } from '../../stores/outside-import'
+const imports = useImportStore()
+const incoming = useImportDrop()
 const store = useExplorerStore()
 const startReport = useStartReportStore()
 const drag = useDragStore()
@@ -99,6 +104,7 @@ watch(
 
 let resizes: ResizeObserver | undefined
 onMounted(() => {
+  if (!imports.state) void imports.refresh()
   resizes = new ResizeObserver(viewport.measure)
   if (scroller.value) resizes.observe(scroller.value)
 })
@@ -143,6 +149,9 @@ defineExpose({ focusTree: () => tree.value?.focus() })
   <ExplorerHeader />
   <div
     ref="scroller"
+    @dragover="incoming.over"
+    @drop="incoming.receive($event, '')"
+    @paste="incoming.receive($event, '')"
     class="scroller"
     @scroll="scrollTop = ($event.target as HTMLElement).scrollTop"
     @wheel.passive="store.endReveal"
@@ -191,8 +200,10 @@ defineExpose({ focusTree: () => tree.value?.focus() })
             :expanded="row.expanded"
             :link="row.link"
             :in-field="inField(row)"
+            :origin="imports.origins.get(row.path)?.source"
             :deleting="isDeleting(row)"
             :aria-busy="isDeleting(row) ? 'true' : undefined"
+            @drop="incoming.receive($event, folderOf(row.path, row.kind === 'folder'))"
             @dragstart="dragStarted($event, row)"
             @dragend="drag.fileDragEnded"
             @click="pointed($event, row)"

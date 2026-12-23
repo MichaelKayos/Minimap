@@ -1,0 +1,24 @@
+[
+  {
+    "launcher": "print",
+    "args": [
+      "--setting-sources",
+      "",
+      "--version"
+    ],
+    "env": {},
+    "stdin": "",
+    "cwd": null
+  },
+  {
+    "launcher": "print",
+    "args": [
+      "--setting-sources",
+      "",
+      "--help"
+    ],
+    "env": {},
+    "stdin": "",
+    "cwd": null
+  }
+]

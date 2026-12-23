@@ -21,6 +21,14 @@ export function electronDialog(windowOfPage: (page: WindowConnection) => BaseWin
       return (await shown).response
     },
 
+    async chooseImport(page, folders) {
+      const parent = windowOf(page)
+      if (!parent) return []
+      const result = await dialog.showOpenDialog(parent, {
+        properties: [folders ? 'openDirectory' : 'openFile', 'multiSelections']
+      })
+      return result.canceled ? [] : result.filePaths
+    },
     chooseExecutable: (page) => choose(windowOf(page), { properties: ['openFile'] }),
     chooseFile: async (page, filter) => {
       const path = await choose(windowOf(page), { properties: ['openFile'], filters: [filter] })

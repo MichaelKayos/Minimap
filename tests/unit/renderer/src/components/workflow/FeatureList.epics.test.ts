@@ -1,3 +1,4 @@
+import { pullRequests } from '@src/shared/contract/pull-requests'
 import { flushPromises, type VueWrapper } from '@vue/test-utils'
 import { afterEach, describe, expect, it } from 'vitest'
 import { entryPath } from '@src/shared/brands'
@@ -203,7 +204,29 @@ it('speichert nach fehlgeschlagenem Git-Versuch die Auswahl und öffnet keinen w
   await flushPromises()
   expect(wrapper.get('.package-panel [role="alert"]').text()).toContain('Speichern fehlgeschlagen')
   expect(api.workContexts.create).not.toHaveBeenCalled()
-  api.answer(contract.newSession.packageWorktree, () => ({ ok: true, path: '/repo.worktrees/package-ernte' }))
+  api.answer(contract.newSession.packageWorktree, () => ({
+    ok: true,
+    path: '/repo.worktrees/package-ernte',
+    branch: 'minimap/package/ernte',
+    base: 'main'
+  }))
+  api.answer(pullRequests.create, (input) => ({
+    value: {
+      ...input,
+      id: 'ernte',
+      worktree: '/repo.worktrees/package-ernte',
+      favorite: false,
+      blockers: [],
+      stage: 'ideation',
+      github: null,
+      assignees: [],
+      closed: false,
+      merged: false,
+      local: true,
+      approval: null,
+      notes: []
+    }
+  }))
   api.answer(contract.workContexts.create, ({ title, entries }) => ({
     value: { id, projectId, title, entries, revision: 1, created: 1, updated: 1, conflicts: [] }
   }))

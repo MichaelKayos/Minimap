@@ -3,14 +3,13 @@ import type { AbsolutePath, EntryPath } from '../../shared/brands'
 import { childEntry, ROOT_ENTRY } from '../../shared/brands'
 import {
   exchangeCommand,
-  globalTemplate,
   type GlobalTemplate,
   type ExchangeAction,
   type ExchangeCommand,
   type ExchangeResult
 } from '../../shared/agent-inbox/exchange'
 import { agentProfileFile } from '../../shared/agent-profiles/files'
-import { APP_FILES, type AppData, type AppFile } from '../ports/app-data'
+import type { InboxProfile } from '../ports/inbox-profile'
 import type { EnvironmentFiles } from '../ports/environment-files'
 import type { InboxCoordinator } from './coordinator'
 import { saveInboxProfile } from './profile-writer'
@@ -28,7 +27,7 @@ import {
 
 type Parts = {
   files: EnvironmentFiles
-  data: AppData
+  data: InboxProfile
   context: AbsolutePath
   coordinator: InboxCoordinator
   live: () => boolean
@@ -96,15 +95,6 @@ async function exportHistory(
   return { state: 'done', id: destination }
 }
 
-function backup(data: AppData, token: string, source: unknown) {
-  const file: AppFile = `inbox-history-${token}.json`
-  const before = data.readChecked(file)
-  if (!before.ok) return false
-  if (before.value === undefined) data.setKey(file, 'backup', source)
-  const after = data.readChecked(file)
-  return after.ok && after.value !== undefined && JSON.stringify(after.value['backup']) === JSON.stringify(source)
-}
-
 async function importHistory(
   work: Work,
   command: Extract<ExchangeAction, { kind: 'import' }>
@@ -122,7 +112,7 @@ async function importHistory(
   const source = { incoming: input.documents, existing: existing?.documents }
   const preview = approval(work, command, source, history.thread.title, history.messages.length, collision)
   if (preview) return preview
-  if (!command.token || !backup(work.data, command.token, source)) return failed
+  if (!command.token || !work.data.backup(command.token, source)) return failed
   return importCopy(work, history)
 }
 
@@ -135,13 +125,6 @@ async function importCopy(work: Work, history: Parameters<typeof portableFolder>
   return result ?? { state: 'done', id: copy.threadId }
 }
 
-function library(data: AppData) {
-  const state = data.readChecked(APP_FILES.inboxTemplates)
-  if (!state.ok) return undefined
-  if (state.value === undefined) return []
-  const parsed = v.safeParse(v.array(globalTemplate), state.value['items'])
-  if (parsed.success) return parsed.output
-}
 async function share(
   work: Work,
   command: Extract<ExchangeAction, { id: string }>,
@@ -155,11 +138,11 @@ async function share(
   const preview = approval(work, command, template, name, 0, false, body)
   if (preview) return preview
   // Alle Vorlagenänderungen laufen synchron im Desktop. Die Freigabe gilt nur für den gezeigten Text.
-  const current = library(work.data)
+  const current = work.data.templates()
   if (!current) return unavailable
   if (current.some((t) => t.id === id)) return exists
-  work.data.setKey(APP_FILES.inboxTemplates, 'items', [...current, template])
-  if (!library(work.data)?.some((item) => item.id === id)) return failed
+  if (!work.data.saveTemplates([...current, template])) return failed
+  if (!work.data.templates()?.some((item) => item.id === id)) return failed
   return { state: 'done', id }
 }
 
@@ -195,7 +178,7 @@ async function exchange(work: Work, command: ExchangeCommand): Promise<ExchangeR
   if (!work.live()) return unavailable
   if ('threadId' in command) return exportHistory(work, command)
   if (command.kind === 'import') return importHistory(work, command)
-  const items = library(work.data)
+  const items = work.data.templates()
   if (!items) return unavailable
   if (command.kind === 'templates') return { state: 'templates', items: items.map(({ id, name }) => ({ id, name })) }
   return command.kind === 'share' ? share(work, command, items) : activate(work, command, items)

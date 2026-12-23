@@ -1,24 +1,28 @@
 import * as v from 'valibot'
-import { managedInboxTools, turnInputSchema, type TurnEvent, type TurnInput } from '../../../shared/agent-provider'
+import { callRefusalReason, turnInputSchema, type TurnEvent, type TurnInput } from '../../../shared/agent-provider'
+import { CLAUDE_AUTH_STATUS, claudeTurnCall } from '../../../shared/cli-calls/claude-runs'
+import { isCliCallRefusal, type CallRequest } from '../../../shared/cli-calls/types'
+import { composeCall } from '../../../shared/cli-calls/compose'
+import { inboxServerValues } from '../../../shared/cli-calls/minimap'
 import type { AgentTurns } from '../../ports/agent-provider'
-import type { ClaudePrintOptions, ClaudeProcess } from '../../ports/claude-cli'
+import type { AgentCliOptions, CliCalls } from '../../ports/agent-cli'
 import { parsedJson } from '../../../shared/workflow/repo-config'
 import { ClaudeTurnOutput } from './turn-output'
-import { REPORT_RESULT_TOOL } from '../../../shared/studio/studio-tool'
-import { DECISION_JSON, formatTurnPrompt, streamTurnEvents } from '../turn-stream'
+import { composeTurnPrompt, defaultPromptText, turnRefusal, type PromptText } from '../../../shared/prompts/compose'
+import { streamTurnEvents } from '../turn-stream'
+import { probePrint } from '../claude-native/access'
 import type { ClaudeTurnSettings } from './turn-settings'
 
-type Print = NonNullable<ClaudeProcess['printClaude']>
+type Calls = Pick<CliCalls, 'start'>
 const authSchema = v.object({
   loggedIn: v.boolean(),
   authMethod: v.optional(v.string()),
   apiProvider: v.optional(v.string())
 })
-const scopeArgs = ['--setting-sources', '']
 
-export async function claudePrintAuth(print: Print, options: ClaudePrintOptions) {
+export async function claudePrintAuth(calls: Calls, options: AgentCliOptions) {
   let text = ''
-  const outcome = await print([...scopeArgs, 'auth', 'status', '--json'], options, (part) => {
+  const outcome = await probePrint(calls, CLAUDE_AUTH_STATUS, options, (part) => {
     text = (text + part).slice(0, 16384)
   })
   if ('reason' in outcome) return outcome.reason
@@ -33,94 +37,65 @@ export async function claudePrintAuth(print: Print, options: ClaudePrintOptions)
     : 'signed-out'
 }
 
-/**
- * Nie die MCP-Server des Nutzers (`--strict-mcp-config`); erlaubt sind nur das
- * Studio-Werkzeug `report_result` (design-studio/24) und die verwalteten
- * Inbox-Werkzeuge, sonst gar kein MCP-Werkzeug.
- */
-function mcpArgs(input: TurnInput, command?: string): string[] {
-  const configs: string[] = []
-  const allowed: string[] = []
-  if (input.studioMcpConfig) {
-    configs.push(input.studioMcpConfig)
-    allowed.push(REPORT_RESULT_TOOL)
-  }
-  if (command) {
-    const server = {
-      command,
-      args: ['inbox', '--environment', input.cwd],
-      env: { MINIMAP_INBOX_TURN: '${MINIMAP_INBOX_TURN}' }
-    }
-    configs.push(JSON.stringify({ mcpServers: { inbox: server } }))
-    allowed.push(...managedInboxTools.map((name) => 'mcp__inbox__' + name))
-  }
-  if (configs.length === 0) return ['--strict-mcp-config', '--disallowedTools', 'mcp__*']
-  return ['--mcp-config', ...configs, '--strict-mcp-config', '--allowedTools', allowed.join(',')]
-}
-function turnArgs(input: TurnInput, permissions: object, command?: string): string[] {
-  const { capabilityProfile: profile, model, effort, session } = input
-  const mode = profile === 'read-only' ? 'plan' : profile === 'edit' ? 'acceptEdits' : 'dontAsk'
-  const rules =
-    profile === 'full'
-      ? permissions
-      : {
-          blockReadsOutsideWorkingDirectories: true,
-          blockWritesOutsideWorkingDirectories: true
-        }
-  const args = [
-    ...scopeArgs,
-    '-p',
-    '--verbose',
-    '--output-format',
-    'stream-json',
-    '--include-partial-messages',
-    '--permission-mode',
-    mode,
-    '--permission-prompts',
-    'none',
-    ...mcpArgs(input, command),
-    '--settings',
-    JSON.stringify({ disableAllHooks: true, permissions: rules }),
-    '--json-schema',
-    DECISION_JSON,
-    session.kind === 'new' ? '--session-id' : '--resume',
-    session.id
-  ]
-  if (profile !== 'full') args.push('--tools', profile === 'edit' ? 'Read,Glob,Grep,Edit,Write' : 'Read,Glob,Grep')
-  if (model) args.push('--model', model)
-  if (effort) args.push('--effort', effort)
-  return args
-}
-
 async function* stream(
-  print: Print,
+  calls: Calls,
   input: TurnInput,
-  args: string[],
-  options: ClaudePrintOptions
+  request: CallRequest,
+  options: AgentCliOptions
 ): AsyncGenerator<TurnEvent> {
   yield* streamTurnEvents(options.signal, async (signal, emit) => {
     const output = new ClaudeTurnOutput(input.session, emit)
-    const result = await print(args, { ...options, signal }, (text) => output.read(text))
+    const result = await calls.start('claude.turn', request, { ...options, signal }, (text) => output.read(text))
+    // Ein Grund des Startdiensts (cli-aufrufe/08) hält den Turn an und steht als Wort am Lauf.
+    if (isCliCallRefusal(result)) return { kind: 'failure', reason: callRefusalReason(result.reason) }
     return output.end(result)
   })
 }
 
-export function claudeTurns(print: Print, policy: ClaudeTurnSettings): AgentTurns {
+/**
+ * Die geprüfte Eingabe und der Text für stdin aus dem Prompt-Modul (cli-aufrufe/17); sonst der Grund: `too-large` über
+ * der Grenze des Turns (P6), jeder andere als `invalid-input`.
+ */
+function checkedTurn(candidate: TurnInput, promptText: PromptText) {
+  const read = v.safeParse(turnInputSchema, candidate)
+  if (!read.success || !v.is(v.pipe(v.string(), v.uuid()), candidate.session?.id)) return 'invalid-input' as const
+  const composed = composeTurnPrompt(read.output.prompt, promptText('turn.decision'), 'stdin-text')
+  return 'reason' in composed ? turnRefusal(composed) : { input: read.output, composed }
+}
+
+/** `promptText`: die Texte des Katalogs in der Sprache der App (cli-aufrufe/17); ohne ihn die englischen Vorgaben. */
+/**
+ * Der Server der verwalteten Inbox-Werkzeuge: das Programm mit dem Aufruf aus dem Weg `minimap.inbox` des Katalogs
+ * (cli-aufrufe/06); ohne Programm oder mit einem Ordner, der sich nicht zusammensetzen lässt, keiner.
+ */
+function inboxServer(command: string | undefined, cwd: string) {
+  if (!command) return undefined
+  const call = composeCall('minimap.inbox', {}, { values: inboxServerValues(cwd) })
+  return 'reason' in call ? undefined : { command, args: call.args }
+}
+
+export function claudeTurns(
+  calls: Calls,
+  policy: ClaudeTurnSettings,
+  promptText: PromptText = defaultPromptText
+): AgentTurns {
   return {
     async *startTurn(candidate, signal) {
-      const read = v.safeParse(turnInputSchema, candidate)
-      if (!read.success || !v.is(v.pipe(v.string(), v.uuid()), candidate.session?.id)) {
-        yield { kind: 'failure', reason: 'invalid-input' }
+      const checked = checkedTurn(candidate, promptText)
+      if (typeof checked === 'string') {
+        yield { kind: 'failure', reason: checked }
         return
       }
-      const input = read.output
+      const { input, composed } = checked
       const { cwd, deadline } = input
-      const command = input.managedMcp ? await policy.managedMcpCommand?.().catch(() => undefined) : undefined
+      const inbox = input.managedMcp
+        ? inboxServer(await policy.managedMcpCommand?.().catch(() => undefined), cwd)
+        : undefined
       if (
         input.managedMcp &&
-        (!command ||
+        (!inbox ||
           input.session.kind !== 'new' ||
-          [cwd, command].some((path) => path.includes('${') || path.includes('\0')))
+          [cwd, inbox.command].some((path) => path.includes('${') || path.includes('\0')))
       ) {
         yield { kind: 'failure', reason: 'invalid-input' }
         return
@@ -129,7 +104,7 @@ export function claudeTurns(print: Print, policy: ClaudeTurnSettings): AgentTurn
         yield { kind: 'failure', reason: 'permission-required' }
         return
       }
-      const auth = await claudePrintAuth(print, { cwd, deadline, signal, stdin: '' }).catch(() => 'failed' as const)
+      const auth = await claudePrintAuth(calls, { cwd, deadline, signal }).catch(() => 'failed' as const)
       if (auth !== 'signed-in') {
         yield { kind: 'failure', reason: auth === 'unsupported' ? 'not-installed' : auth }
         return
@@ -139,15 +114,11 @@ export function claudeTurns(print: Print, policy: ClaudeTurnSettings): AgentTurn
         yield { kind: 'failure', reason: 'permission-required' }
         return
       }
-      const stdin = formatTurnPrompt(input.prompt)
       yield { kind: 'started' }
-      yield* stream(print, input, turnArgs(input, permissions, command), {
-        cwd,
-        deadline,
-        signal,
-        stdin,
-        inboxTurn: input.managedMcp?.handle
-      })
+      // Autopilot, Inbox und Antwort nur lesend: ein Weg, verschieden nur in den Werten je Aufruf (Q6).
+      const { values, profile, env } = claudeTurnCall(input, permissions, composed.schema, inbox)
+      const request = { values, profile, input: { kind: composed.kind, value: composed.value }, ...(env && { env }) }
+      yield* stream(calls, input, request, { cwd, deadline, signal })
     }
   }
 }

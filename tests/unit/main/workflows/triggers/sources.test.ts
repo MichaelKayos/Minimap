@@ -6,7 +6,7 @@ import { detects } from '@src/shared/workflows/triggers'
 
 const ticket = { kind: 'ticket', path: '.scratch/abc/issues/01-plan.md' } as const
 const feature = { kind: 'feature', path: '.scratch/abc/spec.md' } as const
-const git = { head: async () => ({ stdout: 'abc\n', stderr: '', exitCode: 0 }) }
+const git = { head: async () => ({ value: 'abc\n' }) }
 const source = (entries: Record<string, string>) => projectEvents(absolutePath('/a'), memoryFiles(entries), git)
 it('berücksichtigt den Wechsel auf bereit für Agenten und nicht jede neue Zeile', async () => {
   const ready = await source({ [ticket.path]: '# Text\n**Status:** ready-for-agent' }).read(ticket)

@@ -6,19 +6,20 @@ import { dialogs } from './dialogs'
 import { environment } from './environment'
 import { failures } from './failures'
 import { files } from './files'
-import { gitDe } from './git'
 import { language } from './language'
 import { menu } from './menu'
 import { nativeChat } from './native-chat'
 import { nativeExtensions } from './native-extensions'
 import { nativePreviewControl } from './native-preview-control'
 import { nativeDesk } from './native-desk'
+import { nativeEnvironment } from './native-environment'
 import { nativeActions } from './native-actions'
 import { browser } from './browser'
 import { nativeHandoff } from './native-handoff'
 import { nativeExcerpts } from './native-excerpts'
 import { nativeFork } from './native-fork'
 import { nativeExecution } from './native-execution'
+import { nativeReasoning } from './native-reasoning'
 import { nativeInventory } from './native-inventory'
 import { nativeAutomation } from './native-automation'
 import { nativePlan } from './native-plan'
@@ -29,13 +30,14 @@ import { nativeMail } from './native-mail'
 import { nativeGit } from './native-git'
 import { nativeReferences } from './native-references'
 import { sessionDialogs } from './sessionDialogs'
+import { agentDefaults } from './agentDefaults'
 import { setup } from './setup'
 import { settingsPage } from './settings-page'
 import { extensions } from './extensions'
 import { sessionFilters } from './session-filters'
+import { outsideImport } from './outside-import'
 import { sidebar } from './sidebar'
 import { start } from './start'
-import { studio } from './studio'
 import { status } from './status'
 import { workflow } from './workflow'
 import { workflows } from './workflows'
@@ -45,6 +47,10 @@ import { keyOverview } from './key-overview'
 import { workContextsDe } from './work-context-catalog'
 import { environmentFile } from './environment-file'
 import { mcpServer } from './mcp-server'
+import { agentAccess } from './agent-access'
+import { clientTokens } from './client-tokens'
+import { agentCli } from './agent-cli'
+import { agentMessages } from './agent-messages'
 import { costs } from './costs'
 import { costPrices } from './cost-prices'
 import { corePlugins } from '../../plugins'
@@ -57,6 +63,7 @@ const coreDe = {
   nativeGit,
   nativeReferences,
   providerSettings,
+  agentMessages,
   nativePlan,
   nativeOptions,
   nativeChat,
@@ -69,6 +76,7 @@ const coreDe = {
   nativeExcerpts,
   nativeFork,
   nativeExecution,
+  nativeReasoning,
   nativeInventory,
   nativeAutomation,
   nativeDecision: {
@@ -93,25 +101,30 @@ const coreDe = {
   failures,
   environment,
   files,
-  ...gitDe,
   sessionDialogs,
+  agentDefaults,
   workflow,
   workflows,
   workspace,
   setup,
+  outsideImport,
   sidebar,
   settingsPage,
   extensions,
   sessionFilters,
-  studio,
   search,
   keyOverview,
   environmentFile,
   mcpServer,
+  agentAccess,
+  clientTokens,
+  agentCli,
   costs,
   costPrices,
   autopilot,
-  ...workContextsDe
+  ...workContextsDe,
+  // Der Reiter „Umgebung“ der Begleitfläche (native-agent-sessions/57).
+  nativeEnvironment
 }
 
 /** Der Katalog: der Kern und die Teile der Kern-Erweiterungen (erweiterungen/03); ein Name beider scheitert beim Übersetzen. */

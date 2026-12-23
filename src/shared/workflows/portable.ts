@@ -42,7 +42,7 @@ const settings = v.object({
   dependsOn: v.optional(v.array(name)),
   taskList: v.optional(v.array(v.object({ id: name, dependsOn: v.optional(v.array(name)) }))),
   completion: v.optional(v.union([completion, v.array(completion)])),
-  rights: v.optional(v.picklist(['read-only', 'edit', 'full'])),
+  rights: v.optional(v.picklist(['read-only', 'workspace', 'full', 'edit'])),
   isolation: v.optional(v.picklist(['worktree', 'workspace'])),
   onError: v.optional(name),
   onTimeout: v.optional(name),

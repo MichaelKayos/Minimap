@@ -10,6 +10,7 @@ import { areaOfSource } from '../../../shared/studio/clickdummy'
 import type { DesignSystemsSnapshot } from '../../../shared/studio/design-systems-model'
 import { designSystemRelation, isDesignSystemRecord } from '../../../shared/studio/design-system-link'
 import type { StudioEntry } from '../../../shared/studio/model'
+import type { PrototypeOrigin } from '../../../shared/studio/prototype-origin'
 import { sourceUrl, type PrototypeSource } from '../../../shared/studio/source'
 import type { Feature, Ticket } from '../../../shared/workflow/model'
 import { m } from '../composables/use-i18n'
@@ -31,12 +32,23 @@ export interface StudioRow {
   /** Mit neuerer Version gespeichert: nur lesen. */
   readOnly: boolean
   hasSession: boolean
+  /** Die Quelle ist eine Datei: Nur ein fester Stand lässt sich zur Entscheidung stellen (Ticket 20). */
+  fileSource: boolean
+  /** Woher der Prototyp kopiert wurde (Ticket 20); fehlt ohne Herkunft. */
+  origin?: string | undefined
 }
 
 /** Die Quelle als Text: Pfad, Adresse oder „ohne Quelle“. */
 function sourceText(source: PrototypeSource | null): string {
   if (!source) return m().studio.noSource
   return source.kind === 'file' ? source.path : sourceUrl(source)
+}
+
+/** Die Herkunft als Text: Ausgangsfrage, soweit ihr Titel bekannt ist, Version und Zeitpunkt der Kopie. */
+function originText({ title, version, copiedAt }: PrototypeOrigin): string {
+  const at = new Date(copiedAt).toLocaleString()
+  const words = m().studio
+  return title === undefined ? words.origin(version, at) : words.originOf(title, version, at)
 }
 
 /** Der Stand der Designsysteme, soweit die Zeilen ihn brauchen. */
@@ -74,7 +86,9 @@ export function studioRow(
     openNotes: entry.openNotes ? words.openNotes(entry.openNotes) : '',
     designWord: designWord(entry, designSystems),
     readOnly,
-    hasSession: !!session
+    hasSession: !!session,
+    fileSource: entry.kind === 'editable' && entry.source?.kind === 'file',
+    origin: entry.kind === 'editable' && entry.origin ? originText(entry.origin) : undefined
   }
 }
 

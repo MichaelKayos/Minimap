@@ -103,6 +103,24 @@ describe('Vorschlag in „Session zuordnen …“ (Q8)', () => {
   })
 })
 
+describe('Herkunft aus einer Interaktion (agent-driven-interactions/20)', () => {
+  it('nennt Version und Zeitpunkt der Kopie; ohne Herkunft keine Zeile', () => {
+    const origin = { interactionId: 'i1', version: 3, copiedAt: '2026-12-20T09:00:00.000Z' }
+    const row = studioRow(entry({ origin }), [])
+    expect(row.origin).toMatch(/^Aus Version 3, /)
+    expect(row.fileSource).toBe(true)
+    expect(studioRow(entry(), []).origin).toBeUndefined()
+    const url = entry({ source: { kind: 'url', origin: 'http://localhost:5173', route: '/' } })
+    expect(studioRow(url, []).fileSource).toBe(false)
+  })
+
+  // Review B18: Mit Titel nennt die Herkunft die Ausgangsfrage.
+  it('nennt die Ausgangsfrage mit ihrem Titel, wenn die Herkunft ihn kennt', () => {
+    const origin = { interactionId: 'i1', title: 'Navigation', version: 3, copiedAt: '2026-12-20T09:00:00.000Z' }
+    expect(studioRow(entry({ origin }), []).origin).toMatch(/^Aus „Navigation“, Version 3, /)
+  })
+})
+
 describe('Zustand des Designsystems an der Zeile (design-systems/10, D32)', () => {
   const link = (guidanceHash: string | null) => ({ designSystem: { id: 'ds-1', guidanceHash } })
   const state = (guidanceHash: string | undefined, tokensWaiting: string[] = []) => ({

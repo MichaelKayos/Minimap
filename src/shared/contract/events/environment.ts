@@ -2,6 +2,16 @@
 import { coreEvent, environment } from './define'
 
 export const environmentEvents = [
-  coreEvent('environment.opened', 'A window now shows this environment.', { environment }),
-  coreEvent('environment.closed', 'The window of the environment is closed.', { environment })
+  coreEvent(
+    'environment.opened',
+    'A window now shows this environment.',
+    { environment },
+    { environment: '/projects/demo' }
+  ),
+  coreEvent(
+    'environment.closed',
+    'The window of the environment is closed.',
+    { environment },
+    { environment: '/projects/demo' }
+  )
 ] as const

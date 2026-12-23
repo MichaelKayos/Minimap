@@ -5,16 +5,27 @@
  * wie jede Einstellung. Dazu die Nutzer-Erweiterungen aus Nutzerdaten und Ordner (erweiterungen/10, Store
  * `user-extensions`): gelesen, sobald die Liste erscheint; ihre Einstellungen speichert die API v1 nach dem Manifest.
  * Vertrauen erfragen und zurücknehmen geht an den Store `extension-trust` (erweiterungen/11), der abgesicherte Start
- * und „Normal neu starten“ an den Store `user-extensions` (erweiterungen/12).
+ * und „Normal neu starten“ an den Store `user-extensions` (erweiterungen/12). Eine, die bei einer Fähigkeit hinter
+ * einer früheren steht, zeigt „steht zurück“ (erweiterungen/26, Store `capabilities`); eine, deren Endungen eine
+ * frühere laufende schon zeigt, nennt sie („.count vergeben“, erweiterungen/24).
  */
 import { computed, type ComputedRef } from 'vue'
 import { corePlugins } from '../../../shared/plugins'
+import { paneKindConflicts } from '../../../shared/plugins/registry'
 import { nameIn } from '../../../shared/plugins/define'
 import { settingChange, type SettingKey, type SettingValue } from '../../../shared/settings'
 import { api } from '../app/api'
 import { coreEntries } from '../extensions/core-entries'
-import { EXTENSION_ORIGINS, type ExtensionEntry, type ExtensionOrigin } from '../extensions/extension-view'
+import {
+  EXTENSION_ORIGINS,
+  withEndingsTaken,
+  withStandingBy,
+  type ExtensionEntry,
+  type ExtensionOrigin
+} from '../extensions/extension-view'
+import { useCapabilitiesStore } from '../stores/capabilities'
 import { useExtensionTrustStore } from '../stores/extension-trust'
+import { usePluginRegisterStore } from '../stores/plugin-register'
 import { usePluginFailuresStore } from '../stores/plugin-failures'
 import { useSettingsStore } from '../stores/settings'
 import { useUserExtensionsStore } from '../stores/user-extensions'
@@ -50,14 +61,21 @@ export function useExtensionList(): ExtensionList {
   const { states, failures, running, setEnabled } = usePluginStates()
   const users = useUserExtensionsStore()
   const trusts = useExtensionTrustStore()
+  const capabilities = useCapabilitiesStore()
+  const register = usePluginRegisterStore()
+  /** Wessen Endungen eine frühere laufende schon zeigt (erweiterungen/24: die frühere unter den laufenden gilt). */
+  const conflicts = computed(() => paneKindConflicts(register.plugins.filter(({ id }) => running.value.has(id))))
   void usePluginFailuresStore().load()
   void users.load()
   void users.loadMode()
   return {
-    entries: computed(() => [
-      ...coreEntries(corePlugins, states.value, settings.values, currentLanguage(), failures.value),
-      ...users.entries(currentLanguage())
-    ]),
+    // Wer bei einer Fähigkeit hinter einer früheren steht, zeigt „steht zurück“ (erweiterungen/26).
+    entries: computed(() =>
+      [
+        ...coreEntries(corePlugins, states.value, settings.values, currentLanguage(), failures.value),
+        ...users.entries(currentLanguage())
+      ].map((entry) => withEndingsTaken(withStandingBy(entry, capabilities.standingBy), conflicts.value))
+    ),
     origins: EXTENSION_ORIGINS,
     async toggle(id, on) {
       // Schlug ihr Start fehl, versucht es erst Aus, dann Ein im Hauptprozess neu (`switchMainPlugins`).

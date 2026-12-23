@@ -172,3 +172,20 @@ it('begrenzt die Ausgabe und übernimmt keine fremden Protokolldaten', () => {
   expect(step(waiting, unknown)).toEqual({ ...waiting, sequence: 3 })
   expect(v.is(nativeEvent, { sessionId, ...unknown, sequence: 3, payload: {} })).toBe(false)
 })
+
+describe('Überlegung (native-agent-sessions/56)', () => {
+  const reasoning = { ...run, kind: 'reasoning', text: 'Erst die Tests lesen.', observedAt: 1000 }
+  it('ändert nur die Folgenummer und beendet den Lauf nicht', () => {
+    expect(step(waiting, reasoning)).toEqual({ ...waiting, sequence: 3 })
+    expect(step(running, { ...reasoning, text: '', redacted: true }).phase).toBe('active')
+  })
+  it('hält dieselbe Größengrenze wie Antworttext und keine Signatur', () => {
+    const at = { sessionId, sequence: 3 }
+    expect(v.is(nativeEvent, { ...at, ...reasoning, text: 'x'.repeat(100000) })).toBe(true)
+    expect(v.is(nativeEvent, { ...at, ...reasoning, text: 'x'.repeat(100001) })).toBe(false)
+    expect(v.is(nativeEvent, { ...at, kind: 'text-delta', ...run, text: 'x'.repeat(100001) })).toBe(false)
+    expect(v.is(nativeEvent, { ...at, ...reasoning, signature: 'abc' })).toBe(false)
+    expect(v.is(nativeEvent, { ...at, ...reasoning, observedAt: -1 })).toBe(false)
+    expect(v.is(nativeEvent, { ...at, ...reasoning, redacted: false })).toBe(false)
+  })
+})

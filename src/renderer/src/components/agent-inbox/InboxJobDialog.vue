@@ -25,8 +25,14 @@ const emit = defineEmits<{
 const store = useInboxStore()
 const t = useMessages()
 const words = computed(() => t.value.inboxJobs)
-const kind = ref<Exclude<JobAction['kind'], 'resolve'>>('complete')
 const resolution = computed(() => props.job.state === 'uncertain')
+type Choice = Exclude<JobAction['kind'], 'resolve'> | 'again'
+const choices = computed<Partial<Record<Choice, string>>>(() => {
+  const { again, action } = words.value
+  if (props.job.state !== 'failed') return action
+  return { again, complete: action.complete, reassign: action.reassign }
+})
+const kind = ref<Choice>(props.job.state === 'failed' ? 'again' : 'complete')
 const reassign = computed(() => !resolution.value && kind.value === 'reassign')
 const requiresConfirmation = computed(() => resolution.value || reassign.value)
 const confirmation = computed(() => (resolution.value ? words.value.confirmEnd : words.value.confirm))
@@ -45,7 +51,9 @@ const pending = computed(() =>
     : undefined
 )
 const editable = computed(
-  () => !props.archived && ['queued', 'declined', 'blocked', 'question', 'uncertain'].includes(props.job.state)
+  () =>
+    resolution.value ||
+    (!props.archived && ['queued', 'declined', 'blocked', 'question', 'failed'].includes(props.job.state))
 )
 const valid = computed(() => {
   if (pending.value) return true
@@ -71,12 +79,12 @@ const errors = computed(() => (error.value ? words.value.error[error.value] : un
 const replacement = computed(() => props.job.decision?.replacementId)
 function actionForJob(): JobAction {
   if (resolution.value) return { kind: 'resolve', confirmed: true, note: note.value }
-  return (
-    pending.value?.action ??
-    (kind.value === 'reassign'
-      ? { kind: kind.value, target: target.value, note: note.value, confirmed: true }
-      : { kind: kind.value, note: note.value })
-  )
+  if (pending.value) return pending.value.action
+  if (kind.value === 'again')
+    return { kind: 'reassign', target: props.job.recipient, note: note.value, confirmed: true }
+  return kind.value === 'reassign'
+    ? { kind: kind.value, target: target.value, note: note.value, confirmed: true }
+    : { kind: kind.value, note: note.value }
 }
 async function apply() {
   if (!canApply.value) return
@@ -117,7 +125,7 @@ async function apply() {
         <label v-if="!resolution"
           >{{ words.title }}
           <select class="inbox-select" v-model="kind">
-            <option v-for="(label, id) in words.action" :key="id" :value="id">{{ label }}</option>
+            <option v-for="(label, id) in choices" :key="id" :value="id">{{ label }}</option>
           </select>
         </label>
         <InboxJobTarget v-if="reassign" v-model="target" :message="message" />

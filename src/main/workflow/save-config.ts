@@ -61,7 +61,7 @@ export async function saveConfigState(
     publishConfig(parts, environmentPath, after)
     return { kind: written.kind === 'saved' ? 'saved' : 'changed', state: after }
   }
-  saveWorkflowConfig(parts.appData, environmentPath, wanted, processLanguage())
+  saveWorkflowConfig(parts.boardConfig, environmentPath, wanted, processLanguage())
   const after = await workflowState(parts, environmentPath)
   // Alle Fenster dieser Umgebung lesen vom neuen Ordner.
   publishConfig(parts, environmentPath, after)

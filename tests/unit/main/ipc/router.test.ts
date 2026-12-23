@@ -273,7 +273,12 @@ describe('Router für Nachrichten', () => {
 })
 
 describe('Router für einen Bereich (architecture/95)', () => {
-  const area = { open, write, later: message('test.later', { in: none }), changed: event('test.changed', v.string()) }
+  const area = {
+    open,
+    write,
+    later: message('test.later', { in: none }),
+    changed: event('test.changed', v.string(), { role: 'state' })
+  }
 
   it('meldet Anfragen und Nachrichten an, Ereignisse nicht, und meldet mit dispose alle ab', async () => {
     const { ipc, handlers, listeners } = fakeIpc()

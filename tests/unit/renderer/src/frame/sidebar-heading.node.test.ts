@@ -1,3 +1,4 @@
+import { registeredArea } from '@tests/unit/renderer/src/frame/registered-area'
 import { describe, expect, it } from 'vitest'
 import {
   headingActionAttrs,
@@ -47,8 +48,8 @@ describe('Kopfzeile der Seitenleiste: Name als Weg zur Übersicht (app-rahmen/66
   })
 
   it('Studio: aktuell auf seiner Seite, ohne Pfeil (Spec, Offen)', () => {
-    expect(headingLink('studio', at('studio'))).toEqual({ current: true, back: false })
-    expect(headingLink('studio', at('grid'))).toEqual({ current: false, back: false })
+    expect(headingLink(registeredArea('studio').id, at('studio'))).toEqual({ current: true, back: false })
+    expect(headingLink(registeredArea('studio').id, at('grid'))).toEqual({ current: false, back: false })
   })
 })
 

@@ -9,6 +9,10 @@ name: Prüfungen
 #   (electron-e2e-plattform.yml) bei jedem Pull Request, im Entwurf nur die betroffenen Specs (testarchitektur/65). Node 26,
 #   die zweite Version aus `engines` (infrastructure/20), nur mit Typprüfung und Unit-Tests: auf main, nachts, von Hand
 #   und im Pull Request, wenn sich die Abhängigkeiten ändern.
+# - Probe „Entfernen“ (erweiterungen/22): je Kern-Erweiterung aus `corePlugins` ein Job, der sie in einer Wegwerf-Kopie
+#   herausnimmt und die drei Typprüfungen fährt (`npm run probe:remove -- <id>`); die Matrix liest „Probe-Liste“ mit
+#   `plugin-removal.mjs --list` aus dem Quelltext, ohne npm ci. Im Pull Request nur, wenn `umfang` `probe` meldet.
+#   Die Probe läuft sichtbar mit, steht aber nicht in „CI grün“, bis alle IDs grün sind (Entscheidung 2026-12-19).
 # - „CI grün“ fasst die Linux-Jobs zusammen, jeden Teil der Unit-Tests eingeschlossen, und ist die Pflichtprüfung im
 #   Ruleset von main.
 # - macOS und Windows je ein Job „Plattform“ (PTY gegen echtes node-pty, Paket und sein Start; unter macOS auch die Unit-
@@ -70,6 +74,7 @@ jobs:
     outputs:
       code: ${{ steps.umfang.outputs.code }}
       abhaengigkeiten: ${{ steps.umfang.outputs.abhaengigkeiten }}
+      probe: ${{ steps.umfang.outputs.probe }}
     steps:
       - uses: actions/checkout@v7
         if: github.event_name == 'pull_request'
@@ -84,7 +89,7 @@ jobs:
           STAND: ${{ github.event.pull_request.head.sha }}
         run: |
           if [ -z "$STAND" ]; then
-            printf 'code=true\nabhaengigkeiten=true\n' >> "$GITHUB_OUTPUT"
+            printf 'code=true\nabhaengigkeiten=true\nprobe=true\n' >> "$GITHUB_OUTPUT"
           else
             git diff --name-only "$BASIS...$STAND" | node scripts/quality/ci-umfang.mjs | tee -a "$GITHUB_OUTPUT"
           fi
@@ -164,6 +169,16 @@ jobs:
       # Blockierend (scripts/quality/quality.mjs --health): jede Funktion über einer Schwelle für Komplexität oder
       # CRAP, gemessen mit der zusammengeführten Coverage (quality/19). Den Rest von fallow prüft die Schnellprüfung.
       - run: npm run quality:health
+      # Verlauf der Coverage für `npm run metriken` (infrastructure/28), nur auf main.
+      - run: node scripts/measure/coverage-summary.mjs
+        if: github.event_name == 'push'
+      - uses: actions/upload-artifact@v7
+        if: github.event_name == 'push'
+        with:
+          name: metriken-coverage
+          path: coverage/metriken-coverage.json
+          if-no-files-found: error
+          retention-days: 90
 
   # Neben den Teilen der Unit-Tests: Nichts davon braucht die Coverage.
   build:
@@ -181,6 +196,10 @@ jobs:
       - uses: ./.github/actions/setup
       # Budget des Einstiegs am gebauten Paket (quality/33).
       - run: npm run build
+      # Wie bei den Linux-E2E: Die Sandbox von Chromium braucht User Namespaces.
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: Autopilot ohne Display und ohne Sessions
+        run: node tests/autopilot-cli/linux.mjs
       - run: npm run budget
       # Der Pilot der Clickdummy-Werkbank als eine Datei (user-interface/16, 17): das ganze Fenster der App mit der Übersicht
       # der Tastenkürzel. Bricht eine Änderung an Komponenten die Werkbank, scheitert der Build. Etwa fünf Sekunden,
@@ -225,6 +244,49 @@ jobs:
       package-timeout: 20
       auswahl: ${{ github.event.pull_request.draft && 'affected' || 'alle' }}
       basis: origin/${{ github.base_ref }}
+
+  # Die IDs der Kern-Erweiterungen für die Matrix der Probe „Entfernen“ (erweiterungen/22), aus dem Quelltext von
+  # src/shared/plugins/index.ts: Das Skript braucht nur Node, kein npm ci. Eine neue Kern-Erweiterung kommt ohne
+  # Änderung hier dazu.
+  probe-liste:
+    name: Probe-Liste
+    needs: [schnellpruefung, umfang]
+    if: needs.umfang.outputs.probe == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      ids: ${{ steps.liste.outputs.ids }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - id: liste
+        shell: bash
+        run: echo "ids=$(node scripts/quality/plugin-removal.mjs --list)" >> "$GITHUB_OUTPUT"
+
+  # Je Kern-Erweiterung: herausnehmen ohne fremde Datei (erweiterungen/22). Die Probe arbeitet in einer Wegwerf-Kopie
+  # (`git worktree add`) und braucht dafür HEAD, keine Geschichte. Ohne fail-fast: Jede Erweiterung meldet für sich.
+  probe-entfernen:
+    name: Probe Entfernen (${{ matrix.id }})
+    needs: [schnellpruefung, umfang, probe-liste]
+    if: needs.umfang.outputs.probe == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        id: ${{ fromJSON(needs.probe-liste.outputs.ids) }}
+    env:
+      TZ: Etc/UTC
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: npm run probe:remove -- ${{ matrix.id }}
 
   # Pflichtprüfung im Ruleset von main. Übersprungene Jobs (Doku, Node 26 ohne neue Abhängigkeiten) zählen als
   # bestanden; rot wird das Tor bei `failure` oder `cancelled`. Die Teile der Unit-Tests stehen als ein Ergebnis in

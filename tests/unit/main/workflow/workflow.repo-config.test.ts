@@ -1,3 +1,4 @@
+import { jsonBoardConfig } from '@src/main/adapters/app-data/board-config'
 import { mkdir, readFile, readdir, rm, symlink } from 'node:fs/promises'
 import { join } from 'node:path'
 import * as v from 'valibot'
@@ -6,7 +7,7 @@ import { workflow } from '@src/shared/contract/workflow'
 import { normalizeConfig } from '@src/shared/workflow/config'
 import { environmentFiles } from '@src/main/adapters/node-files/text-files'
 import { createAppData } from '@src/main/adapters/app-data'
-import type { AppData } from '@src/main/ports/app-data'
+import type { BoardConfig } from '@src/main/ports/board-config'
 import { saveWorkflowConfig, workflowDefaults } from '@src/main/workflow/config-store'
 import { readRepoConfig, workflowConfigState, writeRepoConfig } from '@src/main/workflow/repo-config'
 import { repoConfigText } from '@src/shared/workflow/repo-config'
@@ -15,7 +16,7 @@ import { config, counter, environment, put, temp, useWorkflowEnvironment } from 
 useWorkflowEnvironment()
 
 describe('Konfiguration im Repository (workflow-board/41)', () => {
-  const local = (): AppData => createAppData((name) => join(temp, `local-${counter}`, name))
+  const local = (): BoardConfig => jsonBoardConfig(createAppData((name) => join(temp, `local-${counter}`, name)))
 
   it('gilt ohne Datei unverändert lokal', async () => {
     saveWorkflowConfig(local(), environment, { ...config, root: 'docs' }, 'de')
@@ -152,15 +153,15 @@ describe('Konfiguration im Repository (workflow-board/41)', () => {
     )
     const state = await workflowConfigState(local(), environmentFiles, environment, 'de')
     expect(state.config.epics).toEqual([
-      { id: 'farm', title: 'Farm', description: '' },
-      { id: 'dorf', title: 'Dorf', description: 'Häuser.' }
+      { id: 'farm', title: 'Farm', description: '', features: [] },
+      { id: 'dorf', title: 'Dorf', description: 'Häuser.', features: [] }
     ])
   })
 
   it('behält beim Speichern über „Workflow konfigurieren“ epics und unbekannte Schlüssel unverändert (workflow-board/48)', async () => {
     const epics = [
-      { id: 'farm', title: 'Farm und Wirtschaft', description: 'Felder und Handel.' },
-      { id: 'welt', title: 'Welt', description: '' }
+      { id: 'farm', title: 'Farm und Wirtschaft', description: 'Felder und Handel.', features: [] },
+      { id: 'welt', title: 'Welt', description: '', features: [] }
     ]
     // Die bekannten Schlüssel in der Folge der App, die unbekannten dahinter.
     const file = {
@@ -228,7 +229,7 @@ describe('Konfiguration im Repository (workflow-board/41)', () => {
   })
 
   it('repoConfigText ohne Vorlagen schreibt epics und lässt unbekannte Schlüssel stehen (workflow-board/48)', () => {
-    const epics = [{ id: 'farm', title: 'Farm', description: 'Felder.' }]
+    const epics = [{ id: 'farm', title: 'Farm', description: 'Felder.', features: [] }]
     const previous = JSON.stringify({ version: 1, team: 'Dorf', zusatz: { a: 1 } })
     const written = JSON.parse(repoConfigText({ ...config, epics }, false, previous)) as Record<string, unknown>
     expect(written['epics']).toEqual([{ id: 'farm', title: 'Farm', description: 'Felder.' }])
@@ -238,7 +239,7 @@ describe('Konfiguration im Repository (workflow-board/41)', () => {
   })
 
   it('nimmt beim Anlegen im Repository unbekannte Schlüssel des lokalen Eintrags mit (workflow-board/48)', async () => {
-    const epics = [{ id: 'farm', title: 'Farm', description: '' }]
+    const epics = [{ id: 'farm', title: 'Farm', description: '', features: [] }]
     const carried = { ...config, epics: [{ id: 'farm', title: 'Farm', farbe: 'moss' }], team: 'Dorf' }
     expect(
       await writeRepoConfig(environmentFiles, environment, { ...config, epics }, null, false, carried)

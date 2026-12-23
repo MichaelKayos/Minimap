@@ -9,7 +9,10 @@ import { fakeApi } from '../../../api-module'
 import type { FakeApi } from '../../../fake-api'
 import { useAnswerPluginLeaving } from '@src/renderer/src/plugins/leaving'
 import { useLeaveGuardsStore } from '@src/renderer/src/stores/leave-guards'
+import { useUserExtensionsStore } from '@src/renderer/src/stores/user-extensions'
 import { useViewStore } from '@src/renderer/src/stores/view'
+import { contract } from '@src/shared/contract'
+import probe from '@fixtures/erweiterungen/ansicht-probe/extension.json'
 
 vi.mock('@src/shared/plugins', async () => {
   const { definePlugin } = await import('@src/shared/plugins/define')
@@ -32,9 +35,9 @@ beforeEach(() => {
 })
 
 /** Ein Feld mit `a.probe`, dessen Ansicht Ungespeichertes hat und wie eine geänderte Datei fragt. */
-async function unsavedPane(decision: { save?: () => Promise<boolean> } | undefined) {
+async function unsavedPane(decision: { save?: () => Promise<boolean> } | undefined, path = 'a.probe') {
   const view = useViewStore()
-  await view.navigate({ type: 'show', content: { kind: 'file', path: 'a.probe' } })
+  await view.navigate({ type: 'show', content: { kind: 'file', path } })
   const prepare = vi.fn(async () => decision)
   useLeaveGuardsStore().registerLeaveGuard(
     view.panes[0]!.id,
@@ -46,10 +49,10 @@ async function unsavedPane(decision: { save?: () => Promise<boolean> } | undefin
 }
 
 /** Hört im eigenen Bereich, wie im Setup der Umgebung; der Hauptprozess fragt nach `probe`. */
-function ask(requestId = 7) {
+function ask(requestId = 7, plugin = 'probe') {
   const scope = effectScope()
   scope.run(() => useAnswerPluginLeaving())
-  api.emit('app.pluginLeaving', { requestId, plugin: 'probe' })
+  api.emit('app.pluginLeaving', { requestId, plugin })
   return scope
 }
 
@@ -82,5 +85,20 @@ describe('Felder vor dem Abschalten abschließen (erweiterungen/08)', () => {
   it('mit dem Bereich endet das Zuhören', () => {
     ask().stop()
     expect(api.listeners('app.pluginLeaving')).toBe(0)
+  })
+})
+
+describe('Felder einer Nutzer-Erweiterung vor dem Abschalten (erweiterungen/24)', () => {
+  it('ein Feld mit a.count der laufenden Probe gehört zu ihr und fragt', async () => {
+    api.answer(contract.userExtensions.list, () => [
+      { id: 'ansicht-probe', place: 'user', state: { kind: 'ready' }, manifest: probe }
+    ])
+    api.answer(contract.extensionApi.settings, () => ({ app: {}, folder: {} }))
+    await useUserExtensionsStore().load()
+    const prepare = await unsavedPane(undefined, 'a.count')
+    const scope = ask(8, 'ansicht-probe')
+    await vi.waitFor(() => expect(api.app.answerPluginLeaving).toHaveBeenCalledWith({ requestId: 8, allowed: false }))
+    expect(prepare).toHaveBeenCalledOnce()
+    scope.stop()
   })
 })

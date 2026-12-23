@@ -165,6 +165,8 @@ export type WorktreeSupport = (typeof WORKTREE_SUPPORT)[number]
 
 /** Was ein Fenster über einen Worktree seiner Umgebung erfährt (Ereignis `git.worktrees`). */
 export interface WorktreeView {
+  /** Nur beim Anlegen durch den Autopiloten gemerkt. Ein Branchwechsel ändert diese Herkunft nicht. */
+  automaticBranch?: string
   /** Der Ordner, wie Git ihn nennt; derselbe Wert wie `Session.worktree`. */
   path: string
   /** Ohne Branch (detached) `null`. */

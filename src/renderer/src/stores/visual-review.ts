@@ -12,7 +12,7 @@ import { compareFrames, decodeFrame, visualAnchor, visualTarget, type VisualFram
 import { useBrowserMarkingStore } from './browser-marking'
 import { useBrowserTabsStore } from './browser-tabs'
 import { useWorkflowNavigationStore } from './workflow-navigation'
-import { useStudioCheckStore } from './studio-check'
+import { useCapabilitiesStore } from './capabilities'
 import { useEnvironmentStore } from './environment'
 import { addressOf } from '../../../shared/browser'
 
@@ -29,7 +29,8 @@ interface Target {
   checkTab: string
   address: string
 }
-type Problem = 'denied' | 'source' | 'size' | 'position' | 'stale' | 'capture'
+/** `unavailable`: Kein Anbieter von `visual-check` (Design-Studio aus, erweiterungen/36), also kein Bildvergleich. */
+type Problem = 'denied' | 'source' | 'size' | 'position' | 'stale' | 'capture' | 'unavailable'
 interface Pair {
   before: VisualFrame
   after: VisualFrame
@@ -41,7 +42,14 @@ interface Pair {
 export const useVisualReviewStore = defineStore('visual-review', () => {
   const tabs = useBrowserTabsStore()
   const marking = useBrowserMarkingStore()
-  const approvals = useStudioCheckStore()
+  const capabilities = useCapabilitiesStore()
+  /** Der Prüftab kommt vom Anbieter von `visual-check`; der Kern kennt keinen (erweiterungen/36, Entscheidung 3). */
+  const provider = () => capabilities.get('visual-check')
+  const available = computed(() => provider() !== undefined)
+  const approvalNow = async () => {
+    const read = await provider()?.approval()
+    return read && 'value' in read ? read.value : null
+  }
   const nav = useWorkflowNavigationStore()
   const environment = useEnvironmentStore()
   const target = shallowRef<Target>()
@@ -61,7 +69,10 @@ export const useVisualReviewStore = defineStore('visual-review', () => {
   }
   watch(() => environment.environment?.path, reset)
   watch(
-    () => approvals.state,
+    () => {
+      const current = provider()?.current()
+      return current && 'value' in current ? current.value : null
+    },
     (state) => {
       const active = target.value
       if (active && !visualTarget(state, active.ticket.sessions, Date.now(), active.checkTab)) {
@@ -72,8 +83,10 @@ export const useVisualReviewStore = defineStore('visual-review', () => {
   )
 
   async function matchesFile(id: string, path: string, worktree: string) {
-    const resolved = await api.studio.resolveSource({ id })
+    const read = await provider()?.resolve({ id })
+    const resolved = read && 'value' in read ? read.value : undefined
     return (
+      !!resolved &&
       !('reason' in resolved) &&
       resolved.kind === 'file' &&
       resolved.where === 'session' &&
@@ -82,8 +95,8 @@ export const useVisualReviewStore = defineStore('visual-review', () => {
     )
   }
   async function resolve(ticket: Ticket, selection?: ReviewSelection) {
-    const approval = await api.studioCheck.show()
-    const checkTab = studioTarget(approval, ticket.sessions, Date.now())
+    if (!provider()) return { reason: 'unavailable' } as const
+    const checkTab = studioTarget(await approvalNow(), ticket.sessions, Date.now())
     const check = tabs.tabs.find((tab) => tab.id === checkTab && tab.check && !tab.chat)
     if (!checkTab || !check?.source) return { reason: 'denied' } as const
     // Eine registrierte URL allein belegt nicht, aus welchem Worktree
@@ -166,8 +179,7 @@ export const useVisualReviewStore = defineStore('visual-review', () => {
       return 'stale'
     if (!before.value && (tabs.active?.source?.kind !== 'file' || tabs.active.source.path !== active.path))
       return 'stale'
-    if (!visualTarget(await api.studioCheck.show(), active.ticket.sessions, Date.now(), active.checkTab))
-      return 'denied'
+    if (!visualTarget(await approvalNow(), active.ticket.sessions, Date.now(), active.checkTab)) return 'denied'
     return
   }
   function selected(active: Target, first: VisualFrame, last: VisualFrame) {
@@ -243,6 +255,7 @@ export const useVisualReviewStore = defineStore('visual-review', () => {
     nav.openReview(active.ticket.path)
   }
   return {
+    available,
     target,
     here,
     pair,

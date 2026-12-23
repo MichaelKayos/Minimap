@@ -87,7 +87,11 @@ test('Agenten- und Terminal-Session teilen und nach dem Neuladen wiederherstelle
   await expect(chat).toContainText('frei')
   await expect.poll(() => page.evaluate(() => sessionStorage.getItem('layout'))).toContain('split')
   await page.reload()
-  await page.getByRole('button', { name: 'Workspace öffnen', exact: true }).click()
+  // Die behaltene Anordnung öffnet sich über „Aktuelle Anordnung“ in der Seitenleiste.
+  const workspaceButton = page.locator('#ribbon-workspace')
+  await expect(workspaceButton).toBeVisible()
+  if ((await workspaceButton.getAttribute('aria-current')) !== 'true') await workspaceButton.click()
+  await page.locator('#sidebar-panel-workspace li[data-key="workspace:current"]').click()
   await expect(workspace.locator('section.field')).toHaveCount(2)
   await expect(chat).toContainText('Codex · Chat')
   await expect(workspace).toContainText('Anmeldung prüfen')

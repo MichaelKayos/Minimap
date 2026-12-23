@@ -89,9 +89,9 @@ describe('Struktur, Rechte und Aufgaben eines Stands (M15, Ticket 54)', () => {
     store.follow()
     await store.load(id)
     api.answer(contract.workContexts.structure, () => ({ value: [{ ...goal, hidden: true }] }))
-    api.emit('workContexts.structureChanged', { id })
+    api.emit('workContexts.structureChanged', { id, at: 1 })
     await vi.waitFor(() => expect(store.layouts[id]).toEqual([{ ...goal, hidden: true }]))
-    api.emit('workContexts.accessChanged', { id })
+    api.emit('workContexts.accessChanged', { id, at: 1 })
     await vi.waitFor(() => expect(api.workContexts.access).toHaveBeenCalledTimes(2))
   })
 

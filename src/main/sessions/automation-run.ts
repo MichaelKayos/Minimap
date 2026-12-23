@@ -3,7 +3,7 @@ import type { AutomationReport, AutomationConfig } from '../../shared/sessions/n
 import type { NativeReply } from '../ports/native-agent-provider'
 import type { NativeConversation } from './native-conversation'
 import type { NativeSessions } from './native-sessions'
-import type { StoredAutomation } from './automation-store'
+import type { StoredAutomation } from '../ports/automation-store'
 import { messages } from '../../shared/i18n/current'
 
 type Target = Extract<AutomationConfig, { kind: 'agent' }>

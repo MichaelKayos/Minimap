@@ -18,12 +18,6 @@ import type { Command, Group } from './command-types'
 import { paneMenuCommands } from './pane-menu-commands'
 import type { GitCommitMenuCommandId } from './git-commit-commands'
 import type { RibbonMenuCommandId } from './ribbon-menu-commands'
-import type {
-  DesignSystemAddCommandId,
-  DesignSystemMenuCommandId,
-  StudioAddCommandId,
-  StudioMenuCommandId
-} from './studio-menu-commands'
 import { corePlugins, type CorePlugins } from './plugins'
 import { uiCommandsOf, withPlugins } from './plugins/registry'
 
@@ -175,9 +169,41 @@ export interface FeatureMenuState {
   startBlocked: string | undefined
   /** Im geöffneten Epic (workflow-board/50). */
   inOpenEpic: boolean
+  /** Wo die Karte in einer Liste steht, die sich ordnen lässt (workflow-board/61); sonst keine Einträge dafür. */
+  place?: ListPlace | undefined
+}
+
+/** Erste und letzte Karte einer Liste, die sich ordnen lässt: „Nach oben“ bzw. „Nach unten“ gesperrt. */
+export interface ListPlace {
+  first: boolean
+  last: boolean
 }
 
 const configured = (s: { configured: boolean }): boolean => s.configured
+
+/** Was „Nach oben“ und „Nach unten“ lesen; `configured` haben Feature und Epic gemeinsam. */
+type PlaceState = { configured: boolean; place?: ListPlace | undefined }
+
+/**
+ * „Nach oben“ und „Nach unten“ (Q104): Die Taste gilt an der Karte mit Fokus; die Übersicht der Kürzel zeigt sie
+ * über die Einträge der Feature-Zeile (`commandPlaces`).
+ */
+const placeCommands = {
+  up: {
+    title: (m: Messages) => m.workflow.features.priority.moveUp,
+    keys: 'Alt+Up',
+    visible: (s: PlaceState) => !!s.place,
+    enabled: (s: PlaceState) => !s.place?.first,
+    section: 'order'
+  },
+  down: {
+    title: (m: Messages) => m.workflow.features.priority.moveDown,
+    keys: 'Alt+Down',
+    visible: (s: PlaceState) => !!s.place,
+    enabled: (s: PlaceState) => !s.place?.last,
+    section: 'order'
+  }
+} as const
 
 export const featureMenuCommands = {
   'feature-open': { title: (m) => m.workflow.features.menu.open },
@@ -192,7 +218,9 @@ export const featureMenuCommands = {
     title: (m) => m.workflow.features.menu.removeFromEpic,
     visible: (s) => s.inOpenEpic,
     section: 'edit'
-  }
+  },
+  'feature-move-up': placeCommands.up,
+  'feature-move-down': placeCommands.down
 } as const satisfies Group<string, FeatureMenuState>
 
 type FeatureMenuCommandId = keyof typeof featureMenuCommands
@@ -203,6 +231,8 @@ export interface EpicMenuState {
   listed: boolean
   /** Claude Code fehlt (workflow-board/57). */
   startBlocked: string | undefined
+  /** Wo die Karte unter den eingetragenen Epics steht (workflow-board/61); ohne Eintrag lässt sie sich nicht ordnen. */
+  place?: ListPlace | undefined
 }
 
 const listed = (s: EpicMenuState): boolean => s.listed
@@ -236,7 +266,9 @@ export const epicMenuCommands = {
     enabled: configured,
     section: 'edit',
     danger: true
-  }
+  },
+  'epic-move-up': placeCommands.up,
+  'epic-move-down': placeCommands.down
 } as const satisfies Group<string, EpicMenuState>
 
 type EpicMenuCommandId = keyof typeof epicMenuCommands
@@ -339,9 +371,7 @@ const coreUiCommands = {
   // `@keydown.delete` nimmt Entf und Rückschritt; unter macOS ist es die Rückschritt-Taste (⌫).
   'recent-forget': { title: (m) => m.start.forget, keys: { darwin: 'Backspace', other: 'Delete' } },
   'ticket-move-back': { title: (m) => m.workflow.board.moveBack, keys: 'Alt+Left', scope: 'board-ticket' },
-  'ticket-move-forward': { title: (m) => m.workflow.board.moveForward, keys: 'Alt+Right', scope: 'board-ticket' },
-  // Esc im Studio, aus der App oder als Ereignis `escape` aus dem Gast (design-studio/09).
-  'studio-escape': { title: (m) => m.browser.leaveMode, keys: 'Esc', scope: 'studio' }
+  'ticket-move-forward': { title: (m) => m.workflow.board.moveForward, keys: 'Alt+Right', scope: 'board-ticket' }
 } as const satisfies Group<string, void>
 
 /** Der Kern und die Befehle der Kern-Erweiterungen (erweiterungen/05); eine ID beider scheitert beim Übersetzen. */
@@ -359,10 +389,6 @@ export type CommandId =
   | EpicMenuCommandId
   | PaneMenuCommandId
   | RibbonMenuCommandId
-  | StudioMenuCommandId
-  | StudioAddCommandId
-  | DesignSystemMenuCommandId
-  | DesignSystemAddCommandId
   | ShellMenuCommandId
   | FolderMenuCommandId
   | BoardNewMenuCommandId

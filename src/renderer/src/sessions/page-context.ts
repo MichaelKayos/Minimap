@@ -1,30 +1,25 @@
 /**
  * Was die sichtbare Seite des Hauptbereichs ist, ohne Vue: für den Composer der rechten
  * Seitenleiste, der weiß, was der Nutzer sieht, es dem Auftrag mitgibt und dazu passende
- * Schnellaktionen anbietet. Die Seiten selbst liefern weitere Angaben über `facts`.
+ * Schnellaktionen anbietet. Die Ansicht ist typisiert (`ViewSubject`, agenten-zugriff/05); ihren Text
+ * baut `viewText` aus `src/shared/agent-api/`, dieselbe Fassung wie später `view.show`.
  */
+import type { ViewSubject } from '../../../shared/agent-api/view'
+import { pageKindOf, subjectLabel, viewText, type ViewWords } from '../../../shared/agent-api/view-text'
 import type { Messages } from '../../../shared/i18n'
 
-type PageContextKind = keyof Messages['sidebar']['pageContext']['pages']
 type QuickAction = keyof Messages['sidebar']['pageContext']['actions']
 
 export interface PageContext {
-  kind: PageContextKind
-  /** Was die Seite zeigt: Datei, Session, Feature, Name der Seite. */
-  subject?: string | undefined
+  /** Was die Seite zeigt, mit Kennungen und kurzen Angaben. */
+  subject: ViewSubject
+  /** Weitere sichtbare Felder einer geteilten Ansicht. */
+  panes: ViewSubject[]
   /** Die Datei der Seite relativ zum Ordner der Umgebung; sie geht als Verweis mit. */
   file?: string | undefined
-  /** Weitere Angaben der Seite, etwa ein Filter oder die Auswahl, je eine Zeile. */
-  facts: string[]
 }
 
-/** Was die Ansicht beiträgt; die Store-Seite löst Titel und Pfade auf. */
-export type PageSource =
-  | { kind: 'grid' | 'features' | 'workflows' | 'review' | 'worktree' | 'board' | 'page'; subject?: string | undefined }
-  | { kind: 'file' | 'diff'; subject: string; file?: string | undefined }
-  | { kind: 'session' | 'shell' | 'run'; subject: string }
-
-const actions: Record<PageContextKind, QuickAction[]> = {
+const actions: Record<ReturnType<typeof pageKindOf>, QuickAction[]> = {
   grid: ['sessionsStatus'],
   file: ['explainFile', 'reviewFile'],
   session: ['summarizeSession'],
@@ -39,30 +34,26 @@ const actions: Record<PageContextKind, QuickAction[]> = {
   page: ['explainPage']
 }
 
-export function pageContext(source: PageSource, facts: readonly string[] = []): PageContext {
-  return {
-    kind: source.kind,
-    subject: source.subject,
-    file: 'file' in source ? source.file : undefined,
-    facts: [...facts]
-  }
+export function pageContext(
+  subject: ViewSubject,
+  options: { panes?: readonly ViewSubject[]; file?: string | undefined } = {}
+): PageContext {
+  return { subject, panes: [...(options.panes ?? [])], file: options.file }
 }
 
 /** Die Schnellaktionen der Seite, die wichtigste zuerst. */
 export function quickActions(context: PageContext | undefined): QuickAction[] {
-  return context ? actions[context.kind] : []
+  return context ? actions[pageKindOf(context.subject)] : []
 }
 
 /** Kurz für den Chip: Art der Seite und was sie zeigt. */
 export function pageLabel(context: PageContext, words: Messages['sidebar']['pageContext']): string {
-  const page = words.pages[context.kind]
-  return context.subject ? page + ' · ' + context.subject : page
+  return subjectLabel(context.subject, words)
 }
 
 /** Der Text, den der Auftrag als Kontext mitbekommt (höchstens 4096 Zeichen, wie ein Zitat). */
-export function pageQuote(context: PageContext, words: Messages['sidebar']['pageContext']): string {
-  const lines = [words.heading, pageLabel(context, words), ...context.facts]
-  return lines.join('\n').slice(0, 4096)
+export function pageQuote(context: PageContext, words: ViewWords): string {
+  return viewText(context.subject, context.panes, words)
 }
 
 /** Der Pfad einer Datei relativ zur Umgebung; außerhalb der Umgebung keiner. */

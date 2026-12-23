@@ -52,10 +52,10 @@ describe('Store der Einstellungen (app-rahmen/50)', () => {
     expect(api.settings.set).toHaveBeenCalledWith({ key: 'sidebarTabs', value: { '/a': 'inbox', '/b': 'explorer' } })
     expect(api.settings.set).toHaveBeenCalledWith({ key: 'sessionTreeGrouping', value: { '/a': 'flat', '/b': 'flat' } })
     // Nach der Antwort geht ein Eintrag gleich an den Hauptprozess, mit den übrigen Ordnern.
-    settings.setEntry('sidebarTabs', '/c', 'studio')
+    settings.setEntry('sidebarTabs', '/c', 'features')
     expect(api.settings.set).toHaveBeenLastCalledWith({
       key: 'sidebarTabs',
-      value: { '/a': 'inbox', '/b': 'explorer', '/c': 'studio' }
+      value: { '/a': 'inbox', '/b': 'explorer', '/c': 'features' }
     })
   })
 

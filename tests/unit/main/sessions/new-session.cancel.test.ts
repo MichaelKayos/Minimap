@@ -4,6 +4,7 @@ import { startNewSession, type NewSessionDependencies } from '@src/main/sessions
 import type { PrepareResult } from '@src/shared/git/worktree-preparation'
 import { dependencies, folder, noWorktrees, pageId, releaseNewSessionsOf } from './new-session-fakes'
 import { fakePage } from '@tests/fakes/connection'
+import { byArgs } from '@tests/fakes/cli-calls'
 
 /**
  * Anlegen, Kopieren und Vorbereiten abbrechen (worktree-management/19, Q40):
@@ -26,7 +27,7 @@ describe('Start abbrechen (worktree-management/19)', () => {
         { folder: '' },
         owner,
         () => {},
-        viaTerminal,
+        byArgs(viaTerminal),
         request,
         () => {},
         stop.signal

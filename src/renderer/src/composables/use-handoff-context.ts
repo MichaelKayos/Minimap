@@ -6,7 +6,7 @@
  * nichts, und Freigaben, Konto und Gesprächsdetails der Quelle gehen nicht mit.
  */
 import { computed, ref, shallowRef, watch, type Ref } from 'vue'
-import type { ProviderTarget } from '../../../shared/sessions/provider-offer'
+import type { ProviderTarget } from '../../../shared/sessions/provider-target'
 import type { HandoffDraft } from '../../../shared/sessions/native-handoff'
 import { api } from '../app/api'
 import { contextMode, initialContext, sameVersion } from '../sessions/handoff-context'

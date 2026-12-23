@@ -4,6 +4,7 @@
  */
 import * as v from 'valibot'
 import { parseDocument, visit } from 'yaml'
+import { renamedCapability } from '../../shared/agent-provider'
 import { agentProfileSchema, profileDocumentSchema } from '../../shared/agent-profiles/model'
 import { splitHead } from '../../shared/frontmatter'
 import { isRecord } from '../../shared/util/as-object'
@@ -63,7 +64,7 @@ export function readProfile(source: string): v.InferOutput<typeof agentProfileSc
     capabilities: data['schema_version'] === 2 ? data['capabilities'] : undefined,
     activation: data['provider'] === 'mailbox' || data['activation'] === 'mailbox' ? 'disabled' : data['activation'],
     allowedTargets: data['allowed_targets'],
-    capabilityProfile: data['capability_profile'],
+    capabilityProfile: renamedCapability(data['capability_profile']),
     maxConcurrentRuns: data['max_concurrent_runs'],
     schemaVersion: data['schema_version'] === 2 ? 2 : undefined,
     body: head.body

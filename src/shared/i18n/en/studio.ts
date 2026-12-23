@@ -1,100 +1,14 @@
-import { personaMessages } from './studio-personas'
-import { insight } from './studio-insight'
 import { designSystems } from './studio-design-systems'
-import { designSystemHandoffWords } from './studio-design-system-apply'
-import { interviewMessages } from './studio-interview'
+import { handoffDocument } from './studio-handoff-document'
+import { sessionDialogs } from './sessionDialogs'
+import { dialogs } from './dialogs'
 import type { StudioMessages } from '../de/studio'
 
 export const studio: StudioMessages = {
-  ...interviewMessages,
-  insight,
   designSystems,
-  ideaConsent: {
-    generate: 'Create a prototype?',
-    both: 'Start prototyping and research?',
-    detail:
-      'The AI provider receives the idea and, for revisions, the selected draft and feedback. It can read project files. Each task starts a separate session. Charges may apply. Minimap saves the idea, feedback and HTML in .minimap/studio/ideas/ and opens the page in Studio.',
-    allow: 'Allow once',
-    cancel: 'Cancel'
-  },
-  ...personaMessages,
-  pool: {
-    missingPersona: 'Missing profile',
-    entry: 'Research',
-    heading: 'Research pool',
-    back: 'Back',
-    local: 'Notes stay on this device and belong only to this project folder.',
-    empty: 'No notes yet',
-    add: 'New note',
-    kind: 'Type',
-    kinds: { interview: 'Interview', observation: 'Observation' },
-    source: 'Source or case ID',
-    text: 'Exact wording',
-    save: 'Save',
-    cancel: 'Cancel',
-    list: 'Back to list',
-    filter: 'Assignment',
-    all: 'All notes',
-    unassigned: 'Without a persona',
-    count: (n) => (n === 1 ? '1 note' : `${n} notes`),
-    unassignedCount: (n) => `${n} without a persona`,
-    identifier: 'ID',
-    loading: 'Loading notes …',
-    saving: 'Saving …',
-    retry: 'Try again',
-    readError: 'Could not read notes',
-    writeError: 'Could not save note',
-    error: {
-      corrupt: 'The collection is damaged.',
-      newer: 'The collection requires a newer version of Minimap.',
-      unavailable: 'The research pool is unavailable.',
-      failed: 'Please try again.'
-    }
-  },
-  ideas: {
-    heading: 'Try an idea',
-    close: 'Back to prototypes',
-    idea: 'Your idea',
-    placeholder: 'What should someone be able to try?',
-    feedback: 'What should change?',
-    next: 'Create next version',
-    create: 'Create prototype',
-    fresh: 'New idea',
-    retry: 'Try again',
-    cancel: 'Cancel',
-    running: 'Creating prototype…',
-    waiting: 'Waiting for approval…',
-    history: 'History',
-    research: 'Research in parallel',
-    sources: 'AI analysis of the idea, README.md and PRODUCT.md',
-    off: 'Research off',
-    add: 'Add to feedback',
-    stop: 'Cancel research',
-    status: {
-      done: 'Research complete',
-      running: 'Research in progress',
-      cancelled: 'Research cancelled',
-      failed: 'Research failed'
-    },
-    error: {
-      auth: 'Sign-in required',
-      denied: 'Approval declined',
-      cancelled: 'Cancelled',
-      failed: 'Generation failed',
-      storage: 'Could not save',
-      busy: 'Another prototype is in progress',
-      missing: 'Original version missing',
-      sensitive: 'Remove sensitive information',
-      invalid: 'Invalid prototype or input',
-      unavailable: 'Model unavailable',
-      'design-system-too-large': 'Design system too large',
-      'design-system-invalid': 'Design system: tokens invalid'
-    },
-    prototype: (n, idea) => `v${n} · ${idea.replace(/\s+/gu, ' ')}`,
-    version: (n) => `Version ${n}`,
-    change: (from, to) => `v${from} → v${to}`,
-    historyFailed: 'History unavailable'
-  },
+  title: 'Design Studio',
+  area: 'Studio',
+  leaveMode: 'Stop marking',
   heading: 'Prototypes',
   add: 'Add prototype',
   empty: 'No prototypes',
@@ -103,6 +17,8 @@ export const studio: StudioMessages = {
   noSession: 'no session',
   openNotes: (count) => `${count} open`,
   newer: 'Saved by a newer version',
+  origin: (version: number, at: string) => `From version ${version}, ${at}`,
+  originOf: (title: string, version: number, at: string) => `From “${title}”, version ${version}, ${at}`,
   problems: (count) => (count === 1 ? '1 file has errors' : `${count} files have errors`),
   problem: {
     conflicted: 'Conflict in the file',
@@ -119,7 +35,8 @@ export const studio: StudioMessages = {
     chooseDesignSystem: 'Choose design system …',
     remove: 'Remove',
     addDevUrl: 'Add dev URL …',
-    create: 'Create prototype …'
+    create: 'Create prototype …',
+    offer: 'Put up for decision …'
   },
   sidebar: {
     noSession: 'No session',
@@ -236,6 +153,8 @@ export const studio: StudioMessages = {
   },
   /** Request and delivery to a terminal session (design-studio/17, Q10, N2, N5). */
   handoff: {
+    closing: (count) =>
+      count === 1 ? '1 studio request will not be delivered.' : `${count} studio requests will not be delivered.`,
     create: 'Create request …',
     heading: 'Request',
     back: 'Back to the list',
@@ -289,7 +208,13 @@ export const studio: StudioMessages = {
       'approval-expired': 'approval expired',
       'approval-revoked': 'approval ended',
       'outside-scope': 'needs “Read and test”',
-      'no-check-tab': 'no check tab open'
+      'no-check-tab': 'no check tab open',
+      'no-prototype': 'no prototype of the session',
+      'ambiguous-prototype': 'several prototypes, none chosen',
+      'no-window': 'no window of the environment open',
+      'draft-open': 'draft open in the studio',
+      'view-failed': 'view not opened',
+      'no-view': 'no view open'
     },
     missingFile: 'File not found',
     state: { waiting: 'Waiting', sent: 'Sent', held: 'Held back', discarded: 'Discarded' },
@@ -300,26 +225,7 @@ export const studio: StudioMessages = {
       other: 'Not created'
     },
     /** The text of the request file and the typed reference. */
-    document: {
-      ...designSystemHandoffWords,
-      title: (name: string) => `Request: ${name}`,
-      prototype: (name: string, source: string) => `Prototype: ${name} (${source})`,
-      prototypeWithout: (name: string) => `Prototype: ${name}`,
-      instruction: 'Instruction',
-      notes: 'Notes',
-      result: 'Result',
-      resultHint:
-        'For each note, write the lines `- Change:`, `- Files:`, `- Check:` and `- Open:` under `### <ID>` here.',
-      toolHint:
-        'Report your result for each note with the tool `report_result` of the server “studio”; do not edit this file.',
-      fields: { change: 'Change', files: 'Files', check: 'Check', open: 'Open' },
-      commit: 'Commit this request file together with your work.',
-      area: (width: number, height: number) => `Area ${width} × ${height}`,
-      target: (role: string, name: string) => `${role} “${name}”`,
-      more: (count: number) => `and ${count} more`,
-      viewport: (width: number, height: number) => `${width} × ${height}`,
-      prompt: (path: string) => `Work on the request ${path}`
-    }
+    document: handoffDocument
   },
   check: {
     title: 'Approve check tab',
@@ -368,7 +274,7 @@ export const studio: StudioMessages = {
       viewport: (width: number, height: number) => `${width} × ${height}`
     }
   },
-  openInStudio: 'Open in Studio',
+  openInStudio: dialogs.entryMenu.openInStudio,
   failed: 'Studio',
   reasons: {
     changed: 'Changed in the meantime',
@@ -376,7 +282,7 @@ export const studio: StudioMessages = {
     exists: 'Already exists',
     'newer-version': 'Saved by a newer version',
     locked: 'Locked',
-    'unsupported-session': 'Studio feedback requires a Claude Code background terminal session.',
+    'unsupported-session': sessionDialogs.newSession.unsupportedStudio,
     'invalid-source': 'Source rejected',
     other: 'Not saved'
   }

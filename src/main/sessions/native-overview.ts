@@ -3,6 +3,7 @@ import type { Session, SessionList } from '../../shared/session'
 import { nativeStatus, type NativeEvent } from '../../shared/sessions/native-session'
 import type { NativeReply } from '../ports/native-agent-provider'
 import type { NativeEntry } from './native-store'
+import { createStateSource } from '../page/state-source'
 import type { NativeReason } from '../../shared/sessions/native-values'
 
 /** Von hinten lesen, damit lange Antworten nur bis zum Vorschaulimit Arbeit machen. */
@@ -84,10 +85,9 @@ export function nativeOverview(
     return row
   }
   const listeners = new Map<Listener, AbsolutePath>()
-  const changes = new Set<(root: AbsolutePath) => void>()
+  const changes = createStateSource<[root: AbsolutePath]>()
   function onChanged(listener: (root: AbsolutePath) => void) {
-    changes.add(listener)
-    return { dispose: () => void changes.delete(listener) }
+    return changes.on(listener)
   }
   function list(root: AbsolutePath): Overview {
     const read = entries()
@@ -106,7 +106,7 @@ export function nativeOverview(
   }
   function changed(root: AbsolutePath) {
     revision++
-    for (const listener of changes) listener(root)
+    changes.emit(root)
     for (const [listener, path] of listeners) if (root === path) listener(list(path))
   }
   function rename(root: AbsolutePath, id: SessionId, title: string): NativeReply<true> {

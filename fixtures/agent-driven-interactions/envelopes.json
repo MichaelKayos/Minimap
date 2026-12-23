@@ -1,0 +1,137 @@
+{
+  "valid": [
+    {
+      "name": "answer aus vertrag.md",
+      "event": { "contract": 1, "interactionId": "i7", "version": 2, "sequence": 4, "eventId": "e4", "kind": "answer", "payload": { "variant": "side" } }
+    },
+    {
+      "name": "answer aus dem Kurzformat",
+      "event": { "contract": 1, "interactionId": "i7", "version": 1, "eventId": "e1", "sequence": 1, "kind": "answer", "payload": { "optionId": "pilot" } }
+    },
+    {
+      "name": "quiz_result aggregate aus vertrag.md",
+      "event": {
+        "contract": 1, "interactionId": "quiz-1", "version": 1, "sequence": 1, "eventId": "e1", "kind": "quiz_result",
+        "payload": { "quizId": "session-basics", "quizVersion": 1, "attemptId": "try-2", "scope": "aggregate", "score": 3, "possible": 4 }
+      }
+    },
+    {
+      "name": "quiz_result selected",
+      "event": {
+        "contract": 1, "interactionId": "quiz-1", "version": 1, "sequence": 2, "eventId": "e2", "kind": "quiz_result",
+        "payload": { "quizId": "session-basics", "quizVersion": 1, "attemptId": "try-3", "scope": "selected", "answers": [{ "itemId": "count", "answer": "none" }] }
+      }
+    },
+    {
+      "name": "custom_answer",
+      "event": { "contract": 1, "interactionId": "i7", "version": 1, "sequence": 1, "eventId": "e1", "kind": "custom_answer", "payload": { "text": "Beides, je nach Breite" } }
+    },
+    {
+      "name": "request mit Daten",
+      "event": {
+        "contract": 1, "interactionId": "report-1", "version": 1, "sequence": 1, "eventId": "e1", "kind": "request",
+        "payload": { "action": "ticket-draft", "data": { "reportId": "report-1", "revision": "97a83bd4b", "findingIds": ["server"] } }
+      }
+    },
+    {
+      "name": "feedback",
+      "event": { "contract": 1, "interactionId": "i7", "version": 1, "sequence": 2, "eventId": "e2", "kind": "feedback", "payload": { "anchor": "option:side", "comment": "Zu breit" } }
+    },
+    {
+      "name": "correction mit Antwort",
+      "event": {
+        "contract": 1, "interactionId": "i7", "version": 1, "sequence": 3, "eventId": "e3", "kind": "correction", "supersedes": "e1",
+        "payload": { "answer": { "optionId": "top" } }
+      }
+    },
+    {
+      "name": "correction mit Text",
+      "event": { "contract": 1, "interactionId": "i7", "version": 1, "sequence": 3, "eventId": "e3", "kind": "correction", "supersedes": "e1", "payload": { "text": "Doch lieber oben" } }
+    },
+    {
+      "name": "declined",
+      "event": { "contract": 1, "interactionId": "i7", "version": 1, "sequence": 1, "eventId": "e1", "kind": "declined", "payload": {} }
+    },
+    {
+      "name": "expired",
+      "event": { "contract": 1, "interactionId": "i7", "version": 1, "sequence": 1, "eventId": "x1", "kind": "expired", "payload": {} }
+    },
+    {
+      "name": "closed",
+      "event": { "contract": 1, "interactionId": "i7", "version": 1, "sequence": 1, "eventId": "c1", "kind": "closed", "payload": { "reason": "cancelled" } }
+    }
+  ],
+  "invalid": [
+    {
+      "name": "Interaktions-ID beginnt mit Bindestrich",
+      "event": { "contract": 1, "interactionId": "-i7", "version": 1, "sequence": 1, "eventId": "e1", "kind": "declined", "payload": {} },
+      "reason": "invalid_input", "path": "/interactionId"
+    },
+    {
+      "name": "Ereignis-ID mit Leerzeichen",
+      "event": { "contract": 1, "interactionId": "i7", "version": 1, "sequence": 1, "eventId": "e 1", "kind": "declined", "payload": {} },
+      "reason": "invalid_input", "path": "/eventId"
+    },
+    {
+      "name": "Sequenz 0",
+      "event": { "contract": 1, "interactionId": "i7", "version": 1, "sequence": 0, "eventId": "e1", "kind": "declined", "payload": {} },
+      "reason": "invalid_input", "path": "/sequence"
+    },
+    {
+      "name": "Version nicht ganzzahlig",
+      "event": { "contract": 1, "interactionId": "i7", "version": 1.5, "sequence": 1, "eventId": "e1", "kind": "declined", "payload": {} },
+      "reason": "invalid_input", "path": "/version"
+    },
+    {
+      "name": "anderer Vertragsstand",
+      "event": { "contract": 2, "interactionId": "i7", "version": 1, "sequence": 1, "eventId": "e1", "kind": "declined", "payload": {} },
+      "reason": "unsupported", "path": "/contract"
+    },
+    {
+      "name": "unbekannte Ereignisart",
+      "event": { "contract": 1, "interactionId": "i7", "version": 1, "sequence": 1, "eventId": "e1", "kind": "vote", "payload": {} },
+      "reason": "unsupported", "path": "/kind"
+    },
+    {
+      "name": "eigener Text nur aus Leerzeichen",
+      "event": { "contract": 1, "interactionId": "i7", "version": 1, "sequence": 1, "eventId": "e1", "kind": "custom_answer", "payload": { "text": "   " } },
+      "reason": "invalid_input", "path": "/payload/text"
+    },
+    {
+      "name": "aggregiertes Quiz mit Einzelantworten",
+      "event": {
+        "contract": 1, "interactionId": "quiz-1", "version": 1, "sequence": 1, "eventId": "e1", "kind": "quiz_result",
+        "payload": { "quizId": "q", "quizVersion": 1, "attemptId": "a", "scope": "aggregate", "score": 1, "possible": 2, "answers": [] }
+      },
+      "reason": "invalid_input", "path": "/payload/answers"
+    },
+    {
+      "name": "mehr Punkte als möglich",
+      "event": {
+        "contract": 1, "interactionId": "quiz-1", "version": 1, "sequence": 1, "eventId": "e1", "kind": "quiz_result",
+        "payload": { "quizId": "q", "quizVersion": 1, "attemptId": "a", "scope": "aggregate", "score": 5, "possible": 4 }
+      },
+      "reason": "invalid_input", "path": "/payload"
+    },
+    {
+      "name": "Korrektur ohne Bezug",
+      "event": { "contract": 1, "interactionId": "i7", "version": 1, "sequence": 2, "eventId": "e2", "kind": "correction", "payload": { "text": "Doch oben" } },
+      "reason": "invalid_input", "path": "/supersedes"
+    },
+    {
+      "name": "Antwort mit Bezug",
+      "event": { "contract": 1, "interactionId": "i7", "version": 1, "sequence": 2, "eventId": "e2", "kind": "answer", "supersedes": "e1", "payload": { "optionId": "top" } },
+      "reason": "invalid_input", "path": "/supersedes"
+    },
+    {
+      "name": "Schließgrund außerhalb des Katalogs",
+      "event": { "contract": 1, "interactionId": "i7", "version": 1, "sequence": 1, "eventId": "c1", "kind": "closed", "payload": { "reason": "done" } },
+      "reason": "invalid_input", "path": "/payload/reason"
+    },
+    {
+      "name": "Umschlag ohne Vertragsfeld",
+      "event": { "interactionId": "i7", "version": 1, "sequence": 1, "eventId": "e1", "kind": "declined", "payload": {} },
+      "reason": "invalid_input", "path": "/contract"
+    }
+  ]
+}

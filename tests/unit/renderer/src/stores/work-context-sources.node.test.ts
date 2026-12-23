@@ -34,12 +34,12 @@ describe('Wissensquellen im Fenster (Ticket 63)', () => {
     const reads = () => vi.mocked(api.workContextSources.list).mock.calls.length
     const before = reads()
     // Eine andere Session betrifft diese Ansicht nicht.
-    api.emit('workContextSources.changed', { session: 's2' })
-    api.emit('workContextSources.changed', { session: 's1' })
+    api.emit('workContextSources.changed', { session: 's2', at: 1 })
+    api.emit('workContextSources.changed', { session: 's1', at: 1 })
     api.emit('workContexts.changed', { id: a, revision: 2 })
-    api.emit('workContexts.accessChanged', { id: a })
-    api.emit('workContexts.lifecycleChanged', { id: a })
-    api.emit('workContexts.milestonesChanged', { id: a })
+    api.emit('workContexts.accessChanged', { id: a, at: 1 })
+    api.emit('workContexts.lifecycleChanged', { id: a, at: 1 })
+    api.emit('workContexts.milestonesChanged', { id: a, at: 1 })
     await vi.waitFor(() => expect(reads()).toBe(before + 5))
   })
 

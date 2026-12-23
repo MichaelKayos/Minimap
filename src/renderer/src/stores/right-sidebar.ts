@@ -1,4 +1,3 @@
-import { useStudioNotesStore } from './studio-notes'
 import { useEnvironmentStore } from './environment'
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef, watch } from 'vue'
@@ -21,7 +20,7 @@ import { useDrawerStore } from './drawer'
 import { useNewSessionStore } from './new-session'
 import { useSessionsStore } from './sessions'
 import { useShellsStore } from './shells'
-import { useStudioSidebarStore } from './studio-sidebar'
+import { usePluginSlotsStore } from './plugin-slots'
 import { isReadOnly, useTerminalsStore } from './terminals'
 import { useViewStore, type DropTarget } from './view'
 import { useWorkspaceLibraryStore } from './workspace-library'
@@ -36,7 +35,9 @@ export const useRightSidebarStore = defineStore('rightSidebar', () => {
   const terminals = useTerminalsStore()
   const shells = useShellsStore()
   const sessions = useSessionsStore()
-  const studioSidebar = useStudioSidebarStore()
+  const slots = usePluginSlotsStore()
+  const studioSidebar = computed(() => slots.studioFrame?.sidebar())
+  const followsTab = computed(() => (studioSidebar.value?.state.kind ?? 'off') !== 'off')
   /** Was der Nutzer hineingelegt hat; solange sie dem Tab des Studios folgt, gilt das nicht. */
   const selection = shallowRef<SidebarContent>()
   const starting = ref(false)
@@ -44,13 +45,11 @@ export const useRightSidebarStore = defineStore('rightSidebar', () => {
 
   /** Was die Leiste zeigt: die Session des aktiven Tabs im Studio (design-studio/16) oder die Wahl des Nutzers. */
   const current = computed<SidebarContent | undefined>(() => {
-    const followed = studioSidebar.state
-    if (followed.kind === 'off') return selection.value
+    const followed = studioSidebar.value?.state
+    if (!followed || followed.kind === 'off') return selection.value
     if (followed.kind !== 'show') return undefined
     return { kind: 'session', id: followed.session.id, reading: isReadOnly(followed.session) }
   })
-  /** Die Leiste folgt gerade dem Tab des Studios, statt von Hand belegt zu sein. */
-  const followsTab = computed(() => studioSidebar.state.kind !== 'off')
   const sessionId = computed(() => (current.value?.kind === 'session' ? current.value.id : undefined))
   const shellId = computed(() => (current.value?.kind === 'shell' ? current.value.shell : undefined))
   const terminalId = computed(() => {
@@ -92,15 +91,14 @@ export const useRightSidebarStore = defineStore('rightSidebar', () => {
   /** Von Hand belegt: Die Leiste folgt dem Tab erst beim nächsten Wechsel wieder, mit dem, was sie gerade zeigt. */
   function takeOver(): void {
     useReviewChatStore().selected = undefined
-    if (studioSidebar.state.kind === 'off') return
+    if (!followsTab.value) return
     selection.value = current.value
-    studioSidebar.stop()
+    studioSidebar.value?.stop()
   }
 
   function showDocked() {
     drawer.revealRight()
-    const notes = useStudioNotesStore()
-    if (notes.inSidebar) notes.sidebarTab = 'chat'
+    slots.studioFrame?.showChat()
   }
   function moveSession(session: Session): void {
     if (!canMoveSession(session)) return
@@ -137,7 +135,7 @@ export const useRightSidebarStore = defineStore('rightSidebar', () => {
   }
 
   function createShell(): void {
-    showShell(shells.create(shells.startHere()))
+    shells.withStartHere((start) => showShell(shells.create(start)))
   }
 
   async function createSession(): Promise<void> {
@@ -192,7 +190,7 @@ export const useRightSidebarStore = defineStore('rightSidebar', () => {
   // Ein Tabwechsel im Studio bricht ein laufendes Verschieben ab. Was der Nutzer
   // hineingelegt hatte, bleibt gemerkt und steht außerhalb des Studios wieder da.
   watch(
-    () => studioSidebar.switches,
+    () => studioSidebar.value?.switches,
     () => nextMove()
   )
 

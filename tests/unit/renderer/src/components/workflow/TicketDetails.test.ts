@@ -1,37 +1,17 @@
+import { openDetails, button, path } from './ticket-details.testutil'
 import { useViewStore } from '@src/renderer/src/stores/view'
 import { flushPromises, type VueWrapper } from '@vue/test-utils'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { feature, session } from '@tests/unit/builders'
 import type { FakeApi } from '@tests/unit/fake-api'
-import { mountWithApp } from '@tests/unit/mount'
 import type { Ticket } from '@src/shared/workflow/model'
 import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
 import { useWorkflowNavigationStore } from '@src/renderer/src/stores/workflow-navigation'
 import { useWorktreesStore } from '@src/renderer/src/stores/worktrees'
 import { useSessionsStore } from '@src/renderer/src/stores/sessions'
 import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
-import { useStudioStore } from '@src/renderer/src/stores/studio'
-import { useBrowserTabsStore } from '@src/renderer/src/stores/browser-tabs'
-import TicketDetails from '@src/renderer/src/components/workflow/TicketDetails.vue'
-import { openBoard, standardTickets, ticket } from './workflow-fixture'
+import { standardTickets, ticket } from './workflow-fixture'
 import { sids } from '@tests/fakes/session-id'
-
-const stubs = { FileSearch: true, TemplateSplitButton: { template: '<div class="split"><slot /></div>' } }
-const path = (number: string): string => `.scratch/alpha/issues/${number}-t.md`
-
-const mounted: VueWrapper[] = []
-afterEach(() => {
-  for (const wrapper of mounted.splice(0)) wrapper.unmount()
-})
-
-async function openDetails(number: string, options: Parameters<typeof openBoard>[0] = {}) {
-  const result = mountWithApp(TicketDetails, { stubs, attach: true })
-  mounted.push(result.wrapper)
-  result.api.workflow.existing.mockResolvedValue({})
-  const workflow = openBoard({ ticketPath: path(number), ...options })
-  await flushPromises()
-  return { ...result, workflow }
-}
 
 /** Das Schreiben gelingt und gibt das Ticket mit der Änderung zurück, wie der Hauptprozess. */
 function saves(api: FakeApi): void {
@@ -64,8 +44,6 @@ function applied(before: Ticket, change: SentChange): Ticket {
 }
 
 const select = (wrapper: VueWrapper) => wrapper.get('#ticket-column').element as HTMLSelectElement
-const button = (wrapper: VueWrapper, label: string) =>
-  wrapper.findAll('button').find((one) => one.text().includes(label))
 const closeButton = (wrapper: VueWrapper) => button(wrapper, 'Ticket schließen')!
 
 describe('TicketDetails', () => {
@@ -387,55 +365,5 @@ describe('TicketDetails: Schalter „Worktree“ neben dem Start (worktree-manag
     await toggle.trigger('click')
     expect(toggle.attributes('aria-pressed')).toBe('false')
     expect(toggle.text()).toBe('Worktree')
-  })
-})
-
-describe('TicketDetails: „Im Studio öffnen“ (design-studio/08)', () => {
-  it('steht nur, wenn der Bereich des Tickets einen Prototyp hat, und öffnet ihn im Studio (16)', async () => {
-    const { wrapper, api } = await openDetails('02')
-    api.browser.restore.mockResolvedValue({ tabs: [], active: 0, draft: null })
-    api.browser.openTab.mockResolvedValue({ documentEpoch: 1 })
-    expect(button(wrapper, 'Im Studio öffnen')).toBeUndefined()
-    const studio = useStudioStore()
-    studio.snapshot = {
-      revision: 2,
-      problems: [],
-      unset: [],
-      prototypes: [
-        {
-          kind: 'editable',
-          file: '.minimap/studio/prototypes/pr-01m9k00000000000aa.json',
-          version: 'v',
-          id: 'pr-01m9k00000000000aa',
-          name: 'Liste',
-          createdAt: '2026-12-12T09:00:00.000Z',
-          source: { kind: 'file', path: '.scratch/alpha/prototype/liste/clickdummy.html' },
-          openNotes: 0
-        }
-      ]
-    }
-    await flushPromises()
-    await button(wrapper, 'Im Studio öffnen')!.trigger('click')
-    await flushPromises()
-    expect(studio.selected).toBe('pr-01m9k00000000000aa')
-    expect(useBrowserTabsStore().active).toMatchObject({ prototypeId: 'pr-01m9k00000000000aa' })
-    expect(useViewStore().page).toBe('studio')
-  })
-
-  it('richtet einen Clickdummy des Bereichs ein, der noch kein Prototyp ist', async () => {
-    const { wrapper, api } = await openDetails('02')
-    api.studio.create.mockResolvedValue({ ok: true })
-    api.browser.restore.mockResolvedValue({ tabs: [], active: 0, draft: null })
-    api.browser.openTab.mockResolvedValue({ documentEpoch: 1 })
-    const studio = useStudioStore()
-    const path = '.scratch/alpha/prototype/karte/clickdummy.html'
-    studio.snapshot = { revision: 2, problems: [], prototypes: [], unset: [{ path, area: 'alpha', topic: 'karte' }] }
-    await flushPromises()
-    await button(wrapper, 'Im Studio öffnen')!.trigger('click')
-    await flushPromises()
-    expect(api.studio.create).toHaveBeenCalledWith(
-      expect.objectContaining({ name: 'karte', source: { kind: 'file', path } })
-    )
-    expect(studio.selected).toBe(api.studio.create.mock.calls[0]![0].id)
   })
 })

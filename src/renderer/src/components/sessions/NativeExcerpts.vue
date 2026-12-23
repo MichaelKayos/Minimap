@@ -1,11 +1,12 @@
 <script setup lang="ts">
+import { usePrEntry } from '../../composables/use-pr-entry'
 /**
  * „Arbeitsstand aus Chat“ (M15, Ticket 59; Clickdummy „Aus Chat erstellen“): Auszüge wählen, Entwurf
  * prüfen und bearbeiten, anlegen. Danach lässt sich der neue Stand öffnen oder mit einem anderen
  * Agenten fortsetzen. Abbrechen und Schließen schreiben nichts; der Chat bleibt, wie er ist.
  */
 import { computed } from 'vue'
-import { useMessages } from '../../composables/use-i18n'
+import { usePrMessages } from '../../composables/use-pr-messages'
 import { useNativeExcerpts, type ExcerptProps } from '../../composables/use-native-excerpts'
 import { useSidebarActions } from '../../composables/use-sidebar-actions'
 import { ENTRY_LIMITS } from '../../../../shared/work-contexts/entries'
@@ -15,7 +16,8 @@ import ModalDialog from '../ui/ModalDialog.vue'
 
 const props = defineProps<ExcerptProps>()
 const emit = defineEmits<{ close: []; handoff: [id: string] }>()
-const messages = useMessages()
+const prEntry = usePrEntry()
+const messages = usePrMessages()
 const t = computed(() => messages.value.nativeExcerpts)
 const templates = computed(() => messages.value.workContextStructure.templates)
 const actions = useSidebarActions()
@@ -67,6 +69,18 @@ async function open(id: string) {
       <div class="buttons">
         <button class="button quiet" type="button" :disabled="busy" @click="close">{{ t.cancel }}</button>
         <button class="button" type="button" :disabled="busy" @click="step = 'choose'">{{ t.back }}</button>
+        <button
+          v-if="prEntry.available()"
+          class="button"
+          type="button"
+          :disabled="!ready"
+          @click="
+            close();
+            prEntry.begin({ title: name, prompt: goal })
+          "
+        >
+          {{ messages.pullRequests.newWorkContext }}
+        </button>
         <button class="button primary create" type="submit" :disabled="!ready">{{ t.create }}</button>
       </div>
     </form>

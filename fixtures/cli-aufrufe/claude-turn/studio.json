@@ -1,0 +1,47 @@
+[
+  {
+    "launcher": "print",
+    "args": [
+      "--setting-sources",
+      "",
+      "auth",
+      "status",
+      "--json"
+    ],
+    "env": {},
+    "stdin": "",
+    "cwd": "/projekt"
+  },
+  {
+    "launcher": "print",
+    "args": [
+      "--setting-sources",
+      "",
+      "-p",
+      "--verbose",
+      "--output-format",
+      "stream-json",
+      "--include-partial-messages",
+      "--permission-mode",
+      "plan",
+      "--permission-prompts",
+      "none",
+      "--mcp-config",
+      "/d/studio-tool/mcp.json",
+      "--strict-mcp-config",
+      "--allowedTools",
+      "mcp__studio__report_result",
+      "--settings",
+      "{\"disableAllHooks\":true,\"permissions\":{\"blockReadsOutsideWorkingDirectories\":true,\"blockWritesOutsideWorkingDirectories\":true}}",
+      "--json-schema",
+      "<schema>",
+      "--session-id",
+      "b0cd45e0-0e91-4775-ac6e-a02cfaec1cb4",
+      "--tools",
+      "Read,Glob,Grep"
+    ],
+    "env": {},
+    "stdin": "<prompt>",
+    "cwd": "/projekt"
+  }
+]

@@ -54,6 +54,7 @@ export const profileDocumentSchema = v.looseObject({
   template: profile.template,
   activation: v.picklist(['addressed', 'manual', 'disabled', 'mailbox']),
   allowed_targets: participantsSchema,
-  capability_profile: capabilityProfileSchema,
+  // Ein Dokument von vor cli-aufrufe/28 nennt `workspace` noch `edit` (Q10); `readProfile` benennt es um.
+  capability_profile: v.picklist([...capabilityProfileSchema.options, 'edit']),
   max_concurrent_runs: v.optional(v.pipe(v.number(), v.safeInteger(), v.minValue(1)))
 })

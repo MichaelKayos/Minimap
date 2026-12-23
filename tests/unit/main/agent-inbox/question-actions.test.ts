@@ -72,6 +72,10 @@ describe('Offene Inbox-Fragen', () => {
       status
     ])
   })
+  it('zählt ein bestätigtes Ende nicht noch einmal', () => {
+    const claims = [{ ...delivery('failed', 0), coordinated: true, reason: 'resolved' as const }]
+    expect(inboxAttention(snapshot(source), { deliveries: claims })).toHaveLength(1)
+  })
   it('zählt gelesene Fragen weiterhin und nur Zustellungen mit nötiger Entscheidung', () => {
     const current = snapshot(source)
     expect(inboxAttention(current).map(({ kind }) => kind)).toEqual(['decision_request'])

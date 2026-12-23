@@ -25,6 +25,9 @@ import { errorText, fileProblemMessage } from '../errors/readable-error'
 import type { PendingChange } from '../workflow/ticket-view'
 import { useViewStore } from './view'
 import { epicActions } from './workflow-epics'
+import { priorityActions } from './workflow-priority'
+import { autopilotActions } from './workflow-autopilot'
+import { configWrites } from './workflow-config-writes'
 
 type WorkflowView = 'features' | 'board'
 
@@ -109,11 +112,12 @@ export const useWorkflowStateStore = defineStore('workflow-state', () => {
   }
 
   /**
-   * Speichert die Konfiguration: in `.minimap/workflow.json`, wenn sie von
+   * Speichert die Konfiguration sofort: in `.minimap/workflow.json`, wenn sie von
    * dort kommt, sonst lokal. Hat sich die Datei inzwischen geändert, schreibt
    * die App nichts; der Dialog zeigt den Grund, der Stand ist dann der neue.
+   * Nur über die Schlange `writes`.
    */
-  async function saveConfig(next: WorkflowConfig): Promise<SaveConfigOutcome> {
+  async function saveNow(next: WorkflowConfig): Promise<SaveConfigOutcome> {
     const text = m().workflow
     try {
       const result = await api.workflow.saveConfig({
@@ -135,7 +139,11 @@ export const useWorkflowStateStore = defineStore('workflow-state', () => {
    * Konfiguration an. Ab dann gilt sie für alle im Team. `message`: was der
    * Dialog zeigt; `ok`, wenn die Datei jetzt gilt.
    */
-  async function storeConfigInRepo(): Promise<{ ok: boolean; message: string }> {
+  function storeConfigInRepo(): Promise<{ ok: boolean; message: string }> {
+    return writes.serial(storeNow)
+  }
+
+  async function storeNow(): Promise<{ ok: boolean; message: string }> {
     const text = m().workflow.configSource
     try {
       const result = await api.workflow.storeConfigInRepo()
@@ -155,7 +163,16 @@ export const useWorkflowStateStore = defineStore('workflow-state', () => {
     if (!ticket) return true
     return api.workflow.beginAssignment({ path, hash: ticket.hash }).catch(() => false)
   }
-  const epicWork = epicActions({ config: () => config.value, features: () => features.value, saveConfig })
+  /** Jeder Schreibvorgang der Konfiguration, nacheinander und aus dem Stand nach dem vorigen (workflow-board/61). */
+  const writes = configWrites({ config: () => config.value, save: saveNow })
+  /** Schreibt, was `build` aus der dann geltenden Konfiguration baut („Workflow konfigurieren“). */
+  const updateConfig = (build: (current: WorkflowConfig | undefined) => WorkflowConfig): Promise<SaveConfigOutcome> =>
+    writes.update(build)
+  const epicWork = epicActions({ config: () => config.value, features: () => features.value, update: writes.update })
+  /** Die Priorität im Feature Backlog ordnen (workflow-board/61). */
+  const priorityWork = priorityActions({ features: () => features.value, update: writes.update })
+  /** Der Schalter „Autopilot“ an Feature und Epic (workflow-board/62). */
+  const autopilotWork = autopilotActions({ features: () => features.value })
 
   return {
     beginAssignment,
@@ -166,9 +183,11 @@ export const useWorkflowStateStore = defineStore('workflow-state', () => {
     configHash,
     configProblem,
     useConfigState,
-    saveConfig,
+    updateConfig,
     storeConfigInRepo,
     epicWork,
+    priorityWork,
+    autopilotWork,
     tickets,
     reviewTickets,
     doneInMain,

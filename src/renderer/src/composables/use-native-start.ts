@@ -7,6 +7,7 @@ import {
   type NativeCapabilities
 } from '../../../shared/sessions/native-provider'
 import type { Session } from '../../../shared/session'
+import { usePersonalTargetStore } from '../stores/personal-target'
 import { useNativeStartStore } from '../stores/native-start'
 import { useDialogsStore } from '../stores/dialogs'
 import { useNativeChatStore } from '../stores/native-chat'
@@ -38,6 +39,7 @@ function chosenFolder(folders: Folder[], initial: string | undefined, previous: 
 export function useNativeStart(initialFolder: string | undefined, provider: string, requirement?: TemplateAgent) {
   const config = requirement?.mode === 'configured' ? requirement : undefined
   const actions = useNativeStartStore()
+  const personal = usePersonalTargetStore()
   const dialogs = useDialogsStore()
   const chat = useNativeChatStore()
   const t = useMessages()
@@ -92,27 +94,19 @@ export function useNativeStart(initialFolder: string | undefined, provider: stri
     const labels = claude ? words.value.claude : words.value
     const detail = explanation(reason.value)
     if (detail) return detail
-    switch (connection.value) {
-      case 'signing-in':
-        return labels.signingIn
-      case 'sign-in-required':
-        return labels.login
-      case 'missing':
-        return labels.missing
-      case 'incompatible':
-        return labels.incompatible
-      case 'unavailable':
-        return labels.unavailable
-      case 'ready':
-        return labels.ready
-      case undefined:
-        return words.value.checking
-    }
+    const state = connection.value
+    if (!state) return words.value.checking
+    if (state === 'signing-in') return labels.signingIn
+    if (state === 'sign-in-required') return labels.login
+    return labels[state]
   })
-  function chooseModel(data: NativeCapabilities) {
+  function updatePermissions(data: NativeCapabilities) {
     fileApproval.value =
       permittedNativeProfiles(data).includes('approval') && (!requirement || requiresApproval === true)
     coding.value = fileApproval.value && data.features['command-approval'] === 'confirmed'
+  }
+  function chooseModel(data: NativeCapabilities) {
+    updatePermissions(data)
     if (!supportsStart(data, requirement) || (requiresApproval && !fileApproval.value)) {
       if (requirement) error.value = t.value.providerSettings.incompatibleTemplate
       else reason.value = 'unsupported'
@@ -125,11 +119,15 @@ export function useNativeStart(initialFolder: string | undefined, provider: stri
   }
   function chooseFolder(items: Folder[]) {
     folders.value = items
-    const selected = chosenFolder(items, initialFolder, folder.value)
+    const selected =
+      personal.failed && !initialFolder && !folder.value
+        ? undefined
+        : chosenFolder(items, initialFolder ?? personal.preferred, folder.value)
     folder.value = selected?.key ?? ''
     return items.length > 0
   }
   async function loadChoices(current: number) {
+    if (!initialFolder && !personal.preferred) await personal.refresh()
     const [available, locations] = await Promise.all([api.native.capabilities(provider), api.native.folders()])
     if (current !== generation) return
     connection.value = 'unavailable'
@@ -170,6 +168,18 @@ export function useNativeStart(initialFolder: string | undefined, provider: stri
     }
   }
 
+  function applyDisconnect(result: NativeConnection) {
+    const labels = t.value.nativeChat.nativeManagement
+    if (result.state === 'ready' || (result.reason !== 'signed-out' && result.reason !== 'offline')) {
+      error.value = result.state !== 'ready' && result.reason === 'busy' ? labels.running : labels.failed
+      return
+    }
+    opened = undefined
+    authenticated.value = false
+    connection.value = result.state
+    reason.value = result.reason
+    error.value = result.reason === 'signed-out' ? '' : labels.revokeFailed
+  }
   async function disconnect() {
     if (locked.value || claude) return
     const labels = t.value.nativeChat.nativeManagement
@@ -188,15 +198,7 @@ export function useNativeStart(initialFolder: string | undefined, provider: stri
         return
       const result = await actions.disconnect(provider)
       if (current !== generation) return
-      if (result.state === 'ready' || (result.reason !== 'signed-out' && result.reason !== 'offline')) {
-        error.value = result.state !== 'ready' && result.reason === 'busy' ? labels.running : labels.failed
-        return
-      }
-      opened = undefined
-      authenticated.value = false
-      connection.value = result.state
-      reason.value = result.reason
-      error.value = result.reason === 'signed-out' ? '' : labels.revokeFailed
+      applyDisconnect(result)
     } catch {
       error.value = labels.failed
       connection.value = 'unavailable'
@@ -226,17 +228,24 @@ export function useNativeStart(initialFolder: string | undefined, provider: stri
     }
     return true
   }
+  async function openFolder(key: string) {
+    opened = undefined
+    const chosen = folders.value.find((item) => item.key === key)
+    if (!chosen) return
+    const destination = await personal.destination(chosen.path)
+    if (destination === null || key !== folder.value) return
+    const reply = await actions.open(key, provider)
+    if ('reason' in reply) {
+      report(reply.reason)
+      return undefined
+    }
+    if (destination && !(await personal.attach(reply.value.snapshot.sessionId, destination))) return
+    return { folder: key, id: reply.value.snapshot.sessionId }
+  }
   async function prepare(name: string, prompt: string) {
     const key = folder.value
-    if (opened?.folder !== key) {
-      opened = undefined
-      const reply = await actions.open(key, provider)
-      if ('reason' in reply) {
-        report(reply.reason)
-        return undefined
-      }
-      opened = { folder: key, id: reply.value.snapshot.sessionId }
-    }
+    if (opened?.folder !== key) opened = await openFolder(key)
+    if (!opened) return
     const sessionId = opened.id
     if (!accepted.value) {
       if (name && 'reason' in (await actions.rename(sessionId, name))) return undefined

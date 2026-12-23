@@ -1,0 +1,100 @@
+{
+  "example": {
+    "requestKey": "example-style-1",
+    "content": {
+      "type": "style",
+      "subject": "Wochenbericht des Pilotteams",
+      "directions": [
+        { "id": "studio", "label": "Studio", "layout": "dashboard", "palette": "ink", "typeface": "sans", "density": "normal" },
+        { "id": "journal", "label": "Journal", "layout": "editorial", "palette": "paper", "typeface": "serif", "density": "airy" },
+        { "id": "grid", "label": "Raster", "layout": "ledger", "palette": "mint", "typeface": "mono", "density": "compact" }
+      ]
+    }
+  },
+  "answer": {
+    "directionId": "journal",
+    "layout": "editorial",
+    "palette": "ink",
+    "typeface": "serif",
+    "density": "airy",
+    "locked": ["palette"],
+    "target": "heading",
+    "comment": "Überschrift ruhiger"
+  },
+  "invalid": [
+    {
+      "name": "Richtung doppelt",
+      "content": {
+        "type": "style",
+        "subject": "S",
+        "directions": [
+          { "id": "a", "label": "A", "layout": "dashboard", "palette": "ink", "typeface": "sans", "density": "normal" },
+          { "id": "a", "label": "B", "layout": "ledger", "palette": "mint", "typeface": "mono", "density": "compact" }
+        ]
+      },
+      "path": "/content/directions/1/id",
+      "rule": "unique_ids"
+    },
+    {
+      "name": "nur eine Richtung",
+      "content": {
+        "type": "style",
+        "subject": "S",
+        "directions": [{ "id": "a", "label": "A", "layout": "dashboard", "palette": "ink", "typeface": "sans", "density": "normal" }]
+      },
+      "path": "/content/directions",
+      "rule": "too_few"
+    },
+    {
+      "name": "unbenannte Farbwelt",
+      "content": {
+        "type": "style",
+        "subject": "S",
+        "directions": [
+          { "id": "a", "label": "A", "layout": "dashboard", "palette": "#ff0000", "typeface": "sans", "density": "normal" },
+          { "id": "b", "label": "B", "layout": "ledger", "palette": "mint", "typeface": "mono", "density": "compact" }
+        ]
+      },
+      "path": "/content/directions/0/palette",
+      "rule": "allowed_value"
+    },
+    {
+      "name": "Schrift als CSS",
+      "content": {
+        "type": "style",
+        "subject": "S",
+        "directions": [
+          { "id": "a", "label": "A", "layout": "dashboard", "palette": "ink", "typeface": "font-family: x; } body { display: none", "density": "normal" },
+          { "id": "b", "label": "B", "layout": "ledger", "palette": "mint", "typeface": "mono", "density": "compact" }
+        ]
+      },
+      "path": "/content/directions/0/typeface",
+      "rule": "allowed_value"
+    },
+    {
+      "name": "Thema fehlt",
+      "content": {
+        "type": "style",
+        "directions": [
+          { "id": "a", "label": "A", "layout": "dashboard", "palette": "ink", "typeface": "sans", "density": "normal" },
+          { "id": "b", "label": "B", "layout": "ledger", "palette": "mint", "typeface": "mono", "density": "compact" }
+        ]
+      },
+      "path": "/content/subject",
+      "rule": "required"
+    },
+    {
+      "name": "fremdes Feld in einer Richtung",
+      "content": {
+        "type": "style",
+        "subject": "S",
+        "directions": [
+          { "id": "a", "label": "A", "layout": "dashboard", "palette": "ink", "typeface": "sans", "density": "normal", "css": "body{}" },
+          { "id": "b", "label": "B", "layout": "ledger", "palette": "mint", "typeface": "mono", "density": "compact" }
+        ]
+      },
+      "path": "/content/directions/0/css",
+      "rule": "unknown_field"
+    }
+  ]
+}

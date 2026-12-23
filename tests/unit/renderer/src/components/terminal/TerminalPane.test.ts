@@ -338,9 +338,9 @@ describe('TerminalPane: Dateipfade als Links (terminal/59)', () => {
     wrapper.unmount()
   })
 
-  it('meldet den Link-Anbieter beim Abbau ab', async () => {
+  it('meldet die Link-Anbieter (Dateipfade, Verweise in die App) beim Abbau ab', async () => {
     const { wrapper, terminal } = await mounted(true)
-    expect(terminal.linkProviders).toHaveLength(1)
+    expect(terminal.linkProviders).toHaveLength(2)
     wrapper.unmount()
     expect(terminal.linkProviders).toHaveLength(0)
   })

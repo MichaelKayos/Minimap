@@ -1,0 +1,26 @@
+[
+  {
+    "launcher": "print",
+    "args": [
+      "--safe-mode",
+      "--setting-sources",
+      "",
+      "--version"
+    ],
+    "env": {},
+    "stdin": "",
+    "cwd": null
+  },
+  {
+    "launcher": "print",
+    "args": [
+      "--safe-mode",
+      "--setting-sources",
+      "",
+      "--help"
+    ],
+    "env": {},
+    "stdin": "",
+    "cwd": null
+  }
+]

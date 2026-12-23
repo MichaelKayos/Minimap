@@ -13,7 +13,7 @@ type Task = Extract<Write, { name: 'delegate' }>['arguments']
 type Plan = { command: PublicationRequest; parent?: string }
 
 function handoff(task: Task) {
-  const titles = messagesFor('en').inbox.handoffHeadings
+  const titles = messagesFor('en').agentMessages.handoffHeadings
   const sections = [
     [titles.goal, task.goal],
     [titles.source, task.source],

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { mailTurnId as command } from '../../shared/sessions/native-mail'
-import { messages } from '../../shared/i18n/current'
+import type { PromptTextOf } from '../../shared/prompts/text-of'
 import type { SessionId } from '../../shared/brands'
 import type { MailJob, MailVoice, MailTarget, MailSummary } from '../../shared/sessions/native-mail'
 import type { NativeReason } from '../../shared/sessions/native-values'
@@ -67,12 +67,13 @@ export function question(job: MailJob, v: MailVoice) {
   const role = v.target.kind === 'new' ? (v.target.instructions ?? v.target.role) : undefined
   return ['Minimap · ' + origin, role, job.text].filter(Boolean).join('\n\n')
 }
-export function synthesis(job: MailJob, part: MailSummary) {
+/** Die Bitte um Zusammenfassung: Wortlaut aus dem Katalog der Prompttexte (`mail.summary`, cli-aufrufe/22). */
+export function synthesis(job: MailJob, part: MailSummary, texts: PromptTextOf) {
   const rows = job.voices.map((v) => ({
     name: v.name,
     status: part.included.includes(v.messageId) ? v.status : 'not-included',
     partial: !!v.partial || (v.answer?.length ?? 0) > 3600,
     answer: part.included.includes(v.messageId) ? v.answer?.slice(0, 3600) : undefined
   }))
-  return [messages().nativeMail.summaryPrompt, JSON.stringify({ question: job.text, replies: rows })].join('\n')
+  return [texts('mail.summary'), JSON.stringify({ question: job.text, replies: rows })].join('\n')
 }

@@ -61,6 +61,7 @@ describe('Seitenleiste auf der Seite Einstellungen (app-rahmen/84, Entscheidunge
       'Ordner',
       'Anbieter',
       'Inbox',
+      'Entscheidungen',
       'Autopilot',
       'Workflow',
       'Erweiterungen',
@@ -85,7 +86,12 @@ describe('Seitenleiste auf der Seite Einstellungen (app-rahmen/84, Entscheidunge
     await flushPromises()
     expect(useSettingsPageStore().section).toBe('providers')
     expect(groups(wrapper)[3]!.attributes('aria-expanded')).toBe('true')
-    expect(subs(wrapper).map((button) => button.text())).toEqual(['Vorgaben', 'Verbindungen und Diagnose', 'Ollama'])
+    expect(subs(wrapper).map((button) => button.text())).toEqual([
+      'Vorgaben',
+      'Verbindungen und Diagnose',
+      'Aufruf',
+      'Ollama'
+    ])
     expect(marked(wrapper)).toEqual([['Vorgaben', 'page']])
     await subs(wrapper)[1]!.trigger('click')
     await flushPromises()
@@ -129,7 +135,7 @@ describe('Seitenleiste auf der Seite Einstellungen (app-rahmen/84, Entscheidunge
     expect(document.activeElement).toBe(filter.element)
     await filter.trigger('keydown', { key: 'Escape' })
     expect(useSettingsPageStore().query).toBe('')
-    expect(groups(wrapper)).toHaveLength(9)
+    expect(groups(wrapper)).toHaveLength(10)
   })
 
   it('ein Treffer öffnet Abschnitt und Zeile; danach ist der Filter leer', async () => {
@@ -181,6 +187,7 @@ describe('Seitenleiste auf der Seite Einstellungen (app-rahmen/84, Entscheidunge
       'Folder',
       'Providers',
       'Inbox',
+      'Decisions',
       'Autopilot',
       'Workflow',
       'Extensions',

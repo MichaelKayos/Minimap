@@ -1,3 +1,4 @@
+import { jsonReviews } from '@src/main/adapters/app-data/review-profile'
 import { mkdir, mkdtemp, realpath, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -17,7 +18,7 @@ const png = Uint8Array.of(137, 80, 78, 71, 13, 10, 26, 10, 1)
 const add = (name: string, data: Uint8Array<ArrayBuffer>) => ({ kind: 'add' as const, name, data })
 function open() {
   const profile = createAppData((name) => join(root, 'profile', name))
-  return createPointEvidence(profile, environmentFiles, {}, absolutePath(join(root, 'repo')), '.scratch')
+  return createPointEvidence(jsonReviews(profile), environmentFiles, {}, absolutePath(join(root, 'repo')), '.scratch')
 }
 beforeEach(async () => {
   root = await realpath(await mkdtemp(join(tmpdir(), 'minimap-beleg-')))
@@ -86,7 +87,7 @@ it('begrenzt Bilder und verweigert manipulierte Vorschaudaten', async () => {
 })
 it('meldet einen Schreibfehler der Ablage statt Erfolg', async () => {
   const store = createPointEvidence(
-    failingAppData({ write: new Error() }),
+    jsonReviews(failingAppData({ write: new Error() })),
     environmentFiles,
     {},
     absolutePath(join(root, 'repo')),

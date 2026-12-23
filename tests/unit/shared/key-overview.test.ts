@@ -243,6 +243,8 @@ describe('Übersicht der Tastenkürzel: Vollständigkeit des Registers', () => {
   it('ein ausgelassener Befehl: seine Taste steht trotzdem in der Übersicht', () => {
     const omitted = [...keyed].filter(([id]) => (commandPlaces as Record<string, { omit?: string }>)[id]?.omit)
     expect(omitted.map(([id]) => id).sort()).toEqual([
+      'epic-move-down',
+      'epic-move-up',
       'pane-maximize',
       'pane-split-down',
       'pane-split-right',

@@ -1,3 +1,5 @@
+import { jsonProviderProfile } from '@src/main/adapters/app-data/provider-profile'
+import { memoryAppData } from '@tests/fakes/app-data'
 import { describe, expect, it, vi } from 'vitest'
 import { absolutePath } from '@src/shared/brands'
 import { providers } from '@src/shared/contract/providers'
@@ -85,21 +87,15 @@ describe('Angebote am Router', () => {
 
   it('meldet nur gespeicherte Änderungen und lässt einen veralteten zweiten Entwurf nicht zu', async () => {
     const changed = vi.fn()
-    const folders = new Map<string, Record<string, unknown>>()
     const preferences = createProviderPreferences(
-      {
-        readChecked: (file) => ({ ok: true, value: folders.get(file) }),
-        setKey(file, key, value) {
-          folders.set(file, { ...folders.get(file), [key]: value })
-        }
-      },
+      jsonProviderProfile(memoryAppData().appData),
       () => targets.background,
       () => Object.values(targets)
     )
     const { page, registry, environmentOf } = setup()
     const scope = createConnectionScopes(vi.fn())
     const { call } = routeHarness<Page>((router) =>
-      routeProviders(router, registry, { environmentOf }, scope.scopeOf, undefined, preferences, undefined, changed)
+      routeProviders(router, registry, { environmentOf }, scope.scopeOf, undefined, preferences, changed)
     )
     const initial = await call(providers.preferences, undefined, page)
     if ('reason' in initial) throw Error(initial.reason)

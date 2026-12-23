@@ -1,0 +1,61 @@
+{
+  "example": {
+    "requestKey": "example-batch-1",
+    "content": {
+      "type": "batch",
+      "items": [
+        { "id": "empty", "label": "Leere Felder erhalten" },
+        { "id": "dates", "label": "Datumsformat vereinheitlichen" },
+        { "id": "export", "label": "Export um Semikolon ergänzen" }
+      ]
+    }
+  },
+  "answer": {
+    "decisions": [
+      { "id": "empty", "action": "accept" },
+      { "id": "dates", "action": "defer" },
+      { "id": "export", "action": "reject" }
+    ]
+  },
+  "invalid": [
+    {
+      "name": "doppelte ID",
+      "content": {
+        "type": "batch",
+        "items": [
+          { "id": "empty", "label": "Leere Felder erhalten" },
+          { "id": "empty", "label": "Datumsformat vereinheitlichen" }
+        ]
+      },
+      "path": "/content/items/1/id",
+      "rule": "unique_ids"
+    },
+    {
+      "name": "kein Vorschlag",
+      "content": { "type": "batch", "items": [] },
+      "path": "/content/items",
+      "rule": "too_few"
+    },
+    {
+      "name": "Vorschlag ohne Text",
+      "content": { "type": "batch", "items": [{ "id": "empty", "label": "  " }] },
+      "path": "/content/items/0/label",
+      "rule": "not_empty"
+    },
+    {
+      "name": "ID mit Leerzeichen",
+      "content": { "type": "batch", "items": [{ "id": "leere felder", "label": "Leere Felder erhalten" }] },
+      "path": "/content/items/0/id",
+      "rule": "pattern"
+    },
+    {
+      "name": "fremdes Feld",
+      "content": {
+        "type": "batch",
+        "items": [{ "id": "empty", "label": "Leere Felder erhalten", "path": "src/import.ts" }]
+      },
+      "path": "/content/items/0/path",
+      "rule": "unknown_field"
+    }
+  ]
+}

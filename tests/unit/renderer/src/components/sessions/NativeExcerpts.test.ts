@@ -9,10 +9,9 @@ import NativeExcerpts from '@src/renderer/src/components/sessions/NativeExcerpts
 
 const rows: NativeRow[] = [
   { kind: 'user', id: 'u1', text: 'Die Git-Leiste soll in den Seitenbereich.' },
-  { kind: 'assistant', id: 'a1' },
+  { kind: 'assistant', id: 'a1', text: 'Entscheidung: rechts, aufklappbar.', state: 'done' },
   { kind: 'user', id: 'u2', text: 'Danke' }
 ]
-const texts = new Map([['a1', 'Entscheidung: rechts, aufklappbar.']])
 const open = { id: '7d444840-9dc0-41e8-a0e4-6c3b2b4b6f11', projectId: 'p', title: 'Offen', revision: 2 }
 const made = { id: '7d444840-9dc0-41e8-a0e4-6c3b2b4b6f12', projectId: 'p', title: 'Git-Leiste', revision: 1 }
 
@@ -26,7 +25,7 @@ function setup(
 ) {
   const { wrapper, api, pinia } = mountWithApp(NativeExcerpts, {
     attach: true,
-    props: { rows, texts, title: 'Git-Leiste' },
+    props: { rows, title: 'Git-Leiste' },
     api: {
       workContexts: {
         create,

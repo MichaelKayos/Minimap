@@ -1,7 +1,7 @@
 import { tmpdir } from 'node:os'
-import type { ClaudeProcess } from '../../ports/claude-cli'
+import type { CliCalls } from '../../ports/agent-cli'
 import { parsedJson } from '../../../shared/workflow/repo-config'
-import { isolated } from '../claude-native/access'
+import { startPrint } from '../claude-native/request'
 import { claudeWindows } from './parse'
 
 // Steueranfrage des Agent SDK. Keine Nutzernachricht und keine Sessiondatei.
@@ -11,21 +11,14 @@ const request =
     request_id: 'quota',
     request: { subtype: 'get_usage', skip_behaviors: true }
   }) + '\n'
-export async function claudeQuota(platform: Pick<ClaudeProcess, 'printClaude'>, signal: AbortSignal) {
-  if (!platform.printClaude) return []
+/** Über den Startdienst (`claude.quota`, cli-aufrufe/03): isoliert, ohne MCP-Server und ohne Sessiondatei. */
+export async function claudeQuota(calls: CliCalls, signal: AbortSignal) {
+  if (!calls.pipes) return []
   let output = ''
-  const result = await platform.printClaude(
-    [
-      ...isolated,
-      '-p',
-      '--no-session-persistence',
-      '--verbose',
-      '--input-format',
-      'stream-json',
-      '--output-format',
-      'stream-json'
-    ],
-    { cwd: tmpdir(), stdin: request, signal, deadline: Date.now() + 14000 },
+  const result = await startPrint(
+    calls,
+    { path: 'claude.quota', request: { values: {}, input: { kind: 'stream-json', value: request } } },
+    { cwd: tmpdir(), signal, deadline: Date.now() + 14000 },
     (chunk) => {
       if (output.length < 262144) output += chunk
     }

@@ -58,7 +58,6 @@ export const keyOverview = {
     focusedTicket: 'Ticket mit Fokus',
     markdown: 'Markdown-Vorschau',
     selection: 'Auswahl im Dokument',
-    studio: 'Studio',
     nativeSession: 'native Session'
   },
   /** Tasten, deren Name je Sprache anders ist; der Schlüssel ist der Name im Accelerator. */

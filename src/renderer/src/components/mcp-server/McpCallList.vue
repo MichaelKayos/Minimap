@@ -7,7 +7,7 @@
 import { computed } from 'vue'
 import type { McpCallEntry } from '../../../../shared/mcp/monitor'
 import { currentLanguage, useMessages } from '../../composables/use-i18n'
-import { clockTime, isFailedOutcome } from '../../settings/mcp-server-rows'
+import { callLabel, clockTime, isFailedOutcome } from '../../settings/mcp-server-rows'
 
 defineProps<{ calls: readonly McpCallEntry[] }>()
 
@@ -30,7 +30,7 @@ const clock = (at: number): string => clockTime(at, currentLanguage(), true)
       <tbody>
         <tr v-for="(call, index) in calls" :key="index">
           <td class="number">{{ clock(call.at) }}</td>
-          <td class="tool">{{ call.tool }}</td>
+          <td class="tool">{{ callLabel(call, words.glanceTaken) }}</td>
           <td class="number duration">{{ words.duration(Math.round(call.durationMs)) }}</td>
           <td :class="{ refused: call.outcome !== 'ok', failed: isFailedOutcome(call.outcome) }">
             {{ words.results[call.outcome] }}

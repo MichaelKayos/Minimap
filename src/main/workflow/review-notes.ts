@@ -1,53 +1,20 @@
 import { randomUUID } from 'node:crypto'
 import * as v from 'valibot'
 import type { AbsolutePath } from '../../shared/brands'
-import { asObject } from '../../shared/util/as-object'
 import { ticketLocation } from '../../shared/workflow/markdown'
 import { relativePath } from '../../shared/workflow/paths'
 import {
-  reviewNotes,
   reviewNoteChange,
   type ReviewNote,
   type ReviewNotes,
   type ReviewNoteChange,
   type reviewNotesReply
 } from '../../shared/workflow/review-notes'
-import { APP_FILES, type AppData } from '../ports/app-data'
+import type { ReviewProfile } from '../ports/review-profile'
 
 type Reply = v.InferOutput<typeof reviewNotesReply>
 type Actor = 'human' | 'agent'
-const file = APP_FILES.reviewNotes
 const invalid = { reason: 'invalid' } as const
-const unavailable = { reason: 'unavailable' } as const
-const storageKey = v.pipe(v.string(), v.parseJson(), v.strictTuple([v.string(), v.string()]))
-
-function journals(data: AppData, root: AbsolutePath) {
-  try {
-    const stored = data.readChecked(file)
-    if (!stored.ok) return unavailable
-    const entries = []
-    for (const [key, value] of Object.entries(stored.value ?? {})) {
-      const parsed = v.safeParse(storageKey, key)
-      if (!parsed.success || parsed.output[0] !== root) continue
-      const path = parsed.output[1]
-      if (relativePath(path) !== path || !ticketLocation(path)) continue
-      const state = decode(value)
-      // Ein kaputter Eintrag fehlt nur in der Übersicht; Schreiben lässt ihn unverändert (`access`).
-      if ('reason' in state) continue
-      if (state.journal.length) entries.push({ path, journal: state.journal })
-    }
-    return { entries }
-  } catch {
-    return unavailable
-  }
-}
-
-function decode(value: unknown): Reply {
-  if (value === undefined) return { notes: [], journal: [] }
-  const parsed = v.safeParse(reviewNotes, value)
-  return parsed.success ? parsed.output : invalid
-}
-
 function transition(
   note: ReviewNote,
   change: Exclude<ReviewNoteChange, { kind: 'create' }>
@@ -133,30 +100,14 @@ export function applyNoteChange(state: ReviewNotes, change: ReviewNoteChange): R
   return { ...state, notes: [...notes.values()] }
 }
 
-export function createReviewNotes(data: AppData) {
+export function createReviewNotes(data: ReviewProfile) {
   function access(root: AbsolutePath, path: string, change?: ReviewNoteChange): Reply {
     if (relativePath(path) !== path || !ticketLocation(path)) return invalid
-    const key = JSON.stringify([root, path])
-    try {
-      const read = data.readChecked(file)
-      if (!read.ok) return unavailable
-      if (!change) return decode(read.value?.[key])
-      let reply: Reply = unavailable
-      data.update(file, (current) => {
-        const entries = asObject(current)
-        const state = decode(entries[key])
-        reply = 'reason' in state ? state : applyNoteChange(state, change)
-        if ('reason' in reply) return undefined
-        return { ...entries, [key]: reply }
-      })
-      return reply
-    } catch {
-      return unavailable
-    }
+    return data.documents.notes(root, path, change ? (state) => applyNoteChange(state, change) : undefined)
   }
   return {
     read: (root: AbsolutePath, path: string) => access(root, path),
-    journals: (root: AbsolutePath) => journals(data, root),
+    journals: (root: AbsolutePath) => data.documents.journals(root),
     change(root: AbsolutePath, path: string, change: ReviewNoteChange, actor: Actor): Reply {
       const parsed = v.safeParse(reviewNoteChange, change)
       if (!parsed.success) return invalid

@@ -1,7 +1,7 @@
 import * as v from 'valibot'
 import type { AbsolutePath, SessionId } from '../../../shared/brands'
 import { efforts, models } from '../../../shared/new-session'
-import { templateReferences } from '../../../shared/workflows/bindings'
+import { fillReferences } from '../../../shared/workflows/bindings'
 import { readDecision, readDecisionId } from '../../../shared/workflows/decision'
 import { confirmedPrompt } from '../../../shared/workflows/settings'
 import { taskEffect, permitsSessionReuse, type TaskEffect } from '../../../shared/workflows/effects'
@@ -49,10 +49,12 @@ function previous(run: WorkflowRun) {
 function promptOf(input: WorkflowExecution) {
   const raw = input.node.settings?.['prompt']
   if (typeof raw !== 'string' || !raw.trim()) return undefined
-  const names = templateReferences(raw)
   const values = input.run.checkpoints.at(-1)?.state.values
-  if (!names || !values || names.some((name) => !Object.hasOwn(values, name))) return undefined
-  return raw.replace(/\{\{([^{}]*)\}\}/gu, (_, key: string) => String(values[key.trim()]))
+  if (!values) return undefined
+  const filled = fillReferences(raw, (name) =>
+    Object.hasOwn(values, name) ? { value: String(values[name]) } : { reason: 'unknown' }
+  )
+  return 'reason' in filled ? undefined : filled.text
 }
 function ask(input: WorkflowExecution, sessionId?: SessionId): WorkflowOutcome {
   const { runId, revision, invocationId, nodeId } = input.command

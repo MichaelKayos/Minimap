@@ -11,7 +11,13 @@ export const open = v.parse(nativeOpen, {
   cwd: 'C:/code'
 })
 export const config = { cwd: open.cwd, model: 'gpt-6.2-sol', profile: 'read-only', effort: 'low' }
-function reply(method: unknown, inputModalities: string[]) {
+/** Codex meldet Sandbox und Freigaben des Threads zurück, die Sandbox als Richtlinie (Q43). */
+const sandboxAnswer: Record<string, string> = { 'read-only': 'readOnly', 'workspace-write': 'workspaceWrite' }
+const threadAnswer = (params: Record<string, unknown>) => ({
+  approvalPolicy: params['approvalPolicy'],
+  sandbox: { type: sandboxAnswer[String(params['sandbox'])], networkAccess: false }
+})
+function reply(method: unknown, inputModalities: string[], params: Record<string, unknown> = {}) {
   if (method === 'initialize') return { userAgent: 'test', platformOs: 'windows', platformFamily: 'windows' }
   if (method === 'thread/list')
     return {
@@ -44,8 +50,7 @@ function reply(method: unknown, inputModalities: string[]) {
   if (method === 'thread/start' || method === 'thread/resume')
     return {
       cwd: open.cwd,
-      approvalPolicy: 'never',
-      sandbox: { type: 'readOnly', networkAccess: false },
+      ...threadAnswer(params),
       thread: { id: 'thread', modelProvider: 'openai_chatgpt_plan', status: { type: 'idle' }, turns: [] }
     }
   if (method === 'turn/steer') return { turnId: 'turn' }
@@ -55,8 +60,15 @@ function reply(method: unknown, inputModalities: string[]) {
 interface Runtime {
   exited: Promise<void>
   thread: Record<string, unknown>
+  /** Ersetzt Teile der Antwort auf `thread/start` und `thread/resume`. */
+  answer?: Record<string, unknown>
   claim: Pipe['claim']
   markWriter?: Pipe['markWriter']
+}
+/** Die Antwort auf `thread/resume` mit dem Zustand des Threads, auf `thread/*` mit ersetzten Teilen (`answer`). */
+function threadReply(method: unknown, result: Record<string, unknown>, runtime: Runtime) {
+  if (method === 'thread/resume') Object.assign(asObject(result['thread']), runtime.thread)
+  return runtime.answer && String(method).startsWith('thread/') ? { ...result, ...runtime.answer } : result
 }
 function fixture(images: boolean, runtime: Runtime) {
   const inputModalities = images ? ['text', 'image'] : ['text']
@@ -77,8 +89,11 @@ function fixture(images: boolean, runtime: Runtime) {
       const data = asObject(JSON.parse(line))
       sent.push(data)
       if (!data['id'] || !data['method']) return
-      const result = reply(data['method'], inputModalities)
-      if (data['method'] === 'thread/resume' && result.thread) Object.assign(result.thread, runtime.thread)
+      const result = threadReply(
+        data['method'],
+        reply(data['method'], inputModalities, asObject(data['params'])),
+        runtime
+      )
       notify(JSON.stringify({ id: data['id'], result }))
     }
   }

@@ -11,14 +11,14 @@ import {
   MCP_ENDPOINT_HOST,
   MCP_PORT_VARIABLE,
   MCP_TOKEN_VARIABLE,
-  mcpServerPath,
-  type McpServerName
+  mcpServerPath
 } from '../../../shared/mcp/endpoint'
 import {
   PROJECT_SERVERS,
   projectEntries,
   projectEntryName,
-  type ProjectEntryState
+  type ProjectEntryState,
+  type ProjectServerName
 } from '../../../shared/mcp/project-setup'
 import { isRecord } from '../../../shared/util/as-object'
 import { parsedJson } from '../../../shared/workflow/repo-config'
@@ -36,7 +36,7 @@ import {
 const SERVERS_KEY = 'mcpServers'
 
 /** Der eigene Eintrag eines Servers, genau so (Kriterium 1 von 08): `${PWD}` ist der Ordner, in dem der Agent läuft. */
-export function mcpJsonEntry(server: McpServerName): Record<string, unknown> {
+export function mcpJsonEntry(server: ProjectServerName): Record<string, unknown> {
   return {
     type: 'http',
     url: `http://${MCP_ENDPOINT_HOST}:\${${MCP_PORT_VARIABLE}:-${MCP_ENDPOINT_DEFAULT_PORT}}${mcpServerPath(server)}`,
@@ -125,7 +125,7 @@ function removeMember(text: string, span: JsonObjectSpan, index: number): string
   return text.slice(0, span.open + 1) + text.slice(span.close)
 }
 
-function stateOf(text: string, servers: JsonObjectSpan | undefined, server: McpServerName): ProjectEntryState {
+function stateOf(text: string, servers: JsonObjectSpan | undefined, server: ProjectServerName): ProjectEntryState {
   const member = servers?.members.find(({ key }) => key === projectEntryName(server))
   if (!member) return 'missing'
   return sameJson(valueOf(text, member), mcpJsonEntry(server)) ? 'configured' : 'modified'
@@ -135,7 +135,7 @@ const ownEntries = (): Record<string, unknown> =>
   Object.fromEntries(PROJECT_SERVERS.map((server) => [projectEntryName(server), mcpJsonEntry(server)]))
 
 /** Setzt einen Eintrag; `undefined`, wenn der Text ungültig ist. */
-function setOne(text: string, server: McpServerName): string | undefined {
+function setOne(text: string, server: ProjectServerName): string | undefined {
   const document = documentOf(text)
   if (!document) return undefined
   const layout = layoutOf(text, document.root)

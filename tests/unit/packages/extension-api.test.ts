@@ -1,3 +1,4 @@
+import { jsonExtensions } from '@src/main/adapters/app-data/extension-profile'
 /**
  * Das Typenpaket `@minimap/extension-api` und seine Vorlage (erweiterungen/09, Q15): Der Host erfüllt, was das Paket
  * Autoren verspricht; die Vorlage baut eine Beispiel-Erweiterung zu ESM-Bündeln, die der Host beim ersten Gebrauch
@@ -51,9 +52,13 @@ describe('Typenpaket @minimap/extension-api (erweiterungen/09)', () => {
       | 'settings'
       | 'data'
       | 'logger'
+      | 'diagnostics'
       | 'environment'
       | 'events'
       | 'ext'
+      | 'workflows'
+      | 'git'
+      | 'status'
     >()
   })
 
@@ -79,6 +84,7 @@ describe('Typenpaket @minimap/extension-api (erweiterungen/09)', () => {
 
   it('der Host führt das gebaute Bündel beim ersten Befehl aus, mit dem Kontextobjekt (Q17)', async () => {
     const info = vi.fn()
+    const setStatus = vi.fn(async () => ({ set: true as const }))
     const api = {
       environment: { active: async () => ({ environment: '/repo' }) },
       tickets: {
@@ -87,6 +93,8 @@ describe('Typenpaket @minimap/extension-api (erweiterungen/09)', () => {
         })
       },
       settings: { get: async () => ({ nurOffen: true }) },
+      // Das Statuswort nach dem Zählen (erweiterungen/28).
+      status: { set: setStatus },
       logger: { info, warn: vi.fn(), error: vi.fn() }
     } as unknown as ExtensionApi
     const load = vi.fn(() => import(/* @vite-ignore */ hosted('renderer.js')))
@@ -94,6 +102,7 @@ describe('Typenpaket @minimap/extension-api (erweiterungen/09)', () => {
     expect(load).not.toHaveBeenCalled()
     expect(await extension.run('zaehlen')).toEqual({ ran: true })
     expect(info).toHaveBeenCalledWith('Tickets: 2')
+    expect(setStatus).toHaveBeenCalledWith('counted')
   })
 
   it('der Haupt-Teil abonniert beim Start ein Ereignis und gibt das Abo beim Abschalten frei', async () => {
@@ -127,7 +136,7 @@ describe('Die Vorlage als Nutzer-Erweiterung (erweiterungen/10)', () => {
       userFolder: absolutePath(userData),
       appVersion: '0.1.0',
       reserved: corePlugins.map(({ id }) => id),
-      data: fakeAppData()
+      data: jsonExtensions(fakeAppData(), { error: () => {} })
     })
     const [found] = await loader.list()
     expect(found?.state).toEqual({ kind: 'ready' })

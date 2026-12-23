@@ -1,3 +1,4 @@
+import { jsonWorktrees } from '@src/main/adapters/app-data/worktree-profile'
 import { describe, expect, it, vi } from 'vitest'
 import { createCheckoutWatch } from '@src/main/git/checkout-watch'
 import { createWorktrees } from '@src/main/git/worktree-watch'
@@ -34,7 +35,7 @@ describe('Nachgesehen, und nichts war anders (worktree-management/30)', () => {
       files: folders('/repo', '/repo.worktrees/a'),
       platform: 'posix',
       log: { error: vi.fn() },
-      appData: fakeAppData(),
+      worktreeProfile: jsonWorktrees(fakeAppData()),
       rootsChanged: vi.fn()
     })
     // Ohne Beobachter im Fenster gibt es nichts anzumelden.

@@ -6,7 +6,10 @@
 import { createPinia, setActivePinia } from 'pinia'
 import * as v from 'valibot'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { AbsolutePath } from '@src/shared/brands'
 import { contract } from '@src/shared/contract'
+import type { PayloadOf } from '@src/shared/contract/events'
+import { extensionId } from '@src/shared/contract/events/extension-switch'
 import type { ExtensionContext } from '@src/shared/extension-api/api'
 import { useNoticesStore } from '@src/renderer/src/stores/notices'
 import { useSettingsStore } from '@src/renderer/src/stores/settings'
@@ -73,6 +76,14 @@ describe('useUserExtensionsStore (erweiterungen/10)', () => {
     expect(zaehlen).toHaveBeenCalledOnce()
   })
 
+  it('eine Seite, die das Manifest nicht nennt, fragt das Bündel: unknown-page (wie vor erweiterungen/25)', async () => {
+    loadBundle.mockResolvedValue({ default: { commands: { zaehlen }, pages: { uebersicht: page } } })
+    const store = useUserExtensionsStore()
+    await store.load()
+    expect(await store.page('zaehler.gibt-es-nicht')).toEqual({ reason: 'unknown-page' })
+    expect(await store.page('fremd.uebersicht')).toEqual({ reason: 'not-running' })
+  })
+
   it('vor dem ersten Bündel liegen vue, pinia und die API des Fensters bereit (Q14)', async () => {
     const vue = await import('vue')
     loadBundle.mockImplementation(async () => {
@@ -113,9 +124,24 @@ describe('useUserExtensionsStore (erweiterungen/10)', () => {
     await store.load()
     expect(await store.run('team', 'zaehlen')).toEqual({ reason: 'not-running' })
     expect(await store.page('team.uebersicht')).toEqual({ reason: 'not-running' })
-    useSettingsStore().set('disabledPlugins', ['zaehler'])
+    useSettingsStore().set('pluginSwitches', { zaehler: 'off' })
     expect(await store.run('zaehler', 'zaehlen')).toEqual({ reason: 'not-running' })
     expect(store.actions('de')).toEqual([])
+    expect(loadBundle).not.toHaveBeenCalled()
+  })
+
+  it('trägt sie die id einer Kern-Erweiterung: name-conflict, keine Beiträge, nichts startet (erweiterungen/25)', async () => {
+    fakeApi().answer(contract.userExtensions.list, () => [
+      { id: 'inbox', place: 'user', state: { kind: 'ready' }, manifest: manifest('inbox') },
+      { id: 'zaehler', place: 'user', state: { kind: 'ready' }, manifest: manifest('zaehler') }
+    ])
+    const store = useUserExtensionsStore()
+    await store.load()
+    expect(store.failureOf('inbox')).toBe('name-conflict')
+    expect(store.entries('de')[0]?.state).toEqual({ kind: 'failed', reason: 'name-conflict' })
+    expect(store.actions('de').map(({ id }) => id)).toEqual(['zaehler.zaehlen', 'zaehler.uebersicht'])
+    expect(await store.run('inbox', 'zaehlen')).toEqual({ reason: 'not-running' })
+    expect(store.pageFailure('inbox.uebersicht')).toBe('name-conflict')
     expect(loadBundle).not.toHaveBeenCalled()
   })
 
@@ -167,11 +193,21 @@ describe('Erweiterungs-Host und abgesicherter Start im Fenster (erweiterungen/12
     await store.load()
     const release = store.listen()
     // Dieselbe Erweiterung aus dem Ordner eines anderen Fensters betrifft dieses nicht.
-    fakeApi().emit('userExtensions.disabled', { id: 'zaehler', key: 'zaehler.f2', reason: 'crashed' })
+    const disabled = (payload: Partial<PayloadOf<'extension.disabled'>>) =>
+      fakeApi().emitEvent('extension.disabled', {
+        extension: v.parse(extensionId, 'zaehler'),
+        kind: 'user',
+        reason: 'crashed',
+        ...payload
+      })
+    disabled({ environment: '/anderes-projekt' as AbsolutePath })
     expect(store.entries('de')[0]?.state).toEqual({ kind: 'on' })
-    fakeApi().emit('userExtensions.disabled', { id: 'zaehler', key: 'zaehler', reason: 'crashed' })
+    // Aus der Liste abgeschaltet ist kein Fehlschlag (architecture/135).
+    disabled({ reason: 'switched-off' })
+    expect(store.entries('de')[0]?.state).toEqual({ kind: 'on' })
+    disabled({})
     release()
-    expect(fakeApi().listeners('userExtensions.disabled')).toBe(0)
+    expect(fakeApi().listeners('extension.disabled')).toBe(0)
     expect(store.entries('de')[0]?.state).toEqual({ kind: 'failed', reason: 'crashed' })
     expect(store.actions('de')).toEqual([])
     expect(useNoticesStore().items.map(({ text }) => text)).toEqual(['„zaehler“ ist abgestürzt und wurde abgeschaltet'])

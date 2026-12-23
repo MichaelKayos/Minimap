@@ -1,0 +1,57 @@
+{
+  "example": {
+    "requestKey": "example-failure-1",
+    "content": { "type": "failure", "service": "Importdienst", "attemptMs": 800, "recoveryMs": 2100 }
+  },
+  "answer": { "strategy": "retry", "retries": 2, "pauseMs": 250 },
+  "invalid": [
+    {
+      "name": "Dienst ohne Zeichen",
+      "content": { "type": "failure", "service": " ", "attemptMs": 800, "recoveryMs": 2100 },
+      "path": "/content/service",
+      "rule": "not_empty"
+    },
+    {
+      "name": "Versuch ohne Dauer",
+      "content": { "type": "failure", "service": "Importdienst", "attemptMs": 0, "recoveryMs": 2100 },
+      "path": "/content/attemptMs",
+      "rule": "out_of_range"
+    },
+    {
+      "name": "Versuch über einer Minute",
+      "content": { "type": "failure", "service": "Importdienst", "attemptMs": 60001, "recoveryMs": 2100 },
+      "path": "/content/attemptMs",
+      "rule": "out_of_range"
+    },
+    {
+      "name": "negative Erholung",
+      "content": { "type": "failure", "service": "Importdienst", "attemptMs": 800, "recoveryMs": -1 },
+      "path": "/content/recoveryMs",
+      "rule": "out_of_range"
+    },
+    {
+      "name": "Erholung nicht ganzzahlig",
+      "content": { "type": "failure", "service": "Importdienst", "attemptMs": 800, "recoveryMs": 2100.5 },
+      "path": "/content/recoveryMs",
+      "rule": "whole_number"
+    },
+    {
+      "name": "Erholung als Text",
+      "content": { "type": "failure", "service": "Importdienst", "attemptMs": 800, "recoveryMs": "2100" },
+      "path": "/content/recoveryMs",
+      "rule": "wrong_type"
+    },
+    {
+      "name": "ohne Versuchsdauer",
+      "content": { "type": "failure", "service": "Importdienst", "recoveryMs": 2100 },
+      "path": "/content/attemptMs",
+      "rule": "required"
+    },
+    {
+      "name": "Wiederholungen im Inhalt",
+      "content": { "type": "failure", "service": "Importdienst", "attemptMs": 800, "recoveryMs": 2100, "retries": 2 },
+      "path": "/content/retries",
+      "rule": "unknown_field"
+    }
+  ]
+}

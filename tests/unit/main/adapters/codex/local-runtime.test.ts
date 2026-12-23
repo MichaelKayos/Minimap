@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { expect, it, vi } from 'vitest'
 import { parse } from 'valibot'
 import { localServer } from '@src/main/adapters/codex/process'
+import { agentPrograms } from '@src/main/adapters/agent-programs'
 import { checkoutOwners } from '@src/main/adapters/checkout-owners'
 import { nodeGitFiles } from '@src/main/adapters/node-files/git-files'
 import { createCodex } from '@src/main/adapters/codex/provider'
@@ -16,6 +17,14 @@ import { open, config } from './test-server'
 // Nur der Modell-Endpunkt wird ersetzt. Prozess, RPC und Sandbox sind echt.
 // Kein Zugang des Rechners wird übernommen. Der Test sendet nur feste Beispieldaten.
 const local = vi.hoisted(() => ({ url: '' }))
+/** Die Programmsuche der App mit dem PATH dieses Prozesses (cli-aufrufe/07). */
+const windowsPath = {
+  id: 'win32' as const,
+  shellVariables: async <Name extends string>() =>
+    ({ PATH: process.env['PATH'] ?? '' }) as Partial<Record<Name, string>>,
+  locateClaude: async () => undefined
+}
+
 vi.mock('node:child_process', async (importOriginal) => {
   const original = await importOriginal<typeof import('node:child_process')>()
   return {
@@ -114,6 +123,7 @@ async function fixture(root: string, tools?: 'workspace') {
   const server = localServer(
     process.platform,
     join(root, 'profil'),
+    async () => (await agentPrograms(windowsPath).find('codex'))?.file,
     tools,
     checkoutOwners(join(root, 'owners'), nodeGitFiles)
   )
@@ -286,6 +296,42 @@ it('prüft Freigaben und Ordnergrenzen im lokalen Codex App Server', async ({ sk
     expect(await readFile(inside, 'utf8')).toBe('ALT\n')
     test.model.patch('demo.txt')
     await test.turn('approval', 'approve')
+    expect(await readFile(inside, 'utf8')).toBe('NEU\n')
+  } finally {
+    test.dispose()
+    await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
+  }
+}, 240000)
+
+it('Q43: der erste Turn mit workspace schreibt im laufenden App Server, danach folgt der Thread dem Profil', async ({
+  skip
+}) => {
+  skip(process.env['MINIMAP_LOCAL_CODEX'] !== '1', 'nur auf Wunsch: MINIMAP_LOCAL_CODEX=1 fehlt')
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'minimap-codex-')))
+  const test = await fixture(root, 'workspace')
+  try {
+    expect(await test.start()).toHaveProperty('value')
+    expect(await test.capabilities()).toMatchObject({ value: { profiles: expect.arrayContaining(['workspace']) } })
+    const inside = join(test.cwd, 'demo.txt')
+    const outside = join(root, 'kontrolle.txt')
+    await writeFile(inside, 'ALT\n')
+    await writeFile(outside, 'ALT\n')
+    // Der Thread ist leer und lesend geöffnet: Der erste Turn trägt die Werte von workspace selbst.
+    test.model.patch('demo.txt')
+    const written = await test.turn('workspace')
+    expect(written).toContainEqual(expect.objectContaining({ action: 'file', status: 'completed' }))
+    expect(await readFile(inside, 'utf8')).toBe('NEU\n')
+    test.model.patch('../kontrolle.txt')
+    await test.turn('workspace')
+    expect(await readFile(outside, 'utf8')).toBe('ALT\n')
+    // Mit Verlauf: neuer App Server, `thread/resume` mit read-only; Schreiben scheitert.
+    await writeFile(inside, 'ALT\n')
+    test.model.patch('demo.txt')
+    await test.turn('read-only')
+    expect(await readFile(inside, 'utf8')).toBe('ALT\n')
+    // Zurück zu workspace: wieder fortgesetzt, Codex meldet workspaceWrite ohne Netz zurück.
+    test.model.patch('demo.txt')
+    await test.turn('workspace')
     expect(await readFile(inside, 'utf8')).toBe('NEU\n')
   } finally {
     test.dispose()

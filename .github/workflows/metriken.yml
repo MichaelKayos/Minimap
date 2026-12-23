@@ -1,0 +1,47 @@
+name: Entwicklungsmetriken
+
+# Wöchentlich und von Hand (infrastructure/28, docs/metriken.md): `npm run metriken` liest Pull Requests, Läufe,
+# Releases und den Git-Verlauf. Die Tabelle steht in der Zusammenfassung des Laufs, JSON und Markdown im Artefakt.
+# Der Workflow schreibt nichts ins Repository.
+on:
+  schedule:
+    # Montags 05:23 UTC: nach den Nachtläufen, nicht zur vollen Stunde.
+    - cron: '23 5 * * 1'
+  workflow_dispatch:
+    inputs:
+      wochen:
+        description: Zahl der Wochen (1 bis 26)
+        type: string
+        default: '8'
+
+permissions:
+  contents: read
+  actions: read
+  pull-requests: read
+
+jobs:
+  metriken:
+    name: Metriken erfassen
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # Der ganze Verlauf: Die Anlagedaten der Bug-Tickets stehen nur in Git.
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run metriken -- --wochen="$WOCHEN"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WOCHEN: ${{ inputs.wochen || '8' }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: metriken
+          path: dist/metriken/
+          if-no-files-found: error
+          retention-days: 90

@@ -1,7 +1,7 @@
 // Umfang eines Pull Requests für die CI (infrastructure/23): Ändert er nur Doku, laufen nur die Schnellprüfung und das Tor;
 // ändert er Abhängigkeiten, läuft zusätzlich Node 26.
 import { describe, expect, it } from 'vitest'
-import { ciScope, scopeOutput } from '../../../scripts/lib/ci-umfang.mjs'
+import { ciScope, probeOutput, probeScope, scopeOutput } from '../../../scripts/lib/ci-umfang.mjs'
 
 describe('ciScope', () => {
   it('zählt Doku, Tickets, Skills und Markdown im Wurzelordner nicht als Code', () => {
@@ -46,5 +46,42 @@ describe('scopeOutput', () => {
   it('schreibt die Zeilen für GITHUB_OUTPUT und ignoriert leere Zeilen', () => {
     expect(scopeOutput('docs/a.md\n\nsrc/x.ts\n')).toBe('code=true\nabhaengigkeiten=false\n')
     expect(scopeOutput('docs/a.md\r\n')).toBe('code=false\nabhaengigkeiten=false\n')
+  })
+})
+
+describe('probeScope: Probe „Entfernen“ (erweiterungen/22)', () => {
+  it('läuft bei Quelltext, Tests, Liste, Skript, tsconfigs, Abhängigkeiten und checks.yml', () => {
+    for (const file of [
+      'src/main/index.ts',
+      'tests/unit/main/app/compose-fakes.ts',
+      'scripts/quality/plugin-removal.json',
+      'scripts/quality/plugin-removal.mjs',
+      'scripts/lib/plugin-removal-run.mjs',
+      'scripts/lib/parallel-steps.mjs',
+      'tsconfig.web.json',
+      'tsconfig.base.json',
+      'package-lock.json',
+      '.github/workflows/checks.yml',
+      '.scratch/hotkeys-anzeigen/prototype/uebersicht/main.ts'
+    ])
+      expect(probeScope(['docs/a.md', file]), file).toBe(true)
+  })
+
+  it('läuft nicht bei Doku, anderen Skripten, anderen Workflows oder Fixtures', () => {
+    expect(
+      probeScope([
+        'docs/a.md',
+        'README.md',
+        'scripts/quality/ci-umfang.mjs',
+        '.github/workflows/pakete.yml',
+        'fixtures/canvas/one-line.canvas'
+      ])
+    ).toBe(false)
+  })
+
+  it('ohne Dateiliste läuft sie; die Zeile für GITHUB_OUTPUT', () => {
+    expect(probeScope([])).toBe(true)
+    expect(probeOutput('docs/a.md\r\n\nsrc/x.ts\n')).toBe('probe=true\n')
+    expect(probeOutput('docs/a.md\n')).toBe('probe=false\n')
   })
 })

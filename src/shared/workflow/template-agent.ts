@@ -1,6 +1,6 @@
 import * as v from 'valibot'
 import { sameTarget } from '../provider-settings'
-import { providerTarget, type ProviderTarget } from '../sessions/provider-offer'
+import { providerTarget, type ProviderTarget } from '../sessions/provider-target'
 import { identifier } from '../sessions/native-values'
 
 // Vorlagen können Anforderungen und eine Auswahl benennen. Weder ein Befehl

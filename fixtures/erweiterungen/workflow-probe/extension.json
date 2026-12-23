@@ -1,0 +1,9 @@
+{
+  "id": "workflow-probe",
+  "name": "Workflow-Probe",
+  "version": "1.0.0",
+  "minAppVersion": "0.1.0",
+  "main": "dist/main.js",
+  "activation": { "events": ["environment.opened"] },
+  "messages": { "en": {} }
+}

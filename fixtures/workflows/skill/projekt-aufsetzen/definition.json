@@ -1,0 +1,160 @@
+{
+  "id": "wf-projekt-aufsetzen",
+  "name": "Projekt aufsetzen",
+  "version": "3",
+  "settings": {
+    "description": "Richtet ein frisch geklontes Projekt ein: Abhängigkeiten, Umgebung, erster Build und Test, Konventionen, offene Fragen."
+  },
+  "nodes": [
+    {
+      "kind": "start",
+      "id": "start",
+      "x": 0,
+      "y": 17,
+      "width": 52,
+      "height": 52
+    },
+    {
+      "id": "task-0",
+      "kind": "service",
+      "x": 108,
+      "y": 0,
+      "width": 168,
+      "height": 86,
+      "name": "Abhängigkeiten installieren",
+      "settings": {
+        "completion": "command",
+        "action": {
+          "kind": "command",
+          "target": "<Installationsbefehl>"
+        }
+      }
+    },
+    {
+      "id": "task-1",
+      "kind": "service",
+      "x": 324,
+      "y": 0,
+      "width": 168,
+      "height": 86,
+      "name": "Umgebung prüfen",
+      "settings": {
+        "completion": "command",
+        "action": {
+          "kind": "command",
+          "target": "<Prüfbefehl>"
+        }
+      }
+    },
+    {
+      "id": "task-2",
+      "kind": "service",
+      "x": 540,
+      "y": 0,
+      "width": 168,
+      "height": 86,
+      "name": "Erster Build",
+      "settings": {
+        "completion": "command",
+        "action": {
+          "kind": "command",
+          "target": "<Build-Befehl>"
+        }
+      }
+    },
+    {
+      "id": "task-3",
+      "kind": "service",
+      "x": 756,
+      "y": 0,
+      "width": 168,
+      "height": 86,
+      "name": "Erster Test",
+      "settings": {
+        "completion": "command",
+        "action": {
+          "kind": "command",
+          "target": "<Testbefehl>"
+        }
+      }
+    },
+    {
+      "id": "task-4",
+      "kind": "prompt",
+      "x": 972,
+      "y": 0,
+      "width": 168,
+      "height": 86,
+      "name": "Ticket-Konventionen lesen",
+      "settings": {
+        "completion": "confirmation",
+        "prompt": "Lies AGENTS.md und die Dateien unter docs/agents/. Fasse zusammen, wo Tickets liegen, welche Status es gibt und wie eine Abnahme abläuft."
+      }
+    },
+    {
+      "id": "task-5",
+      "kind": "human",
+      "x": 1188,
+      "y": 0,
+      "width": 168,
+      "height": 86,
+      "name": "Offene Fragen klären",
+      "settings": {
+        "completion": "confirmation",
+        "humanFields": [
+          {
+            "name": "answers",
+            "type": "string",
+            "required": true
+          }
+        ]
+      }
+    },
+    {
+      "kind": "end",
+      "id": "end",
+      "x": 1404,
+      "y": 17,
+      "width": 52,
+      "height": 52
+    }
+  ],
+  "lanes": [],
+  "flows": [
+    {
+      "id": "start-task-0",
+      "sourceId": "start",
+      "targetId": "task-0"
+    },
+    {
+      "id": "task-0-task-1",
+      "sourceId": "task-0",
+      "targetId": "task-1"
+    },
+    {
+      "id": "task-1-task-2",
+      "sourceId": "task-1",
+      "targetId": "task-2"
+    },
+    {
+      "id": "task-2-task-3",
+      "sourceId": "task-2",
+      "targetId": "task-3"
+    },
+    {
+      "id": "task-3-task-4",
+      "sourceId": "task-3",
+      "targetId": "task-4"
+    },
+    {
+      "id": "task-4-task-5",
+      "sourceId": "task-4",
+      "targetId": "task-5"
+    },
+    {
+      "id": "task-5-end",
+      "sourceId": "task-5",
+      "targetId": "end"
+    }
+  ]
+}

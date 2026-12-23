@@ -5,6 +5,8 @@ import { monitor } from '@src/shared/contract/monitor'
 import { messagesFor } from '@src/shared/i18n'
 import { commandPlaces } from '@src/shared/key-overview'
 import { corePlugins } from '@src/shared/plugins'
+import { corePluginsWithContract } from '@src/shared/plugins/contracts'
+import { systemMonitorPlugin } from '@src/shared/plugins/system-monitor'
 import {
   contractOf,
   iconsOf,
@@ -21,14 +23,14 @@ describe('Systemmonitor als Kern-Erweiterung (erweiterungen/04)', () => {
   })
 
   it('Bereich, Seite, Befehl, Symbol und Texte kommen aus seinem Eintrag, unter den alten Namen', () => {
-    expect(contractOf(corePlugins)).toHaveProperty('monitor', monitor)
+    expect(contractOf(corePluginsWithContract)).toHaveProperty('monitor', monitor)
     expect(contract.monitor).toBe(monitor)
     expect(Object.keys(menuCommandsOf(corePlugins))).toContain('system-monitor')
     expect(overviewPlacesOf(corePlugins)).toHaveProperty('system-monitor', { area: 'general', before: 'app-search' })
     expect(iconsOf(corePlugins)).toHaveProperty('system-monitor', 'list')
     expect(pagesOf(corePlugins)).toContain('monitor')
     expect(pageOptions(corePlugins, 'monitor')).toEqual({ hidden: true })
-    expect(settingsOf(corePlugins)).toEqual({})
+    expect(settingsOf([systemMonitorPlugin])).toEqual({})
   })
 
   it('der Menütext liegt im eigenen Katalog, nicht mehr unter „Diagnose“', () => {

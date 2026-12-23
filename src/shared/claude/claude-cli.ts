@@ -1,15 +1,19 @@
 /**
- * Die reinen Teile des Adapters „Claude-CLI“: Argumente für `claude` und das
- * Lesen seiner Ausgabe, ohne Prozess und ohne Node. Aufgezeichnete Ausgaben
- * einer echten CLI liegen unter `fixtures/claude-cli/<Version>/` im Wurzelordner. Was `claude`
- * startet, steht in `src/main/adapters/claude-cli/`.
+ * Die reinen Teile des Adapters „Claude-CLI“: das Lesen der Ausgabe von `claude`, ohne Prozess und ohne Node, und die
+ * Argumente für die PTY aus dem Aufrufkatalog (`claude.terminal`, cli-aufrufe/03). Aufgezeichnete Ausgaben einer echten
+ * CLI liegen unter `fixtures/claude-cli/<Version>/` im Wurzelordner. Was `claude` startet, steht in
+ * `src/main/adapters/claude-cli/`.
  */
 import { sessionIdFrom } from '../brands'
 import type { Failure } from '../failure'
 import type { Messages } from '../i18n'
 import type { AttachId, ListedAgent, ShellResult, StartInput } from '../sessions/provider-io'
-import { extensionToolsStartArguments } from '../extension-tools/tools'
-import { studioStartArguments } from '../studio/studio-tool'
+import { backgroundStartCall } from '../cli-calls/claude-runs'
+import { composeCall } from '../cli-calls/compose'
+import { START_PATHS, startMode } from '../cli-calls/start-profiles'
+import type { PathOverrides, PerCall } from '../cli-calls/types'
+import type { Refused } from '../file-problem'
+import type { PromptReason } from '../prompts/reasons'
 
 export type { AttachId, ListedAgent, ShellResult, StartInput } from '../sessions/provider-io'
 import { stripVTControlCharacters } from '../terminal/vt-control'
@@ -24,10 +28,43 @@ export const commandNames = {
 } as const
 
 /**
- * Interaktiv gestartet zeigt Claude Code damit den Hinweis zu `bypassPermissions`,
- * den `--bg` nur verlangt, aber nie selbst zeigt (Claude Code 2.1.337).
+ * Die Argumente für `claude --bg` (`claude.background`), wie der Startdienst sie zusammensetzt; leer, wenn sich der
+ * Aufruf nicht zusammensetzen lässt. Ohne Wahl fehlt der Schalter (`backgroundStartCall`).
  */
-export const bypassDisclaimerArguments: readonly string[] = ['--dangerously-skip-permissions']
+export function newSessionArguments(input: StartInput): string[] {
+  const call = backgroundStartCall(input)
+  const plan = 'reason' in call ? call : composeCall('claude.background', {}, call)
+  return 'reason' in plan ? [] : [...plan.args]
+}
+
+/** Ein Aufruf des Wegs `claude.terminal`: Werte, Profil, Eingabe und Kontext des Starts, die der Startdienst zusammensetzt. */
+export type TerminalCall = Pick<PerCall, 'values' | 'input' | 'template' | 'profile'>
+
+/**
+ * Ein Start in der PTY (`claude.terminal`): `claude --bg` mit den Werten des Dialogs, oder `bypass-disclaimer`:
+ * interaktiv gestartet zeigt Claude Code damit den Hinweis zu `bypassPermissions`, den `--bg` nur verlangt, aber nie
+ * selbst zeigt (Claude Code 2.1.337). Einen Prompt über der Grenze weist der Schutzsatz ab (`too-large`).
+ */
+export function terminalCall(start: 'bypass-disclaimer'): TerminalCall
+export function terminalCall(start: StartInput): TerminalCall | Refused<PromptReason>
+export function terminalCall(start: StartInput | 'bypass-disclaimer'): TerminalCall | Refused<PromptReason> {
+  if (start === 'bypass-disclaimer')
+    return { values: { 'dangerously-skip-permissions': 'present' }, input: { kind: 'argument', value: '' } }
+  const call = backgroundStartCall(start)
+  if ('reason' in call) return call
+  return { ...call, values: { background: 'present', ...call.values } }
+}
+
+/**
+ * Ob ein Start im Terminal den Hinweis zu `bypassPermissions` verlangt: nach dem Modus, den das Profil mit den
+ * gespeicherten Abweichungen von `claude.terminal` setzt, nicht nach der Kennung des Profils (cli-aufrufe/31).
+ */
+export function needsBypassDisclaimer(
+  profile: StartInput['profile'],
+  overrides: { of(path: string): PathOverrides } | undefined
+): boolean {
+  return startMode('claude', profile, overrides?.of(START_PATHS.claude) ?? {}) === 'bypassPermissions'
+}
 
 /**
  * Eine kurze ID enthält weder Leerzeichen noch sonstige Sonderzeichen und
@@ -89,38 +126,6 @@ export function isAgentList(output: string): boolean {
  */
 export function isAttachHelp(output: string): boolean {
   return /^Usage: claude attach\b/m.test(output)
-}
-
-/**
- * Argumente für `claude --bg`. Ohne Wahl fehlt der Schalter. Mit `mcpConfig` nur der Server „studio“, mit
- * `extensionToolsConfig` nur der Server „extensions“ (erweiterungen/17); ohne beide kein MCP-Schalter.
- */
-export function newSessionArguments(input: StartInput): string[] {
-  // Ein Nullzeichen passt in keinen Befehl.
-  const clean = (text = ''): string => text.replaceAll('\0', '')
-  const option = (flag: string, value: string | undefined): string[] => (value ? [`${flag}=${value}`] : [])
-  const prompt = clean(input.prompt)
-  const args = [
-    '--bg',
-    ...option('--model', input.model),
-    ...option('--effort', input.effort),
-    ...option('--permission-mode', input.permissionMode),
-    // `-n` in der Langform: Mit „=“ gilt auch ein Name mit „-“ am Anfang als Name.
-    ...option('--name', clean(input.name).trim()),
-    // Nur beim ersten Start einer Session aus dem Studio; Fortsetzen geht ohne (Spike 06 §2.3).
-    ...(input.mcpConfig ? studioStartArguments(input.mcpConfig) : []),
-    ...(input.extensionToolsConfig && !input.mcpConfig ? extensionToolsStartArguments(input.extensionToolsConfig) : []),
-    // Arbeitsstand-Zugang (Ticket 69): nur dazu, ohne `--strict-mcp-config`; die Server des Nutzers bleiben.
-    ...option('--mcp-config', input.workContextConfig)
-  ]
-  if (prompt.trim()) {
-    // Nach „--“ ist auch ein Text mit „-“ am Anfang kein Schalter. Ein
-    // Unterbefehl wäre ein einzelnes Wort wie „update“ trotzdem: `claude -- mcp`
-    // ruft `mcp` auf. Mit dem Leerzeichen ist es keiner.
-    const text = /\s/.test(prompt) ? prompt : `${prompt} `
-    args.push('--', text)
-  }
-  return args
 }
 
 /**

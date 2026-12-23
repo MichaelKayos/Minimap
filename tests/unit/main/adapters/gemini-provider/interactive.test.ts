@@ -33,7 +33,7 @@ describe('Gemini interaktive Befehle (interactive.ts)', () => {
         folder: '',
         providerId: 'gemini',
         model: 'gemini-4-neon-high',
-        mode: 'accept-edits',
+        profile: 'workspace',
         effort: 'high',
         prompt: 'Erkläre das Modul'
       },
@@ -107,6 +107,52 @@ describe('Gemini interaktive Befehle (interactive.ts)', () => {
     if (!resumed.ok) expect(resumed.failure.kind).toBe('not-started')
   })
 
+  it('startet ein agy.cmd über sein Ziel, der Startprompt unverändert (cli-aufrufe/07, Q30)', async ({ skip }) => {
+    skip(process.platform !== 'win32', 'nur unter Windows: liest einen echten Shim')
+    const dir = await makeDataDir()
+    await writeFile(join(dir, 'agy.js'), '')
+    await writeFile(join(dir, 'agy.cmd'), '@"%_prog%"  "%dp0%\\agy.js" %*\r\n')
+    const direct = createGeminiDirectTerminal(
+      async () => join(dir, 'agy.cmd'),
+      () => dir,
+      'win32'
+    )
+    const prompt = 'Zeile eins\nZeile zwei & "%PATH%"'
+    const started = await direct.startCommand({ folder: '', prompt }, absolutePath('C:\\repo'))
+    expect(started.ok && started.value.file).toMatch(/node\.exe$/i)
+    expect(started.ok && started.value.args[0]).toBe(join(dir, 'agy.js'))
+    expect(started.ok && started.value.args.some((arg) => arg.includes(prompt))).toBe(true)
+    await writeFile(join(dir, 'agy.cmd'), '@echo kein Ziel\r\n')
+    const broken = await direct.startCommand({ folder: '' }, absolutePath('C:\\repo'))
+    expect(!broken.ok && broken.failure.kind).toBe('not-started')
+  })
+
+  it('füllt gespeicherte Zusatzargumente mit dem Kontext des Starts (cli-aufrufe/35)', async () => {
+    const stored = { overrides: () => ({ extra: ['--add-dir', '{{umgebung}}', '{{ticket-titel}}'] }) }
+    const direct = createGeminiDirectTerminal(
+      async () => '/agy',
+      () => '/tmp/unused',
+      'darwin',
+      stored
+    )
+    const template = { environment: { name: 'minimap', path: '/projekte/minimap' } }
+    const started = await direct.startCommand({ folder: '', template }, absolutePath('/repo'))
+    expect(started.ok && started.value.args).toEqual(['--add-dir', '/projekte/minimap', '{{ticket-titel}}'])
+  })
+
+  it('startet nicht mit einem Startprompt über der Grenze (Schutzsatz, cli-aufrufe/20)', async () => {
+    const direct = createGeminiDirectTerminal(
+      async () => '/agy',
+      () => '/tmp/unused',
+      'darwin'
+    )
+    const started = await direct.startCommand({ folder: '', prompt: 'a '.repeat(50_000) + 'b' }, absolutePath('/repo'))
+    expect(started.ok).toBe(false)
+    if (!started.ok) expect(started.failure.kind).toBe('not-started')
+    const fine = await direct.startCommand({ folder: '', prompt: '-x bitte' }, absolutePath('/repo'))
+    expect(fine.ok && fine.value.args).toEqual(['-i', ' -x bitte'])
+  })
+
   it('ermittelt Status aktiver Gemini-Unterhaltungen (running, needs-you, free) und ignoriert idle', async () => {
     const dataDir = await makeDataDir()
     const idRunning = sid('11111111-1111-1111-1111-111111111111')
@@ -176,6 +222,8 @@ describe('Gemini interaktive Befehle (interactive.ts)', () => {
     expect(await direct.discoverStartedSession!('/app', new Set(), undefined, '> Anfrage')).toBe(first)
     expect(await discover('Andere Anfrage')).toBeUndefined()
     expect(await discover('Anfrage')).toBe(first)
+    // Verglichen wird der Text, den `-i` bekam: ohne Steuerzeichen und Rand (cli-aufrufe/20).
+    expect(await discover('\u001bAnfrage\0')).toBe(first)
     await writeFile(file, row(first) + '\n' + row('6b909245-4935-409f-9ebe-05c5d72b0cc3'))
     expect(await discover('Anfrage')).toBeUndefined()
   })

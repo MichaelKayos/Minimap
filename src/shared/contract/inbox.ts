@@ -1,5 +1,5 @@
 import { roleDecision, roleReport } from '../agent-inbox/role-review'
-import { reviewQuestion, reviewThreadsReply, reviewThreadReply, reviewThreadQuery } from '../agent-inbox/review-thread'
+import { reviewQuestion, reviewThreadsReply, reviewThreadReply, reviewThreadQuery } from '../workflow/review-thread'
 import { diagnosisAction, diagnosisResult } from '../agent-inbox/diagnosis'
 import * as v from 'valibot'
 import {
@@ -59,7 +59,7 @@ export const inbox = {
   reviewThread: request('inbox.review-thread', { in: reviewThreadQuery, out: reviewThreadReply, reads: true }),
   reviewThreads: request('inbox.review-threads', { in: none, out: reviewThreadsReply, reads: true }),
   deferrals: request('inbox.deferrals', { in: none, out: deferralSnapshot, reads: true }),
-  deferralsChanged: event('inbox.deferrals-changed', deferralSnapshot),
+  deferralsChanged: event('inbox.deferrals-changed', deferralSnapshot, { role: 'state' }),
   defer: request('inbox.defer', { in: deferCommand, out: v.boolean() }),
   reviewRoles: request('inbox.review-roles', {
     in: v.strictObject({ decision: v.optional(roleDecision) }),
@@ -73,7 +73,7 @@ export const inbox = {
   search: request('inbox.search', { in: searchInput, out: searchResult, reads: true }),
   viewMemory: request('inbox.view-memory', { in: none, out: inboxMemory, reads: true }),
   updateView: request('inbox.update-view', { in: memoryChange, out: v.boolean() }),
-  viewChanged: event('inbox.view-changed', memoryChange),
+  viewChanged: event('inbox.view-changed', memoryChange, { role: 'state' }),
   migrate: request('inbox.migrate', { in: migrationCommand, out: migrationResult }),
   openProfile: request('inbox.open-profile', { in: profileOpenSchema, out: profileOpenResultSchema, reads: true }),
   previewProfile: request('inbox.preview-profile', {
@@ -83,9 +83,9 @@ export const inbox = {
   }),
   saveProfile: request('inbox.save-profile', { in: profileWriteSchema, out: profileWriteResultSchema }),
   list: request('inbox.list', { in: none, out: inboxSnapshotSchema, reads: true }),
-  changed: event('inbox.changed', inboxSnapshotSchema),
+  changed: event('inbox.changed', inboxSnapshotSchema, { role: 'state' }),
   deliveries: request('inbox.deliveries', { in: none, out: deliverySnapshotSchema, reads: true }),
-  deliveriesChanged: event('inbox.deliveries-changed', deliverySnapshotSchema),
+  deliveriesChanged: event('inbox.deliveries-changed', deliverySnapshotSchema, { role: 'state' }),
   transcript: request('inbox.transcript', { in: sessionId, out: transcriptResult, reads: true }),
   controlDelivery: request('inbox.control-delivery', { in: deliveryControlSchema, out: deliveryCommandResultSchema }),
   configureDelivery: request('inbox.configure-delivery', {

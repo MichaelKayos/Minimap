@@ -11,6 +11,7 @@ import type { WorkContextEntry } from './entries'
 import type { SectionLayout } from './structure'
 import { parseTask, shortProgress } from './tasks'
 import type { SectionKind } from './templates'
+import { textDigest } from '../util/text-digest'
 
 /** Was zum Grundkontext gehören kann; andere Arten bleiben auch mit gesetztem Schalter draußen. */
 export const BASE_KINDS: ReadonlySet<string> = new Set<SectionKind>(['goal', 'decisions', 'open-tasks', 'done-tasks'])
@@ -54,25 +55,13 @@ export function baseContext(
 /** Ein leerer Grundkontext lässt sich nicht anhängen. */
 export const emptyBase = (base: BaseContext): boolean => base.sections.length === 0
 
-/** FNV-1a über UTF-16-Einheiten, zweimal mit verschiedenem Startwert: kein Schutz, nur Gleichheit. */
-function fnv(text: string, seed: number): string {
-  let hash = seed
-  for (let index = 0; index < text.length; index++) {
-    hash ^= text.charCodeAt(index)
-    hash = Math.imul(hash, 0x01000193) >>> 0
-  }
-  return hash.toString(16).padStart(8, '0')
-}
-
 /** Die Prüfsumme eines Grundkontexts; gleich in Oberfläche und Hauptprozess. */
 export function baseDigest(base: BaseContext): string {
   return textDigest(JSON.stringify(base))
 }
 
-/** Zweimal FNV über einen Text, 16 Hexziffern; auch für die Auswahl einer Wissensquelle (63). */
-export function textDigest(text: string): string {
-  return fnv(text, 0x811c9dc5) + fnv(text, 0x01000193)
-}
+/** Auch für die Auswahl einer Wissensquelle (63); die Rechnung liegt in `src/shared/util/text-digest.ts`. */
+export { textDigest }
 
 /** Was der Text braucht: Namen der Arten, Wort für Priorität und Fortschritt. */
 interface BaseWords {

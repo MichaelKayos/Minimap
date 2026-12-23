@@ -1,6 +1,7 @@
 import * as v from 'valibot'
 import { providerQuota, quotaRequest } from '../provider-quota'
-import { instanceId, offerRequest, providerOffer, providerTarget } from '../sessions/provider-offer'
+import { offerRequest, providerOffer } from '../sessions/provider-offer'
+import { instanceId, providerTarget } from '../sessions/provider-target'
 import { none, request } from './define'
 import { preferencesReply, savePreferences, executableAction, executableReply } from '../provider-settings'
 

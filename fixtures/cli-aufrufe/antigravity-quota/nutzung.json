@@ -1,0 +1,11 @@
+{
+  "args": [
+    "usage",
+    "--json"
+  ],
+  "cwd": "<tmp>",
+  "options": {
+    "windowsHide": true,
+    "maxBuffer": 524288
+  }
+}

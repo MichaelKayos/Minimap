@@ -8,6 +8,7 @@ import { BASH_RESOLVE_SCRIPT, parseClaudeRuntime, RESOLVE_SCRIPT } from '@src/ma
 import { createLinuxPlatform, linuxFlavor, linuxShellFor } from '@src/main/adapters/platform/linux'
 import { createUnixPlatform, type DirectRun, type LoginShell } from '@src/main/adapters/platform/unix'
 import { claudeCli } from '@src/main/adapters/claude-cli'
+import { cliCallsOn } from '@tests/fakes/cli-calls'
 
 const ok = (stdout = '') => ({ stdout, stderr: '', exitCode: 0 })
 
@@ -16,7 +17,7 @@ it('meldet den belegten Ausfall vor Start der Login-Shell als Ablehnung', async 
     ...linuxFlavor('/bin/bash'),
     shell: join(import.meta.dirname, 'fehlt', 'bash')
   })
-  const result = await claudeCli(platform).startInBackground({ folder: '' }, import.meta.dirname)
+  const result = await claudeCli(cliCallsOn(platform)).startInBackground({ folder: '' }, import.meta.dirname)
   expect(result).toMatchObject({ ok: false, failure: { kind: 'not-started' } })
 })
 
@@ -92,7 +93,7 @@ describe('Linux: claude einmal auflösen, dann direkt starten', () => {
     const platform = createLinuxPlatform(shell, direct, '/bin/bash')
 
     expect(platform.id).toBe('linux')
-    expect(await platform.findClaude()).toEqual(ok('/home/alice/.local/bin/claude'))
+    expect(await platform.locateClaude()).toEqual({ file: '/home/alice/.local/bin/claude' })
     await platform.runClaude(['agents', '--json'])
     expect(direct).toHaveBeenCalledWith(
       '/home/alice/.local/bin/claude',

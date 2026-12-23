@@ -1,0 +1,11 @@
+[
+  {
+    "launcher": "run",
+    "args": [
+      "stop",
+      "0b2bcfa8"
+    ],
+    "env": {},
+    "cwd": null
+  }
+]

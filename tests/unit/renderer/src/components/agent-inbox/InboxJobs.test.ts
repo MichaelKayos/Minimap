@@ -19,7 +19,7 @@ const fingerprint = 'a'.repeat(64)
 const from = 'human:owner'
 const row = { deliveryId, threadId, messageId, recipient, fingerprint, revision: 1, state: 'queued' }
 
-function show(state = 'queued') {
+function show(state = 'queued', lifecycle = 'open') {
   const change = vi.fn().mockResolvedValue({ value: { ...row, state: 'declined', revision: 3 } })
   const list = vi.fn().mockResolvedValue({ value: [{ ...row, state }] })
   const { wrapper, pinia } = mountWithApp(InboxJobs, { api: { inboxJobs: { change, list } } })
@@ -36,6 +36,7 @@ function show(state = 'queued') {
         createdBy: from,
         participants: [from, recipient],
         body: '',
+        lifecycle,
         messages: [
           {
             id: messageId,
@@ -88,6 +89,34 @@ it('löst den unklaren Ausgang nur mit begründeter Bestätigung auf', async () 
     action: { kind: 'resolve', confirmed: true, note: 'Ausführung beendet' }
   })
   wrapper.unmount()
+})
+it('bietet nach dem Scheitern nur neuen Auftrag, Abschluss und Neuzuweisung an', async () => {
+  const { wrapper, change } = show('failed')
+  await flushPromises()
+  await wrapper.get('tbody button').trigger('click')
+  const options = wrapper.findAll('dialog select option').map((option) => option.text())
+  expect(options).toEqual(['Erneut beauftragen', 'Erledigen', 'Neu zuweisen'])
+  await wrapper.get('dialog textarea').setValue('Noch einmal')
+  await wrapper.get('[data-apply]').trigger('click')
+  await flushPromises()
+  expect(change).toHaveBeenCalledWith({
+    deliveryId,
+    revision: 1,
+    action: { kind: 'reassign', target: recipient, note: 'Noch einmal', confirmed: true }
+  })
+  wrapper.unmount()
+})
+it('klärt einen unklaren Auftrag auch im archivierten Chat, einen gescheiterten dort nicht', async () => {
+  for (const [state, open] of [
+    ['uncertain', true],
+    ['failed', false]
+  ] as const) {
+    const { wrapper } = show(state, 'archived')
+    await flushPromises()
+    await wrapper.get('tbody button').trigger('click')
+    expect(wrapper.find('[data-apply]').exists(), state).toBe(open)
+    wrapper.unmount()
+  }
 })
 it('behält bei unklarem Ausgang den Sprung zum Ursprung', async () => {
   const { wrapper } = show('uncertain')

@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { messagesFor } from '@src/shared/i18n'
+import { cliCallMessages } from '@src/shared/i18n/cli-calls'
 import { filterKey, matches, stepHit, type SettingEntry } from '@src/renderer/src/settings/settings-filter'
 import { settingEntries } from '@src/renderer/src/settings/setting-entries'
 import { sectionIds } from '@src/renderer/src/settings/settings-sections'
 
-const de = messagesFor('de')
-const en = messagesFor('en')
+const de = { ...messagesFor('de'), ...cliCallMessages.de }
+const en = { ...messagesFor('en'), ...cliCallMessages.en }
 
 const entries: SettingEntry[] = [
   { label: 'Sprache', section: 'general', setting: 'language' },

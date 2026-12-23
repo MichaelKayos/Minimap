@@ -1,6 +1,10 @@
 import * as v from 'valibot'
 import { relativePath } from '../workflow/paths'
 import { ticketLocation } from '../workflow/markdown'
+import { coreEventNames } from '../contract/events'
+import { extEventNameSchema } from '../contract/events/extension'
+import { fitsWhere } from '../contract/events/fits-where'
+import { whereSchema } from '../contract/events/where'
 import type { WorkflowDefinition } from './model'
 
 const owner = v.optional(v.pipe(v.string(), v.regex(/^human:[a-z0-9-]+$/)))
@@ -39,15 +43,55 @@ const events = [
   v.strictObject({ kind: v.literal('git'), owner })
 ]
 export type WatchedEvent = v.InferOutput<(typeof events)[number]>
+/**
+ * Ein Ereignis des Katalogs (architecture/129): des Kerns, einer Kern-Erweiterung oder `ext.<id>.*`, mit dem Filter
+ * `where` als Daten (`shared/contract/events/where.ts`). Der Filter muss zur Nutzlast passen (`fitsWhere`).
+ */
+const catalogEvent = v.pipe(
+  v.strictObject({
+    kind: v.literal('event'),
+    owner,
+    event: v.union([v.picklist(coreEventNames), extEventNameSchema]),
+    where: v.optional(whereSchema)
+  }),
+  v.check((value) => fitsWhere(value.event, value.where))
+)
 export const triggerSchema = v.variant('kind', [
   ...events,
+  catalogEvent,
   v.strictObject({ kind: v.literal('manual'), owner }),
   schedule,
   v.strictObject({ kind: v.literal('completion'), owner, workflowId: v.pipe(v.string(), v.regex(/^\S+$/)) })
 ])
-export const waitSchema = v.variant('kind', [...events, v.strictObject({ kind: v.literal('timer'), minutes })])
+/**
+ * Warten auf eine benannte Entscheidung der Interaktionsseiten (agent-driven-interactions/22, Q47): `interactionId`
+ * fest oder als `{{knoten.feld}}` aus einem früheren Schritt; frei gibt nur eine Antwort mit einer der Optionen
+ * `approve` im Feld `field` (Vorgabe `optionId`), mit `version` nur auf dieser Fassung.
+ */
+const decisionWait = v.strictObject({
+  kind: v.literal('decision'),
+  interactionId: v.pipe(v.string(), v.trim(), v.nonEmpty(), v.maxLength(200)),
+  field: v.optional(v.pipe(v.string(), v.regex(/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,63}$/))),
+  approve: v.pipe(v.array(v.pipe(v.string(), v.nonEmpty(), v.maxLength(200))), v.minLength(1), v.maxLength(20)),
+  version: v.optional(v.pipe(v.number(), v.safeInteger(), v.minValue(1)))
+})
+export type DecisionWait = v.InferOutput<typeof decisionWait>
+const timerWait = v.strictObject({ kind: v.literal('timer'), minutes })
+/** Was der Monitor selbst beobachtet: Ereignisse im Projekt, des Katalogs und die Uhr (`triggers/wait.ts`). */
+export const observedWaitSchema = v.variant('kind', [...events, catalogEvent, timerWait])
+export type ObservedWait = v.InferOutput<typeof observedWaitSchema>
+export const waitSchema = v.variant('kind', [...events, catalogEvent, timerWait, decisionWait])
 export type Trigger = v.InferOutput<typeof triggerSchema>
-export type WaitFor = v.InferOutput<typeof waitSchema>
+
+/** Die Frage eines Warteknotens an die Uhr oder an ein Ereignis, nicht an einen Menschen (`main/workflows/triggers/wait.ts`). */
+export const waitMarker = v.pipe(
+  v.string(),
+  v.parseJson(),
+  v.strictObject({ wait: v.literal(true), stamp: v.string(), due: v.number() })
+)
+export function automaticQuestion(text: string) {
+  return v.is(waitMarker, text)
+}
 
 export function triggerOf(definition: WorkflowDefinition) {
   const start = definition.nodes.find((n) => n.kind === 'start' && !n.parentId)

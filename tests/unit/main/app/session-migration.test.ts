@@ -1,3 +1,6 @@
+import { createAppData } from '@src/main/adapters/app-data'
+import { jsonNativeHistory, decodeNative } from '@src/main/adapters/app-data/native-history'
+import { readSources } from '@src/main/adapters/app-data/migration-source'
 import { mkdtemp, mkdir, readFile, writeFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -9,7 +12,8 @@ import { migrateProfile } from '@src/main/app/session-migration'
 import { qualifyStorage } from '@src/main/app/qualify-session-storage'
 import { storageClient } from '@src/main/ports/session-storage'
 import { database } from '@src/main/adapters/sqlite/worker'
-import { restoreCopy } from '@src/main/adapters/sqlite/profile'
+import { memorySessionStorage } from '@tests/fakes/session-storage'
+import { restoreCopy, sqliteMigration } from '@src/main/adapters/sqlite/profile'
 import { createSqliteStorage } from '@src/main/adapters/sqlite'
 vi.mock('@src/main/adapters/sqlite/worker?modulePath', () => ({ default: '' }))
 
@@ -38,7 +42,7 @@ const entry = {
 }
 const native = JSON.stringify({ version: 1, format: 1, entries: [entry] })
 const claude = { instance: 'profile', scope: 'one', account: 'account', thread: 'child', predecessors: ['old'] }
-const options = { open, claude: [claude] }
+const options = { claude: [claude] }
 const markdown = '---\r\nsessions: [child, remote]\r\n---\r\n'
 let root: string
 const file = (name: string) => join(root, name)
@@ -63,7 +67,7 @@ afterEach(async () => {
 
 it('übernimmt Verlauf, Alias und Beziehungen ohne Anbieterzugriff und probt die Rücksicherung auf einer Kopie', async () => {
   const begin = performance.now()
-  const result = await migrateProfile(root, options)
+  const result = await migrateProfile(sqliteMigration(root, open), options)
   const migrated = performance.now()
   if ('reason' in result) throw Error(result.reason)
   const store = createSqliteStorage(file('sessions.sqlite'), source)
@@ -86,7 +90,7 @@ it('übernimmt Verlauf, Alias und Beziehungen ohne Anbieterzugriff und probt die
     await store.close()
   }
   expect(await readFile(file('ticket.md'), 'utf8')).toBe(markdown)
-  expect(await migrateProfile(root, options)).toEqual({ value: 'current' })
+  expect(await migrateProfile(sqliteMigration(root, open), options)).toEqual({ value: 'current' })
   await write('native-sessions.json', 'neu')
   const restoring = performance.now()
   const restored = await restoreCopy(result.value)
@@ -102,7 +106,7 @@ it('prüft die SQLite-Sicherung vor der Umschaltung und verwirft veränderte Sic
   const initial = open(file('sessions.sqlite'))
   expect(await initial.migrated()).toEqual({ value: false })
   await initial.close()
-  const result = await migrateProfile(root, options)
+  const result = await migrateProfile(sqliteMigration(root, open), options)
   if ('reason' in result) throw Error(result.reason)
   const restored = await restoreCopy(result.value)
   if ('reason' in restored) throw Error(restored.reason)
@@ -122,7 +126,7 @@ it.each([undefined, '', '../minimap-qualification-abcdef', 'profile'])(
 
 it('startet vor Einführung nativer Sessions ohne Bindung fremder Ticketverweise', async () => {
   const legacy = await mkdtemp(file('legacy-'))
-  const result = await migrateProfile(legacy, options)
+  const result = await migrateProfile(sqliteMigration(legacy, open), options)
   expect(result).toEqual({ value: expect.any(String) })
   const db = open(join(legacy, 'sessions.sqlite'))
   expect(await db.session(id('remote'))).toEqual({ value: undefined })
@@ -135,25 +139,27 @@ it.each([
   ['started-from.json', '{"a":3}']
 ])('blockiert beschädigte Quellen wie %s', async (name, contents) => {
   await write(name, contents)
-  expect(await migrateProfile(root, options)).toEqual({ reason: 'corrupt' })
+  expect(await migrateProfile(sqliteMigration(root, open), options)).toEqual({ reason: 'corrupt' })
 })
 
 it('verknüpft gleiche externe IDs aus verschiedenen Speicherbereichen nicht automatisch', async () => {
-  const result = await migrateProfile(root, { open, claude: [claude, { ...claude, instance: 'two', scope: 'two' }] })
+  const result = await migrateProfile(sqliteMigration(root, open), {
+    claude: [claude, { ...claude, instance: 'two', scope: 'two' }]
+  })
   expect(result).toEqual({ reason: 'conflict' })
 })
 
 it.each(['locked', 'checked', 'backed-up', 'restored', 'verified', 'published'] as const)(
   'startet nach Abbruch bei %s erneut',
   async (stage) => {
-    const result = await migrateProfile(root, {
+    const result = await migrateProfile(sqliteMigration(root, open), {
       ...options,
       checkpoint: (point) => {
         if (stage === point) throw Error('Abbruch')
       }
     })
     expect(result).toEqual({ reason: 'storage' })
-    const restart = await migrateProfile(root, options)
+    const restart = await migrateProfile(sqliteMigration(root, open), options)
     expect(restart).toEqual({ value: stage === 'published' ? 'current' : expect.any(String) })
     expect(await readFile(file('native-sessions.json'), 'utf8')).toBe(native)
   },
@@ -166,15 +172,15 @@ it.each([
   ['{"version":2}', 'unsupported-version']
 ])('weist %s ohne Änderung zurück', async (contents, reason) => {
   await write('native-sessions.json', contents)
-  expect(await migrateProfile(root, options)).toEqual({ reason })
+  expect(await migrateProfile(sqliteMigration(root, open), options)).toEqual({ reason })
   expect(await readFile(file('native-sessions.json'), 'utf8')).toBe(contents)
 })
 it('sperrt einen zweiten Migrationslauf und erkennt eine zwischenzeitliche Änderung', async () => {
-  const result = await migrateProfile(root, {
+  const result = await migrateProfile(sqliteMigration(root, open), {
     ...options,
     checkpoint: async (stage) => {
       if (stage === 'verified') {
-        expect(await migrateProfile(root, options)).toEqual({ reason: 'busy' })
+        expect(await migrateProfile(sqliteMigration(root, open), options)).toEqual({ reason: 'busy' })
         await write('started-from.json', '{}')
       }
     }
@@ -182,7 +188,76 @@ it('sperrt einen zweiten Migrationslauf und erkennt eine zwischenzeitliche Ände
   expect(result).toEqual({ reason: 'conflict' })
 })
 it('trennt eine kollidierende Claude-ID und verweigert deren unqualifizierten Verweis', async () => {
-  const outcome = await migrateProfile(root, { open, claude: [{ ...claude, thread: sessionId }] })
+  const outcome = await migrateProfile(sqliteMigration(root, open), { claude: [{ ...claude, thread: sessionId }] })
   expect(outcome).toEqual({ reason: 'conflict' })
   expect(await readFile(file('native-sessions.json'), 'utf8')).toBe(native)
+})
+
+it('prüft den Zwischenbestand getrennt vom Ziel auch ohne Datenbankdatei', async () => {
+  const target = memorySessionStorage()
+  const stage = memorySessionStorage()
+  const files = new Map([['native-sessions.json', new TextEncoder().encode(native)]])
+  const store = target()
+  const result = await migrateProfile(
+    async (run) => {
+      try {
+        return await run({
+          target: store,
+          decode: readSources,
+          exists: false,
+          read: async () => ({ value: files }),
+          backup: async () => ({
+            value: {
+              location: 'kopie',
+              restoreCopy: async () => ({ value: structuredClone(files) }),
+              openStage: async () => ({ value: stage() })
+            }
+          })
+        })
+      } finally {
+        await store.close()
+      }
+    },
+    {
+      claude: [],
+      checkpoint: async (point) => {
+        if (point === 'verified') {
+          expect(await stage().migrated()).toEqual({ value: true })
+          expect(await store.migrated()).toEqual({ value: false })
+        }
+      }
+    }
+  )
+  expect(result).toEqual({ value: 'kopie' })
+  expect(await target().migrated()).toEqual({ value: true })
+})
+
+it('liest denselben Verlauf nach erneutem Öffnen aus JSON und dem isolierten SQLite-Register', async () => {
+  const history = () => jsonNativeHistory(createAppData(file))
+  const original = history().load()
+  if ('reason' in original) throw Error(original.reason)
+  expect(history().replace(original.value)).toEqual({ value: true })
+  expect(history().load()).toEqual(original)
+  const migration = sqliteMigration(root, open)
+  expect(await migrateProfile(migration, options)).toHaveProperty('value')
+  expect(await migrateProfile(migration, options)).toEqual({ value: 'current' })
+  const register = open(file('sessions.sqlite'))
+  try {
+    const payload = await register.payload(sessionId)
+    if ('reason' in payload || !payload.value) throw Error('Verlauf fehlt')
+    expect(decodeNative({ format: 1, entries: [JSON.parse(payload.value)] })).toEqual(original)
+    expect(
+      await register.resolve({
+        provider: 'codex',
+        instance: 'native',
+        scope: 'legacy-native',
+        account: 'one',
+        thread: 'thread'
+      })
+    ).toEqual({ value: sessionId })
+    expect(await register.migrate([])).toEqual({ reason: 'conflict' })
+  } finally {
+    await register.close()
+  }
+  expect(history().load()).toEqual(original)
 })

@@ -61,7 +61,7 @@ function automaticRoleChanged(current: AgentProfile, fields: InboxProfileFields)
 
 function widerRights(current: AgentProfile | undefined, fields: InboxProfileFields) {
   if (changedProvider(current, fields)) return true
-  const rank = { 'read-only': 0, edit: 1, full: 2 }
+  const rank = { 'read-only': 0, workspace: 1, full: 2 }
   const targets = current?.allowedTargets ?? ['human:owner']
   if (fields.allowedTargets.some((target) => !targets.includes(target))) return true
   if ((current?.provider ?? fields.provider) === 'mailbox') return false

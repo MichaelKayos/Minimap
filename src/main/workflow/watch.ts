@@ -7,6 +7,7 @@
 import type { AbsolutePath } from '../../shared/brands'
 import { join } from 'node:path'
 import type { EnvironmentFiles } from '../ports/environment-files'
+import { createStateSource, type StateSource } from '../page/state-source'
 import type { FileWatch, FileWatcher, WatchEvent } from '../ports/file-watcher'
 import type { Connection } from '../ports/connection'
 import { collect, type Collector } from '../../shared/util/collect'
@@ -41,7 +42,7 @@ type SnapshotListener = (environmentPath: AbsolutePath, contents: Connection, sn
  */
 interface SharedWatch {
   /** Wer jeden neuen Stand eines Fensters erfährt (always-on-agents/04: der Wächter des Autopiloten). */
-  readonly snapshotListeners: Set<SnapshotListener>
+  readonly snapshotListeners: StateSource<Parameters<SnapshotListener>>
   repoConfigListener: ChangeListener | undefined
   templateWatch: { localFolder: string; listener: ChangeListener } | undefined
   readonly localTemplateWatches: Map<string, { watch: TemplateFolderWatch; listeners: Set<() => void> }>
@@ -114,8 +115,7 @@ class WorkflowOfWindow implements Disposable {
       if (this.contents.isClosed()) return
       publish(this.contents, workflow.snapshot, { ...snapshot, revision })
       const environmentPath = this.shown?.environmentPath
-      if (environmentPath)
-        for (const listener of this.shared.snapshotListeners) listener(environmentPath, this.contents, snapshot)
+      if (environmentPath) this.shared.snapshotListeners.emit(environmentPath, this.contents, snapshot)
     },
     collectMs: COLLECT_MS,
     holdMs: HOLD_MS,
@@ -180,7 +180,8 @@ class WorkflowOfWindow implements Disposable {
     this.configWatcher = this.fileWatcher.watch(
       join(environmentPath, ...REPO_CONFIG_PATH.split('/')),
       { depth: 0 },
-      changedOn(`${REPO_CONFIG_PATH} in ${environmentPath}`, () => configCollector.touch(), this.log)
+      changedOn(`${REPO_CONFIG_PATH} in ${environmentPath}`, () => configCollector.touch(), this.log),
+      { environment: environmentPath, owner: 'workflow.config' }
     )
   }
 
@@ -240,20 +241,26 @@ class WorkflowOfWindow implements Disposable {
             return
           }
           const target = resolved.path
-          this.worktreeWatchers.set(
-            path,
-            this.fileWatcher.watch(
-              target,
-              { depth: 2 },
-              changedOn(target, () => this.schedule(), this.log)
-            )
-          )
+          this.worktreeWatchers.set(path, this.fileWatcher.watch(target, { depth: 2 }, this.boardEvents(target)))
         },
         (error: unknown) => {
           if (key === this.key && this.worktreeWatchers.get(path) === undefined) this.worktreeWatchers.delete(path)
           this.log.error(`Beobachten des Worktrees ${path}`, error)
         }
       )
+    }
+  }
+
+  /** Der erste Stand kann vor dem Anschluss an den gemeinsamen Wächter eintreffen.
+   * Bis ready fehlen Einzelmeldungen. Danach einmal nachlesen, auch wenn gerade eine
+   * frühere Lesung läuft. Der Follower unterdrückt unveränderte Stände. */
+  private boardEvents(target: string) {
+    const key = this.key
+    const changed = changedOn(target, () => this.schedule(), this.log)
+    return (event: WatchEvent) => {
+      if (this.closed || key !== this.key) return
+      if (event.kind === 'ready') void this.snapshot.refresh()
+      else changed(event)
     }
   }
 
@@ -272,11 +279,10 @@ class WorkflowOfWindow implements Disposable {
     const target = 'path' in resolved ? resolved.path : watchable ? join(environmentPath, root) : undefined
     if (target) {
       // Feature-Ordner, `issues/` und die Dateien darin.
-      this.watcher = this.fileWatcher.watch(
-        target,
-        { depth: 2 },
-        changedOn(target, () => this.schedule(), this.log)
-      )
+      this.watcher = this.fileWatcher.watch(target, { depth: 2 }, this.boardEvents(target), {
+        environment: environmentPath,
+        owner: 'workflow.board'
+      })
     }
     this.watchWorktrees(environmentPath, root)
     await this.snapshot.refresh()
@@ -347,7 +353,7 @@ interface BoardWatchParts {
 export function createBoardWatch(parts: BoardWatchParts) {
   const { scopeOf } = parts
   const shared: SharedWatch = {
-    snapshotListeners: new Set(),
+    snapshotListeners: createStateSource(),
     repoConfigListener: undefined,
     templateWatch: undefined,
     localTemplateWatches: new Map()
@@ -376,8 +382,7 @@ export function createBoardWatch(parts: BoardWatchParts) {
     },
     /** Meldet jeden neuen Stand, den ein Fenster bekommt, mit Umgebung und Fenster; mehrere Zuhörer zugleich. */
     onSnapshot(listener: SnapshotListener): Disposable {
-      shared.snapshotListeners.add(listener)
-      return { dispose: () => void shared.snapshotListeners.delete(listener) }
+      return shared.snapshotListeners.on(listener)
     },
     /** Gibt die Anmeldung frei, solange sie noch die gültige ist. */
     onRepoConfigChange(listener: ChangeListener): Disposable {

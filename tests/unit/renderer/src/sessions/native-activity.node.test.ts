@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { messagesFor } from '@src/shared/i18n'
 import type { NativeEvent } from '@src/shared/sessions/native-session'
-import { activityNotice } from '@src/renderer/src/sessions/native-activity'
+import { activityNotice, toolOutputsOf, toolPathOf } from '@src/renderer/src/sessions/native-activity'
 
 // Was ein Ereignis im Verlauf einer nativen Session als Hinweis sagt (infrastructure/27).
 
@@ -58,5 +58,34 @@ describe('Hinweis zu einem Ereignis', () => {
     expect(notice({ kind: 'interrupted' })).toBe(words.interrupted)
     expect(notice({ kind: 'closed' })).toBe(words.closed)
     expect(notice({ kind: 'started' })).toBe('')
+  })
+})
+
+type Tool = Parameters<typeof toolPathOf>[0]
+const tool = (fields: object) => ({ action: 'file', ...fields }) as Tool
+
+describe('Datei und Ausgaben eines Werkzeugs', () => {
+  it('öffnet nur eine Datei innerhalb der Umgebung, die nicht gelöscht ist', () => {
+    const file = tool({ target: 'src/a.ts', cwd: '/projekt' })
+    expect(toolPathOf(file, '/projekt', 'posix')).toBe('src/a.ts')
+    expect(toolPathOf(tool({ target: '/projekt/b.ts', cwd: '/projekt' }), '/projekt', 'posix')).toBe('b.ts')
+    expect(toolPathOf(tool({ action: 'command', previewPath: 'c.ts', cwd: '/projekt' }), '/projekt', 'posix')).toBe(
+      'c.ts'
+    )
+    expect(toolPathOf(file, undefined, 'posix')).toBeUndefined()
+    expect(toolPathOf(tool({ target: 'src/a.ts' }), '/projekt', 'posix')).toBeUndefined()
+    expect(toolPathOf(tool({ ...file, change: 'deleted' }), '/projekt', 'posix')).toBeUndefined()
+    expect(toolPathOf(tool({ action: 'command', cwd: '/projekt' }), '/projekt', 'posix')).toBeUndefined()
+    expect(toolPathOf(undefined, '/projekt', 'posix')).toBeUndefined()
+  })
+
+  it('nennt Ausgabe und Diff nur, wenn sie da sind, in dieser Reihenfolge', () => {
+    const both = tool({ output: { text: 'ok' }, diff: { text: '@@' } })
+    expect(toolOutputsOf(both, 'Diff kopieren')).toEqual([
+      { part: 'output', props: { text: 'ok' } },
+      { part: 'diff', props: { text: '@@', label: 'Diff kopieren' } }
+    ])
+    expect(toolOutputsOf(tool({ output: { text: '' } }), 'x')).toEqual([])
+    expect(toolOutputsOf(undefined, 'x')).toEqual([])
   })
 })

@@ -61,7 +61,7 @@ const monitor = schemaOf<McpMonitorSnapshot>()(
         calls: count
       })
     ),
-    servers: v.object({ extensions: activity, inbox: activity })
+    servers: v.object({ extensions: activity, inbox: activity, minimap: activity })
   })
 )
 
@@ -69,7 +69,7 @@ export const mcpEndpoint = {
   /** Der Zustand jetzt. */
   state: request('mcp-endpoint.state', { in: none, out: state, reads: true }),
   /** Jeder Wechsel, an alle Fenster. */
-  stateChanged: event('mcp-endpoint.state-changed', state),
+  stateChanged: event('mcp-endpoint.state-changed', state, { role: 'state' }),
   /** Startet auf dem Port aus den Einstellungen; das Ergebnis ist der Zustand danach (`port-in-use` ohne Ausweichen). */
   start: request('mcp-endpoint.start', { in: none, out: state }),
   stop: request('mcp-endpoint.stop', { in: none, out: state }),
@@ -87,15 +87,10 @@ export const mcpEndpoint = {
     in: none,
     out: v.union([v.object({ ok: v.literal(true) }), v.object({ reason: v.literal('write-failed') })])
   }),
-  /**
-   * Der Token wurde erneuert (in irgendeinem Fenster): Jedes Fenster, das ihn zeigt, liest ihn mit `token` neu. Das
-   * Ereignis trägt ihn nicht, damit er nur auf Anfrage über die Leitung geht.
-   */
-  tokenChanged: event('mcp-endpoint.token-changed', v.strictObject({})),
   /** Verbundene Clients und die letzten Aufrufe je Server; das Protokoll bleibt nach einem Stopp lesbar. */
   monitor: request('mcp-endpoint.monitor', { in: none, out: monitor, reads: true }),
   /** Das neue Bild nach Änderungen an Clients und Aufrufen, höchstens alle 250 ms, an alle Fenster. */
-  monitorChanged: event('mcp-endpoint.monitor-changed', monitor),
+  monitorChanged: event('mcp-endpoint.monitor-changed', monitor, { role: 'state' }),
   /** „Verbindungen trennen“: die eines Servers, ohne `server` alle. Clients dürfen sich danach neu verbinden. */
   disconnect: request('mcp-endpoint.disconnect', {
     in: v.object({ server: v.optional(serverName) }),

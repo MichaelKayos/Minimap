@@ -28,3 +28,33 @@ export function scopeOutput(text) {
   const { code, dependencies } = ciScope(files)
   return `code=${code}\nabhaengigkeiten=${dependencies}\n`
 }
+
+// Probe „Entfernen“ (erweiterungen/22): Sie bricht durch Änderungen an allem, was die drei Typprüfungen lesen, an der
+// Liste der eigenen Dateien, an ihrem Skript, an den tsconfigs, an Abhängigkeiten und am Workflow selbst.
+const PROBE = [
+  /^src\//,
+  /^tests\//,
+  /^packages\/extension-api\//,
+  /^scripts\/clickdummy\//,
+  /^scripts\/quality\/plugin-removal\./,
+  /^scripts\/lib\/plugin-removal/,
+  /^scripts\/lib\/parallel-steps\./,
+  /^tsconfig[^/]*\.json$/,
+  /^(electron\.vite\.config|vite\.config\.web)\.ts$/,
+  /^\.github\/workflows\/checks\.yml$/,
+  CLICKDUMMY_SOURCES
+]
+
+/** Muss die Probe „Entfernen“ für diese Dateien laufen? Eine leere Liste: ja. */
+export function probeScope(files) {
+  return files.length === 0 || files.some((file) => DEPENDENCIES.has(file) || PROBE.some((rule) => rule.test(file)))
+}
+
+/** Die Zeile `probe=…` für GITHUB_OUTPUT aus der Dateiliste, eine Datei je Zeile. */
+export function probeOutput(text) {
+  const files = text
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+  return `probe=${probeScope(files)}\n`
+}

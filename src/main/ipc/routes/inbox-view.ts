@@ -2,7 +2,7 @@ import { readInboxMemory } from '../../agent-inbox'
 import type { AbsolutePath } from '../../../shared/brands'
 import { inbox } from '../../../shared/contract/inbox'
 import { changeMemory, initialMemory, type MemoryChange } from '../../../shared/agent-inbox/view-memory'
-import { APP_FILES, type AppData } from '../../ports/app-data'
+import type { InboxProfile } from '../../ports/inbox-profile'
 import type { Connection } from '../../ports/connection'
 import type { WindowRegistry } from '../../ports/window-registry'
 import { publish } from '../../page/publish'
@@ -11,7 +11,7 @@ import { publish } from '../../page/publish'
 export function inboxViewRoutes(
   rootOf: (page: Connection) => AbsolutePath | undefined | Promise<AbsolutePath | undefined>,
   registry: Partial<Pick<WindowRegistry, 'environmentPages'>>,
-  data?: AppData
+  data?: InboxProfile
 ) {
   return {
     async viewMemory(_input: unknown, sender: Connection) {
@@ -28,15 +28,8 @@ export function inboxViewRoutes(
       if (!path || !data || sender.isClosed()) return false
       try {
         const next = changeMemory(readInboxMemory(data, path), change)
-        data.setKey(APP_FILES.inboxView, path, next)
-        if (
-          change.kind === 'read' ||
-          change.kind === 'pin' ||
-          change.kind === 'notices' ||
-          change.kind === 'labels' ||
-          change.kind === 'saved' ||
-          change.kind === 'archiveDays'
-        ) {
+        if (!data.setView(path, next)) return false
+        if (['read', 'pin', 'notices', 'labels', 'saved', 'archiveDays'].includes(change.kind)) {
           for (const { page } of registry.environmentPages?.() ?? []) {
             if (page.id !== sender.id && (await rootOf(page)) === path && !page.isClosed())
               publish(page, inbox.viewChanged, change)

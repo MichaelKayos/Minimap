@@ -5,10 +5,8 @@ import { nativeStatus, type NativeSnapshot } from '../../../../shared/sessions/n
 import { useMessages } from '../../composables/use-i18n'
 import { referenceName, removeReference } from '../../sessions/native-references'
 import { statusClass } from '../../sessions/status'
-import { useEnvironmentStore } from '../../stores/environment'
-import { useGitBranchStore } from '../../stores/git-branch'
+import { useSessionBranch } from '../../composables/use-session-branch'
 import { useNativeChatStore, type Draft } from '../../stores/native-chat'
-import { useWorktreesStore } from '../../stores/worktrees'
 import { providerLabel } from '../../sessions/session-identity'
 import { useSessionsStore } from '../../stores/sessions'
 import { targets } from '../../../../shared/provider-settings'
@@ -17,22 +15,14 @@ import NativeSystemPrompt from './NativeSystemPrompt.vue'
 const props = defineProps<{ snapshot: NativeSnapshot; draft: Draft; cwd?: string | undefined; viewOnly?: boolean }>()
 const messages = useMessages()
 const t = computed(() => messages.value.nativeOptions)
-const environment = useEnvironmentStore()
 const sessions = useSessionsStore()
 const account = computed(() => sessions.sessions?.find((row) => row.id === props.snapshot.sessionId)?.accountNumber)
-const git = useGitBranchStore()
-const worktrees = useWorktreesStore()
 const status = computed(() => nativeStatus(props.snapshot))
 const current = computed(() =>
   props.snapshot.phase === 'active' ? props.snapshot.config : props.snapshot.lastRun?.config
 )
 const folder = computed(() => current.value?.cwd ?? props.cwd)
-const branch = computed(() => {
-  const tree = worktrees.worktrees.find((item) => item.path === folder.value)
-  if (tree?.branch) return tree.branch
-  if (folder.value && folder.value === environment.environment?.path) return git.branch
-  return undefined
-})
+const branch = useSessionBranch(() => folder.value)
 
 const references = computed(() =>
   props.draft.references.map((item) => ({ label: referenceName(item, messages.value), skill: item.kind === 'skill' }))

@@ -17,7 +17,8 @@ const pieces = computed(() => keyPieces(props.row))
 
 <template>
   <li class="key-row">
-    <span class="action">
+    <!-- Ein Befehl einer Nutzer-Erweiterung steht in der Sprache ihres Katalogs (erweiterungen/28). -->
+    <span class="action" :lang="row.lang">
       <MarkedText :parts="rangeParts(row.action, row.found.action)" />
       <span v-if="row.where !== undefined" class="where">
         · <MarkedText :parts="rangeParts(row.where, row.found.where)" />

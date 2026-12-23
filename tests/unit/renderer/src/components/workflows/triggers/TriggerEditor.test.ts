@@ -35,3 +35,38 @@ it('zeigt ein fehlendes Workflow-Ziel an und übernimmt die bereinigte ID', asyn
   expect(wrapper.emitted('change')).toEqual([[{ kind: 'completion' }], [{ kind: 'completion', workflowId: 'review' }]])
   wrapper.unmount()
 })
+
+it('bietet „Ereignis“ aus dem Katalog mit einem Feld je Filter der Nutzlast (architecture/129)', async () => {
+  const { wrapper } = mountWithApp(TriggerEditor, { props: { value: { kind: 'manual' } } })
+  const kind = wrapper.get('[data-trigger=kind]')
+  expect(kind.get('option[value=event]').text()).toBe('Ereignis')
+  await kind.setValue('event')
+  const first = wrapper.emitted('change')?.[0]?.[0] as Record<string, unknown>
+  expect(first).toMatchObject({ kind: 'event' })
+  await wrapper.setProps({ value: { kind: 'event', event: 'ticket.moved' } })
+  const names = wrapper
+    .get('[data-trigger=event]')
+    .findAll('option')
+    .map((option) => option.attributes('value'))
+  expect(names).toEqual(expect.arrayContaining(['ticket.moved', 'git.head-moved', 'workflow.run-ended']))
+  expect(wrapper.findAll('[data-where]').map((input) => input.attributes('data-where'))).toEqual([
+    'ticket',
+    'from',
+    'to'
+  ])
+  await wrapper.get('[data-where=to]').setValue(' done ')
+  expect(wrapper.emitted('change')?.at(-1)).toEqual([{ kind: 'event', event: 'ticket.moved', where: { to: 'done' } }])
+  await wrapper.setProps({ value: { kind: 'event', event: 'ticket.moved', where: { to: 'done' } } })
+  expect(wrapper.find('[role=alert]').exists()).toBe(false)
+  await wrapper.get('[data-trigger=event]').setValue('git.head-moved')
+  expect(wrapper.emitted('change')?.at(-1)).toEqual([{ kind: 'event', event: 'git.head-moved' }])
+  wrapper.unmount()
+})
+
+it('zeigt einen Filter an, der nicht zur Nutzlast passt', async () => {
+  const { wrapper } = mountWithApp(TriggerEditor, {
+    props: { wait: true, value: { kind: 'event', event: 'workflow.run-ended', where: { outcome: 'great' } } }
+  })
+  expect(wrapper.find('[role=alert]').exists()).toBe(true)
+  wrapper.unmount()
+})

@@ -1,3 +1,4 @@
+import { jsonNativeHistory } from '@src/main/adapters/app-data/native-history'
 import { describe, expect, it, vi } from 'vitest'
 import { absolutePath } from '@src/shared/brands'
 import { native } from '@src/shared/contract/native'
@@ -41,7 +42,7 @@ async function setup() {
     if (saving.broken) throw new Error('Datenträger voll')
     data.update(file, change)
   }
-  const sessions = createNativeSessions({ ...data, update }, provider, fakeNativeFolders())
+  const sessions = createNativeSessions(jsonNativeHistory({ ...data, update }), provider, fakeNativeFolders())
   const store = memoryWorkContextStore()
   const bound = await store.bind(facts)
   if (!('value' in bound) || bound.value.kind !== 'bound') throw new Error('nicht gebunden')
@@ -68,6 +69,9 @@ async function setup() {
       sessions,
       registry,
       scopes.scopeOf,
+      undefined,
+      undefined,
+      undefined,
       undefined,
       undefined,
       undefined,

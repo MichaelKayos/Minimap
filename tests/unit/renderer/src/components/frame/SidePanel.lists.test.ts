@@ -218,6 +218,24 @@ describe('Seitenleiste Feature Backlog: die sichtbaren Features (app-rahmen/70)'
     ])
   })
 
+  it('folgt der Priorität des Feature Backlogs: Epics mit ihren Features, dann die ohne Epic (workflow-board/60)', async () => {
+    const wrapper = await panel('features')
+    const welt = { id: 'welt', title: 'Welt', description: '', features: ['karte'] }
+    useWorkflowStateStore().config = { ...config, epics: [welt], looseFeatures: ['gamma', 'alpha'] }
+    useWorkflowStateStore().snapshot = snapshot({
+      features: [
+        feature({ id: 'alpha', title: 'Alpha' }),
+        feature({ id: 'dorf', title: 'Dorf', path: '.scratch/dorf', epic: 'welt' }),
+        feature({ id: 'beta', title: 'Beta', path: '.scratch/beta' }),
+        feature({ id: 'gamma', title: 'Gamma', path: '.scratch/gamma' }),
+        feature({ id: 'karte', title: 'Karte', path: '.scratch/karte', epic: 'welt' })
+      ]
+    })
+    await flushPromises()
+    const titles = rowsOf(wrapper, 'features').map((row) => row.get('.title').text())
+    expect(titles).toEqual(['Karte', 'Dorf', 'Gamma', 'Alpha', 'Beta'])
+  })
+
   it('ein Klick öffnet das Board; das offene Feature trägt `aria-current`', async () => {
     const wrapper = await panel('features')
     seed()

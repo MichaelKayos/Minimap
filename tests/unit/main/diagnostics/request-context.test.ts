@@ -1,15 +1,10 @@
 /**
  * Die Kennung des Vorgangs (architecture/120) gehört zur Anfrage, nicht zu der lang
- * lebenden Arbeit, die in ihr beginnt: das Messen des Systemmonitors und eine
- * PTY mit ihren Zeitgebern und ihrem Socket.
+ * lebenden Arbeit, die in ihr beginnt: eine PTY mit ihren Zeitgebern und ihrem Socket.
+ * Das Messen des Systemmonitors prüft tests/unit/main/system-monitor/request-context.test.ts.
  */
-import { describe, expect, it, vi } from 'vitest'
-import { folderLog } from '@src/main/diagnostics'
+import { describe, expect, it } from 'vitest'
 import { createRequestContext, outsideRequests } from '@src/main/diagnostics/request-context'
-import { createConnectionScopes } from '@src/main/page/connection-scope'
-import { createSystemMonitor } from '@src/main/system-monitor'
-import { fakePage } from '@tests/fakes/connection'
-import { fakeProcessMetrics } from '@tests/fakes/process-metrics'
 import { fakePtyPort } from '@tests/fakes/pty'
 
 /** Wartet auf den nächsten Zeitgeber und sagt, welche Kennung er sah. */
@@ -29,36 +24,6 @@ describe('Arbeit ohne die Kennung der Anfrage, in der sie beginnt (architecture/
     const part = { start: () => context.current(), ask: () => context.current(), limit: 3 }
     const detached = outsideRequests(part, ['start'])
     expect(context.run('r1', () => [detached.start(), detached.ask(), detached.limit])).toEqual([undefined, 'r1', 3])
-  })
-
-  it('eine Zeile aus dem Messen des Systemmonitors trägt keine requestId, auch wenn das Abo in einer Anfrage begann', async () => {
-    vi.useFakeTimers()
-    const context = createRequestContext()
-    const lines: string[] = []
-    vi.spyOn(console, 'log').mockImplementation((line: string) => void lines.push(line))
-    const log = folderLog(undefined, { requestId: context.current })
-    const metrics = fakeProcessMetrics()
-    vi.spyOn(metrics, 'appProcesses').mockImplementation(() => {
-      throw new Error('kaputt')
-    })
-    const scopes = createConnectionScopes(vi.fn())
-    // Wie im Zusammenbau: außerhalb jeder Anfrage angelegt.
-    const monitor = createSystemMonitor({
-      metrics,
-      system: { list: async () => undefined },
-      terminals: { processTrees: async () => [], terminalToShow: () => undefined },
-      registry: { environmentOf: () => null, focusPage: vi.fn(), pageShown: () => true },
-      scopeOf: scopes.scopeOf,
-      log
-    })
-    context.run('r1', () => monitor.watch(fakePage(1)))
-    await vi.advanceTimersByTimeAsync(4_000)
-    const failures = lines.map((line) => JSON.parse(line) as Record<string, unknown>)
-    expect(failures.filter(({ operation }) => operation === 'Systemmonitor messen').length).toBeGreaterThan(1)
-    expect(failures.every((entry) => !('requestId' in entry))).toBe(true)
-    scopes.dispose()
-    vi.restoreAllMocks()
-    vi.useRealTimers()
   })
 
   it('eine PTY startet ohne Kennung: ihre Zeitgeber und ihr Socket tragen keine', () => {

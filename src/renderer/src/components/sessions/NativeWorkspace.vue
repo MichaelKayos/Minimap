@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { computed, nextTick, useTemplateRef, watch } from 'vue'
-import { Monitor, Files, Users, ListChecks, PanelRightClose, PanelRightOpen } from '@lucide/vue'
+import { computed, nextTick, useTemplateRef, watch, type Component } from 'vue'
+import { Monitor, Files, Users, FolderTree, ListChecks, PanelRightClose, PanelRightOpen } from '@lucide/vue'
 import type { PaneId } from '../../../../shared/pane'
 import { useViewStore } from '../../stores/view'
 import type { SessionId } from '../../../../shared/brands'
 import type { NativeSnapshot } from '../../../../shared/sessions/native-session'
-import { useNativeDesk, type Companion } from '../../composables/use-native-desk'
+import { COMPANIONS, useNativeDesk, type Companion } from '../../composables/use-native-desk'
 import { useMessages } from '../../composables/use-i18n'
 import NativeCompanions from './NativeCompanions.vue'
 import type { DeskProps } from '../../composables/use-native-desk'
@@ -24,10 +24,14 @@ const { active, collapsed, visited, show, close } = useNativeDesk(
   () => props.cwd,
   () => !!props.planPanel
 )
-const icons = { preview: Monitor, changes: Files, team: Users, plan: ListChecks }
-const choices = computed<Companion[]>(() =>
-  props.planPanel ? ['preview', 'changes', 'team', 'plan'] : ['preview', 'changes', 'team']
-)
+const icons: Record<Companion, Component> = {
+  preview: Monitor,
+  changes: Files,
+  team: Users,
+  environment: FolderTree,
+  plan: ListChecks
+}
+const choices = computed(() => COMPANIONS.filter((item) => item !== 'plan' || !!props.planPanel))
 // Die geparkte Anordnung bleibt gemountet. Vor dem Seitenwechsel muss ihr
 // nativer Chat-Gast trotzdem verschwinden und die Freigabe erlöschen.
 const view = useViewStore()

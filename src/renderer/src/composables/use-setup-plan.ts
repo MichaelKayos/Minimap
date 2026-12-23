@@ -26,6 +26,8 @@ export interface SetupPlanServices {
 export function useSetupPlan(initialLanguage: Language, services: SetupPlanServices) {
   const root = ref('')
   const language = ref<Language>(initialLanguage)
+  /** Der Haken für den Standard-Skill `minimap-tickets` (setup-onboarding/07): nicht vorbelegt. */
+  const ticketsSkill = ref(false)
   const plan = ref<SetupPlan>()
   const items = ref<SetupPlanItem[]>([])
   const checking = ref(true)
@@ -38,7 +40,7 @@ export function useSetupPlan(initialLanguage: Language, services: SetupPlanServi
     const isLatest = nextCheck()
     checking.value = true
     try {
-      const latest = await services.plan(planInput(wanted, language.value))
+      const latest = await services.plan(planInput(wanted, language.value, ticketsSkill.value))
       if (!isLatest()) return
       plan.value = latest
       loadFailed.value = false
@@ -68,9 +70,31 @@ export function useSetupPlan(initialLanguage: Language, services: SetupPlanServi
     void load(rootToPlan(locked.value, root.value))
   }
 
+  /** Mit Haken zeigt der Plan die Ordner des Skills: neu planen. */
+  function chooseTicketsSkill(next: boolean): void {
+    if (next === ticketsSkill.value || services.busy()) return
+    ticketsSkill.value = next
+    cancelPending?.()
+    void load(rootToPlan(locked.value, root.value))
+  }
+
   function dispose(): void {
     cancelPending?.()
   }
 
-  return { root, language, plan, items, checking, loadFailed, locked, load, input, chooseLanguage, dispose }
+  return {
+    root,
+    language,
+    ticketsSkill,
+    plan,
+    items,
+    checking,
+    loadFailed,
+    locked,
+    load,
+    input,
+    chooseLanguage,
+    chooseTicketsSkill,
+    dispose
+  }
 }

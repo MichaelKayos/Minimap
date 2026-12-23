@@ -18,10 +18,13 @@ import { useVisualReviewStore } from '@src/renderer/src/stores/visual-review'
 import { useWorkflowNavigationStore } from '@src/renderer/src/stores/workflow-navigation'
 import * as visual from '@src/renderer/src/workflow/visual-review'
 import { readCheckPlan } from '@src/shared/workflow/check-plan'
+import { providePluginSlots } from '@src/renderer/src/plugins'
 
 it('wechselt vom bestätigten Entwurf zum Prüftab und vom markierten Bereich zum selben Kriterium zurück', async () => {
   const pinia = createPinia()
   setActivePinia(pinia)
+  // Den Prüftab bietet das Design-Studio über `visual-check` an (erweiterungen/36).
+  providePluginSlots()
   const tabs = useBrowserTabsStore()
   const marking = useBrowserMarkingStore()
   const review = useVisualReviewStore()

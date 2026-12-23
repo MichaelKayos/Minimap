@@ -20,14 +20,17 @@ interface ReviewServices {
  */
 export function useNativeReview(references: () => Reference[], services: ReviewServices) {
   const reviewing = ref<number>()
+  /** Die Zeile, an der ein Belegsprung das Review öffnet (native-agent-sessions/48). */
+  const reviewLine = ref<number>()
   const referenceFull = ref(false)
   const reviewOpen = computed(() => reviewing.value !== undefined)
   let returnTo: HTMLElement | undefined
 
-  function inspect(sequence: number, trigger: HTMLElement) {
+  function inspect(sequence: number, trigger: HTMLElement, line?: number) {
     services.stopSearch()
     referenceFull.value = false
     returnTo = trigger
+    reviewLine.value = line
     reviewing.value = sequence
   }
 
@@ -43,5 +46,5 @@ export function useNativeReview(references: () => Reference[], services: ReviewS
     else services.focusHistory()
   }
 
-  return { reviewing, reviewOpen, referenceFull, inspect, leaveReview }
+  return { reviewing, reviewLine, reviewOpen, referenceFull, inspect, leaveReview }
 }

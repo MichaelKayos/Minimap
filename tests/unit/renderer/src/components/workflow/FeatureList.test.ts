@@ -39,15 +39,19 @@ describe('FeatureList: Rechtsklick-Menü', () => {
     expect(entries().map((entry) => entry.textContent?.trim())).toEqual([
       'Board öffnen',
       'Neue Session in diesem Feature',
+      'Arbeitsstand mit PR anlegen',
       'Feature bearbeiten …',
-      'Epic …'
+      'Epic …',
+      // Ordnen (workflow-board/61); hier die einzige Zeile, beide gesperrt.
+      'Nach obenAlt+↑',
+      'Nach untenAlt+↓'
     ])
     expect(rows(wrapper)[0]!.classes()).toContain('menu-open')
     entries()[1]!.click()
     expect(start).toHaveBeenCalledWith('alpha')
 
     await rows(wrapper)[0]!.trigger('contextmenu', { clientX: 40, clientY: 40 })
-    entries()[2]!.click()
+    entries()[3]!.click()
     await flushPromises()
     expect(workflow.view).toBe('features')
     expect(workflow.featureId).toBe('alpha')
@@ -59,7 +63,7 @@ describe('FeatureList: Rechtsklick-Menü', () => {
     const row = rows(wrapper)[0]!
     ;(row.element as HTMLElement).focus()
     await row.trigger('keydown', { key: 'F10', shiftKey: true })
-    expect(entries()).toHaveLength(4)
+    expect(entries()).toHaveLength(7)
     entries()[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     await flushPromises()
     expect(entries()).toHaveLength(0)
@@ -74,7 +78,7 @@ describe('FeatureList: Rechtsklick-Menü', () => {
     expect(more.element.closest('.feature-row')).toBeNull()
     ;(more.element as HTMLElement).focus()
     await more.trigger('click')
-    expect(entries()).toHaveLength(4)
+    expect(entries()).toHaveLength(7)
     expect(more.attributes('aria-expanded')).toBe('true')
     entries()[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     await flushPromises()
@@ -103,7 +107,7 @@ describe('FeatureList', () => {
     await toggle.get('input').setValue(true)
     expect(rows(wrapper).map((row) => row.get('strong').text())).toEqual(['Alpha', 'Beta'])
     expect(rows(wrapper)[1]!.classes()).toContain('sunset')
-    expect(rows(wrapper)[1]!.get('.badge').text()).toBe('Eingestellt')
+    expect(rows(wrapper)[1]!.get('.quiet-badge').text()).toBe('Eingestellt')
   })
 
   it('ohne eingestellte Features kein Schalter; sind alle eingestellt, sagt die Liste es', async () => {
@@ -139,6 +143,12 @@ describe('FeatureList', () => {
     expect(workflow.featureId).toBe('alpha')
   })
 
+  it('trägt keinen Knopf „Interview“; ein Interview beginnt im Studio (erweiterungen/31, Entscheidung 5)', async () => {
+    const { wrapper } = await mountList()
+    expect(wrapper.find('[data-ideate-backlog]').exists()).toBe(false)
+    expect(wrapper.findAll('.actions button').map((button) => button.text())).not.toContain('Idee ausarbeiten')
+  })
+
   it('Strg+F setzt den Fokus in die Suche', async () => {
     const { wrapper } = await mountList()
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', ctrlKey: true, cancelable: true }))
@@ -147,7 +157,6 @@ describe('FeatureList', () => {
 
   it('„Neues Epic“ und „Neues Feature“ öffnen ihre Dialoge, „Workflow konfigurieren“ die Einstellungen bei Workflow › Board; ohne „Zurück“ (das ist die Seitenleiste)', async () => {
     const { wrapper } = await mountList()
-    expect(wrapper.get('[data-ideate-backlog]').text()).toBe('Idee ausarbeiten')
     expect(wrapper.get('[data-work-package]').text()).toBe('Arbeitspaket')
     const buttons = wrapper.findAll(
       '.actions button:not([data-work-package]):not([data-ideate-backlog]):not([data-open-costs]):not([aria-haspopup])'

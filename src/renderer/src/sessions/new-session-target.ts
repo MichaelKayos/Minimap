@@ -1,4 +1,4 @@
-import type { ProviderTarget } from '../../../shared/sessions/provider-offer'
+import type { ProviderTarget } from '../../../shared/sessions/provider-target'
 import { acceptsTemplate, templateProfile, type TemplateAgent } from '../../../shared/workflow/template-agent'
 import type { NewSessionInput } from './new-session-form'
 

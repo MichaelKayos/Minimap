@@ -1,0 +1,50 @@
+[
+  {
+    "launcher": "print",
+    "args": [
+      "--setting-sources",
+      "",
+      "auth",
+      "status",
+      "--json"
+    ],
+    "env": {},
+    "stdin": "",
+    "cwd": "/projekt"
+  },
+  {
+    "launcher": "print",
+    "args": [
+      "--setting-sources",
+      "",
+      "-p",
+      "--verbose",
+      "--output-format",
+      "stream-json",
+      "--include-partial-messages",
+      "--permission-mode",
+      "acceptEdits",
+      "--permission-prompts",
+      "none",
+      "--mcp-config",
+      "/d/studio-tool/mcp.json",
+      "{\"mcpServers\":{\"inbox\":{\"command\":\"/opt/Minimap/bin/minimap-inbox\",\"args\":[\"inbox\",\"--environment\",\"/projekt\"],\"env\":{\"MINIMAP_INBOX_TURN\":\"${MINIMAP_INBOX_TURN}\"}}}}",
+      "--strict-mcp-config",
+      "--allowedTools",
+      "mcp__studio__report_result,mcp__inbox__get_inbox_info,mcp__inbox__list_agents,mcp__inbox__read_thread,mcp__inbox__send_message",
+      "--settings",
+      "{\"disableAllHooks\":true,\"permissions\":{\"blockReadsOutsideWorkingDirectories\":true,\"blockWritesOutsideWorkingDirectories\":true}}",
+      "--json-schema",
+      "<schema>",
+      "--session-id",
+      "b0cd45e0-0e91-4775-ac6e-a02cfaec1cb4",
+      "--tools",
+      "Read,Glob,Grep,Edit,Write"
+    ],
+    "env": {
+      "MINIMAP_INBOX_TURN": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "stdin": "<prompt>",
+    "cwd": "/projekt"
+  }
+]

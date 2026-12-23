@@ -1,6 +1,5 @@
 import type { AbsolutePath } from '../../../shared/brands'
 import type { CheckoutStatus } from '../../../shared/git/checkout-status'
-import { changedFilesOf } from '../../../shared/git/worktree-details'
 import { taskEffect } from '../../../shared/workflows/effects'
 import { gitAction, gitQuestion, type GitAction, type GitQuestion } from '../../../shared/workflows/git'
 import type { WorkflowExecution, WorkflowExecutor, WorkflowOutcome } from '../executor'
@@ -15,18 +14,18 @@ const confirmation = (question: GitQuestion): WorkflowOutcome => ({ kind: 'ask',
 const commitHash = /^[a-f0-9]{40}(?:[a-f0-9]{24})?$/
 
 async function inspect(parts: Parts, input: WorkflowExecution, action: GitAction): Promise<GitQuestion | undefined> {
-  const { cli } = parts
+  const { git } = parts
   const folder = input.cwd
-  if (!folder || !(await safe(cli, folder))) return undefined
+  if (!folder || !(await safe(git, folder))) return undefined
   const status = await parts.status(folder)
-  const head = text(await cli.head(folder))
-  const branch = text(await cli.currentBranch(folder))
+  const head = text(await git.head(folder))
+  const branch = text(await git.currentBranch(folder))
   if (!status || !branch || !head || !commitHash.test(head)) return undefined
   const tip = ['commit', 'resolve', 'cleanup'].includes(action.operation)
     ? head
-    : text(await cli.workflowTip(folder, action.branch))
+    : text(await git.tip(folder, action.branch))
   if (!tip || !commitHash.test(tip)) return undefined
-  const index = text(await cli.workflowIndex(folder, head))
+  const index = text(await git.index(folder, head))
   if (index === undefined || (!index && action.operation === 'commit')) return undefined
   return {
     kind: 'workflow-git',
@@ -53,12 +52,20 @@ function complete(q: GitQuestion): Extract<WorkflowOutcome, { kind: 'complete' }
   }
 }
 
+/**
+ * Der neue HEAD nach Commit, Merge oder Rebase steht im Laufjournal (`<Knoten>.head`): Der Auslöser auf Git erkennt
+ * daran seinen eigenen Commit (`triggers/cycles.ts`, architecture/129). Ohne lesbaren Hash bleibt es beim Abschluss.
+ */
+function moved(head: string | undefined): WorkflowOutcome {
+  return head && commitHash.test(head) ? { kind: 'complete', outputs: { head } } : { kind: 'complete' }
+}
+
 async function integrate(parts: Parts, folder: AbsolutePath, q: GitQuestion): Promise<WorkflowOutcome> {
-  const { cli } = parts
-  const result =
-    q.operation === 'merge' ? await cli.workflowMerge(folder, q.tip) : await cli.workflowRebase(folder, q.tip)
-  if ('reason' in result) return uncertain
-  if (result.exitCode === 0) return { kind: 'complete' }
+  const { git } = parts
+  const result = q.operation === 'merge' ? await git.merge(folder, q.tip) : await git.rebase(folder, q.tip)
+  // `exit`: `git` hielt an (Konflikt); jeder andere Grund ist ungewiss.
+  if ('reason' in result && result.reason !== 'exit') return uncertain
+  if ('value' in result) return moved(text(await git.head(folder)))
   const now = await parts.status(folder)
   if (!now?.conflicts) return uncertain
   // Die Integration lief bereits. Nach der manuellen Klärung wird nur ihr Ergebnis geprüft.
@@ -88,14 +95,15 @@ async function change(
     case 'commit': {
       if (!q.message) return refused
       const allowed = async () => (!input.stillAllowed || (await input.stillAllowed())) && !input.signal?.aborted
-      const result = await parts.cli.workflowCommit(
+      const result = await parts.git.commit(
         folder,
         q.message,
         { branch: q.branch, head: q.head, stamp: q.stamp },
         allowed
       )
       if ('reason' in result && result.reason === 'refused') return refused
-      return text(result) !== undefined ? { kind: 'complete' } : uncertain
+      const hash = text(result)
+      return hash !== undefined ? moved(hash) : uncertain
     }
 
     case 'merge':
@@ -122,8 +130,8 @@ async function approve(parts: Parts, input: WorkflowExecution, q: GitQuestion): 
     return refused
   if (prior.started) {
     if (q.blocked || q.changes || prior.tip !== q.tip) return uncertain
-    const merged = await parts.cli.isMerged(q.folder, prior.tip, q.head)
-    return text(merged) !== undefined ? complete(q) : uncertain
+    const merged = await parts.git.isMerged(q.folder, prior.tip, q.head)
+    return 'value' in merged && merged.value ? complete(q) : uncertain
   }
   if (prior.blocked) return confirmation(q)
   if (JSON.stringify(q) !== questionId) return refused
@@ -147,7 +155,8 @@ export function createWorkflowGit(parts: Parts) {
     const q = await inspect(parts, input, action)
     if (!q || !input.cwd) return refused
     if (action.operation === 'compare') {
-      const diff = changedFilesOf(await parts.cli.changedFiles(q.folder, q.tip, q.head))
+      const read = await parts.git.changedFiles(q.folder, q.tip, q.head)
+      const diff = 'value' in read ? read.value : undefined
       return diff ? { kind: 'complete', outputs: { ...complete(q).outputs, files: diff.length } } : { kind: 'fail' }
     }
     if (input.command.kind === 'resume' && input.command.answer !== 'confirm') return refused
@@ -165,7 +174,7 @@ export function createWorkflowGit(parts: Parts) {
   ): Promise<WorkflowOutcome> {
     if (q.operation !== 'commit' && q.changes > 0) return refused
     if (q.operation === 'cleanup') {
-      if (!(await owned(input, folder)) || text(await parts.cli.listIgnored(q.folder)) !== '') return refused
+      if (!(await owned(input, folder)) || text(await parts.git.listIgnored(q.folder)) !== '') return refused
     }
     return approve(parts, input, q)
   }

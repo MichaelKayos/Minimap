@@ -45,6 +45,8 @@ export interface AppMenuCommand extends Command<AppMenuState> {
   section: string
   /** Geht als Ereignis an das Fenster, in dem gewählt wurde; sonst führt der Hauptprozess ihn aus. */
   window?: true
+  /** Im Terminal bleibt die Taste beim Prozess; das Terminal fängt sie nicht für das Menü ab. */
+  terminalKeeps?: true
 }
 
 const inEnvironment = (state: AppMenuState): boolean => state.inEnvironment
@@ -190,7 +192,7 @@ const coreAppMenuCommands = {
   'go-workflows': goArea('workflows', 'areas'),
   'go-workContexts': goArea('workContexts', 'areas'),
   'go-worktrees': goArea('worktrees', 'areas'),
-  'go-studio': goArea('studio', 'areas'),
+  'go-projectMap': goArea('projectMap', 'areas'),
   // Die Seite Einstellungen (app-rahmen/75, 84): Strg+, (macOS Cmd+,) als Konvention der Systeme, Ausnahme von
   // Entscheidung 16 (Plan einstellungen-neu, Entscheidung 7). Nur mit geöffnetem Ordner, nicht auf der Startseite. Das
   // Terminal lässt die Taste dem Menü (`menuPunctuationWithCtrl`).
@@ -246,18 +248,27 @@ const coreAppMenuCommands = {
 
 /**
  * Wo „Gehe zu“ eines Ribbon-Bereichs einer Erweiterung steht: vor dem nächsten Bereich im Ribbon, der unter
- * „Bereiche“ steht, sonst vor „Einstellungen“ (erweiterungen/18).
+ * „Bereiche“ steht, sonst vor „Einstellungen“ (erweiterungen/18). `order` ist die Folge des Ribbons; ohne Angabe
+ * die des Kerns (für Nutzer-Bereiche `ribbonOrderWith`, erweiterungen/29).
  */
-function goPlace(area: string): string {
-  const next = RIBBON_AREAS.slice(RIBBON_AREAS.indexOf(area as never) + 1).find(
-    (id) => (coreAppMenuCommands as Readonly<Record<string, { section?: string }>>)[`go-${id}`]?.section === 'areas'
-  )
+export function goPlace(area: string, order: readonly string[] = RIBBON_AREAS): string {
+  const next = order
+    .slice(order.indexOf(area) + 1)
+    .find(
+      (id) => (coreAppMenuCommands as Readonly<Record<string, { section?: string }>>)[`go-${id}`]?.section === 'areas'
+    )
   return `go-${next ?? 'settings'}`
 }
 
-/** „Gehe zu“ je Ribbon-Bereich der Kern-Erweiterungen: ohne Kürzel, Titel aus ihrem Katalog. */
+/**
+ * „Gehe zu“ je Ribbon-Bereich der Kern-Erweiterungen: ohne Kürzel, Titel aus ihrem Katalog. In der Folge des Ribbons,
+ * damit Bereiche vor demselben Befehl (etwa Pull Requests, Studio und Systemmonitor vor „Einstellungen“) wie dort stehen.
+ */
+const ribbonPlace = (area: string): number => (RIBBON_AREAS as readonly string[]).indexOf(area)
 const pluginGoCommands = Object.fromEntries(
-  pluginRibbonAreas.map(({ id, title }) => [`go-${id}`, { ...goWith('areas', (m) => title(m)), before: goPlace(id) }])
+  pluginRibbonAreas
+    .toSorted((one, other) => ribbonPlace(one.id) - ribbonPlace(other.id))
+    .map(({ id, title }) => [`go-${id}`, { ...goWith('areas', (m) => title(m)), before: goPlace(id) }])
 ) as {
   readonly [K in PluginRibbonArea as `go-${K}`]: ReturnType<typeof goWith> & { before: string }
 }
@@ -308,10 +319,11 @@ export function appMenuKeys(host: PlatformId, id: AppMenuCommandId): string {
 
 /**
  * Die Buchstaben, die mit Strg+Umschalt zum Menü gehören. Das Terminal gibt sie
- * nicht an `claude` weiter, damit das Menü sie bekommt.
+ * nicht an `claude` weiter, damit das Menü sie bekommt; außer denen mit `terminalKeeps`.
  */
 export function menuLettersWithCtrlShift(host: PlatformId): ReadonlySet<string> {
   const letters = appMenuIds.flatMap((id) => {
+    if ((appMenuCommands[id] as AppMenuCommand).terminalKeeps) return []
     const match = /^Control\+Shift\+([A-Z])$/.exec(appMenuKeys(host, id))
     return match ? [match[1]!.toLowerCase()] : []
   })
@@ -338,4 +350,17 @@ export function menuPunctuationWithCtrl(host: PlatformId): ReadonlySet<string> {
  */
 export function menuFunctionKeys(host: PlatformId): ReadonlySet<string> {
   return new Set(appMenuIds.map((id) => appMenuKeys(host, id)).filter((keys) => /^F\d{1,2}$/.test(keys)))
+}
+
+/**
+ * Die Folge eines Untermenüs mit Einträgen von Nutzer-Erweiterungen (erweiterungen/28): wie `inMenuOrder`, aber ohne
+ * Wurf. Ein Eintrag mit `before` steht vor seinem Eintrag des Kerns, sonst und bei einem unbekannten am Ende.
+ */
+export function menuOrder<U extends { readonly id: string; readonly before?: string | undefined }>(
+  core: readonly string[],
+  user: readonly U[]
+): (string | U)[] {
+  const known = new Set(core)
+  const ordered = core.flatMap((id): (string | U)[] => [...user.filter(({ before }) => before === id), id])
+  return [...ordered, ...user.filter(({ before }) => before === undefined || !known.has(before))]
 }

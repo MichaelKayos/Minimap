@@ -47,7 +47,12 @@ const exclude = [...configDefaults.exclude, '.claude/worktrees/**', '**/*.pty.te
 // Dateizugriffe und Prozessstarts; dort (`MINIMAP_SERIAL_IO=1`) laufen sie nach den anderen mit einem Worker.
 // `setup/setup` und `workflow/templates` legen den ganzen Vorlagensatz mit `fsync` an.
 const ioSuites = [
+  'adapters/app-data/interaction-store-recovery',
   'adapters/event-journal/journal',
+  'adapters/agent-api-door/door',
+  'adapters/agent-api-door/pipe-access',
+  'adapters/pipe-lines',
+  'adapters/node-files/export-file',
   'adapters/extension-tools/build',
   'adapters/extension-tools/server',
   'adapters/mcp-client/client',
@@ -58,17 +63,25 @@ const ioSuites = [
   'adapters/sqlite/work-context-revisions',
   'adapters/sqlite/work-context-access',
   'agent-inbox/claims',
+  'agent-inbox/delivery-control',
   'agent-inbox/delivery-crash',
   'agent-inbox/publication',
   'agent-inbox/thread-writer',
   'app/session-migration',
   'explorer/watch',
+  'interaction-frame/document-adoption-io',
+  'ipc/plugins/interactions/parts.codex',
+  'ipc/plugins/interactions/parts.two-sessions',
+  'git/checkout-state.real-git',
+  'ipc/plugins/git/events.real-git',
   'ipc/routes/studio',
   'setup/setup',
   'studio/handoff-results',
   'work-contexts/work-contexts',
   'workflow/import-existing',
-  'workflow/templates'
+  'workflow/templates',
+  'workflows/monitor/wertstrom',
+  'workflows/project-workflows'
 ].map((suite) => `tests/unit/main/${suite}.test.ts`)
 
 // Ohne MINIMAP_TEST_WORKERS lokal höchstens die Hälfte der Kerne (infrastructure/24): Mit der Vorgabe von Vitest (alle Kerne
@@ -145,6 +158,9 @@ export default defineConfig({
             // Die Proben verwenden getrennte Dateinamen und ändern die Konfiguration nicht.
             isolate: false,
             maxWorkers: 1,
+            // Typbasiertes ESLint über alle TypeScript-Projekte braucht mehr als die Vorgabe von Node; unter macOS brach
+            // der gemeinsame Prozess sonst am Heap ab (wie `lint:eslint`).
+            execArgv: ['--max-old-space-size=6144'],
             // Vitest verlangt je Gruppe dieselbe Workerzahl. Gruppe 1 ist für node-io reserviert.
             sequence: { groupOrder: 2 },
             include: ['tests/lint/**/*.test.ts'],

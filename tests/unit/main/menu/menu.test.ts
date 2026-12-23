@@ -12,6 +12,10 @@ import type { MenuParts } from '@src/main/menu/menu'
 import { installMenu } from '@src/main/menu/menu'
 import type { MenuActions, MenuHost } from '@src/main/ports/menu-host'
 import { fakePage } from '@tests/fakes/connection'
+import { switchesOff } from '@tests/support/switched-plugins'
+import { eventIdOf } from '@src/shared/brands'
+import type { CoreEvent } from '@src/shared/contract/events'
+import { localEvents } from '@src/main/page/local-events'
 
 /** Das native Menü ohne Electron (Port `MenuHost`): zählt, wie oft es gesetzt wurde, und merkt sich die Schalter. */
 function fakeMenus() {
@@ -39,6 +43,18 @@ function listeners<T extends unknown[]>() {
   }
 }
 
+/** Ein Ereignis des Schalters der Liste für `system-monitor`, mit Hülle wie vom Sink (architecture/135). */
+let sequence = 0
+function switchEvent(name: 'extension.enabled' | 'extension.disabled', extra: object = {}): CoreEvent {
+  const payload = {
+    extension: 'system-monitor',
+    kind: 'core',
+    ...(name === 'extension.disabled' && { reason: 'switched-off' }),
+    ...extra
+  }
+  return { name, id: eventIdOf('test', ++sequence), at: 0, payload }
+}
+
 function menuParts({ ready: isReady = true, focusedEnvironment = true, disabled = [] as string[] } = {}) {
   const native = fakeMenus()
   const language = listeners<[Language]>()
@@ -46,13 +62,15 @@ function menuParts({ ready: isReady = true, focusedEnvironment = true, disabled 
   const settings = listeners<[SettingKey]>()
   const focus = { active: 0 }
   const broadcast = vi.fn()
+  // Die Abonnenten im Hauptprozess, wie der Sink sie speist (architecture/135).
+  const events = localEvents(vi.fn())
   const parts = {
     menus: native.menus,
     platform: { id: 'linux' },
     appFiles: { info: () => ({ packaged: false, version: '1.0.0', runtime: '1' }), logFolder: () => '/logs' },
     // Ohne Angabe ist keine Erweiterung abgeschaltet (erweiterungen/07); die übrigen Schalter sind aus.
     settings: {
-      get: (key: SettingKey) => (key === 'disabledPlugins' ? disabled : false),
+      get: (key: SettingKey) => (key === 'pluginSwitches' ? switchesOff(disabled) : false),
       set: vi.fn(),
       onSet: settings.add
     },
@@ -68,6 +86,7 @@ function menuParts({ ready: isReady = true, focusedEnvironment = true, disabled 
       onLanguageChanged: language.add
     },
     claudeReady: { ready: () => isReady, onChanged: ready.add },
+    events,
     log: { error: vi.fn() },
     shell: {
       on: () => {
@@ -82,7 +101,7 @@ function menuParts({ ready: isReady = true, focusedEnvironment = true, disabled 
     settings: settings.set.size,
     focus: focus.active
   })
-  return { parts, language, settings, broadcast, active, native }
+  return { parts, language, settings, broadcast, active, native, events }
 }
 
 describe('installMenu', () => {
@@ -99,7 +118,7 @@ describe('installMenu', () => {
   })
 
   it('nimmt beim Abbau jeden Zuhörer ab: Sprache, Seitenleiste, „Claude bereit“ und den Fokus der Fenster', () => {
-    const { parts, active } = menuParts()
+    const { parts, active, events, native } = menuParts()
 
     const menu = installMenu(parts)
     expect(active()).toEqual({ language: 1, ready: 1, settings: 1, focus: 1 })
@@ -107,6 +126,10 @@ describe('installMenu', () => {
     menu.dispose()
 
     expect(active()).toEqual({ language: 0, ready: 0, settings: 0, focus: 0 })
+    // Auch die Abos im Katalog enden (architecture/135).
+    const calls = vi.mocked(native.menus.setEnabled).mock.calls.length
+    events.deliver(switchEvent('extension.enabled'))
+    expect(vi.mocked(native.menus.setEnabled).mock.calls.length).toBe(calls)
   })
 
   it('schaltet die Einträge einer Umgebung nach dem Fenster vorn und „Neue Session“ nach Claude Code (U14, app-rahmen/32)', () => {
@@ -128,18 +151,23 @@ describe('installMenu', () => {
 
   it('schaltet die Befehle einer abgeschalteten Erweiterung aus und nach dem Einschalten wieder an (erweiterungen/07)', () => {
     const disabled: string[] = ['system-monitor']
+    // Der Befehl als `string`: Der Test übersetzt auch ohne den Systemmonitor (Probe „Entfernen“, erweiterungen/22).
+    const command = disabled[0] as Parameters<ReturnType<typeof installMenu>['run']>[1]
     const off = menuParts({ disabled })
     const menu = installMenu(off.parts)
     expect(off.native.switched.get('system-monitor')).toBe(false)
     expect(off.native.switched.get('file-search')).toBe(true)
     const page = { ...fakePage(7), isClosed: () => false, send: vi.fn() }
-    menu.run(page as never, 'system-monitor')
+    menu.run(page as never, command)
     expect(page.send).not.toHaveBeenCalled()
 
     disabled.length = 0
-    for (const listener of off.settings.set) listener('disabledPlugins')
+    // Ein Fehlschlag der Aufsicht ändert die Liste nicht: Das Menü bleibt, wie es war.
+    off.events.deliver(switchEvent('extension.disabled', { reason: 'crashed' }))
+    expect(off.native.switched.get('system-monitor')).toBe(false)
+    off.events.deliver(switchEvent('extension.enabled'))
     expect(off.native.switched.get('system-monitor')).toBe(true)
-    menu.run(page as never, 'system-monitor')
+    menu.run(page as never, command)
     expect(page.send).toHaveBeenCalledOnce()
     menu.dispose()
   })
@@ -157,7 +185,7 @@ describe('installMenu', () => {
   it('hakt „Datei → Automatisch speichern“ nach dem Stand an, auch wenn die Seite Einstellungen ihn setzt (app-rahmen/75)', () => {
     const { parts, settings, native } = menuParts()
     let autoSave = true
-    const value = (key: SettingKey) => (key === 'disabledPlugins' ? [] : key === 'autoSave' ? autoSave : false)
+    const value = (key: SettingKey) => (key === 'pluginSwitches' ? {} : key === 'autoSave' ? autoSave : false)
     parts.settings.get = value as MenuParts['settings']['get']
     const menu = installMenu(parts)
     for (const listener of settings.set) listener('autoSave')

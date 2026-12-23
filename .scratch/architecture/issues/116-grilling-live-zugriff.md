@@ -24,3 +24,5 @@ Plan: [Kern und Client](../specs/kern-und-client.md), [ADR 0024](../../../docs/a
 ## Comments
 
 2026-12-15: Aus dem Grilling zu ADR 0024 hierher verschoben (Q23), noch offen: Dürfen Agenten in Sessions das Token sehen? Muss `build` von CLI und Kern gleich sein, oder reicht `protocol`? Alles zum Socket (Ort, Einstellung, Freigaben). Bis dahin arbeitet die CLI ohne laufende App über dieselben Module (Q3).
+
+- 2026-12-20: Für die CLI entschieden im Grilling von agenten-zugriff (Q4, Q5, [ADR 0034](../../../docs/adr/0034-agenten-api-nach-anwendungsfaellen.md)): Live-Zugriff ja, über eine eigene versionierte Tür, die nur den Katalog der Agenten-API spricht (kein internes `build`); Zugriff je Aufrufer mit Token je Session oder benanntem Client-Token; ohne App `app-not-running`, die App startet nicht. Offen hier nur noch Bereiche außerhalb der Agenten-API.

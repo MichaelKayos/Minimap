@@ -27,7 +27,7 @@ beforeEach(() => {
 afterEach(() => rmSync(root, { recursive: true, force: true }))
 
 describe('Werkzeugsatz „extensions“ über stdio (erweiterungen/17)', () => {
-  it('nennt genau die sieben Werkzeuge mit Eingabe-Schema', async () => {
+  it('nennt genau die acht Werkzeuge mit Eingabe-Schema', async () => {
     const tools = server({})
     const init = await tools.request('initialize', { protocolVersion: '2025-06-18' })
     expect(init['result']).toMatchObject({ serverInfo: { name: 'minimap-extensions' } })
@@ -41,7 +41,8 @@ describe('Werkzeugsatz „extensions“ über stdio (erweiterungen/17)', () => {
       'reload_extension',
       'extension_status',
       'describe_api',
-      'list_events'
+      'list_events',
+      'events_since'
     ])
     expect(result.tools[0]?.inputSchema).toMatchObject({ type: 'object', additionalProperties: false })
     await tools.end()
@@ -60,9 +61,16 @@ describe('Werkzeugsatz „extensions“ über stdio (erweiterungen/17)', () => {
     const api = (await tools.call('describe_api')) as { areas: { area: string; methods: { name: string }[] }[] }
     expect(api.areas.find(({ area }) => area === 'files')?.methods.map(({ name }) => name)).toContain('read')
     expect(JSON.stringify(api)).not.toContain('extension-host.')
-    const listed = (await tools.call('list_events')) as { events: { name: string; payload: object }[]; app: string }
-    expect(listed.events.find(({ name }) => name === 'ticket.moved')?.payload).toMatchObject({ type: 'object' })
+    const listed = (await tools.call('list_events')) as {
+      events: { extension: string; name: string; payload: object; example: object }[]
+      app: string
+    }
+    const moved = listed.events.find(({ name }) => name === 'ticket.moved')
+    expect(moved?.payload).toMatchObject({ type: 'object' })
+    expect(moved).toMatchObject({ extension: 'core', example: { from: 'backlog', to: 'in-progress' } })
+    expect(listed.events.find(({ name }) => name === 'git.head-moved')?.extension).toBe('git')
     expect(listed.app).toBe('not-granted')
+    expect(await tools.call('events_since', { cursor: 'b1:1' })).toEqual({ refused: 'refused: not-granted' })
     await tools.end()
   })
 
@@ -103,6 +111,10 @@ describe('Werkzeugsatz „extensions“ über stdio (erweiterungen/17)', () => {
     writeFileSync(path, JSON.stringify({ ...manifest, events: { gezaehlt: { title: 'fehlt' } } }))
     expect(await tools.call('validate_manifest')).toEqual({
       refused: `refused: invalid-manifest\n${JSON.stringify({ issues: ['events.gezaehlt.title'] })}`
+    })
+    writeFileSync(path, JSON.stringify({ ...manifest, provides: [] }))
+    expect(await tools.call('validate_manifest')).toEqual({
+      refused: `refused: invalid-manifest\n${JSON.stringify({ issues: ['provides'] })}`
     })
     await tools.end()
   })

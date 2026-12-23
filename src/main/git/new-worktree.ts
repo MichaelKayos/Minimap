@@ -24,6 +24,7 @@ import { gitMessageOf } from '../../shared/git/git-message'
 import { commitCountOf, currentBranchOf } from '../../shared/git/worktree-output'
 import { worktreeName } from '../../shared/git/worktrees'
 import type { NewWorktreeFailure, TicketCopy } from '../../shared/git/worktree-preparation'
+import type { NewWorktreeResult } from '../ports/git-worktrees'
 import type { WorktreeForm, WorktreeRequest } from '../../shared/new-session'
 import { isRelativeInside, sameFolder, type PathPlatform } from '../../shared/path-containment'
 import type { GitCli, GitRun } from '../ports/git-cli'
@@ -49,10 +50,9 @@ export interface NewWorktreeSources {
 
 /**
  * Ein neuer Worktree mit Branch und Basis (für `worktreeEnvironment`,
- * worktree-management/06), sonst wie es scheiterte. `ticket`: Die Datei des
- * Tickets musste mit und ließ sich kopieren oder nicht (worktree-management/25).
+ * worktree-management/06), sonst wie es scheiterte; der Typ steht im Port `Git` (architecture/134).
  */
-export type NewWorktreeResult = { path: string; branch: string; base: string; ticket?: TicketCopy } | NewWorktreeFailure
+export type { NewWorktreeResult } from '../ports/git-worktrees'
 
 /** Vier Zeichen aus `0-9a-f`. */
 const randomShort = (): string =>
@@ -220,14 +220,15 @@ async function copyTicket(
  */
 export async function createWorktree(
   environmentPath: string,
-  request: Extract<WorktreeRequest, { kind: 'new' }> & { packageTitle?: string },
+  request: Extract<WorktreeRequest, { kind: 'new' }> & { packageTitle?: string; pullRequestBranch?: string },
   sources: NewWorktreeSources,
   memory: Pick<WorktreeMemory, 'remember'>,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  origin?: 'autopilot'
 ): Promise<NewWorktreeResult> {
   const found = await inspect(environmentPath, sources)
   if ('unavailable' in found) return { reason: 'unavailable' }
-  const ticket = request.ticket !== undefined && isRelativeInside(request.ticket) ? request.ticket : undefined
+  const ticket = relativeTicket(request.ticket)
   const purpose = purposeOf(request)
   const [branches, location] = await Promise.all([
     branchesIn(environmentPath, sources.cli),
@@ -242,7 +243,9 @@ export async function createWorktree(
     { platform: sources.platform, location }
   )
   if (!names || !previewMatches(names, request.expected)) return { reason: 'exists' }
-  const added = { path: names.path, branch: names.branch, base: request.base }
+  const branch = preferredBranch(names.branch, request.pullRequestBranch, branches)
+  if (!branch) return { reason: 'exists' }
+  const added = { path: names.path, branch, base: request.base }
   // Ohne Signal kein drittes Argument: Der Aufruf bleibt, wie er war.
   const run = await sources.cli.addWorktree(environmentPath, added, ...(signal ? [signal] : []))
   const remembered = { owner: worktreeOwnerOf(purpose), base: request.base }
@@ -251,13 +254,25 @@ export async function createWorktree(
   if ('reason' in run || run.exitCode !== 0) {
     const failed = await failedAdd(environmentPath, { path: names.path, run, remember, cancelled }, sources)
     if (!cancelled || failed.reason === 'incomplete') return failed
-    await dropFreshBranch(environmentPath, names.branch, request.base, sources.cli)
+    await dropFreshBranch(environmentPath, branch, request.base, sources.cli)
     return { reason: 'cancelled' }
   }
-  remember()
+  memory.remember(environmentPath, names.path, { ...remembered, ...automaticOrigin(origin, branch) })
   const copied =
     ticket !== undefined && purpose.kind === 'ticket'
       ? await copyTicket(environmentPath, names.path, ticket, sources)
       : undefined
-  return { path: names.path, branch: names.branch, base: request.base, ...(copied && { ticket: copied }) }
+  return { ...added, ...(copied && { ticket: copied }) }
+}
+
+function relativeTicket(ticket: string | undefined) {
+  return ticket !== undefined && isRelativeInside(ticket) ? ticket : undefined
+}
+
+function preferredBranch(fallback: string, requested: string | undefined, taken: string[]) {
+  const branch = requested ?? fallback
+  return taken.includes(branch) ? undefined : branch
+}
+function automaticOrigin(origin: 'autopilot' | undefined, branch: string) {
+  return origin === 'autopilot' ? { automaticBranch: branch } : {}
 }

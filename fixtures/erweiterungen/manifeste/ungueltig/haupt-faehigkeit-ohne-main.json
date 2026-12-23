@@ -1,0 +1,9 @@
+{
+  "id": "bote",
+  "name": "Bote",
+  "version": "1.0.0",
+  "minAppVersion": "0.1.0",
+  "renderer": "dist/renderer.js",
+  "capabilities": ["message-delivery"],
+  "messages": { "en": {} }
+}

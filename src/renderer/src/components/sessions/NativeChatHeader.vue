@@ -43,7 +43,6 @@ const props = defineProps<{
   draft: Draft
   cwd?: string | undefined
   rows: NativeRow[]
-  texts: Map<string, string>
 }>()
 const emit = defineEmits<{ focus: [] }>()
 const view = useViewStore()
@@ -118,7 +117,6 @@ function choose(command: NativePaneCommand, trigger: HTMLElement | null) {
       :draft="draft"
       :title="title"
       :rows="rows"
-      :texts="texts"
       :cwd="cwd"
       :disabled="!!viewOnly"
       :capabilities="capabilities"

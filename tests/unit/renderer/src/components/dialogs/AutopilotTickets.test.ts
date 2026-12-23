@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { AutopilotView } from '@src/shared/autopilot/runs'
 import { contract } from '@src/shared/contract'
 import { defaultConfig } from '@src/shared/workflow/config'
+import BoardCard from '@src/renderer/src/components/workflow/BoardCard.vue'
 import AutopilotTickets from '@src/renderer/src/components/dialogs/AutopilotTickets.vue'
 import { useAutopilotStore } from '@src/renderer/src/stores/autopilot'
 import { useSessionsStore } from '@src/renderer/src/stores/sessions'
@@ -55,6 +56,29 @@ async function mountTickets(state: AutopilotView, language: 'de' | 'en' = 'de') 
   await flushPromises()
   return { ...mounted, api }
 }
+
+it('zeigt auf der Board-Karte den fremden Branch mit PR', async () => {
+  const branch = 'minimap/alpha/02-test'
+  const url = 'https://github.com/Test/repo/pull/42'
+  const { wrapper } = mountWithApp(BoardCard, {
+    language: 'de',
+    props: { ticket: ticket({ path: path('02') }), dragging: false }
+  })
+  useAutopilotStore().view = view({ remote: [{ branch, ticket: path('02'), until: 123, url }] })
+  await flushPromises()
+  expect(wrapper.get('.remote-claim').text()).toContain('Auf anderem Rechner')
+  expect(wrapper.get('.remote-claim').text()).toContain(branch)
+  expect(wrapper.get('.remote-claim button').text()).toBe(url)
+})
+
+it('zeigt den fremden Branch ohne erneuten Start', async () => {
+  const branch = 'minimap/alpha/02-test'
+  const { wrapper } = await mountTickets(view({ remote: [{ branch, ticket: path('02'), until: 123 }] }))
+  const group = wrapper.get('[aria-labelledby="autopilot-remote"]')
+  expect(group.text()).toContain('Auf anderem Rechner')
+  expect(group.text()).toContain(branch)
+  expect(group.find('button').exists()).toBe(false)
+})
 
 const squash = (text: string): string => text.replace(/\s+/g, ' ').trim()
 const stuckOf = (wrapper: Awaited<ReturnType<typeof mountTickets>>['wrapper']) =>

@@ -1,22 +1,18 @@
-import * as v from 'valibot'
 import { createHash } from 'node:crypto'
 import type { AbsolutePath } from '../../shared/brands'
-import { asObject, isRecord } from '../../shared/util/as-object'
-import { assignment, type Assignment } from '../../shared/workflow/assignment'
+import type { Assignment } from '../../shared/workflow/assignment'
 import { sessionPhase } from '../../shared/workflow/board'
 import { readTicket } from '../../shared/workflow/markdown'
 import type { Ticket, WorkflowConfig } from '../../shared/workflow/model'
 import { relativePath } from '../../shared/workflow/paths'
 import { ticketTarget } from '../../shared/workflow/write-plan'
-import { APP_FILES, type AppData } from '../ports/app-data'
+import type { ReviewProfile } from '../ports/review-profile'
 import type { EnvironmentFiles } from '../ports/environment-files'
-import type { GitCli } from '../ports/git-cli'
+import type { GitWorkflow } from '../ports/git'
 import type { BoardState } from './board'
 import { copyOfTicket } from './worktree-board'
 
 type Source = Assignment['sources'][number]
-const file = APP_FILES.assignments
-const keyOf = (environment: AbsolutePath, path: string) => JSON.stringify([environment, path])
 async function source(files: EnvironmentFiles, base: AbsolutePath, path: string): Promise<Source> {
   const entry = relativePath(path)
   if (entry) {
@@ -46,48 +42,17 @@ async function sourcesOf(files: EnvironmentFiles, base: AbsolutePath, ticket: Ti
 }
 
 /** Ein Auftrag älter als ein halbes Jahr gehört zu keiner laufenden Prüfung mehr. */
-const RETENTION_MS = 183 * 86_400_000
-/** Die Datei wird bei jedem Lesen ganz geparst: Über dieser Größe fallen die ältesten Aufträge weg. */
-const MAX_BYTES = 32_000_000
-
-function startedAt(value: unknown) {
-  return isRecord(value) && typeof value['startedAt'] === 'number' ? value['startedAt'] : undefined
-}
-
-/** Entfernt alte Aufträge und hält die Datei klein. Der neue Auftrag bleibt immer; Unbekanntes bleibt unberührt. */
-export function prunedAssignments(entries: Record<string, unknown>, keep: string, now: number) {
-  const dated = Object.entries(entries)
-    .flatMap(([key, value]) => {
-      const at = startedAt(value)
-      return at === undefined || key === keep ? [] : [{ key, at, size: JSON.stringify(value).length }]
-    })
-    .sort((a, b) => b.at - a.at)
-  const next = { ...entries }
-  let total = JSON.stringify(entries[keep] ?? null).length
-  for (const item of dated) {
-    if (item.at >= now - RETENTION_MS && total + item.size <= MAX_BYTES) total += item.size
-    else delete next[item.key]
-  }
-  return next
-}
-
 function isImplementation(ticket: Ticket, config: WorkflowConfig) {
   return ['task', 'bug'].includes(ticket.type) && sessionPhase(ticket, config) === 'build'
 }
 
-export function createAssignments(files: EnvironmentFiles, data: AppData, git: Pick<GitCli, 'head'>) {
-  function read(environment: AbsolutePath, path: string) {
-    const stored = data.readChecked(file)
-    if (!stored.ok) return null
-    const found = v.safeParse(assignment, stored.value?.[keyOf(environment, path)])
-    return found.success && found.output.path === path ? found.output : null
-  }
-
+export function createAssignments(files: EnvironmentFiles, data: ReviewProfile, git: Pick<GitWorkflow, 'head'>) {
+  const read = data.assignment
   async function snapshot(base: AbsolutePath, ticket: Ticket): Promise<Assignment> {
     const startedAt = Date.now()
     const { path, hash, title, description, sections } = ticket
     const head = await git.head(base)
-    const commit = 'reason' in head || head.exitCode !== 0 ? null : head.stdout.trim() || null
+    const commit = 'reason' in head ? null : head.value.trim() || null
     return {
       format: 1,
       startedAt,
@@ -113,17 +78,10 @@ export function createAssignments(files: EnvironmentFiles, data: AppData, git: P
         (ticket.sessions.length > 0 && ticket.stage !== '' && !planned)
       )
         return true
-      const key = keyOf(environment, ticket.path)
       const original = await snapshot(base, ticket)
       const verified = await files.readText(base, ticket.path)
       if ('reason' in verified || verified.version !== ticket.hash) return false
-      if (!data.readChecked(file).ok) return false
-      data.update(file, (current) => {
-        const entries = asObject(current)
-        if (Object.hasOwn(entries, key)) return undefined
-        return prunedAssignments({ ...entries, [key]: original }, key, original.startedAt)
-      })
-      return !!read(environment, ticket.path)
+      return data.capture(environment, original)
     } catch {
       return false
     }

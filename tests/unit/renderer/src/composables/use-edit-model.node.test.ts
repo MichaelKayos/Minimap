@@ -323,3 +323,18 @@ describe('Speichern', () => {
     expect(model.dirty.value).toBe(false)
   })
 })
+
+describe('neue Datei (native-agent-sessions/57)', () => {
+  it('beginnt leer und erwartet beim Speichern keine Datei; über einen bekannten Stand nicht', async () => {
+    const { model, saveFile } = setup()
+    expect(model.startNew()).toBe(true)
+    expect(model.dirty.value).toBe(false)
+    model.draft.value = 'neu'
+    expect(model.startNew()).toBe(true)
+    expect(model.draft.value).toBe('neu')
+    await model.save()
+    expect(saveFile).toHaveBeenCalledWith('a.txt', 'neu', null, false)
+    expect(model.startNew()).toBe(false)
+    expect(edited().model.startNew()).toBe(false)
+  })
+})

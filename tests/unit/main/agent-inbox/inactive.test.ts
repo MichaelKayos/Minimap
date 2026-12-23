@@ -1,3 +1,4 @@
+import { jsonInbox } from '@src/main/adapters/app-data/inbox-profile'
 import { describe, it, expect } from 'vitest'
 import { safeParse } from 'valibot'
 import { message, snapshot, uid } from '@tests/fakes/inbox-snapshot'
@@ -59,7 +60,7 @@ describe('Ordnung in der Inbox', () => {
         writer: createInboxThreadWriter(files),
         current: () => view,
         live: () => true,
-        data: { ...fakeAppData(), read: () => ({ [root]: memory }) },
+        data: jsonInbox({ ...fakeAppData(), read: () => ({ [root]: memory }) }),
         delivery: { read: async () => base },
         coordinator: { run: async (context, work) => work({ id: 'local', context, root, checkout: null }) }
       })

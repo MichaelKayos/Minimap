@@ -44,6 +44,12 @@ describe('Das Fenster der Umgebung für den Start', () => {
   })
 })
 
+it('gibt den Dienst der Prompttexte aus dem Zusammenbau an den Start weiter (cli-aufrufe/23)', () => {
+  const prompts = { filled: vi.fn() }
+  startWith({ reason: 'no-window' }, { prompts })
+  expect((started.deps as { prompts: unknown }).prompts).toBe(prompts)
+})
+
 describe('Start ohne Klick: Kennzeichnung „automatisch“', () => {
   const environment = absolutePath('/demo')
 

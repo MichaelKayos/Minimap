@@ -12,7 +12,7 @@ import { PROGRAM_COMMAND_MAX, type ShellProgram } from '../terminal/shell-progra
 import { cleanShellName, SHELL_NAME_MAX } from '../terminal/shell-name'
 import { event, message, none, request, schemaOf } from './define'
 import { entry, filledPath, size } from './values'
-import { instanceId } from '../sessions/provider-offer'
+import { instanceId } from '../sessions/provider-target'
 import { terminalIdSchema } from '../brands'
 
 /** Die Nummer einer Shell in ihrem Fenster. */
@@ -38,7 +38,7 @@ const program = schemaOf<ShellProgram>()(
 
 export const shell = {
   /** Dieses Fenster soll die Shell zeigen (Systemmonitor, „Zeigen“, systemmonitor/02). */
-  show: event('shell.show', shellId),
+  show: event('shell.show', shellId, { role: 'command' }),
   startAgent: request('shell.start-agent', {
     in: v.strictObject({
       instanceId,
@@ -47,7 +47,8 @@ export const shell = {
         v.maxLength(30000),
         v.check((value) => !value.includes('\0'))
       ),
-      folder: v.optional(entry)
+      folder: v.optional(entry),
+      worktree: v.optional(filledPath)
     }),
     out: v.union([
       v.strictObject({ value: v.strictObject({ shellId, folder: v.string(), agent: instanceId }) }),

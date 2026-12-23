@@ -64,6 +64,7 @@ export const workflowCanvas = {
     invalidSettings: 'Ungültige Einstellungen',
     missingCompletion: 'Abschlusskriterium fehlt',
     invalidCondition: 'Ungültige Bedingung',
-    typeMismatch: 'Datentypen stimmen nicht überein'
+    typeMismatch: 'Datentypen stimmen nicht überein',
+    unwatchedPath: 'Der Pfad liegt außerhalb des Wächters der Umgebung'
   }
 }

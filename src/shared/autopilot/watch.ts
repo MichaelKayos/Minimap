@@ -15,6 +15,7 @@
  *   startet sie nie selbst, nur „Erneut starten“ (Q13, Q36).
  */
 import * as v from 'valibot'
+import type { SelectionOffer } from './selection-offer'
 import type { SessionId } from '../brands'
 import { ticketWorktreeAmong } from '../git/worktree-preselect'
 import type { WorktreeView } from '../git/worktrees'
@@ -25,7 +26,7 @@ import { orUndefined } from '../util/lenient'
 import { isLiveSession, sessionLookup } from '../workflow/board'
 import { ticketLocation } from '../workflow/markdown'
 import { MAX_CONCURRENCY, type AutopilotConfig, type TriggerColumn } from './config'
-import { isWorkingSession, type AutopilotQueue, type HoldReason } from './queue'
+import { isWorkingSession, type AutopilotQueue, type RemoteTicket, type HoldReason } from './queue'
 import { occupiedSlots } from './slots'
 import {
   failureFacts,
@@ -156,7 +157,7 @@ function excluded({ starting, settling, memory, waiting = [] }: WatchFacts) {
  */
 export function ticketsToStart(facts: WatchFacts): string[] {
   const { queue, config, memory } = facts
-  if (!config.on || memory.paused || queue.trigger.kind === 'none') return []
+  if (queue.waitingReview || !config.on || memory.paused || queue.trigger.kind === 'none') return []
   const free = clamp(config.concurrency) - occupiedSlots(facts)
   if (free <= 0) return []
   const skip = excluded(facts)
@@ -415,6 +416,7 @@ export function retryRefusal(
 
 /** Ein hängengebliebenes Ticket (Q13), mit dem gescheiterten Start, wenn es einen gibt (Q33). */
 interface StuckEntry {
+  syncProblem?: 'dirty' | 'diverged' | undefined
   ticket: string
   worktree?: string | undefined
   failed?: FailedStart | undefined
@@ -427,8 +429,15 @@ interface StuckEntry {
  * sind die Listen leer, und er startet nichts. `running`: die belegten Plätze
  * (Q8, Q32). `stuck`: hängengebliebene Tickets und solche, deren letzter Start
  * scheiterte (Q13, Q33). `pickable`: was er als Nächstes holt.
+ * `selectionOffer`: Es gibt noch eine lokale Auswahl (alte Regel Q3); der
+ * Dialog bietet einmal „Auswahl ins Repo übernehmen“ an (always-on-agents/20, Q109).
  */
+export const SYNC_PROBLEMS = ['offline', 'diverged', 'dirty'] as const
 export interface AutopilotState {
+  remote?: RemoteTicket[] | undefined
+  syncProblem?: (typeof SYNC_PROBLEMS)[number] | undefined
+  waitingReview?: number | undefined
+  runningHeadless?: boolean | undefined
   known: boolean
   on: boolean
   paused?: AutopilotPause | undefined
@@ -440,6 +449,7 @@ export interface AutopilotState {
   held: { ticket: string; reason: HoldReason }[]
   claimed: { ticket: string; worktree: string }[]
   stuck: StuckEntry[]
+  selectionOffer?: SelectionOffer | undefined
 }
 
 /** Der Stand, solange der Wächter Board, Worktrees oder Status noch nicht kennt. */
@@ -475,11 +485,12 @@ export function watchState(facts: WatchFacts): AutopilotState {
   // Was gerade startet oder gelang, ist nicht hängengeblieben: Seine Session ist nur noch nicht gelistet.
   const busy = new Set([...starting, ...settling.map(({ ticket }) => ticket)])
   const stuck: StuckEntry[] = [
+    ...(queue.expired ?? []).map((ticket) => ({ ticket })),
     ...queue.stuck
       .filter(({ ticket }) => !busy.has(ticket.path))
-      .map(({ ticket, worktree }) => {
+      .map(({ ticket, worktree, syncProblem }) => {
         const failed = failedOf(ticket.path)
-        return { ticket: ticket.path, worktree, ...(failed && { failed }) }
+        return { ticket: ticket.path, worktree, ...(syncProblem && { syncProblem }), ...(failed && { failed }) }
       }),
     // Ein Fehlstart steht hier auch, wenn sein Feature nicht ausgewählt ist (Q57), und neben seiner eigenen
     // Session in der Auslöserspalte (`launched`, `link-failed`, Q76).
@@ -496,7 +507,9 @@ export function watchState(facts: WatchFacts): AutopilotState {
   // Gescheitert und blockiert steht unter „Blockiert“, auch außerhalb der Auswahl (Q61).
   const blockedFailures = queue.unpicked.filter(({ ticket, reason }) => reason === 'blocked' && failedOf(ticket.path))
   return {
+    ...(queue.remote && { remote: queue.remote }),
     known: true,
+    ...(queue.waitingReview && { waitingReview: queue.waitingReview }),
     on: config.on,
     ...(memory.paused && { paused: memory.paused }),
     concurrency: config.concurrency,

@@ -1,3 +1,4 @@
+import { jsonReviews } from '@src/main/adapters/app-data/review-profile'
 import { memoryAppData } from '@tests/fakes/app-data'
 import { createAssignments } from '@src/main/workflow/assignment'
 import { mkdir } from 'node:fs/promises'
@@ -28,7 +29,7 @@ describe('Start ohne Klick (always-on-agents/03)', () => {
   it('legt zuerst den Worktree an (Basis HEAD), bereitet ihn vor und startet claude --bg darin mit Vorlage, Modell, Effort und Modus', async () => {
     const runClaude = vi.fn<ClaudeProcess['runClaude']>(started)
     const { deps, create, form, prepare } = startDependencies(runClaude)
-    deps.board.assignments = createAssignments(deps.files, memoryAppData().appData, {
+    deps.board.assignments = createAssignments(deps.files, jsonReviews(memoryAppData().appData), {
       head: async () => ({ reason: 'missing' })
     })
     const capture = vi.spyOn(deps.board.assignments, 'capture')
@@ -40,13 +41,18 @@ describe('Start ohne Klick (always-on-agents/03)', () => {
     expect(capture).toHaveBeenCalledBefore(create)
     expect(deps.board.assignments.read(environment, TICKET)?.criteria).toEqual(['a'])
     expect(form).toHaveBeenCalledWith(environment, { ticket: TICKET, feature: 'board' })
-    expect(create).toHaveBeenCalledExactlyOnceWith(environment, {
-      kind: 'new',
-      base: 'main',
-      ticket: TICKET,
-      feature: 'board',
-      short: '7f3a'
-    })
+    expect(create).toHaveBeenCalledExactlyOnceWith(
+      environment,
+      {
+        kind: 'new',
+        base: 'main',
+        ticket: TICKET,
+        feature: 'board',
+        short: '7f3a'
+      },
+      undefined,
+      'autopilot'
+    )
     expect(prepare).toHaveBeenCalledOnce()
     expect(prepare.mock.calls[0]![1]).toBe(worktree)
     // Erst der Worktree, dann die Vorbereitung, dann claude.
@@ -65,6 +71,13 @@ describe('Start ohne Klick (always-on-agents/03)', () => {
     expect(launch.prompt).toContain(`Setze ${TICKET} test-first um.`)
     expect(launch.prompt).toContain('Du arbeitest im Worktree board-12 (Branch minimap/board/12-karte, Basis main).')
     expect(launch.prompt).not.toContain('{{')
+  })
+
+  it('gibt ohne Fenster die feste Fragezeile auch in der englischen Vorlage mit', async () => {
+    const runClaude = vi.fn<ClaudeProcess['runClaude']>(started)
+    const { deps } = startDependencies(runClaude)
+    await startTicketUnattended({ ...deps, withoutWindow: true, language: () => 'en' }, environment, TICKET)
+    expect(launchOf(runClaude).prompt).toContain('**Frage:**')
   })
 
   it('schreibt stage (Zielspalte) und sessions: in die Kopie im Worktree, der Hauptordner bleibt Byte für Byte', async () => {
@@ -153,12 +166,46 @@ describe('Start ohne Klick (always-on-agents/03)', () => {
   it('„Alles erlauben“ setzt er nie, auch nicht aus ungültigen Einstellungen', async () => {
     const runClaude = vi.fn<ClaudeProcess['runClaude']>(started)
     const { deps } = startDependencies(runClaude)
-    const settings = { permissionMode: 'bypassPermissions' } as unknown as AutopilotStartSettings
+    const settings = { profile: 'full' } as unknown as AutopilotStartSettings
 
     await startTicketUnattended(deps, environment, TICKET, settings)
 
     expect(launchOf(runClaude).args).toContain('--permission-mode=auto')
     expect(launchOf(runClaude).args).not.toContain('--permission-mode=bypassPermissions')
+  })
+
+  it('startet mit dem gewählten Profil über die Abbildung seines Wegs (cli-aufrufe Q45)', async () => {
+    const runClaude = vi.fn<ClaudeProcess['runClaude']>(started)
+    const { deps } = startDependencies(runClaude)
+
+    await startTicketUnattended(deps, environment, TICKET, { profile: 'approval' })
+
+    expect(launchOf(runClaude).args).toContain('--permission-mode=manual')
+  })
+
+  it('nimmt die Abweichungen von claude.autopilot, nicht die des Terminals (Q44, Q45)', async () => {
+    const runClaude = vi.fn<ClaudeProcess['runClaude']>(started)
+    const mode = (value: string) => ({ profiles: { workspace: { 'permission-mode': { value } } } })
+    const stored = (path: string) =>
+      path === 'claude.autopilot' ? mode('dontAsk') : path === 'claude.terminal' ? mode('plan') : {}
+    const { deps } = startDependencies(runClaude, { stored })
+
+    await startTicketUnattended(deps, environment, TICKET)
+
+    expect(launchOf(runClaude).args).toContain('--permission-mode=dontAsk')
+  })
+
+  it('eine Abweichung auf bypassPermissions setzt er nicht, sondern auto', async () => {
+    const runClaude = vi.fn<ClaudeProcess['runClaude']>(started)
+    const stored = (path: string) =>
+      path === 'claude.autopilot'
+        ? { profiles: { workspace: { 'permission-mode': { value: 'bypassPermissions' } } } }
+        : {}
+    const { deps } = startDependencies(runClaude, { stored })
+
+    await startTicketUnattended(deps, environment, TICKET)
+
+    expect(launchOf(runClaude).args).toContain('--permission-mode=auto')
   })
 
   it('nimmt die in den Einstellungen gewählte Vorlage des Einstiegs', async () => {

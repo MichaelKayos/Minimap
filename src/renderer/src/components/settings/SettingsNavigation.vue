@@ -9,7 +9,7 @@
  * sehen ist.
  */
 import { computed, nextTick, useTemplateRef, watch } from 'vue'
-import { useMessages } from '../../composables/use-i18n'
+import { useCliCallMessages } from '../../composables/use-cli-call-messages'
 import { usePluginStates } from '../../composables/use-plugin-states'
 import { useSettingsNavigation } from '../../composables/use-settings-navigation'
 import { shownEntries } from '../../settings/setting-entries'
@@ -20,7 +20,7 @@ import { useViewStore } from '../../stores/view'
 import SettingsOutlineGroups from './SettingsOutlineGroups.vue'
 
 const props = defineProps<{ filterOnly?: boolean }>()
-const t = useMessages()
+const t = useCliCallMessages()
 const words = computed(() => t.value.settingsPage)
 const page = useSettingsPageStore()
 const view = useViewStore()

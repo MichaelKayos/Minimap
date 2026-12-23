@@ -8,7 +8,8 @@ import { absolutePath } from '@src/shared/brands'
 import { pathPlatformFor } from '@src/shared/path-containment'
 import { checkoutOwners } from '@src/main/adapters/checkout-owners'
 import { nodeGitFiles } from '@src/main/adapters/node-files/git-files'
-import { nativeFoldersFor } from '@src/main/app/native-lifecycle'
+import { nativeOccupancy } from '@src/main/app/native-lifecycle'
+import { nativeFoldersOf } from '@src/main/ipc/plugins/git/service'
 import { reserveAutomaticFolder } from '@src/main/app/autopilot-parts'
 import { parse } from 'valibot'
 import { nativeStart } from '@src/shared/sessions/native-provider'
@@ -26,7 +27,7 @@ async function fixture() {
   await mkdir(other)
   const ledger = checkoutOwners(profile, nodeGitFiles)
   const restarted = checkoutOwners(profile, nodeGitFiles)
-  const folders = nativeFoldersFor(
+  const folders = nativeFoldersOf(
     platform,
     {
       linkedFolders: async () => [other],
@@ -34,8 +35,11 @@ async function fixture() {
       previousWriter: restarted.occupied
     },
     nodeGitFiles,
-    { environmentSessions: async () => [] },
-    { isStartingIn: () => false, isStopping: () => false, isResuming: () => false }
+    nativeOccupancy(platform, () => ({ environmentSessions: async () => [] }), {
+      isStartingIn: () => false,
+      isStopping: () => false,
+      isResuming: () => false
+    })
   )
   return {
     root,

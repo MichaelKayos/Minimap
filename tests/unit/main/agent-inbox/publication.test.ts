@@ -53,6 +53,21 @@ describe('Dauerhafte Publikation', () => {
     return result
   }
 
+  it('führt die nächste eingereihte Publikation trotz eines Fehlers der ersten aus', async () => {
+    const failure = new Error('Prüfung abgebrochen')
+    const first = writer.publish(root, journal, input, active, {
+      witness: async () => {
+        throw failure
+      },
+      before: active
+    })
+    const next = writer.publish(root, journal, input, active, { witness: rejected, before: active })
+    expect(await Promise.allSettled([first, next])).toEqual([
+      { status: 'rejected', reason: failure },
+      { status: 'fulfilled', value: { reason: 'missing' } }
+    ])
+  })
+
   it('reserviert konkurrierende Wiederholungen einmal und bindet den Schlüssel an Inbox, Absender und Inhalt', async () => {
     const [one, two] = await Promise.all([publish(), publish()])
     expect(one).toEqual(two)

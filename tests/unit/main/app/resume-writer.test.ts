@@ -15,6 +15,7 @@ import { createWindowsPlatform } from '@src/main/adapters/platform/win32'
 import { sid } from '@tests/fakes/session-id'
 import { routeHarness } from '@tests/support/route-harness'
 import { folder, pageId, releaseNewSessionsOf, terminals } from '../sessions/new-session-fakes'
+import { cliCallsOn } from '@tests/fakes/cli-calls'
 
 it('reicht den fehlenden Prozess über das echte Anbietermodul als Ergebnis an beide Startwege weiter', async () => {
   const run = vi.fn()
@@ -26,7 +27,7 @@ it('reicht den fehlenden Prozess über das echte Anbietermodul als Ergebnis an b
     runGit: vi.fn()
   })
   const { data } = fakeClaudeData()
-  const provider = claudeProvider(platform, claudeCli(platform), data)
+  const provider = claudeProvider(cliCallsOn(platform), claudeCli(cliCallsOn(platform)), data)
   const { cli } = sessionParts(provider.sessions, data)
   const refused = { ok: false, failure: { kind: 'not-started' } }
   await expect(cli.startInBackground({ folder: '' }, folder)).resolves.toMatchObject(refused)

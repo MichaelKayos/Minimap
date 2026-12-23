@@ -11,22 +11,11 @@
  * ist die Quelle, die der Reiter „Vorlagen“ als Dateien anlegt
  * (`seedBuiltinTemplates`). Rein: ohne Dateien und ohne Oberfläche.
  *
- * Platzhalter wie in `prompt.ts`, je Einstieg:
- * - Tickets (`ticket`, `bug-ticket`, `new-ticket`, `new-bug`, `auto-ticket`,
- *   `auto-bug-ticket`): `{{datei}}`,
- *   `{{spezifikation}}`, `{{referenzen}}`, `{{auftrag}}`, `{{ticket}}` (= Datei).
- * - Features (`new-feature`): `{{name}}`, `{{ordner}}`, `{{spezifikation}}`,
- *   `{{beschreibung}}`, `{{ticket}}`.
- * - Session im Feature (`feature-session`): `{{name}}`, `{{ordner}}`, `{{spezifikation}}`.
- * - Session im Epic (`epic-session`, workflow-board/57): `{{name}}`, `{{epic}}`,
- *   `{{beschreibung}}`, `{{features}}`.
- * - Session ohne Feature (`session`): nur `{{datei}}`, die Datei aus dem
- *   Explorer, sonst leer; ohne den Platzhalter steht sie am Anfang.
- * - Worktree (`worktree`, „Zusammenführen …“): `{{worktree}}`, `{{branch}}`,
- *   `{{base}}` (worktree-management/07), ohne Branch oder Basis leer.
- * - „Prototyp erstellen“ im Studio (`prototype`): ohne Platzhalter.
- * Vorlagen für mehrere Arten von Einstiegen (Grilling, Recherche) nutzen nur
- * `{{ticket}}` und `{{spezifikation}}`, die in beiden gelten.
+ * Platzhalter: Welche Variablen es gibt, wie sie heißen und an welchem Einstieg sie gelten, steht im Verzeichnis
+ * `src/shared/template-variables/` (`registry.ts`, je Variable `names`, `uses` und `required`; Rezept
+ * `docs/howto/vorlagenvariable.md`), nicht hier. Die eingebauten Vorlagen nutzen nur die Variablen ihres Einstiegs;
+ * Vorlagen für mehrere Arten von Einstiegen (Grilling, Recherche) nur `{{ticket}}` und `{{spezifikation}}`, die in
+ * beiden gelten. Die Vorlage „Clickdummy“ für „Prototyp erstellen“ im Studio (`prototype`) hat keine.
  *
  * Für `session` gibt es eigene Vorlagen (session-templates/07), auch für
  * Grilling und Recherche: Eine Vorlage hat einen Text für alle ihre
@@ -34,12 +23,18 @@
  * Ticket fest“ nicht sinnvoll füllen. Zudem setzte die Datei aus dem Explorer
  * ihre Erwähnung sonst vor den Skill (`@pfad /grilling`); diese Vorlagen
  * nennen sie darum mit `{{datei}}` hinter dem Skill.
+ *
+ * Wiederholte Sätze sind Bausteine des Prompt-Katalogs (cli-aufrufe/23,
+ * `template-variables/bausteine.ts`): Der rohe Text zeigt `{{baustein:…}}`,
+ * gefüllt wird er mit den wirksamen Prompttexten, auch überschriebenen.
  */
-import { CHECK_RED_LINE } from '../autopilot/check-red'
+import { CHECK_RED_LINE, QUESTION_LINE } from '../autopilot/check-red'
 import { messagesFor, type Language } from '../i18n'
+import { catalogueTexts, fillPlaceholders } from '../prompts/text-of'
 import { reviewColumn } from './board'
 import type { WorkflowConfig } from './model'
-import { defaultBoardPrompts, defaultFeaturePrompts, defaultPrompts, planningTasks, reviewTasks } from './prompt'
+import { defaultBoardPrompts, defaultFeaturePrompts, defaultPrompts } from './prompt'
+import { planningTasks, reviewTasks } from './session-tasks'
 import type { SessionTemplate, TemplateEntry } from './templates'
 
 /** Was der eingebaute Satz von der Workflow-Konfiguration braucht. */
@@ -94,57 +89,57 @@ const starters: Record<
   de: {
     'neue-session': {
       prompt:
-        'Wir arbeiten am Feature „{{name}}“ in {{ordner}}/. Lies zuerst CLAUDE.md und docs/agents/issue-tracker.md. Die Spezifikation steht in {{spezifikation}}, die Tickets unter {{ordner}}/issues/.\n\nWarte auf meine nächste Nachricht.'
+        'Wir arbeiten am Feature „{{name}}“ in {{ordner}}/. {{baustein:claude-md-zuerst}}. Die Spezifikation steht in {{spezifikation}}, die Tickets unter {{ordner}}/issues/.\n\n{{baustein:warten}}.'
     },
     grilling: {
       prompt:
-        '/grilling {{ticket}}\n\nLies zuerst CLAUDE.md und docs/agents/issue-tracker.md. Ziehe {{spezifikation}} heran.\n\nFrag mich, immer nur eine Frage auf einmal. Halte jede Entscheidung in der Spezifikation fest und offene Fragen unter „Comments“ im Ticket.' +
+        '/grilling {{ticket}}\n\n{{baustein:claude-md-zuerst}}. Ziehe {{spezifikation}} heran.\n\nFrag mich, {{baustein:eine-frage}}. Halte jede Entscheidung in der Spezifikation fest und offene Fragen unter „Comments“ im Ticket.' +
         planningTasks.de
     },
     umsetzen: {
       prompt:
-        '/tdd Setze {{datei}} um.\n\nLies zuerst CLAUDE.md und docs/agents/issue-tracker.md. Ziehe {{spezifikation}} heran.\n\n{{referenzen}}{{auftrag}}\n\nSchreibe unter jedes abgehakte Kriterium einen Beleg im Format `  - Beleg: <art> · <text> · <commit>` mit dem Commit, auf dem du geprüft hast.\n\nBerichte über Ergebnis, Prüfungen und offene Entscheidungen. Ergänze Abweichungen unter „Comments“.'
+        '/tdd Setze {{datei}} um.\n\n{{baustein:claude-md-zuerst}}. Ziehe {{spezifikation}} heran.\n\n{{referenzen}}{{auftrag}}\n\nSchreibe unter jedes abgehakte Kriterium einen Beleg im Format `  - Beleg: <art> · <text> · <commit>` mit dem Commit, auf dem du geprüft hast.\n\n{{baustein:bericht}}. Ergänze Abweichungen unter „Comments“.'
     },
     review: {
       prompt:
-        '/code-review Prüfe die Arbeit zu {{datei}} gegen {{spezifikation}}.\n\nLies zuerst CLAUDE.md und docs/agents/issue-tracker.md, Abschnitt zur Nachprüfung. ' +
+        '/code-review Prüfe die Arbeit zu {{datei}} gegen {{spezifikation}}.\n\n{{baustein:claude-md-zuerst}}, Abschnitt zur Nachprüfung. ' +
         reviewTasks.de
     },
     'bug-diagnose': {
       prompt:
-        '/diagnosing-bugs {{datei}}\n\nLies zuerst CLAUDE.md und docs/agents/issue-tracker.md. Ziehe {{spezifikation}} heran.\n\n{{referenzen}}Stelle den Fehler zuerst mit einem scheiternden Test nach, bevor du ihn behebst.\n\n{{auftrag}}'
+        '/diagnosing-bugs {{datei}}\n\n{{baustein:claude-md-zuerst}}. Ziehe {{spezifikation}} heran.\n\n{{referenzen}}Stelle den Fehler zuerst mit einem scheiternden Test nach, bevor du ihn behebst.\n\n{{auftrag}}'
     },
     recherche: {
       prompt:
-        '/research Kläre die offene Frage zu {{ticket}} anhand von Primärquellen.\n\nLies zuerst CLAUDE.md und docs/agents/issue-tracker.md. Ziehe {{spezifikation}} heran. Halte Befunde und offene Punkte in der Spezifikation oder im Ticket fest.'
+        '/research Kläre die offene Frage zu {{ticket}} anhand von Primärquellen.\n\n{{baustein:claude-md-zuerst}}. Ziehe {{spezifikation}} heran. Halte Befunde und offene Punkte in der Spezifikation oder im Ticket fest.'
     }
   },
   en: {
     'neue-session': {
       prompt:
-        'We are working on the feature "{{name}}" in {{folder}}/. Read CLAUDE.md and docs/agents/issue-tracker.md first. The spec is in {{spec}}, the tickets are under {{folder}}/issues/.\n\nWait for my next message.'
+        'We are working on the feature "{{name}}" in {{folder}}/. {{baustein:claude-md-zuerst}}. The spec is in {{spec}}, the tickets are under {{folder}}/issues/.\n\n{{baustein:warten}}.'
     },
     grilling: {
       prompt:
-        '/grilling {{ticket}}\n\nRead CLAUDE.md and docs/agents/issue-tracker.md first. Use {{spec}}.\n\nAsk me one question at a time. Record every decision in the spec and open questions under "Comments" in the ticket.' +
+        '/grilling {{ticket}}\n\n{{baustein:claude-md-zuerst}}. Use {{spec}}.\n\nAsk me {{baustein:eine-frage}}. Record every decision in the spec and open questions under "Comments" in the ticket.' +
         planningTasks.en
     },
     umsetzen: {
       prompt:
-        '/tdd Implement {{file}}.\n\nRead CLAUDE.md and docs/agents/issue-tracker.md first. Use {{spec}}.\n\n{{references}}{{task}}\n\nUnder each ticked criterion, record evidence as `  - Beleg: <art> · <text> · <commit>` with the commit you checked.\n\nReport the result, the checks you ran and open decisions. Add deviations under "Comments".'
+        '/tdd Implement {{file}}.\n\n{{baustein:claude-md-zuerst}}. Use {{spec}}.\n\n{{references}}{{task}}\n\nUnder each ticked criterion, record evidence as `  - Beleg: <art> · <text> · <commit>` with the commit you checked.\n\n{{baustein:bericht}}. Add deviations under "Comments".'
     },
     review: {
       prompt:
-        '/code-review Review the work for {{file}} against {{spec}}.\n\nRead CLAUDE.md and docs/agents/issue-tracker.md first, the part on reviewing. ' +
+        '/code-review Review the work for {{file}} against {{spec}}.\n\n{{baustein:claude-md-zuerst}}, the part on reviewing. ' +
         reviewTasks.en
     },
     'bug-diagnose': {
       prompt:
-        '/diagnosing-bugs {{file}}\n\nRead CLAUDE.md and docs/agents/issue-tracker.md first. Use {{spec}}.\n\n{{references}}Reproduce the bug with a failing test before you fix it.\n\n{{task}}'
+        '/diagnosing-bugs {{file}}\n\n{{baustein:claude-md-zuerst}}. Use {{spec}}.\n\n{{references}}Reproduce the bug with a failing test before you fix it.\n\n{{task}}'
     },
     recherche: {
       prompt:
-        '/research Answer the open question in {{ticket}} using primary sources.\n\nRead CLAUDE.md and docs/agents/issue-tracker.md first. Use {{spec}}. Record findings and open points in the spec or the ticket.'
+        '/research Answer the open question in {{ticket}} using primary sources.\n\n{{baustein:claude-md-zuerst}}. Use {{spec}}. Record findings and open points in the spec or the ticket.'
     }
   }
 }
@@ -158,50 +153,50 @@ const free: Record<Language, Record<FreeId, Words>> = {
   de: {
     'idee-zu-feature': {
       prompt:
-        'Ich habe eine Idee, die wir zuerst gemeinsam ausarbeiten. Lies zuerst CLAUDE.md und docs/agents/issue-tracker.md.\n\nFrag mich nach Ziel, Nutzern, Umfang, Grenzen und offenen Fragen, immer nur eine Frage auf einmal. Wenn das Bild klar ist, schlag mir vor, zu welchem Bereich unter .scratch/ die Idee gehört oder ob sie einen neuen braucht, und welche Tickets daraus werden. Lege nach meiner Zustimmung Feature, spec.md und Tickets nach docs/agents/issue-tracker.md an.\n\nWarte auf meine nächste Nachricht mit der Idee.' +
+        'Ich habe eine Idee, die wir zuerst gemeinsam ausarbeiten. {{baustein:claude-md-zuerst}}.\n\nFrag mich nach Ziel, Nutzern, Umfang, Grenzen und offenen Fragen, {{baustein:eine-frage}}. Wenn das Bild klar ist, schlag mir vor, zu welchem Bereich unter .scratch/ die Idee gehört oder ob sie einen neuen braucht, und welche Tickets daraus werden. Lege nach meiner Zustimmung Feature, spec.md und Tickets nach docs/agents/issue-tracker.md an.\n\n{{baustein:warten}} mit der Idee.' +
         planningTasks.de
     },
     'worktree-vorbereiten': {
       prompt:
-        'Bereite diesen Ordner für die Arbeit vor. Lies zuerst CLAUDE.md und, falls es sie gibt, docs/agents/.\n\nInstalliere die Abhängigkeiten und prüfe, ob Build und Tests laufen, mit den Befehlen, die das Projekt dafür vorsieht. Berichte kurz, was du getan hast und was nicht klappte.\n\nSetze danach nichts um, sondern warte auf meinen Auftrag.'
+        'Bereite diesen Ordner für die Arbeit vor. {{baustein:claude-md-und-agents}}.\n\nInstalliere die Abhängigkeiten und prüfe, ob Build und Tests laufen, mit den Befehlen, die das Projekt dafür vorsieht. Berichte kurz, was du getan hast und was nicht klappte.\n\nSetze danach nichts um, sondern warte auf meinen Auftrag.'
     },
     'grilling-ohne-ticket': {
       prompt:
-        '/grilling {{datei}}\n\nLies zuerst CLAUDE.md und docs/agents/issue-tracker.md. Es gibt noch kein Ticket: Frag mich zuerst, worum es geht.\n\nFrag mich, immer nur eine Frage auf einmal. Fasse am Ende Entscheidungen und offene Fragen zusammen und schlag vor, wo wir sie festhalten.' +
+        '/grilling {{datei}}\n\n{{baustein:claude-md-zuerst}}. Es gibt noch kein Ticket: Frag mich zuerst, worum es geht.\n\nFrag mich, {{baustein:eine-frage}}. Fasse am Ende Entscheidungen und offene Fragen zusammen und schlag vor, wo wir sie festhalten.' +
         planningTasks.de
     },
     'recherche-ohne-ticket': {
       prompt:
-        '/research {{datei}}\n\nLies zuerst CLAUDE.md und docs/agents/issue-tracker.md. Es gibt noch kein Ticket: Frag mich zuerst nach der Frage, wenn sie nicht schon feststeht.\n\nKläre sie anhand von Primärquellen. Halte Befunde und offene Punkte fest und schlag vor, wo sie hingehören.'
+        '/research {{datei}}\n\n{{baustein:claude-md-zuerst}}. Es gibt noch kein Ticket: Frag mich zuerst nach der Frage, wenn sie nicht schon feststeht.\n\nKläre sie anhand von Primärquellen. Halte Befunde und offene Punkte fest und schlag vor, wo sie hingehören.'
     },
     // „Prototyp erstellen“ im Reiter „Studio“ (design-studio/08, Q8): Die Datei erkennt das Studio als Clickdummy.
     clickdummy: {
       prompt:
-        'Baue einen Clickdummy: eine klickbare HTML-Datei unter .scratch/<bereich>/prototype/<thema>/clickdummy.html. Lies zuerst CLAUDE.md und, falls es sie gibt, docs/agents/.\n\nFrag mich zuerst nach Bereich, Thema und dem Bildschirm, den er zeigen soll, immer nur eine Frage auf einmal. Übernimm das Aussehen der App aus ihrem Code: Farben, Schrift, Abstände und Bausteine. Alles steht in dieser einen Datei, ohne Build und ohne Netz.\n\nNenne zum Schluss den Pfad der Datei.'
+        'Baue einen Clickdummy: eine klickbare HTML-Datei unter .scratch/<bereich>/prototype/<thema>/clickdummy.html. {{baustein:claude-md-und-agents}}.\n\nFrag mich zuerst nach Bereich, Thema und dem Bildschirm, den er zeigen soll, {{baustein:eine-frage}}. Übernimm das Aussehen der App aus ihrem Code: Farben, Schrift, Abstände und Bausteine. Alles steht in dieser einen Datei, ohne Build und ohne Netz.\n\nNenne zum Schluss den Pfad der Datei.'
     }
   },
   en: {
     'idee-zu-feature': {
       prompt:
-        'I have an idea that we will work out together first. Read CLAUDE.md and docs/agents/issue-tracker.md first.\n\nAsk me about the goal, users, scope, limits and open questions, one question at a time. Once the picture is clear, propose which area under .scratch/ the idea belongs to or whether it needs a new one, and which tickets come out of it. After I agree, create the feature, spec.md and tickets following docs/agents/issue-tracker.md.\n\nWait for my next message with the idea.' +
+        'I have an idea that we will work out together first. {{baustein:claude-md-zuerst}}.\n\nAsk me about the goal, users, scope, limits and open questions, {{baustein:eine-frage}}. Once the picture is clear, propose which area under .scratch/ the idea belongs to or whether it needs a new one, and which tickets come out of it. After I agree, create the feature, spec.md and tickets following docs/agents/issue-tracker.md.\n\n{{baustein:warten}} with the idea.' +
         planningTasks.en
     },
     'worktree-vorbereiten': {
       prompt:
-        'Prepare this folder for work. Read CLAUDE.md first and, if it exists, docs/agents/.\n\nInstall the dependencies and check that the build and the tests run, with the commands the project provides for it. Report briefly what you did and what did not work.\n\nDo not implement anything after that; wait for my instructions.'
+        'Prepare this folder for work. {{baustein:claude-md-und-agents}}.\n\nInstall the dependencies and check that the build and the tests run, with the commands the project provides for it. Report briefly what you did and what did not work.\n\nDo not implement anything after that; wait for my instructions.'
     },
     'grilling-ohne-ticket': {
       prompt:
-        '/grilling {{file}}\n\nRead CLAUDE.md and docs/agents/issue-tracker.md first. There is no ticket yet: first ask me what it is about.\n\nAsk me one question at a time. At the end, sum up the decisions and open questions and propose where to record them.' +
+        '/grilling {{file}}\n\n{{baustein:claude-md-zuerst}}. There is no ticket yet: first ask me what it is about.\n\nAsk me {{baustein:eine-frage}}. At the end, sum up the decisions and open questions and propose where to record them.' +
         planningTasks.en
     },
     'recherche-ohne-ticket': {
       prompt:
-        '/research {{file}}\n\nRead CLAUDE.md and docs/agents/issue-tracker.md first. There is no ticket yet: first ask me for the question unless it is already clear.\n\nAnswer it using primary sources. Record findings and open points and propose where they belong.'
+        '/research {{file}}\n\n{{baustein:claude-md-zuerst}}. There is no ticket yet: first ask me for the question unless it is already clear.\n\nAnswer it using primary sources. Record findings and open points and propose where they belong.'
     },
     clickdummy: {
       prompt:
-        'Build a clickdummy: a clickable HTML file at .scratch/<area>/prototype/<topic>/clickdummy.html. Read CLAUDE.md first and, if it exists, docs/agents/.\n\nFirst ask me for the area, the topic and the screen it should show, one question at a time. Take the look of the app from its code: colours, font, spacing and components. Everything is in this one file, without a build and without the network.\n\nAt the end, name the path of the file.'
+        'Build a clickdummy: a clickable HTML file at .scratch/<area>/prototype/<topic>/clickdummy.html. {{baustein:claude-md-und-agents}}.\n\nFirst ask me for the area, the topic and the screen it should show, {{baustein:eine-frage}}. Take the look of the app from its code: colours, font, spacing and components. Everything is in this one file, without a build and without the network.\n\nAt the end, name the path of the file.'
     }
   }
 }
@@ -228,11 +223,11 @@ const merge: Record<Language, Words> = {
 const epicWords: Record<Language, Words> = {
   de: {
     prompt:
-      'Wir arbeiten am Epic „{{name}}“. Lies zuerst CLAUDE.md und docs/agents/issue-tracker.md.\n\n{{beschreibung}}Zum Epic gehören diese Features, jedes mit seinen Tickets unter <Ordner>/issues/:\n{{features}}\n\nEin Feature gehört zum Epic durch die Zeile epic: "{{epic}}" in der Frontmatter seiner spec.md.\n\nWarte auf meine nächste Nachricht.'
+      'Wir arbeiten am Epic „{{name}}“. {{baustein:claude-md-zuerst}}.\n\n{{beschreibung}}Zum Epic gehören diese Features, jedes mit seinen Tickets unter <Ordner>/issues/:\n{{features}}\n\nEin Feature gehört zum Epic durch die Zeile epic: "{{epic}}" in der Frontmatter seiner spec.md.\n\n{{baustein:warten}}.'
   },
   en: {
     prompt:
-      'We are working on the epic "{{name}}". Read CLAUDE.md and docs/agents/issue-tracker.md first.\n\n{{description}}These features belong to the epic, each with its tickets under <folder>/issues/:\n{{features}}\n\nA feature belongs to the epic through the line epic: "{{epic}}" in the frontmatter of its spec.md.\n\nWait for my next message.'
+      'We are working on the epic "{{name}}". {{baustein:claude-md-zuerst}}.\n\n{{description}}These features belong to the epic, each with its tickets under <folder>/issues/:\n{{features}}\n\nA feature belongs to the epic through the line epic: "{{epic}}" in the frontmatter of its spec.md.\n\n{{baustein:warten}}.'
   }
 }
 
@@ -259,11 +254,15 @@ interface AutoParts {
   report: string
 }
 
+/** Auch eigene Vorlagen bekommen den Hinweis, wenn niemand im Fenster antworten kann (Q99). */
+export function headlessNote(language: Language) {
+  return messagesFor(language).autopilot.headlessNote(QUESTION_LINE)
+}
+
 const autoParts: Record<Language, AutoParts> = {
   de: {
     task: '{{referenzen}}{{auftrag}}',
-    unattended:
-      'Du arbeitest ohne mich: Der Autopilot hat dich in einem eigenen Worktree gestartet, den Minimap schon angelegt hat. Arbeite im aktuellen Ordner, lege keinen weiteren Worktree an und wechsle nicht den Branch. Statt zu fragen, gilt: Basis ist der aktuelle HEAD, das Ergebnis bleibt auf diesem Branch, kein Merge, kein Push. Frag nur bei echter Unklarheit.',
+    unattended: '{{baustein:autopilot-worktree}}',
     steps: [
       'Prüfe vor dem parallelen Bauen und vor den vollen Prüfungen freien Speicher und Kerne des Rechners und was andere Sessions schon laufen lassen, und lass nur so viele Subagents und schwere Läufe nebeneinander laufen, wie sie erlauben; ist es knapp, nimm weniger Subagents und führe die schweren Prüfungen nacheinander aus.',
       '',
@@ -277,12 +276,12 @@ const autoParts: Record<Language, AutoParts> = {
       '6. Abschließen: Führe die vollen Prüfungen erneut aus. Sind sie grün, schließe ab, wie der Auftrag oben sagt.'
     ],
     red: `Ist eine Prüfung am Ende rot, stelle das Ticket nicht weiter: Lass stage, wie es ist, und schreib unter „Comments“ ins Ticket eine Zeile, die mit \`${CHECK_RED_LINE}\` beginnt, darunter die Ausgabe der Prüfung.`,
-    report: 'Berichte über Ergebnis, Prüfungen und offene Entscheidungen. Ergänze Abweichungen unter „Comments“.'
+    report:
+      'Pushe zum Schluss die Änderungen und öffne oder ergänze einen Draft-PR in den ausgecheckten Branch des Hauptordners. {{baustein:bericht}}. Ergänze Abweichungen unter „Comments“.'
   },
   en: {
     task: '{{references}}{{task}}',
-    unattended:
-      'You are working without me: the Autopilot started you in a worktree of your own that Minimap already created. Work in the current folder; do not create another worktree and do not switch branches. Instead of asking, these answers apply: the base is the current HEAD, the result stays on this branch, no merge, no push. Ask only on real ambiguity.',
+    unattended: '{{baustein:autopilot-worktree}}',
     steps: [
       "Before building in parallel and before the full checks, check the machine's free memory and cores and what other sessions already run, and run only as many subagents and heavy runs side by side as they allow; when resources are short, use fewer subagents and run the heavy checks one after another.",
       '',
@@ -296,7 +295,8 @@ const autoParts: Record<Language, AutoParts> = {
       '6. Finish: run the full checks again. If they are green, finish as the task above says.'
     ],
     red: `If a check is red at the end, do not move the ticket on: leave stage as it is and write under "Comments" in the ticket a line starting with \`${CHECK_RED_LINE}\` (exactly these words), followed by the output of the check.`,
-    report: 'Report the result, the checks you ran and open decisions. Add deviations under "Comments".'
+    report:
+      'Finally push the changes and open or update a draft PR targeting the branch checked out in the main folder. {{baustein:bericht}}. Add deviations under "Comments".'
   }
 }
 
@@ -327,7 +327,7 @@ function autoWords(language: Language, id: AutoId): Words {
       parts.steps.join('\n'),
       parts.red,
       parts.report,
-      messagesFor(language).workflow.delivery.explainChanges
+      '{{baustein:zusatzaenderungen}}'
     ].join('\n\n')
   }
 }
@@ -369,6 +369,8 @@ const configured = (value: string | undefined, fallback: string): string => (val
 export function builtinTemplates(language: Language, source: BuiltinSource, adoptPrompts = true): SessionTemplate[] {
   const own = starters[language]
   const labels = messagesFor(language).workflow.templates.builtin
+  // Die Nacharbeit nimmt `delivery.rework` in der Vorgabe (cli-aufrufe/22): Mit `{{column}}` ist er kein Baustein (23).
+  const texts = catalogueTexts(language)
   const review = reviewColumn(source as WorkflowConfig)
   const make = (
     id: (typeof builtinTemplateIds)[number],
@@ -390,13 +392,15 @@ export function builtinTemplates(language: Language, source: BuiltinSource, adop
     make('grilling', own.grilling, ['ticket', 'new-feature']),
     make(
       'umsetzen',
-      { prompt: own.umsetzen.prompt + '\n\n' + messagesFor(language).workflow.delivery.explainChanges },
+      { prompt: own.umsetzen.prompt + '\n\n{{baustein:zusatzaenderungen}}' },
       ['ticket', 'new-ticket'],
       [],
       review?.id
     ),
     make('review', own.review, ['ticket']),
-    make('nacharbeit', { prompt: messagesFor(language).workflow.delivery.reworkPrompt(review?.id ?? '') }, ['ticket']),
+    make('nacharbeit', { prompt: fillPlaceholders(texts('delivery.rework'), { column: review?.id ?? '' }) }, [
+      'ticket'
+    ]),
     make('bug-diagnose', own['bug-diagnose'], ['bug-ticket', 'new-bug'], ['bug-ticket', 'new-bug']),
     make('recherche', own.recherche, ['ticket', 'new-feature']),
     make(

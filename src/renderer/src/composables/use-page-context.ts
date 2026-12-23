@@ -43,7 +43,10 @@ export function attachPage(draft: Draft, capabilities: NativeCapabilities | unde
   draft.references = draft.references.filter((item) => !attached.has(toRaw(item)))
   if (!store.included) return
   const context = store.context
-  const items: Reference[] = [{ kind: 'quote', text: pageQuote(context, m().sidebar.pageContext) }]
+  const words = m()
+  const items: Reference[] = [
+    { kind: 'quote', text: pageQuote(context, { page: words.sidebar.pageContext, status: words.status }) }
+  ]
   const entry = context.file === undefined ? undefined : safeParse(filledEntry, context.file)
   if (entry?.success && atRoot && capabilities?.features.references === 'confirmed')
     items.unshift({ kind: 'file', entry: entry.output })

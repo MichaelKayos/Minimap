@@ -2,17 +2,15 @@ import { createHash } from 'node:crypto'
 import { currentTicket, returnArchive } from './return-history'
 import type { AbsolutePath, EntryPath } from '../../shared/brands'
 import { ticketWorktrees, patchVersion } from '../../shared/git/ticket-changes'
-import { changedFilesOf, type UncommittedFile } from '../../shared/git/worktree-details'
+import type { UncommittedFile } from '../../shared/git/worktree-details'
 import { isFullHash } from '../../shared/git/history'
 import { isReviewArtifact, withoutReviewArtifacts } from '../../shared/git/review-artifacts'
-import type { GitCli } from '../ports/git-cli'
+import type { GitReview, GitWorkflow } from '../ports/git'
 import type { Ticket } from '../../shared/workflow/model'
 import { repetitions } from '../../shared/workflow/repeat-check'
 import type { ReturnSnapshot, ReviewSelection } from '../../shared/workflow/return-history'
 import type { Session } from '../../shared/session'
-import { acceptedFiles, fileReviews } from '../git'
 import { createWorkflowRuns } from '../workflows'
-import type { AppData } from '../ports/app-data'
 import type { Connection } from '../ports/connection'
 import type { ReturnSources, ReviewParts, ReviewTrees as Trees } from './review-parts'
 import { createReviewThreads } from './review-threads'
@@ -52,7 +50,7 @@ export async function captureCode(
   choice: ReviewSelection | undefined,
   trees: Trees,
   sessions: Session[],
-  data: AppData
+  review: Pick<GitReview, 'accepted'>
 ): Promise<ReturnSnapshot['code']> {
   const candidates = ticketWorktrees(item, trees.viewsOf(root), (id) => sessions.find((s) => s.id === id))
   const selected = choice
@@ -65,8 +63,9 @@ export async function captureCode(
   const current = await trees.details(root, worktree)
   if (!current.ok || (choice && current.head !== choice.head)) return null
   const { head = null, files, uncommitted } = current
-  const accepted = acceptedFiles(fileReviews(data).read(root, { ticket: item.path, worktree }))
-  if (!accepted) return null
+  const read = await review.accepted(root, { ticket: item.path, worktree })
+  if ('reason' in read) return null
+  const accepted = read.value
   const open = await openChanges(root, worktree, trees, uncommitted ?? [])
   const after = await trees.details(root, worktree)
   const stable = after.ok && after.head === head && JSON.stringify(after.uncommitted) === JSON.stringify(uncommitted)
@@ -90,14 +89,14 @@ async function captureChat(
   root: AbsolutePath,
   path: string
 ): Promise<ReturnSnapshot['chat']> {
-  const api = createReviewThreads(parts.registry, parts.appData, parts.inboxCoordinator)
-  const found = await api.reviewThread({ path }, sender)
+  const threads = parts.reviewThreads?.()
+  if (!threads) return null
+  const found = await createReviewThreads(parts.registry, parts.reviewProfile, threads).reviewThread({ path }, sender)
   if ('reason' in found) return null
   const { thread } = found
-  const messages = thread.chatId
-    ? (parts.returnSources?.inbox.current(root)?.threads.find((t) => t.id === thread.chatId)?.messages ?? null)
-    : []
-  return { ...thread, messages }
+  if (!thread.chatId) return { ...thread, messages: [] }
+  const read = await threads.messages({ root, chatId: thread.chatId }).catch(() => ({ reason: 'unavailable' as const }))
+  return { ...thread, messages: 'value' in read ? read.value : null }
 }
 
 export function returnSources(
@@ -110,16 +109,16 @@ export function returnSources(
     const source = parts.returnSources
     if (!source || !selection) return null
     const sessions = await source.sessions(environment).catch(() => [])
-    return captureCode(environment, item, selection, source.trees, sessions, parts.appData).catch(() => null)
+    return captureCode(environment, item, selection, source.trees, sessions, source.review).catch(() => null)
   }
   return {
     codeOf,
-    data: parts.appData,
+    data: parts.reviewProfile,
     async sources(item: Ticket, selection: ReviewSelection | undefined) {
       const missing: ReturnSnapshot['missing'] = []
       const chat = root ? await captureChat(parts, sender, root, item.path).catch(() => null) : null
       if (!chat?.messages || chat.pending) missing.push('chat')
-      const runs = createWorkflowRuns(parts.appData, environment).list()
+      const runs = createWorkflowRuns(parts.workflows, environment).list()
       const checks =
         'runs' in runs
           ? [
@@ -140,21 +139,21 @@ export function returnSources(
 }
 
 export function readReturns(parts: ReviewParts, root: AbsolutePath, environment: AbsolutePath, path: EntryPath) {
-  const { appData, files } = parts
-  return returnArchive(appData, root, path).history(currentTicket(parts.board.state, files, environment, path))
+  const { reviewProfile, files } = parts
+  return returnArchive(reviewProfile, root, path).history(currentTicket(parts.board.state, files, environment, path))
 }
 
 async function committedSince(
-  git: Pick<GitCli, 'isMerged' | 'changedFiles'>,
+  git: Pick<GitWorkflow, 'isMerged' | 'changedFiles'>,
   root: AbsolutePath,
   before: string,
   head: string
 ) {
   if (before === head) return new Set<string>()
   const ancestor = await git.isMerged(root, before, head)
-  if ('reason' in ancestor || ancestor.exitCode !== 0) return
-  const files = changedFilesOf(await git.changedFiles(root, before, head))
-  if (files) return new Set(files.map((file) => file.path))
+  if ('reason' in ancestor || !ancestor.value) return
+  const files = await git.changedFiles(root, before, head)
+  if ('value' in files) return new Set(files.value.map((file) => file.path))
   return
 }
 

@@ -1,6 +1,6 @@
 import type { Session } from '../session'
 import { sameTarget, targets } from '../provider-settings'
-import type { ProviderTarget } from '../sessions/provider-offer'
+import type { ProviderTarget } from '../sessions/provider-target'
 
 /** Nur der Hintergrundstart liefert die Session-ID und kann report_result mitgeben.
  * Der direkte Start liefert eine Shell-ID. Chat-Zustellung folgt mit Studio 23. */

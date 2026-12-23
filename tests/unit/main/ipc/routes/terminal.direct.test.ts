@@ -21,12 +21,13 @@ describe('Route terminal.attach für direkte PTY-Sessions (gemini-integration/04
     done({
       id: sessionId,
       direct: true,
-      directCommand: { command, cwd: ENVIRONMENT },
+      directCommand: { command, cwd: ENVIRONMENT, instanceId: 'gemini' },
       launch: { root: ENVIRONMENT, cwd: ENVIRONMENT }
     })
 
     const result = await app.attach(sessionId, page)
     expect(result).toEqual({ ok: true, attached: true })
+    expect(app.runtime).toHaveBeenCalledWith(expect.stringMatching(/^t[0-9]+$/), ENVIRONMENT, 'gemini')
     expect(app.ptys.spawned).toHaveLength(1)
     expect(app.ptys.spawned[0]?.request.file).toBe('/opt/homebrew/bin/agy')
   })

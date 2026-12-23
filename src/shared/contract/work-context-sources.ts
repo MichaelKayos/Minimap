@@ -15,7 +15,7 @@ import {
   type SourcesView
 } from '../work-contexts/sources'
 import { event, request } from './define'
-import { access } from './work-contexts'
+import { access, confirmedAt } from './work-contexts'
 
 const session = v.pipe(v.string(), v.nonEmpty(), v.maxLength(200))
 const source = v.object({ session, contextId: idSchema })
@@ -49,5 +49,5 @@ export const workContextSources = {
     out: done
   }),
   /** Erst nach der bestätigten Transaktion: Quellen oder Verwendungen einer Session haben sich geändert. */
-  changed: event('work-context-sources.changed', v.object({ session }))
+  changed: event('work-context-sources.changed', v.object({ session, ...confirmedAt }), { role: 'state' })
 }

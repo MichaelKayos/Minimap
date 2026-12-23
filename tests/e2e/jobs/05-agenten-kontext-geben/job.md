@@ -81,3 +81,22 @@ Datei: `pfad-an-eine-shell-geben.e2e.mjs`
 3. `README.md` auf die Shell ziehen → die Tastatur ist in der Shell.
 4. Ordner `docs` auf die Shell ziehen → die Tastatur ist in der Shell.
 5. Puffer der Shell → `fake$ <Pfad README.md> <Pfad docs> ` in einer Eingabezeile (gequotet wie die Shell des Systems, `shellQuotedPath`), nichts abgeschickt.
+
+## 6. Ansicht an einen fremden Agenten geben
+
+Datei: `ansicht-an-einen-fremden-agenten-geben.e2e.mjs` (agenten-zugriff/08)
+
+- **Auslöser:** Ein fremder Agent (MCP-Client mit benanntem Client-Token) fragt `view_show`; der Nutzer erteilt den Zugriff in der Anfrage, sieht ihn in der Liste der Statusleiste und beendet ihn in derselben Liste der Einstellungen (agenten-zugriff/17).
+- **Ergebnis:** Erst `access-pending`, nach „Erteilen“ die Ansicht des Fensters mit Datei als Verweis, nach „Beenden“ `access-revoked`.
+- **Grenzen:** MCP-Endpunkt über HTTP (`/mcp/minimap`), Tor und Register der Zugriffe im Hauptprozess, Anfrage und Statusleiste im Fenster. Das Client-Token legt der Treiber an (`host.clientTokens`), bis die Oberfläche es kann (agenten-zugriff/15b); den Blick (`view_capture`) ergänzt agenten-zugriff/09.
+
+### Journey: Ein fremder Client liest nach der Erteilung Datei und Zeile, nach dem Beenden access-revoked
+
+1. Nordlicht öffnen, Endpunkt auf einem freien Port starten, `README.md` öffnen → die Vorschau zeigt die Datei.
+2. Client-Token „E2E-Client“ für Nordlicht anlegen → ein Token.
+3. `view_show` → `access-pending`; die Statusleiste zeigt „E2E-Client fragt an“.
+4. Anfrage öffnen, „Erteilen“ (Ansicht) → die Anfrage schließt, die Statusleiste zeigt „E2E-Client liest mit“.
+5. `view_show` → `subject` ist die Datei `README.md`, `text` nennt „Datei · README.md“.
+6. Statusleiste öffnen → die Liste nennt „E2E-Client“ mit „Beenden“.
+7. „Einstellungen“ → dieselbe Liste unter *Zugriff*; dort „Beenden“ → „Kein Zugriff“.
+8. `view_show` → `access-revoked`.

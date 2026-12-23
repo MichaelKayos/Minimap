@@ -54,6 +54,7 @@ if (existsSync(prebuilds)) {
 }
 
 problems.push(...inboxPackageProblems(resources, 'minimap-inbox'))
+problems.push(...inboxPackageProblems(resources, 'minimap'))
 if (problems.length) {
   for (const problem of problems) console.error(problem)
   process.exit(1)

@@ -115,6 +115,21 @@ export const workflowLibrary = {
         'Ergebnisse prüfen',
         'Ticket übergeben'
       ]
+    },
+    {
+      name: 'Projekt aufsetzen',
+      steps: [
+        { name: 'Abhängigkeiten installieren', command: '<Installationsbefehl>' },
+        { name: 'Umgebung prüfen', command: '<Prüfbefehl>' },
+        { name: 'Erster Build', command: '<Build-Befehl>' },
+        { name: 'Erster Test', command: '<Testbefehl>' },
+        {
+          name: 'Ticket-Konventionen lesen',
+          prompt:
+            'Lies AGENTS.md und die Dateien unter docs/agents/. Fasse zusammen, wo Tickets liegen, welche Status es gibt und wie eine Abnahme abläuft.'
+        },
+        { name: 'Offene Fragen klären', answers: true }
+      ]
     }
   ]
 }

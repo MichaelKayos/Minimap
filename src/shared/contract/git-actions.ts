@@ -128,13 +128,14 @@ export const gitActions = {
     out: v.nullable(digest),
     reads: true
   }),
-  publishing: event('git-actions.publishing', v.object({ requestId, force: v.boolean() })),
+  publishing: event('git-actions.publishing', v.object({ requestId, force: v.boolean() }), { role: 'command' }),
   question: event(
     'git-actions.question',
-    v.object({ requestId, title: v.string(), body: v.string(), action: v.string() })
+    v.object({ requestId, title: v.string(), body: v.string(), action: v.string() }),
+    { role: 'command' }
   ),
   answer: message('git-actions.answer', { in: v.object({ requestId, confirmed: v.boolean() }) }),
-  installationChanged: event('git-actions.installation-changed', gitInstallation),
+  installationChanged: event('git-actions.installation-changed', gitInstallation, { role: 'state' }),
   requirement: request('git-actions.requirement', {
     in: v.object({ refresh: v.boolean() }),
     out: gitRequirement,
@@ -162,9 +163,9 @@ export const gitActions = {
   /** „Abbrechen“: beendet den sichtbaren Lauf `requestId` dieses Fensters samt allem, was er startete; er endet mit `cancelled`. */
   cancel: request('git-actions.cancel', { in: runOf, out: nothing }),
   /** Ausgabe eines sichtbaren Laufs, auch solange das Terminal zu ist. */
-  output: event('git-actions.output', v.object({ requestId: v.number(), data: v.string() })),
+  output: event('git-actions.output', v.object({ requestId: v.number(), data: v.string() }), { role: 'stream' }),
   /** Git fragt im Lauf `requestId` etwas: Das Terminal klappt auf (I6). Höchstens einmal je Lauf. */
-  prompt: event('git-actions.prompt', runOf),
+  prompt: event('git-actions.prompt', runOf, { role: 'command' }),
   /**
    * Die Sessions, die gerade im Hauptordner arbeiten (nicht in einem Worktree,
    * nicht beendet), frisch gelesen: für die Rückfrage vor Wechseln, Pull,

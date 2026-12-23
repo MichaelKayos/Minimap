@@ -63,6 +63,10 @@ describe('Tasten im Terminal unter Windows', () => {
     expect(keyActionOf(key({ key: 'G', ctrlKey: true, shiftKey: true, altKey: true }), false)).toEqual({ kind: 'pass' })
   })
 
+  it('Strg+Umschalt+K („Nächste Entscheidung“) bleibt bei claude: Im Terminal täte der Befehl nichts (R2)', () => {
+    expect(keyActionOf(key({ key: 'K', ctrlKey: true, shiftKey: true }), false)).toEqual({ kind: 'pass' })
+  })
+
   it('Umschalt+Enter schickt eine neue Zeile statt abzuschicken', () => {
     expect(keyActionOf(key({ key: 'Enter', shiftKey: true }), false)).toEqual({ kind: 'send', data: '\n' })
     expect(keyActionOf(key({ key: 'Enter' }), false)).toEqual({ kind: 'pass' })

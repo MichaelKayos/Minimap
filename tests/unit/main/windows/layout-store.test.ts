@@ -1,3 +1,4 @@
+import { jsonWindowProfile } from '@src/main/adapters/app-data/window-profile'
 import { absolutePath, entryPath } from '@src/shared/brands'
 import { mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -46,7 +47,7 @@ const stored = () => JSON.parse(readFileSync(file, 'utf8'))
 
 describe('layouts.json (app-rahmen/43)', () => {
   it('schreibt gedrosselt: nach etwa 500 ms die letzte Anordnung, mit version und je Pfad der Umgebung', async () => {
-    const writer = createLayoutStore(data, log).writer()
+    const writer = createLayoutStore(jsonWindowProfile(data, log).layouts, log).writer()
     const old = writer.set(environment, { ...twoPanes, active: 0 })
     const last = writer.set(environment, twoPanes)
     vi.advanceTimersByTime(LAYOUT_WRITE_DELAY_MS - 1)
@@ -60,7 +61,7 @@ describe('layouts.json (app-rahmen/43)', () => {
   })
 
   it('schreibt, was noch wartet, beim Schließen des Fensters (dispose)', async () => {
-    const writer = createLayoutStore(data, log).writer()
+    const writer = createLayoutStore(jsonWindowProfile(data, log).layouts, log).writer()
     const result = writer.set(environment, twoPanes)
     writer.dispose()
     await expect(result).resolves.toBe('stored')
@@ -68,7 +69,7 @@ describe('layouts.json (app-rahmen/43)', () => {
   })
 
   it('überschreibt beim späten Dispose einer älteren Seite keinen neueren Stand', async () => {
-    const store = createLayoutStore(data, log)
+    const store = createLayoutStore(jsonWindowProfile(data, log).layouts, log)
     const old = store.writer()
     const current = store.writer()
     const obsolete = old.set(environment, null)
@@ -86,7 +87,7 @@ describe('layouts.json (app-rahmen/43)', () => {
     const update = vi.fn(() => {
       throw new Error('Zugriff verweigert')
     })
-    const writer = createLayoutStore({ ...data, update }, log).writer()
+    const writer = createLayoutStore(jsonWindowProfile({ ...data, update }, log).layouts, log).writer()
     const result = writer.set(environment, null)
     writer.dispose()
 
@@ -96,7 +97,7 @@ describe('layouts.json (app-rahmen/43)', () => {
 
   it('übernimmt aus einem geladenen Stand keine Korrektur mehr, wenn ein anderer Schreiber ihn geändert hat', async () => {
     writeFileSync(file, JSON.stringify({ version: 1, [environment]: twoPanes }))
-    const store = createLayoutStore(data, log)
+    const store = createLayoutStore(jsonWindowProfile(data, log).layouts, log)
     const user = store.writer()
     const newer = { ...twoPanes, active: 0 }
     const correction = store.writer()
@@ -113,7 +114,7 @@ describe('layouts.json (app-rahmen/43)', () => {
 
   it('liest die gemerkte Anordnung wieder; andere Umgebungen bleiben beim Schreiben, null entfernt nur die eigene', async () => {
     writeFileSync(file, JSON.stringify({ version: 1, '/anderes': twoPanes }))
-    const store = createLayoutStore(data, log)
+    const store = createLayoutStore(jsonWindowProfile(data, log).layouts, log)
     const writer = store.writer()
     const written = writer.set(environment, twoPanes)
     writer.dispose()
@@ -128,7 +129,7 @@ describe('layouts.json (app-rahmen/43)', () => {
   })
 
   it('unterscheidet fehlende und kaputte Anordnungen; ohne version gilt Fassung 1 (dateien/29)', () => {
-    const store = createLayoutStore(data, log)
+    const store = createLayoutStore(jsonWindowProfile(data, log).layouts, log)
     expect(store.remembered(environment)).toBeNull()
     writeFileSync(file, '{ kaputt')
     expect(store.remembered(environment)).toBe('unavailable')
@@ -149,7 +150,7 @@ describe('layouts.json (app-rahmen/43)', () => {
   it('überschreibt eine neuere Fassung nicht und bestätigt keinen Schreibvorgang', async () => {
     const newer = JSON.stringify({ version: 2, [environment]: 'von morgen' })
     writeFileSync(file, newer)
-    const store = createLayoutStore(data, log)
+    const store = createLayoutStore(jsonWindowProfile(data, log).layouts, log)
     expect(store.remembered(environment)).toBe('unavailable')
     const writer = store.writer()
     const result = writer.set(environment, twoPanes)

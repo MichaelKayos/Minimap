@@ -40,7 +40,7 @@ export function nativeEvents(entry: NativeEntry, sessions?: Pick<SessionEventSou
     if (!interim) entry.conversation.history.at(-1)?.events.push(display(event))
     buffer.push(event)
     if (buffer.length > 128) buffer.shift()
-    return interim || event.kind === 'text-delta' || event.kind === 'thinking-delta'
+    return interim || event.kind === 'text-delta' || event.kind === 'reasoning'
   }
   return {
     subscribe,

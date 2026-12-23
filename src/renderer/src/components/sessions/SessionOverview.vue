@@ -7,7 +7,7 @@
  * Worktrees oder des Hauptordners zeigt dasselbe Raster nur deren Sessions
  * (worktree-management/09, Q28, Q29), gleich unter dem Kopf, „braucht dich“ zuerst,
  * darunter seine Abschnitte zum Zuklappen (29); Kopf und Abschnitte bringt die Kern-Erweiterung Worktrees
- * (`worktreeView`, erweiterungen/08).
+ * (`worktree-view`, erweiterungen/08 und 26).
  */
 import { computed, ref, useTemplateRef, watch } from 'vue'
 import { useItemDetail } from '../../composables/use-item-detail'
@@ -18,6 +18,7 @@ import { hasId, tileAction, type RasterTile } from '../../sessions/raster-tiles'
 import { pathPlatformFor } from '../../../../shared/path-containment'
 import { api } from '../../app/api'
 import { useNewSessionStore } from '../../stores/new-session'
+import { useCapabilitiesStore } from '../../stores/capabilities'
 import { usePluginSlotsStore } from '../../stores/plugin-slots'
 import { useSessionsStore } from '../../stores/sessions'
 import { useSettingsStore } from '../../stores/settings'
@@ -36,6 +37,9 @@ import { useSessionFilters } from '../../stores/session-filters'
 import type { SessionId } from '../../../../shared/brands'
 
 const slots = usePluginSlotsStore()
+const capabilities = useCapabilitiesStore()
+/** Kopf und Teil unter dem Raster in der Ansicht eines Worktrees (`worktree-view`, erweiterungen/26). */
+const worktreeView = computed(() => capabilities.get('worktree-view'))
 const props = defineProps<{ hidden: boolean; environmentPath: string }>()
 const emit = defineEmits<{
   /** Die Stelle einer Kachel für das Terminal ihrer Session (`SessionTile.vue`). */
@@ -190,8 +194,8 @@ defineExpose({
     />
     <!-- Darunter in der Ansicht eines Worktrees, was die Erweiterung Worktrees zeigt (erweiterungen/08). -->
     <component
-      :is="slots.worktreeView.below"
-      v-if="worktreeShown && slots.worktreeView"
+      :is="worktreeView.below"
+      v-if="worktreeShown && worktreeView"
       :path="worktreeShown.path"
       :environment-path="environmentPath"
       :hidden="hidden"

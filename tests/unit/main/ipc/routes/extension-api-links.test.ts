@@ -1,3 +1,4 @@
+import { jsonExtensions } from '@src/main/adapters/app-data/extension-profile'
 /**
  * Die Gurte der API v1 nach dem Auflösen (erweiterungen/09, Q6): Die Route prüft die Sperrliste auch gegen das
  * Ziel, auf das ein Eintrag nach Links und `..` zeigt, nicht nur gegen seinen Text. Mit echten Ordnern und Links
@@ -46,8 +47,9 @@ function route() {
     sessions: { environmentList: vi.fn() },
     tickets: { read: vi.fn(), write: vi.fn() },
     templates: vi.fn(),
+    git: { state: vi.fn() },
     commands: { run: vi.fn() },
-    appData: memoryAppData().appData,
+    extensionProfile: jsonExtensions(memoryAppData().appData, { error: () => {} }),
     log: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() }
   }
   return routeHarness<Connection>((router) => routeExtensionApi(router, parts))

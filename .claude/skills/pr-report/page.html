@@ -1,0 +1,368 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+    />
+    <title>PR-Backlog · {{repo}}</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        color: #192f34;
+        background: #f6f7f3;
+        font:
+          15px/1.5 system-ui,
+          sans-serif;
+      }
+      main {
+        width: min(1160px, 93%);
+        margin: auto;
+        padding: 30px 0 60px;
+      }
+      header,
+      section,
+      .tools,
+      label {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      header,
+      section {
+        justify-content: space-between;
+      }
+      header {
+        border-bottom: 1px solid #cdd7d2;
+        padding-bottom: 18px;
+      }
+      header a {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+      }
+      svg {
+        width: 30px;
+        color: #00715d;
+      }
+      a {
+        color: inherit;
+        text-decoration: none;
+        font-weight: 625;
+      }
+      a:hover {
+        text-decoration: underline;
+        color: #006854;
+      }
+      small,
+      .meta,
+      time,
+      dt,
+      footer {
+        font-size: 13px;
+        color: #516469;
+      }
+      h1 {
+        font-size: clamp(34px, 4vw, 48px);
+        letter-spacing: -0.05em;
+        line-height: 1.1;
+        margin: 38px 0 25px;
+      }
+      dl {
+        margin: 0 0 34px;
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        background: #143c3c;
+        border-radius: 12px;
+        color: white;
+        padding: 22px 0;
+      }
+      dl div {
+        padding: 0 26px;
+        border-left: 1px solid #42605f;
+      }
+      dl div:first-child {
+        border: 0;
+      }
+      dt {
+        color: #d8e6e2;
+        font-weight: 500;
+      }
+      dd {
+        font-size: 32px;
+        font-weight: 600;
+        letter-spacing: -0.04em;
+        margin: 3px 0 0;
+        line-height: 1.2;
+        font-variant-numeric: tabular-nums;
+      }
+      dl div:last-child dd {
+        color: #89e1b8;
+      }
+      section {
+        margin-bottom: 16px;
+      }
+      input,
+      select {
+        font: inherit;
+        color: inherit;
+        accent-color: #006854;
+      }
+      input[type='search'],
+      select {
+        background: white;
+        border: 1px solid #c6d0cc;
+        border-radius: 7px;
+        padding: 9px 12px;
+        max-width: 100%;
+      }
+      input[type='search'] {
+        width: 265px;
+      }
+      label {
+        gap: 4px;
+      }
+      output {
+        font-size: 14px;
+        color: #516469;
+      }
+      table {
+        width: 100%;
+        border-spacing: 0;
+        border: 1px solid #d5ded9;
+        border-radius: 10px;
+        overflow: hidden;
+        background: white;
+        text-align: left;
+      }
+      th {
+        background: #e8eeea;
+        color: #415854;
+        font-size: 13px;
+        font-weight: 600;
+      }
+      td,
+      th {
+        padding: 15px 16px;
+      }
+      td {
+        border-top: 1px solid #dde5e1;
+        vertical-align: middle;
+        overflow-wrap: anywhere;
+      }
+      tr:hover td {
+        background: #fafcf9;
+      }
+      td:first-child {
+        width: 84px;
+      }
+      td:nth-child(3) {
+        width: 174px;
+      }
+      td:nth-child(4) {
+        width: 176px;
+      }
+      td:last-child {
+        width: 148px;
+      }
+      .rank,
+      b {
+        font: 600 12px/1.5 system-ui;
+        display: inline-block;
+        background: #edf1ef;
+        color: #536366;
+        border-radius: 5px;
+        padding: 3px 8px;
+      }
+      .r0,
+      .blocked {
+        background: #fce5de;
+        color: #9e291c;
+      }
+      .r1 {
+        background: #fff1cf;
+        color: #884d03;
+      }
+      .r2 {
+        background: #e0edff;
+        color: #21559a;
+      }
+      .r3 {
+        background: #eee9fa;
+        color: #674495;
+      }
+      .meta {
+        margin-top: 5px;
+      }
+      b {
+        margin-left: 8px;
+        padding: 1px 6px;
+      }
+      .stage,
+      .names {
+        font-size: 14px;
+      }
+      .bars {
+        display: flex;
+        gap: 3px;
+        margin-top: 6px;
+        max-width: 116px;
+      }
+      i {
+        background: #dce5e2;
+        height: 5px;
+        flex: 1;
+        border-radius: 2px;
+      }
+      .filled {
+        background: #07846c;
+      }
+      footer {
+        padding-top: 18px;
+      }
+      #empty {
+        text-align: center;
+        padding: 24px;
+      }
+      @media (max-width: 850px) {
+        dl {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 18px 0;
+        }
+        dl div {
+          min-width: 33%;
+          border: 0;
+          padding: 0 12px;
+        }
+        dd {
+          font-size: 25px;
+        }
+        table,
+        tbody,
+        td {
+          display: block;
+        }
+        thead {
+          position: absolute;
+          clip-path: inset(100%);
+        }
+        tr:not([hidden]) {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 10px;
+          padding: 16px;
+          border-bottom: 1px solid #d5ded9;
+        }
+        td:nth-child(n) {
+          width: auto;
+          border: 0;
+          padding: 0;
+        }
+        td:nth-child(2) {
+          grid-column: span 2;
+        }
+        td:last-child {
+          grid-row: 1;
+          grid-column: 2;
+          text-align: right;
+        }
+        input[type='search'] {
+          width: 100%;
+        }
+        .tools {
+          gap: 8px;
+        }
+        select {
+          font-size: 14px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <a href="https://github.com/{{repo}}/pulls"
+          ><svg aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.6">
+            <path d="M6 9v14M26 23V13q0-7-7-7h-5m5-5-5 5 5 5" />
+            <circle cx="6" cy="6" r="3" />
+            <circle cx="6" cy="26" r="3" />
+            <circle cx="26" cy="26" r="3" /></svg
+          >{{repo}}</a
+        ><small>Stand {{date}}</small>
+      </header>
+      <h1>PR-Backlog</h1>
+      <dl>{{metrics}}</dl>
+      <section aria-label="Filter">
+        <div class="tools">
+          <input
+            type="search"
+            aria-label="Pull Requests durchsuchen"
+            placeholder="Titel, Nummer oder Person"
+          />
+          <select aria-label="Priorität" id="priority">
+            <option value="">Alle Prioritäten</option>
+            <option>P0</option>
+            <option>P1</option>
+            <option>P2</option>
+            <option>P3</option>
+            <option value="Ohne">Ohne Priorität</option>
+            <option value="Konflikt">Konflikt</option>
+          </select>
+          <select aria-label="Stufe" id="stage">
+            <option value="">Alle Stufen</option>
+            {{stages}}
+            <option value="0">Ungeklärt</option>
+          </select>
+          <label><input type="checkbox" /> Nur blockierte</label>
+        </div>
+        <output>{{count}} von {{count}}</output>
+      </section>
+      <table aria-label="Offene Pull Requests">
+        <thead>
+          <tr>
+            <th>Priorität</th>
+            <th>Pull Request</th>
+            <th>Fortschritt</th>
+            <th>Zugewiesen an</th>
+            <th>Aktualisiert</th>
+          </tr>
+        </thead>
+        <tbody>
+          {{rows}}
+        </tbody>
+      </table>
+      <p id="empty" hidden>Keine passenden Pull Requests.</p>
+      <footer>
+        Die fünf Balken zeigen die aktuelle Stufe von der Idee bis zum Review. Die Kennzahlen oben beziehen
+        sich auf alle offenen PRs.
+      </footer>
+    </main>
+    <script>
+      const rows = [...document.querySelectorAll('tbody tr')]
+      const [query, blocked] = document.querySelectorAll('input')
+      const [priority, stage] = document.querySelectorAll('select')
+      function filter() {
+        let count = 0
+        for (const tr of rows) {
+          tr.hidden =
+            !tr.textContent.toLowerCase().includes(query.value.trim().toLowerCase()) ||
+            (!!priority.value && tr.dataset.priority !== priority.value) ||
+            (!!stage.value && tr.dataset.stage !== stage.value) ||
+            (blocked.checked && tr.dataset.blocked !== 'true')
+          if (!tr.hidden) count++
+        }
+        document.querySelector('output').textContent = count + ' von ' + rows.length
+        document.querySelector('#empty').hidden = count > 0
+      }
+      document.addEventListener('input', filter)
+      filter()
+    </script>
+  </body>
+</html>

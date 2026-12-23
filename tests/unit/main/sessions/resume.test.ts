@@ -13,6 +13,7 @@ import { fakePtyPort } from '../../../fakes/pty'
 import type { AgentWorktree } from '@src/shared/git/worktree-agent'
 import { sid } from '@tests/fakes/session-id'
 import { fakePage } from '@tests/fakes/connection'
+import { cliCallsOn } from '@tests/fakes/cli-calls'
 
 /** Jede Attrappe einer Seite bekommt ihre eigene `id`: Besitz gilt nach der `id`. */
 let lastPageId = 0
@@ -32,7 +33,7 @@ const { isResuming, resumingWindow } = terminals
 
 function dependencies(cwd: string): ResumeDependencies {
   return {
-    cli: claudeCli({ runClaude: vi.fn(async () => ({ stdout: '', stderr: '', exitCode: 0 })) }),
+    cli: claudeCli(cliCallsOn({ runClaude: vi.fn(async () => ({ stdout: '', stderr: '', exitCode: 0 })) })),
     files: environmentFiles,
     whereabouts: vi.fn(async () => ({ running: false })),
     cwdInEnvironment: vi.fn(async () => cwd),

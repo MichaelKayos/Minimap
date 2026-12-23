@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from 'node:util'
-import type { AppData } from '../ports/app-data'
+import type { ReviewProfile } from '../ports/review-profile'
 import type { BoardWrite } from './board'
 import { createPointEvidence } from './point-evidence'
 import { copyOfTicket } from './worktree-board'
@@ -8,7 +8,7 @@ import { bugReference, type Handoff } from '../../shared/workflow/review-handoff
 import { ticketTarget } from '../../shared/workflow/write-plan'
 
 /** Eine Auswahl ist kein Leserecht. Jeder Verweis wird gegen die ursprüngliche Quelle dieses Tickets geprüft. */
-export async function confirmedHandoff(write: BoardWrite, data: AppData, path: string, scope: Handoff) {
+export async function confirmedHandoff(write: BoardWrite, data: ReviewProfile, path: string, scope: Handoff) {
   const { environmentPath, files, state, config } = write
   if (!ticketTarget(config.root, path)) return false
   if (scope.bugs.length) {

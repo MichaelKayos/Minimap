@@ -10,6 +10,7 @@ import { environmentFiles } from '@src/main/adapters/node-files/text-files'
 import { projectSkills } from '@src/main/adapters/claude-native/project-skills'
 import { nativeClaudeProvider } from '@src/main/adapters/claude-native'
 import type { Print } from '@src/main/adapters/claude-native/access'
+import { cliCallsOver } from '@tests/fakes/cli-calls'
 
 async function setup(cleanup: (fn: () => Promise<void>) => void) {
   const cwd = absolutePath(await realpath(await mkdtemp(join(tmpdir(), 'minimap-skills-'))))
@@ -82,7 +83,12 @@ it('sendet Anweisungen als Text über stdin, lässt die CLI-Rechte unverändert 
       shellVariables: async () => ({})
     },
     { available: async () => true, permissions: async () => ({}) },
-    environmentFiles
+    environmentFiles,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    cliCallsOver(print)
   )
   const auth = await provider.connection()
   if (auth.state !== 'ready') throw Error('Anmeldung fehlt')

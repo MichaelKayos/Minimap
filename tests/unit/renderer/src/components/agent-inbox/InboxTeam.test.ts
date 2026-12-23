@@ -3,14 +3,15 @@ import { flushPromises, type VueWrapper } from '@vue/test-utils'
 import { mountWithApp } from '@tests/unit/mount'
 import { message, snapshot } from '@tests/fakes/inbox-snapshot'
 import { useInboxStore } from '@src/renderer/src/stores/inbox'
-import { deadEnds } from '@src/renderer/src/agent-inbox/team'
+import { contact, deadEnds, teamCommand, teamConfirmsSave } from '@src/renderer/src/agent-inbox/team'
 import InboxTeamDialog from '@src/renderer/src/components/agent-inbox/InboxTeamDialog.vue'
 
 let mounted: VueWrapper | undefined
 afterEach(() => mounted?.unmount())
 
-function show(mode: 'team' | 'matrix') {
+function show(mode: 'team' | 'matrix', full?: string) {
   const data = snapshot([message(1)])
+  for (const profile of data.profiles) if (profile.id === full) profile.capabilityProfile = 'full'
   const saveProfile = vi.fn().mockResolvedValue({ ok: true, id: 'reviewer' })
   const previewProfile = vi
     .fn()
@@ -22,6 +23,7 @@ function show(mode: 'team' | 'matrix') {
   }))
   const { wrapper, pinia } = mountWithApp(InboxTeamDialog, {
     props: { mode },
+    attach: true,
     api: { inbox: { saveProfile, previewProfile, openProfile } }
   })
   mounted = wrapper
@@ -55,6 +57,42 @@ describe('Team und Kontakte', () => {
     await wrapper.get('[data-team-apply]').trigger('click')
     await flushPromises()
     expect(saveProfile).toHaveBeenCalledWith(expect.objectContaining({ approval: 'a'.repeat(64) }))
+  })
+  it('wartet mit „Übernehmen“ auf „Bestätigen“, sobald ein geprüfter Befehl `full` speichert (cli-aufrufe/41)', () => {
+    const data = snapshot([message(1)])
+    const members = data.profiles.map(contact)
+    const commands = members.map((row) => teamCommand(row, members, 'v1'))
+    expect(teamConfirmsSave(commands)).toBe(false)
+    commands[0]!.fields.capabilityProfile = 'full'
+    expect(teamConfirmsSave(commands)).toBe(true)
+    commands[0]!.fields.provider = 'mailbox'
+    expect(teamConfirmsSave(commands)).toBe(false)
+  })
+  it('speichert einen Agenten, der schon `full` hat, erst nach „Bestätigen“ an Ort und Stelle', async () => {
+    const { wrapper, saveProfile } = show('matrix', 'architekt')
+    await flushPromises()
+    await wrapper.get('[data-member=architekt] [value="agent:tester"]').setValue(false)
+    await wrapper.get('[data-team-review]').trigger('click')
+    await flushPromises()
+    await wrapper.get('[data-team-apply]').trigger('click')
+    await flushPromises()
+    const group = wrapper.get('.full-confirmation')
+    expect(group.get('.state').text()).toBe('Bestätigung offen')
+    expect(document.activeElement).toBe(group.get('.confirm').element)
+    // Wie in den übrigen Fußleisten: die ganze Breite, Knöpfe in voller Größe (Live-Prüfung).
+    expect(group.classes()).toContain('full')
+    expect(group.find('button.small').exists()).toBe(false)
+    await group.get('.cancel').trigger('click')
+    await flushPromises()
+    expect(saveProfile).not.toHaveBeenCalled()
+    expect(wrapper.find('.full-confirmation').exists()).toBe(false)
+    await wrapper.get('[data-team-apply]').trigger('click')
+    await flushPromises()
+    await wrapper.get('.full-confirmation .confirm').trigger('click')
+    await flushPromises()
+    expect(saveProfile).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ id: 'architekt', fields: expect.objectContaining({ capabilityProfile: 'full' }) })
+    )
   })
   it('speichert Änderungen nur am betroffenen Profil und lässt die eigene Adresse aus', async () => {
     const { wrapper, saveProfile } = show('matrix')

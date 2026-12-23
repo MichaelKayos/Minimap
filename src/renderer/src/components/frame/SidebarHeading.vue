@@ -14,11 +14,12 @@
 import { computed, useTemplateRef } from 'vue'
 import { appShortcut as shortcut } from '../../app/shortcut'
 import { headingActionAttrs, headingLink, headingLinkAttrs, type HeadingArea } from '../../frame/sidebar-heading'
-import { areaName } from '../../frame/ribbon'
+import { areaLabel } from '../../frame/ribbon'
 import { headingActions, type HeadingAction } from '../../frame/sidebar-heading-actions'
 import { useMessages } from '../../composables/use-i18n'
 import { useSidebarActions, type OverviewArea } from '../../composables/use-sidebar-actions'
 import { useDrawerStore } from '../../stores/drawer'
+import { usePluginRegisterStore } from '../../stores/plugin-register'
 import { useViewStore } from '../../stores/view'
 import { useWorkspaceLibraryStore } from '../../stores/workspace-library'
 import { useWorkspaceSwitcherStore, workspaceSwitcherId } from '../../stores/workspace-switcher'
@@ -31,14 +32,15 @@ import SessionFilterMenu from '../sessions/SessionFilterMenu.vue'
  */
 const props = defineProps<{
   area: HeadingArea | 'settings'
-  /** Das Menü, das das Plus öffnet (Studio): ob es offen ist und seine Id. */
+  /** Das Menü, das das Plus öffnet (Studio, Bereiche von Erweiterungen mit `add`): ob es offen ist und seine Id. */
   menu?: { open: boolean; id: string } | undefined
 }>()
 const emit = defineEmits<{
   collapse: []
-  'add-prototype': [opener: HTMLElement]
   'add-workspace': []
   'add-work-context': []
+  /** Das „+“ eines Bereichs einer Erweiterung (erweiterungen/30). */
+  'add-in-area': [opener: HTMLElement]
 }>()
 
 const t = useMessages()
@@ -68,8 +70,8 @@ const runs = {
   newSessionDialog: () => void actions.newSessionDialog(),
   newFeature: () => actions.newFeature(),
   newWorkflow: () => void actions.workflows(true),
-  addPrototype: (opener: HTMLElement) => emit('add-prototype', opener),
-  addWorkContext: () => emit('add-work-context')
+  addWorkContext: () => emit('add-work-context'),
+  addInArea: (opener: HTMLElement) => emit('add-in-area', opener)
 }
 const buttons = computed(() =>
   headingActions(props.area, {
@@ -80,19 +82,28 @@ const buttons = computed(() =>
   })
 )
 
-const name = computed(() =>
-  props.area === 'settings' ? t.value.sidebar.ribbon.settings : areaName(t.value.sidebar.ribbon.areas, props.area)
+const register = usePluginRegisterStore()
+/** Der Name mit seiner Sprache: bei einer Nutzer-Erweiterung aus ihrem Katalog (erweiterungen/29). */
+const label = computed(() =>
+  props.area === 'settings'
+    ? { text: t.value.sidebar.ribbon.settings }
+    : areaLabel(t.value.sidebar.ribbon.areas, props.area, register.userAreas)
 )
+const name = computed(() => label.value.text)
 const link = computed(() => {
   const view = mainView.view
   if (props.area === 'settings') return undefined
-  return headingLink(props.area, {
-    kind: view.kind,
-    epic: mainView.epic,
-    ...(view.kind === 'workflows' && { run: view.run, definition: view.definition, create: view.create }),
-    ...(view.kind === 'workContext' && { id: view.id }),
-    sessionOpen: mainView.newSessionShown || mainView.panes.some(({ content }) => content?.kind === 'session')
-  })
+  return headingLink(
+    props.area,
+    {
+      kind: view.kind,
+      epic: mainView.epic,
+      ...(view.kind === 'workflows' && { run: view.run, definition: view.definition, create: view.create }),
+      ...(view.kind === 'workContext' && { id: view.id }),
+      sessionOpen: mainView.newSessionShown || mainView.panes.some(({ content }) => content?.kind === 'session')
+    },
+    register.userAreas
+  )
 })
 
 /** Was der Name als Knopf bindet; ohne Übersicht bleibt er Text. */
@@ -122,9 +133,9 @@ async function openOverview(): Promise<void> {
     <h2 :id="`sidebar-heading-${area}`">
       <button v-if="linkAttrs" type="button" class="heading-link" v-bind="linkAttrs" @click="openOverview">
         <AppIcon v-if="linkAttrs.class.back" name="back" />
-        <span :id="`sidebar-heading-name-${area}`">{{ name }}</span>
+        <span :id="`sidebar-heading-name-${area}`" :lang="label.lang">{{ name }}</span>
       </button>
-      <span v-else :id="`sidebar-heading-name-${area}`" class="heading-name">{{ name }}</span>
+      <span v-else :id="`sidebar-heading-name-${area}`" class="heading-name" :lang="label.lang">{{ name }}</span>
     </h2>
     <button
       v-if="activeWorkspace"

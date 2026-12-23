@@ -30,8 +30,8 @@ export function routeWorkContextSources(
   function changed<T>(session: string, contextId: string, grants: boolean, reply: WorkContextAccess<T>) {
     if (!('value' in reply)) return reply
     for (const { page } of registry.environmentPages()) {
-      publish(page, entries.changed, { session })
-      if (grants) publish(page, workContexts.accessChanged, { id: contextId })
+      publish(page, entries.changed, { session, at: Date.now() })
+      if (grants) publish(page, workContexts.accessChanged, { id: contextId, at: Date.now() })
     }
     return reply
   }

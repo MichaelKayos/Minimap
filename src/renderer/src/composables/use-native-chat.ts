@@ -15,8 +15,8 @@ import { useMarkdownHandoffStore } from '../stores/markdown-handoff'
 import { useWorkContextSessionsStore } from '../stores/work-context-sessions'
 import { useNativeContinuationStore } from '../stores/native-continuation'
 import { queueActions } from './use-native-draft'
-import { shownOf } from './use-native-stream'
 import { useConversation } from './use-native-conversation'
+import { useNativeText } from './use-native-text'
 
 export function useNativeChat(sessionId: SessionId, pane?: PaneId) {
   const store = useNativeChatStore()
@@ -35,7 +35,7 @@ export function useNativeChat(sessionId: SessionId, pane?: PaneId) {
   const refused = ref(false)
   const reason = ref<NativeReason>()
   const status = computed(() => snapshot.value && nativeStatus(snapshot.value))
-  const disconnected = computed(() => feed.disconnected.value || !!feed.error.value)
+  const disconnected = computed(() => feed.disconnected.value)
   const available = () =>
     !disposed &&
     !feed.observing.value &&
@@ -241,6 +241,9 @@ export function useNativeChat(sessionId: SessionId, pane?: PaneId) {
       busy.value = false
     }
   }
+  // Rückfrage und Bitte um Darstellung (native-agent-sessions/47): nur Text, nur lesend, nur bei freier Session.
+  const free = () => available() && status.value === 'free'
+  const sendText = useNativeText({ draft, free, busy, sendMessage, feed })
   async function resume() {
     if (feed.observing.value || busy.value || status.value !== 'ended') return
     busy.value = true
@@ -288,7 +291,8 @@ export function useNativeChat(sessionId: SessionId, pane?: PaneId) {
     reason,
     contextProblem,
     status,
-    ...shownOf(feed),
+    rows: feed.rows,
+    usage: feed.usage,
     disconnected,
     refused,
     canSend,
@@ -296,6 +300,7 @@ export function useNativeChat(sessionId: SessionId, pane?: PaneId) {
     grants: feed.grants,
     submit: () => submit(),
     implement: () => submit(true),
+    sendText,
     resume,
     interrupt,
     retry

@@ -1,22 +1,20 @@
 <script setup lang="ts">
 import { useNow } from '../../composables/use-now'
 import { useMessages } from '../../composables/use-i18n'
-import { useInboxStore } from '../../stores/inbox'
-import { nameOf } from '../../agent-inbox/threads'
+import { useParticipantName } from '../../composables/use-review-names'
 import { formatTime, formatWait } from '../../util/format'
 import { useReviewChatStore } from '../../stores/review-chat'
 defineProps<{ path: string }>()
 defineEmits<{ open: [id: string] }>()
 const chat = useReviewChatStore()
-const inbox = useInboxStore()
+const name = useParticipantName()
 const t = useMessages()
 const now = useNow()
 </script>
 <template>
   <div v-for="item in chat.waiting(path)" :key="item.id" class="waiting-review">
     <span
-      >{{ t.workflow.reviewChat.pending }} ·
-      {{ item.to.map((id) => nameOf(id, inbox.recipients, t.inbox.owner)).join(', ') }} ·
+      >{{ t.workflow.reviewChat.pending }} · {{ item.to.map(name).join(', ') }} ·
       <time :title="formatTime(Date.parse(item.createdAt))">{{
         formatWait(Date.parse(item.createdAt), now)
       }}</time></span

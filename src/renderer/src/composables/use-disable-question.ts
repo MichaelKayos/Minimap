@@ -1,5 +1,5 @@
 import { computed } from 'vue'
-import type { ProviderTarget } from '../../../shared/sessions/provider-offer'
+import type { ProviderTarget } from '../../../shared/sessions/provider-target'
 import { disables, newlyDisabled, withoutDisabling } from '../settings/provider-disable'
 import { useProviderSettingsStore } from '../stores/provider-settings'
 import type { ProviderDraft } from './use-provider-draft'

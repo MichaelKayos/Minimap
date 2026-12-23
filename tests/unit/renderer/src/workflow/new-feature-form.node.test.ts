@@ -38,6 +38,8 @@ describe('slugProblemOf', () => {
     expect(slugProblemOf('')).toBeUndefined()
     expect(slugProblemOf('beta')).toBeUndefined()
     expect(slugProblemOf('beta-2-x')).toBeUndefined()
+    expect(slugProblemOf('ideen')).toBe('invalid')
+    expect(slugProblemOf('ideen-suche')).toBeUndefined()
   })
 
   it('weist Großbuchstaben, Sonderzeichen und Bindestriche an den Rändern ab', () => {

@@ -1,3 +1,4 @@
+import { STUDIO_PAGE } from '../frame/studio-layout'
 import { ref, watch, type ShallowRef } from 'vue'
 import type { CommentDraft } from '../../../shared/browser'
 import { useEditingStore } from '../stores/editing'
@@ -106,7 +107,7 @@ export function createDraftPersistence(
         { flush: 'sync' }
       ),
       useLeaveGuardsStore().guardPage((next) =>
-        draft.value && inStudio() && next.kind !== 'studio' ? protectDraft() : undefined
+        draft.value && inStudio() && next.kind !== STUDIO_PAGE ? protectDraft() : undefined
       )
     ]
   }

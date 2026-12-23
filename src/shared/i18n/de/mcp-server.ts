@@ -1,3 +1,4 @@
+import type { AgentDoorClosedReason, AgentDoorStateName } from '../../agent-api/door-state'
 import type { McpEndpointStateName, McpServerName } from '../../mcp/endpoint'
 import type { McpCallOutcome } from '../../mcp/monitor'
 import type { ProjectAgentFile, ProjectEntryState } from '../../mcp/project-setup'
@@ -38,6 +39,16 @@ export const mcpServer = {
     copied: 'Kopiert',
     copyFailed: 'Nicht kopiert',
     renew: 'Token erneuern …'
+  },
+  /** Die lokale Tür der CLI (agenten-zugriff/16): ihr Zustand als Wort, geschlossen mit dem Grund als kurzem Wort. */
+  door: {
+    label: 'Lokale Tür',
+    states: { opening: 'öffnet', open: 'offen', closed: 'geschlossen' } satisfies Record<AgentDoorStateName, string>,
+    reasons: {
+      'listen-failed': 'Lauschen',
+      'access-list-failed': 'Zugriffsliste',
+      'file-failed': 'Datei'
+    } satisfies Record<AgentDoorClosedReason, string>
   },
   renew: {
     title: (connections: number) =>
@@ -95,7 +106,7 @@ export const mcpServer = {
     empty: 'Keine Änderung'
   },
   /** Die Namen der Server sind ihre Pfade am Endpunkt (Q1, Q2) und werden nicht übersetzt. */
-  servers: { extensions: 'extensions', inbox: 'inbox', studio: 'studio' } satisfies Record<
+  servers: { extensions: 'extensions', inbox: 'inbox', minimap: 'minimap', studio: 'studio' } satisfies Record<
     McpServerName | 'studio',
     string
   >,
@@ -122,6 +133,8 @@ export const mcpServer = {
     disconnect: 'Verbindungen trennen',
     columns: { time: 'Zeit', tool: 'Werkzeug', duration: 'Dauer', result: 'Ergebnis' },
     duration: (ms: number) => `${ms} ms`,
+    /** Ein gelungener Aufruf von `view_capture` in der Liste der Aufrufe (agenten-zugriff/09). */
+    glanceTaken: 'Blick aufgenommen',
     /** Ergebnis eines Aufrufs als Wort (Q4): *ok* oder der Grund aus der geschlossenen Menge. */
     results: {
       ok: 'ok',
@@ -146,6 +159,7 @@ export const mcpServer = {
       'app-not-running': 'App läuft nicht',
       'not-granted': 'nicht freigegeben',
       'not-development-folder': 'kein Entwicklungsordner',
+      'switched-off': 'Erweiterungs-Entwicklung aus',
       'not-found': 'nicht gefunden',
       'invalid-input': 'Eingabe ungültig',
       'unknown-tool': 'Werkzeug unbekannt',
@@ -159,7 +173,22 @@ export const mcpServer = {
       busy: 'beschäftigt',
       expired: 'abgelaufen',
       limit_reached: 'Grenze erreicht',
-      uncertain: 'unsicher'
+      uncertain: 'unsicher',
+      'unknown-operation': 'Operation unbekannt',
+      'no-caller': 'Aufrufer unbekannt',
+      'no-access': 'kein Zugriff',
+      'access-pending': 'Zugriff angefragt',
+      'access-expired': 'Zugriff abgelaufen',
+      'access-revoked': 'Zugriff beendet',
+      'outside-scope': 'andere Umgebung',
+      'user-active': 'Nutzer arbeitet',
+      'server-disabled': 'Server aus',
+      'api-version-mismatch': 'Fassung passt nicht',
+      'reply-too-large': 'Antwort zu groß',
+      'operation-failed': 'fehlgeschlagen',
+      'no-window': 'kein Fenster',
+      'window-hidden': 'Fenster verborgen',
+      'capture-failed': 'Aufnahme fehlgeschlagen'
     } satisfies Record<McpCallOutcome, string>
   }
 }

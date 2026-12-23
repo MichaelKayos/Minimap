@@ -5,8 +5,9 @@
  * ohne Electron und ohne Zeit (die kommt von außen).
  *
  * „Nur beobachten“ erlaubt Ausschnitt, Erwartung und Aufnahme der Prüfseite;
- * „Lesen und testen“ dazu Routen derselben Herkunft und Klicks. Ein anderer
- * Umfang ist eine neue Freigabe.
+ * „Lesen und testen“ dazu Routen derselben Herkunft, Klicks, einfache Textfelder,
+ * Auswahllisten, Scrollen und die Breite des Prüftabs (agent-driven-interactions/62).
+ * Ein anderer Umfang ist eine neue Freigabe.
  */
 import * as v from 'valibot'
 import type { ViewportSize } from '../browser'
@@ -25,7 +26,13 @@ const CHECK_TOOLS = {
   check_expect: 'observe',
   check_capture: 'observe',
   check_open: 'test',
-  check_click: 'test'
+  check_click: 'test',
+  check_fill: 'test',
+  check_select: 'test',
+  check_scroll: 'test',
+  dev_resize: 'test',
+  // Eine neue Fassung im Prüftab (agent-driven-interactions/63): nur mit „Lesen und testen“.
+  dev_refresh: 'test'
 } as const satisfies Record<string, CheckScope>
 export type CheckTool = keyof typeof CHECK_TOOLS
 export const CHECK_TOOL_NAMES = Object.keys(CHECK_TOOLS) as CheckTool[]
@@ -39,6 +46,15 @@ export const scopeAllows = (scope: CheckScope, tool: CheckTool): boolean =>
 /** So viele Elemente nennt ein Ausschnitt höchstens; so lang ist ein Name darin. */
 export const MAX_SNAPSHOT_ELEMENTS = 200
 export const MAX_SNAPSHOT_NAME = 120
+
+/**
+ * Die Grenzen der Eingaben in den Prüftab (agent-driven-interactions/62, Werkzeugmatrix in dev-browser.md):
+ * Text für ein einfaches Feld, der sichtbare Name einer Option, die Verschiebung beim Scrollen und die Breite.
+ */
+const MAX_FILL_TEXT = 2000
+const MAX_OPTION_LABEL = 200
+const MAX_SCROLL_PIXELS = 2000
+const RESIZE_WIDTH = { min: 320, max: 1920 } as const
 
 /** Eine kurzlebige Referenz aus dem Ausschnitt: Dokumentgeneration und Knoten, `<epoch>:<node>`. */
 const CHECK_REF = /^(\d{1,9}):(\d{1,12})$/
@@ -54,6 +70,8 @@ const route = v.pipe(
   v.check((text) => text.startsWith('/') && !text.startsWith('//'))
 )
 const name = v.pipe(v.string(), v.minLength(1), v.maxLength(MAX_SNAPSHOT_NAME))
+const ref = v.pipe(v.string(), v.regex(CHECK_REF))
+const whole = (min: number, max: number) => v.pipe(v.number(), v.safeInteger(), v.minValue(min), v.maxValue(max))
 /** Was jedes Werkzeug mitbringen darf: die eigene Session (nur abgeglichen) und der Auftrag. */
 const common = {
   sessionId: v.optional(v.pipe(v.string(), v.maxLength(200))),
@@ -73,9 +91,22 @@ export const checkInputSchemas = {
     v.object({ ...common, kind: v.literal('route'), route })
   ]),
   check_open: v.object({ ...common, route }),
-  check_click: v.object({ ...common, ref: v.pipe(v.string(), v.regex(CHECK_REF)) })
+  check_click: v.object({ ...common, ref }),
+  // Die Eingaben aus 62 sind streng: Ein Selektor, eine Adresse oder ein Tab ist `invalid`.
+  check_fill: v.strictObject({ ...common, ref, text: v.pipe(v.string(), v.maxLength(MAX_FILL_TEXT)) }),
+  check_select: v.strictObject({
+    ...common,
+    ref,
+    label: v.pipe(v.string(), v.minLength(1), v.maxLength(MAX_OPTION_LABEL))
+  }),
+  check_scroll: v.strictObject({ ...common, ref, pixels: whole(-MAX_SCROLL_PIXELS, MAX_SCROLL_PIXELS) }),
+  dev_resize: v.strictObject({ ...common, width: whole(RESIZE_WIDTH.min, RESIZE_WIDTH.max) }),
+  // `expect`: die Fassung, von der der Agent ausgeht; eine andere geprüfte ist ein Versionswechsel.
+  dev_refresh: v.strictObject({ ...common, expect: v.optional(whole(1, 999_999_999)) })
 } satisfies Record<CheckTool, v.GenericSchema>
 export type CheckInput<T extends CheckTool> = v.InferOutput<(typeof checkInputSchemas)[T]>
+/** Ein Aufruf als Paar aus Werkzeug und seiner geprüften Eingabe: `switch (call.tool)` engt die Eingabe ein. */
+export type CheckCall = { [T in CheckTool]: { tool: T; input: CheckInput<T> } }[CheckTool]
 
 const own = {
   sessionId: { type: 'string', description: 'Your own session ID, if you know it. Only compared, never trusted.' },
@@ -131,6 +162,79 @@ export const checkToolList = [
       required: ['ref'],
       additionalProperties: false
     }
+  },
+  {
+    name: 'check_fill',
+    description:
+      'Types text into a simple text field by its ref from check_snapshot. No password or payment fields. Needs the scope "read and test".',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        ...own,
+        ref: { type: 'string', description: 'The ref from check_snapshot.' },
+        text: { type: 'string', maxLength: MAX_FILL_TEXT, description: 'The text for the field.' }
+      },
+      required: ['ref', 'text'],
+      additionalProperties: false
+    }
+  },
+  {
+    name: 'check_select',
+    description:
+      'Chooses one option of a select list by its ref from check_snapshot and the visible option name. Needs the scope "read and test".',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        ...own,
+        ref: { type: 'string', description: 'The ref from check_snapshot.' },
+        label: {
+          type: 'string',
+          minLength: 1,
+          maxLength: MAX_OPTION_LABEL,
+          description: 'The visible name of exactly one option.'
+        }
+      },
+      required: ['ref', 'label'],
+      additionalProperties: false
+    }
+  },
+  {
+    name: 'check_scroll',
+    description:
+      'Scrolls at an element by its ref from check_snapshot, positive down, negative up. Needs the scope "read and test".',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        ...own,
+        ref: { type: 'string', description: 'The ref from check_snapshot.' },
+        pixels: { type: 'integer', minimum: -MAX_SCROLL_PIXELS, maximum: MAX_SCROLL_PIXELS }
+      },
+      required: ['ref', 'pixels'],
+      additionalProperties: false
+    }
+  },
+  {
+    name: 'dev_resize',
+    description: 'Sets the width of the check tab only; the user view keeps its size. Needs the scope "read and test".',
+    inputSchema: {
+      type: 'object',
+      properties: { ...own, width: { type: 'integer', minimum: RESIZE_WIDTH.min, maximum: RESIZE_WIDTH.max } },
+      required: ['width'],
+      additionalProperties: false
+    }
+  },
+  {
+    name: 'dev_refresh',
+    description:
+      'Loads the current source in the check tab as a new version after you edited the files. The user view keeps its version until the user adopts the new one. Old refs end. Needs the scope "read and test".',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        ...own,
+        expect: { type: 'integer', minimum: 1, description: 'The checked version you expect before this one.' }
+      },
+      additionalProperties: false
+    }
   }
 ] as const
 
@@ -147,6 +251,8 @@ export interface CheckEvidence {
   origin: string
   at: string
   viewport: ViewportSize
+  /** Die Fassung im Prüftab, in der der Beleg entstand (agent-driven-interactions/63); fehlt bei älteren. */
+  version?: number | undefined
 }
 
 /** So viele Belege merkt sich ein Auftrag höchstens, der jüngste zuletzt. */
@@ -163,7 +269,8 @@ export const checkEvidenceSchema = v.object({
   passed: v.boolean(),
   origin: short(2048),
   at: short(64),
-  viewport: v.object({ width: size, height: size })
+  viewport: v.object({ width: size, height: size }),
+  version: v.optional(v.pipe(v.number(), v.safeInteger(), v.minValue(1)))
 }) satisfies v.GenericSchema<CheckEvidence>
 
 /**

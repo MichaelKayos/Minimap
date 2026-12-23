@@ -9,10 +9,12 @@ import { describe, expect, it, vi } from 'vitest'
 import { request } from '@src/shared/contract/define'
 import { definePlugin } from '@src/shared/plugins/define'
 import { createPluginContributions } from '@src/main/ipc/plugins/contributions'
-import { defineMainPlugin, startMainPlugins, type PortsOf } from '@src/main/ipc/plugins/define'
+import type { CoreContext } from '@src/main/ipc/plugins/core-context'
+import { defineMainPlugin, type PortsOf } from '@src/main/ipc/plugins/define'
 import type { WindowConnection as Page } from '@src/main/ports/connection'
 import { fakePage } from '@tests/fakes/connection'
 import { routeHarness } from '@tests/support/route-harness'
+import { startSwitched } from '@tests/support/switched-plugins'
 
 const level = request('probe.level', { in: v.undefined(), out: v.number() })
 const probe = definePlugin({
@@ -24,24 +26,26 @@ const probe = definePlugin({
   pages: {}
 })
 
-/** Ein Port, den nur die Probe braucht: Er steht in ihren `Parts` unter `ports`. */
+/** Ein Port, den nur die Probe braucht: Er steht in ihrem `core` unter `ports`. */
 interface Gauge {
   read(): number
 }
 
 const closed = vi.fn<(root: string) => void>()
 const probeMain = defineMainPlugin(probe, {
-  provides: (parts: { ports: { gauge: Gauge } }) => ({ level: () => parts.ports.gauge.read() }),
-  routes: (router, _parts, { provided }) => ({ probe: router.area(probe.contract.probe, { level: provided.level }) }),
-  contributes: ({ provided }) => ({
-    running: provided.level,
-    closing: (count) => `${count} Proben enden.`,
-    keepsAlive: () => provided.level() > 0,
+  fields: { ports: { gauge: true } },
+  provides: ({ core }: CoreContext<{ ports: { gauge: Gauge } }>) => ({ level: () => core.ports.gauge.read() }),
+  routes: (router, _context, { provided }) => ({
+    probe: router.area(probe.contract.probe, { level: provided.level })
+  }),
+  contributes: {
+    running: ({ provided }) => provided.level(),
+    closing: (_own, count) => `${count} Proben enden.`,
+    keepsAlive: ({ provided }) => provided.level() > 0,
     ownSessions: async () => new Set(['probe-session' as never]),
-    environmentOpened: (root) => ({ dispose: () => closed(root) }),
-    tray: () => ({ status: `Probe · ${provided.level()}` }),
-    agentDelivery: async (root, { text }) => ({ ok: true, threadId: `${root}:${text}` })
-  })
+    environmentOpened: (_own, root) => ({ dispose: () => closed(root) }),
+    tray: ({ provided }) => ({ status: `Probe · ${provided.level()}` })
+  }
 })
 
 const log = { error: vi.fn() }
@@ -49,7 +53,7 @@ const log = { error: vi.fn() }
 function compose(list: readonly (typeof probeMain)[]) {
   const contributions = createPluginContributions(log)
   const route = routeHarness<Page>((router) => {
-    startMainPlugins(list, router, { ports: { gauge: { read: () => 2 } } }, log, { contributions })
+    startSwitched(list, router, { ports: { gauge: { read: () => 2 } } }, log, { contributions })
   })
   return { contributions, route }
 }
@@ -65,10 +69,6 @@ describe('Probe-Erweiterung mit Beiträgen zu allen Behältern des Hauptprozesse
     expect(contributions.tray()).toEqual([{ status: 'Probe · 2' }])
     contributions.environmentOpened('/p' as never).dispose()
     expect(closed).toHaveBeenCalledWith('/p')
-    expect(await contributions.agentDelivery('/p' as never, { text: 'Hallo', target: 'human:local' })).toEqual({
-      ok: true,
-      threadId: '/p:Hallo'
-    })
   })
 
   it('aus der Liste genommen: kein Behälter kennt sie, nichts sonst ändert sich', async () => {
@@ -82,21 +82,6 @@ describe('Probe-Erweiterung mit Beiträgen zu allen Behältern des Hauptprozesse
     expect(contributions.tray()).toEqual([])
     contributions.environmentOpened('/p' as never).dispose()
     expect(closed).not.toHaveBeenCalled()
-    expect(contributions.agentDelivery('/p' as never, { text: 'Hallo', target: 'human:local' })).toBeUndefined()
-  })
-
-  it('die Zustellung für den Kern (erweiterungen/18): die erste Erweiterung, die eine bietet; abgemeldet keine', async () => {
-    const contributions = createPluginContributions(log)
-    const first = vi.fn(async () => ({ ok: true as const, threadId: 'a' }))
-    const second = vi.fn(async () => ({ ok: false as const, failure: 'uncertain' as const }))
-    contributions.add('ohne', { running: () => 0 })
-    const added = contributions.add('erste', { agentDelivery: first })
-    contributions.add('zweite', { agentDelivery: second })
-    const message = { text: 'Fertig', target: 'human:local' }
-    expect(await contributions.agentDelivery('/p' as never, message)).toEqual({ ok: true, threadId: 'a' })
-    expect(first).toHaveBeenCalledWith('/p', message)
-    added.dispose()
-    expect(await contributions.agentDelivery('/p' as never, message)).toEqual({ ok: false, failure: 'uncertain' })
   })
 
   it('ihr Port steht im Bündel der Erweiterungen, nicht in den Abhängigkeiten des Kerns', () => {
@@ -105,7 +90,7 @@ describe('Probe-Erweiterung mit Beiträgen zu allen Behältern des Hauptprozesse
     const list = [free, probeMain] as const
     const ports: PortsOf<typeof list> = { gauge: { read: () => 1 } }
     // @ts-expect-error Ohne den Port `gauge` übersetzt der Start nicht.
-    void (() => startMainPlugins(list, {} as never, { ports: {} }, log))
+    void (() => startSwitched(list, {} as never, { ports: {} }, log))
     // @ts-expect-error Ein Port, den keine Erweiterung braucht, gehört nicht ins Bündel.
     const unknownPort: PortsOf<typeof list> = { gauge: { read: () => 1 }, nope: 1 }
     expect([ports.gauge.read(), unknownPort.gauge.read()]).toEqual([1, 1])

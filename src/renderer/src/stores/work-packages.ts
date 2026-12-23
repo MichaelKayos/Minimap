@@ -1,6 +1,11 @@
+import { requestClient } from '../pull-requests/client'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { LINK_LIMITS, validRef } from '../../../shared/work-contexts/links'
+import type { PullRequest } from '../../../shared/pull-requests'
+import { usePluginStates } from '../composables/use-plugin-states'
+import { useWorktreesStore } from './worktrees'
+import { usePullRequestsStore } from './pull-requests'
 import { api } from '../app/api'
 import { useWorkContextAssignmentsStore } from './work-context-assignments'
 import { useWorkContextLifecycleStore } from './work-context-lifecycle'
@@ -11,6 +16,7 @@ interface PendingPackage {
   paths: string[]
   id: string
   checkout: string
+  source?: { branch: string; base: string }
   operationId: string
   assigned: boolean
 }
@@ -23,6 +29,73 @@ export const useWorkPackagesStore = defineStore('work-packages', () => {
   const lifecycle = useWorkContextLifecycleStore()
   const pending = ref<PendingPackage>()
   const savedId = ref('')
+  const trees = useWorktreesStore()
+  const prs = usePullRequestsStore()
+  const { running } = usePluginStates()
+  const enabled = computed(() => running.value.has('pull-requests'))
+  const draftFailed = ref(false)
+  const savedPr = ref<PullRequest>()
+  const packagesPr = (id: string) => prs.items.filter((p) => p.contextId === id && p.local && !p.merged && !p.closed)
+  function primary(id: string) {
+    const choices = assignments
+      .of(id)
+      .slice()
+      .sort((a, b) => a.created - b.created)
+    const first = choices[0]
+    return first?.status === 'present' && first.created !== choices[1]?.created ? first.path : undefined
+  }
+  function draftOf(id: string) {
+    const path = primary(id)
+    return path ? packagesPr(id).find((p) => p.worktree === path) : undefined
+  }
+  async function loadDrafts() {
+    if (!enabled.value) return false
+    await Promise.all([assignments.load(), prs.load()])
+    return !prs.problem && !prs.loading && !!prs.snapshot
+  }
+  async function extend(p: PullRequest, paths: string[]) {
+    const tickets = [...new Set([...p.tickets, ...paths])]
+    if (tickets.length === p.tickets.length) return p
+    if (
+      !(await prs.change({
+        kind: 'edit',
+        id: p.id,
+        title: p.title,
+        description: p.description,
+        tickets,
+        copyPackageTickets: tickets.filter((path) => !p.tickets.includes(path))
+      }))
+    )
+      return
+    return prs.items.find((item) => item.id === p.id)
+  }
+  function legacySource(checkout: string) {
+    const tree = trees.worktrees.find((t) => t.path === checkout)
+    if (tree?.branch && tree.base) return { branch: tree.branch, base: tree.base }
+    return
+  }
+  async function ensureDraft(job: PendingPackage, tickets: string[]) {
+    if (!(await loadDrafts())) return
+    const checkout = job.checkout || primary(job.id)
+    if (!checkout) return
+    const existing = packagesPr(job.id).find((p) => p.worktree === checkout)
+    if (existing) return extend(existing, tickets)
+    if (packagesPr(job.id).some((pr) => !pr.worktree)) return
+    const source = job.source ?? legacySource(checkout)
+    if (!source) return
+    const result = await requestClient(api).create({
+      contextId: job.id,
+      title: job.title,
+      description: '',
+      copyPackageTickets: tickets,
+      tickets,
+      reuse: true,
+      ...source
+    })
+    if ('reason' in result) return
+    await prs.load()
+    return result.value
+  }
   const busy = ref(false)
   const incomplete = ref('')
   const targets = computed(() =>
@@ -40,6 +113,7 @@ export const useWorkPackagesStore = defineStore('work-packages', () => {
         return false
       }
       job.checkout = result.path
+      job.source = { branch: result.branch, base: result.base }
     }
     if (!job.id) {
       const context = await contexts.add(job.title, [], undefined, job.operationId)
@@ -61,25 +135,43 @@ export const useWorkPackagesStore = defineStore('work-packages', () => {
       if ('reason' in result) return false
     }
     await Promise.all([lifecycle.loadLinks(job.id), contexts.load()])
-    return true
+    if (!enabled.value) return true
+    if (!known.size && !missing.length) return false
+    draftFailed.value = true
+    savedPr.value = await ensureDraft(job, [...known, ...missing])
+    draftFailed.value = !savedPr.value
+    return !!savedPr.value
   }
 
+  function validTickets(paths: string[], target: string) {
+    if (!paths.length) return !!target && enabled.value
+    return (
+      paths.length <= LINK_LIMITS.links &&
+      paths.every((path) => validRef('ticket', path) && path.length <= LINK_LIMITS.ref)
+    )
+  }
+  async function plan(title: string, target: string, selected: string[]): Promise<PendingPackage | undefined> {
+    const paths = [...new Set(selected)]
+    if (!validTickets(paths, target)) return
+    if (!(await load())) return
+    const current = targets.value.find((row) => row.id === target)
+    if (target && !current) return
+    return {
+      operationId: crypto.randomUUID(),
+      title: current?.title ?? title,
+      paths,
+      id: target,
+      checkout: '',
+      assigned: !!target
+    }
+  }
   async function save(title: string, target: string, selected: string[]) {
     if (busy.value || incomplete.value) return false
-    const paths = [...new Set(selected)]
-    if (
-      !paths.length ||
-      paths.length > LINK_LIMITS.links ||
-      paths.some((path) => !validRef('ticket', path) || path.length > LINK_LIMITS.ref)
-    )
-      return false
     busy.value = true
     try {
-      if (!pending.value) {
-        if (!(await load()) || (target && !targets.value.some((row) => row.id === target))) return false
-        pending.value = { operationId: crypto.randomUUID(), title, paths, id: target, checkout: '', assigned: !!target }
-      }
+      pending.value ??= await plan(title, target, selected)
       const job = pending.value
+      if (!job) return false
       if (!job.assigned && !(await prepare(job))) return false
       if (!(await attach(job))) return false
       savedId.value = job.id
@@ -96,6 +188,22 @@ export const useWorkPackagesStore = defineStore('work-packages', () => {
     if (busy.value) return
     pending.value = undefined
     incomplete.value = ''
+    savedPr.value = undefined
+    draftFailed.value = false
   }
-  return { savedId, load, targets, pending, busy, incomplete, save, reset }
+  return {
+    savedId,
+    savedPr,
+    enabled,
+    draftOf,
+    draftFailed,
+    loadDrafts,
+    load,
+    targets,
+    pending,
+    busy,
+    incomplete,
+    save,
+    reset
+  }
 })

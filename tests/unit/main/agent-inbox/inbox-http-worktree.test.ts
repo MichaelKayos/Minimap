@@ -40,9 +40,7 @@ describe('Worktree über HTTP wie über stdio', { timeout: 60000 }, () => {
     await writeFile(join(admin, 'commondir'), '../..')
     await writeFile(join(admin, 'gitdir'), join(worktree, '.git'))
     const listWorktrees = async () => ({
-      stdout: [root, worktree].map((path) => `worktree ${path}\nHEAD ${head}\nbranch refs/heads/main\n\n`).join(''),
-      stderr: '',
-      exitCode: 0
+      value: [root, worktree].map((path) => `worktree ${path}\nHEAD ${head}\nbranch refs/heads/main\n\n`).join('')
     })
     app = inboxStack(file, true, { gitFiles, listWorktrees })
     stdio = inboxStack(file, false, { gitFiles, listWorktrees })

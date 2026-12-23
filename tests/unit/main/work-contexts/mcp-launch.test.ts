@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { recipientOf } from '@src/main/work-contexts'
 import { absolutePath } from '@src/shared/brands'
 import { sid } from '@tests/fakes/session-id'
@@ -24,14 +24,16 @@ describe('Start einer Terminal-Session mit Arbeitsstand-Zugang (Ticket 69)', () 
     expect(host.removed).toEqual([])
   })
 
-  it('verwirft Datei und Token, wenn der Start scheitert', async () => {
+  it('verwirft das Token, wenn der Start scheitert; die Datei bleibt ohne Server (eine unklar gestartete Session läuft)', async () => {
     const { access, host, tokenOf, process } = await setup()
     const launch = (await access.start(env, cwd))!
     const token = tokenOf({ config: launch.config })
     const redeemed = process(41).redeem(token)
     launch.cancel()
     expect(await redeemed).toMatchObject({ reason: 'revoked' })
-    expect(host.removed).toHaveLength(1)
+    const key = [...host.configs.keys()].find((name) => launch.config.endsWith(`/${name}.json`))!
+    await vi.waitFor(() => expect(JSON.parse(host.configs.get(key) ?? 'null')).toEqual({ mcpServers: {} }))
+    expect(host.removed).toEqual([])
     expect(await process(41).redeem(token)).toMatchObject({ reason: 'unknown-token' })
     expect(await access.list(env)).toEqual([])
   })

@@ -1,3 +1,4 @@
+import { jsonInbox } from '@src/main/adapters/app-data/inbox-profile'
 import { mkdtemp, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -31,7 +32,7 @@ it('prüft das lokale Protokoll am bestätigten Stamm ohne Agent, Schreibfreigab
     version: '1',
     runtime: 'Test'
   })
-  const data = createAppData(appFiles.file)
+  const data = jsonInbox(createAppData(appFiles.file))
   const coordinator = createInboxCoordinator({
     host: inboxHost(appFiles.file),
     desktop: true,
@@ -62,7 +63,7 @@ it('prüft das lokale Protokoll am bestätigten Stamm ohne Agent, Schreibfreigab
       inboxAccess: access,
       platform: { id: 'win32' },
       files,
-      appData: data
+      inboxProfile: data
     })
   )
   try {

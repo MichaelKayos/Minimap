@@ -1,3 +1,4 @@
+import { remoteInfo, remoteSettings } from '../remote'
 import { verificationRequest, verificationOutcome } from '../sessions/native-verification'
 import * as v from 'valibot'
 import {
@@ -15,13 +16,14 @@ import { runtimeReport } from '../sessions/native-runtime'
 import { nativeReview } from '../sessions/native-review'
 import { previewRequest, previewState } from '../sessions/native-preview'
 import { inventory } from '../sessions/native-inventory'
+import { nativeFolderFacts } from '../sessions/native-folder-facts'
 import { automationCommand, automationList, automationNotice } from '../sessions/native-automation'
 import { historyQuery, historyPage } from '../sessions/provider-history'
 import { changeQuery, changeRequest, nativeChangesResult } from '../sessions/native-changes'
 import { teamState, teamLaunch, teamEvidence } from '../sessions/native-team'
 import { mailCommand, mailState } from '../sessions/native-mail'
 import { gitQuery, gitRequest, gitStatus, gitOutcome } from '../sessions/native-git'
-import { nativeEvent, nativeSnapshot } from '../sessions/native-session'
+import { nativeEvent, nativeSnapshot, storedNativeEvent } from '../sessions/native-session'
 import { nativeGrant } from '../sessions/native-grants'
 import {
   identifier,
@@ -46,9 +48,9 @@ function reply<S extends v.GenericSchema>(value: S) {
 }
 
 // Im gespeicherten Verlauf fehlen flüchtige Messwerte und Zwischenstände der Ausgabe.
-const eventList = (compact: boolean) =>
+const eventList = (compact: boolean, item: typeof nativeEvent | typeof storedNativeEvent = nativeEvent) =>
   v.pipe(
-    v.array(nativeEvent),
+    v.array(item),
     v.check((items) =>
       items.every((item, index) => {
         const previous = items[index - 1]
@@ -61,15 +63,18 @@ const eventList = (compact: boolean) =>
     )
   )
 const events = eventList(false)
-const history = v.array(
-  v.strictObject({
-    commandId: identifier,
-    prompt: nativeMessage.prompt,
-    references: v.optional(nativeMessage.references),
-    events: eventList(true)
-  })
-)
-export const conversation = v.strictObject({ snapshot: nativeSnapshot, history })
+const historyOf = (item?: typeof storedNativeEvent) =>
+  v.array(
+    v.strictObject({
+      commandId: identifier,
+      prompt: nativeMessage.prompt,
+      references: v.optional(nativeMessage.references),
+      events: eventList(true, item)
+    })
+  )
+export const conversation = v.strictObject({ snapshot: nativeSnapshot, history: historyOf() })
+/** Der gespeicherte Verlauf im Journal: liest auch Altformen der Ereignisse (`storedNativeEvent`). */
+export const storedConversation = v.strictObject({ snapshot: nativeSnapshot, history: historyOf(storedNativeEvent) })
 const current = reply(conversation)
 const accepted = reply(v.literal(true))
 /** Archivieren und Wiederherstellen (native-agent-sessions/81): eine geschlossene, eigene Liste der Gründe. */
@@ -108,9 +113,18 @@ const draft = v.strictObject({
 export type NativeDraft = v.InferOutput<typeof draft>
 
 export const native = {
+  remote: request('native.remote', {
+    in: remoteSettings,
+    out: v.union([remoteInfo, v.strictObject({ reason: v.picklist(['certificate', 'network', 'unavailable', 'off']) })])
+  }),
+
   mail: request('native.mail', { in: sessionId, out: reply(mailState), reads: true }),
   mailCommand: request('native.mail-command', { in: mailCommand, out: reply(mailState) }),
-  mailChanged: event('native.mail-changed', sessionId),
+  /**
+   * Der neue Stand der Post einer Session, an das Fenster, das sie bedient (architecture/135: der Stand, nicht nur
+   * „lies neu“). Ein anderes Fenster liest ihn mit `mail`.
+   */
+  mailChanged: event('native.mail-changed', v.object({ sessionId, mail: reply(mailState) }), { role: 'state' }),
   verifyPreview: request('native.verify-preview', { in: verificationRequest, out: reply(verificationOutcome) }),
   preview: request('native.preview', { in: previewRequest, out: reply(previewState) }),
   discover: request('native.discover', {
@@ -125,13 +139,17 @@ export const native = {
   runtime: request('native.runtime', { in: providerId, out: reply(runtimeReport), reads: true }),
   capabilities: request('native.capabilities', { in: providerId, out: reply(nativeCapabilities), reads: true }),
   overview: request('native.overview', { in: none, out: overview, reads: true }),
-  overviewChanged: event('native.overview-changed', overview),
+  overviewChanged: event('native.overview-changed', overview, { role: 'state' }),
   rename: request('native.rename', { in: v.strictObject({ sessionId, name }), out: accepted }),
   files: request('native.files', { in: sessionId, out: reply(v.array(filledEntry)), reads: true }),
   inventory: request('native.inventory', { in: sessionId, out: reply(inventory), reads: true }),
+  /** Repository und Gedächtnis des Arbeitsordners für den Reiter „Umgebung“ (native-agent-sessions/57). Liest nur. */
+  folderFacts: request('native.folder-facts', { in: sessionId, out: reply(nativeFolderFacts), reads: true }),
+  /** Öffnet das Gedächtnis des Anbieters (Claude Code: `MEMORY.md`) im Standardprogramm; Minimap schreibt dort nie. */
+  openMemory: request('native.open-memory', { in: sessionId, out: accepted, reads: true }),
   automations: request('native.automations', { in: sessionId, out: reply(automationList), reads: true }),
   automation: request('native.automation', { in: automationCommand, out: reply(automationList) }),
-  automationNotice: event('native.automation-notice', automationNotice),
+  automationNotice: event('native.automation-notice', automationNotice, { role: 'command' }),
   skills: request('native.skills', { in: sessionId, out: skillCatalog, reads: true }),
   /** Vor dem Start einer Session (rechte Seitenleiste): Dateien und Skills des Projekts im Ordner der Umgebung. */
   folderFiles: request('native.folder-files', { in: providerId, out: reply(v.array(filledEntry)), reads: true }),
@@ -210,6 +228,6 @@ export const native = {
     reads: true
   }),
   unsubscribe: message('native.unsubscribe', { in: sessionId, reads: true }),
-  resynced: event('native.resynced', nativeSnapshot, { key: 'sessionId' }),
-  updated: event('native.updated', nativeEvent, { key: 'sessionId' })
+  resynced: event('native.resynced', nativeSnapshot, { key: 'sessionId', role: 'state' }),
+  updated: event('native.updated', nativeEvent, { key: 'sessionId', role: 'stream' })
 }

@@ -10,33 +10,50 @@ import { runChild } from './run-child.mjs'
 // 29 s danach, 47 s nach einer Änderung in einer Datei; tsc für den Hauptprozess 63 s, danach 18 s. TypeScript prüft
 // jede Datei gegen ihren Stand, ein fremder oder alter Stand kostet nur Zeit. In der CI fehlt der Ordner: Dann prüft
 // jeder Lauf alles.
-const check = (name, project) => [
+const check = (name, project, incremental) => [
   '--noEmit',
-  '--incremental',
-  '--tsBuildInfoFile',
-  `.tsbuildinfo/${name}.tsbuildinfo`,
+  ...(incremental ? ['--incremental', '--tsBuildInfoFile', `.tsbuildinfo/${name}.tsbuildinfo`] : []),
   '-p',
   project
 ]
 
-/** Die vier Typprüfungen mit dem Node-Programm `node` im Wurzelordner `root`. */
-export function typecheckSteps(node, root) {
+/**
+ * Die drei Typprüfungen der Projekte, die `src/` lesen, mit dem Node-Programm `node` und den Programmen aus
+ * `root/node_modules`. Ohne `incremental` ohne Stand in .tsbuildinfo/ (die Probe „Entfernen“, erweiterungen/22).
+ */
+export function projectChecks(node, root, { incremental }) {
   const tsc = join(root, 'node_modules', 'typescript', 'bin', 'tsc')
   const vueTsc = join(root, 'node_modules', 'vue-tsc', 'bin', 'vue-tsc.js')
   return [
     {
       name: 'Typen: Hauptprozess und Skripte der Tests',
+      project: 'tsconfig.node.json',
       file: node,
-      args: [tsc, ...check('node', 'tsconfig.node.json')]
+      args: [tsc, ...check('node', 'tsconfig.node.json', incremental)]
     },
-    { name: 'Typen: E2E', file: node, args: [tsc, ...check('e2e', 'tests/e2e/tsconfig.e2e.json')] },
-    // vue-tsc erschöpfte unter macOS den Standard-Heap von Node 24.
+    {
+      name: 'Typen: E2E',
+      project: 'tests/e2e/tsconfig.e2e.json',
+      file: node,
+      args: [tsc, ...check('e2e', 'tests/e2e/tsconfig.e2e.json', incremental)]
+    },
+    // vue-tsc erschöpfte unter macOS den Standard-Heap von Node 24; mit den Interaktionsseiten und den Kern-Erweiterungen
+    // aus erweiterungen/36 braucht es gut 4,5 GB (gemessen mit `--extendedDiagnostics`), darum 6 GB.
     {
       name: 'Typen: Oberfläche (vue-tsc)',
+      project: 'tsconfig.web.json',
       file: node,
-      args: ['--max-old-space-size=4096', vueTsc, ...check('web', 'tsconfig.web.json')]
-    },
-    { name: 'Typen: scripts/', file: node, args: [tsc, ...check('scripts', 'tsconfig.scripts.json')] }
+      args: ['--max-old-space-size=6144', vueTsc, ...check('web', 'tsconfig.web.json', incremental)]
+    }
+  ]
+}
+
+/** Die vier Typprüfungen mit dem Node-Programm `node` im Wurzelordner `root`. */
+export function typecheckSteps(node, root) {
+  const tsc = join(root, 'node_modules', 'typescript', 'bin', 'tsc')
+  return [
+    ...projectChecks(node, root, { incremental: true }).map(({ name, file, args }) => ({ name, file, args })),
+    { name: 'Typen: scripts/', file: node, args: [tsc, ...check('scripts', 'tsconfig.scripts.json', true)] }
   ]
 }
 

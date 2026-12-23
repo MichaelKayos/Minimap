@@ -5,7 +5,8 @@ import { contract } from '@src/shared/contract'
 import { request } from '@src/shared/contract/define'
 import { messagesFor } from '@src/shared/i18n'
 import { corePlugins } from '@src/shared/plugins'
-import { definePlugin } from '@src/shared/plugins/define'
+import { corePluginsWithContract } from '@src/shared/plugins/contracts'
+import { checkedPlugins, definePlugin } from '@src/shared/plugins/define'
 import {
   contractOf,
   iconsOf,
@@ -13,15 +14,21 @@ import {
   menuCommandsOf,
   messagesOf,
   overviewPlacesOf,
+  ownerOf,
   pageOptions,
   pagesOf,
+  paneKindConflicts,
+  paneKindFiles,
+  paneKindOf,
   settingsOf,
   stoppedCommands,
+  uiCommandsOf,
   withPlugins,
   type PagesOf
 } from '@src/shared/plugins/registry'
 import { SETTINGS } from '@src/shared/settings'
 import { ribbonProbe } from '@tests/support/ribbon-probe'
+import { probeManifest, userProbe as fromManifest } from '@tests/support/user-probe'
 
 // Probe-Erweiterungen: Sie zeigen die Prüfungen unabhängig von der Liste der Kern-Erweiterungen (erweiterungen/03).
 const ping = request('probe.ping', { in: v.string(), out: v.string() })
@@ -53,7 +60,19 @@ const other = definePlugin({
   pages: { other: { hidden: true } }
 })
 const userPing = request('ext.probe.ping', { in: v.string(), out: v.string() })
-const userProbe = definePlugin({ ...probe, origin: 'user', contract: { probeUser: { ping: userPing } } })
+// Eine Nutzer-Erweiterung entsteht aus ihrem Manifest (erweiterungen/25). Menü und Symbol kennt ein Manifest noch
+// nicht (erweiterungen/28), den Vertrag bringt das Bündel: beides per Spread auf die Probe aus dem Manifest.
+const manifestProbe = fromManifest(
+  probeManifest('probe', {
+    contributes: {
+      commands: { open: { title: 'open' } },
+      pages: { probe: { title: 'open', filter: true } }
+    },
+    settings: { enabled: { type: 'boolean', default: true, title: 'enabled' } },
+    messages: { en: { open: 'Open probe', enabled: 'Enabled' }, de: { open: 'Probe öffnen' } }
+  })
+)
+const userProbe = { ...manifestProbe, menuCommands: probe.menuCommands, contract: { probeUser: { ping: userPing } } }
 
 describe('Ableitungen aus der Liste der Erweiterungen (erweiterungen/03)', () => {
   it('mit leerer Liste leiten sich keine Beiträge ab; die Register tragen Kern und Kern-Erweiterungen', () => {
@@ -61,10 +80,22 @@ describe('Ableitungen aus der Liste der Erweiterungen (erweiterungen/03)', () =>
     expect(messagesOf([], 'de')).toEqual({})
     expect(settingsOf([])).toEqual({})
     expect(menuCommandsOf([])).toEqual({})
-    expect(Object.keys(contract)).toEqual(expect.arrayContaining(['git', ...Object.keys(contractOf(corePlugins))]))
+    expect(Object.keys(contract)).toEqual(
+      expect.arrayContaining(['git', ...Object.keys(contractOf(corePluginsWithContract))])
+    )
     expect(Object.keys(appMenuCommands)).toEqual(
       expect.arrayContaining(['about', ...Object.keys(menuCommandsOf(corePlugins))])
     )
+  })
+
+  it('die Liste mit Vertrag hat dieselben Erweiterungen in derselben Folge, mit denselben Daten', () => {
+    expect(corePluginsWithContract.map(({ id }) => id)).toEqual(corePlugins.map(({ id }) => id))
+    corePluginsWithContract.forEach((plugin, index) => {
+      expect({ ...plugin, contract: undefined }).toEqual({ ...corePlugins[index], contract: undefined })
+      expect(Object.keys(plugin.contract).length).toBeGreaterThan(0)
+    })
+    // Die Daten ohne Vertrag lädt die Oberfläche vor dem ersten Bild; die Schemas bleiben draußen.
+    for (const plugin of corePlugins) expect(plugin.contract).toBeUndefined()
   })
 
   it('Vertrag, Katalog, Seiten und Symbole kommen aus den Daten jeder Erweiterung', () => {
@@ -98,15 +129,43 @@ describe('Ableitungen aus der Liste der Erweiterungen (erweiterungen/03)', () =>
     expect(iconsOf([userProbe])).toEqual({ 'probe.open': 'list' })
     expectTypeOf(settingsOf([userProbe] as const)).toHaveProperty('probe.enabled')
     expect(v.getDefaults(v.object(settingsOf([userProbe])))).toEqual({ 'probe.enabled': true })
-    expect(() => contractOf([{ ...userProbe, contract: { probe: { ping } } }])).toThrow(
+    expect(() => checkedPlugins([{ ...userProbe, contract: { probe: { ping } } }])).toThrow(
       'plugin-channel:probe:probe.ping'
     )
   })
 
-  it('IDs taugen für die CLI: sonst scheitert der Start', () => {
-    expect(() => contractOf([{ ...other, id: 'Andere Probe' }])).toThrow('plugin-id:Andere Probe')
+  it('Befehle und Seiten aus dem Manifest heißen <id>.<name>; ownerOf führt den Namen zurück (erweiterungen/25)', () => {
+    expect(Object.keys(uiCommandsOf([manifestProbe]))).toEqual(['probe.open'])
+    expect(uiCommandsOf([manifestProbe])['probe.open']?.title(manifestProbe.messages.de)).toBe('Probe öffnen')
+    expect(pagesOf([manifestProbe, other])).toEqual(['probe.probe', 'other'])
+    expect(pageOptions([manifestProbe], 'probe.probe')).toEqual({ filter: true })
+    expect(pageOptions([manifestProbe], 'probe')).toBeUndefined()
+    expect(ownerOf([other, manifestProbe], 'pages', 'probe.probe')).toEqual({ plugin: manifestProbe, own: 'probe' })
+    expect(ownerOf([manifestProbe], 'uiCommands', 'probe.open')).toEqual({ plugin: manifestProbe, own: 'open' })
+    expect(ownerOf([other], 'pages', 'other')).toEqual({ plugin: other, own: 'other' })
+    expect(ownerOf([manifestProbe], 'pages', 'probe')).toBeUndefined()
+  })
+
+  it('IDs taugen für die CLI: sonst scheitert der Eintrag in das Register', () => {
+    expect(() => checkedPlugins([{ ...other, id: 'Andere Probe' }])).toThrow('plugin-id:Andere Probe')
     const spaced = { ...probe, menuCommands: { 'Öffnen bitte': probe.menuCommands.open } }
-    expect(() => menuCommandsOf([spaced])).toThrow('plugin-command-id:probe:Öffnen bitte')
+    expect(() => checkedPlugins([spaced])).toThrow('plugin-command-id:probe:Öffnen bitte')
+  })
+
+  it('was ein Befehl öffnet, muss es geben: eine eigene Seite (erweiterungen/19)', () => {
+    const opens = (target: string | { readonly settings: true }) => ({
+      ...probe,
+      menuCommands: { open: { ...probe.menuCommands.open, opens: target } }
+    })
+    expect(() => checkedPlugins([opens('fehlt')])).toThrow('plugin-opens:probe:open')
+    // Die eigene Zeile in den Einstellungen gibt es immer (erweiterungen/29, 32).
+    expect(() => checkedPlugins([opens({ settings: true })])).not.toThrow()
+    expect(() => checkedPlugins([opens('probe')])).not.toThrow()
+  })
+
+  it('die Ableitungen setzen eine geprüfte Liste voraus und prüfen nicht erneut', () => {
+    expect(() => contractOf([{ ...other, id: 'Andere Probe' }])).not.toThrow()
+    expect(checkedPlugins(corePlugins)).toBe(corePlugins)
   })
 
   it('ein Name, den zwei Erweiterungen erklären, lässt den Start scheitern', () => {
@@ -151,10 +210,14 @@ describe('Ableitungen aus der Liste der Erweiterungen (erweiterungen/03)', () =>
     withPlugins(contract, contractOf([areaTwin]))
     // @ts-expect-error `menu` ist ein Teil des Katalogs des Kerns: plugin-collision:menu
     withPlugins(messagesFor('de'), messagesOf([partTwin], 'de'))
-    // Als Nutzer-Erweiterung heißt der Schlüssel `other.autoSave` und trifft nichts.
-    expect(Object.keys(withPlugins(SETTINGS, settingsOf([{ ...settingTwin, origin: 'user' }])))).toContain(
-      'other.autoSave'
+    // Als Nutzer-Erweiterung (aus ihrem Manifest) heißt der Schlüssel `other.autoSave` und trifft nichts.
+    const userTwin = fromManifest(
+      probeManifest('other', {
+        settings: { autoSave: { type: 'boolean', default: true, title: 'autoSave' } },
+        messages: { en: { autoSave: 'Save automatically' } }
+      })
     )
+    expect(Object.keys(withPlugins(SETTINGS, settingsOf([userTwin])))).toContain('other.autoSave')
     expect(() => withPlugins({ a: 1 }, { b: 2 })).not.toThrow()
   })
 })
@@ -194,5 +257,26 @@ describe('Folge im Register: `before` (erweiterungen/03)', () => {
     const twin = { ...other, menuCommands: { save: { title: () => 'Speichern', menu: 'file', section: 's' } } } as const
     // @ts-expect-error `save` ist ein Befehl des Kerns: plugin-collision:save
     inMenuOrder(appMenuCommands, menuCommandsOf([twin]))
+  })
+})
+
+describe('Endungen der Inhaltsarten (erweiterungen/24)', () => {
+  const counting = (id: string) =>
+    fromManifest(probeManifest(id, { contributes: { paneKinds: { zaehlung: { files: ['.count'] } } } }))
+
+  it('paneKindFiles nennt die Endungen des Kerns, auch .canvas', () => {
+    expect(paneKindFiles(corePlugins)).toContain('.canvas')
+  })
+
+  it('bei zwei Nutzer-Erweiterungen mit .count nennt die spätere den Konflikt, die frühere nichts', () => {
+    const [first, second] = [counting('erste'), counting('zweite')]
+    expect([...paneKindConflicts([...corePlugins, first, second])]).toEqual([['zweite', ['.count']]])
+    expect(paneKindOf([first, second], 'stand.count')?.plugin).toBe('erste')
+  })
+
+  it('läuft die frühere nicht, gibt es keinen Konflikt, und die spätere zeigt die Datei', () => {
+    const second = counting('zweite')
+    expect(paneKindConflicts([second]).size).toBe(0)
+    expect(paneKindOf([second], 'stand.count')).toEqual({ plugin: 'zweite', kind: 'zweite.zaehlung' })
   })
 })

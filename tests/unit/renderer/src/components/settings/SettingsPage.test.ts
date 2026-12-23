@@ -31,15 +31,18 @@ async function page(
   language: 'de' | 'en' = 'de',
   tray = true
 ) {
+  const inboxAnswers = {
+    inboxExchange: { run: () => Promise.resolve({ state: 'templates' as const, items: [] }) },
+    inboxAccess: { list: () => Promise.resolve({ value: { trust: 'approval' as const, grants: [] } }) },
+    inbox: { reviewRoles: () => Promise.resolve({ value: [] }) }
+  }
   const result = mountWithApp(SettingsPage, {
     language,
     attach: true,
     api: {
       app: { trayAvailable: () => Promise.resolve(tray) },
       settings: { all: () => Promise.resolve({ ...settingDefaults(), ...values }) },
-      inboxExchange: { run: () => Promise.resolve({ state: 'templates', items: [] }) },
-      inboxAccess: { list: () => Promise.resolve({ value: { trust: 'approval', grants: [] } }) },
-      inbox: { reviewRoles: () => Promise.resolve({ value: [] }) }
+      ...inboxAnswers
     }
   })
   mounted = result.wrapper
@@ -125,15 +128,25 @@ describe('Seite Einstellungen: ein Abschnitt zur Zeit (app-rahmen/84, Entscheidu
         ...RIBBON_AREAS.map((area) => `ribbon-${area}`),
         // Die Kontexthinweise im nativen Chat (M15, D41).
         ...[0, 1, 2].map((index) => `context-threshold-${index}`),
+        // Abgesicherter Modus von Claude Code (agenten-zugriff/11).
+        'claude-safe-mode',
         'extension-system-monitor',
         'extension-inbox',
+        'extension-interactions',
         'extension-canvas',
         'extension-worktrees',
-        'extensions-developer',
+        'extension-pull-requests',
+        // Seit erweiterungen/32 eine Kern-Erweiterung mit Schalter statt des Kästchens „Entwicklermodus“.
+        'extension-extension-development',
+        // Seit erweiterungen/36 eine Kern-Erweiterung mit Schalter, frisch an.
+        'extension-design-studio',
+        // Seit erweiterungen/31 eine Kern-Erweiterung mit Schalter, frisch an.
+        'extension-studio-assistants',
         'mcp-with-app',
         'mcp-port',
         'mcp-server-extensions',
-        'mcp-server-inbox'
+        'mcp-server-inbox',
+        'mcp-server-minimap'
       ].sort()
     )
   })
@@ -171,11 +184,13 @@ describe('Seite Einstellungen ohne Gliederung (app-rahmen/84, Entscheidung 3)', 
       'Ordner',
       'Anbieter › Vorgaben',
       'Anbieter › Verbindungen und Diagnose',
+      'Anbieter › Aufruf',
       'Anbieter › Ollama',
       'Inbox › Nachrichten',
       'Inbox › Ausführung',
       'Inbox › Kommunikation',
       'Inbox › Verbindungen und Diagnose',
+      'Entscheidungen',
       'Autopilot',
       'Workflow › Board',
       'Workflow › Vorlagen',
@@ -189,7 +204,7 @@ describe('Seite Einstellungen ohne Gliederung (app-rahmen/84, Entscheidung 3)', 
   })
 
   it('ohne laufende Inbox fehlt ihre Gruppe; stand ihr Abschnitt da, steht Allgemein da', async () => {
-    const { wrapper } = await page('inbox-messages', { sidebarCollapsed: true, disabledPlugins: ['inbox'] })
+    const { wrapper } = await page('inbox-messages', { sidebarCollapsed: true, pluginSwitches: { inbox: 'off' } })
     const options = wrapper.findAll('select.settings-page-pick option').map((option) => option.text())
     expect(options.some((option) => option.startsWith('Inbox'))).toBe(false)
     expect(useSettingsPageStore().section).toBe('general')

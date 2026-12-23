@@ -6,25 +6,37 @@
  *
  * Jede Funktion liefert einen Wert oder `{ reason }` aus einer geschlossenen Menge, nie eine Ausnahme oder einen
  * Satz (Ergebnisse statt Ausnahmen, `docs/architecture.md`). Nicht in v1: PTY und Schreiben in Terminals, der
- * Agent-Provider-Port, rohes Git, Benachrichtigungen und Töne (Q6, Q21). Die Gurte (`./guards.ts`) sind kein
- * Sicherheitsrand.
+ * Agent-Provider-Port, rohes Git, Benachrichtigungen und Töne (Q6, Q21); Git nur über benannte Lesefunktionen
+ * (`git`, architecture/132). Die Gurte (`./guards.ts`) sind kein Sicherheitsrand.
  *
  * Code startet beim ersten Gebrauch (Q17): Der Host lädt das Bündel einer Erweiterung erst, wenn ein Befehl läuft
  * oder eine Seite öffnet, und gibt ihr dann das Kontextobjekt (`ExtensionContext`) statt Composables im Setup
  * (`./lazy.ts`).
  */
-import type { EventId } from '../brands'
+import type { AbsolutePath, EventId } from '../brands'
+import type { PayloadOf } from '../contract/events'
 import type { ExtPayload } from '../contract/events/extension'
 import type { EventsApi } from '../contract/events/subscribe'
 import type { PublishReason } from '../contract/extension-events'
 import type { NativeReason } from '../sessions/native-reason'
-import type { TicketChange } from '../workflow/model'
 import type { Expectation } from './guards'
+import type { InterceptHandler, InterceptLevel, InterceptReason } from './intercept'
 import type { CallReason, ExtensionEntry } from './own-contract'
 
 export type { CallReason, ExtensionEntry, StandardSchema } from './own-contract'
 export type { ExtEvent, ExtEventName, ExtPayload } from '../contract/events/extension'
 export type { PublishReason } from '../contract/extension-events'
+export type {
+  InterceptAnswer,
+  InterceptHandler,
+  InterceptLevel,
+  InterceptReason,
+  InterceptTaskKind,
+  InterceptValue,
+  RunStep,
+  StepOf,
+  TaskStep
+} from './intercept'
 
 /** Ein Ergebnis, das nicht ging, mit einem Grund aus der Menge `R`. */
 export interface Refusal<R extends string> {
@@ -165,6 +177,26 @@ export type TicketReason =
   | 'missing'
   | 'failed'
 
+/**
+ * Eine Änderung an einem Ticket über `writeTicket` (erweiterungen/34): Spalte, Kriterien, Schließen, Archivieren,
+ * Referenzen und Status von Hand. Prüfpläne und die Verknüpfung mit Sessions gehören nicht zur API v1.
+ */
+export type TicketChange =
+  | { kind: 'stage'; stage: string }
+  /** `label` sagt, welches Kriterium gemeint ist; die Stelle allein kann sich verschoben haben. */
+  | { kind: 'criterion'; index: number; label: string; checked: boolean }
+  | { kind: 'addCriterion'; label: string }
+  | { kind: 'removeCriterion'; index: number; label: string }
+  /** Schließt das Ticket; `reopen` holt es mit dem bisherigen Status zurück. */
+  | { kind: 'resolve' }
+  | { kind: 'reopen' }
+  /** Archiviert das Ticket; `restore` holt es mit dem bisherigen Status zurück. */
+  | { kind: 'archive' }
+  | { kind: 'restore' }
+  | { kind: 'addReference'; path: string }
+  | { kind: 'removeReference'; path: string }
+  | { kind: 'status'; status: 'needs-triage' | 'needs-info' | 'ready-for-agent' | 'ready-for-human' | 'wontfix' }
+
 export interface TicketsApi {
   list(environment: string): Promise<{ readonly tickets: readonly TicketInfo[] } | Refusal<'not-open'>>
   read(environment: string, path: string): Promise<{ readonly ticket: TicketInfo } | Refusal<'not-open' | 'missing'>>
@@ -219,6 +251,32 @@ export interface EnvironmentApi {
   active(): Promise<{ readonly environment: string } | Refusal<'none'>>
 }
 
+/**
+ * Der Stand einer Arbeitskopie (architecture/132): dieselben Kennungen und Wörter wie die Ereignisse `git.*`, damit
+ * eine Erweiterung beim Start liest und danach den Ereignissen folgt. `checkout` ist `''` für den Hauptordner, sonst
+ * der Name des Worktrees unter `.git/worktrees/`; `branch` ist `''` bei losgelöstem HEAD, `head` `null` ohne Commit.
+ */
+export interface GitState {
+  readonly checkout: PayloadOf<'git.branch-changed'>['checkout']
+  readonly branch: PayloadOf<'git.branch-changed'>['to']
+  readonly head: PayloadOf<'git.head-moved'>['to'] | null
+  readonly status: PayloadOf<'git.status-changed'>['state']
+  readonly upstream: PayloadOf<'git.upstream-changed'>['state']
+}
+
+/**
+ * `unknown-environment`: kein Fenster zeigt den Ordner; `no-git`: kein nutzbares `git`; `not-a-repository`: kein
+ * Repository; `unknown-checkout`: keine solche Arbeitskopie; `failed`: Git sagte gerade nichts Festes, später noch
+ * einmal.
+ */
+export type GitStateReason = 'unknown-environment' | 'no-git' | 'not-a-repository' | 'unknown-checkout' | 'failed'
+
+/** Git nur lesen, mit benannten Funktionen (Q21): kein Schreiben, kein freier Git-Befehl. */
+export interface GitApi {
+  /** Branch, HEAD, Zustand und Upstream einer Arbeitskopie der Umgebung; ohne `checkout` die Umgebung selbst. */
+  state(environment: string, checkout?: string): Promise<GitState | Refusal<GitStateReason>>
+}
+
 /** Der eigene Vertrag `ext.<id>.*` (erweiterungen/12, Q20): der Renderer-Teil ruft den Haupt-Teil im Erweiterungs-Host. */
 export interface OwnContractApi {
   /**
@@ -252,11 +310,46 @@ export interface ExtensionApi {
   readonly settings: SettingsApi
   readonly data: DataApi
   readonly logger: ExtensionLogger
+  /** Nur im Haupt-Teil für im Manifest erklärte Messungen. Der Host bestimmt Quelle, Zeit und Ordner. */
+  readonly diagnostics?: { start(operation: string): ((outcome: 'ok' | 'failed') => void) | undefined }
   readonly environment: EnvironmentApi
   /** Ereignisse lesen (`on`, `since`), eigene `ext.<id>.*` senden (`publish`); die des Kerns nie (Q29, Q32). */
   readonly events: ExtensionEventsApi
+  /** Git lesen: Stand einer Arbeitskopie wie in `git.*` (architecture/132). */
+  readonly git: GitApi
   /** Der eigene Vertrag mit dem Haupt-Teil (Q20). */
   readonly ext: OwnContractApi
+  /** Eingriffe vor Lauf und Aufgabe (architecture/136). */
+  readonly workflows: WorkflowsApi
+  /** Das eigene Wort in der Statusleiste (erweiterungen/28). */
+  readonly status: StatusApi
+}
+
+/**
+ * Das Statuswort einer Erweiterung (erweiterungen/28): ein Wort aus dem eigenen Katalog in der Statusleiste einer
+ * Umgebung, höchstens eins je Erweiterung, ohne eigene Farbe. Es gilt das zuletzt gesetzte.
+ */
+export interface StatusApi {
+  /**
+   * Setzt das Wort, einen Schlüssel aus `contributes.status.words` des Manifests (sonst `unknown-word`);
+   * `undefined` nimmt es weg. Ohne Weg zur Statusleiste ist es `not-running`.
+   */
+  set(word: string | undefined): Promise<{ readonly set: true } | Refusal<'unknown-word' | 'not-running'>>
+}
+
+/**
+ * Eingriffe in Workflows (architecture/136): vor dem Lauf (`run`) und vor jeder Aufgabe (`task`) fragt der Kern die
+ * Eingreifer, zuerst die Kern-Erweiterungen, dann die Nutzer-Erweiterungen. Anders als Ereignisse hält ein Eingriff
+ * den Schritt an, bis die Antwort da ist, höchstens 5 s; ein Ausfall hält den Lauf an (fail-closed).
+ */
+export interface WorkflowsApi {
+  /**
+   * Meldet den Handler einer Ebene an, die das Manifest unter `intercepts` erklärt (sonst `not-declared`), nur im
+   * Haupt-Teil (sonst `not-main`). Ein zweiter Handler derselben Ebene ersetzt den ersten. Er antwortet mit
+   * `{ allow: true }`, `{ allow: true, change }` (nur Felder aus `step.fields`) oder `{ reject }` mit einem Grund aus
+   * `intercepts.<ebene>.reasons`.
+   */
+  intercept<L extends InterceptLevel>(level: L, handler: InterceptHandler<L>): Unsubscribe | Refusal<InterceptReason>
 }
 
 /** Was jeder Code der Erweiterung beim ersten Gebrauch bekommt (Q17). */
@@ -264,6 +357,48 @@ export interface ExtensionContext {
   readonly api: ExtensionApi
   /** Meldet etwas an, das beim Abschalten endet (wie `scope.own` im Kern). */
   own(dispose: () => void): void
+}
+
+/**
+ * `message-delivery` aus dem Haupt-Teil (erweiterungen/35): stellt eine Nachricht des Workflows einem Menschen zu.
+ * `uncertain`: vielleicht zugestellt (der Workflow meldet `unknown`); `unavailable`: sicher nicht (wie ohne Anbieter).
+ * Der Kern prüft Eingabe und Antwort mit den Schemas der Fähigkeit; eine ungültige Antwort gilt als `unavailable`.
+ */
+export interface MessageDeliveryOffer {
+  deliver(input: {
+    readonly environment: AbsolutePath
+    readonly text: string
+    readonly target: string
+  }): Promise<{ readonly value: { readonly threadId: string } } | Refusal<'uncertain' | 'unavailable'>>
+}
+
+/**
+ * Der Zähler eines Ribbon-Bereichs einer Nutzer-Erweiterung (erweiterungen/29): was dich braucht (Zahl auf dem Symbol
+ * und in der Summe der Titelzeile), sonst ein Wort, sonst eine bloße Zahl. `word` ist ein Schlüssel des eigenen
+ * Katalogs, nie ein fertiger Text (Q6); ganze Zahlen ab 0.
+ */
+export interface UserAreaCount {
+  readonly needs?: number
+  readonly count?: number
+  readonly word?: string
+}
+
+/**
+ * Wie die Ansicht einer Inhaltsart ihre Datei sieht (erweiterungen/24), gemeldet mit `mode`: `loading` lädt noch,
+ * `edit` und `readOnly` zeigen die Datei, bei `invalidAtStart` und `tooLarge` zeigt das Feld den Quelltext mit dem
+ * Hinweis `notice`, bei `unavailable` den Quelltext ohne Hinweis.
+ */
+export type PaneViewMode = 'loading' | 'edit' | 'readOnly' | 'invalidAtStart' | 'tooLarge' | 'unavailable'
+
+/**
+ * Die Ansicht einer Inhaltsart aus `contributes.paneKinds` im Renderer-Teil (erweiterungen/24). `component` ist eine
+ * Vue-Komponente mit den Props `path`, `pane`, `active` und `context` (das Kontextobjekt); sie meldet `mode`
+ * (`PaneViewMode`) und `close`. Sie schreibt ihre Datei allein, kein Texteditor daneben. `notice` ist ein Schlüssel
+ * des eigenen Katalogs: der Hinweis über dem Quelltext, wenn sie die Datei nicht darstellt.
+ */
+export interface ExtensionPaneKind {
+  readonly component: object
+  readonly notice: string
 }
 
 /** Was ein Bündel einer Erweiterung exportiert (`export default defineExtension({ … })`). */
@@ -284,6 +419,35 @@ export interface ExtensionModule {
    */
   readonly contract?: readonly ExtensionEntry[]
   readonly handlers?: Readonly<Record<string, (input: never, context: ExtensionContext) => unknown>>
+  /**
+   * Je Fähigkeit des Kerns aus `capabilities` des Manifests ihre Umsetzung, im Bündel der Seite der Fähigkeit: im
+   * Renderer-Teil etwa `'agent-directory'` mit `profiles()` und `defaults()` (erweiterungen/26), im Haupt-Teil
+   * `'message-delivery'` mit `deliver` (erweiterungen/35, über den Erweiterungs-Host). Der Kern lädt das Bündel beim
+   * ersten Gebrauch und prüft Eingabe und Antwort mit den Schemas der Fähigkeit.
+   */
+  readonly capabilities?: Readonly<Record<string, object>> & { readonly 'message-delivery'?: MessageDeliveryOffer }
+  /**
+   * Je Ribbon-Bereich aus `contributes.ribbonAreas` seine Liste in der Seitenleiste (erweiterungen/29): eine
+   * Vue-Komponente mit dem Kontextobjekt als Prop `context`, wie Seiten; sie bietet `focusList()` für „Gehe zu“. Sie
+   * lädt beim ersten Öffnen des Bereichs. Fehlt eine, die das Manifest nennt, gilt das Bündel als nicht geladen.
+   */
+  readonly sidebarLists?: Readonly<Record<string, object>>
+  /**
+   * Je Ribbon-Bereich optional sein Zähler (erweiterungen/29): liest Stores, keine Composables, und rechnet schnell;
+   * das Ribbon ruft ihn in seiner Rechnung. Er gilt erst, wenn das Bündel geladen ist (Q17); was er wirft oder ein
+   * Ergebnis, das nicht passt, zeigt keinen Zähler.
+   */
+  readonly ribbonCount?: Readonly<Record<string, (context: ExtensionContext) => UserAreaCount>>
+  /**
+   * Der eigene Abschnitt in den Einstellungen (erweiterungen/29) unter der Zeile der Erweiterung, mit Prop `context`;
+   * Pflicht, wenn das Manifest `contributes.settingsSection: true` sagt. Er lädt beim Aufklappen.
+   */
+  readonly settingsSection?: object
+  /**
+   * Nur im Renderer-Teil: je Inhaltsart aus `contributes.paneKinds` ihre Ansicht im Feld (erweiterungen/24). Fehlt
+   * eine Art des Manifests oder steht ihr `notice` nicht in `messages.en`, lädt das Bündel nicht (`load-failed`).
+   */
+  readonly paneKinds?: Readonly<Record<string, ExtensionPaneKind>>
   /** Läuft beim Abschalten, nach allem, was `own` bekam. */
   deactivate?(): void
 }

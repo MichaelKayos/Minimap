@@ -27,6 +27,7 @@ console.log(`Paket ${options.version} (${options.sha}) für ${platform}`)
 
 npmRun('Oberfläche und Hauptprozess bauen', 'build')
 npmRun('Inbox-Programm bauen', 'build:inbox')
+npmRun('CLI minimap bauen', 'build:cli')
 packageScript('Lizenzen sammeln', 'licenses.mjs', [])
 const builder = join(root, 'node_modules', 'electron-builder', 'cli.js')
 step('Paket bauen (electron-builder)', process.execPath, [builder, ...args], { cwd: root })

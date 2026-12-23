@@ -174,3 +174,127 @@ Datei: `sessions-filtern.e2e.mjs`. Übernommen aus 22f, 22h und 22i (testing/58)
 4. → `settings.json` merkt „flat“ für den Ordner.
 5. Minimap neu starten, Umgebung öffnen, Gehe zu › Sessions → weiter flach.
 6. „Filtern“ › „Gruppiert“ → die Ticketzeile ist zurück, `settings.json` merkt „grouped“.
+
+## 7. Offene Entscheidungen finden
+
+Datei: `entscheidungen-finden.e2e.mjs` (agent-driven-interactions/07). Abschnitte, Filter, Zähler und Fokus im Einzelnen prüfen `decision-list.node.test.ts`, `DecisionsList.test.ts` und `use-decision-entry.test.ts`. Die Fragen legt `seedDecisions` in `interactions.json` im Profil an; `afterAll` löscht die Datei und startet die App neu, weil der Speicher gelesene Fragen bis zum Ende der App hält.
+
+- **Auslöser:** „Gehe zu → Nächste Entscheidung“, Suche und „Komponenten“ auf der Seite „Entscheidungen“, der Sessionname an einem Eintrag.
+- **Ergebnis:** Über dem Raster zählen nur wartende Entscheidungen. Die Seite zeigt eine Liste mit den Abschnitten „Offen“, „Lernen und prüfen“ und „Informationen“; gleiche Fragen zweier Sessions unterscheiden sich am Sessionnamen, der zur Session führt. Nach „Komponenten“ und zurück bleibt dieselbe Frage gewählt.
+- **Grenzen:** `interactions.json` im Profil über Hauptprozess und IPC, Menü des Hauptprozesses, Fenster.
+
+### Journey: Die nächste Entscheidung öffnet sich per „Gehe zu“; die Liste trennt gleiche Fragen nach Session
+
+1. Nordlicht öffnen → über dem Raster „Entscheidungen · 2 offen“ (Quiz und Information zählen nicht).
+2. „Gehe zu → Nächste Entscheidung“ → Seite „Entscheidungen“, eine Frage gewählt.
+3. → zweimal „Navigation vergleichen“ unter „Offen“, je mit ihrer Session; Quiz unter „Lernen und prüfen“, die Information unter „Informationen“.
+4. Suche nach der laufenden Session → nur ihre Entscheidung und ihr Quiz.
+5. Suche ohne Treffer → „Keine Treffer“; „Filter löschen“ bringt alle zurück.
+6. „Komponenten“ → ihre Überschrift hat den Fokus; „Zu den Entscheidungen“ → dieselbe Frage gewählt.
+7. Sessionname der wartenden Session → die Session öffnet sich.
+
+## 8. Ein Quiz lernen und prüfen
+
+Datei: `quiz-ueben.e2e.mjs` (agent-driven-interactions/28). Wertung, Freigabe und Pflichtfehler im Einzelnen prüfen `quiz-run.test.ts`, `quiz-runs.test.ts` und `QuizBlock.test.ts`. Das Quiz legt `seedQuiz` als veröffentlichten Kurztyp `quiz` der wartenden Session in `interactions.json` an; `afterAll` löscht die Datei und startet die App neu.
+
+- **Auslöser:** Auf der Seite „Entscheidungen“ das Quiz unter „Lernen und prüfen“ wählen, Modus wählen, „Quiz starten“.
+- **Ergebnis:** Im Lernmodus stehen Hinweis, Lösung, Erklärung und Beleg erst nach „Hinweis anzeigen“ und „Antwort prüfen“; im Selbsttest erst nach der Abgabe. Eine fehlende Antwort steht als Fehler an ihrer Aufgabe. „Fehler wiederholen“ ist ein eigener Versuch mit eigenem Nenner, der erste bleibt. Die Versuche stehen in der Ansicht der Frage im Profil und überstehen den Neustart.
+- **Grenzen:** `interactions.json` im Profil über Hauptprozess und IPC, Fenster, Neustart der App.
+
+### Journey: Lernen zeigt Hinweis und Lösung nach der Aktion, der Selbsttest erst nach der Abgabe; die Wiederholung bleibt neben dem ersten Versuch
+
+1. Quiz unter „Lernen und prüfen“ wählen → „2 Aufgaben“, „Bestanden ab 50 %“, „Quiz starten“.
+2. Lernen, „Quiz starten“ → „Lernen · 1 von 2“, kein Hinweis.
+3. „Antwort prüfen“ ohne Antwort → „Antwort fehlt“ an der Aufgabe, keine Lösung.
+4. „Hinweis anzeigen“ → der Hinweis, noch keine Erklärung.
+5. Falsche Antwort prüfen → „Falsch“ mit Lösung, Erklärung und Beleg.
+6. „Weiter“, „1“ prüfen, „Auswertung“ → „1 von 2 Punkten“, „Bestanden“.
+7. „Fehler wiederholen“ → „Lernen · Wiederholung · 1 von 1“; richtig beantwortet → „1 von 1 Punkt“.
+8. Versuche → der erste unverändert neben seiner Wiederholung.
+9. „Neuer Versuch“ im Selbsttest → kein Hinweis, keine Rückmeldung; „Weiter“ und „Zurück“ behalten die Antwort.
+10. Übersicht ohne zweite Antwort, „Abgeben“ → „Antwort fehlt“ an der Aufgabe; „Ändern“ führt hin.
+11. „1“, „Zur Übersicht“, „Abgeben“ → „1 von 2 Punkten“, jetzt mit Lösung.
+12. Im Profil drei Versuche; nach dem Neustart steht die Auswertung mit „Versuche (3)“.
+
+## 9. Eine Fragerunde abschließen und übernehmen
+
+Datei: `fragerunde-uebernehmen.e2e.mjs` (agent-driven-interactions/16). Der Test spielt den Agenten über `interactions.json` im Profil: `seedGrilling` legt eine Fragerunde (Kurztyp `grilling`) der wartenden Session an, der Test liest die Antwort dort und legt danach die zweite Runde an; dazwischen startet die App neu, weil der Speicher die Datei beim Start liest. Den Weg über den echten MCP-Prozess prüft `grilling-agent.test.ts`, Diff, Konflikt und Dopplung im Einzelnen `document-adoption.test.ts`. Die Spezifikation `.scratch/release/spec.md` in Nordlicht legt `seedReleaseSpec` an, `afterEach` nimmt sie weg; `afterAll` löscht `interactions.json` und startet die App neu.
+
+- **Auslöser:** Auf der Seite „Entscheidungen“ eine Fragerunde wählen, beantworten, „Senden“; nach dem Senden „Übernahme prüfen“ und „Übernehmen“.
+- **Ergebnis:** Folgefragen erscheinen lokal ohne Übermittlung; die Zusammenfassung trennt Annahmen, Abweichungen und offene Punkte und nennt nur den aktiven Zweig. Jede Runde übermittelt genau einmal und nur aktive Antworten. Die Übernahme zeigt den Diff der Spezifikation; Abbrechen und eine zwischenzeitlich geänderte Datei schreiben nichts, Bestätigen schreibt einen Abschnitt, Wiederholen keinen zweiten.
+- **Grenzen:** `interactions.json` im Profil über Hauptprozess und IPC, die Datei `.scratch/release/spec.md` in Nordlicht, Fenster, Neustart der App.
+
+### Journey: Zwei Runden vom Agenten bis zur Zusammenfassung; jede Runde übermittelt einmal und nur aktive Antworten
+
+1. Der Agent stellt Runde 1 → die erste Frage ohne Vorauswahl.
+2. „Pilotteam“, „Weiter“, „Wöchentliches Review“ → Zusammenfassung mit „Annahmen · 1“ und der Abweichung samt Empfehlung.
+3. „Senden“ → im Profil genau eine Antwort mit beiden Schritten.
+4. Der Agent bestätigt Runde 1 und stellt Runde 2 → ihre erste Frage.
+5. „In Stufen“ → die Folgefrage erscheint lokal; „Zwei Wochen“ mit Kommentar.
+6. „Ändern“, „Auf einmal“ → statt der Stufendauer der Starttag; „Montag“.
+7. Zusammenfassung → nur der aktive Zweig, ohne Stufendauer und Kommentar; im Profil noch kein Ereignis.
+8. „Senden“ → genau eine Übermittlung ohne den inaktiven Zweig; danach Zusammenfassung und „Übernahme prüfen“.
+
+### Journey: Die Übernahme zeigt den Diff; Abbrechen und eine geänderte Datei schreiben nichts, Wiederholen dupliziert nicht
+
+1. Beantwortete Runde wählen → Ziel `.scratch/release/spec.md`.
+2. „Übernahme prüfen“ → der Diff mit dem neuen Abschnitt, die Datei unverändert.
+3. „Abbrechen“ → nichts geschrieben.
+4. Datei ändert sich nach der Vorschau, „Übernehmen“ → „Datei geändert, Vorschau neu berechnet“, der neue Stand im Diff, nichts geschrieben.
+5. „Übernehmen“ → „Übernommen“, ein Abschnitt unter dem geänderten Text.
+6. Erneut öffnen, „Übernahme prüfen“ → „Bereits übernommen“, kein zweiter Abschnitt.
+
+## 10. Eine eigene Komponente beantworten
+
+Datei: `eigene-komponente-beantworten.e2e.mjs` (agent-driven-interactions/60). In der ersten Journey ist der Agent nachgebaut (`tests/fakes/mcp-agent.ts`, docs/electron-testing.md „Agent mit MCP-Werkzeugen“): `interaction-settings.json` im Profil schaltet die Interaktionen für Nordlicht ein, eine Terminal-Session mit Claude bekommt dann `minimap-interactions` über `--mcp-config` (Q96), und der Agent ruft `define_component`, `create_interaction` und `get_response`. Die zweite Journey spielt den Agenten über die App-Daten im Profil: `seedComponents` legt in `interaction-components.json` an, was `define_component` speicherte, `componentUse` die Verwendung mit `create_interaction` in `interactions.json`, wie der Speicher sie nach der Auflösung hinter dem Katalog hält. Auflösung, Feldprüfung und Versionen im Einzelnen prüfen `component.test.ts`, `component-use.test.ts` und `quick-component.test.ts`, den Baustein und den Katalog `ComponentBlock.test.ts`. `afterEach` beendet den Agenten und löscht `interaction-settings.json` und beide Dateien, `afterAll` startet die App neu.
+
+- **Auslöser:** Im Katalog „Komponenten“ die eigene Komponente aufklappen; auf der Seite „Entscheidungen“ ihre Frage wählen, Felder ausfüllen, „Senden“; oder abbrechen und nach dem Neustart wieder öffnen.
+- **Ergebnis:** Der Katalog nennt die Definition mit „Eigene · Version 1“ und ihren Feldern. Die Frage zeigt Titel und Version und die Felder ohne Vorauswahl; ein Text, der keine Zahl ist, heißt „Keine Zahl“ und sperrt das Senden, „0“ bleibt 0. Gesendet wird genau einmal, mit ID, Version und nur den Werten der Definition. Abgebrochene Werte stehen nach dem Neustart wieder da, gesendet ist nichts.
+- **Grenzen:** Start über `claude --bg` mit `--mcp-config` (nachgebaut), MCP-Prozess `minimap-interactions` über stdio und Pipe, `interaction-components.json` und `interactions.json` im Profil über Hauptprozess und IPC, Fenster, Neustart der App.
+
+### Journey: Die Definition des Agenten steht im Katalog und als Frage; gesendet wird genau einmal, was sie erlaubt
+
+1. Interaktionen für Nordlicht an, „Mit Optionen“, Session-Art „Terminal“, „Starten“ → der Agent hat `minimap-interactions`.
+2. Der Agent ruft `define_component` für „Release-Check“ und `create_interaction` damit → der Kopf der neuen Session zeigt „Entscheidung Offen“; unter „Entscheidungen · 1 offen“ im Katalog „Eigene · Version 1“ mit fünf Feldern.
+3. Die Frage wählen → Kopf „Release-Check · Version 1“, keine Vorauswahl, „Senden“ gesperrt.
+4. „Noch warten“, Grund, „viel“ als Mehrkosten → „Keine Zahl“, „Senden“ gesperrt.
+5. „0“ als Mehrkosten → das Wort verschwindet, „Senden“ frei; im Profil noch kein Ereignis.
+6. „Senden“ → im Profil genau eine Antwort mit ID, Version und `decision`, `reason`, `cost: 0`.
+7. Der Agent liest die Antwort mit `get_response` und bestätigt sie → „Zugestellt“, kein zweites Ereignis.
+
+### Journey: Abgebrochen und nach dem Neustart wieder aufgenommen: die Werte stehen noch, gesendet ist nichts
+
+1. Der Agent fragt mit „Release-Check“ → die Frage ohne Vorauswahl.
+2. „Pilotgruppe erweitern“ und „12,5“, dann abbrechen → die Auswahl steht im Profil, kein Ereignis.
+3. Neustart, die Frage wieder öffnen → Werte wie vorher, „Senden“ gesperrt, nichts gesendet, die Frage offen.
+
+## 11. Eine Entscheidung exportieren
+
+Datei: `entscheidung-exportieren.e2e.mjs` (agent-driven-interactions/24, Gesamtreview I19). Die Journey legt die Frage als Kurztyp `choice` der wartenden Session in `interactions.json` an. Der Speicherdialog des Systems ist im Hauptprozess ersetzt (`host.mockDialog('chooseSaveFile')`), geschrieben wird über den echten Adapter in Dateien im Profil. Nur HTML und JSON; Inhalt, Auswahl und Darstellung im Einzelnen prüfen `document.test.ts`, `html.test.ts`, `export.test.ts`, `export-limits.test.ts` und `InteractionExport.test.ts`. `afterEach` löscht `interactions.json` und die Ziele, `afterAll` startet die App neu.
+
+- **Auslöser:** Auf der Seite „Entscheidungen“ die Frage wählen, „Exportieren“, Format, „Exportieren“, im Speicherdialog abbrechen oder ein Ziel wählen.
+- **Ergebnis:** Abbrechen heißt „Abgebrochen“ und lässt eine bestehende Datei unverändert. Ein gewähltes Ziel heißt „Exportiert“ und enthält den Exportstand der Frage ohne Session; ein Name ohne Endung bekommt die des Formats.
+- **Grenzen:** `interactions.json` im Profil, Speicherdialog des Hauptprozesses, Dateisystem.
+
+### Journey: Abbrechen lässt die bestehende Datei unverändert, Exportieren schreibt den Stand der Frage
+
+1. Der Agent fragt „Wer soll zuerst testen?“ → auf der Seite „Entscheidungen“ die Frage mit „Exportieren“.
+2. „Exportieren“ → der Dialog nennt die Formate und „Statische Ansicht“.
+3. JSON, „Exportieren“, im Speicherdialog abbrechen → „Abgebrochen“, die bestehende Datei ist unverändert.
+4. JSON, „Exportieren“, die bestehende Datei wählen → „Exportiert“, die Datei ist der Exportstand der Frage.
+5. HTML, „Exportieren“, einen Namen ohne Endung wählen → „Exportiert“, die Datei mit „.html“ trägt den Stand.
+
+## 12. Eine markierte Frage beantworten
+
+Datei: `markierte-frage-beantworten.e2e.mjs` (agent-driven-interactions/18, Fund aus 05). Die Journey legt die Frage als Kurztyp `choice` der wartenden Session mit drei Markierungen (Ereignisse `feedback`) in `interactions.json` an. Im niedrigen Fenster der E2E passen Rahmen und Rückmeldung nur übereinander, wenn die Rückmeldung nachgibt. Markieren, Liste und Leiste im Einzelnen prüfen `InteractionFeedback.test.ts` und `InteractionMarkers.test.ts`, die gewählte Option nach dem Senden `QuickChoice.test.ts`. `afterEach` löscht `interactions.json`, `afterAll` startet die App neu.
+
+- **Auslöser:** Auf der Seite „Entscheidungen“ die Frage wählen, eine Option wählen, „Senden“ mit der Maus.
+- **Ergebnis:** Die Markierungen stehen unter dem Rahmen, nie über seiner Fußzeile; der Mausklick trifft „Senden“, im Profil steht genau eine Antwort. Danach steht „Gesendet“, und die gesendete Option bleibt gewählt.
+- **Grenzen:** `interactions.json` im Profil, Layout im echten Fenster, Mausklick.
+
+### Journey: „Senden“ bleibt neben den Markierungen klickbar, die Wahl steht nach dem Senden
+
+1. Der Agent fragt „Welche Variante?“, drei Markierungen → unter dem Rahmen „Markierungen“ mit drei Einträgen.
+2. „Variante B“ → „Senden“ frei; die Rückmeldung beginnt unter „Senden“, der Klick trifft den Knopf.
+3. „Senden“ mit der Maus → im Profil genau eine Antwort `b` nach den drei Markierungen.
+4. → „Gesendet“ unter der Wahl, „Variante B“ bleibt gewählt; die Rückmeldung beginnt darunter.

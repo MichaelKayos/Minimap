@@ -61,8 +61,8 @@ describe('useExtensionList: Einstellungen einer Erweiterung speichern (erweiteru
     await vi.waitFor(() => expect(list.entries.value[0]?.state).toEqual({ kind: 'failed', reason: 'load-failed' }))
     await list.toggle('probe', true)
     expect(api.settings.set.mock.calls.map(([change]) => change)).toEqual([
-      { key: 'disabledPlugins', value: ['probe'] },
-      { key: 'disabledPlugins', value: [] }
+      { key: 'pluginSwitches', value: { probe: 'off' } },
+      { key: 'pluginSwitches', value: { probe: 'on' } }
     ])
     api.answer(contract.app.pluginFailures, () => [])
   })
@@ -117,26 +117,65 @@ describe('useExtensionList: Nutzer-Erweiterungen (erweiterungen/10)', () => {
     })
     expect(api.settings.set).not.toHaveBeenCalled()
   })
+
+  it('der Schalter schaltet eine Nutzer-Erweiterung wirklich aus, nach den Rückfragen (erweiterungen/25)', async () => {
+    api.answer(contract.userExtensions.list, () => [
+      { id: 'zaehler', place: 'user', state: { kind: 'ready' }, manifest: manifest('zaehler') }
+    ])
+    api.answer(contract.extensionApi.settings, () => ({ app: {}, folder: {} }))
+    const list = useExtensionList()
+    await vi.waitFor(() => expect(list.entries.value[1]?.state).toEqual({ kind: 'on' }))
+    await list.toggle('zaehler', false)
+    expect(api.app.mayDisablePlugin).toHaveBeenCalledWith({ id: 'zaehler' })
+    expect(api.settings.set).toHaveBeenLastCalledWith({ key: 'pluginSwitches', value: { zaehler: 'off' } })
+    expect(list.entries.value[1]?.state).toEqual({ kind: 'off' })
+  })
 })
 
 describe('useExtensionList: Abschalten nach den Rückfragen aller Fenster (erweiterungen/08)', () => {
   it('fragt erst den Hauptprozess (Felder aller Fenster, laufende Arbeit); nur mit Ja geht sie aus', async () => {
     await useExtensionList().toggle('probe', false)
     expect(api.app.mayDisablePlugin).toHaveBeenCalledWith({ id: 'probe' })
-    expect(api.settings.set).toHaveBeenLastCalledWith({ key: 'disabledPlugins', value: ['probe'] })
+    expect(api.settings.set).toHaveBeenLastCalledWith({ key: 'pluginSwitches', value: { probe: 'off' } })
   })
 
   it('nach „Abbrechen“ in einem Fenster bleibt sie an', async () => {
     api.answer(contract.app.mayDisablePlugin, () => false)
     await useExtensionList().toggle('probe', false)
     expect(api.settings.set).not.toHaveBeenCalled()
-    expect(useSettingsStore().values.disabledPlugins).toEqual([])
+    expect(useSettingsStore().values.pluginSwitches).toEqual({})
   })
 
   it('einschalten fragt nicht', async () => {
-    useSettingsStore().set('disabledPlugins', ['probe'])
+    useSettingsStore().set('pluginSwitches', { probe: 'off' })
     await useExtensionList().toggle('probe', true)
     expect(api.app.mayDisablePlugin).not.toHaveBeenCalled()
-    expect(api.settings.set).toHaveBeenLastCalledWith({ key: 'disabledPlugins', value: [] })
+    expect(api.settings.set).toHaveBeenLastCalledWith({ key: 'pluginSwitches', value: { probe: 'on' } })
+  })
+})
+
+describe('useExtensionList: zwei Nutzer-Erweiterungen mit derselben Endung (erweiterungen/24)', () => {
+  const counting = (id: string) => ({
+    id,
+    name: id,
+    version: '1.0.0',
+    minAppVersion: '0.1.0',
+    renderer: 'dist/renderer.js',
+    contributes: { paneKinds: { zaehlung: { files: ['.count'] } } },
+    messages: { en: {} }
+  })
+
+  it('die aus dem Ordner bleibt an und nennt die Endung, die die aus den Nutzerdaten schon zeigt', async () => {
+    api.answer(contract.userExtensions.list, () => [
+      { id: 'erste', place: 'user', state: { kind: 'ready' }, manifest: counting('erste') },
+      { id: 'zweite', place: 'folder', state: { kind: 'ready' }, manifest: counting('zweite') }
+    ])
+    api.answer(contract.extensionApi.settings, () => ({ app: {}, folder: {} }))
+    const list = useExtensionList()
+    await vi.waitFor(() => expect(list.entries.value.some(({ id }) => id === 'zweite')).toBe(true))
+    const entry = (id: string) => list.entries.value.find((one) => one.id === id)
+    expect(entry('zweite')).toMatchObject({ state: { kind: 'on' }, endingsTaken: ['.count'] })
+    expect(entry('erste')?.state.kind).toBe('on')
+    expect(entry('erste')).not.toHaveProperty('endingsTaken')
   })
 })

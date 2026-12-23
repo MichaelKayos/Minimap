@@ -1,11 +1,11 @@
 import {
   DEFAULT_PROVIDER_ID,
   type AgentProviderId,
-  type GeminiMode,
   type ProviderCheckEntry,
   type ProviderCheckState
 } from '../../../shared/agent-provider'
-import type { Effort, Model, PermissionMode, SessionModel } from '../../../shared/new-session'
+import type { ProfileId } from '../../../shared/cli-calls/types'
+import type { Effort, Model, SessionModel } from '../../../shared/new-session'
 import type { LaunchRequest, DialogPreset, SessionLink } from './dialog-preset'
 
 /** Die Eingaben des Dialogs; `''` steht in jeder Auswahl für „Standard“. */
@@ -14,8 +14,8 @@ export interface NewSessionInput {
   folder: string
   model: SessionModel | ''
   effort: Effort | ''
-  permissionMode: PermissionMode | ''
-  mode: GeminiMode | ''
+  /** Das Profil des Starts, eines der Profile des Wegs des Anbieters (cli-aufrufe/31). */
+  profile: ProfileId | ''
   name: string
   prompt: string
   /** Arbeitsstand-Zugang über lokales MCP, nur für diesen Start einer Claude-Terminal-Session (Ticket 69). */
@@ -29,8 +29,7 @@ export function emptyNewSessionInput(preset?: Pick<DialogPreset, 'name' | 'promp
     folder: '',
     model: '',
     effort: '',
-    permissionMode: '',
-    mode: '',
+    profile: '',
     name: preset?.name ?? '',
     prompt: preset?.prompt ?? ''
   }
@@ -38,7 +37,7 @@ export function emptyNewSessionInput(preset?: Pick<DialogPreset, 'name' | 'promp
 
 /** Eine Einstellung der eingeklappten Zeile: welche, und der Name der Wahl. */
 interface OptionSummaryItem {
-  key: 'provider' | 'model' | 'effort' | 'permissionMode' | 'mode'
+  key: 'provider' | 'model' | 'effort' | 'permissionMode'
   value: string
 }
 
@@ -87,54 +86,34 @@ export function optionSummary(
     models: { value: Model | ''; label: string }[]
     geminiModels: { value: SessionModel | ''; label: string }[]
     efforts: { value: Effort | ''; label: string }[]
-    permissionModes: { value: PermissionMode | ''; label: string }[]
-    geminiModes: { value: GeminiMode | ''; label: string }[]
+    profiles: Record<AgentProviderId, { value: ProfileId | ''; label: string }[]>
   },
-  input: Pick<NewSessionInput, 'providerId' | 'model' | 'effort' | 'permissionMode' | 'mode'>,
+  input: Pick<NewSessionInput, 'providerId' | 'model' | 'effort' | 'profile'>,
   standardShort: string,
   providerLabels: Record<AgentProviderId, string>
 ): OptionSummaryItem[] {
   const name = (list: readonly { value: string; label: string }[], value: string): string =>
     value ? (list.find((option) => option.value === value)?.label ?? value) : standardShort
-  const provider: OptionSummaryItem = { key: 'provider', value: providerLabels[input.providerId] }
-  if (input.providerId === 'gemini') {
-    return [
-      provider,
-      { key: 'model', value: name(options.geminiModels, input.model) },
-      { key: 'mode', value: name(options.geminiModes, input.mode) },
-      { key: 'effort', value: name(options.efforts, input.effort) }
-    ]
-  }
+  const models = input.providerId === 'gemini' ? options.geminiModels : options.models
   return [
-    provider,
-    { key: 'model', value: name(options.models, input.model) },
+    { key: 'provider', value: providerLabels[input.providerId] },
+    { key: 'model', value: name(models, input.model) },
     { key: 'effort', value: name(options.efforts, input.effort) },
-    { key: 'permissionMode', value: name(options.permissionModes, input.permissionMode) }
+    { key: 'permissionMode', value: name(options.profiles[input.providerId], input.profile) }
   ]
 }
 
 /** Der Start: leere Wahl heißt „nicht gesetzt“ (`undefined`). */
 export function startRequest(input: NewSessionInput): LaunchRequest {
-  if (input.providerId === 'gemini') {
-    return {
-      providerId: 'gemini',
-      folder: input.folder,
-      model: input.model || undefined,
-      effort: input.effort || undefined,
-      mode: input.mode || undefined,
-      name: input.name,
-      prompt: input.prompt
-    }
-  }
   return {
-    providerId: 'claude',
+    providerId: input.providerId,
     folder: input.folder,
     model: input.model || undefined,
     effort: input.effort || undefined,
-    permissionMode: input.permissionMode || undefined,
+    profile: input.profile || undefined,
     name: input.name,
     prompt: input.prompt,
-    ...(input.workContexts && { workContexts: true as const })
+    ...(input.providerId === 'claude' && input.workContexts && { workContexts: true as const })
   }
 }
 

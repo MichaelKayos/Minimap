@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ribbonAreaCommands, ribbonResetCommands, ribbonShowCommands } from '@src/shared/ribbon-menu-commands'
-import * as studioMenus from '@src/shared/studio-menu-commands'
+import * as studioMenus from '@src/shared/studio/menu-commands'
 import { appMenuCommands, appMenuKeys, menuLettersWithCtrlShift } from '@src/shared/app-menu-commands'
 import {
   boardNewMenuCommands,
@@ -23,7 +23,6 @@ import {
 } from '@src/shared/commands'
 import { acceleratorOf, ariaKeys, matchesKeys, keyLabel, type KeyPress } from '@src/shared/command-keys'
 import { entryMenuCommands } from '@src/shared/entry-menu-commands'
-import { worktreeMenuCommands } from '@src/shared/worktree-menu-commands'
 import { messagesFor } from '@src/shared/i18n'
 
 const de = messagesFor('de')
@@ -55,7 +54,8 @@ describe('Befehls-Register (user-interface/05)', () => {
       featureMenuCommands,
       epicMenuCommands,
       paneMenuCommands,
-      worktreeMenuCommands,
+      // Das Menü ⋯ eines Worktrees prüft tests/unit/shared/commands.worktrees.test.ts gegen diese Gruppen: Es geht mit
+      // der Kern-Erweiterung Worktrees (Probe „Entfernen“, erweiterungen/22).
       shellMenuCommands,
       folderMenuCommands,
       boardNewMenuCommands,
@@ -338,22 +338,7 @@ describe('Befehls-Register (user-interface/05)', () => {
   })
 
   it('nennt dem Terminal unter Windows nur die Strg+Umschalt-Buchstaben', () => {
-    expect([...menuLettersWithCtrlShift('win32')].sort()).toEqual([
-      'a',
-      'd',
-      'e',
-      'f',
-      'g',
-      'j',
-      'm',
-      'n',
-      'o',
-      'r',
-      's',
-      't',
-      'u',
-      'w'
-    ])
+    expect([...menuLettersWithCtrlShift('win32')].sort().join('')).toBe('adefgjmnorstuw')
     expect([...menuLettersWithCtrlShift('darwin')]).toEqual(['t'])
   })
 

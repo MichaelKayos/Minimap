@@ -9,27 +9,26 @@
  * liest erneut; ein Schreiber (kosten/08) darf dann nicht schreiben.
  *
  * `write` (Dialog „Preise konfigurieren“, kosten/08) ändert die Datei in einem Zug über
- * `appData.update` und liest danach neu. Ist sie nicht lesbar, wirft `update`, und es
+ * den Preisport und liest danach neu. Ist sie nicht lesbar, wirft `update`, und es
  * bleibt beim Fehler `io`; ist sie von einer neueren Fassung, läuft die Änderung nicht
  * (`newer`). Eine kaputte Datei sichert der Port und schreibt dann neu.
  */
-import type { PRICE_WRITE_REASONS } from '../../shared/contract/costs'
-import { editPrices, type PriceEdit } from '../../shared/costs/price-edit'
-import { builtInPrices, readPriceFile, type PriceRead } from '../../shared/costs/price-file'
-import { APP_FILES, type AppData } from '../ports/app-data'
+import type { PriceEdit } from '../../shared/costs/price-edit'
+import { builtInPrices, type PriceRead } from '../../shared/costs/price-file'
+import type { CostProfile, PriceWrite } from '../ports/cost-profile'
 import type { Logger } from '../ports/logger'
 
 export function createPrices({
-  appData,
+  costProfile,
   log
 }: {
-  appData: Pick<AppData, 'readChecked' | 'update'>
+  costProfile: Pick<CostProfile, 'readPrices' | 'editPrices'>
   log: Pick<Logger, 'info' | 'warn'>
 }) {
   let read: PriceRead | undefined
 
   function load(): PriceRead {
-    const stored = appData.readChecked(APP_FILES.prices)
+    const stored = costProfile.readPrices()
     if (!stored.ok && stored.reason === 'io') {
       log.warn('prices.read', { reason: stored.reason })
       return builtInPrices()
@@ -39,23 +38,13 @@ export function createPrices({
       read = builtInPrices({ invalid: true })
       return read
     }
-    read = readPriceFile(stored.value)
+    read = stored.value
     if (read.invalid) log.info('prices.invalid', { reason: 'entries' })
     return read
   }
 
   function write(edit: PriceEdit): PriceWrite {
-    // Ohne Aufruf von `change` war die Datei von einer neueren Fassung.
-    let written: PriceWrite = { kind: 'failed', reason: 'newer' }
-    try {
-      appData.update(APP_FILES.prices, (current) => {
-        const next = editPrices(current, edit)
-        written = 'reason' in next ? { kind: 'failed', reason: next.reason } : { kind: 'saved' }
-        return 'content' in next ? next.content : undefined
-      })
-    } catch {
-      written = { kind: 'failed', reason: 'io' }
-    }
+    const written = costProfile.editPrices(edit)
     if (written.kind === 'failed') log.warn('prices.write', { reason: written.reason })
     read = undefined
     return written
@@ -69,6 +58,5 @@ export function createPrices({
 }
 
 /** Das Ergebnis von `write`, wie `costs.setPrices` es meldet. */
-type PriceWrite = { kind: 'saved' } | { kind: 'failed'; reason: (typeof PRICE_WRITE_REASONS)[number] }
 
 export type Prices = ReturnType<typeof createPrices>

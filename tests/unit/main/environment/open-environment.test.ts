@@ -1,3 +1,4 @@
+import { jsonRecents } from '@src/main/adapters/app-data/recents'
 import {
   chmodSync,
   mkdirSync,
@@ -61,7 +62,7 @@ const {
   refreshMissing,
   restoreRecentEnvironment
 } = createEnvironmentOpener({
-  appData: createAppData((name) => `${electron.userData}/${name}`),
+  recents: jsonRecents(createAppData((name) => `${electron.userData}/${name}`)).environments,
   dialog: host.dialog,
   registry: { closePage: windows.closePage, environmentOf: windows.environmentOf as never },
   windows: { show: windows.showEnvironmentWindow, showRecent: windows.recentShown },

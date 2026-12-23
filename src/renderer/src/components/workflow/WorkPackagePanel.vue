@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { LINK_LIMITS } from '../../../../shared/work-contexts/links'
 import { WORK_CONTEXT_LIMITS } from '../../../../shared/work-contexts/model'
+import WorkPackagePr from './WorkPackagePr.vue'
 import WorkPackageResult from './WorkPackageResult.vue'
 import WorkPackageTree from './WorkPackageTree.vue'
 import { useMessages } from '../../composables/use-i18n'
@@ -20,6 +21,7 @@ const words = computed(() => t.value.workflow.features.workPackage)
 const title = ref(packages.pending?.title ?? '')
 const target = ref('')
 const selected = ref(new Set<string>(packages.pending?.paths))
+const automatic = computed(() => (packages.enabled ? words.value.withPr : words.value.automatic))
 const saved = ref(false)
 const failed = ref(!!packages.pending)
 const showResult = computed(() => saved.value || packages.busy || failed.value)
@@ -36,13 +38,22 @@ watch(target, async (id, _, cleanup) => {
   cleanup(() => {
     outdated = true
   })
-  const result = await lifecycle.loadLinks(id)
+  const [result] = await Promise.all([lifecycle.loadLinks(id), packages.loadDrafts()])
   if (!outdated) {
     loading.value = false
     loadFailed.value = !result
   }
 })
 const links = computed(() => lifecycle.links[target.value] ?? [])
+const attached = computed(() =>
+  target.value && packages.enabled && !loading.value ? packages.draftOf(target.value) : undefined
+)
+const canCreateDraft = computed(
+  () => !!target.value && packages.enabled && !attached.value && links.value.some((l) => l.kind === 'ticket')
+)
+const label = computed(() =>
+  target.value ? (paths.value.length ? words.value.add : words.value.createPr) : words.value.create
+)
 const capacity = computed(() => LINK_LIMITS.links - links.value.length)
 const groups = computed(() => {
   const known = new Set(links.value.filter((link) => link.kind === 'ticket').map((link) => link.ref))
@@ -62,7 +73,7 @@ const ready = computed(
     !loading.value &&
     !loadFailed.value &&
     (target.value || title.value.trim()) &&
-    paths.value.length > 0 &&
+    (paths.value.length > 0 || canCreateDraft.value) &&
     paths.value.length <= capacity.value
 )
 
@@ -108,7 +119,8 @@ function close() {
           >{{ words.name }} <input v-model="title" type="text" :maxlength="WORK_CONTEXT_LIMITS.title"
         /></label>
       </div>
-      <p>{{ words.hint }} <span v-if="!target">{{ words.automatic }}</span></p>
+      <p>{{ words.hint }} <span v-if="!target">{{ automatic }}</span></p>
+      <WorkPackagePr v-if="attached" :pr="attached" />
       <div class="row toolbar">
         <span aria-live="polite"
           >{{ words.selected }} ({{ paths.length }}) · {{ words.capacity }} ({{ capacity }})</span
@@ -117,7 +129,7 @@ function close() {
           {{ words.clear }}
         </button>
         <button type="button" class="button" :disabled="!ready" @click="save">
-          {{ target ? words.add : words.create }}
+          {{ label }}
         </button>
       </div>
       <WorkPackageTree

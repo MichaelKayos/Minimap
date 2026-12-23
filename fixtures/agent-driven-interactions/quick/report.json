@@ -1,0 +1,217 @@
+{
+  "short": {
+    "requestKey": "example-report-1",
+    "content": {
+      "type": "report",
+      "title": "MCP im Code prüfen",
+      "revision": "97a83bd4b",
+      "findings": [
+        { "id": "server", "text": "Die Serverliste ist leer.", "source": "src/main/adapters/claude-native/request.ts:54" },
+        { "id": "live", "text": "Kein Live-Test", "unverified": true }
+      ]
+    }
+  },
+  "example": {
+    "requestKey": "report-30",
+    "content": {
+      "type": "report",
+      "title": "Ist die native Session bereit für MCP-Seiten?",
+      "revision": "97a83bd4b",
+      "summary": "Noch nicht. Der Start übergibt keine Server.",
+      "findings": [
+        {
+          "id": "server",
+          "text": "Beim Start fehlt der Server",
+          "source": "src/main/adapters/claude-native/request.ts:54",
+          "excerpt": "JSON.stringify({ mcpServers: {} })",
+          "impact": "Die Interaktionswerkzeuge stehen nicht bereit.",
+          "next": "Den Interaktionsserver nur für aktivierte Testumgebungen übergeben."
+        },
+        {
+          "id": "init",
+          "text": "Die Initialisierung prüft die Serverliste",
+          "source": "src/main/adapters/claude-native/activities.ts:21",
+          "revision": "5f231bc4e",
+          "next": "Einen fremden Server im Test ablehnen."
+        },
+        {
+          "id": "gone",
+          "text": "Die alte Startdatei setzt keine Server",
+          "source": "src/main/adapters/claude-native/old-start.ts:8"
+        },
+        {
+          "id": "web",
+          "text": "Die Dokumentation nennt den Server",
+          "source": "https://example.invalid/docs#mcp"
+        },
+        {
+          "id": "return",
+          "text": "Rückweg zum Agenten",
+          "unverified": true,
+          "uncertainty": "Es fehlt ein Versuch mit einer echten nativen Session.",
+          "next": "Mit zwei isolierten Test-Sessions die Zustellung nachweisen."
+        }
+      ],
+      "checks": [
+        { "id": "schema", "requirement": "Die Serverliste wird geprüft", "test": "activities.test.ts", "result": "passed" },
+        { "id": "start", "requirement": "Der Start übergibt den Server", "test": "request.test.ts", "result": "failed", "findingIds": ["server"] },
+        { "id": "run", "requirement": "Der Server startet im Lauf", "test": "launch.test.ts", "findingIds": ["server"] },
+        { "id": "delivery", "requirement": "Jede Antwort erreicht genau einmal ihren Empfänger", "findingIds": ["return"] }
+      ]
+    }
+  },
+  "invalid": [
+    {
+      "name": "ein Befund ohne Quelle und ohne unverified",
+      "content": {
+        "type": "report",
+        "title": "Bericht",
+        "revision": "97a83bd4b",
+        "findings": [{ "id": "a", "text": "Behauptung" }]
+      },
+      "path": "/content/findings/0/source",
+      "rule": "required"
+    },
+    {
+      "name": "ein Befund mit Quelle und unverified",
+      "content": {
+        "type": "report",
+        "title": "Bericht",
+        "revision": "97a83bd4b",
+        "findings": [{ "id": "a", "text": "Behauptung", "source": "src/a.ts", "unverified": true }]
+      },
+      "path": "/content/findings/0/unverified",
+      "rule": "invalid_value"
+    },
+    {
+      "name": "zwei Befunde mit derselben ID",
+      "content": {
+        "type": "report",
+        "title": "Bericht",
+        "revision": "97a83bd4b",
+        "findings": [
+          { "id": "a", "text": "Eins", "source": "src/a.ts" },
+          { "id": "a", "text": "Zwei", "unverified": true }
+        ]
+      },
+      "path": "/content/findings/1/id",
+      "rule": "unique_ids"
+    },
+    {
+      "name": "ein bestandenes Ergebnis ohne Test",
+      "content": {
+        "type": "report",
+        "title": "Bericht",
+        "revision": "97a83bd4b",
+        "findings": [{ "id": "a", "text": "Eins", "source": "src/a.ts" }],
+        "checks": [{ "id": "c", "requirement": "Geprüft", "result": "passed" }]
+      },
+      "path": "/content/checks/0/test",
+      "rule": "required"
+    },
+    {
+      "name": "zwei Prüfungen mit derselben ID",
+      "content": {
+        "type": "report",
+        "title": "Bericht",
+        "revision": "97a83bd4b",
+        "findings": [{ "id": "a", "text": "Eins", "unverified": true }],
+        "checks": [
+          { "id": "c", "requirement": "Erste" },
+          { "id": "c", "requirement": "Zweite" }
+        ]
+      },
+      "path": "/content/checks/1/id",
+      "rule": "unique_ids"
+    },
+    {
+      "name": "eine Prüfung verweist auf einen unbekannten Befund",
+      "content": {
+        "type": "report",
+        "title": "Bericht",
+        "revision": "97a83bd4b",
+        "findings": [{ "id": "a", "text": "Eins", "source": "src/a.ts" }],
+        "checks": [{ "id": "c", "requirement": "Geprüft", "findingIds": ["b"] }]
+      },
+      "path": "/content/checks/0/findingIds/0",
+      "rule": "known_option"
+    },
+    {
+      "name": "ein Bericht ohne Befund",
+      "content": { "type": "report", "title": "Bericht", "revision": "97a83bd4b", "findings": [] },
+      "path": "/content/findings",
+      "rule": "too_few"
+    },
+    {
+      "name": "ein fremdes Feld",
+      "content": {
+        "type": "report",
+        "title": "Bericht",
+        "revision": "97a83bd4b",
+        "findings": [{ "id": "a", "text": "Eins", "source": "src/a.ts", "verified": true }]
+      },
+      "path": "/content/findings/0/verified",
+      "rule": "unknown_field"
+    },
+    {
+      "name": "ein erneut geprüfter Befund steht noch im Bericht",
+      "content": {
+        "type": "report",
+        "title": "Bericht",
+        "revision": "97a83bd4b",
+        "findings": [{ "id": "a", "text": "Eins", "source": "src/a.ts" }],
+        "rechecked": [{ "id": "a" }]
+      },
+      "path": "/content/rechecked/0/id",
+      "rule": "invalid_value"
+    },
+    {
+      "name": "ein erneut geprüfter Befund zweimal",
+      "content": {
+        "type": "report",
+        "title": "Bericht",
+        "revision": "97a83bd4b",
+        "findings": [{ "id": "a", "text": "Eins", "source": "src/a.ts" }],
+        "rechecked": [{ "id": "b" }, { "id": "b" }]
+      },
+      "path": "/content/rechecked/1/id",
+      "rule": "unique_ids"
+    },
+    {
+      "name": "ein erneut geprüfter Befund nennt eine unbekannte Prüfung",
+      "content": {
+        "type": "report",
+        "title": "Bericht",
+        "revision": "97a83bd4b",
+        "findings": [{ "id": "a", "text": "Eins", "source": "src/a.ts" }],
+        "rechecked": [{ "id": "b", "check": "c" }]
+      },
+      "path": "/content/rechecked/0/check",
+      "rule": "known_option"
+    },
+    {
+      "name": "ein Ticket außerhalb von issues",
+      "content": {
+        "type": "report",
+        "title": "Bericht",
+        "revision": "97a83bd4b",
+        "findings": [{ "id": "a", "text": "Eins", "source": "src/a.ts" }],
+        "ticket": "docs/notes.md"
+      },
+      "path": "/content/ticket",
+      "rule": "invalid_value"
+    },
+    {
+      "name": "ein Ticket unter .claude",
+      "content": {
+        "type": "report",
+        "title": "Bericht",
+        "revision": "97a83bd4b",
+        "findings": [{ "id": "a", "text": "Eins", "source": "src/a.ts" }],
+        "ticket": ".claude/issues/01-x.md"
+      },
+      "path": "/content/ticket",
+      "rule": "invalid_value"
+    }
+  ]
+}

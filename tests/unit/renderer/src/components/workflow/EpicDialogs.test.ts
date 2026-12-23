@@ -9,8 +9,8 @@ import { useWorkflowNavigationStore } from '@src/renderer/src/stores/workflow-na
 import { useWorkflowDialogsStore } from '@src/renderer/src/stores/workflow-dialogs'
 
 const epics = [
-  { id: 'welt', title: 'Welt', description: 'Karte und Dorf.' },
-  { id: 'farm', title: 'Farm', description: '' }
+  { id: 'welt', title: 'Welt', description: 'Karte und Dorf.', features: [] },
+  { id: 'farm', title: 'Farm', description: '', features: [] }
 ]
 const features = [
   feature({ id: 'dorf', title: 'Dorf', path: '.scratch/dorf', epic: 'welt', specHash: 'h-dorf' }),
@@ -62,7 +62,8 @@ describe('Neues Epic', () => {
     expect(written.at(-1)).toEqual({
       id: 'farm-und-wirtschaft',
       title: 'Farm und Wirtschaft',
-      description: 'Felder und Tiere.'
+      description: 'Felder und Tiere.',
+      features: []
     })
     expect(written.slice(0, 2)).toEqual(epics)
     expect(api.workflow.assignEpic).not.toHaveBeenCalled()
@@ -97,7 +98,8 @@ describe('Epic eintragen', () => {
     expect(api.workflow.saveConfig.mock.calls[0]![0].config.epics.at(-1)).toEqual({
       id: 'aussenwelt',
       title: 'Außenwelt',
-      description: ''
+      description: '',
+      features: []
     })
     expect(useWorkflowDialogsStore().epicDialog).toBeUndefined()
     wrapper.unmount()
@@ -114,7 +116,7 @@ describe('Epic bearbeiten', () => {
     expect(submit(wrapper).attributes('disabled')).toBeUndefined()
     await send(wrapper)
     expect(api.workflow.saveConfig.mock.calls[0]![0].config.epics).toEqual([
-      { id: 'welt', title: 'Weltkarte', description: 'Karte und Dorf.' },
+      { id: 'welt', title: 'Weltkarte', description: 'Karte und Dorf.', features: [] },
       epics[1]
     ])
     expect(api.workflow.assignEpic).not.toHaveBeenCalled()
@@ -254,7 +256,8 @@ describe('„Epic …“ an einem Feature', () => {
     expect(api.workflow.saveConfig.mock.calls[0]![0].config.epics.at(-1)).toEqual({
       id: 'spaeter',
       title: 'Später',
-      description: 'Irgendwann.'
+      description: 'Irgendwann.',
+      features: []
     })
     // Ein Feature ohne spec.md: der Hash ist leer, der Hauptprozess legt sie an.
     expect(api.workflow.assignEpic).toHaveBeenCalledWith({

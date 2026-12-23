@@ -22,10 +22,10 @@ Find where the code the ticket builds on lives: its blockers may be implemented 
 Ask the user, with a recommendation, which branch to start from and where the result goes (PR branch now, or merge later). Then:
 
 ```
-git worktree add -b feature/<area>-<NN>-<slug> .claude/worktrees/<area>-<NN>-<slug> <base>
+npm run worktree:add -- feature/<area>-<NN>-<slug> --from <base>
 ```
 
-Merge the PR branch in if the ticket files live only there, then `npm install`.
+The folder is named after the branch and `node_modules` is linked from the main checkout (`--install` for its own). Merge the PR branch in if the ticket files live only there. A ticket branch without a pull request runs the expensive checks of step 6 locally; offer `start-pr "<ticket title>" in-development` for it (branch, worktree, record and draft in one, in place of the command above). The PR the result goes to moves to `in-development` with `stage-pr`.
 
 Done when: the worktree builds on the code the ticket needs, and the user has said where the result goes.
 
@@ -45,17 +45,19 @@ Done when: the survey names the entry points and the tests to change, and you ha
 
 ## 5. Implement
 
-One writer subagent per part (`model: opus`; `sonnet` for a part that only changes text, docs, catalog entries or one small file). Parts that share a file go to the same writer. Several writers run in parallel, as many as the **resource budget** (`CLAUDE.md`) allows, each in its own worktree branched from the ticket branch (`git worktree add -b <branch>-<part> .claude/worktrees/<area>-<NN>-<part> <branch>`, `node_modules` linked from the ticket worktree); one writer works in the ticket worktree itself. Each brief carries:
+One writer subagent per part (`model: opus`; `sonnet` for a part that only changes text, docs, catalog entries or one small file). Parts that share a file go to the same writer. Several writers run in parallel, as many as the **resource budget** (`CLAUDE.md`) allows, each in its own worktree branched from the ticket branch (`npm run worktree:add -- <branch>-<part> --from <branch>`, or on a PR `npm run worktree:add -- --pr <n> <NN>-<part>`); one writer works in the ticket worktree itself. Each brief carries:
+
+- the workspace: first step `EnterWorktree` (`ToolSearch select:EnterWorktree`) with `path` set to the writer's worktree, every shell call starting with `cd <worktree> &&`, absolute file paths, no other worktree. A hook blocks Write and Edit outside the session's own worktree and shell calls start there again, so without this the writer works in your checkout;
 
 - the rule in your own words, with the cases that must stay as they are;
 - the survey's map, marked "verify before relying on it";
 - files another session is editing: add functions there rather than rework them, to keep the merge small;
 - the process: **red** first on the pure logic, then stores, then rewrite tests of the old behaviour (move guard coverage to cases where something really leaves, never drop it), then E2E, then the plan text the ticket names;
-- only the fast checks during the build: `npm run check:fast` and `npx vitest run <touched test files>`; never `npm run check`, E2E or coverage, which run once at the end;
+- only the fast checks during the build: `npm run check:fast` (with `MINIMAP_TEST_WORKERS` sized to the budget) and `npx vitest run <touched test files>`; never `npm run check`, E2E or coverage, which run once at the end. A timeout under load in an unrelated test is re-run alone and both results are reported;
 - small German commits `<area>/<NN>: …` with the attribution line, no `--no-verify`, no push, ticket status untouched;
 - a report: files, design choices, test counts, exact command results, what it did differently and why.
 
-Merge the part branches into the ticket branch; a conflict goes back to the writer of the later branch. Then run `npm run check:fast` on the ticket branch.
+Merge the part branches into the ticket branch; a conflict goes back to the writer of the later branch. Remove merged part worktrees with `npm run worktree:remove -- <branch>-<part> --delete-branch --base <branch>`. Then run `npm run check:fast` on the ticket branch.
 
 Done when: every writer has reported with commit hashes, all parts are merged and `check:fast` is green.
 
@@ -77,6 +79,6 @@ Done when: the pass is committed, its CI run (or, without CI, `check` and the fa
 
 ## 7. Hand over
 
-Tick the met criteria, set `stage: verify` (review column; see "Closing implementation tickets" in `docs/agents/issue-tracker.md`), keep the status, and add a comment with the command results and any flake. Commit. Push or merge only as the user decided in step 2.
+Tick the met criteria, set `stage: verify` (review column; a ticket without frontmatter gets `---\nstage: verify\n---` above its title; see "Closing implementation tickets" in `docs/agents/issue-tracker.md`), keep the status, and add a comment with the command results and any flake. Commit. Push or merge only as the user decided in step 2.
 
 Done when: the ticket sits in the review column and the user has the branch, the results, and what is left to check by hand.

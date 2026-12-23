@@ -115,6 +115,7 @@ describe('Schnittmenge aus Werkzeug und Session (G28)', () => {
       'extension_status',
       'describe_api',
       'list_events',
+      'events_since',
       'minimap_sessions',
       'minimap_status'
     ])

@@ -45,10 +45,16 @@ export const useNativeChatStore = defineStore('native-chat', () => {
   function discardDraft(id: SessionId) {
     drafts.delete(id)
   }
+  /**
+   * Sessions, in denen „Ohne Rückfragen“ bestätigt ist (cli-aufrufe/40, Q11): einmal je Session, nur im Speicher
+   * des Fensters, nie in einer Datei.
+   */
+  const confirmedFull = reactive(new Set<SessionId>())
   /** Sessions, deren übernommener Entwurf gleich nach dem Öffnen abgeht (rechte Seitenleiste). */
   const sendOnOpen = new Set<SessionId>()
   /** Der Entwurf vor dem Start wird zum Entwurf der neuen Session und geht ab, sobald ihr Chat bereit ist. */
   function handOver(from: SessionId, to: SessionId) {
+    if (confirmedFull.delete(from)) confirmedFull.add(to)
     const draft = drafts.get(from)
     if (!draft) return
     drafts.delete(from)
@@ -59,6 +65,7 @@ export const useNativeChatStore = defineStore('native-chat', () => {
     return sendOnOpen.delete(id)
   }
   return {
+    remote: api.native.remote,
     mailCommand: api.native.mailCommand,
     verifyPreview: api.native.verifyPreview,
     /** Ein ausdrücklicher Auftrag zur nativen Verdichtung (Ticket 71); die Antwort ist das Protokoll. */
@@ -72,6 +79,8 @@ export const useNativeChatStore = defineStore('native-chat', () => {
     existing,
     discardDraft,
     handOver,
+    fullConfirmed: (id: SessionId) => confirmedFull.has(id),
+    confirmFull: (id: SessionId) => void confirmedFull.add(id),
     takeSendOnOpen,
     start,
     resume,

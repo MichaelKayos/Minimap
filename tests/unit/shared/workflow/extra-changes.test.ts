@@ -1,4 +1,6 @@
 import { it, expect } from 'vitest'
+import { catalogueTexts } from '@src/shared/prompts/text-of'
+import { fillBausteine } from '@src/shared/template-variables/bausteine'
 import { builtinTemplates } from '@src/shared/workflow/builtin-templates'
 import { defaultConfig } from '@src/shared/workflow/config'
 import { extraChanges } from '@src/shared/workflow/extra-changes'
@@ -43,8 +45,12 @@ it('ein Entwurf oder eine bloße Besprechung bestätigt keine Zuordnung', () => 
 it.each(['de', 'en'] as const)('fragt beim Umsetzen auf %s nach der Begründung', (language) => {
   const config = defaultConfig({ inbox: '', ready: '', build: '', verify: '', closed: '', clarify: '' }, '', '', '')
   const templates = builtinTemplates(language, config)
-  for (const id of ['umsetzen', 'automatisch-umsetzen', 'bug-automatisch-beheben'])
-    expect(templates.find((item) => item.id === id)?.prompt).toContain('- Zusatzänderung: ')
+  // Der Satz ist der Baustein `zusatzaenderungen` (cli-aufrufe/23): roh eingebunden, gefüllt mit dem Marker.
+  for (const id of ['umsetzen', 'automatisch-umsetzen', 'bug-automatisch-beheben']) {
+    const raw = templates.find((item) => item.id === id)!.prompt
+    expect(raw).toContain('{{baustein:zusatzaenderungen}}')
+    expect(fillBausteine(raw, catalogueTexts(language))).toContain('- Zusatzänderung: ')
+  }
 })
 it('ordnet über einen bloß im Notiztext genannten Pfad nichts zu', () => {
   const mention = { ...note, anchor: { kind: 'ticket' as const }, text: '`package.json` bitte nicht ändern' }

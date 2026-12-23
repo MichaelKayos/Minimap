@@ -7,7 +7,7 @@ Beispiele: die Shell (terminal/42; `shell-open` in `src/shared/terminal/terminal
 ## Welcher Weg
 
 - **Terminal im Fenster** (der Nutzer sieht und tippt, das Fenster besitzt es): eine neue Art im Lebenszyklus, nach den Schritten unten. Keine eigene Stelle, die `write`, `resize` oder `kill` einer PTY ruft: Das verbietet der Lint `ptyHandleControl` außerhalb von `src/main/terminal/` (`eslint.config.js`, geprüft in `tests/lint/ein-weg-in-die-terminals.test.ts`).
-- **Programm ohne Lebenszyklus** (gehört keiner Session und keinem Terminal-Bereich, sein Baustein entscheidet über Besitz und Ende): `startProgram` aus `src/main/terminal/program-run.ts`, wie das sichtbare `git` (`src/main/git/visible-git.ts`) und der Dev-Server der Vorschau (`src/main/browser/dev-server.ts`). Der Ordner des Bausteins braucht dann `terminal` in seiner Zeile von `.fallowrc.main.jsonc`.
+- **Programm ohne Lebenszyklus** (gehört keiner Session und keinem Terminal-Bereich, sein Baustein entscheidet über Besitz und Ende): `startProgram` aus `src/main/terminal/program-run.ts`, wie das sichtbare `git` (`src/main/git/visible-git.ts`) und der Dev-Server der Vorschau (`src/main/chat-preview/dev-server.ts`). Der Ordner des Bausteins braucht dann `terminal` in seiner Zeile von `.fallowrc.main.jsonc`.
 
 ## Dateien
 

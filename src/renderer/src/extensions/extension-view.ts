@@ -16,6 +16,8 @@ export type ExtensionOrigin = (typeof EXTENSION_ORIGINS)[number]
 /** Der Zustand, den die Liste als Wort zeigt. */
 export type ExtensionState =
   | { kind: 'on' }
+  /** An, aber eine frühere der Liste bietet dieselbe Fähigkeit an (erweiterungen/26, Entscheidung 5). */
+  | { kind: 'standing-by' }
   | { kind: 'off' }
   | { kind: 'fixed' }
   | { kind: 'needs'; dependency: string }
@@ -52,7 +54,24 @@ export interface ExtensionEntry {
   settings?: SettingField[]
   /** Im Entwicklungsordner bei Entwicklermodus (erweiterungen/13, Q36): mit „Neu laden“. */
   development?: true
+  /** Eine feste Kern-Erweiterung (architecture/130): nie mit Schalter, auch nicht, wenn ihr Start fehlschlug. */
+  fixed?: true
+  /** Sie greift vor Lauf oder Aufgabe in Workflows ein (architecture/136): erklärt in `intercepts`. */
+  intercepts?: true
+  /** Endungen ihrer Inhaltsarten, die eine frühere laufende schon zeigt (erweiterungen/24): „.count vergeben“. */
+  endingsTaken?: readonly string[]
+  /** Ihre Kürzel, die nicht gelten, weil der Kern oder eine frühere sie hat (erweiterungen/28), beschriftet. */
+  keysTaken?: readonly string[]
+  /**
+   * Sie kündigt im Manifest einen eigenen Abschnitt in den Einstellungen an (`contributes.settingsSection`,
+   * erweiterungen/29): Der Knopf „Einstellungen“ steht auch ohne Felder; der Abschnitt lädt beim Aufklappen.
+   */
+  section?: true
 }
+
+/** Ob eine Erklärung `intercepts` eine Ebene nennt. */
+export const declaresIntercepts = (intercepts: object | undefined): boolean =>
+  Object.values(intercepts ?? {}).some((level) => level !== undefined)
 
 /** Der Text in der Sprache des Fensters und die Sprache, in der er wirklich steht (für `lang`). */
 export function localized(text: Localized, language: Language): { text: string; lang: Language } {
@@ -69,10 +88,11 @@ export function stateWord(state: ExtensionState): string {
       return `${words.failed} · ${reasons[state.reason]}`
     case 'safe-mode':
       return words.safeMode
-    case 'fixed':
+    case 'standing-by':
+      return words.standingBy
     case 'on':
-      return words.on
     case 'off':
+    case 'fixed':
     case 'untrusted':
       return words[state.kind]
   }
@@ -82,8 +102,26 @@ export function stateWord(state: ExtensionState): string {
 export const isSwitchable = (state: ExtensionState): boolean =>
   !['fixed', 'untrusted', 'safe-mode'].includes(state.kind)
 
-/** Ob der Schalter an steht: auch „braucht X“ ist eingeschaltet, nur nicht gestartet. */
-export const isEnabled = (state: ExtensionState): boolean => state.kind === 'on' || state.kind === 'needs'
+/** Ob die Zeile einen Schalter zeigt: nach dem Zustand, und nie für eine feste Kern-Erweiterung. */
+export const hasSwitch = (entry: Pick<ExtensionEntry, 'state' | 'fixed'>): boolean =>
+  !entry.fixed && isSwitchable(entry.state)
+
+/** Ob der Schalter an steht: auch „braucht X“ und „steht zurück“ sind eingeschaltet. */
+export const isEnabled = (state: ExtensionState): boolean =>
+  state.kind === 'on' || state.kind === 'needs' || state.kind === 'standing-by'
+
+/** Ein Eintrag, der an ist und bei einer Fähigkeit hinter einer früheren steht, zeigt „steht zurück“. */
+export const withStandingBy = (entry: ExtensionEntry, standingBy: ReadonlyMap<string, unknown>): ExtensionEntry =>
+  entry.state.kind === 'on' && standingBy.has(entry.id) ? { ...entry, state: { kind: 'standing-by' } } : entry
+
+/** Ein Eintrag, dessen Endungen eine frühere laufende schon belegt (`paneKindConflicts`), nennt sie (erweiterungen/24). */
+export function withEndingsTaken(
+  entry: ExtensionEntry,
+  conflicts: ReadonlyMap<string, readonly string[]>
+): ExtensionEntry {
+  const taken = entry.origin === 'core' ? undefined : conflicts.get(entry.id)
+  return taken ? { ...entry, endingsTaken: taken } : entry
+}
 
 /** Die Erweiterungen eines Orts, in der Reihenfolge der Liste: Schaltbare vor festen, dann nach Name. */
 export function ofOrigin(entries: readonly ExtensionEntry[], origin: ExtensionOrigin): ExtensionEntry[] {

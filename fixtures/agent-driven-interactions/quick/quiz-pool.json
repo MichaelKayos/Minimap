@@ -1,0 +1,163 @@
+{
+  "example": {
+    "requestKey": "quiz-pool-1",
+    "content": {
+      "type": "quiz",
+      "title": "Zustellung üben",
+      "quizId": "zustellung",
+      "version": 1,
+      "goal": "Zustellung und Datenschutz sicher einordnen",
+      "passPercent": 50,
+      "objectives": [
+        { "id": "delivery", "label": "Zustellung" },
+        { "id": "privacy", "label": "Datenschutz" }
+      ],
+      "pool": { "objectives": ["delivery"], "difficulties": ["basic", "intermediate"], "draw": 2, "shuffle": true },
+      "timeLimit": { "minutes": 10, "extendMinutes": 5 },
+      "items": [
+        {
+          "id": "wait",
+          "objective": "delivery",
+          "difficulty": "basic",
+          "question": "Ein Warteaufruf endet ohne Antwort. Ist die Frage damit abgelehnt?",
+          "kind": "true_false",
+          "correct": false,
+          "explanation": "Ein abgelaufener Warteaufruf lässt die Entscheidung offen.",
+          "evidence": "specs/vertrag.md, Kernwerkzeuge"
+        },
+        {
+          "id": "retry",
+          "objective": "delivery",
+          "difficulty": "intermediate",
+          "question": "Was tut der Agent nach pending?",
+          "options": [
+            { "id": "again", "label": "Erneut fragen" },
+            { "id": "wait", "label": "Mit demselben Cursor warten" }
+          ],
+          "correct": ["wait"],
+          "evidence": "specs/vertrag.md, wait_for_response"
+        },
+        {
+          "id": "cursor",
+          "objective": "delivery",
+          "difficulty": "intermediate",
+          "question": "Welcher Cursor gilt danach?",
+          "options": [
+            { "id": "same", "label": "Derselbe" },
+            { "id": "next", "label": "Der nächste" }
+          ],
+          "correct": ["same"],
+          "when": { "step": "retry", "equals": "wait" }
+        },
+        {
+          "id": "ack",
+          "objective": "delivery",
+          "difficulty": "basic",
+          "question": "Bestätigt Lesen allein die Zustellung?",
+          "kind": "true_false",
+          "correct": false
+        },
+        {
+          "id": "expert",
+          "objective": "delivery",
+          "difficulty": "advanced",
+          "question": "Wie viele Ereignisse entstehen bei einer Wiederholung mit derselben eventId?",
+          "kind": "number",
+          "value": "1",
+          "units": ["Ereignis"]
+        },
+        {
+          "id": "local",
+          "objective": "privacy",
+          "difficulty": "basic",
+          "question": "Ein Quizversuch bleibt lokal.",
+          "kind": "true_false",
+          "correct": true
+        }
+      ]
+    }
+  },
+  "invalid": [
+    {
+      "name": "Lernziel einer Aufgabe ist nicht bekannt",
+      "content": {
+        "type": "quiz",
+        "title": "Pool",
+        "objectives": [{ "id": "delivery", "label": "Zustellung" }],
+        "items": [{ "id": "a", "objective": "privacy", "kind": "true_false", "question": "A?", "correct": true }]
+      },
+      "path": "/content/items/0/objective",
+      "rule": "known_option"
+    },
+    {
+      "name": "Pool nennt ein unbekanntes Lernziel",
+      "content": {
+        "type": "quiz",
+        "title": "Pool",
+        "objectives": [{ "id": "delivery", "label": "Zustellung" }],
+        "pool": { "objectives": ["privacy"] },
+        "items": [{ "id": "a", "objective": "delivery", "kind": "true_false", "question": "A?", "correct": true }]
+      },
+      "path": "/content/pool/objectives/0",
+      "rule": "known_option"
+    },
+    {
+      "name": "Pool ohne passende Aufgabe",
+      "content": {
+        "type": "quiz",
+        "title": "Pool",
+        "pool": { "difficulties": ["advanced"] },
+        "items": [{ "id": "a", "difficulty": "basic", "kind": "true_false", "question": "A?", "correct": true }]
+      },
+      "path": "/content/pool",
+      "rule": "too_few"
+    },
+    {
+      "name": "Mehr gezogene Gruppen als im Pool",
+      "content": {
+        "type": "quiz",
+        "title": "Pool",
+        "pool": { "draw": 3 },
+        "items": [
+          { "id": "a", "kind": "true_false", "question": "A?", "correct": true },
+          { "id": "b", "kind": "true_false", "question": "B?", "correct": true, "when": { "step": "a", "equals": "true" } }
+        ]
+      },
+      "path": "/content/pool/draw",
+      "rule": "too_many"
+    },
+    {
+      "name": "Bedingung zeigt aus dem Pool hinaus",
+      "content": {
+        "type": "quiz",
+        "title": "Pool",
+        "pool": { "difficulties": ["advanced"] },
+        "items": [
+          { "id": "a", "difficulty": "basic", "kind": "true_false", "question": "A?", "correct": true },
+          { "id": "c", "difficulty": "advanced", "kind": "true_false", "question": "C?", "correct": true },
+          {
+            "id": "b",
+            "difficulty": "advanced",
+            "kind": "true_false",
+            "question": "B?",
+            "correct": true,
+            "when": { "step": "a", "equals": "true" }
+          }
+        ]
+      },
+      "path": "/content/items/2/when",
+      "rule": "in_pool"
+    },
+    {
+      "name": "Zeitgrenze ohne Minuten",
+      "content": {
+        "type": "quiz",
+        "title": "Pool",
+        "timeLimit": { "extendMinutes": 5 },
+        "items": [{ "id": "a", "kind": "true_false", "question": "A?", "correct": true }]
+      },
+      "path": "/content/timeLimit/minutes",
+      "rule": "required"
+    }
+  ]
+}

@@ -1,3 +1,4 @@
+import { jsonSettings } from '@src/main/adapters/app-data/settings'
 import * as v from 'valibot'
 import { describe, expect, it, vi } from 'vitest'
 import { request } from '@src/shared/contract/define'
@@ -7,12 +8,17 @@ import { defineMainPlugin } from '@src/main/ipc/plugins/define'
 import { switchMainPlugins } from '@src/main/ipc/plugins/switch'
 import { createSettings } from '@src/main/settings'
 import { fakeAppData } from '@tests/fakes/app-data'
+import { switchesOff } from '@tests/support/switched-plugins'
 import { fakePage } from '@tests/fakes/connection'
 import { routeHarness } from '@tests/support/route-harness'
 
 // Probe-Erweiterungen für den Schalter der Liste (erweiterungen/07, Q11): `chat` nutzt den Dienst von `store`.
 const get = request('store.get', { in: v.string(), out: v.string() })
 const say = request('chat.say', { in: v.string(), out: v.string() })
+/** Ein Kanal je Probe ohne Dienst: Gestartet wird beim ersten Gebrauch (erweiterungen/19). */
+const ping = (area: string) => request(`${area}.ping`, { in: v.string(), out: v.string() })
+const brokenPing = ping('kaputt')
+const slowPing = ping('langsam')
 const messages = { de: {}, en: {} }
 const base = { messages, settings: {}, menuCommands: {}, pages: {} }
 const store = definePlugin({ id: 'store', contract: { store: { get } }, ...base })
@@ -20,19 +26,19 @@ const chat = definePlugin({ id: 'chat', contract: { chat: { say } }, uses: ['sto
 
 const built = vi.fn<(what: string) => void>()
 const storeMain = defineMainPlugin(store, {
-  provides: (_parts, _used, scope) => {
+  provides: ({ own }) => {
     built('store')
     const prefix = { value: 'store:' }
-    scope.own({ dispose: () => built('store-ende') })
+    own({ dispose: () => built('store-ende') })
     return prefix
   },
-  routes: (router, _parts, { provided }) => ({
+  routes: (router, _context, { provided }) => ({
     store: router.area(store.contract.store, { get: (input) => `${provided.value}${input}` })
   })
 })
 const chatMain = defineMainPlugin(chat, {
   uses: { store: storeMain },
-  routes: (router, _parts, { used }) => ({
+  routes: (router, _context, { used }) => ({
     chat: router.area(chat.contract.chat, { say: (input) => `${used.store.value}${input}` })
   })
 })
@@ -41,8 +47,8 @@ const log = { error: vi.fn(), info: vi.fn() }
 const window = fakePage(1)
 
 function switched(disabled: string[] = []) {
-  const settings = createSettings({ appData: fakeAppData(), broadcast: vi.fn(), log })
-  settings.set('disabledPlugins', disabled)
+  const settings = createSettings({ store: jsonSettings(fakeAppData()), broadcast: vi.fn(), log })
+  settings.set('pluginSwitches', switchesOff(disabled))
   let running = { dispose: () => {} }
   const route = routeHarness<Page>((router) => {
     running = switchMainPlugins(list, router, {}, log, { settings })
@@ -68,10 +74,10 @@ describe('Schalter der Haupt-Teile (erweiterungen/07, Q11)', () => {
   it('Abschalten ohne Neustart gibt den Bereich frei, Einschalten startet sie neu', async () => {
     built.mockClear()
     const { route, settings } = switched()
-    settings.set('disabledPlugins', ['chat'])
+    settings.set('pluginSwitches', { chat: 'off' })
     await expect(route.call(say, 'b', window)).rejects.toThrow(missing('chat.say'))
     expect(await route.call(get, 'a', window)).toBe('store:a')
-    settings.set('disabledPlugins', [])
+    settings.set('pluginSwitches', {})
     expect(await route.call(say, 'b', window)).toBe('store:b')
     // `store` lief durch: kein zweiter Aufbau seines Dienstes.
     expect(built.mock.calls).toEqual([['store']])
@@ -80,10 +86,12 @@ describe('Schalter der Haupt-Teile (erweiterungen/07, Q11)', () => {
   it('schaltet man den genutzten ab, endet auch der Nutzer; danach starten beide in ihrer Folge', async () => {
     built.mockClear()
     const { route, settings } = switched()
-    settings.set('disabledPlugins', ['store'])
+    // Gestartet wird beim ersten Gebrauch (erweiterungen/19).
+    expect(await route.call(say, 'a', window)).toBe('store:a')
+    settings.set('pluginSwitches', { store: 'off' })
     expect(built.mock.calls).toEqual([['store'], ['store-ende']])
     await expect(route.call(say, 'b', window)).rejects.toThrow(missing('chat.say'))
-    settings.set('disabledPlugins', [])
+    settings.set('pluginSwitches', {})
     expect(await route.call(say, 'b', window)).toBe('store:b')
   })
 
@@ -91,28 +99,31 @@ describe('Schalter der Haupt-Teile (erweiterungen/07, Q11)', () => {
     const { route, settings, running } = switched()
     running.dispose()
     await expect(route.call(get, 'a', window)).rejects.toThrow(missing('store.get'))
-    settings.set('disabledPlugins', ['chat'])
-    settings.set('disabledPlugins', [])
+    settings.set('pluginSwitches', { chat: 'off' })
+    settings.set('pluginSwitches', {})
     await expect(route.call(say, 'b', window)).rejects.toThrow(missing('chat.say'))
   })
 
   it('wirft ein Start, endet sein Bereich: fehlgeschlagen mit Grund, die übrigen starten weiter', async () => {
     const ended = vi.fn()
-    const broken = definePlugin({ id: 'kaputt', contract: {}, ...base })
+    const broken = definePlugin({ id: 'kaputt', contract: { kaputt: { ping: brokenPing } }, ...base })
     const brokenMain = defineMainPlugin(broken, {
-      provides: (_parts, _used, scope) => void scope.own({ dispose: ended }),
+      provides: ({ own }) => void own({ dispose: ended }),
       routes: () => {
         throw new Error('Routen kaputt')
       }
     })
-    const settings = createSettings({ appData: fakeAppData(), broadcast: vi.fn(), log })
+    const settings = createSettings({ store: jsonSettings(fakeAppData()), broadcast: vi.fn(), log })
     let running: ReturnType<typeof switchMainPlugins> | undefined
     const route = routeHarness<Page>((router) => {
       running = switchMainPlugins([brokenMain, storeMain, chatMain], router, {}, log, { settings })
     })
 
+    // Der Start beim ersten Gebrauch wirft: Die Anfrage bekommt not-running, der Schalter gleicht danach ab.
+    await expect(route.call(brokenPing, 'x', window)).rejects.toMatchObject({ failure: { kind: 'not-running' } })
     expect(ended).toHaveBeenCalledTimes(1)
-    expect(running?.failures()).toEqual(new Map([['kaputt', 'load-failed']]))
+    await vi.waitFor(() => expect(running?.failures()).toEqual(new Map([['kaputt', 'load-failed']])))
+    await expect(route.call(brokenPing, 'x', window)).rejects.toThrow(missing('kaputt.ping'))
     expect(log.error).toHaveBeenCalledWith('Erweiterung kaputt starten', expect.any(Error))
     expect(await route.call(say, 'b', window)).toBe('store:b')
   })
@@ -125,50 +136,115 @@ describe('Schalter der Haupt-Teile (erweiterungen/07, Q11)', () => {
         if (fail) throw new Error('Dienst kaputt')
         return { value: 'neu:' }
       },
-      routes: (router, _parts, { provided }) => ({
+      routes: (router, _context, { provided }) => ({
         store: router.area(store2.contract.store, { get: (input) => `${provided.value}${input}` })
       })
     })
     const user = defineMainPlugin(chat, {
       uses: { store: flaky },
-      routes: (router, _parts, { used }) => ({
+      routes: (router, _context, { used }) => ({
         chat: router.area(chat.contract.chat, { say: (input) => `${used.store.value}${input}` })
       })
     })
-    const settings = createSettings({ appData: fakeAppData(), broadcast: vi.fn(), log })
+    const settings = createSettings({ store: jsonSettings(fakeAppData()), broadcast: vi.fn(), log })
     let running: ReturnType<typeof switchMainPlugins> | undefined
     const route = routeHarness<Page>((router) => {
       running = switchMainPlugins([flaky, user], router, {}, log, { settings })
     })
+    // Was sie nutzt, startet nicht: Die Anfrage bekommt not-running, danach steht sie nicht mehr bereit.
+    await expect(route.call(say, 'b', window)).rejects.toMatchObject({ failure: { kind: 'not-running' } })
+    await vi.waitFor(() => expect(running?.failures()).toEqual(new Map([['store', 'load-failed']])))
     await expect(route.call(say, 'b', window)).rejects.toThrow(missing('chat.say'))
 
     fail = false
-    settings.set('disabledPlugins', ['store'])
+    settings.set('pluginSwitches', { store: 'off' })
     expect(running?.failures().size).toBe(0)
-    settings.set('disabledPlugins', [])
+    settings.set('pluginSwitches', {})
     expect(await route.call(say, 'b', window)).toBe('neu:b')
   })
 
   it('schnelles Aus und Ein: Sie startet erst wieder, wenn ihr Altes zu Ende geschlossen ist', async () => {
     built.mockClear()
     let finish = () => {}
-    const slow = definePlugin({ id: 'langsam', contract: {}, ...base })
+    const slow = definePlugin({ id: 'langsam', contract: { langsam: { ping: slowPing } }, ...base })
     const slowMain = defineMainPlugin(slow, {
-      provides: (_parts, _used, scope) => {
+      provides: ({ closes }) => {
         built('langsam')
-        scope.closes({ close: () => new Promise<void>((done) => (finish = done)) })
+        closes({ close: () => new Promise<void>((done) => (finish = done)) })
       },
-      routes: () => ({})
+      routes: (router) => ({ langsam: router.area(slow.contract.langsam, { ping: (input) => input }) })
     })
-    const settings = createSettings({ appData: fakeAppData(), broadcast: vi.fn(), log })
-    routeHarness<Page>((router) => void switchMainPlugins([slowMain], router, {}, log, { settings }))
+    const settings = createSettings({ store: jsonSettings(fakeAppData()), broadcast: vi.fn(), log })
+    const route = routeHarness<Page>((router) => void switchMainPlugins([slowMain], router, {}, log, { settings }))
+    expect(await route.call(slowPing, 'a', window)).toBe('a')
 
-    settings.set('disabledPlugins', ['langsam'])
-    settings.set('disabledPlugins', [])
+    settings.set('pluginSwitches', { langsam: 'off' })
+    settings.set('pluginSwitches', {})
     await Promise.resolve()
+    // Wieder an steht sie erst bereit, wenn ihr Altes geschlossen ist; dann startet sie beim nächsten Gebrauch.
+    await expect(route.call(slowPing, 'b', window)).rejects.toThrow(missing('langsam.ping'))
     expect(built).toHaveBeenCalledTimes(1)
 
     finish()
-    await vi.waitFor(() => expect(built).toHaveBeenCalledTimes(2))
+    await vi.waitFor(() => expect(route.call(slowPing, 'c', window)).resolves.toBe('c'))
+    expect(built).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('Schalter mit Vorgabe (erweiterungen/37)', () => {
+  it('eine Probe mit Vorgabe aus startet nicht, bis ausdrücklich „an“ gesetzt ist', async () => {
+    const offByDefault = definePlugin({ id: 'store', defaultSwitch: 'off', contract: { store: { get } }, ...base })
+    const main = defineMainPlugin(offByDefault, {
+      routes: (router) => ({ store: router.area(offByDefault.contract.store, { get: (input) => `aus:${input}` }) })
+    })
+    const settings = createSettings({ store: jsonSettings(fakeAppData()), broadcast: vi.fn(), log })
+    const route = routeHarness<Page>((router) => void switchMainPlugins([main], router, {}, log, { settings }))
+    await expect(route.call(get, 'a', window)).rejects.toThrow(missing('store.get'))
+    settings.set('pluginSwitches', { store: 'on' })
+    expect(await route.call(get, 'a', window)).toBe('aus:a')
+  })
+  it('eine feste startet trotz gespeichertem „aus“, und wer sie nutzt, auch (architecture/130)', async () => {
+    const fixedStore = definePlugin({ id: 'store', switch: 'fixed', contract: { store: { get } }, ...base })
+    const fixedMain = defineMainPlugin(fixedStore, {
+      provides: () => ({ value: 'fest:' }),
+      routes: (router, _parts, { provided }) => ({
+        store: router.area(fixedStore.contract.store, { get: (input) => `${provided.value}${input}` })
+      })
+    })
+    const user = defineMainPlugin(chat, {
+      uses: { store: fixedMain },
+      routes: (router, _parts, { used }) => ({
+        chat: router.area(chat.contract.chat, { say: (input) => `${used.store.value}${input}` })
+      })
+    })
+    const settings = createSettings({ store: jsonSettings(fakeAppData()), broadcast: vi.fn(), log })
+    settings.set('pluginSwitches', { store: 'off' })
+    const route = routeHarness<Page>(
+      (router) => void switchMainPlugins([user, fixedMain], router, {}, log, { settings })
+    )
+    expect(await route.call(say, 'b', window)).toBe('fest:b')
+    settings.set('pluginSwitches', { store: 'off', chat: 'off' })
+    expect(await route.call(get, 'a', window)).toBe('fest:a')
+    await expect(route.call(say, 'b', window)).rejects.toThrow(missing('chat.say'))
+  })
+
+  it('schlägt eine feste fehl, bleibt sie fehlgeschlagen, auch mit gespeichertem „aus“ (architecture/130)', async () => {
+    const fixedStore = definePlugin({ id: 'store', switch: 'fixed', contract: { store: { get } }, ...base })
+    const broken = defineMainPlugin(fixedStore, {
+      routes: () => {
+        throw new Error('Git kaputt')
+      }
+    })
+    const settings = createSettings({ store: jsonSettings(fakeAppData()), broadcast: vi.fn(), log })
+    settings.set('pluginSwitches', { store: 'off' })
+    let running: ReturnType<typeof switchMainPlugins> | undefined
+    const route = routeHarness<Page>((router) => {
+      running = switchMainPlugins([broken, chatMain], router, {}, log, { settings })
+    })
+    // Sie startet beim ersten Gebrauch (erweiterungen/19): Der scheitert, danach gleicht der Schalter ab.
+    await expect(route.call(get, 'a', window)).rejects.toThrow()
+    await Promise.resolve()
+    expect(running?.failures()).toEqual(new Map([['store', 'load-failed']]))
+    await expect(route.call(say, 'b', window)).rejects.toThrow(missing('chat.say'))
   })
 })

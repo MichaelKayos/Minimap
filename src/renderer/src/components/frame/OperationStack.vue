@@ -2,15 +2,20 @@
 /**
  * Der Stapel unten rechts (EnvironmentView.vue): Hinweise des Fensters,
  * Sessions, die gerade beendet werden, und das Ergebnis mit „Fortsetzen“.
- * Solange die Maus darauf liegt, bleiben die Hinweise stehen.
+ * Solange die Maus darauf liegt, bleiben die Hinweise stehen. Zuoberst eine offene Anfrage der
+ * Agenten-API (`AccessRequests.vue`, agenten-zugriff/17). Der Stapel steht links neben einer offenen rechten
+ * Seitenleiste.
  */
 import { computed } from 'vue'
+import { useFollowers } from '../../composables/use-followers'
 import { useMessages } from '../../composables/use-i18n'
 import { stopPhaseLabel } from '../../sessions/status'
 import { useStartupStore } from '../../stores/startup'
 import { useNoticesStore } from '../../stores/notices'
 import { useSessionMenuStore } from '../../stores/session-menu'
 import AppIcon from '../ui/AppIcon.vue'
+import AccessRequests from '../agent-access/AccessRequests.vue'
+import { useAgentAccessStore } from '../../stores/agent-access'
 import LoadingNotice from '../ui/LoadingNotice.vue'
 
 const notices = useNoticesStore()
@@ -27,7 +32,9 @@ const windowNotices = computed(() =>
     return item ? [item] : []
   })
 )
-const shown = computed(() => notices.stackShown)
+const access = useAgentAccessStore()
+useFollowers([{ follow: () => access.follow() }])
+const shown = computed(() => notices.stackShown || access.access.requests.length > 0)
 const stopResult = computed(() =>
   notices.stopNotice?.success ? t.value.environment.view.stopped : t.value.environment.view.stopFailed
 )
@@ -43,6 +50,7 @@ const stopResult = computed(() =>
     @focusin="notices.hold('focus', true)"
     @focusout="notices.hold('focus', false)"
   >
+    <AccessRequests />
     <section v-for="item in windowNotices" :key="item.id" class="operation window-notice" role="status">
       <p>{{ item.text }}</p>
       <p v-if="item.detail" class="notice-detail">{{ item.detail }}</p>
@@ -76,7 +84,7 @@ const stopResult = computed(() =>
 <style scoped>
 .operation-stack {
   position: absolute;
-  right: 12px;
+  right: calc(var(--right-track, 0px) + 12px);
   bottom: 42px;
   z-index: 24;
   display: grid;

@@ -51,19 +51,24 @@ afterEach(async () => {
 /** Der Server mit `environment` als einziger offener Umgebung; die eine Erweiterung ist `folder`. */
 async function serve(folder: () => string = () => extension) {
   const asked: string[] = []
+  const queries: unknown[] = []
   const handler = extensionToolsHttpServer({
     template,
     environments: () => [absolutePath(environment)],
     platform: pathPlatformFor(process.platform),
     target: (open: AbsolutePath) => ({
       folder: folder(),
-      ask: async (op) => (asked.push(`${open}:${op}`), { ok: true, result: { id: 'zaehler', state: 'ready' } })
+      ask: async (op, since) => {
+        asked.push(`${open}:${op}`)
+        if (since) queries.push(since)
+        return { ok: true, result: { id: 'zaehler', state: 'ready' } }
+      }
     })
   })
   const bound = await nodeMcpHttpHost().listen(0, { admit: () => ({ server: 'extensions', handler }) })
   if ('reason' in bound) throw new Error(bound.reason)
   opened.push(bound)
-  return { port: bound.port, asked }
+  return { port: bound.port, asked, queries }
 }
 
 async function connect(port: number, folder?: string) {
@@ -90,7 +95,10 @@ describe('Werkzeugsatz „extensions“ über HTTP (mcp-server/04)', () => {
   it('nennt dieselben Werkzeuge mit denselben Schemas wie über stdio', async () => {
     const { port } = await serve()
     const client = await connect(port, environment)
-    const overHttp = (await client.listTools()).tools.map(({ name, description, inputSchema }) => ({
+    const listed = (await client.listTools()).tools
+    // Ohne Hinweise (agenten-zugriff/06): Nur Werkzeuge, die sie angeben, bekommen `annotations`.
+    expect(listed.filter((tool) => 'annotations' in tool || 'outputSchema' in tool)).toEqual([])
+    const overHttp = listed.map(({ name, description, inputSchema }) => ({
       name,
       description,
       inputSchema
@@ -158,6 +166,29 @@ describe('Werkzeugsatz „extensions“ über HTTP (mcp-server/04)', () => {
       expect(await call(client, 'extension_status')).toMatchObject({ isError: false })
     }
     expect(asked).toEqual([`${environment}:status`, `${environment}:status`, `${environment}:status`])
+  })
+
+  it('events_since fragt den Kern mit Cursor, Namen und where; ein where, das nicht passt, ist invalid-input (architecture/126)', async () => {
+    const { port, asked, queries } = await serve()
+    const client = await connect(port, environment)
+    const query = { cursor: 'b1:4', names: ['git.status-changed'], where: { state: 'conflict' }, limit: 10 }
+    expect(await call(client, 'events_since', query)).toMatchObject({ isError: false })
+    expect(asked).toEqual([`${environment}:since`])
+    expect(queries).toEqual([query])
+    for (const bad of [
+      { names: ['git.status-changed'], where: { state: 'kaputt' } },
+      { names: ['ticket.created'], where: { state: 'conflict' } },
+      { names: ['git.status-changed'], where: { state: { prefix: 'c' } } },
+      { cursor: '../etc' },
+      { limit: 501 }
+    ]) {
+      expect(await call(client, 'events_since', bad), JSON.stringify(bad)).toEqual({
+        isError: true,
+        text: 'refused: invalid-input',
+        structured: { reason: 'invalid-input' }
+      })
+    }
+    expect(asked).toHaveLength(1)
   })
 
   it('ein Worktree des Repositorys der Umgebung fragt nach der Erweiterung der offenen Umgebung', async () => {

@@ -4,8 +4,8 @@
  * schrieb; kein Werkzeug nimmt einen Pfad. Er startet keine Session, schreibt in kein Terminal und setzt nie
  * Vertrauen (Q36: nach einem Bau fragt das Fenster neu).
  *
- * `reload_extension`, `extension_status` und die laufenden Erweiterungen in `list_events` fragen über das Gateway
- * den Kern (`./ask-app.ts`); alles andere geht ohne App. Die Werkzeuge selbst stehen in `./toolset.ts`, geteilt mit
+ * `reload_extension`, `extension_status`, `events_since` und die laufenden Erweiterungen in `list_events` fragen über
+ * das Gateway den Kern (`./ask-app.ts`); alles andere geht ohne App. Die Werkzeuge selbst stehen in `./toolset.ts`, geteilt mit
  * dem Weg über den MCP-Endpunkt (mcp-server/04).
  */
 import {
@@ -29,7 +29,7 @@ interface ServerIo extends McpLineIo {
 export async function runExtensionToolsServer(io: ServerIo): Promise<void> {
   const resolved = extensionFolder(io.env[EXTENSION_FOLDER_VARIABLE])
   const grant = io.env[EXTENSION_GRANT_VARIABLE]
-  const ask: AskApp = (op) => askApp(grant, op)
+  const ask: AskApp = (op, since) => askApp(grant, op, since)
   const context = { place: () => resolved, template: io.env[EXTENSION_TEMPLATE_VARIABLE], ask, run: io.run }
   const call = (tool: string, input: unknown) => callExtensionTool(tool, input, context)
   await serveMcpLines(io, (line) =>

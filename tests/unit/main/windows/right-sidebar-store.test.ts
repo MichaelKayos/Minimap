@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createAppData } from '@src/main/adapters/app-data'
-import { createRightSidebarStore } from '@src/main/windows/right-sidebar-store'
+import { createRightSidebarStore } from '@src/main/adapters/app-data/right-sidebar-store'
 import { absolutePath } from '@src/shared/brands'
 import { sid as sessionId } from '@tests/fakes/session-id'
 

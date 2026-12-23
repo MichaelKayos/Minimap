@@ -5,7 +5,9 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createPluginContributions } from '@src/main/ipc/plugins/contributions'
 import { absolutePath } from '@src/shared/brands'
+import { sid } from '@tests/fakes/session-id'
 
+const session = sid('11111111-1111-4111-8111-111111111111')
 const [one, two] = [absolutePath('/projekte/eins'), absolutePath('/projekte/zwei')]
 
 function probe() {
@@ -65,19 +67,49 @@ describe('Beiträge je offenem Ordner beim Schalten (erweiterungen/07)', () => {
     expect(all.runningWorkOf('probe')).toEqual(['2 Proben enden.'])
     expect(all.runningWorkOf('still')).toEqual([])
     expect(all.runningWorkOf('unbekannt')).toEqual([])
+    // Arbeit nur für das Abschalten (Interaktionsseiten): Das Beenden sieht sie nicht.
+    all.add('nur-aus', { switchOffWork: () => 1, closing: (count) => `${count} getrennt.` })
+    expect(all.runningWorkOf('nur-aus')).toEqual(['1 getrennt.'])
+    expect(all.runningWork()).toEqual(['2 Proben enden.'])
+    expect(all.running()).toBe(2)
   })
 
-  it('die Gespräche der Prüfung kommen von der Erweiterung, die sie bietet; abgeschaltet keine', () => {
+  it('die Übergabe über die Inbox kommt von der Erweiterung, die sie bietet; abgeschaltet keine (Ticket 21)', () => {
     const all = createPluginContributions({ error: vi.fn() })
-    expect(all.reviewInbox()).toBeUndefined()
-    const reviewInbox = {
-      current: () => undefined,
-      reviewRoot: async () => ({ reason: 'unavailable' as const })
-    }
-    const added = all.add('inbox', { reviewInbox })
-
-    expect(all.reviewInbox()).toBe(reviewInbox)
+    expect(all.handoverInbox()).toBeUndefined()
+    const handoverInbox = { recipients: async () => [], deliver: async () => false }
+    const added = all.add('inbox', { handoverInbox })
+    expect(all.handoverInbox()).toBe(handoverInbox)
     added.dispose()
-    expect(all.reviewInbox()).toBeUndefined()
+    expect(all.handoverInbox()).toBeUndefined()
+  })
+
+  it('die Entscheidungen für Workflows kommen von der Erweiterung, die sie bietet; abgeschaltet keine (Ticket 22)', () => {
+    const all = createPluginContributions({ error: vi.fn() })
+    expect(all.workflowDecisions()).toBeUndefined()
+    const workflowDecisions = { verdict: async () => ({ kind: 'open', cause: 'missing' }) as const }
+    const added = all.add('interactions', { workflowDecisions })
+    expect(all.workflowDecisions()).toBe(workflowDecisions)
+    added.dispose()
+    expect(all.workflowDecisions()).toBeUndefined()
+  })
+})
+
+describe('Beitrag der Erweiterung zum Wecken (R5, Rückfall des Kerns)', () => {
+  it('ohne Erweiterung, die Sessions bedient, ruft der Behälter den Rückfall des Kerns', async () => {
+    const otherwise = vi.fn(async () => undefined)
+    const container = createPluginContributions({ error: vi.fn() }, { interactionSessionsOff: otherwise })
+    await container.interactionSessions.wake(session)
+    expect(otherwise).toHaveBeenCalledExactlyOnceWith(session)
+  })
+
+  it('mit Erweiterung nur deren Wecken, kein zweiter Schreiber', async () => {
+    const otherwise = vi.fn(async () => undefined)
+    const container = createPluginContributions({ error: vi.fn() }, { interactionSessionsOff: otherwise })
+    const wake = vi.fn(async () => undefined)
+    container.add('interactions', { interactionSessions: { start: vi.fn(async () => undefined), wake } })
+    await container.interactionSessions.wake(session)
+    expect(wake).toHaveBeenCalledExactlyOnceWith(session)
+    expect(otherwise).not.toHaveBeenCalled()
   })
 })

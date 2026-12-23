@@ -1,3 +1,4 @@
+import { jsonWorkflows } from '@src/main/adapters/app-data/workflow-profile'
 import { isRecord } from '@src/shared/util/as-object'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -9,6 +10,7 @@ import { absolutePath } from '@src/shared/brands'
 import { startWorkflow } from '@src/shared/workflows/engine'
 import type { WorkflowDefinition, WorkflowNode } from '@src/shared/workflows/model'
 import { createWorkflowGit, type WorkflowExecution } from '@src/main/workflows'
+import { gitWorkflow } from '@src/main/git'
 import { fakeGitCli, gitOutput } from '@tests/fakes/git-cli'
 import { memoryFiles } from '@tests/fakes/memory-files'
 import { gitCliOn } from '@src/main/adapters/git-cli/git-cli'
@@ -85,8 +87,8 @@ function setup() {
   const create = vi.fn(async () => ({ path: tree, branch: 'demo' }))
   const remove = vi.fn(async () => true)
   const parts = {
-    cli,
-    data,
+    git: gitWorkflow(cli),
+    data: jsonWorkflows(data),
     create,
     remove,
     real: async (path: string) => path,
@@ -145,7 +147,7 @@ async function commitRace() {
       return run(args)
     }
   })
-  const { executor } = createWorkflowGit({ ...setup().parts, cli, hash: sha256OfText })
+  const { executor } = createWorkflowGit({ ...setup().parts, git: gitWorkflow(cli), hash: sha256OfText })
   const input = { ...execution('commit:HEAD'), cwd, environment: cwd }
   const answer = (await executor.execute(input)).value
   if (answer.kind !== 'ask') throw Error('Rückfrage fehlt')
@@ -162,11 +164,18 @@ async function commitRace() {
     before,
     stage,
     allowed,
-    submit: async () => (await executor.execute({ ...resume, stillAllowed: allowed })).value.kind
+    submit: async () => (await executor.execute({ ...resume, stillAllowed: allowed })).value.kind,
+    outcome: async () => (await executor.execute({ ...resume, stillAllowed: allowed })).value
   }
 }
 
 describe('Git-Aktionen im Workflow', () => {
+  it('schreibt den neuen HEAD als Ausgabe head ins Laufjournal (architecture/129)', { timeout: 60000 }, async () => {
+    const { git, outcome } = await commitRace()
+    const value = await outcome()
+    // Der Auslöser auf Git erkennt daran seinen eigenen Commit (triggers/cycles.ts).
+    expect(value).toEqual({ kind: 'complete', outputs: { head: await git('rev-parse', 'HEAD') } })
+  })
   it(
     'übernimmt beim letzten Indexwechsel nur den bestätigten Baum und lässt B vorgemerkt',
     { timeout: 60000 },

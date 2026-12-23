@@ -4,8 +4,8 @@ import { featureInfo } from '@src/shared/workflow/markdown'
 import { feature } from '../../builders'
 
 const epics = [
-  { id: 'farm-und-wirtschaft', title: 'Farm und Wirtschaft', description: 'Felder und Handel.' },
-  { id: 'welt', title: 'Welt', description: '' }
+  { id: 'farm-und-wirtschaft', title: 'Farm und Wirtschaft', description: 'Felder und Handel.', features: [] },
+  { id: 'welt', title: 'Welt', description: '', features: [] }
 ]
 
 describe('Epic eines Features aus spec.md (workflow-board/48)', () => {

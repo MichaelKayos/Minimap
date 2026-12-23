@@ -37,6 +37,7 @@ export interface EntryMenuOffer {
   /** Der Eintrag ist ein Ordner der Umgebung: „Terminal hier öffnen“ steht im Menü (terminal/46). Entscheidet der Hauptprozess. */
   folder?: boolean | undefined
   /** Die Datei ist HTML: „Im Studio öffnen“ steht im Menü (design-studio/08). Entscheidet der Hauptprozess. */
+  imported?: boolean | undefined
   studio?: boolean | undefined
 }
 
@@ -60,8 +61,10 @@ export const entryMenuCommands = {
     visible: (s) => s.newSession,
     enabled: (s) => s.canStartSession ?? true
   },
+  'entry-import': { title: (m) => m.outsideImport.importHere, visible: (s) => !!s.folder },
+  'entry-origin': { title: (m) => m.outsideImport.origin, visible: (s) => !!s.imported },
   // Eine HTML-Datei als Prototyp im Reiter „Studio“, angelegt beim ersten Mal (design-studio/08).
-  'entry-studio': { title: (m) => m.studio.openInStudio, visible: (s) => !!s.studio },
+  'entry-studio': { title: (m) => m.dialogs.entryMenu.openInStudio, visible: (s) => !!s.studio },
   // Auch ohne Claude Code (Entscheidung 4).
   'entry-terminal-here': { title: (m) => m.dialogs.entryMenu.terminalHere, visible: (s) => !!s.folder },
   'entry-activate': { title: (m) => m.dialogs.entryMenu.activatePane, visible: (s) => !!s.inPane },

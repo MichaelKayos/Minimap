@@ -9,77 +9,26 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { extensionHost as contract, MAIN_PART_CHARS } from '@src/shared/contract/extension-host'
 import { SLOW_CONSUMER_EXIT } from '@src/shared/extension-api/host-process'
 import type { MainPart } from '@src/main/ipc/plugins/user-extensions'
-import { createExtensionHost, CRASH_LIMIT, HOST_TIMING, SLOW_LIMIT } from '@src/main/ipc/plugins/extension-host'
+import { CRASH_LIMIT, HOST_TIMING, SLOW_LIMIT } from '@src/main/ipc/plugins/extension-host'
 import { eventIdOf } from '@src/shared/brands'
-import { fakeConnection, type FakeConnection } from '@tests/fakes/connection'
-
-/** Ein Haupt-Teil; `nutzer>basis` nutzt `basis` (Manifest `uses`). */
-const part = (spec: string, code?: string): MainPart => {
-  const [key = spec, uses = ''] = spec.split('>')
-  const id = key.split('.')[0] ?? key
-  const manifest = { id, uses: uses ? uses.split(',') : [] } as unknown as MainPart['manifest']
-  return { key, id, manifest, code: code ?? `code ${key}` }
-}
-
-/** Ein Host-Prozess zum Nachspielen: `exit` beendet ihn von selbst, wie ein Absturz. */
-function fakeHosts() {
-  const started: Array<{ dispose: ReturnType<typeof vi.fn>; exit(code: number): void }> = []
-  const start = vi.fn(() => {
-    let listener: ((code: number, stderr: string) => void) | undefined
-    const handle = {
-      dispose: vi.fn(),
-      onExit: (next: (code: number, stderr: string) => void) => void (listener = next),
-      exit: (code: number) => listener?.(code, 'stderr am Ende')
-    }
-    started.push(handle)
-    return handle
-  })
-  return { start, started }
-}
-
-function supervised(keys: string[], { safeMode = false, disabled = [] as string[], core = [] as string[] } = {}) {
-  let off = disabled
-  const hosts = fakeHosts()
-  const notify = vi.fn()
-  const log = { error: vi.fn(), info: vi.fn() }
-  let parts = keys.map((key) => part(key))
-  let reads = async (): Promise<readonly MainPart[]> => parts
-  const host = createExtensionHost({
-    start: hosts.start,
-    parts: () => reads(),
-    disabled: () => off,
-    safeMode,
-    core: () => core,
-    notify,
-    log
-  })
-  let connection: FakeConnection | undefined
-  /** Der zuletzt gestartete Host verbindet sich. */
-  const connect = () => {
-    connection = fakeConnection(`extension-host:${hosts.started.length}`, 'extension-host')
-    host.opened(connection)
-    return connection
-  }
-  return {
-    host,
-    hosts,
-    notify,
-    log,
-    connect,
-    connection: () => connection,
-    setParts: (next: string[]) => void (parts = next.map((key) => part(key))),
-    setCode: (key: string, code: string) =>
-      void (parts = parts.map((one) => (one.key === key ? part(key, code) : one))),
-    setDisabled: (next: string[]) => void (off = next),
-    /** Die Haupt-Teile liefert ab jetzt `read`, etwa ein Versprechen, das der Test später erfüllt. */
-    setRead: (read: () => Promise<readonly MainPart[]>) => void (reads = read)
-  }
-}
+import { part, supervised } from '@tests/fakes/extension-host'
 
 beforeEach(() => vi.useFakeTimers())
 afterEach(() => vi.useRealTimers())
 
 describe('Start des Erweiterungs-Hosts (erweiterungen/12)', () => {
+  it('meldet den verlorenen Host und seinen Nachfolger getrennt und jeweils nur einmal', async () => {
+    const { host, hosts, runtime, finish } = supervised(['zaehler'])
+    await host.refresh()
+    expect(runtime).toHaveBeenCalledWith('host')
+    hosts.started[0]?.exit(1)
+    await vi.waitFor(() => expect(runtime).toHaveBeenCalledTimes(2))
+    hosts.started[0]?.exit(1)
+    host.dispose()
+    host.dispose()
+    expect(finish.mock.calls).toEqual([['unknown'], ['ended']])
+  })
+
   it('startet ihn nur mit Haupt-Teilen; der Host holt genau diese', async () => {
     const empty = supervised([])
     await empty.host.refresh()
@@ -104,6 +53,17 @@ describe('Start des Erweiterungs-Hosts (erweiterungen/12)', () => {
     setParts([])
     await host.refresh()
     expect(hosts.started[1]?.dispose).toHaveBeenCalled()
+  })
+
+  it('ein Name, den schon der Kern trägt, startet nicht: name-conflict, leise gemeldet (erweiterungen/19)', async () => {
+    const { host, hosts, notify } = supervised(['canvas', 'zaehler'])
+    await host.refresh()
+    expect(hosts.start).toHaveBeenCalledOnce()
+    expect(await host.parts()).toEqual([expect.objectContaining({ key: 'zaehler' })])
+    expect(host.failures()).toEqual(new Map([['canvas', 'name-conflict']]))
+    expect(notify).toHaveBeenCalledWith('canvas', 'name-conflict')
+    await host.refresh()
+    expect(notify).toHaveBeenCalledOnce()
   })
 
   it('im abgesicherten Start startet nichts (Q23)', async () => {
@@ -307,6 +267,64 @@ describe('Ein Fehlschlag gilt, bis sich etwas ändert (erweiterungen/12, 13)', (
     host.forget('zaehler')
     await host.refresh()
     expect(await running(host)).toEqual(['zaehler'])
+  })
+})
+
+describe('Gleich starten statt beim ersten Gebrauch (erweiterungen/19)', () => {
+  /** Ein Haupt-Teil, der auf `environment.opened` wartet. */
+  const opener = (key: string) => part(key, undefined, { activation: { events: ['environment.opened'] } })
+
+  it('ohne Gebrauch startet keiner gleich; was in einem Host lief, startet nach dem Neustart gleich', async () => {
+    const { host, hosts } = supervised(['zaehler', 'still'])
+    await host.refresh()
+    const [zaehler, still] = await host.parts()
+    expect([zaehler, still].map((one) => one && host.startsAtOnce(one))).toEqual([false, false])
+    host.enter('zaehler')
+    hosts.started[0]?.exit(1)
+    await vi.waitFor(() => expect(hosts.start).toHaveBeenCalledTimes(2))
+    const after = await host.parts()
+    expect(after.map((one) => [one.key, host.startsAtOnce(one)])).toEqual([
+      ['zaehler', true],
+      ['still', false]
+    ])
+  })
+
+  it('wartet sie auf environment.opened, startet sie gleich, wenn ein Ordner, für den es gälte, schon offen ist', () => {
+    const open = new Set(['team.f1', 'nutzer'])
+    const { host } = supervised([], { environmentOpen: (key) => open.has(key) })
+    expect(host.startsAtOnce(opener('team.f1'))).toBe(true)
+    expect(host.startsAtOnce(opener('nutzer'))).toBe(true)
+    expect(host.startsAtOnce(opener('team.f2'))).toBe(false)
+    // Ohne diesen Auslöser zählt ein offener Ordner nicht.
+    expect(host.startsAtOnce(part('team.f1'))).toBe(false)
+  })
+
+  it('neu geladen (reload_extension) startet sie im nächsten Host gleich, jede Instanz (Q25)', async () => {
+    const { host, setCode } = supervised(['zaehler', 'andere'])
+    await host.refresh()
+    host.forget('zaehler')
+    setCode('zaehler', 'neuer code')
+    await host.refresh()
+    const parts = await host.parts()
+    expect(parts.map((one) => [one.key, host.startsAtOnce(one)])).toEqual([
+      ['zaehler', true],
+      ['andere', false]
+    ])
+  })
+})
+
+describe('Neu laden ohne neuen Code (erweiterungen/19)', () => {
+  it('startet keinen neuen Host; ein späterer Neustart aus anderem Grund startet sie nicht gleich', async () => {
+    const { host, hosts, setParts } = supervised(['zaehler'])
+    await host.refresh()
+    host.forget('zaehler')
+    await host.refresh()
+    expect(hosts.start).toHaveBeenCalledOnce()
+    setParts(['zaehler', 'neu'])
+    await host.refresh()
+    expect(hosts.start).toHaveBeenCalledTimes(2)
+    const zaehler = (await host.parts()).find((one) => one.key === 'zaehler')
+    expect(zaehler && host.startsAtOnce(zaehler)).toBe(false)
   })
 })
 

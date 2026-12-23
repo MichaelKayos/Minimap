@@ -169,5 +169,7 @@ describe('Katalog der Umgebungsvariablen', () => {
     expect(ENV_HANDOFFS.MINIMAP_STUDIO_TOKEN.secret).toBe(true)
     expect(ENV_HANDOFFS.MINIMAP_INBOX_TURN.secret).toBe(true)
     expect(ENV_HANDOFFS.MINIMAP_WORKTREE.secret).toBe(false)
+    expect(ENV_HANDOFFS.MINIMAP_AGENT_TOKEN.secret).toBe(true)
+    expect(ENV_HANDOFFS.MINIMAP_CLIENT_TOKEN.secret).toBe(true)
   })
 })

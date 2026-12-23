@@ -6,6 +6,8 @@
 export const removalFailed = {
   unknown: 'Git kennt diesen Worktree nicht mehr.',
   git: 'Git hat nicht geantwortet. Nichts wurde entfernt.',
+  'pr-protected':
+    'Arbeitsstand, Pull Request oder ungesicherte PR-Datei. Bitte vor dem Entfernen die Zuordnung und die Sicherung prüfen.',
   'remove-refused': 'Git hat das Entfernen verweigert. Der Worktree bleibt.',
   timeout: 'Das Entfernen wurde nach zu langer Zeit abgebrochen. Der Ordner kann zum Teil gelöscht sein.'
 }

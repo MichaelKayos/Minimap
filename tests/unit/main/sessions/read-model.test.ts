@@ -11,9 +11,11 @@ import { claudeCli } from '@src/main/adapters/claude-cli'
 import { watchActivity, type ActivityWatch } from '@src/main/sessions/activity'
 import { cacheSessionList } from '@src/main/sessions/session-inventory'
 import { overviewOf, sessionsOf } from '@src/main/sessions/session-list'
-import { createStartedFromScanner, createStartedFromStore } from '@src/main/sessions/started-from'
+import { createStartedFromScanner } from '@src/main/sessions/started-from'
+import { createStartedFromStore } from '@src/main/adapters/app-data/started-from'
 import { fakeFileWatcher } from '../../../fakes/file-watcher'
 import { sid } from '@tests/fakes/session-id'
+import { cliCallsOn } from '@tests/fakes/cli-calls'
 
 vi.mock('@anthropic-ai/claude-agent-sdk', () => ({}))
 
@@ -238,7 +240,7 @@ describe('Lesemodell aus Beispieldateien', () => {
     const runClaude = vi.fn(async () => ({ exitCode: 0, stdout: JSON.stringify(answers.shift() ?? []), stderr: '' }))
     // Das alte `attach` ist in der App noch offen.
     const activity = watchActivity(
-      { cli: claudeCli({ runClaude }), data: { readHostApp: async () => undefined }, log },
+      { cli: claudeCli(cliCallsOn({ runClaude })), data: { readHostApp: async () => undefined }, log },
       () => true,
       vi.fn(),
       (sessionId) => sessionId === drafted,

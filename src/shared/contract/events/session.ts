@@ -25,16 +25,38 @@ const origin = {
 }
 
 export const sessionEvents = [
-  coreEvent('session.status-changed', 'A session has a different status.', {
-    ...origin,
-    status: v.picklist(LIVE_STATUSES),
-    environment: v.optional(environment),
-    parent: v.optional(sessionIdSchema)
-  }),
-  coreEvent('session.run-finished', 'A run of a session finished.', {
-    ...origin,
-    environment: v.optional(environment),
-    result: v.picklist(RUN_RESULTS)
-  }),
-  coreEvent('session.ended', 'A session no longer runs.', origin)
+  coreEvent(
+    'session.status-changed',
+    'A session has a different status.',
+    {
+      ...origin,
+      status: v.picklist(LIVE_STATUSES),
+      environment: v.optional(environment),
+      parent: v.optional(sessionIdSchema)
+    },
+    {
+      sessionId: '5f0c8e2a-3b1d-4c7e-9a64-2d8f1b7e0c93',
+      kind: 'native',
+      provider: 'claude',
+      status: 'needs-you',
+      environment: '/projects/demo'
+    }
+  ),
+  coreEvent(
+    'session.run-finished',
+    'A run of a session finished.',
+    { ...origin, environment: v.optional(environment), result: v.picklist(RUN_RESULTS) },
+    {
+      sessionId: '5f0c8e2a-3b1d-4c7e-9a64-2d8f1b7e0c93',
+      kind: 'native',
+      provider: 'claude',
+      environment: '/projects/demo',
+      result: 'completed'
+    }
+  ),
+  coreEvent('session.ended', 'A session no longer runs.', origin, {
+    sessionId: '5f0c8e2a-3b1d-4c7e-9a64-2d8f1b7e0c93',
+    kind: 'cli',
+    provider: 'claude'
+  })
 ] as const

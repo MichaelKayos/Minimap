@@ -8,7 +8,7 @@ import { targets } from '../../../../shared/provider-settings'
 import type { NativeGrant } from '../../../../shared/sessions/native-grants'
 import { currentLocale, useMessages } from '../../composables/use-i18n'
 import { useOllamaTools } from '../../composables/use-ollama-tools'
-import type { RunTokens } from '../../composables/use-native-stream'
+import type { RunTokens } from '../../sessions/native-run-tokens'
 
 // `tools` ohne Vorgabe wäre als Boolean `false` statt „unbekannt“.
 const props = withDefaults(

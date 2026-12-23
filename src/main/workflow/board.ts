@@ -1,3 +1,4 @@
+import type { BoardConfig } from '../ports/board-config'
 /**
  * Das Board als ein Objekt: Gedächtnis des Lesens, Warteschlange der Nummern (`serially`) und die Wächter der
  * Fenster. Der Zusammenbau baut es einmal und reicht es den Routen; zwei Zusammenbauten teilen nichts (architecture/94).
@@ -12,9 +13,8 @@ import type { FileWatcher } from '../ports/file-watcher'
 import type { Logger } from '../ports/logger'
 import type { ScopeOf } from '../page/connection-scope'
 import { createWorkflowReader, type ReadWorkflow } from './read'
-import { createReviewHistory } from './review-history'
 import { reviewClock } from './review-times'
-import type { AppData } from '../ports/app-data'
+import type { ReviewProfile } from '../ports/review-profile'
 import { createBoardWatch } from './watch'
 import type { createAssignments } from './assignment'
 import { readBoard } from './worktree-board'
@@ -25,7 +25,7 @@ import { createSerially, type Serially } from '../../shared/util/serially'
  * Zusammenbau baut es einmal (`createBoard`, architecture/94); die Schreiber bekommen es als `state` in `BoardWrite`.
  */
 export interface BoardState {
-  reviewHistory?: ReturnType<typeof createReviewHistory> | undefined
+  reviewHistory?: ReviewProfile['history'] | undefined
   assignments?: ReturnType<typeof createAssignments> | undefined
   readWorkflow: ReadWorkflow
   serially: Serially
@@ -60,7 +60,8 @@ export const queueKey = (environmentPath: AbsolutePath, entry: string): string =
   join(environmentPath, ...entry.split('/'))
 
 interface BoardParts {
-  appData?: AppData
+  boardConfig?: BoardConfig
+  reviewProfile?: ReviewProfile
   assignments?: BoardState['assignments']
   files: EnvironmentFiles
   /** Der Wächter der App (Port `FileWatcher`). */
@@ -74,10 +75,19 @@ interface BoardParts {
   worktreesOf?: ((environmentPath: string) => readonly ViewWithChanges[]) | undefined
 }
 
-export function createBoard({ appData, assignments, files, watcher, scopeOf, log, worktreesOf }: BoardParts) {
+export function createBoard({
+  reviewProfile,
+  boardConfig,
+  assignments,
+  files,
+  watcher,
+  scopeOf,
+  log,
+  worktreesOf
+}: BoardParts) {
   const active = (environmentPath: string) => boardWorktrees(worktreesOf?.(environmentPath) ?? [])
   const state: BoardState = {
-    reviewHistory: appData ? createReviewHistory(appData) : undefined,
+    reviewHistory: reviewProfile?.history,
     assignments,
     readWorkflow: createWorkflowReader(),
     serially: createSerially(),
@@ -86,7 +96,7 @@ export function createBoard({ appData, assignments, files, watcher, scopeOf, log
   return {
     state,
     watch: createBoardWatch({
-      reviewSince: appData ? reviewClock(files, appData) : undefined,
+      reviewSince: reviewProfile && boardConfig ? reviewClock(files, reviewProfile, boardConfig) : undefined,
       files,
       watcher,
       scopeOf,

@@ -38,7 +38,7 @@ describe('Katalog im Vertrag', () => {
 describe('Quittung (erweiterungen/15)', () => {
   it('quittiert, was ankommt, einmal je Runde mit der letzten id, nachdem die Handler es hatten', async () => {
     const fake = createFakeTransport()
-    fake.answer(contract.events.subscribe, vi.fn())
+    fake.answer(contract.events.subscribe, () => ({ refused: [] }))
     const order: string[] = []
     fake.answer(contract.events.ack, ({ id }) => void order.push(`ack ${id}`))
     const api = createApi(fake.transport)
@@ -63,7 +63,7 @@ describe('Quittung (erweiterungen/15)', () => {
 
   it('quittiert auch, wenn kein Handler mehr angemeldet ist: Der Kern schickt bis zum Ende der Verbindung', async () => {
     const fake = createFakeTransport()
-    fake.answer(contract.events.subscribe, vi.fn())
+    fake.answer(contract.events.subscribe, () => ({ refused: [] }))
     const ack = vi.fn()
     fake.answer(contract.events.ack, ack)
     const api = createApi(fake.transport)
@@ -106,8 +106,8 @@ describe('events.since', () => {
 describe('events.on', () => {
   function connected() {
     const fake = createFakeTransport()
-    const subscribed = vi.fn()
-    fake.answer(contract.events.subscribe, subscribed)
+    const subscribed = vi.fn((_input: { names: string[] }) => ({ refused: [] }))
+    fake.answer(contract.events.subscribe, subscribed as never)
     return { fake, subscribed, api: createApi(fake.transport) }
   }
   const ended = { name: 'session.ended', id: 'b:1', at: 1, payload: { sessionId: 's1', kind: 'cli' } }
@@ -125,6 +125,33 @@ describe('events.on', () => {
     expect(subscribed).toHaveBeenCalledWith({ names: ['session.ended'] })
     expect(first).toHaveBeenCalledWith(ended)
     expect(second).toHaveBeenCalledWith(ended)
+  })
+
+  it('nennt der Kern einen Namen als abgelehnt (architecture/123), fragt die nächste Anmeldung neu', async () => {
+    const fake = createFakeTransport()
+    const subscribe = vi.fn((input: { names: string[] }) => ({
+      refused: input.names.map((name) => ({ name, reason: 'not-running' as const }))
+    }))
+    fake.answer(contract.events.subscribe, subscribe as never)
+    const api = createApi(fake.transport)
+
+    api.events.on('session.ended', vi.fn())
+    await vi.waitFor(() => expect(subscribe).toHaveBeenCalledTimes(1))
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    api.events.on('session.ended', vi.fn())
+
+    expect(subscribe).toHaveBeenCalledTimes(2)
+  })
+
+  it('events.subscribe ist eine Anfrage: Die Antwort nennt, was nicht abonniert ist, mit Grund', () => {
+    expect(contract.events.subscribe.kind).toBe('request')
+    expect(v.is(contract.events.subscribe.output, { refused: [] })).toBe(true)
+    expect(
+      v.is(contract.events.subscribe.output, { refused: [{ name: 'session.ended', reason: 'not-running' }] })
+    ).toBe(true)
+    expect(v.is(contract.events.subscribe.output, { refused: [{ name: 'session.ended', reason: 'other' }] })).toBe(
+      false
+    )
   })
 
   it('nach dem Abmelden bekommt der Handler nichts mehr, andere Namen nie', () => {
@@ -146,5 +173,18 @@ describe('events.on', () => {
     expect(() =>
       fake.emitChannel('session.ended', { ...ended, payload: { sessionId: 's1', text: 'x' }, id: 'kaputt' })
     ).toThrow()
+  })
+})
+
+describe('Ereignisse des Zugriffs (agenten-zugriff/07)', () => {
+  const requested = coreEvents.find((entry) => entry.name === 'access.requested')!
+  const base = { environment: '/u/projekt', level: 'see' }
+
+  it('der Halter ist genau ein Agent oder genau ein Client', () => {
+    expect(v.is(requested.payload, { ...base, holder: { kind: 'agent', agentId: 'mini-brain' } })).toBe(true)
+    expect(v.is(requested.payload, { ...base, holder: { kind: 'client', clientId: 'c-1' } })).toBe(true)
+    expect(v.is(requested.payload, { ...base, holder: { kind: 'client' } })).toBe(false)
+    expect(v.is(requested.payload, { ...base, holder: { kind: 'agent', clientId: 'c-1' } })).toBe(false)
+    expect(v.is(requested.payload, { ...base, holder: 'client', client: 'c-1' })).toBe(false)
   })
 })

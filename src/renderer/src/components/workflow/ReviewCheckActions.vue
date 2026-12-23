@@ -38,7 +38,7 @@ const repeat = computed(() => {
       {{ label }}
     </button>
     <button
-      v-if="reference.kind === 'studio'"
+      v-if="reference.kind === 'studio' && visual.available"
       ref="compare"
       type="button"
       class="button quiet compare-design"

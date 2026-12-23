@@ -1,0 +1,461 @@
+.stepStrip,
+.flowList,
+.evidenceNav {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+}
+.stepStrip {
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 10px;
+}
+.stepStrip button {
+  font-size: 13px;
+}
+.flowList {
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--surface);
+  padding: 16px;
+  gap: 14px;
+}
+.flowRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.flowRow + .flowRow,
+.flowList > details + details {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.flowRow p,
+.flowList p {
+  margin: 4px 0;
+}
+.flowRow strong,
+.flowRow h2,
+.flowList h2 {
+  overflow-wrap: anywhere;
+}
+.flowRow button {
+  font-size: 13px;
+}
+.flowError {
+  color: #ffa9ac;
+}
+.flowError:empty {
+  display: none;
+}
+.warnText {
+  color: var(--amber);
+}
+.noteRow .noteEditor {
+  flex: 1 1 100%;
+}
+.meter {
+  height: 5px;
+  border-radius: 4px;
+  background: var(--line);
+  overflow: hidden;
+}
+.meter span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+.modeChoice,
+.evidenceNav button {
+  display: grid;
+  justify-content: stretch;
+  gap: 5px;
+  padding: 12px;
+  text-align: left;
+}
+.modeChoice small,
+.evidenceNav small {
+  font-weight: 400;
+}
+.feedback {
+  background: #13171d;
+}
+.evidenceGrid {
+  display: grid;
+  grid-template-columns: minmax(160px, 0.75fr) minmax(0, 1.35fr);
+  gap: 16px;
+}
+.evidenceNav {
+  align-content: start;
+}
+.evidenceNav button {
+  font-weight: 400;
+}
+.evidenceNav button strong {
+  font-size: 14px;
+}
+.evidenceGrid pre {
+  margin: 6px 0;
+}
+.evidenceGrid a {
+  font-size: 13px;
+  color: var(--accent);
+  text-underline-offset: 3px;
+}
+.draft {
+  min-height: 320px;
+  line-height: 1.55;
+}
+@container (max-width:620px) {
+  .evidenceGrid {
+    grid-template-columns: 1fr;
+  }
+  .evidenceNav button {
+    padding: 7px 10px;
+    gap: 2px;
+  }
+  .stepStrip {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .stepStrip button {
+    font-size: 12px;
+    padding: 5px 8px;
+  }
+  .flowList {
+    padding: 12px;
+  }
+}
+article:has(.stepStrip),
+article:has(.evidenceGrid) {
+  gap: 16px;
+}
+article:has(.stepStrip) .noteRow {
+  gap: 16px;
+}
+article:has(.stepStrip) h1 {
+  font-size: clamp(21px, 3cqw, 26px);
+}
+.flowList details {
+  padding: 0;
+}
+.flowList summary {
+  line-height: 1.75;
+}
+.flowList h3 {
+  margin: 8px 0;
+}
+.flowList button:focus-visible {
+  outline-offset: 0;
+}
+.evidenceGrid .proof {
+  gap: 10px;
+}
+.proof h2:focus {
+  outline: none;
+}
+@container (max-width:620px) {
+  .evidenceGrid {
+    gap: 8px;
+  }
+  .evidenceNav {
+    gap: 2px;
+  }
+  .evidenceNav button {
+    display: flex;
+    flex-direction: row-reverse;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+  }
+  .evidenceNav small {
+    flex-shrink: 0;
+    max-width: 38%;
+  }
+  .evidenceNav strong {
+    font-size: 13px;
+  }
+  article:has(.evidenceGrid) {
+    gap: 12px;
+  }
+  .stepStrip button {
+    flex-grow: 1;
+  }
+}
+@media (forced-colors: active) {
+  .meter span {
+    background: Highlight;
+  }
+}
+
+.flowList .feedback {
+  margin-top: 10px;
+  background: var(--base);
+}
+.stepStrip button[aria-current='step'] {
+  font-weight: 650;
+}
+.noteRow .note {
+  margin-left: 0;
+}
+.flowList textarea {
+  max-width: 100%;
+}
+@container (max-width:480px) {
+  .actions:has([data-act='guideNext']) .primary {
+    flex-basis: auto;
+  }
+  .actions:has([data-act='guideNext']) small {
+    display: none;
+  }
+  .actions:has([data-act='guideNext']) .muted {
+    display: none;
+  }
+  .evidenceNav button strong {
+    font-size: 13px;
+  }
+}
+
+/* NativeChat hat einen gemeinsamen Verlauf und einen dauerhaft sichtbaren Composer. */
+.conversation {
+  width: min(100%, 776px);
+  padding: 22px 28px 16px;
+}
+.talk {
+  gap: 14px;
+}
+.talk .prompt {
+  font-size: 14px;
+}
+.talk > .prompt + p {
+  margin: 0;
+}
+.talk p {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.talk .inlineFlow p,
+.talk .folded p {
+  color: var(--dim);
+}
+.talk .inlineFlow .warnText {
+  color: var(--amber);
+}
+.inlineFlow,
+.folded {
+  min-width: 0;
+  background: #15191f;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.folded {
+  padding: 12px;
+}
+.flowHead {
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+}
+.flowHead button {
+  padding: 4px 6px;
+  font-size: 12px;
+  min-height: 26px;
+}
+.flowContent {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding: 16px;
+  container-type: inline-size;
+}
+.flowContent h1 {
+  font-size: 19px;
+  letter-spacing: -0.015em;
+}
+.flowContent .eyebrow,
+.flowContent .row button {
+  font-size: 13px;
+}
+.flowContent .row button {
+  padding: 4px 8px;
+  min-height: 30px;
+}
+.flowContent .stepStrip {
+  padding-bottom: 6px;
+  grid-template-columns: repeat(auto-fit, minmax(min(126px, 100%), 1fr));
+}
+.flowContent .stepStrip button {
+  min-height: 28px;
+  padding: 4px 7px;
+}
+.inlineFlow .actions {
+  border-radius: 0 0 12px 12px;
+  flex-wrap: wrap;
+}
+.inlineFlow .actions button {
+  font-size: 13px;
+  padding: 6px 8px;
+}
+.inlineFlow .actions kbd {
+  display: none;
+}
+.inlineFlow .actions:has([data-act='guideNext']) .muted {
+  display: none;
+}
+.inlineFlow .actions .primary {
+  margin-left: auto;
+}
+.talk .inlineFlow .flowError {
+  color: #ffa9ac;
+}
+.talk .inlineFlow p {
+  margin: 0;
+}
+.composer {
+  width: min(calc(100% - 40px), 720px);
+  padding: 10px 11px 8px;
+  margin: 6px auto 10px;
+  overflow: auto;
+  max-height: 42%;
+  flex-shrink: 0;
+}
+.composer textarea {
+  field-sizing: content;
+  min-height: 28px;
+  height: auto;
+  max-height: 20vh;
+  resize: none;
+  font-size: 13px;
+  line-height: 1.4;
+  padding: 2px 3px;
+}
+.composer button {
+  min-height: 26px;
+  min-width: 26px;
+  padding: 0 6px;
+  font-size: 12px;
+}
+.composer .addButton {
+  font-size: 20px;
+  line-height: 1;
+}
+.composer svg {
+  width: 14px;
+  height: 14px;
+}
+.composer .sendButton {
+  font-size: 16px;
+  border-radius: 20px;
+  background: #c3d6ff;
+  color: #17233a;
+}
+.composer .sendButton:disabled {
+  background: #262626;
+  color: #afafaf;
+  opacity: 1;
+}
+.composer:has(.contextLine) .sendButton {
+  font-size: 13px;
+}
+.contextLine {
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 8px;
+  padding-bottom: 5px;
+  font-size: 13px;
+  color: var(--accent);
+}
+@container (max-width:600px) {
+  .conversation {
+    padding: 12px 8px;
+  }
+  .composer {
+    width: calc(100% - 16px);
+  }
+  .flowContent {
+    padding: 10px;
+  }
+  .flowContent .stepStrip {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .inlineFlow .actions span.push {
+    display: none;
+  }
+  .inlineFlow .actions button {
+    font-size: 12px;
+    padding: 5px 7px;
+  }
+  .inlineFlow .actions .primary {
+    flex-basis: auto;
+  }
+}
+
+.inlineFlow .flowHead strong {
+  font-size: 13px;
+  font-weight: 650;
+}
+.inlineFlow .actions {
+  padding: 7px 12px;
+}
+.inlineFlow .flowContent > header {
+  gap: 4px;
+}
+.inlineFlow .stepStrip {
+  border-bottom: 0;
+  padding: 0;
+}
+.inlineFlow .flowContent .row:first-child {
+  min-height: 26px;
+}
+.inlineFlow .flowContent > .flowError:empty {
+  display: none;
+}
+.conversation .talk > .prompt {
+  max-width: 90%;
+}
+.composer .composeRow {
+  gap: 4px;
+}
+.composer .composeRow button.quiet {
+  background: transparent;
+}
+.composer .composeRow button.quiet:hover {
+  background: #262626;
+}
+.composer .composeRow .sendButton {
+  height: 26px;
+  min-width: 26px;
+}
+.contextLine .grow {
+  overflow-wrap: anywhere;
+}
+.inlineFlow .flowContent .flowList p {
+  color: var(--text);
+}
+.flowContent .evidenceGrid .proof {
+  gap: 8px;
+}
+@container (max-width:480px) {
+  .inlineFlow .flowContent {
+    gap: 8px;
+  }
+  .inlineFlow .flowHead {
+    padding: 4px 9px;
+  }
+  .inlineFlow .flowContent h1 {
+    font-size: 17px;
+  }
+  .talk .inlineFlow p {
+    font-size: 13px;
+  }
+  .inlineFlow .flowContent .eyebrow {
+    font-size: 12px;
+  }
+  .conversation .talk {
+    gap: 10px;
+  }
+  .flowContent .stepStrip button {
+    font-size: 12px;
+  }
+}

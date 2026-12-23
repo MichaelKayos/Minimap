@@ -4,7 +4,9 @@ import { parentPort, workerData } from 'node:worker_threads'
 import { fileURLToPath } from 'node:url'
 import type { ClaudePrintOptions, ClaudePrintResult } from '../../ports/claude-cli'
 
-// Nur Betriebssystem, eigene Anmeldung, Netz- und Zeichensatzkonfiguration.
+// Nur Betriebssystem, eigene Anmeldung, Netz- und Zeichensatzkonfiguration. Dieselbe Liste steht im Aufrufkatalog
+// (`CLAUDE_PRINT_ENVIRONMENT`, cli-aufrufe/02); hier eigen, weil der Windows-Worker diese Datei ohne Bündel lädt und
+// keine Module von Minimap importiert. Ein Test hält beide gleich.
 const ENV_NAMES = new Set([
   'PATH',
   'HOME',

@@ -20,12 +20,17 @@
  * Die Zeile „Claude Code“ (systemmonitor/03) schätzt `claude-code.ts` aus der
  * Prozessliste des Systems (Port `SystemProcesses`), ohne die Prozesse von
  * Electron und der Terminals. Unter Unix ist das dasselbe `ps` wie für `tree()`.
+ *
+ * Mit jeder Messung liest er den Arbeitsspeicher des Systems und hält die Stufe der Last einmal für alle Fenster
+ * (architecture/127): Wechselt sie, sagt er es `pressureChanged`; die erste Messung ist nur der Stand. Ohne Seite
+ * misst er nicht, also wechselt dann auch keine Stufe.
  */
+import { pressureLevel, type PressureLevel } from '../../shared/system-monitor/pressure'
+import type { MonitorSnapshot, SystemMemory } from '../../shared/system-monitor/snapshot'
 import type { TerminalId } from '../../shared/brands'
 import { monitor } from '../../shared/contract/monitor'
 import { shell } from '../../shared/contract/shell'
 import { terminal } from '../../shared/contract/terminal'
-import { PROCESS_COMMAND_MAX, type MonitoredTerminal, type MonitorSnapshot } from '../../shared/system-monitor/snapshot'
 import { poll } from '../../shared/util/follow'
 import { outsideRequests } from '../diagnostics'
 import { publish } from '../page/publish'
@@ -33,11 +38,9 @@ import { WindowPart, type ScopeOf } from '../page/connection-scope'
 import type { Disposable } from '../ports/disposable'
 import type { Logger } from '../ports/logger'
 import type { WindowConnection } from '../ports/connection'
-import type { ProcessMetrics } from '../ports/process-metrics'
-import type { SystemProcesses } from '../ports/system-processes'
 import type { WindowRegistry } from '../ports/window-registry'
-import type { Terminals, TerminalTree } from '../terminal'
-import { claudeCodeEstimate } from './claude-code'
+import type { Terminals } from '../terminal'
+import { measure, type MeasurementParts } from './measure'
 
 /** So oft misst der Monitor, solange eine Seite ihn zeigt (Q28). */
 const MONITOR_MS = 2_000
@@ -55,56 +58,29 @@ class MonitorOfWindow implements Disposable {
   }
 }
 
-interface SystemMonitorParts {
-  metrics: ProcessMetrics
-  system: SystemProcesses
+interface SystemMonitorParts extends MeasurementParts {
   terminals: Pick<Terminals, 'processTrees' | 'terminalToShow'>
   registry: Pick<WindowRegistry, 'environmentOf' | 'focusPage' | 'pageShown'>
   scopeOf: ScopeOf
   log: Pick<Logger, 'error'>
-}
-
-/** Ein Terminal für den Stand: mit dem Ordner seines Fensters, die Werte unter den Namen des Stands. */
-function monitoredOf(
-  { terminalId, kind, owner, label, processes }: TerminalTree,
-  registry: SystemMonitorParts['registry']
-): MonitoredTerminal {
-  const environment = registry.environmentOf(owner)
-  return {
-    terminalId,
-    kind,
-    ...(environment && { folder: { name: environment.name, path: environment.path } }),
-    ...(label !== undefined && { label }),
-    ...(processes && {
-      processes: processes.map(({ pid, command, cpu, memory }) => ({
-        pid,
-        command: command.slice(0, PROCESS_COMMAND_MAX),
-        ...(cpu !== undefined && { cpuPercent: cpu }),
-        ...(memory !== undefined && { memoryBytes: memory })
-      }))
-    })
-  }
+  /** Die Stufe der Last hat gewechselt (architecture/127). */
+  pressureChanged?: ((level: PressureLevel) => void) | undefined
 }
 
 /** Der Zusammenbau baut das einmal; so teilen zwei Zusammenbauten kein Abo (architecture/99). */
-export function createSystemMonitor({ metrics, system, terminals, registry, scopeOf, log }: SystemMonitorParts) {
+export function createSystemMonitor(parts: SystemMonitorParts) {
+  const { terminals, registry, scopeOf, log } = parts
   const watchers = new WindowPart<MonitorOfWindow>()
+  let nextInstance = 1
+  /** Die Stufe der Last nach der letzten Messung, gleich aus welchem Fenster. */
+  let pressure: PressureLevel | undefined
 
-  async function measure(): Promise<MonitorSnapshot> {
-    const app = metrics.appProcesses()
-    // Zugleich gefragt: Unter Unix teilen sich beide ein `ps` (terminal/74).
-    const [trees, all] = await Promise.all([terminals.processTrees(), system.list()])
-    const minimap = new Set([
-      ...app.map(({ pid }) => pid),
-      ...trees.flatMap(({ processes }) => (processes ?? []).map(({ pid }) => pid))
-    ])
-    const memory = metrics.systemMemory()
-    return {
-      app,
-      ...(memory && { memory }),
-      terminals: trees.map((tree) => monitoredOf(tree, registry)),
-      claudeCode: claudeCodeEstimate(all, minimap)
-    }
+  function observePressure(memory: SystemMemory | undefined): void {
+    const next = pressureLevel(memory, pressure)
+    if (next === undefined || next === pressure) return
+    const known = pressure !== undefined
+    pressure = next
+    if (known) parts.pressureChanged?.(next)
   }
 
   /** Ab jetzt misst er für dieses Fenster; der erste Stand kommt sofort. Ein zweites Abo ändert nichts. */
@@ -113,19 +89,32 @@ export function createSystemMonitor({ metrics, system, terminals, registry, scop
     const watcher = watchers.of(scope, () => new MonitorOfWindow())
     // Eine Seite, die schon weg ist, bekommt kein Abo mehr, ebenso keine nach dem Abschalten.
     if (watcher.close || !scope.alive || !watchers.alive) return
+    const controller = new AbortController()
+    const instance = nextInstance++
     const poller = poll<MonitorSnapshot | typeof NOT_SHOWN>({
       // Die Seite meldet das Verbergen nicht ab (app-rahmen/79): Der Hauptprozess fragt je Takt selbst. So bleibt
       // es beim Grundabstand, und wieder zu sehen kommt der nächste Stand binnen 2 s.
-      look: async () => (registry.pageShown(page.pageId) ? measure() : NOT_SHOWN),
+      look: async () =>
+        registry.pageShown(page.pageId) ? measure(parts, controller.signal, observePressure) : NOT_SHOWN,
       same: () => false,
       async apply(snapshot, live) {
-        if (live() && snapshot !== NOT_SHOWN) publish(page, monitor.snapshot, snapshot)
+        if (live() && snapshot !== NOT_SHOWN && registry.pageShown(page.pageId)) {
+          const samples = parts.access.extensionSamples?.(registry.environmentOf(page)?.path)
+          publish(page, monitor.snapshot, {
+            ...snapshot,
+            instance,
+            ...(samples?.length && { extensionSamples: samples })
+          })
+        }
         return true
       },
       ms: MONITOR_MS,
       failed: (error) => log.error('Systemmonitor messen', error)
     })
-    watcher.close = () => poller.close()
+    watcher.close = () => {
+      poller.close()
+      controller.abort()
+    }
   }
 
   /** Die Seite ist zu oder das Fenster verborgen: nicht mehr messen. */

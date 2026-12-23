@@ -85,6 +85,26 @@ afterEach(() => {
 })
 
 describe('Wächter des Workflow-Boards', () => {
+  it('holt ein Ticket zwischen erster Lesung und Bereitschaft des Wächters genau einmal nach', async () => {
+    fake = fakeFileWatcher({ ready: false })
+    watch = createBoardWatch({
+      files: memoryFiles({}),
+      watcher: fake,
+      scopeOf: scopes.scopeOf,
+      log,
+      readWorkflow: async () => current
+    })
+    showWorkflow(absolutePath('/env'), '.scratch', contents)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(snapshots()).toEqual([snapshotOf('eins')])
+    current = snapshotOf('eins', 'Ziel')
+    folderWatcher().emit({ kind: 'ready' })
+    await vi.advanceTimersByTimeAsync(COLLECT)
+    expect(snapshots()).toEqual([snapshotOf('eins'), current])
+    folderWatcher().touch()
+    await vi.advanceTimersByTimeAsync(COLLECT)
+    expect(snapshots()).toHaveLength(2)
+  })
   it('meldet beim Zeigen den Stand und beobachtet Basisordner und .minimap/workflow.json', async () => {
     showWorkflow(absolutePath('/env'), '.scratch', contents)
     await vi.advanceTimersByTimeAsync(0)
@@ -177,7 +197,8 @@ describe('Wächter des Workflow-Boards', () => {
     rootMissing = true
     current = { ...snapshotOf(), problem: 'missing' }
     showWorkflow(absolutePath('/env'), '.scratch', contents)
-    await vi.advanceTimersByTimeAsync(0)
+    // Der Abgleich nach ready gehört noch zum Start, vor der Änderung ohne Meldung.
+    await vi.advanceTimersByTimeAsync(COLLECT)
     expect(snapshots()).toEqual([current])
 
     // Keine eigene Wiederholung: Ohne Meldung liest die App nicht neu.
@@ -270,7 +291,8 @@ describe('Wächter des Workflow-Boards', () => {
 
   it('eine Änderung der Worktrees einer anderen Umgebung lässt das Fenster in Ruhe', async () => {
     showWorkflow(absolutePath('/env'), '.scratch', contents)
-    await vi.advanceTimersByTimeAsync(0)
+    // Der Abgleich nach ready gehört noch zum Start, vor der Änderung ohne Meldung.
+    await vi.advanceTimersByTimeAsync(COLLECT)
     const before = published().length
     current = snapshotOf('zwei')
     watch.worktreesChanged('/anders')

@@ -95,6 +95,7 @@ function checkDirectAttach(
     permission() ?? {
       id: sessionId,
       command: prepared.command,
+      instanceId: prepared.instanceId,
       cwd: prepared.cwd,
       permission,
       ...(prepared.discoverSessionId && { discoverSessionId: prepared.discoverSessionId })

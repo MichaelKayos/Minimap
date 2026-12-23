@@ -19,6 +19,7 @@ const rowKey = (item: SetupPlanItem): string => `${item.kind}:${item.path}`
       ><span class="dir">{{ splitPath(row.item).folder }}</span
       ><span class="name">{{ splitPath(row.item).name }}</span></code
     >
+    <span v-if="row.agent" class="agent">{{ t.setup.dialog.skillAgent[row.agent] }}</span>
     <!-- „wird angelegt“ sagt schon die Zahl im Kopf; für Screenreader steht es trotzdem an jeder Zeile. -->
     <span class="action" :class="{ 'visually-hidden': row.item.action === 'create' }">{{
       t.setup.dialog.action(row.item.action)

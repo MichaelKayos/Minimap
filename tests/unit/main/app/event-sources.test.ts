@@ -1,3 +1,4 @@
+import { jsonBoardConfig } from '@src/main/adapters/app-data/board-config'
 /** Die Quellen der Ereignisse je offener Umgebung im Zusammenbau (erweiterungen/20). */
 import { absolutePath } from '@src/shared/brands'
 import type { WorkflowSnapshot } from '@src/shared/workflow/model'
@@ -28,7 +29,14 @@ function setup() {
   } as unknown as Board
   const watchStatus = vi.fn()
   const sources = environmentEventSources(
-    { watcher, files: memoryFiles({}), appData: fakeAppData(), events, board, log: { error: vi.fn() } },
+    {
+      watcher,
+      files: memoryFiles({}),
+      boardConfig: jsonBoardConfig(fakeAppData()),
+      events,
+      board,
+      log: { error: vi.fn() }
+    },
     () => ({ watchStatus })
   )
   const snapshot = (...paths: string[]): WorkflowSnapshot => ({

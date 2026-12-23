@@ -1,3 +1,4 @@
+import { workflowStores } from '@tests/fakes/workflow-profile'
 import { mkdir, mkdtemp, realpath, rm, truncate, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -55,7 +56,14 @@ describe('Ticketbilder der geltenden Fassung (architecture/48)', () => {
     const registry = { environmentOf: () => ({ path: environment, name: 'Projekt' }) }
     const { scopeOf } = createConnectionScopes(() => undefined)
     const images = createImageResources({ files: environmentFiles, scopeOf, registry, rootsOf: () => [worktree.path] })
-    const parts = { files: environmentFiles, board: { state }, registry, images, scopeOf } as unknown as WorkflowParts
+    const parts = {
+      ...workflowStores(),
+      files: environmentFiles,
+      board: { state },
+      registry,
+      images,
+      scopeOf
+    } as unknown as WorkflowParts
     const route = routeHarness<Page>((router) => routeWorkflow(router, parts))
     const load = async (ticket: string) => {
       const file = await route.call(workflow.ticketImage, { ticket, src: 'assets/12-karte-1.png' }, asContents(page))

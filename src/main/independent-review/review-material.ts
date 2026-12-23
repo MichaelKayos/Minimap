@@ -4,7 +4,7 @@ import type { ReviewDiff, ReviewDiffRequest } from '../../shared/git/review-diff
 import type { Ticket } from '../../shared/workflow/model'
 import type { Assignment } from '../../shared/workflow/assignment'
 import { independentMaterialBudget } from '../../shared/workflow/independent-review'
-import type { Worktrees } from '../git'
+import type { GitReview } from '../ports/git'
 import type { AbsolutePath } from '../../shared/brands'
 import type { CommittedFile, UncommittedFile } from '../../shared/git/worktree-details'
 
@@ -14,7 +14,7 @@ function excluded(path: string) {
   return /(?:^|\/)issues\/(?:[^/]+\.md$|assets\/|runbooks\/)/i.test(path) || path.startsWith('.minimap/')
 }
 
-type Read = Awaited<ReturnType<Worktrees['reviewRead']>>
+type Read = Awaited<ReturnType<GitReview['read']>>
 type Trees = { reviewRead: (root: AbsolutePath, path: string) => Promise<Read> | Read }
 
 /**

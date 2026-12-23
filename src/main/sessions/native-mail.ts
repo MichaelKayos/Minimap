@@ -1,6 +1,7 @@
 import { isDeepStrictEqual } from 'node:util'
 import type { SessionId } from '../../shared/brands'
 import type { MailCommand, MailJob, MailState, MailTarget } from '../../shared/sessions/native-mail'
+import type { PromptTextOf } from '../../shared/prompts/text-of'
 import type { NativeReply } from '../ports/native-agent-provider'
 import type { NativeConversation } from './native-conversation'
 import type { NativeSessions } from './native-sessions'
@@ -47,14 +48,15 @@ function edit(job: MailJob, input: Edit) {
   return v
 }
 
-export function createNativeMail(sessions: NativeSessions, notify: (id: SessionId) => void) {
+/** `texts`: die Prompttexte für die Zusammenfassung (cli-aufrufe/22); fehlen sie, die Vorgaben. */
+export function createNativeMail(sessions: NativeSessions, notify: (id: SessionId) => void, texts?: PromptTextOf) {
   const delivery = mailDelivery(sessions)
   const grants = mailGrants(
     sessions,
     (source, input, grant) => submit(source, input, grant.owner, grant),
     (g) => queue.revoke(g)
   )
-  const queue = mailQueue(sessions, notify, (id): Grant | undefined => grants.current(id))
+  const queue = mailQueue(sessions, notify, (id): Grant | undefined => grants.current(id), texts)
   function supported(item: NativeConversation) {
     return !!(
       item.entry.mailTools && sessions.providerFor(item.snapshot.providerId)?.supportsMail?.(item.snapshot.sessionId)

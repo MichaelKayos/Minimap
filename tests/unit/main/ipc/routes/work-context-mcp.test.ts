@@ -12,7 +12,7 @@ import { createMcpAccess, createWorkContexts } from '@src/main/work-contexts'
 import type { FactFiles } from '@src/main/work-contexts/checkout-facts'
 import { routeHarness } from '@tests/support/route-harness'
 import { memoryWorkContextStore } from '@tests/fakes/work-context-store'
-import { fakeStudioToolHost } from '@tests/fakes/studio-tool-host'
+import { fakeLocalToolHost } from '@tests/fakes/local-tool-host'
 
 const files: FactFiles = {
   kind: async () => undefined,
@@ -23,7 +23,7 @@ const files: FactFiles = {
 const page = fakePage(1)
 const env = absolutePath('/projekt/a')
 
-function harness(environment: typeof env | null = env, host = fakeStudioToolHost()) {
+function harness(environment: typeof env | null = env, host = fakeLocalToolHost()) {
   const sent: { channel: string; value: unknown }[] = []
   const registry = {
     environmentOf: () => (environment ? { name: 'a', path: environment } : undefined),
@@ -66,7 +66,7 @@ function harness(environment: typeof env | null = env, host = fakeStudioToolHost
 describe('Route des lokalen MCP-Zugangs (Ticket 69)', () => {
   it('meldet den Zugang nur als verfügbar, wenn der Build einen MCP-Prozess starten kann', async () => {
     expect(await harness().call(workContextMcp.available, undefined, page)).toBe(true)
-    const packaged = harness(env, { ...fakeStudioToolHost(), server: undefined })
+    const packaged = harness(env, { ...fakeLocalToolHost(), server: undefined })
     expect(await packaged.call(workContextMcp.available, undefined, page)).toBe(false)
     expect(await packaged.access.start(env, env)).toBeUndefined()
   })
@@ -95,7 +95,10 @@ describe('Route des lokalen MCP-Zugangs (Ticket 69)', () => {
     })
     expect(await route.redeem()).toMatchObject({ reply: { bound: true } })
     expect(await route.call(workContextMcp.grant, { id, binding, use: 'target' }, page)).toMatchObject({ value: {} })
-    expect(route.sent).toContainEqual({ channel: workContexts.accessChanged.channel, value: { id } })
+    expect(route.sent).toContainEqual({
+      channel: workContexts.accessChanged.channel,
+      value: { id, at: expect.any(Number) }
+    })
     expect(await route.call(workContextMcp.revoke, { binding }, page)).toMatchObject({ value: { state: 'revoked' } })
     const access = await route.call(workContexts.access, { id }, page)
     expect(access).toMatchObject({ value: { grants: [{ revoked: expect.any(Number) }] } })

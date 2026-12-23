@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent Driven Interactions · Minimap</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#111419;color:#ebeff5;font:15px/1.5 "Segoe UI",system-ui,sans-serif;color-scheme:dark}
+main{width:min(920px,96%);margin:7vh auto;background:#1a1f27;border:1px solid #45536b;border-radius:10px}
+main:has(#ask:not([hidden])){border-color:#9c764c}
+header,footer,nav,.line{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header,footer{padding:12px 20px;font-size:14px}
+header{background:#15191f;border-radius:10px 10px 0 0;border-bottom:1px solid #2b333e}
+span,p,footer,small{color:#a4afbf}
+#state,nav button:last-child,footer button{margin-left:auto}
+#state{color:#f0bf78;font-weight:600}
+section{padding:clamp(16px,4vw,36px)}
+h1,h2{margin:0;font-size:clamp(20px,3vw,26px);line-height:1.25}
+p{margin:8px 0 24px}
+fieldset{padding:0;margin:0;border:none;min-width:0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:16px}
+label{cursor:pointer;min-width:0;border:1px solid #45536b;border-radius:8px;padding:16px}
+label:hover,button:hover:enabled{background:#242c36;border-color:#7896ca}
+label:has(:checked){background:#23344e;border-color:#b7ceff}
+:focus-visible,label:has(:focus-visible){outline:2px solid #b7ceff;outline-offset:3px}
+input{margin:0;accent-color:#b7ceff;width:17px;height:17px}
+small{display:block;font-size:14px;margin:6px 0 18px}
+figure{margin:0;background:#13171d;border-radius:5px;border:1px solid #2b333e;font:13px/1.9 Consolas,monospace;overflow:auto}
+figcaption{padding:5px 12px;color:#a4afbf;border-bottom:1px solid #2b333e}
+.diff{display:flex;min-width:222px;min-height:140px}
+.diff div{flex:1;padding:8px 0}
+.diff div+div{border-left:1px solid #45536b}
+code,del,ins{display:block;padding:0 10px;white-space:pre;font:inherit;text-decoration:none}
+del{color:#ffa9ac;background:#322128}
+ins{color:#99e1c0;background:#18312c}
+nav{margin-top:24px}
+button{color:inherit;background:transparent;border:1px solid #45536b;border-radius:6px;padding:8px 14px;font:600 14px "Segoe UI",system-ui;cursor:pointer}
+button.primary:enabled{color:#111419;background:#c3d6ff}
+button.primary:hover:enabled{background:#d7e4ff}
+button:disabled{color:#a4afbf;cursor:default}
+footer{border-top:1px solid #2b333e}
+footer button{border:0;color:#b7ceff}
+pre{background:#13171d;padding:16px;white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:540px){main{margin:10px auto}nav button:last-child{width:100%}header,footer{padding:12px;gap:6px}footer button{padding:4px}#state{width:100%}}
+</style>
+<main>
+<header><span>Minimap &nbsp; /</span><strong>Diff-Ansicht entwerfen</strong><b id="state">● &nbsp;braucht dich</b></header>
+<section id="ask">
+<h1 id="question">Wie möchtest du Änderungen prüfen?</h1>
+<p>Beide Ansichten zeigen dieselbe Änderung in theme.ts. Welche soll ich als Standard einbauen?</p>
+<form>
+<fieldset aria-labelledby="question">
+<div class="grid">
+<label>
+<div class="line"><input type="radio" name="choice" value="split" aria-label="Nebeneinander"><strong>Nebeneinander</strong></div>
+<small>Alte und neue Version auf gleicher Höhe.</small>
+<figure aria-hidden="true"><figcaption>theme.ts</figcaption><div class="diff">
+<div><code>Vorher</code><code>  const theme = {</code><del>−   mode: 'light'</del><code>  }</code></div>
+<div><code>Nachher</code><code>  const theme = {</code><ins>+   mode: 'dark'</ins><code>  }</code></div>
+</div></figure>
+</label>
+<label>
+<div class="line"><input type="radio" name="choice" value="inline" aria-label="Untereinander"><strong>Untereinander</strong></div>
+<small>Mehr Platz für lange Zeilen.</small>
+<figure aria-hidden="true"><figcaption>theme.ts</figcaption><div class="diff"><div><code>  const theme = {</code><del>−   mode: 'light'</del><ins>+   mode: 'dark'</ins><code>  }</code></div></div></figure>
+</label>
+</div>
+</fieldset>
+<nav><button type="button" id="decline">Ablehnen</button><button type="button" id="later">Später</button><button class="primary" disabled>Antwort senden</button></nav>
+</form>
+</section>
+<section id="fold" hidden><div class="line"><strong>Wie möchtest du Änderungen prüfen?</strong><button id="openQuestion">Frage öffnen</button></div></section>
+<section id="receipt" hidden><h2 tabindex="-1"></h2><p>Simuliertes MCP-Ergebnis für „Diff-Ansicht entwerfen“</p><pre></pre></section>
+<footer>Clickdummy · Kein Agent verbunden<button id="restart">Neu starten</button></footer>
+</main>
+<script>
+const get = selector => document.querySelector(selector)
+const form = get('form')
+const show = id => {
+  for (const section of document.querySelectorAll('section')) section.hidden = section.id !== id
+}
+form.onchange = () => get('.primary').disabled = !form.choice.value
+get('#later').onclick = () => {show('fold'); get('#openQuestion').focus()}
+document.onkeydown = event => {
+  if (event.key === 'Escape' && !get('#ask').hidden) get('#later').click()
+}
+get('#openQuestion').onclick = () => {show('ask'); (get(':checked') || get('input')).focus()}
+function finish(choice) {
+  if (get('#ask').hidden) return
+  const result = {interactionId:'q7', status:choice ? 'answered' : 'declined'}
+  if (choice) result.optionId = choice.value
+  get('pre').textContent = JSON.stringify(result,null,2)
+  get('h2').textContent = choice ? '„' + choice.getAttribute('aria-label') + '“ gesendet' : 'Frage abgelehnt'
+  get('#state').textContent = '●  läuft'
+  get('#state').style.color = '#a2bfff'
+  show('receipt')
+  get('h2').focus()
+}
+form.onsubmit = event => {event.preventDefault(); if(form.choice.value) finish(get(':checked'))}
+get('#decline').onclick = () => finish()
+get('#restart').onclick = () => {
+  form.reset()
+  get('.primary').disabled = true
+  get('#state').textContent = '●  braucht dich'
+  get('#state').style.color = ''
+  show('ask')
+  get('input').focus()
+}
+</script>
+</html>

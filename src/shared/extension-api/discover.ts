@@ -7,7 +7,8 @@
  * - Vorrang: Gibt es eine `id` an beiden Orten, gilt die Kopie der Nutzerdaten, auch wenn sie scheitert; die des
  *   Ordners fällt weg (lokal vor geteilt, Q16).
  * - Ein Manifest, das fehlt, kein JSON ist oder nicht passt, und eine `id`, die nicht der Name ihres Ordners ist:
- *   `invalid-manifest`. Eine `id` des Kerns: `reserved-id`. Eine `minAppVersion` neuer als die App:
+ *   `invalid-manifest`, ebenso eine Endung in `contributes.paneKinds`, die der Kern belegt (erweiterungen/24). Eine
+ *   `id` des Kerns: `reserved-id`. Eine `minAppVersion` neuer als die App:
  *   `incompatible-version`. Der Rest der App läuft weiter; ein Zustand, nie ein Wurf.
  * - Aus dem Ordner startet nichts ohne Vertrauen: `untrusted`. Ob dem Ordner vertraut wird, entscheidet danach der
  *   Lader mit dem Inhalts-Hash (`./trust.ts`, erweiterungen/11).
@@ -69,6 +70,11 @@ export const idOfInstance = (key: string): string => key.split('.')[0] ?? key
 interface Rules {
   /** Die IDs der Kern-Erweiterungen. */
   readonly reserved: readonly string[]
+  /**
+   * Die Endungen, die Nutzer nicht als Inhaltsart belegen (erweiterungen/24): die der Kern-Erweiterungen und die, die
+   * die Vorschau selbst darstellt (`BUILT_IN_VIEW_FILES`).
+   */
+  readonly reservedFiles?: readonly string[]
   /** Die Version der App. */
   readonly appVersion: string
 }
@@ -102,6 +108,10 @@ function compareVersions(a: string, b: string): number {
 /** Ob `version` neuer ist als `than` (Semver mit Vorabversion). */
 export const newerThan = (version: string, than: string): boolean => compareVersions(version, than) > 0
 
+/** Ob eine Inhaltsart des Manifests eine reservierte Endung nennt. */
+const takesReservedFile = ({ contributes }: ExtensionManifest, reserved: readonly string[]): boolean =>
+  Object.values(contributes.paneKinds).some(({ files }) => files.some((ending) => reserved.includes(ending)))
+
 function resolveOne(found: FoundExtension, rules: Rules): UserExtension {
   const failed = (reason: FailureReason, manifest?: ExtensionManifest): UserExtension => ({
     id: manifest?.id ?? found.folder,
@@ -112,6 +122,7 @@ function resolveOne(found: FoundExtension, rules: Rules): UserExtension {
   const read = readManifest(found.json)
   if ('reason' in read || read.manifest.id !== found.folder) return failed('invalid-manifest')
   const { manifest } = read
+  if (takesReservedFile(manifest, rules.reservedFiles ?? [])) return failed('invalid-manifest', manifest)
   if (rules.reserved.includes(manifest.id)) return failed('reserved-id', manifest)
   if (newerThan(manifest.minAppVersion, rules.appVersion)) return failed('incompatible-version', manifest)
   return {

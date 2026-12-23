@@ -1,3 +1,4 @@
+import { jsonReviews } from '@src/main/adapters/app-data/review-profile'
 import { readdir } from 'node:fs/promises'
 import { it, expect } from 'vitest'
 import { memoryAppData } from '@tests/fakes/app-data'
@@ -22,14 +23,14 @@ it('erkennt Ticket, Belege, Review-Bug und Runbook, die Prüfen in den Worktree 
   await put(path, ticketText('ready-for-agent'))
   const board = write()
   const { appData } = memoryAppData()
-  const evidence = createPointEvidence(appData, board.files, board.state, environment, '.scratch')
+  const evidence = createPointEvidence(jsonReviews(appData), board.files, board.state, environment, '.scratch')
   await evidence.change({
     ...scope,
     target: 'point',
     change: { kind: 'add', name: 'log.txt', data: new Uint8Array([42]) }
   })
   const ticket = await ticketAt(path)
-  const bug = await reportReviewBug(board, appData, {
+  const bug = await reportReviewBug(board, jsonReviews(appData), {
     ...scope,
     hash: ticket.hash,
     requestId: crypto.randomUUID(),

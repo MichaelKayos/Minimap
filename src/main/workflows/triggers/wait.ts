@@ -1,34 +1,92 @@
+/**
+ * Warteknoten ohne Session (architecture/129): Ein Zeitgeber bleibt an der Uhr (`tick`). Ein Ereignis weckt die
+ * übrigen, die Prüfung entscheidet wie beim Auslöser: Kurzformen mit Zustand lesen ihn danach einmal und vergleichen
+ * mit dem Stempel der Frage; `kind: 'event'` merkt sich als Stempel den Cursor beim Warten und nimmt das erste passende
+ * Ereignis danach. Beim Öffnen der Umgebung einmal derselbe Vergleich, für `kind: 'event'` über `events.since`.
+ */
 import * as v from 'valibot'
-import { waitSchema, detects, type WaitFor } from '../../../shared/workflows/triggers'
+import { eventIdSchema, type EventId } from '../../../shared/brands'
+import type { CoreEvent } from '../../../shared/contract/events'
+import {
+  observedWaitSchema,
+  waitMarker as marker,
+  automaticQuestion,
+  detects,
+  type ObservedWait
+} from '../../../shared/workflows/triggers'
+import { wakes, wakesOf } from '../../../shared/workflows/trigger-events'
 import type { WorkflowExecutor } from '../executor'
 import type { TriggerSources } from './sources'
+import { waitsForDecision } from './decision-wait'
 import type { createWorkflowRuns } from '../runs'
 import type { createDispatch } from '../monitor/dispatch'
 import type { WindowConnection } from '../../ports/connection'
 import type { WorkflowRun } from '../../../shared/workflows/journal'
+import { matchesEvent } from './events'
+import { scanWait } from './wait-journal'
 
-const marker = v.pipe(
-  v.string(),
-  v.parseJson(),
-  v.strictObject({ wait: v.literal(true), stamp: v.string(), due: v.number() })
-)
-export function automaticQuestion(text: string) {
-  return v.is(marker, text)
+/** Wann ein Warteknoten geprüft wird: von der Uhr, von einem Ereignis oder einmal beim Öffnen. */
+type WaitCheck = { kind: 'tick' } | { kind: 'open' } | { kind: 'event'; event: CoreEvent }
+
+type WaitSources = TriggerSources & {
+  environment: string
+  all?: WorkflowRun[]
+  next?: Map<string, EventId>
+  previous?: Map<string, EventId>
+  owns?: () => boolean
 }
 
-async function ready(sources: TriggerSources, wait: WaitFor, id: string) {
+async function eventReady(
+  sources: WaitSources,
+  wait: ObservedWait,
+  stamp: string,
+  check: WaitCheck,
+  key: string,
+  all: WorkflowRun[]
+) {
+  const parsed = v.safeParse(eventIdSchema, stamp)
+  const cursor = parsed.success ? parsed.output : undefined
+  const matches = (event: CoreEvent) => matchesEvent(sources, sources.environment, wait, cursor, event, all)
+  if (check.kind === 'event') return matches(check.event) ? check.event : false
+  const start = sources.previous?.get(key) ?? (check.kind === 'open' ? cursor : undefined)
+  if (!start || !sources.since) return false
+  const result = await scanWait(start, sources.since, matches)
+  if ('match' in result) return result.match
+  if (result.reason === 'limit') sources.next?.set(key, result.cursor)
+  return false
+}
+
+async function ready(
+  sources: WaitSources,
+  wait: ObservedWait,
+  id: string,
+  check: WaitCheck,
+  key: string,
+  all: WorkflowRun[]
+) {
   const parsed = v.safeParse(marker, id)
   if (!parsed.success) return false
-  if (wait.kind === 'timer') return sources.now() >= parsed.output.due
+  if (wait.kind === 'timer') return check.kind === 'tick' && sources.now() >= parsed.output.due
+  const { stamp } = parsed.output
+  if (wait.kind === 'event') return eventReady(sources, wait, stamp, check, key, all)
+  if (check.kind === 'tick') return false
+  if (check.kind === 'event' && !wakes(check.event, wakesOf(wait, sources.environment))) return false
   const current = await sources.read(wait)
-  return current !== undefined && detects(wait.kind, parsed.output.stamp, current)
+  return current !== undefined && detects(wait.kind, stamp, current)
 }
 
+async function stampOf(sources: TriggerSources, wait: ObservedWait) {
+  if (wait.kind === 'timer') return ''
+  if (wait.kind === 'event') return sources.latest?.() ?? ''
+  return sources.read(wait)
+}
+
+/** Eine Entscheidung (`decision-wait.ts`) liest der Port der Interaktionsseiten, nicht dieser Ausführer. */
 export function waitExecutor(sources: TriggerSources): WorkflowExecutor {
   return {
-    available: (node) => node.kind === 'human' && node.settings?.['wait'] !== undefined,
+    available: (node) => node.kind === 'human' && node.settings?.['wait'] !== undefined && !waitsForDecision(node),
     async execute({ node, command, questionId }) {
-      const parsed = v.safeParse(waitSchema, node.settings?.['wait'])
+      const parsed = v.safeParse(observedWaitSchema, node.settings?.['wait'])
       if (!parsed.success) return { value: { kind: 'reject' } }
       const wait = parsed.output
       if (command.kind === 'resume') {
@@ -36,7 +94,7 @@ export function waitExecutor(sources: TriggerSources): WorkflowExecutor {
           return { value: { kind: 'reject' } }
         return { value: { kind: 'complete' } }
       }
-      const stamp = wait.kind === 'timer' ? '' : await sources.read(wait)
+      const stamp = await stampOf(sources, wait)
       if (stamp === undefined) return { value: { kind: 'fail' } }
       const due = wait.kind === 'timer' ? sources.now() + wait.minutes * 60000 : 0
       return { value: { kind: 'ask', questionId: JSON.stringify({ wait: true, stamp, due }) } }
@@ -44,26 +102,70 @@ export function waitExecutor(sources: TriggerSources): WorkflowExecutor {
   }
 }
 
+type Pending = WorkflowRun['checkpoints'][number]['state']['pending'][number]
+
+function waitKey(pending: Pending) {
+  return JSON.stringify([pending.runId, pending.invocationId, pending.revision, pending.questionId])
+}
+
+function questionOf(run: WorkflowRun, item: Pending) {
+  if (item.status !== 'waiting' || !item.questionId || !automaticQuestion(item.questionId)) return
+  const node = run.definition.nodes.find((n) => n.id === item.nodeId)
+  const wait = v.safeParse(observedWaitSchema, node?.settings?.['wait'])
+  if (wait.success) return { id: item.questionId, key: waitKey(item), wait: wait.output }
+}
+
+function cursorOf(id: string) {
+  const question = v.safeParse(marker, id)
+  if (!question.success) return
+  const cursor = v.safeParse(eventIdSchema, question.output.stamp)
+  return cursor.success ? cursor.output : undefined
+}
+
+/** Nach einer Antwort ist der Prüfpunkt veraltet. Die restlichen Wartefragen
+ * erst mit dem nächsten frischen Stand prüfen, auch über weitere Takte hinweg. */
+function defer(sources: WaitSources, run: WorkflowRun, pending: Pending[], check: WaitCheck) {
+  for (const item of pending) {
+    const question = questionOf(run, item)
+    if (question?.wait.kind !== 'event') continue
+    const cursor = sources.previous?.get(question.key) ?? (check.kind === 'tick' ? undefined : cursorOf(question.id))
+    if (cursor) sources.next?.set(question.key, cursor)
+  }
+}
+
+/** Zwischen Journallesung und Antwort kann ein anderer Zweig den Prüfpunkt
+ * fortgeschrieben haben. Nur dieselbe offene Frage einmal erneut versuchen. */
+function answer(runs: ReturnType<typeof createWorkflowRuns>, pending: Pending, questionId: string, sequence: number) {
+  const { runId, revision, invocationId } = pending
+  const command = { kind: 'answer' as const, runId, revision, invocationId, questionId, answer: 'observed' }
+  const result = runs.apply(command, sequence)
+  if (!result || !('reason' in result) || result.reason !== 'conflict') return result
+  const current = runs.get(runId)
+  if ('reason' in current) return result
+  const last = current.run.checkpoints.at(-1)
+  if (!last || last.state.status === 'paused') return result
+  const waiting = last.state.pending.some((row) => row.status === 'waiting' && waitKey(row) === waitKey(pending))
+  return waiting ? runs.apply(command, last.sequence) : result
+}
+
 export async function resumeWaits(
-  sources: TriggerSources,
+  sources: WaitSources,
   run: WorkflowRun,
   runs: ReturnType<typeof createWorkflowRuns>,
   accept: ReturnType<typeof createDispatch>['accept'],
-  page?: WindowConnection
+  page: WindowConnection | undefined,
+  check: WaitCheck
 ) {
   const last = run.checkpoints.at(-1)
   if (!last || ['paused', 'stopped', 'cancelled', 'completed'].includes(last.state.status)) return
-  for (const pending of last.state.pending) {
-    if (pending.status !== 'waiting' || !pending.questionId || !automaticQuestion(pending.questionId)) continue
-    const node = run.definition.nodes.find((n) => n.id === pending.nodeId)
-    const parsed = v.safeParse(waitSchema, node?.settings?.['wait'])
-    if (!parsed.success || !(await ready(sources, parsed.output, pending.questionId))) continue
-    const { runId, revision, invocationId, questionId } = pending
-    accept(
-      runs.apply({ kind: 'answer', runId, revision, invocationId, questionId, answer: 'observed' }, last.sequence),
-      page
-    )
-    // Der nächste Poll liest den neuen Prüfpunkt, bevor ein weiterer Zweig startet.
+  for (const [index, pending] of last.state.pending.entries()) {
+    const question = questionOf(run, pending)
+    if (!question) continue
+    const match = await ready(sources, question.wait, question.id, check, question.key, sources.all ?? [run])
+    if (!match || sources.owns?.() === false) continue
+    if (typeof match !== 'boolean' && sources.accepts?.(match) === false) continue
+    accept(answer(runs, pending, question.id, last.sequence), page)
+    defer(sources, run, last.state.pending.slice(index + 1), check)
     return
   }
 }

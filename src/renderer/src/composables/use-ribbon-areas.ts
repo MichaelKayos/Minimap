@@ -2,6 +2,7 @@ import type { RibbonArea } from '../../../shared/ribbon-areas'
 import type { AreaSection } from '../frame/go-commands'
 import { chooseArea } from '../frame/ribbon'
 import { useDrawerStore } from '../stores/drawer'
+import { usePluginRegisterStore } from '../stores/plugin-register'
 import { useSidebarStore } from '../stores/sidebar'
 import { useViewStore } from '../stores/view'
 import { useSidebarActions } from './use-sidebar-actions'
@@ -39,6 +40,7 @@ export function useRibbonAreas(context: AreaContext) {
   const actions = useSidebarActions()
   const mainView = useViewStore()
   const drawer = useDrawerStore()
+  const register = usePluginRegisterStore()
 
   /**
    * Zeigt einen Bereich. Verweigert der Hauptbereich die Navigation (eine Canvas mit
@@ -67,7 +69,7 @@ export function useRibbonAreas(context: AreaContext) {
    * gleich wieder zu öffnen.
    */
   async function choose(area: RibbonArea): Promise<void> {
-    const choice = chooseArea(area, sidebar.areaOf(context.folder()), mainView.page === 'settings')
+    const choice = chooseArea(area, sidebar.areaOf(context.folder()), mainView.page === 'settings', register.userAreas)
     if (choice.do === 'toggle') return context.toggle()
     const shown = await drawer.keepOpen(() => show(choice.area, { overview: choice.overview, focus: false }))
     if (shown) await context.reveal('ribbon')

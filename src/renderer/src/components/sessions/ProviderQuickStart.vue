@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { targets, sameTarget } from '../../../../shared/provider-settings'
-import type { ProviderTarget } from '../../../../shared/sessions/provider-offer'
+import type { ProviderTarget } from '../../../../shared/sessions/provider-target'
 import type { SessionTemplate } from '../../../../shared/workflow/templates'
 import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'

@@ -1,0 +1,630 @@
+{
+  "example": {
+    "requestKey": "example-database-1",
+    "content": {
+      "type": "database",
+      "tables": [
+        {
+          "id": "imports",
+          "label": "imports"
+        },
+        {
+          "id": "rows",
+          "label": "import_rows"
+        }
+      ],
+      "rows": 1240
+    }
+  },
+  "answer": {
+    "tableId": "imports",
+    "column": "source_name",
+    "type": "TEXT",
+    "required": true,
+    "fill": ""
+  },
+  "declared": {
+    "requestKey": "example-database-2",
+    "content": {
+      "type": "database",
+      "tables": [
+        {
+          "id": "imports",
+          "label": "imports",
+          "columns": [
+            {
+              "name": "id",
+              "type": "INTEGER",
+              "primaryKey": true
+            },
+            {
+              "name": "created_at",
+              "type": "TIMESTAMPTZ"
+            }
+          ]
+        },
+        {
+          "id": "rows",
+          "label": "import_rows",
+          "columns": [
+            {
+              "name": "id",
+              "type": "INTEGER",
+              "primaryKey": true
+            },
+            {
+              "name": "import_id",
+              "type": "INTEGER",
+              "references": {
+                "tableId": "imports",
+                "column": "id"
+              }
+            }
+          ]
+        }
+      ],
+      "targetTableId": "imports",
+      "rows": 1240
+    }
+  },
+  "declaredAnswer": {
+    "tableId": "imports",
+    "column": "source_name",
+    "type": "TEXT",
+    "required": true,
+    "fill": ""
+  },
+  "invalid": [
+    {
+      "name": "nur eine Tabelle",
+      "content": {
+        "type": "database",
+        "tables": [
+          {
+            "id": "imports",
+            "label": "imports"
+          }
+        ],
+        "rows": 1240
+      },
+      "path": "/content/tables",
+      "rule": "too_few"
+    },
+    {
+      "name": "doppelte Tabellen-ID",
+      "content": {
+        "type": "database",
+        "tables": [
+          {
+            "id": "imports",
+            "label": "imports"
+          },
+          {
+            "id": "imports",
+            "label": "import_rows"
+          }
+        ],
+        "rows": 1240
+      },
+      "path": "/content/tables/1/id",
+      "rule": "unique_ids"
+    },
+    {
+      "name": "Tabelle ohne Namen",
+      "content": {
+        "type": "database",
+        "tables": [
+          {
+            "id": "imports",
+            "label": "  "
+          },
+          {
+            "id": "rows",
+            "label": "import_rows"
+          }
+        ],
+        "rows": 1240
+      },
+      "path": "/content/tables/0/label",
+      "rule": "not_empty"
+    },
+    {
+      "name": "negative Zeilenzahl",
+      "content": {
+        "type": "database",
+        "tables": [
+          {
+            "id": "imports",
+            "label": "imports"
+          },
+          {
+            "id": "rows",
+            "label": "import_rows"
+          }
+        ],
+        "rows": -1
+      },
+      "path": "/content/rows",
+      "rule": "out_of_range"
+    },
+    {
+      "name": "fehlende Zeilenzahl",
+      "content": {
+        "type": "database",
+        "tables": [
+          {
+            "id": "imports",
+            "label": "imports"
+          },
+          {
+            "id": "rows",
+            "label": "import_rows"
+          }
+        ]
+      },
+      "path": "/content/rows",
+      "rule": "required"
+    },
+    {
+      "name": "fremdes Feld",
+      "content": {
+        "type": "database",
+        "tables": [
+          {
+            "id": "imports",
+            "label": "imports"
+          },
+          {
+            "id": "rows",
+            "label": "import_rows"
+          }
+        ],
+        "rows": 1240,
+        "sql": "ALTER TABLE imports DROP COLUMN id"
+      },
+      "path": "/content/sql",
+      "rule": "unknown_field"
+    },
+    {
+      "name": "unbekannte Zieltabelle",
+      "content": {
+        "type": "database",
+        "tables": [
+          {
+            "id": "imports",
+            "label": "imports",
+            "columns": [
+              {
+                "name": "id",
+                "type": "INTEGER",
+                "primaryKey": true
+              },
+              {
+                "name": "created_at",
+                "type": "TIMESTAMPTZ"
+              }
+            ]
+          },
+          {
+            "id": "rows",
+            "label": "import_rows",
+            "columns": [
+              {
+                "name": "id",
+                "type": "INTEGER",
+                "primaryKey": true
+              },
+              {
+                "name": "import_id",
+                "type": "INTEGER",
+                "references": {
+                  "tableId": "imports",
+                  "column": "id"
+                }
+              }
+            ]
+          }
+        ],
+        "targetTableId": "logs",
+        "rows": 1240
+      },
+      "path": "/content/targetTableId",
+      "rule": "known_option"
+    },
+    {
+      "name": "Verweis auf unbekannte Tabelle",
+      "content": {
+        "type": "database",
+        "tables": [
+          {
+            "id": "imports",
+            "label": "imports",
+            "columns": [
+              {
+                "name": "id",
+                "type": "INTEGER",
+                "primaryKey": true
+              },
+              {
+                "name": "created_at",
+                "type": "TIMESTAMPTZ"
+              }
+            ]
+          },
+          {
+            "id": "rows",
+            "label": "import_rows",
+            "columns": [
+              {
+                "name": "id",
+                "type": "INTEGER",
+                "primaryKey": true
+              },
+              {
+                "name": "import_id",
+                "type": "INTEGER",
+                "references": {
+                  "tableId": "logs",
+                  "column": "id"
+                }
+              }
+            ]
+          }
+        ],
+        "targetTableId": "imports",
+        "rows": 1240
+      },
+      "path": "/content/tables/1/columns/1/references/tableId",
+      "rule": "known_option"
+    },
+    {
+      "name": "Verweis auf unbekannte Spalte",
+      "content": {
+        "type": "database",
+        "tables": [
+          {
+            "id": "imports",
+            "label": "imports",
+            "columns": [
+              {
+                "name": "id",
+                "type": "INTEGER",
+                "primaryKey": true
+              },
+              {
+                "name": "created_at",
+                "type": "TIMESTAMPTZ"
+              }
+            ]
+          },
+          {
+            "id": "rows",
+            "label": "import_rows",
+            "columns": [
+              {
+                "name": "id",
+                "type": "INTEGER",
+                "primaryKey": true
+              },
+              {
+                "name": "import_id",
+                "type": "INTEGER",
+                "references": {
+                  "tableId": "imports",
+                  "column": "import_id"
+                }
+              }
+            ]
+          }
+        ],
+        "targetTableId": "imports",
+        "rows": 1240
+      },
+      "path": "/content/tables/1/columns/1/references/column",
+      "rule": "known_option"
+    },
+    {
+      "name": "Verweis auf Tabelle ohne Spalten",
+      "content": {
+        "type": "database",
+        "tables": [
+          {
+            "id": "imports",
+            "label": "imports"
+          },
+          {
+            "id": "rows",
+            "label": "import_rows",
+            "columns": [
+              {
+                "name": "id",
+                "type": "INTEGER",
+                "primaryKey": true
+              },
+              {
+                "name": "import_id",
+                "type": "INTEGER",
+                "references": {
+                  "tableId": "imports",
+                  "column": "id"
+                }
+              }
+            ]
+          }
+        ],
+        "targetTableId": "imports",
+        "rows": 1240
+      },
+      "path": "/content/tables/1/columns/1/references/column",
+      "rule": "known_option"
+    },
+    {
+      "name": "doppelter Spaltenname",
+      "content": {
+        "type": "database",
+        "tables": [
+          {
+            "id": "imports",
+            "label": "imports",
+            "columns": [
+              {
+                "name": "id",
+                "type": "INTEGER",
+                "primaryKey": true
+              },
+              {
+                "name": "id",
+                "type": "TIMESTAMPTZ"
+              }
+            ]
+          },
+          {
+            "id": "rows",
+            "label": "import_rows",
+            "columns": [
+              {
+                "name": "id",
+                "type": "INTEGER",
+                "primaryKey": true
+              },
+              {
+                "name": "import_id",
+                "type": "INTEGER",
+                "references": {
+                  "tableId": "imports",
+                  "column": "id"
+                }
+              }
+            ]
+          }
+        ],
+        "targetTableId": "imports",
+        "rows": 1240
+      },
+      "path": "/content/tables/0/columns/1/name",
+      "rule": "unique_ids"
+    },
+    {
+      "name": "zwei Primärschlüssel",
+      "content": {
+        "type": "database",
+        "tables": [
+          {
+            "id": "imports",
+            "label": "imports",
+            "columns": [
+              {
+                "name": "id",
+                "type": "INTEGER",
+                "primaryKey": true
+              },
+              {
+                "name": "created_at",
+                "type": "TIMESTAMPTZ",
+                "primaryKey": true
+              }
+            ]
+          },
+          {
+            "id": "rows",
+            "label": "import_rows",
+            "columns": [
+              {
+                "name": "id",
+                "type": "INTEGER",
+                "primaryKey": true
+              },
+              {
+                "name": "import_id",
+                "type": "INTEGER",
+                "references": {
+                  "tableId": "imports",
+                  "column": "id"
+                }
+              }
+            ]
+          }
+        ],
+        "targetTableId": "imports",
+        "rows": 1240
+      },
+      "path": "/content/tables/0/columns/1/primaryKey",
+      "rule": "too_many"
+    },
+    {
+      "name": "ungültiger Spaltenname",
+      "content": {
+        "type": "database",
+        "tables": [
+          {
+            "id": "imports",
+            "label": "imports",
+            "columns": [
+              {
+                "name": "id",
+                "type": "INTEGER",
+                "primaryKey": true
+              },
+              {
+                "name": "CreatedAt",
+                "type": "TIMESTAMPTZ"
+              }
+            ]
+          },
+          {
+            "id": "rows",
+            "label": "import_rows",
+            "columns": [
+              {
+                "name": "id",
+                "type": "INTEGER",
+                "primaryKey": true
+              },
+              {
+                "name": "import_id",
+                "type": "INTEGER",
+                "references": {
+                  "tableId": "imports",
+                  "column": "id"
+                }
+              }
+            ]
+          }
+        ],
+        "targetTableId": "imports",
+        "rows": 1240
+      },
+      "path": "/content/tables/0/columns/1/name",
+      "rule": "pattern"
+    },
+    {
+      "name": "Spalte ohne Typ",
+      "content": {
+        "type": "database",
+        "tables": [
+          {
+            "id": "imports",
+            "label": "imports",
+            "columns": [
+              {
+                "name": "id",
+                "type": "INTEGER",
+                "primaryKey": true
+              },
+              {
+                "name": "created_at",
+                "type": " "
+              }
+            ]
+          },
+          {
+            "id": "rows",
+            "label": "import_rows",
+            "columns": [
+              {
+                "name": "id",
+                "type": "INTEGER",
+                "primaryKey": true
+              },
+              {
+                "name": "import_id",
+                "type": "INTEGER",
+                "references": {
+                  "tableId": "imports",
+                  "column": "id"
+                }
+              }
+            ]
+          }
+        ],
+        "targetTableId": "imports",
+        "rows": 1240
+      },
+      "path": "/content/tables/0/columns/1/type",
+      "rule": "not_empty"
+    },
+    {
+      "name": "leere Spaltenliste",
+      "content": {
+        "type": "database",
+        "tables": [
+          {
+            "id": "imports",
+            "label": "imports",
+            "columns": []
+          },
+          {
+            "id": "rows",
+            "label": "import_rows",
+            "columns": [
+              {
+                "name": "id",
+                "type": "INTEGER",
+                "primaryKey": true
+              },
+              {
+                "name": "import_id",
+                "type": "INTEGER",
+                "references": {
+                  "tableId": "imports",
+                  "column": "id"
+                }
+              }
+            ]
+          }
+        ],
+        "targetTableId": "imports",
+        "rows": 1240
+      },
+      "path": "/content/tables/0/columns",
+      "rule": "too_few"
+    },
+    {
+      "name": "fremdes Feld an einer Spalte",
+      "content": {
+        "type": "database",
+        "tables": [
+          {
+            "id": "imports",
+            "label": "imports",
+            "columns": [
+              {
+                "name": "id",
+                "type": "INTEGER",
+                "primaryKey": true
+              },
+              {
+                "name": "created_at",
+                "type": "TIMESTAMPTZ",
+                "default": "now()"
+              }
+            ]
+          },
+          {
+            "id": "rows",
+            "label": "import_rows",
+            "columns": [
+              {
+                "name": "id",
+                "type": "INTEGER",
+                "primaryKey": true
+              },
+              {
+                "name": "import_id",
+                "type": "INTEGER",
+                "references": {
+                  "tableId": "imports",
+                  "column": "id"
+                }
+              }
+            ]
+          }
+        ],
+        "targetTableId": "imports",
+        "rows": 1240
+      },
+      "path": "/content/tables/0/columns/1/default",
+      "rule": "unknown_field"
+    }
+  ]
+}

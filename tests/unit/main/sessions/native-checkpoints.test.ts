@@ -1,3 +1,4 @@
+import { jsonNativeHistory } from '@src/main/adapters/app-data/native-history'
 import { afterEach, expect, it, vi } from 'vitest'
 import { absolutePath } from '@src/shared/brands'
 import { createNativeSessions } from '@src/main/sessions'
@@ -13,7 +14,7 @@ async function setup() {
   const provider = fakeNativeProvider('wait')
   const opened = vi.spyOn(provider, 'open')
   const start = vi.spyOn(provider, 'start')
-  const registry = createNativeSessions(data, provider, fakeNativeFolders())
+  const registry = createNativeSessions(jsonNativeHistory(data), provider, fakeNativeFolders())
   const created = await registry.open(root)
   if ('reason' in created) throw Error(created.reason)
   const { sessionId } = created.value.snapshot
@@ -56,7 +57,10 @@ it.each([true, false])(
     expect(registry.flushHistory(root)).toBe(true)
     expect(registry.overview.list(root).sessions[0]?.historyUnsaved).toBeFalsy()
     registry.dispose()
-    const restored = createNativeSessions(data, fakeNativeProvider(), fakeNativeFolders()).find(root, sessionId)
+    const restored = createNativeSessions(jsonNativeHistory(data), fakeNativeProvider(), fakeNativeFolders()).find(
+      root,
+      sessionId
+    )
     if ('reason' in restored) throw Error(restored.reason)
     expect(restored.value.snapshot.lastRun?.result.kind).toBe('completed')
     expect(restored.value.entry.conversation.history[0]?.events).toContainEqual(
@@ -84,7 +88,7 @@ it('verwirft beim fehlgeschlagenen Öffnen auch die ungesicherte Abschlussmeldun
   vi.spyOn(data, 'update').mockImplementation(() => {
     throw Error('voll')
   })
-  const registry = createNativeSessions(data, fakeNativeProvider(), fakeNativeFolders())
+  const registry = createNativeSessions(jsonNativeHistory(data), fakeNativeProvider(), fakeNativeFolders())
   expect(await registry.open(root)).toEqual({ reason: 'storage' })
   expect(registry.overview.list(root).sessions).toEqual([])
   expect(registry.outstanding()).toBe(false)

@@ -11,6 +11,7 @@ import { useMessages } from '../../composables/use-i18n'
 import { useRibbonLayout } from '../../composables/use-ribbon-layout'
 import { areaName } from '../../frame/ribbon'
 import { ribbonMoves } from '../../settings/ribbon-moves'
+import { usePluginRegisterStore } from '../../stores/plugin-register'
 import AppIcon from '../ui/AppIcon.vue'
 import SettingsRow from './SettingsRow.vue'
 
@@ -18,7 +19,8 @@ const t = useMessages()
 const { order, visible, isHidden, setHidden, place } = useRibbonLayout()
 const list = useTemplateRef<HTMLElement>('list')
 
-const name = (area: RibbonArea): string => areaName(t.value.sidebar.ribbon.areas, area)
+const register = usePluginRegisterStore()
+const name = (area: RibbonArea): string => areaName(t.value.sidebar.ribbon.areas, area, register.userAreas)
 const moves = (area: RibbonArea) => ribbonMoves(visible.value, area)
 
 /** Setzt den Bereich um; der Fokus bleibt an seiner Zeile, am anderen Pfeil, wenn dieser jetzt gesperrt ist. */

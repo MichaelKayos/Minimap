@@ -45,7 +45,7 @@ export const canvas = {
    * auch die Beobachtung ihrer Dateiknoten.
    */
   show: message('canvas.show', { in: v.object({ slot, path: v.optional(entry) }), reads: true }),
-  update: event('canvas.update', canvasUpdate),
+  update: event('canvas.update', canvasUpdate, { role: 'state' }),
   /**
    * Schreibt die Canvas, wenn die Datei noch den Stand `baseHash` hat. `create`
    * legt eine gelöschte Datei wieder an.
@@ -69,5 +69,5 @@ export const canvas = {
    * die geänderten, je Datei ein Ereignis. Ein Bild trägt nur seine Adresse.
    * Die Oberfläche setzt den Stand je Datei.
    */
-  files: event('canvas.files', v.object({ slot, files: v.record(v.string(), canvasFilePreview) }))
+  files: event('canvas.files', v.object({ slot, files: v.record(v.string(), canvasFilePreview) }), { role: 'state' })
 }

@@ -244,6 +244,42 @@ export const settings = {
       partial: (id: string, reason: string) => `Die Vorlage ist gespeichert, aber ${id} blieb, wie es war: ${reason}`,
       discardQuestion: (name: string) => `Änderungen an „${name}“ verwerfen?`,
       none: 'Wähl links eine Vorlage oder leg eine neue an.'
+    },
+    // Reiter des Abschnitts und Katalog „Variablen“ (cli-aufrufe/38); Beschreibungen unter `templateVariables`.
+    tabs: { templates: 'Vorlagen', prompts: 'Prompt-Texte', variables: 'Variablen' },
+    tabsLabel: 'Vorlagen, Prompt-Texte und Variablen',
+    variables: {
+      contexts: {
+        ticket: 'Ticket',
+        feature: 'Feature',
+        epic: 'Epic',
+        session: 'Session',
+        worktree: 'Worktree',
+        git: 'Git',
+        environment: 'Umgebung',
+        app: 'App',
+        provider: 'Anbieter'
+      },
+      /** Orte ohne Einstieg der Vorlagen; die übrigen heißen wie ihr Einstieg. */
+      uses: { start: 'Start', setup: 'Einrichtung', 'setup-agents': 'Agenten-Datei', cli: 'Aufruf' },
+      columns: { variable: 'Variable', uses: 'Verfügbar in', example: 'Beispiel' },
+      required: 'Pflicht',
+      alias: 'Alias',
+      empty: 'leer',
+      more: (lines: number) => (lines === 1 ? '+1 Zeile' : `+${lines} Zeilen`),
+      filter: 'Filtern',
+      allUses: 'Überall',
+      usesFilter: 'Verfügbar in',
+      count: (shown: number, total: number) => (shown === total ? `${total} Variablen` : `${shown} von ${total}`),
+      noHits: 'Keine Treffer',
+      ticket: (title: string) => `Ticket: ${title}`,
+      noTicket: 'Kein Ticket gewählt',
+      noRepository: 'Kein Git-Repository',
+      /** Unter dem Prompt einer Vorlage. */
+      inPrompt: 'Variablen',
+      unknown: 'unbekannt',
+      elsewhere: 'gilt hier nicht',
+      baustein: 'Baustein'
     }
   },
   // Woher die Workflow-Konfiguration kommt (workflow-board/41).

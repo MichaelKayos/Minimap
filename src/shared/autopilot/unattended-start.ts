@@ -2,8 +2,8 @@
  * Der Start eines Tickets ohne Klick (always-on-agents/03, Spec Q6, Q11–Q16,
  * Q24, Q33): was der Start an Einstellungen bekommt, wie er endet und die
  * Entscheidungen, die nichts vom Hauptprozess wissen (Einstieg der Vorlage,
- * Berechtigungsmodus, aufbewahrte Ausgabe). Ausgeführt von
- * `src/main/autopilot/start-ticket.ts`. Reine Funktionen.
+ * aufbewahrte Ausgabe; das Profil steht in `autopilot-profile.ts`). Ausgeführt
+ * von `src/main/autopilot/start-ticket.ts`. Reine Funktionen.
  */
 import * as v from 'valibot'
 import type { AgentProviderId } from '../agent-provider'
@@ -11,19 +11,13 @@ import { sessionIdSchema, type SessionId } from '../brands'
 import { failureSchema, type FailureKind } from '../failure'
 import { NEW_WORKTREE_REASONS, type NewWorktreeReason } from '../git/worktree-preparation'
 import { orUndefined } from '../util/lenient'
-import { permissionModes, type Effort, type PermissionMode, type SessionModel } from '../new-session'
+import type { Effort, SessionModel } from '../new-session'
+import type { AutopilotProfile } from './autopilot-profile'
+import { isCliCallStop, type CliCallStop } from '../cli-calls/types'
 import type { StartInput } from '../sessions/provider-io'
 import { targets } from '../provider-settings'
 import { acceptsTemplate } from '../workflow/template-agent'
 import { defaultFor, templatesFor, type SessionTemplate, type TemplateEntry } from '../workflow/templates'
-
-/** Die Berechtigungsmodi des Autopiloten: alle außer „Alles erlauben“ (Q15). */
-export type AutopilotPermissionMode = Exclude<PermissionMode, 'bypassPermissions'>
-
-/** Die Berechtigungsmodi des Autopiloten in der Reihenfolge des Dialogs „Neue Session“, für Schemas. */
-export const autopilotPermissionModes = permissionModes.filter(
-  (mode): mode is AutopilotPermissionMode => mode !== 'bypassPermissions'
-)
 
 /** Die Einstiege der Vorlagen des Autopiloten (always-on-agents/05). */
 export type AutopilotEntry = Extract<TemplateEntry, 'auto-ticket' | 'auto-bug-ticket'>
@@ -33,8 +27,8 @@ export type AutopilotTemplates = { [E in AutopilotEntry]?: string | undefined }
 
 /**
  * Was der Start aus der Konfiguration des Autopiloten bekommt (Q15, Q16, Q26).
- * Fehlt ein Wert, gilt „Standard“: kein Schalter für Modell und Effort, für den
- * Modus `auto`. `templates`: die gewählte Vorlage je Einstieg; fehlt sie oder
+ * Fehlt ein Wert, gilt „Standard“: kein Schalter für Modell und Effort, das
+ * Profil `workspace` seines Wegs (cli-aufrufe Q45, also `auto`). `templates`: die gewählte Vorlage je Einstieg; fehlt sie oder
  * gibt es sie nicht mehr, gilt die Standardvorlage. Die Konfiguration selbst
  * (always-on-agents/04) ergänzt diesen Typ.
  */
@@ -42,7 +36,7 @@ export interface AutopilotStartSettings {
   provider?: AgentProviderId | undefined
   model?: SessionModel | undefined
   effort?: Effort | undefined
-  permissionMode?: AutopilotPermissionMode | undefined
+  profile?: AutopilotProfile | undefined
   templates?: AutopilotTemplates | undefined
   /**
    * Auch einen vorhandenen Worktree vorbereiten: für „Erneut starten“ nach
@@ -180,7 +174,9 @@ export const storedFailureFacts = {
  * gescheitert* oder *Start gescheitert*: der Grund, genauer, wo der Start mehr
  * weiß: `setup-approval` (die Befehle der Vorbereitung sind nicht zugelassen),
  * `workspace-trust` (Claude Code verlangt die Bestätigung des Ordners),
- * `not-found` (`claude --bg` lief, die Session fand sich nicht). Die Wörter
+ * `not-found` (`claude --bg` lief, die Session fand sich nicht), `too-large`
+ * (der Agenten-Turn lehnte den Prompt als zu groß ab), die Gründe des Startdiensts (cli-aufrufe/08: `flag-unknown`
+ * und die übrigen aus `CLI_CALL_STOPS`). Die Wörter
  * stehen in `autopilot.tickets.causes` der Kataloge; bei `worktree-failed` mit
  * Grund von Git nennt die Oberfläche dessen Wort.
  */
@@ -190,6 +186,8 @@ export type StartCause =
   | 'workspace-trust'
   | 'checkout-busy'
   | 'not-found'
+  | 'too-large'
+  | CliCallStop
 
 export function startCause(
   failed: { reason: Exclude<UnattendedStartReason, 'no-window'> } & StartFailureFacts
@@ -200,6 +198,8 @@ export function startCause(
   if (failure === 'workspace-trust') return 'workspace-trust'
   if (failure === 'busy') return 'checkout-busy'
   if (failure === 'unclear-start') return 'not-found'
+  if (failure === 'too-large') return 'too-large'
+  if (isCliCallStop(failure)) return failure
   return launched ? 'not-found' : reason
 }
 
@@ -240,19 +240,6 @@ export function autopilotTemplate(
   return template && acceptsAutopilotTemplate(template, settings) ? template : undefined
 }
 
-/**
- * Der Modus, mit dem der Autopilot startet (Q15): der gewählte, ab Werk `auto`;
- * blendet die Claude-Konfiguration `auto` aus, „Änderungen annehmen“. „Alles
- * erlauben“ nie, auch wenn es aus einer ungültigen Konfiguration käme.
- */
-export function autopilotPermissionMode(
-  chosen: PermissionMode | undefined,
-  autoHidden: boolean
-): AutopilotPermissionMode {
-  const mode = chosen === undefined || chosen === 'bypassPermissions' ? 'auto' : chosen
-  return mode === 'auto' && autoHidden ? 'acceptEdits' : mode
-}
-
 /** So viel Ausgabe eines gescheiterten Schritts bewahrt der Start auf; das Ende zählt. */
 const KEPT_OUTPUT_CHARS = 64_000
 
@@ -266,7 +253,7 @@ export function autopilotStartInput(
   name: string,
   prompt: string,
   { provider: providerId, model, effort }: AutopilotStartSettings
-): Omit<StartInput, 'permissionMode'> {
+): StartInput {
   return {
     folder: '',
     name,

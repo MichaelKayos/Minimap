@@ -1,0 +1,13 @@
+[
+  { "name": "stage:ideation", "color": "EDE4FB", "description": "Stufe Idee: das Inkrement wird umrissen (start-pr)" },
+  { "name": "stage:design", "color": "D4C2F5", "description": "Stufe Entwurf: Grilling oder Clickdummy" },
+  { "name": "stage:refinement", "color": "B79CEE", "description": "Stufe Verfeinerung: Tickets werden baubar (ready-for-orchestrator)" },
+  { "name": "stage:in-development", "color": "8F6BE0", "description": "Stufe in Entwicklung: wird gebaut", "replaces": "in-development" },
+  { "name": "stage:in-review", "color": "5319E7", "description": "Stufe im Review: fertig und geprüft, wartet auf Review", "replaces": "ready-for-review" },
+  { "name": "ready-for-dev", "color": "0E8A16", "description": "Open for development: claim it or contribute" },
+  { "name": "claimed", "color": "FBCA04", "description": "Someone is actively working on this PR" },
+  { "name": "autopilot", "color": "006B75", "description": "Tickets dieses PRs liegen beim Autopilot" },
+  { "name": "ready-for-feedback", "color": "C5DEF5", "description": "Zwischenstand: Rückmeldung erwünscht" },
+  { "name": "blocked", "color": "B60205", "description": "Wartet auf Blocker, siehe Datensatz und Kommentar" },
+  { "name": "done", "color": "1D76DB", "description": "Proven done, ready to merge" }
+]

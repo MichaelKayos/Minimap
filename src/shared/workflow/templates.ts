@@ -20,6 +20,7 @@ import { MAX_PROMPT_TEMPLATE } from './config'
 import { frontmatterField, normalize, readList, scalar, splitMarkdown } from './markdown'
 import type { WorkflowConfig } from './model'
 import { isReservedName } from './paths'
+import type { TemplateUseId } from '../template-variables/types'
 
 /**
  * Die Einstiege, an denen eine Session mit einer Vorlage startet:
@@ -51,6 +52,30 @@ export const templateEntries = [
   'auto-bug-ticket'
 ] as const
 export type TemplateEntry = (typeof templateEntries)[number]
+
+/**
+ * Wo der Prompt einer Vorlage je Einstieg ersetzt wird (cli-aufrufe/38, Q40): die Art der Sitzungsvorlage; Tickets und
+ * Autopilot wie eine Sitzung im Ticket. „Prototyp erstellen“ nimmt nur Bausteine, keinen Ort.
+ */
+export const USE_OF_ENTRY: Readonly<Record<TemplateEntry, TemplateUseId | undefined>> = {
+  ticket: 'ticket-session',
+  'bug-ticket': 'ticket-session',
+  'new-ticket': 'ticket-session',
+  'new-bug': 'ticket-session',
+  'new-feature': 'feature-session',
+  'feature-session': 'board-session',
+  'epic-session': 'epic-session',
+  session: 'free-session',
+  worktree: 'worktree',
+  prototype: undefined,
+  'auto-ticket': 'ticket-session',
+  'auto-bug-ticket': 'ticket-session'
+}
+
+/** Die Orte einer Vorlage mit diesen Einstiegen, je einmal; dazu immer der Start, der einsetzt, was sie stehen ließ. */
+export const usesOfEntries = (entries: readonly TemplateEntry[]): TemplateUseId[] => [
+  ...new Set([...entries.flatMap((entry) => USE_OF_ENTRY[entry] ?? []), 'start' as const])
+]
 
 /**
  * Einstiege, deren Hauptknopf ohne Vorlage startet (spec.md, „Vorgaben für

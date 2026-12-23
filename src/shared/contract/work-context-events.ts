@@ -8,7 +8,7 @@ import * as v from 'valibot'
 import { CLOSING_DECISIONS, contextFactsSchema, HELD_DECISIONS, type ContextFacts } from '../work-contexts/events'
 import { idSchema, workContextSchema, type WorkContext } from '../work-contexts/model'
 import { event, request } from './define'
-import { access } from './work-contexts'
+import { access, confirmedAt } from './work-contexts'
 
 const one = access<WorkContext>(workContextSchema)
 
@@ -39,5 +39,5 @@ export const workContextEvents = {
     out: one
   }),
   /** Erst nach der bestätigten Transaktion: Ein Stand hat neue Fakten oder eine Antwort. */
-  changed: event('work-context-events.changed', v.object({ id: idSchema }))
+  changed: event('work-context-events.changed', v.object({ id: idSchema, ...confirmedAt }), { role: 'state' })
 }

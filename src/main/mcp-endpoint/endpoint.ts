@@ -181,7 +181,10 @@ export function createMcpEndpoint(parts: McpEndpointParts): McpEndpoint {
       const tools = server ? server.tools().map((tool) => tool.name) : []
       return { mounted: server !== undefined, tools, ...monitor.activity(name) }
     }
-    return { clients: monitor.clients(), servers: { extensions: activity('extensions'), inbox: activity('inbox') } }
+    return {
+      clients: monitor.clients(),
+      servers: { extensions: activity('extensions'), inbox: activity('inbox'), minimap: activity('minimap') }
+    }
   }
 
   async function autoStart(): Promise<void> {

@@ -2,11 +2,11 @@
 /**
  * Der Kopf über dem Raster (EnvironmentView.vue): im ganzen Raster
  * OverviewTop.vue, in der Ansicht eines Worktrees oder des Hauptordners der Kopf
- * aus der Kern-Erweiterung Worktrees (`worktreeView.top`, worktree-management/09, Q28, Q29;
- * erweiterungen/08).
+ * des Anbieters der Fähigkeit `worktree-view` (`top`, die Worktrees; worktree-management/09, Q28, Q29;
+ * erweiterungen/08 und 26).
  */
-import { useTemplateRef } from 'vue'
-import { usePluginSlotsStore } from '../../stores/plugin-slots'
+import { computed, useTemplateRef } from 'vue'
+import { useCapabilitiesStore } from '../../stores/capabilities'
 import type { SessionStatus } from '../../../../shared/session'
 import type { StatusChoice } from '../../sessions/session-identity'
 import OverviewTop from './OverviewTop.vue'
@@ -28,7 +28,8 @@ const emit = defineEmits<{
   showAll: []
 }>()
 
-const slots = usePluginSlotsStore()
+const capabilities = useCapabilitiesStore()
+const view = computed(() => capabilities.get('worktree-view'))
 const overviewTop = useTemplateRef('overviewTop')
 const worktreeTop = useTemplateRef<{ focusHeading(): void }>('worktreeTop')
 
@@ -37,8 +38,8 @@ defineExpose({ focusHeading: () => (overviewTop.value ?? worktreeTop.value)?.foc
 
 <template>
   <component
-    :is="slots.worktreeView.top"
-    v-if="worktree && slots.worktreeView"
+    :is="view.top"
+    v-if="worktree && view"
     :key="worktree.path ?? ''"
     ref="worktreeTop"
     :path="worktree.path"

@@ -105,6 +105,18 @@ export interface Host {
     >
   }
 
+  /**
+   * Die Client-Tokens fremder Clients (agenten-zugriff/15): anlegen mit Name und Umgebung (der Klartext kommt nur
+   * hier), widerrufen über die Kennung. Bis die Oberfläche sie anlegt (15b), nur über den E2E-Einstieg.
+   */
+  clientTokens: {
+    create(
+      name: string,
+      environment: string
+    ): Promise<{ token: string; entry: { clientId: string; name: string } } | { reason: string }>
+    revoke(clientId: string): Promise<{ ok: true } | { reason: string }>
+  }
+
   /** Der Tray der App, nur nach einem Neustart mit `MINIMAP_E2E_TRAY=1` (app-rahmen/79). */
   tray: {
     /** Der zuletzt gemeldete Zustand: je offenem Ordner `{ page, name }`, der Autopilot als Wort. */
@@ -225,6 +237,45 @@ export interface Host {
     ): Promise<{ width: number; height: number; share: number } | null>
     /** Führt `script` mit Nutzergeste aus; ob der Debugger die Dateiauswahl abfing. */
     fileChooser(url: string, script: string): Promise<boolean>
+  }
+
+  /** Die Gäste der Interaktionsseiten (agent-driven-interactions/03); ein Gast wird über seine Instanz gefunden. */
+  interactions: {
+    /** Öffnet das Paket unter `root` (Datei `index.html`) als Instanz im ersten Fenster; die Antwort von `open`. */
+    open(instance: string, root: string): Promise<{ reason?: string; [key: string]: unknown }>
+    /** Führt `script` mit Nutzergeste im Gast der Instanz aus; `undefined` ohne Gast. */
+    run(instance: string, script: string): Promise<unknown>
+    /** Führt `script` im ersten Unterrahmen des Gastes aus (über den Hauptprozess, nicht über die Seite); `'kein Unterrahmen'` ohne ihn. */
+    runInSubframe(instance: string, script: string): Promise<unknown>
+    /** Die Adresse des Gastes der Instanz; `undefined` ohne Gast. */
+    url(instance: string): Promise<string | undefined>
+    /** Die Sessions zweier Instanzen: Gäste darin, gleich, Standard-Session, dauerhaft, Cookies nach einem Cookie in der ersten. */
+    partitions(
+      first: string,
+      second: string
+    ): Promise<{
+      guests: boolean[]
+      same: boolean
+      defaultSession: boolean
+      persistent: boolean[]
+      cookies: { a: string[]; b: string[] }
+    }>
+    /**
+     * Die Partition der Instanz (aus dem Vorrat) und die Cookies darin; mit `cookie` setzt es vorher einen.
+     * `undefined`, wenn die Instanz nie eine Partition bekam.
+     */
+    storage(instance: string, cookie?: string): Promise<{ partition: string; cookies: string[] } | undefined>
+    /** Schaltet die CSP des Gastes über den Debugger ab und lädt neu (nur Netz-Haken und Proxy bleiben); `false` ohne Gast. */
+    withoutCsp(instance: string): Promise<boolean>
+    /** Was die Gäste bisher gemeldet haben, mit ihrer Instanz. */
+    proposals(): Promise<{ instance: string; proposal: { kind: string; [key: string]: unknown } }[]>
+    /** Setzt den Checkpoint, den das SDK der Instanz beim nächsten Laden zurückgibt (Ticket 09). */
+    restore(instance: string, state: unknown): Promise<void>
+    /** Speicher des Renderer-Prozesses der Instanz in KB (`app.getAppMetrics`); `undefined` ohne Gast. */
+    memory(instance: string): Promise<{ pid: number; workingSetKb: number; privateKb?: number } | undefined>
+    /** Schließt den Gast der Instanz und gibt die Dauer in ms zurück. */
+    timedClose(instance: string): Promise<number>
+    close(instance: string): Promise<void>
   }
 
   /** Hilfsprozesse der App. */

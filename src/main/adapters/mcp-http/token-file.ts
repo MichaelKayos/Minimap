@@ -4,39 +4,20 @@
  * und nie eine Datei mit weiteren Rechten dasteht; der Ordner bekommt 0700. Eine vorhandene Datei, die andere lesen
  * dürfen (etwa von Hand angelegt), bekommt beim Lesen 0600. Unter Windows gelten die Rechte des Benutzerprofils.
  */
-import { randomUUID } from 'node:crypto'
-import { chmod, mkdir, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises'
-import { dirname } from 'node:path'
+import { readFile } from 'node:fs/promises'
 import type { McpTokenFile } from '../../ports/mcp-endpoint'
-
-/** Nimmt Gruppe und anderen jedes Recht; was nicht geht, bleibt, wie es war (der Token gilt trotzdem). */
-async function tighten(file: string): Promise<void> {
-  const mode = await stat(file).then(
-    (stats) => stats.mode,
-    () => undefined
-  )
-  if (mode !== undefined && (mode & 0o077) !== 0) await chmod(file, 0o600).catch(() => undefined)
-}
+import { tightenPrivateFile, writePrivateFile } from '../private-file'
 
 export function nodeMcpTokenFile(file: string): McpTokenFile {
   return {
     async read() {
       const text = await readFile(file, 'utf8').catch(() => undefined)
       if (text === undefined) return undefined
-      await tighten(file)
+      await tightenPrivateFile(file)
       return text.trim()
     },
     async write(token) {
-      const temp = `${file}.${randomUUID()}`
-      try {
-        await mkdir(dirname(file), { recursive: true, mode: 0o700 })
-        await writeFile(temp, `${token}\n`, { flag: 'wx', mode: 0o600 })
-        await rename(temp, file)
-        return { ok: true }
-      } catch {
-        await unlink(temp).catch(() => undefined)
-        return { reason: 'write-failed' }
-      }
+      return (await writePrivateFile(file, `${token}\n`)) ? { ok: true } : { reason: 'write-failed' }
     }
   }
 }

@@ -107,3 +107,18 @@ it('eine native Kennung, die claude agents auch listet, meldet die CLI-Seite nic
     ['session.ended', { sessionId: extension, kind: 'cli', provider: 'claude' }]
   ])
 })
+
+it('meldet die neu gelesene Liste auch dem Autopiloten ohne Fenster', async () => {
+  const root = page.environment.path
+  const { sessions } = sessionsWithFakes(() => [], undefined, { headlessRoot: root })
+  const seen = vi.fn()
+  const subscription = sessions.onListed(seen)
+  try {
+    sessions.watchStatus()
+    await sessions.pushNow()
+    expect(seen).toHaveBeenCalledWith(root)
+  } finally {
+    subscription.dispose()
+    sessions.dispose()
+  }
+})

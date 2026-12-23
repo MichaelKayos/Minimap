@@ -1,0 +1,63 @@
+{
+  "example": {
+    "requestKey": "release-1",
+    "content": {
+      "type": "choice",
+      "question": "Wer soll zuerst testen?",
+      "options": [
+        { "id": "pilot", "label": "Pilotteam" },
+        { "id": "all", "label": "Alle Nutzer" }
+      ]
+    }
+  },
+  "invalid": [
+    {
+      "name": "Option doppelt",
+      "content": { "type": "choice", "question": "Q", "options": [{ "id": "side", "label": "A" }, { "id": "side", "label": "B" }] },
+      "path": "/content/options/1/id",
+      "rule": "unique_ids"
+    },
+    {
+      "name": "Empfehlung ohne passende Option",
+      "content": { "type": "choice", "options": [{ "id": "side", "label": "A" }, { "id": "top", "label": "B" }], "recommendedId": "left" },
+      "path": "/content/recommendedId",
+      "rule": "known_option"
+    },
+    {
+      "name": "nur eine Option",
+      "content": { "type": "choice", "question": "Q", "options": [{ "id": "side", "label": "A" }] },
+      "path": "/content/options",
+      "rule": "too_few"
+    },
+    {
+      "name": "Optionen fehlen",
+      "content": { "type": "choice", "question": "Q" },
+      "path": "/content/options",
+      "rule": "required"
+    },
+    {
+      "name": "fremdes Feld im Inhalt",
+      "content": { "type": "choice", "question": "Q", "options": [{ "id": "a", "label": "A" }, { "id": "b", "label": "B" }], "target": "session-b" },
+      "path": "/content/target",
+      "rule": "unknown_field"
+    },
+    {
+      "name": "Option ohne Beschriftung",
+      "content": { "type": "choice", "question": "Q", "options": [{ "id": "a", "label": " " }, { "id": "b", "label": "B" }] },
+      "path": "/content/options/0/label",
+      "rule": "not_empty"
+    },
+    {
+      "name": "Options-ID mit Leerzeichen",
+      "content": { "type": "choice", "question": "Q", "options": [{ "id": "a b", "label": "A" }, { "id": "b", "label": "B" }] },
+      "path": "/content/options/0/id",
+      "rule": "pattern"
+    },
+    {
+      "name": "Frage als Zahl",
+      "content": { "type": "choice", "question": 3, "options": [{ "id": "a", "label": "A" }, { "id": "b", "label": "B" }] },
+      "path": "/content/question",
+      "rule": "wrong_type"
+    }
+  ]
+}

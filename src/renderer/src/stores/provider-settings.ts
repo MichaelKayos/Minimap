@@ -4,7 +4,7 @@ import { defineStore } from 'pinia'
 import { computed, shallowRef, ref } from 'vue'
 import type { ProviderPreferences, SavePreferences } from '../../../shared/provider-settings'
 import { targets } from '../../../shared/provider-settings'
-import type { ProviderTarget } from '../../../shared/sessions/provider-offer'
+import type { ProviderTarget } from '../../../shared/sessions/provider-target'
 import { permittedNativeProfiles, type NativeConnection } from '../../../shared/sessions/native-provider'
 import type { NativeReason } from '../../../shared/sessions/native-values'
 import { safeVersion } from '../sessions/provider-diagnostics'
@@ -60,11 +60,6 @@ export const useProviderSettingsStore = defineStore('provider-settings', () => {
     const reply = await api.providers.remember({ ...target }).catch(() => undefined)
     if (reply && 'value' in reply) current.value = reply.value
   }
-  async function executable(action: 'choose' | 'test' | 'reset') {
-    const reply = await api.providers.executable(action)
-    if ('value' in reply && current.value && action !== 'test') current.value = { ...current.value, file: reply.value }
-    return reply
-  }
   async function loadCapabilities(request: number) {
     const data = await api.native.capabilities(targets.chat.instanceId)
     if (request !== generation) return
@@ -107,7 +102,7 @@ export const useProviderSettingsStore = defineStore('provider-settings', () => {
   async function inspectCli() {
     if (!supportsDirect.value) return 'incompatible' as const
     try {
-      const reply = await executable('test')
+      const reply = await api.providers.executable('test')
       if ('value' in reply) return reply.value ? ('ready' as const) : ('not-installed' as const)
       return reply.reason === 'incompatible' || reply.reason === 'not-installed'
         ? reply.reason
@@ -125,7 +120,6 @@ export const useProviderSettingsStore = defineStore('provider-settings', () => {
     load,
     remember,
     save,
-    executable,
     access,
     login,
     connection,

@@ -27,7 +27,7 @@ it('kopiert nur die gerasterten Pixel eines SVG und verwirft fehlgeschlagene PNG
   const canvas = document.createElement('canvas')
   const drawImage = vi.fn()
   Object.defineProperty(canvas, 'getContext', { value: () => ({ drawImage }) })
-  const create = vi.spyOn(document, 'createElement').mockReturnValue(canvas)
+  const create = vi.spyOn(document, 'createElement').mockReturnValue(canvas as never)
   try {
     const png = new Blob([new Uint8Array([137, 80, 78, 71])], { type: 'image/png' })
     const encode = vi

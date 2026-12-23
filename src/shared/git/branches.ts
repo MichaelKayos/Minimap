@@ -54,8 +54,6 @@ export interface BranchesInfo {
 }
 
 const HEADS_PREFIX = 'refs/heads/'
-const ORIGIN_PREFIX = 'refs/remotes/origin/'
-const ORIGIN_HEAD = 'refs/remotes/origin/HEAD'
 const LOCAL_FIELDS = 7
 const REMOTE_FIELDS = 6
 function remoteTip(tip?: string) {
@@ -117,23 +115,25 @@ export function localBranchesOf(run: GitAnswer): LocalBranch[] | undefined {
 
 /** Liest `git for-each-ref --format=<REMOTE_BRANCHES_FORMAT> refs/remotes/origin`. */
 export function remoteBranchesOf(
-  run: GitAnswer
+  run: GitAnswer,
+  name = 'origin'
 ): { remote: RemoteBranchInfo[]; defaultRemote: string | null } | undefined {
   if ('reason' in run || run.exitCode !== 0) return undefined
+  const prefix = 'refs/remotes/' + name + '/'
   const remote: RemoteBranchInfo[] = []
   let defaultRemote: string | null = null
   for (const line of linesOf(run.stdout)) {
     const parts = line.split('\0')
     if (![5, REMOTE_FIELDS].includes(parts.length)) return undefined
     const [refname = '', symref = '', seconds = '', author = '', subject = '', tip] = parts
-    if (!refname.startsWith(ORIGIN_PREFIX)) return undefined
-    if (refname === ORIGIN_HEAD) {
-      if (symref.startsWith(ORIGIN_PREFIX)) defaultRemote = symref.slice(ORIGIN_PREFIX.length)
+    if (!refname.startsWith(prefix)) return undefined
+    if (refname === prefix + 'HEAD') {
+      if (symref.startsWith(prefix)) defaultRemote = symref.slice(prefix.length)
       continue
     }
     if (!SECONDS.test(seconds)) return undefined
     remote.push({
-      name: refname.slice(ORIGIN_PREFIX.length),
+      name: refname.slice(prefix.length),
       ...remoteTip(tip),
       time: Number(seconds) * 1000,
       author,
@@ -141,4 +141,13 @@ export function remoteBranchesOf(
     })
   }
   return { remote, defaultRemote }
+}
+
+/**
+ * Der Hauptzweig eines Repositorys für `{{base}}` außerhalb eines Worktrees
+ * (cli-aufrufe/36): der Standard-Branch von `origin`, sonst `main`, sonst
+ * `master` unter den lokalen Branches; ohne sie leer.
+ */
+export function mainBranchOf(defaultRemote: string | null | undefined, local: readonly string[]): string {
+  return defaultRemote || ['main', 'master'].find((name) => local.includes(name)) || ''
 }

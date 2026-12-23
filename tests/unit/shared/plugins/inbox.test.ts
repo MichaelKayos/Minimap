@@ -14,6 +14,7 @@ import { corePlugins } from '@src/shared/plugins'
 import { inboxPlugin } from '@src/shared/plugins/inbox'
 import { contractOf, iconsOf, pageOptions, pagesOf, ribbonAreasOf, settingsOf } from '@src/shared/plugins/registry'
 import { pluginRibbonAreas, RIBBON_AREAS } from '@src/shared/ribbon-areas'
+import { inboxWithContract } from '@src/shared/plugins/inbox/contract'
 
 describe('Agent Inbox als Kern-Erweiterung (erweiterungen/08)', () => {
   it('steht in der Liste der Kern-Erweiterungen, mit Namen aus ihrem Katalog', () => {
@@ -23,7 +24,7 @@ describe('Agent Inbox als Kern-Erweiterung (erweiterungen/08)', () => {
   })
 
   it('ihre fünf Vertragsbereiche stehen unter den alten Namen und Kanälen', () => {
-    expect(Object.keys(contractOf([inboxPlugin]))).toEqual([
+    expect(Object.keys(contractOf([inboxWithContract]))).toEqual([
       'inbox',
       'inboxAccess',
       'inboxArtifacts',

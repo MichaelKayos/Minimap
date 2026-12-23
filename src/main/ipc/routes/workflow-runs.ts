@@ -1,30 +1,34 @@
+import type { BoardConfig } from '../../ports/board-config'
 import { poll } from '../../../shared/util/follow'
-import type { GitCli } from '../../ports/git-cli'
-import type { AbsolutePath } from '../../../shared/brands'
+import { asObject } from '../../../shared/util/as-object'
+import type { AbsolutePath, EventId } from '../../../shared/brands'
 import { workflowRuns } from '../../../shared/contract/workflow-runs'
 import type { WindowRegistry } from '../../ports/window-registry'
 import type { Connection, WindowConnection } from '../../ports/connection'
-import type { AppData } from '../../ports/app-data'
+import type { WorkflowProfile } from '../../ports/workflow-profile'
+import type { EventSink } from '../../ports/event-sink'
 import type { EnvironmentFiles } from '../../ports/environment-files'
 import type { WorkflowCipher } from '../../ports/workflow-cipher'
+import type { WorkflowDecisions } from '../../ports/workflow-decisions'
 import { publish } from '../../page/publish'
 import {
   projectEvents,
   createRunMonitor,
   createWorkflowLibrary,
+  type Interceptors,
   type WorkflowExecutor,
   type WorkflowAuthority,
   type PrepareWorkspace
 } from '../../workflows'
 import type { AppRouter } from '../sender'
-import { environmentPathIn } from './window'
+import { environmentPathIn, windowStillIn } from './window'
 import { createBackgroundChecks, workflowConfigOf, type Board } from '../../workflow'
-import type { Worktrees } from '../../git'
+import type { GitReview, GitWorkflow, GitWorktrees } from '../../ports/git'
 import { planIndexes, matchesRepeat, type RepeatInput } from '../../../shared/workflow/repeat-check'
 import type { Ticket } from '../../../shared/workflow/model'
 import { columnOf, isReviewColumn } from '../../../shared/workflow/board'
-import { reviewHead } from '../../git'
-import { runningInJournal } from '../../workflows'
+import { runningInJournal, type JournalPage } from '../../workflows'
+import type { CoreEvent } from '../../../shared/contract/events'
 
 export interface RunActors {
   prepareWorkspace?: PrepareWorkspace | undefined
@@ -32,14 +36,35 @@ export interface RunActors {
   authority: WorkflowAuthority
 }
 interface Options {
+  trackActivity?: import('../../../shared/registration').TrackActivity
   board?: Board
-  worktrees?: Pick<Worktrees, 'details' | 'ticketWorktree'> & Partial<Pick<Worktrees, 'onViewsChanged'>>
-  gitCli: Pick<GitCli, 'head'>
+  worktrees?: Pick<GitWorktrees, 'details' | 'ticketWorktree'> & Partial<Pick<GitWorktrees, 'onViewsChanged'>>
+  /** HEAD für die Auslöser auf Git und der geprüfte Commit eines Tickets (Port `Git`, architecture/134). */
+  git: { workflow: Pick<GitWorkflow, 'head'>; review?: Pick<GitReview, 'head'> | undefined }
   files: EnvironmentFiles
-  appData: AppData
+  boardConfig: BoardConfig
+  workflows: WorkflowProfile
   registry: WindowRegistry
   workflowCipher?: WorkflowCipher | undefined
   workflowActors?: RunActors | undefined
+  /**
+   * Benannte Entscheidungen der Interaktionsseiten für wartende Zweige (agent-driven-interactions/22), aus dem Behälter
+   * der Beiträge; fehlt er, startet kein Workflow mit einem Entscheidungsschritt.
+   */
+  contributions?: { workflowDecisions(): WorkflowDecisions | undefined } | undefined
+  /** Ereignisse der Läufe, Aufgaben und Aktivierungen (architecture/128). */
+  events?: Pick<EventSink, 'publish'> | undefined
+  /** Der Strom im Hauptprozess und das Journal: Auslöser und Warteknoten hören darauf (architecture/129). */
+  feed?: TriggerFeed | undefined
+  /** Die Eingreifer der App vor Lauf und Aufgabe (architecture/136). */
+  interceptors?: Interceptors | undefined
+}
+
+/** Was die Auslöser vom Strom brauchen: jedes Ereignis und das Nachlesen, wie eine Verbindung es sieht. */
+export interface TriggerFeed {
+  accepts?(event: CoreEvent): boolean
+  every(handler: (event: CoreEvent) => void): () => void
+  since(cursor: EventId): Promise<JournalPage>
 }
 
 function validRequest(item: Ticket, input: RepeatInput) {
@@ -53,54 +78,104 @@ async function currentReview(parts: Options, environment: AbsolutePath, input: R
   const item = snapshot.tickets.find((t) => t.path === input.path && isReviewColumn(columnOf(t, config), config))
   if (!item) return false
   if (!validRequest(item, input)) return false
-  return (await reviewHead(parts.worktrees, environment, item)) === input.head
+  return (await reviewedHead(parts, environment, item)) === input.head
+}
+
+/** Der geprüfte Commit im Worktree des Tickets; nichts ohne Lesung. */
+async function reviewedHead(parts: Options, environment: AbsolutePath, item: Ticket) {
+  const head = await parts.git.review?.head(environment, item)
+  return head && 'value' in head ? head.value : undefined
 }
 
 export function routeWorkflowRuns(router: AppRouter, parts: Options) {
   const path = environmentPathIn(parts.registry)
   let closed = false
-  const polls = new Set<ReturnType<typeof poll>>()
-  const monitors = new Map<AbsolutePath, ReturnType<typeof createRunMonitor>>()
+  const monitors = new Map<
+    AbsolutePath,
+    {
+      local: ReturnType<typeof createRunMonitor>
+      timer: ReturnType<typeof poll>
+      ticks: import('../../ports/disposable').Disposable | undefined
+    }
+  >()
+  const pageOf = (environment: AbsolutePath) =>
+    parts.registry.environmentPages().find((item) => item.environment.path === environment)?.page
+  /** Das neueste Ereignis, das der Hauptprozess sah: Cursor neuer Aktivierungen und Warteknoten. */
+  let latest: EventId | undefined
+  /** Je Umgebung die Revision jedes Teils ihrer Ansicht (`workflow-runs.changed`, architecture/135). */
+  const revisions = new Map<AbsolutePath, { runs: number; triggers: number }>()
+  /** Ein Teil der Ansicht der Umgebung ist anders: seine nächste Revision an jedes ihrer Fenster. */
+  function changed(environment: AbsolutePath, part: 'runs' | 'triggers') {
+    const current = revisions.get(environment) ?? { runs: 0, triggers: 0 }
+    const revision = current[part] + 1
+    revisions.set(environment, { ...current, [part]: revision })
+    for (const item of parts.registry.environmentPages()) {
+      if (item.environment.path === environment) publish(item.page, workflowRuns.changed, { part, revision })
+    }
+  }
+  // Ein Ereignis weckt die Auslöser jeder Umgebung mit Fenster; ein Fenster, das eine Umgebung zeigt, holt nach.
+  const listening = parts.feed?.every((event) => {
+    latest = event.id
+    for (const [environment, { local }] of monitors) {
+      const page = pageOf(environment)
+      if (!page) continue
+      const opened = event.name === 'environment.opened' && asObject(event.payload)['environment'] === environment
+      void (opened ? local.open(page) : local.wake(event, page)).catch(() => undefined)
+    }
+  })
   function monitor(sender: WindowConnection) {
     const environment = path(sender)
     const existing = monitors.get(environment)
-    if (existing) return existing
+    if (existing) return existing.local
     const local = createRunMonitor({
       manualRepeat: (ticket) => parts.board?.state.reviewHistory?.record(environment, ticket, 'repeat'),
       environment,
-      triggers: projectEvents(environment, parts.files, parts.gitCli),
-      owns: (page) => !closed && !!page && !page.isClosed() && parts.registry.environmentOf(page)?.path === environment,
-      data: parts.appData,
+      events: parts.events,
+      interceptors: parts.interceptors,
+      triggers: {
+        ...projectEvents(environment, parts.files, parts.git.workflow),
+        refreshTickets: () => {
+          const page = pageOf(environment)
+          if (page) parts.board?.watch.refreshWorkflow(page)
+        },
+        latest: () => latest,
+        since: parts.feed?.since,
+        accepts: parts.feed?.accepts
+      },
+      decisions: () => parts.contributions?.workflowDecisions(),
+      owns: (page) => !closed && !!page && windowStillIn(parts.registry, page, environment),
+      data: parts.workflows,
       library: createWorkflowLibrary(parts.files, environment),
       cipher: parts.workflowCipher,
       prepareWorkspace: parts.workflowActors?.prepareWorkspace,
       executors: parts.workflowActors?.executors ?? [],
       authority: parts.workflowActors?.authority ?? (() => ({ allowed: false, connected: false, level: 'read-only' })),
-      changed(runId) {
-        for (const item of parts.registry.environmentPages()) {
-          if (item.environment.path === environment) publish(item.page, workflowRuns.changed, runId)
+      // Ohne Lauf meldet der Monitor die Aktivierungen.
+      changed: (runId) => changed(environment, runId ? 'runs' : 'triggers')
+    })
+    const ticks = parts.trackActivity?.(environment, 'workflowTick')
+    const timer = poll({
+      ms: 5000,
+      look: async () => parts.registry.environmentPages().find((item) => item.environment.path === environment)?.page,
+      same: () => false,
+      async apply(page, live) {
+        if (live()) {
+          ticks?.notify()
+          await local.tick(page)
         }
+        return true
+      },
+      failed: () => {
+        /* Beim nächsten Poll bleibt der letzte dauerhafte Prüfpunkt maßgeblich. */
       }
     })
-    monitors.set(environment, local)
-    polls.add(
-      poll({
-        ms: 5000,
-        look: async () => parts.registry.environmentPages().find((item) => item.environment.path === environment)?.page,
-        same: () => false,
-        async apply(page, live) {
-          if (live()) await local.tick(page)
-          return true
-        },
-        failed: () => {
-          /* Beim nächsten Poll bleibt der letzte dauerhafte Prüfpunkt maßgeblich. */
-        }
-      })
-    )
+    monitors.set(environment, { local, timer, ticks })
+    // Das erste Fenster seit dem Start der App: nachlesen und einmal vergleichen.
+    void local.open(sender).catch(() => undefined)
     return local
   }
   function live(root: AbsolutePath, sender: WindowConnection) {
-    return !closed && !sender.isClosed() && parts.registry.environmentOf(sender)?.path === root
+    return !closed && windowStillIn(parts.registry, sender, root)
   }
   async function repeat(root: AbsolutePath, sender: WindowConnection, input: RepeatInput, automatic = false) {
     if (!live(root, sender)) return { reason: 'changed' as const }
@@ -113,13 +188,10 @@ export function routeWorkflowRuns(router: AppRouter, parts: Options) {
   }
   const checks = createBackgroundChecks({
     original: (root, ticket) => parts.board?.state.assignments?.read(root, ticket),
-    head: async (root, item) => (await reviewHead(parts.worktrees, root, item)) ?? undefined,
+    head: (root, item) => reviewedHead(parts, root, item),
     start: (root, page, input) => repeat(root, page, input, true),
-    changed(root) {
-      for (const { page, environment } of parts.registry.environmentPages()) {
-        if (environment.path === root) publish(page, workflowRuns.changed, 'review')
-      }
-    }
+    // Die Prüfläufe stehen in derselben Liste wie die Läufe.
+    changed: (root) => changed(root, 'runs')
   })
   const board = parts.board
   // Das Board meldet je Verbindung; Prüfläufe starten nur aus einem Fenster dieser Umgebung.
@@ -169,15 +241,20 @@ export function routeWorkflowRuns(router: AppRouter, parts: Options) {
     async reviewBusy(root: AbsolutePath, ticket: string) {
       if (checks.busy(root, ticket)) return true
       const owner = parts.registry.environmentPages().find(({ environment }) => environment.path === root)?.page
-      const local = monitors.get(root) ?? (owner && live(root, owner) ? monitor(owner) : undefined)
+      const local = monitors.get(root)?.local ?? (owner && live(root, owner) ? monitor(owner) : undefined)
       await local?.ready
-      return checks.busy(root, ticket) || runningInJournal(parts.appData, root, ticket)
+      return checks.busy(root, ticket) || runningInJournal(parts.workflows, root, ticket)
     },
     dispose() {
       closed = true
+      listening?.()
       watch?.dispose()
       trees?.dispose()
-      for (const timer of polls) timer.close()
+      for (const { timer, ticks } of monitors.values()) {
+        timer.close()
+        ticks?.dispose()
+      }
+      monitors.clear()
       routes.dispose()
     }
   }

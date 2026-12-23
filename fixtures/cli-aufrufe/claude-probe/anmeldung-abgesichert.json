@@ -1,0 +1,16 @@
+[
+  {
+    "launcher": "print",
+    "args": [
+      "--safe-mode",
+      "--setting-sources",
+      "",
+      "auth",
+      "status",
+      "--json"
+    ],
+    "env": {},
+    "stdin": "",
+    "cwd": "/projekt"
+  }
+]

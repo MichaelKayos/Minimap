@@ -1,0 +1,57 @@
+/** Der Baustein `architecture` (agent-driven-interactions/50): C4-Sichten, Navigation, Belege und Textalternative. */
+import type { InteractionArchitectureMessages } from '../de/interaction-architecture'
+
+export const interactionArchitecture: InteractionArchitectureMessages = {
+  views: 'View',
+  viewKind: {
+    context: 'System context',
+    container: 'Containers',
+    component: 'Components',
+    code: 'Code',
+    landscape: 'System landscape',
+    dynamic: 'Dynamic',
+    deployment: 'Deployment'
+  },
+  elementKind: {
+    person: 'Person',
+    system: 'System',
+    container: 'Container',
+    component: 'Component',
+    code: 'Code',
+    node: 'Node',
+    infra: 'Infrastructure',
+    instance: 'Instance'
+  },
+  viewOption: (kind, title) => `${kind} · ${title}`,
+  back: (title) => `Back to ${title}`,
+  up: (title) => `Level up: ${title}`,
+  down: (title) => `Level down: ${title}`,
+  zoomOut: 'Zoom out',
+  zoomIn: 'Zoom in',
+  zoom: (percent) => `${percent} %`,
+  zoomLabel: (percent) => `Zoom ${percent} %, reset`,
+  display: 'Display',
+  diagram: 'Diagram',
+  text: 'Text',
+  diagramOf: (title) => `Diagram: ${title}`,
+  textOf: (title) => `Text: ${title}`,
+  revision: (revision) => `Revision ${revision.slice(0, 9)}`,
+  environment: (environment) => `Environment ${environment}`,
+  technology: 'Technology',
+  responsibility: 'Responsibility',
+  boundary: (label) => `In ${label}`,
+  runs: (label) => `Runs ${label}`,
+  source: 'Source',
+  openSource: 'Open location',
+  notFound: 'File not in this environment',
+  openFailed: 'Location not opened',
+  assumption: 'Assumption',
+  outside: 'No boundary',
+  connections: 'Connections',
+  selection: 'Selection',
+  stepped: (step, text) => `${step}. ${text}`,
+  link: (from, to, label, protocol) => `${from} → ${to}: ${label} · ${protocol}`,
+  legend: 'Legend',
+  legendBoundary: 'Boundary',
+  legendLink: 'Connection: action · protocol'
+}

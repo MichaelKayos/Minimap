@@ -44,7 +44,8 @@ nordlicht(({ openProject }) => {
   test.describe('Eigenschaft › Werkzeuge „extensions“ über HTTP', () => {
     test.afterEach(async () => {
       await inPage(() => window.minimap.mcpEndpoint.stop()).catch(() => undefined)
-      await inPage(() => window.minimap.extensionDevelopment.setOn({ on: false })).catch(() => undefined)
+      // Die Erweiterungs-Entwicklung wieder aus, wie frisch (erweiterungen/32).
+      await setSettings({ pluginSwitches: {} }).catch(() => undefined)
       await setSettings({ mcpEndpointPort: 47615 }).catch(() => undefined)
       await rm(extension, { recursive: true, force: true })
     })
@@ -57,10 +58,11 @@ nordlicht(({ openProject }) => {
         await writeFile(join(extension, 'extension.json'), JSON.stringify(manifest))
         await writeFile(join(extension, 'dist', 'renderer.js'), 'export default {}')
         await openProject()
+        // Den Entwicklermodus gibt es mit der Erweiterungs-Entwicklung, standardmäßig aus (erweiterungen/32).
+        await setSettings({ pluginSwitches: { 'extension-development': 'on' } })
         const chooseFolder = await host.mockDialog('chooseFolder')
         try {
           await chooseFolder.resolveWith(extension)
-          expect(await inPage(() => window.minimap.extensionDevelopment.setOn({ on: true }))).toEqual({ saved: true })
           // Der gewählte Ordner, wie das System ihn nennt (unter macOS etwa mit /private davor).
           expect(await inPage(() => window.minimap.extensionDevelopment.chooseFolder())).toHaveProperty('folder')
         } finally {

@@ -15,7 +15,7 @@ import {
 import { derivationSourceSchema, derivationTextSchema } from '../work-contexts/derivations'
 import { idSchema } from '../work-contexts/model'
 import { event, none, request } from './define'
-import { access } from './work-contexts'
+import { access, confirmedAt } from './work-contexts'
 
 const session = v.pipe(v.string(), v.nonEmpty(), v.maxLength(200))
 const done = access<true>(v.literal(true))
@@ -39,5 +39,5 @@ export const workContextContinuations = {
     out: done
   }),
   drop: request('work-context-continuations.drop', { in: v.object({ session }), out: done }),
-  changed: event('work-context-continuations.changed', v.object({ session }))
+  changed: event('work-context-continuations.changed', v.object({ session, ...confirmedAt }), { role: 'state' })
 }

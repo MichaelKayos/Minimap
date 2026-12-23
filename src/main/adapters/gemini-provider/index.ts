@@ -10,16 +10,25 @@ import type { DesktopArchive, SessionMetadata } from '../../ports/agent-session-
 import type { FileWatcher } from '../../ports/file-watcher'
 import type { HostPlatform } from '../../ports/host-platform'
 import { fromSession, sessionReadSupport } from '../turn-stream'
-import { createGeminiCli, defaultGeminiDataDir, findAgyBinary, type GeminiCliDeps } from './cli'
+import { createGeminiCli, defaultGeminiDataDir, type GeminiCliDeps } from './cli'
 import { listGeminiSessions } from './conversations'
 import { createGeminiDirectTerminal, listGeminiAgents } from './interactive'
 import { watchGeminiTranscripts } from './transcript'
 import { geminiTurns, type GeminiPrintRunner } from './turns'
+import type { PromptText } from '../../../shared/prompts/compose'
+import type { AgentCli, CliCalls } from '../../ports/agent-cli'
+import type { ReadBranches } from '../../../shared/cli-calls/template'
 
 interface GeminiProviderDeps extends GeminiCliDeps {
   print?: GeminiPrintRunner | undefined
   /** Die Variablen des MCP-Endpunkts für Turns ohne Terminal (mcp-server/03, Q9). */
   environment?: (() => Readonly<Record<string, string>>) | undefined
+  /** Die Texte des Katalogs in der Sprache der App für die Turns (cli-aufrufe/17). */
+  promptText?: PromptText | undefined
+  /** Der Startdienst über dem Port von `agy` für die Turns (`createCliCalls`, cli-aufrufe/05). */
+  launch: (cli: AgentCli) => CliCalls
+  /** Branch und Basis des Startordners für Vorlagenvariablen in den Zusätzen beim Fortsetzen (cli-aufrufe/35, Q26). */
+  branches?: ReadBranches | undefined
 }
 
 const EMPTY_DESKTOP_ARCHIVE: DesktopArchive = {
@@ -27,20 +36,20 @@ const EMPTY_DESKTOP_ARCHIVE: DesktopArchive = {
   close: () => {}
 }
 
-export function geminiProvider(
-  platform: Pick<HostPlatform, 'id' | 'shellVariables'>,
-  watcher: FileWatcher,
-  deps: GeminiProviderDeps = {}
-) {
-  const cli = createGeminiCli(platform, deps)
+export function geminiProvider(platform: Pick<HostPlatform, 'id'>, watcher: FileWatcher, deps: GeminiProviderDeps) {
+  const cli = createGeminiCli(deps)
   const home = deps.homeDir ?? homedir
-  const resolveBinary = deps.findBinary ?? (() => findAgyBinary(platform, home()))
+  const resolveBinary = deps.findBinary
   const resolveDataDir = deps.dataDir ?? (() => defaultGeminiDataDir(home()))
   const turns = geminiTurns({
     findBinary: resolveBinary,
     authStatus: () => cli.authStatus(),
     print: deps.print,
-    environment: deps.environment
+    environment: deps.environment,
+    promptText: deps.promptText,
+    launch: deps.launch,
+    help: () => cli.help(),
+    ...(deps.stored && { overrides: () => deps.stored?.('antigravity.turn') ?? {} })
   })
 
   const loadSessions = () => listGeminiSessions(resolveDataDir(), () => cli.listConversationsRaw())
@@ -61,7 +70,11 @@ export function geminiProvider(
     liveJobAttachId: async () => undefined
   }
 
-  const sessions = createGeminiDirectTerminal(() => cli.resolveBinary(), resolveDataDir, platform.id)
+  const sessions = createGeminiDirectTerminal(() => cli.resolveBinary(), resolveDataDir, platform.id, {
+    overrides: () => deps.stored?.('antigravity.terminal') ?? {},
+    help: () => cli.help(),
+    ...(deps.branches && { branches: deps.branches })
+  })
   return {
     instanceId: 'gemini',
     authStatus: () => cli.authStatus(),
@@ -80,7 +93,7 @@ export function geminiProvider(
         const effort = efforts.find((item) => item === options.effort)
         if (options.effort && !effort) return { reason: 'unavailable' as const }
         const reply = await sessions.startCommand(
-          { folder: '', model: options.model, mode: options.mode, effort, ...(prompt && { prompt }) },
+          { folder: '', model: options.model, profile: options.profile, effort, ...(prompt && { prompt }) },
           cwd,
           env
         )

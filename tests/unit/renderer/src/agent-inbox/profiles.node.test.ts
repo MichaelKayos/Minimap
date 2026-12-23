@@ -37,7 +37,7 @@ describe('Profil anlegen: Felder und Befehl (infrastructure/27)', () => {
       description: label,
       body: prompt,
       capabilities: ['implementer', 'implementation'],
-      capabilityProfile: 'edit'
+      capabilityProfile: 'workspace'
     })
     expect(preparedFields({ ...editableProfile(), name: 'Bau' }, 'review', presets())).toMatchObject({
       name: 'Bau',

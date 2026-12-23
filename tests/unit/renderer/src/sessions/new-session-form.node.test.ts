@@ -14,8 +14,7 @@ const input = (fields: Partial<NewSessionInput> = {}): NewSessionInput => ({
   folder: '',
   model: '',
   effort: '',
-  permissionMode: '',
-  mode: '',
+  profile: '',
   name: '',
   prompt: '',
   ...fields
@@ -35,14 +34,16 @@ describe('Eingeklappte Zeile der Optionen', () => {
       { value: '' as const, label: 'Standard' },
       { value: 'high' as const, label: 'high' }
     ],
-    permissionModes: [
-      { value: '' as const, label: 'Standard' },
-      { value: 'plan' as const, label: 'Planen' }
-    ],
-    geminiModes: [
-      { value: '' as const, label: 'Standard' },
-      { value: 'accept-edits' as const, label: 'Änderungen annehmen' }
-    ]
+    profiles: {
+      claude: [
+        { value: '' as const, label: 'Standard' },
+        { value: 'read-only' as const, label: 'Nur lesen' }
+      ],
+      gemini: [
+        { value: '' as const, label: 'Standard' },
+        { value: 'workspace' as const, label: 'Arbeitsordner freigeben' }
+      ]
+    }
   }
 
   const providerLabels = { claude: 'Claude', gemini: 'Gemini' }
@@ -54,17 +55,17 @@ describe('Eingeklappte Zeile der Optionen', () => {
   })
 
   it('nennt die Beschriftung der Wahl für Claude', () => {
-    expect(values({ model: 'opus', permissionMode: 'plan' })).toEqual([
+    expect(values({ model: 'opus', profile: 'read-only' })).toEqual([
       'provider=Claude',
       'model=Opus',
       'effort=Standard',
-      'permissionMode=Planen'
+      'permissionMode=Nur lesen'
     ])
   })
 
-  it('nennt Anbieter, Modell, Modus und Aufwand für Gemini', () => {
-    expect(values({ providerId: 'gemini', model: 'gemini-4-neon-high', mode: 'accept-edits', effort: 'high' })).toEqual(
-      ['provider=Gemini', 'model=Gemini 4 Neon High', 'mode=Änderungen annehmen', 'effort=high']
+  it('nennt Anbieter, Modell, Aufwand und Profil für Gemini', () => {
+    expect(values({ providerId: 'gemini', model: 'gemini-4-neon-high', profile: 'workspace', effort: 'high' })).toEqual(
+      ['provider=Gemini', 'model=Gemini 4 Neon High', 'effort=high', 'permissionMode=Arbeitsordner freigeben']
     )
   })
 
@@ -85,25 +86,25 @@ describe('Anfrage zum Start', () => {
       folder: 'src',
       model: undefined,
       effort: undefined,
-      permissionMode: undefined,
+      profile: undefined,
       name: 'n',
       prompt: 'p'
     })
   })
 
   it('übernimmt die Wahl für Claude', () => {
-    const request = startRequest(input({ model: 'opus', effort: 'high', permissionMode: 'plan' }))
-    expect(request).toMatchObject({ providerId: 'claude', model: 'opus', effort: 'high', permissionMode: 'plan' })
+    const request = startRequest(input({ model: 'opus', effort: 'high', profile: 'read-only' }))
+    expect(request).toMatchObject({ providerId: 'claude', model: 'opus', effort: 'high', profile: 'read-only' })
   })
 
-  it('übergibt providerId und mode für Gemini ohne permissionMode', () => {
+  it('übergibt providerId und Profil für Gemini, ohne Arbeitsstand-Zugang', () => {
     const request = startRequest(
       input({
         providerId: 'gemini',
         model: 'gemini-4-neon-high',
-        mode: 'accept-edits',
+        profile: 'workspace',
         effort: 'medium',
-        permissionMode: 'plan'
+        workContexts: true
       })
     )
     expect(request).toEqual({
@@ -111,7 +112,7 @@ describe('Anfrage zum Start', () => {
       folder: '',
       model: 'gemini-4-neon-high',
       effort: 'medium',
-      mode: 'accept-edits',
+      profile: 'workspace',
       name: '',
       prompt: ''
     })

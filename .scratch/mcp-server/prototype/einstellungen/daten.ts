@@ -20,7 +20,8 @@ import type {
 import { lineDiff } from '@src/shared/util/line-diff'
 
 /** Die Server, die nach außen gehen und einen Projekteintrag haben (Q2, Q13). */
-export type SharedServer = McpServerName
+/** Die Server des Clickdummys; `minimap` (agenten-zugriff/14) steht ohne Werkzeuge und Aufrufe daneben. */
+export type SharedServer = Exclude<McpServerName, 'minimap'>
 export const SHARED_SERVERS: readonly SharedServer[] = ['extensions', 'inbox']
 
 export type EntryState = ProjectEntryState
@@ -104,7 +105,9 @@ export function monitorOf(running: boolean, load: boolean, long: boolean): McpMo
   })
   return {
     clients: running ? [...clients('extensions', count, 1, long), ...clients('inbox', load ? count : 1, 100, false)] : [],
-    servers: { extensions: activity('extensions', load ? 4000 : 14), inbox: activity('inbox', load ? 200 : 3) }
+    servers: { extensions: activity('extensions', load ? 4000 : 14), inbox: activity('inbox', load ? 200 : 3),
+      minimap: { mounted: true, tools: [], callCount: 0, calls: [] }
+    }
   }
 }
 

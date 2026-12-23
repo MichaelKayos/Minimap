@@ -1,8 +1,11 @@
 // `claude --bg` im Terminal, wie Claude Code bei einem neuen Ordner: fragt nach
 // dem Vertrauen. „j“ startet eine Session (Eintrag in agents.json), „n“ bricht ab.
+// Den Aufruf der App (`--bg …`) schreibt es nach start-args.json neben agents.json (cli-aufrufe/31).
 const { readFileSync, writeFileSync } = require('node:fs')
+const { dirname, join } = require('node:path')
 
-const [agentsFile] = process.argv.slice(2)
+const [agentsFile, ...call] = process.argv.slice(2)
+writeFileSync(join(dirname(agentsFile), 'start-args.json'), JSON.stringify(call))
 // Die App startet das Terminal im Startordner der Session.
 const cwd = process.cwd()
 const attachId = 'vertraut1'

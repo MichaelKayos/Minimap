@@ -3,7 +3,6 @@ import * as v from 'valibot'
 import { childEntry, type AbsolutePath, type EntryPath } from '../../shared/brands'
 import {
   changeEvidence,
-  evidenceState,
   samePoint,
   type EvidenceReply,
   type EvidenceChange,
@@ -15,8 +14,7 @@ import { MAX_TICKET_IMAGES, ticketImageExtensions } from '../../shared/workflow/
 import { sniffImageType, imageTypeOfPath, TICKET_ASSETS } from '../../shared/workflow/images'
 import { relativePath } from '../../shared/workflow/paths'
 import { ticketTarget } from '../../shared/workflow/write-plan'
-import { asObject } from '../../shared/util/as-object'
-import { APP_FILES, type AppData } from '../ports/app-data'
+import type { ReviewProfile } from '../ports/review-profile'
 import type { EnvironmentFiles } from '../ports/environment-files'
 import type { BoardState } from './board'
 import { copyOfTicket } from './worktree-board'
@@ -25,17 +23,10 @@ const failed = { reason: 'failed' } as const
 const invalid = { reason: 'invalid' } as const
 const missing = { reason: 'missing' } as const
 const changed = { reason: 'changed' } as const
-const file = APP_FILES.pointEvidence
 interface Folder {
   base: AbsolutePath
   dir: EntryPath
   number: string
-}
-
-function decode(value: unknown): EvidenceReply {
-  if (value === undefined) return { entries: [] }
-  const reply = v.safeParse(evidenceState, value)
-  return reply.success ? reply.output : invalid
 }
 
 /** Kein Verweis in einem Teil des Pfads, auch nicht auf einen anderen Ordner im Projekt. */
@@ -90,17 +81,15 @@ function patch(entries: PointEvidence[], input: EvidenceChange, asset?: PointAss
 }
 
 export function createPointEvidence(
-  data: AppData,
+  data: ReviewProfile,
   files: EnvironmentFiles,
   state: Pick<BoardState, 'worktreesOf'>,
   environment: AbsolutePath,
   root: string
 ) {
-  const key = (path: string) => JSON.stringify([environment, path])
   function read(path: string): EvidenceReply {
     if (ticketTarget(root, path) !== path) return invalid
-    const stored = data.readChecked(file)
-    return stored.ok ? decode(stored.value?.[key(path)]) : failed
+    return data.evidence(environment, path)
   }
   async function folder(path: string): Promise<Folder | undefined> {
     const entry = ticketTarget(root, path)
@@ -118,16 +107,7 @@ export function createPointEvidence(
   }
 
   function update(input: EvidenceChange, asset?: PointAsset): EvidenceReply {
-    const id = key(input.path)
-    let result: EvidenceReply = failed
-    data.update(file, (current) => {
-      const stored = asObject(current)
-      const before = decode(stored[id])
-      result = 'reason' in before ? before : patch(before.entries, input, asset)
-      if ('reason' in result) return
-      return { ...stored, [id]: result }
-    })
-    return result
+    return data.evidence(environment, input.path, (before) => patch(before.entries, input, asset))
   }
 
   async function change(input: EvidenceChange): Promise<EvidenceReply> {

@@ -9,6 +9,7 @@ import type { Language } from '../i18n'
 import { newTicketText, type NewTicket } from './apply-change'
 import { nextNumber } from './board'
 import { featureSpecMarkdown, setSpecEpic } from './epics'
+import { autopilotSpec } from './feature-autopilot'
 import { sniffImageType, TICKET_ASSETS, ticketImageName } from './images'
 import { editFeatureSpec, featureInfo, ISSUE_FILE, removeField, setField, ticketLocation } from './markdown'
 import { MAX_TICKET_IMAGE_BYTES, MAX_TICKET_IMAGES, type TicketImage } from './model'
@@ -102,27 +103,34 @@ export function sunsetNote(language: Language, date: string, previousStatus: str
   return sunsetNotes[language](date, previousStatus, reason.replace(/\s+/g, ' ').trim())
 }
 
-/** Die neue `spec.md` für „Feature bearbeiten“; `current`: der Text der Datei, `undefined` ohne sie. */
+/**
+ * Die neue `spec.md` für „Feature bearbeiten“; `current`: der Text der Datei, `undefined` ohne sie.
+ * `epic` und `autopilot` (always-on-agents/20): ohne Angabe bleibt die Zeile, wie sie ist.
+ */
 export function editedFeatureSpec(
   current: string | undefined,
   feature: { title: string },
-  input: { title: string; description: string; epic?: string | undefined },
+  input: { title: string; description: string; epic?: string | undefined; autopilot?: boolean | undefined },
   language: Language
 ): string {
+  const marked = (text: string): string =>
+    input.autopilot === undefined ? text : (autopilotSpec(text, input, input.autopilot, language) ?? text)
   if (current === undefined) {
-    return featureSpecMarkdown({
-      title: input.title,
-      description: input.description.trim(),
-      epic: input.epic,
-      ticketsHeading: fileHeadings[language].tickets
-    })
+    return marked(
+      featureSpecMarkdown({
+        title: input.title,
+        description: input.description.trim(),
+        epic: input.epic,
+        ticketsHeading: fileHeadings[language].tickets
+      })
+    )
   }
   const edited = editFeatureSpec(
     current,
     { title: feature.title },
     { title: input.title, description: input.description }
   )
-  return input.epic === undefined ? edited : setSpecEpic(edited, input.epic || undefined)
+  return marked(input.epic === undefined ? edited : setSpecEpic(edited, input.epic || undefined))
 }
 
 /**

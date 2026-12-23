@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { de } from '@src/shared/i18n/de'
-import type { ProviderTarget } from '@src/shared/sessions/provider-offer'
+import type { ProviderTarget } from '@src/shared/sessions/provider-target'
 import { blockWord, canOpen, continuationTargets, loadedCount } from '@src/renderer/src/sessions/continuation'
 
 const target = (instanceId: string, kind: 'native' | 'terminal') => ({ instanceId, kind }) as unknown as ProviderTarget

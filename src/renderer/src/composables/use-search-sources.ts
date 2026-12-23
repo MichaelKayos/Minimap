@@ -5,10 +5,13 @@ import type { SearchGroup, SearchHit, SearchSource } from '../search/app-search'
 import { actionSource } from '../search/sources/actions'
 import { textSource } from '../search/sources/text'
 import { corePlugins } from '../../../shared/plugins'
+import { switchedOff } from '../../../shared/plugins/order'
 import { stoppedCommands } from '../../../shared/plugins/registry'
+import { settingsOpeners } from '../search/settings-openers'
 import { useAppCommandsStore } from '../stores/app-commands'
 import { useEnvironmentStore } from '../stores/environment'
 import { useSettingsStore } from '../stores/settings'
+import { useSettingsPageStore } from '../stores/settings-page'
 import { useStartupStore } from '../stores/startup'
 import { useUserExtensionsStore } from '../stores/user-extensions'
 import type { SimplePage } from '../frame/pages'
@@ -20,6 +23,7 @@ import { useEnvironmentSearchSources } from './use-environment-search-sources'
 import { useFileSource } from './use-file-source'
 import { currentLanguage, useMessages } from './use-i18n'
 import { useRecentSearch } from './use-recent-search'
+import { useSidebarActions } from './use-sidebar-actions'
 import { showWorkspaceSwitcher } from './use-workspace-switcher'
 import { useTextSearchRun } from './use-text-search'
 
@@ -37,6 +41,48 @@ interface SearchSources {
 }
 
 /**
+ * Befehle und Seiten der Nutzer-Erweiterungen als Aktionen der Suche (erweiterungen/10): aus dem Manifest, Code erst
+ * beim Ausführen.
+ */
+function useExtensionActions() {
+  const users = useUserExtensionsStore()
+  const view = useViewStore()
+  void users.load()
+  return () =>
+    users.actions(currentLanguage()).map(({ id, title, kind, plugin, own }) => ({
+      id,
+      title,
+      run: () =>
+        kind === 'command'
+          ? void users.run(plugin, own)
+          : void view.navigate([{ type: 'park' }, { type: 'page', kind: id as SimplePage }])
+    }))
+}
+
+/** Die Befehle der Oberfläche, die eine Aktion der Suche in einer Umgebung auslöst; `stopped` sind die abgeschalteten. */
+function useUiCommands() {
+  const switcher = useWorkspaceSwitcherStore()
+  const navigation = useWorkflowNavigationStore()
+  const workflowDialogs = useWorkflowDialogsStore()
+  const sidebarActions = useSidebarActions()
+  const settingsPage = useSettingsPageStore()
+  return (stopped: ReadonlySet<string>) => ({
+    // Befehle der Kern-Erweiterungen, die ihre Zeile in den Einstellungen öffnen (erweiterungen/32).
+    ...settingsOpeners(
+      corePlugins,
+      stopped,
+      (id) => void sidebarActions.settings('extensions').then(() => settingsPage.openExtension(id))
+    ),
+    'workspace-switcher': () => showWorkspaceSwitcher(switcher, document.activeElement),
+    // Der Dialog gehört zum Feature Backlog (workflow-board/62).
+    'requirements-import': () => {
+      navigation.showFeatures()
+      workflowDialogs.show({ kind: 'import' })
+    }
+  })
+}
+
+/**
  * Das Register der Quellen (Q32): Hier bekommt jede Quelle ihre Daten aus den
  * Stores, die Quelle selbst ist ein reines Modul unter `search/sources/`. Eine
  * neue Quelle ist dort eine Datei und hier eine Zeile in `sources`.
@@ -45,25 +91,12 @@ export function useSearchSources(): SearchSources {
   const t = useMessages()
   const environments = useEnvironmentStore()
   const startup = useStartupStore()
-  const switcher = useWorkspaceSwitcherStore()
   const commands = useAppCommandsStore()
   const view = useViewStore()
   const settings = useSettingsStore()
-  const navigation = useWorkflowNavigationStore()
-  const workflowDialogs = useWorkflowDialogsStore()
   const inEnvironment = computed(() => !!environments.environment)
-  // Befehle und Seiten der Nutzer-Erweiterungen (erweiterungen/10): aus dem Manifest, Code erst beim Ausführen.
-  const users = useUserExtensionsStore()
-  void users.load()
-  const extensionActions = () =>
-    users.actions(currentLanguage()).map(({ id, title, kind }) => ({
-      id,
-      title,
-      run: () =>
-        kind === 'command'
-          ? void users.run(id.slice(0, id.indexOf('.')), id.slice(id.indexOf('.') + 1))
-          : void view.navigate([{ type: 'park' }, { type: 'page', kind: id as SimplePage }])
-    }))
+  const extensionActions = useExtensionActions()
+  const uiCommands = useUiCommands()
 
   // Ob eine Aufzeichnung läuft, weiß nur der Hauptprozess; er prüft beim Ausführen noch einmal.
   const recording = ref(false)
@@ -73,6 +106,7 @@ export function useSearchSources(): SearchSources {
   )
 
   // Der Stand kommt erst beim Suchen: So beginnt eine Änderung die offene Suche nicht neu.
+  const stopped = () => stoppedCommands(corePlugins, switchedOff(corePlugins, settings.values.pluginSwitches))
   const actions = actionSource({
     read: () => ({
       messages: t.value,
@@ -83,19 +117,10 @@ export function useSearchSources(): SearchSources {
         recording: recording.value
       },
       fileOpen: view.activeFile !== undefined,
-      stopped: stoppedCommands(corePlugins, settings.values.disabledPlugins),
+      stopped: stopped(),
       extensions: inEnvironment.value ? extensionActions() : [],
       // Die Suche ist schon zu: Der Fokus ist zurück beim Auslöser.
-      ui: inEnvironment.value
-        ? {
-            'workspace-switcher': () => showWorkspaceSwitcher(switcher, document.activeElement),
-            // Der Dialog gehört zum Feature Backlog (workflow-board/62).
-            'requirements-import': () => {
-              navigation.showFeatures()
-              workflowDialogs.show({ kind: 'import' })
-            }
-          }
-        : {}
+      ui: inEnvironment.value ? uiCommands(stopped()) : {}
     }),
     run: commands.run
   })

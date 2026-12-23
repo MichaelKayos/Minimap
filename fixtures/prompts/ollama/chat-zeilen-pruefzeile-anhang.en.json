@@ -1,0 +1,70 @@
+{
+  "model": "qwen3:1.7b",
+  "stream": true,
+  "messages": [
+    {
+      "role": "system",
+      "content": "You are a coding assistant inside Minimap, running on a local model.\nWorking folder: <arbeitsordner>\nTools: read_file, list_dir, search, edit_file, write_file. Paths are relative to the working folder; nothing outside it is reachable.\nEvery file change waits for the user to approve it. If a change is declined, do not repeat it unasked.\nRead only what you need: prefer search and short excerpts over whole files.\nAnswer in the language the user writes in. Be brief.\n\nProject instructions (AGENTS.md):\nRegel aus AGENTS: kurz antworten."
+    },
+    {
+      "role": "user",
+      "content": "{\"kind\":\"lines\",\"entry\":\"src/main.ts\",\"from\":2,\"to\":3,\"text\":\"zwei\\ndrei\\n\"}\n{\"kind\":\"review-line\",\"sequence\":4,\"entry\":\"src/main.ts\",\"side\":\"diff\",\"version\":\"v1\",\"line\":7,\"text\":\"Warum so?\"}\n{\"kind\":\"attachment\",\"name\":\"notizen.txt\",\"text\":\"Notiz\"}\nWas steht da?"
+    }
+  ],
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "read_file",
+        "description": "Read a file.",
+        "parameters": {
+          "type": "object"
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "list_dir",
+        "description": "List a folder.",
+        "parameters": {
+          "type": "object"
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "search",
+        "description": "Search.",
+        "parameters": {
+          "type": "object"
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "edit_file",
+        "description": "Edit.",
+        "parameters": {
+          "type": "object"
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "write_file",
+        "description": "Write.",
+        "parameters": {
+          "type": "object"
+        }
+      }
+    }
+  ],
+  "think": false,
+  "options": {
+    "num_ctx": 8192
+  }
+}

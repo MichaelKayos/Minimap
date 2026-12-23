@@ -247,10 +247,13 @@ export function memoryFilesConformance(
   methods: readonly string[],
   create: (
     entries: Record<string, Uint8Array>,
-    readOnly: string[]
+    readOnly: string[],
+    folders: string[]
   ) => {
     files: EnvironmentFiles
     contents(): ReadonlyMap<string, Uint8Array>
+    /** Ordner, auch leere; ohne die Methode nur die aus den Dateien. */
+    folders?(): ReadonlySet<string>
   }
 ): void {
   const inside = `${WORLD}/`
@@ -273,7 +276,10 @@ export function memoryFilesConformance(
       const readOnly = nodes
         .filter((node) => node.mode === READ_ONLY_MODE && node.path.startsWith(inside))
         .map((node) => node.path.slice(inside.length))
-      const memory = create(entries, readOnly)
+      const folders = nodes
+        .filter((node) => node.kind === 'folder' && node.path.startsWith(inside))
+        .map((node) => node.path.slice(inside.length))
+      const memory = create(entries, readOnly, folders)
       await play(example, nodes, {
         files: memory.files,
         environment: `/speicher/${WORLD}`,
@@ -284,7 +290,8 @@ export function memoryFilesConformance(
             kind: 'file',
             bytes: [...data],
             ...(readOnly.includes(path) ? { mode: READ_ONLY_MODE } : {})
-          }))
+          })),
+          ...[...(memory.folders?.() ?? [])].map((path): TreeNode => ({ path: `${inside}${path}`, kind: 'folder' }))
         ]
       })
     })

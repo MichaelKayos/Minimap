@@ -17,25 +17,28 @@ export function linkNamesTarget(text: string, uri: string): boolean {
 
 /**
  * Wohin ein Link des Programms (OSC 8) führt: ins Web (`http`, `https`), zu
- * einer Datei (`file`, terminal/59) oder woandershin; das öffnet die App nicht.
+ * einer Datei (`file`, terminal/59), in die App selbst (`minimap:`, etwa eine
+ * Interaktion, agent-driven-interactions/34) oder woandershin; das öffnet die App nicht.
  */
-export function linkKindOf(uri: string): 'web' | 'file' | 'other' {
+export function linkKindOf(uri: string): 'web' | 'file' | 'internal' | 'other' {
   if (/^https?:\/\//i.test(uri)) return 'web'
+  if (/^minimap:/i.test(uri)) return 'internal'
   return /^file:/i.test(uri) ? 'file' : 'other'
 }
 
 /**
  * Was ein Klick auf einen Link des Programms (OSC 8) tut: Eine Datei öffnet in der App
- * (`file`); ein Web-Link, dessen Text sein Ziel nennt, öffnet im Browser (`open`), nennt der
- * Text ein anderes, fragt die App mit der vollen Adresse (`ask`, A2); jede andere Adresse,
- * etwa `mailto:`, tut nichts. Den Text liest es nur für Web-Links.
+ * (`file`), einen Verweis in die App prüft die zuständige Erweiterung (`internal`); ein
+ * Web-Link, dessen Text sein Ziel nennt, öffnet im Browser (`open`), nennt der Text ein anderes,
+ * fragt die App mit der vollen Adresse (`ask`, A2); jede andere Adresse, etwa `mailto:`, tut nichts.
+ * Den Text liest es nur für Web-Links.
  */
 export function linkActivation(
   uri: string,
   text: () => string
-): { kind: 'file' } | { kind: 'open' } | { kind: 'ask'; text: string } | { kind: 'none' } {
+): { kind: 'file' } | { kind: 'internal' } | { kind: 'open' } | { kind: 'ask'; text: string } | { kind: 'none' } {
   const kind = linkKindOf(uri)
-  if (kind === 'file') return { kind: 'file' }
+  if (kind === 'file' || kind === 'internal') return { kind }
   if (kind !== 'web') return { kind: 'none' }
   const shown = text()
   return linkNamesTarget(shown, uri) ? { kind: 'open' } : { kind: 'ask', text: shown }

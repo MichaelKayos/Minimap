@@ -4,6 +4,9 @@ import { dirname, join, resolve } from 'node:path'
 import { promisify } from 'node:util'
 import * as v from 'valibot'
 import { parsedJson } from '../../../shared/workflow/repo-config'
+import { codexProbeValues } from '../../../shared/cli-calls/codex'
+import type { PathOverrides } from '../../../shared/cli-calls/types'
+import { codexProbe } from './call'
 
 export const qualified = '0.175.0'
 export type Evidence = 'approval' | 'read-only' | 'blocked'
@@ -106,13 +109,21 @@ async function document(directory: string, name: string) {
 }
 
 // Lokale Schemaausgabe ohne Zugang, Anfrage an ein Modell oder Lesen von Benutzerthreads.
-export async function probeProtocol(file: string, root: string, env: NodeJS.ProcessEnv): Promise<Evidence> {
+export async function probeProtocol(
+  file: string,
+  root: string,
+  env: NodeJS.ProcessEnv,
+  overrides: PathOverrides = {}
+): Promise<Evidence> {
   const base = resolve(root)
   const path = await mkdtemp(join(base, 'protocol-'))
   if (dirname(path) !== base) return 'blocked'
   try {
-    await promisify(execFile)(file, ['app-server', 'generate-json-schema', '--out', path], {
-      env: { ...env, CODEX_HOME: path },
+    // Das Profil der Probe ist der leere Zielordner; die übrige Umgebung kommt aus `planEnvironment`.
+    const probe = codexProbe(codexProbeValues('schema', path), { CODEX_HOME: path }, overrides)
+    if ('reason' in probe) return 'blocked'
+    await promisify(execFile)(file, [...probe.args], {
+      env: { ...env, ...probe.env },
       cwd: path,
       windowsHide: true,
       timeout: 10000

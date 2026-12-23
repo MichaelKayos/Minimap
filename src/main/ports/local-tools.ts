@@ -6,6 +6,7 @@
 import type { AbsolutePath, EntryPath, SessionId } from '../../shared/brands'
 import type { ExtensionToolAnswer, ExtensionToolName } from '../../shared/extension-tools/tools'
 import type { Refused } from '../../shared/file-problem'
+import type { PromptTextOf } from '../../shared/prompts/text-of'
 import type { ToolApproval, ToolReason, ToolSource } from '../../shared/local-agent/tools'
 import type { StudioRefusal } from '../../shared/studio/studio-refusal'
 import type { MailToolAction, NativeReply } from './native-agent-provider'
@@ -40,6 +41,8 @@ export interface ToolContext {
   signal?: AbortSignal | undefined
   /** Die Kennung des Aufrufs beim Modell; die Mail-Werkzeuge erkennen damit eine Wiederholung. */
   callId?: string | undefined
+  /** Die Prompttexte für Hinweise im Ergebnis (cli-aufrufe/42), in der Sprache des Laufs; ohne die englischen Vorgaben. */
+  text?: PromptTextOf | undefined
 }
 
 /** Was die Schleife über ein Werkzeug weiß und dem Modell anbietet. */

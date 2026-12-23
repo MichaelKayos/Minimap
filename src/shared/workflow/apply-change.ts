@@ -25,7 +25,7 @@ import {
   sunsetTicket
 } from './markdown'
 import { ticketMarkdown, type NewCriterion } from './new-markdown'
-import type { Ticket, TicketChange, TicketImage, TicketWriteResult, WorkflowConfig } from './model'
+import type { Ticket, BoardTicketChange, TicketImage, TicketWriteResult, WorkflowConfig } from './model'
 import { pathProblem, relativePath } from './paths'
 import { bugCriteria, fileHeadings, reviveNotes, screenshotAlts } from './prompt'
 
@@ -37,7 +37,11 @@ const MAX_REFERENCES = 200
  * Features und `revive` beim Wiederbeleben mit Zurücksetzen der Tickets
  * (`date`: der Tag für den Vermerk).
  */
-export type Change = TicketChange | ReviewChange | { kind: 'wontfix'; note: string } | { kind: 'revive'; date: string }
+export type Change =
+  | BoardTicketChange
+  | ReviewChange
+  | { kind: 'wontfix'; note: string }
+  | { kind: 'revive'; date: string }
 
 type RefusalReason = Extract<TicketWriteResult, { kind: 'refused' }>['reason']
 

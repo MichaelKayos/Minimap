@@ -15,7 +15,7 @@ async function confirmParallel() {
   await expect(byRole('button', 'Abbrechen', question)).toBeFocused()
   await byRole('button', 'Einmal parallel starten', question).click()
 }
-nordlicht(({ openProject }) => {
+nordlicht(({ openProject, startPage }) => {
   useStartState()
   test('öffnet aus der Prüfliste über zwei Features direkt die Abnahme und findet die Zeile wieder', async () => {
     await mkdir(join(scratch, 'beta', 'issues'), { recursive: true })
@@ -38,6 +38,8 @@ nordlicht(({ openProject }) => {
 
   for (const linked of [true, false]) {
     test('stellt die Rückgabe mit Bug, Beleg und Entwurf zusammen · Chat ' + linked, async () => {
+      // Kein noch beobachteter Stand der anderen Variante mit derselben Ticketnummer.
+      await startPage()
       const file = linked ? '04-umfang-mit-chat.md' : '04-umfang-ohne-chat.md'
       const source = ticket(file)
       const path = '.scratch/alpha/issues/' + file

@@ -20,6 +20,7 @@ const row = (fields: Partial<StudioRow> = {}): StudioRow => ({
   designWord: '',
   readOnly: false,
   hasSession: true,
+  fileSource: true,
   ...fields
 })
 

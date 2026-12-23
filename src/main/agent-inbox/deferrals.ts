@@ -1,22 +1,14 @@
-import { safeParse } from 'valibot'
 import type { AbsolutePath } from '../../shared/brands'
 import type { InboxSnapshot } from '../../shared/agent-inbox/model'
 import { openQuestions } from '../../shared/agent-inbox/questions'
-import { deferralsSchema, type DeferralSnapshot, type DeferCommand } from '../../shared/agent-inbox/inbox-search'
-import { isRecord } from '../../shared/util/as-object'
-import { APP_FILES, type AppData } from '../ports/app-data'
+import type { DeferralSnapshot, DeferCommand } from '../../shared/agent-inbox/inbox-search'
+import type { InboxProfile } from '../ports/inbox-profile'
 
 type Entries = DeferralSnapshot['entries']
 type Listener = (snapshot: DeferralSnapshot) => void
 
-export function readInboxDeferrals(data: AppData, root: AbsolutePath, now: number): Entries {
-  try {
-    const all = data.read(APP_FILES.inboxDeferrals)
-    const parsed = safeParse(deferralsSchema, isRecord(all) ? all[root] : undefined)
-    return parsed.success ? Object.fromEntries(Object.entries(parsed.output).filter(([, until]) => until > now)) : {}
-  } catch {
-    return {}
-  }
+export function readInboxDeferrals(data: InboxProfile, root: AbsolutePath, now: number): Entries {
+  return Object.fromEntries(Object.entries(data.deferrals(root)).filter(([, until]) => until > now))
 }
 
 function activeQuestions(snapshot: InboxSnapshot) {
@@ -34,8 +26,8 @@ class Reminders {
   private current: DeferralSnapshot
 
   private readonly root: AbsolutePath
-  private readonly data: AppData | undefined
-  constructor(root: AbsolutePath, data: AppData | undefined) {
+  private readonly data: InboxProfile | undefined
+  constructor(root: AbsolutePath, data: InboxProfile | undefined) {
     this.root = root
     this.data = data
     this.current = { revision: 0, entries: data ? readInboxDeferrals(data, root, Date.now()) : {} }
@@ -56,12 +48,7 @@ class Reminders {
   }
   private store(entries: Entries) {
     if (!this.data) return false
-    try {
-      this.data.setKey(APP_FILES.inboxDeferrals, this.root, entries)
-      return true
-    } catch {
-      return false
-    }
+    return this.data.setDeferrals(this.root, entries)
   }
   private emit(entries: Entries) {
     this.current = { revision: this.current.revision + 1, entries }
@@ -93,7 +80,7 @@ class Reminders {
   }
 }
 
-export function createDeferrals(data?: AppData) {
+export function createDeferrals(data?: InboxProfile) {
   const environments = new Map<AbsolutePath, Reminders>()
   function get(root: AbsolutePath) {
     const item = environments.get(root) ?? new Reminders(root, data)

@@ -1,4 +1,6 @@
 import type { SessionId } from '../../shared/brands'
+import { processLanguage } from '../../shared/i18n/current'
+import { catalogueTexts, type PromptTextOf } from '../../shared/prompts/text-of'
 import type { MailJob, MailVoice } from '../../shared/sessions/native-mail'
 import type { NativeReply } from '../ports/native-agent-provider'
 import type { NativeSessions } from './native-sessions'
@@ -18,7 +20,9 @@ export function localWork(item: NativeConversation) {
   return item.running() || !!(draft?.items.length || draft?.plan || draft?.review)
 }
 
-export function mailDelivery(sessions: NativeSessions) {
+/** `texts`: die Prompttexte aus dem Dienst (cli-aufrufe/22); fehlen sie, die Vorgaben in der Sprache des Prozesses. */
+export function mailDelivery(sessions: NativeSessions, texts?: PromptTextOf) {
+  const summaryTexts = (): PromptTextOf => texts ?? catalogueTexts(processLanguage())
   function permits(item: NativeConversation, automatic: boolean, model?: string) {
     const { environment, cwd } = item.entry
     return (
@@ -112,7 +116,7 @@ export function mailDelivery(sessions: NativeSessions) {
     const current = () =>
       allowed(job.sessionId) && allowed(sessionId) && permits(source, automatic) && permits(item, automatic, model)
     if (!current()) return { reason: 'permission-required' }
-    const prompt = 'messageId' in part ? question(job, part) : synthesis(job, part)
+    const prompt = 'messageId' in part ? question(job, part) : synthesis(job, part, summaryTexts())
     const result = await item.start(
       {
         sessionId,

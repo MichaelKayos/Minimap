@@ -51,7 +51,7 @@ describe('Endgültiges Löschen im Fenster (Ticket 72)', () => {
       grants: []
     })
     useWorkContextDeletionStore().follow()
-    api.emit('workContextDeletion.deleted', { id: gone })
+    api.emit('workContextDeletion.deleted', { id: gone, at: 1 })
     expect(contexts.contexts.map((item) => item.id)).toEqual([kept])
     expect(contexts.current).toBeNull()
     expect(lifecycle.archived).toEqual([])
@@ -75,7 +75,7 @@ describe('Endgültiges Löschen im Fenster (Ticket 72)', () => {
     api.answer(contract.workContextDeletion.scope, () => ({ value: { ...counted, files: [] } }))
     // Das Ereignis der Löschung trifft vor der Antwort ein.
     vi.mocked(api.workContextDeletion.remove).mockImplementation(async () => {
-      api.emit('workContextDeletion.deleted', { id: gone })
+      api.emit('workContextDeletion.deleted', { id: gone, at: 1 })
       return { value: true }
     })
     const shown = vi.spyOn(useNoticesStore(), 'show')
@@ -87,7 +87,7 @@ describe('Endgültiges Löschen im Fenster (Ticket 72)', () => {
   it('meldet nichts, wenn kein offener Entwurf zum gelöschten Stand gehört', () => {
     useWorkContextsStore().contexts = [summary(gone, 'Geheim')]
     useWorkContextDeletionStore().follow()
-    api.emit('workContextDeletion.deleted', { id: gone })
+    api.emit('workContextDeletion.deleted', { id: gone, at: 1 })
     expect(useNoticesStore().items).toEqual([])
   })
 
@@ -102,7 +102,7 @@ describe('Endgültiges Löschen im Fenster (Ticket 72)', () => {
     reconcile.preview = { geheim: 'Geheim' } as unknown as typeof reconcile.preview
     reconcile.combine('import', 'k', 'Geheim kombiniert')
     useWorkContextDeletionStore().follow()
-    api.emit('workContextDeletion.deleted', { id: gone })
+    api.emit('workContextDeletion.deleted', { id: gone, at: 1 })
     expect(exchange.id).toBeUndefined()
     expect(exchange.preview).toBeNull()
     expect(exchange.outcome).toBeNull()
@@ -116,7 +116,7 @@ describe('Endgültiges Löschen im Fenster (Ticket 72)', () => {
     exchange.open(kept, '7d444840-9dc0-41e8-a0e4-6c3b2b4b6f13')
     exchange.preview = { bleibt: true } as unknown as typeof exchange.preview
     useWorkContextDeletionStore().follow()
-    api.emit('workContextDeletion.deleted', { id: gone })
+    api.emit('workContextDeletion.deleted', { id: gone, at: 1 })
     expect(exchange.preview).not.toBeNull()
   })
 

@@ -9,16 +9,14 @@ import type { PaneId } from '../../../../shared/pane'
 import { useMessages } from '../../composables/use-i18n'
 import { useNativeChat } from '../../composables/use-native-chat'
 import { useNativeMail } from '../../composables/use-native-mail'
-import { useFollowEnd } from '../../composables/use-follow-end'
+import { useNativeReading } from '../../composables/use-native-reading'
 import { useNativeReview } from '../../composables/use-native-review'
 import { useViewStore } from '../../stores/view'
 import { useSendOnOpen } from '../../composables/use-send-on-open'
 import AppIcon from '../ui/AppIcon.vue'
-import NativeDecision from './NativeDecision.vue'
 import NativeComposer from './NativeComposer.vue'
 import { useDragStore } from '../../stores/drag'
 import NativeTranscript from './NativeTranscript.vue'
-import NativeRunStatus from './NativeRunStatus.vue'
 import NativeReview from './NativeReview.vue'
 import { targets } from '../../../../shared/provider-settings'
 import NativeChatHeader from './NativeChatHeader.vue'
@@ -28,36 +26,18 @@ import NativeWorkspace from './NativeWorkspace.vue'
 import NativeFind from './NativeFind.vue'
 import NativePromptRestore from './NativePromptRestore.vue'
 import NativeQueue from './NativeQueue.vue'
-import NativeHistoryWarning from './NativeHistoryWarning.vue'
+import NativeChatNotices from './NativeChatNotices.vue'
+import NativeComposerIntent from './NativeComposerIntent.vue'
+import { useChatIntent } from '../../composables/use-chat-intent'
 
 const props = defineProps<{ sessionId: SessionId; title: string; cwd?: string; pane?: PaneId }>()
 const messages = useMessages()
 const t = computed(() => messages.value.nativeChat)
 const view = useViewStore()
-const {
-  snapshot,
-  observing,
-  draft,
-  draftConflict,
-  capabilities,
-  profileRefused,
-  reason,
-  contextProblem,
-  status,
-  rows,
-  texts,
-  usage,
-  disconnected,
-  refused,
-  canSend,
-  busy,
-  grants,
-  submit,
-  implement,
-  interrupt,
-  resume,
-  retry
-} = useNativeChat(props.sessionId, props.pane)
+const chat = useNativeChat(props.sessionId, props.pane)
+const { snapshot, observing, draft, draftConflict, capabilities, profileRefused, reason, contextProblem } = chat
+const { status, rows, usage, disconnected, refused, canSend, busy, grants } = chat
+const { submit, implement, interrupt, resume, retry } = chat
 const drag = useDragStore()
 const activePane = computed(() => !props.pane || view.activePane === props.pane)
 const receiving = computed(() => drag.dragging === 'file' && view.activePane === props.pane)
@@ -68,6 +48,7 @@ const problem = computed(() => {
 })
 const field = useTemplateRef('field')
 const focusField = () => field.value?.focus()
+const { chatParts, intentOpen, anchored, leaveIntent } = useChatIntent(props.sessionId, chat, focusField)
 const mail = useNativeMail(
   props.sessionId,
   () => !!snapshot.value && !observing.value && !disconnected.value && !draftConflict.value,
@@ -77,16 +58,19 @@ const NativeMailSurface = defineAsyncComponent(() => import('./NativeMailSurface
 const header = useTemplateRef('header')
 const showContext = (button: HTMLElement) => header.value?.showContext(button)
 const history = useTemplateRef('history')
-const NativePlanPanel = defineAsyncComponent(() => import('./NativePlanPanel.vue'))
 const NativeFork = defineAsyncComponent(() => import('./NativeFork.vue'))
 const branch = ref<string>()
-const { reviewing, reviewOpen, referenceFull, inspect, leaveReview } = useNativeReview(() => draft.references, {
-  stopSearch: () => (searching.value = false),
-  focusField,
-  focusHistory: () => history.value?.focus()
-})
+const { reviewing, reviewLine, reviewOpen, referenceFull, inspect, leaveReview } = useNativeReview(
+  () => draft.references,
+  {
+    stopSearch: () => (searching.value = false),
+    focusField,
+    focusHistory: () => history.value?.focus()
+  }
+)
 const unavailable = computed(() => observing.value || disconnected.value)
 const viewOnly = computed(() => unavailable.value || busy.value)
+const live = computed(() => (unavailable.value ? undefined : snapshot.value))
 const ended = computed(() => status.value === 'ended')
 const provider = computed(() => snapshot.value?.providerId)
 const fork = computed(() =>
@@ -141,7 +125,7 @@ useSendOnOpen(props.sessionId, canSend, submit)
 watch([() => props.sessionId, () => snapshot.value?.phase, disconnected], () => {
   browsing.value = false
 })
-const { atEnd, scroll, latest } = useFollowEnd(history, () => searching.value, [snapshot, texts, mail.state])
+const reading = useNativeReading(props.sessionId, history, { searching, snapshot, rows, activePane, mail })
 
 function quote(text: string) {
   draft.quote = text
@@ -179,7 +163,6 @@ function quote(text: string) {
         :draft="draft"
         :cwd="cwd"
         :rows="rows"
-        :texts="texts"
         @focus="focusField()"
       >
         <button
@@ -214,10 +197,11 @@ function quote(text: string) {
         ref="search"
         :history="history"
         :count="findCount"
-        :texts="texts"
+        :rows="rows"
+        :session-id="sessionId"
         @close="closeFind"
       />
-      <div ref="history" class="history" tabindex="0" role="region" :aria-label="t.history" @scroll="scroll">
+      <div ref="history" class="history" tabindex="0" role="region" :aria-label="t.history" @scroll="reading.scroll">
         <button v-if="skipHistory" class="button skip" type="button" @click="focusField()">
           {{ t.toMessage }}
         </button>
@@ -226,46 +210,38 @@ function quote(text: string) {
           :cwd="cwd"
           :ended="ended"
           :observing="observing"
-          :rows="rows"
-          :texts="texts"
+          :rows="reading.rows"
           :ready="ready"
           :provider="provider"
+          :live="live"
           @quote="quote"
           @fork="branch = $event"
           @restore="restorePrompt"
           @review="inspect"
         />
+        <component :is="chatParts.items" v-if="chatParts" :session-id="sessionId" :anchored="anchored" />
         <NativeMailSurface v-if="hasMail" :mail="mail" :disabled="mailDisabled" :dialog="mailDialog" :cwd="cwd" />
       </div>
-      <NativeFork v-if="fork" v-bind="fork" :rows="rows" :texts="texts" :title="title" @close="branch = undefined" />
+      <NativeFork v-if="fork" v-bind="fork" :rows="rows" :title="title" @close="branch = undefined" />
       <footer>
         <div class="column">
-          <button v-if="!atEnd" type="button" class="button latest" @click="latest">{{ t.latest }}</button>
-          <NativeHistoryWarning :session-id="sessionId" />
-          <p v-if="observing" role="status">
-            {{ messages.providerSettings.observing }}
-            <button type="button" class="button quiet" @click="retry">
-              {{ messages.providerSettings.recheckOwner }}
-            </button>
-          </p>
-          <NativeRunStatus
-            v-else
+          <NativeChatNotices
+            :session-id="sessionId"
+            :reading="reading"
+            :observing="observing"
             :snapshot="snapshot"
             :reason="reason"
             :busy="busy"
             :disconnected="disconnected"
             :refused="refused"
             :fallback="problem"
+            :plan="inlinePlan"
+            :decision="decision"
             @retry="retry"
             @resume="resume"
-          />
-          <NativePlanPanel
-            v-if="inlinePlan"
-            v-bind="inlinePlan"
             @implement="implement"
             @dismiss="draft.plan = undefined"
           />
-          <NativeDecision v-if="decision" :snapshot="decision" />
           <template v-if="editable"
             ><NativePromptRestore
               ref="promptRestore"
@@ -273,7 +249,9 @@ function quote(text: string) {
               @restore-text="draft.text = $event"
               @focus="focusField()"
             />
+            <NativeComposerIntent v-if="intentOpen" ref="field" :session-id="sessionId" @leave="leaveIntent" />
             <NativeComposer
+              v-else
               ref="field"
               :mail="mail"
               :session-id="sessionId"
@@ -301,9 +279,10 @@ function quote(text: string) {
       />
       <NativeReview
         v-if="reviewOpen"
-        :key="reviewing!"
+        :key="JSON.stringify([reviewing, reviewLine])"
         :session-id="sessionId"
         :sequence="reviewing!"
+        :line="reviewLine"
         :reference-full="referenceFull"
         @close="leaveReview()"
         @reference="leaveReview"

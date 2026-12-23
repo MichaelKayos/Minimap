@@ -23,6 +23,7 @@ const nodePty = join(unpacked, 'resources', 'app.asar.unpacked', 'node_modules',
 const prebuilds = join(nodePty, 'prebuilds', 'win32-x64')
 
 const problems = inboxPackageProblems(join(unpacked, 'resources'), 'minimap-inbox.exe')
+problems.push(...inboxPackageProblems(join(unpacked, 'resources'), 'minimap.exe'))
 const wanted = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).dependencies['node-pty']
 const versionProblem = nodePtyVersionProblem(nodePty, wanted)
 if (versionProblem) problems.push(versionProblem)

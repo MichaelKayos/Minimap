@@ -7,7 +7,7 @@
  */
 import { computed } from 'vue'
 import type { SavePreferences } from '../../../../shared/provider-settings'
-import type { ProviderTarget } from '../../../../shared/sessions/provider-offer'
+import type { ProviderTarget } from '../../../../shared/sessions/provider-target'
 import type { DisableQuestion } from '../../composables/use-disable-question'
 import { useMessages } from '../../composables/use-i18n'
 import { providerName } from '../../sessions/session-identity'

@@ -121,7 +121,7 @@ describe('Route der technischen Ereignisse (M15, Ticket 62)', () => {
     route.hear(passed)
     await route.contexts.settled()
     expect(route.sent).toEqual([
-      { page: 1, channel: 'work-context-events.changed', value: { id } },
+      { page: 1, channel: 'work-context-events.changed', value: { id, at: expect.any(Number) } },
       { page: 1, channel: 'work-contexts.changed', value: { id, revision: 2 } }
     ])
     expect(await route.call(workContextEvents.facts, { id }, page(1))).toMatchObject({
@@ -152,7 +152,11 @@ describe('Route der technischen Ereignisse (M15, Ticket 62)', () => {
     expect(await route.call(workContextEvents.settleHeld, { id, decision: 'take' }, page(1))).toMatchObject({
       value: { state: 'active', revision: 2 }
     })
-    expect(route.sent).toContainEqual({ page: 1, channel: 'work-contexts.lifecycle-changed', value: { id } })
+    expect(route.sent).toContainEqual({
+      page: 1,
+      channel: 'work-contexts.lifecycle-changed',
+      value: { id, at: expect.any(Number) }
+    })
   })
 
   it('beantwortet nur bekannte Anlässe', async () => {

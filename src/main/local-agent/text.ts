@@ -5,6 +5,7 @@
 import { comparedLines } from '../../shared/sessions/native-review'
 import { OWN_TOOL_LIMITS } from '../../shared/local-agent/tools'
 import type { Refused } from '../../shared/file-problem'
+import { catalogueTexts, fillPlaceholders, type PromptTextOf } from '../../shared/prompts/text-of'
 import type { LineRange } from '../ports/environment-files'
 
 const splitLines = (text: string): string[] => {
@@ -20,16 +21,24 @@ const clipped = (line: string): string =>
 /**
  * Die Zeilen eines Ausschnitts ab `offset` (ab 1), jede mit ihrer Nummer und einem Tab davor. Bleibt etwas übrig,
  * sagt eine letzte Zeile, wie es weitergeht, mit der Zahl aller Zeilen, wenn sie bekannt ist. Eine leere Datei
- * ergibt einen Hinweis statt nichts.
+ * ergibt einen Hinweis statt nichts. Die Hinweise kommen aus dem Katalog (`ollama.result.*`) in der Sprache `text`.
  */
-export function numberedLines(range: LineRange, offset = 1): string | Refused<'offset-out-of-range'> {
-  if (range.total === 0) return offset === 1 ? '(empty file)' : { reason: 'offset-out-of-range' }
+export function numberedLines(
+  range: LineRange,
+  offset = 1,
+  text: PromptTextOf = catalogueTexts('en')
+): string | Refused<'offset-out-of-range'> {
+  if (range.total === 0) return offset === 1 ? text('ollama.result.empty-file') : { reason: 'offset-out-of-range' }
   if (range.lines.length === 0) return { reason: 'offset-out-of-range' }
   const last = offset - 1 + range.lines.length
   const body = range.lines.map((line, index) => `${offset + index}\t${clipped(line)}`)
   if (range.more) {
-    const of = range.total === undefined ? '; more follow' : ` of ${range.total}`
-    body.push(`(lines ${offset}-${last}${of}; read on with offset=${last + 1})`)
+    const values = { from: String(offset), to: String(last), next: String(last + 1) }
+    body.push(
+      range.total === undefined
+        ? fillPlaceholders(text('ollama.result.lines-more'), values)
+        : fillPlaceholders(text('ollama.result.lines-of'), { ...values, total: String(range.total) })
+    )
   }
   return body.join('\n')
 }

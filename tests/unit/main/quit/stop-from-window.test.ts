@@ -13,6 +13,7 @@ import { showNotice } from '@src/main/page/window-notice'
 import type { SessionId } from '@src/shared/brands'
 import { sid } from '@tests/fakes/session-id'
 import { fakePage } from '@tests/fakes/connection'
+import { cliCallsOn } from '@tests/fakes/cli-calls'
 
 /** Jede Attrappe einer Seite bekommt ihre eigene `id`: Besitz gilt nach der `id`. */
 let lastPageId = 0
@@ -43,7 +44,7 @@ function dependencies(host: 'win32' | 'darwin' | 'linux') {
   const platform = { id: host, runClaude: vi.fn(async () => ({ stdout: '', stderr: '', exitCode: 0 })) }
   return {
     platform,
-    cli: claudeCli(platform),
+    cli: claudeCli(cliCallsOn(platform)),
     listedNow: vi.fn(async (_id: SessionId): Promise<ListedNow | undefined> => background),
     listedAfresh: vi.fn(async (_id: SessionId): Promise<ListedNow | undefined> => background),
     continuationOf: vi.fn(async (_id: SessionId): Promise<SessionId | undefined> => undefined),

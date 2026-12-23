@@ -25,6 +25,8 @@ interface EditorSessionOptions {
   show(preview: FilePreview): void
   /** Der Schalter „Automatisch speichern“. */
   autoSave(): boolean
+  /** Eine neue Datei aus „Hinzufügen“ (`use-edit-model.ts`). */
+  newFile?: { startsEmpty(): boolean; found(): void }
 }
 
 export function createEditorSession(options: EditorSessionOptions) {
@@ -33,7 +35,8 @@ export function createEditorSession(options: EditorSessionOptions) {
     save: (path, text, expectedHash, overwrite) =>
       options.save({ path, text, expectedHash, overwrite }).catch(failedSave),
     confirmOverwrite: options.confirmOverwrite,
-    show: options.show
+    show: options.show,
+    ...(options.newFile && { newFile: options.newFile })
   })
 
   const autoSaver = createAutoSaver({

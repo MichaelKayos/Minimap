@@ -3,7 +3,8 @@ import * as v from 'valibot'
 import { createProviderRegistry } from '@src/main/providers'
 import type { ProviderInstance } from '@src/main/ports/provider-instance'
 import { absolutePath } from '@src/shared/brands'
-import { instanceId, providerOffer } from '@src/shared/sessions/provider-offer'
+import { providerOffer } from '@src/shared/sessions/provider-offer'
+import { instanceId } from '@src/shared/sessions/provider-target'
 
 type Factory = (terminalAvailable: boolean) => ProviderInstance
 

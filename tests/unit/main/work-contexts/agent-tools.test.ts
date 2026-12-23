@@ -125,9 +125,7 @@ describe.each(ADAPTERS)('Werkzeuge für Arbeitsstände über $providerId (Ticket
     expect(suggested).toMatchObject({ revision: 1, applied: 0, suggestions: [{ section: 'goal' }] })
     expect(broadcast).toHaveBeenLastCalledWith(
       expect.objectContaining({ channel: 'work-contexts.suggestions-changed' }),
-      {
-        id
-      }
+      { id, at: expect.any(Number) }
     )
     // Erledigt: offene Aufgaben dürfen nur Vorschläge sein, erledigte und Tests gelten direkt.
     const reported = valueOf(

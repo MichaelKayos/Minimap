@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /**
  * Der Kopf über dem Raster (SessionOverview.vue): Überschrift, die Knöpfe zu
- * „Autopilot“, „Kosten“ (kosten/06), „Beendet“ und „Archiv“, die Zähler je Status und der Hinweis zu
+ * „Autopilot“, „Kosten“ (kosten/06), „Beendet“ und „Archiv“, vor dem Autopilot die Knöpfe der Erweiterungen
+ * (`overviewButtons`), die Zähler je Status und der Hinweis zu
  * Sessions im Terminal. Den Workspace öffnen Ribbon, „Gehe zu“ und Seitenleiste, nicht das Raster.
  * Das Zahnrad springt zur Gruppe Anbieter der Seite Einstellungen (app-rahmen/76). Abstände
  * und Breite wie beim Raster (`--overview-padding` aus SessionOverview.vue).
@@ -12,6 +13,7 @@ import type { StatusChoice } from '../../sessions/session-identity'
 import { useMessages } from '../../composables/use-i18n'
 import { useSidebarActions } from '../../composables/use-sidebar-actions'
 import { useSessionFilters } from '../../stores/session-filters'
+import { usePluginSlotsStore } from '../../stores/plugin-slots'
 import { useSessionsStore } from '../../stores/sessions'
 import { useSettingsStore } from '../../stores/settings'
 import { useViewStore } from '../../stores/view'
@@ -34,6 +36,7 @@ const emit = defineEmits<{
 }>()
 
 const store = useSessionsStore()
+const slots = usePluginSlotsStore()
 const filters = useSessionFilters()
 const settings = useSettingsStore()
 const view = useViewStore()
@@ -54,6 +57,13 @@ defineExpose({ focusHeading: () => heading.value?.focus({ preventScroll: true })
     <div class="overview-title">
       <h1 ref="heading" tabindex="-1" class="page-title">{{ t.environment.view.sessions }}</h1>
       <div class="list-buttons">
+        <!-- Knöpfe der Erweiterungen, etwa „Entscheidungen“ der Interaktionsseiten (agent-driven-interactions/04). -->
+        <component
+          :is="button"
+          v-for="(button, index) in slots.overviewButtons"
+          :key="index"
+          @list="(kind: SimplePage) => emit('list', kind)"
+        />
         <!-- Der Autopilot vor „Beendet“, der Zustand als Wort (always-on-agents/08). -->
         <AutopilotButton />
         <!-- Die einzige Tür zu Beträgen im Raster (kosten/06): Kacheln und Baum zeigen keine. -->

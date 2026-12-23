@@ -1,5 +1,7 @@
 # Manuell committen und pushen
 
+**Ausnahme nach [ADR 0029](0029-der-autopilot-holt-und-spult-vor.md).** Der eingeschaltete Autopilot holt vor dem Abholen eines Tickets und auf Wunsch in einem festen Intervall. Er spult nur einen sauberen Ordner vor.
+
 15. Dezember 2026 · D24–D26 · Ergänzt [ADR 0022](0022-git-leiste-liest-und-schreibt.md). Für Chat und Workflow gilt weiterhin [ADR 0023](0023-bestaetigter-commit.md).
 
 ## Entscheidung

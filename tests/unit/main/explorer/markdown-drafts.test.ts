@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { absolutePath } from '@src/shared/brands'
 import { createAppData } from '@src/main/adapters/app-data'
 import { APP_FILES } from '@src/main/ports/app-data'
-import { readMarkdownDraft, writeMarkdownDraft } from '@src/main/explorer/markdown-drafts'
+import { readMarkdownDraft, writeMarkdownDraft } from '@src/main/adapters/app-data/markdown-drafts'
 
 const folder = absolutePath('/projekt')
 const path = 'Plan.md'

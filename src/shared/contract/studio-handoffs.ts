@@ -39,7 +39,7 @@ const byId = v.object({ id: handoffIdSchema })
 export const studioHandoffs = {
   /** Das Fenster zeigt die Aufträge; der Stand kommt über `snapshot`. */
   show: request('studio-handoffs.show', { in: none, out: nothing, reads: true }),
-  snapshot: event('studio-handoffs.snapshot', snapshot),
+  snapshot: event('studio-handoffs.snapshot', snapshot, { role: 'state' }),
   /**
    * „Senden“ aus der Vorschau: legt den Auftrag im Arbeitsordner der Session an
    * und stellt ihn zu. Die ID entsteht einmal mit der Vorschau; ein zweiter

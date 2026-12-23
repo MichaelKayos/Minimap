@@ -27,6 +27,7 @@ export const REMOVE_WORKTREE_REASONS = [
   'locked',
   'detached',
   'git',
+  'pr-protected',
   'remove-refused',
   'timeout'
 ] as const

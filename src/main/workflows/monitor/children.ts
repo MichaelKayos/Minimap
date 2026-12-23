@@ -8,6 +8,8 @@ import type { createWorkflowPolicy } from '../policy'
 import type { createWorkflowRuns } from '../runs'
 import type { createDispatch } from './dispatch'
 import type { inputs } from './inputs'
+import type { RunSubject, RunVerdict } from '../intercept/gate'
+import { intercepted } from '../../../shared/workflows/journal'
 
 interface Parts {
   library: Pick<ReturnType<typeof createWorkflowLibrary>, 'version'>
@@ -15,9 +17,14 @@ interface Parts {
   runs: ReturnType<typeof createWorkflowRuns>
   accept: ReturnType<typeof createDispatch>['accept']
   fields: typeof inputs
+  /** Vor dem Start eines Laufs (`beforeRun` in `monitor/index.ts`): das Urteil der Eingreifer (architecture/136). */
+  beforeRun: (subject: RunSubject) => Promise<RunVerdict>
 }
 
 function finalOutcome(run: WorkflowRun): WorkflowOutcome | undefined {
+  // Vor seinem Beginn: angehalten wartet der Aufrufer weiter, abgelehnt ist der Aufruf abgelehnt (architecture/136).
+  const held = intercepted(run)
+  if (held) return held === 'held' ? undefined : { kind: 'reject' }
   const state = run.checkpoints.at(-1)?.state
   if (!state) return { kind: 'unknown' }
   if (state.status === 'completed') {
@@ -72,13 +79,15 @@ export function createChildCalls(parts: Parts) {
     const approved = await parts.policy.preview(target)
     if ('reason' in approved || approved.plan.file !== doc.file || !parts.policy.granted(approved.plan))
       return { kind: 'reject' }
+    const runId = crypto.randomUUID()
+    const subject = { definition: doc.definition, runId, origin: 'start', trigger: 'manual', values: fields } as const
+    const verdict = await parts.beforeRun({ ...subject, source: run.runId })
     if (signal?.aborted || !input.stillAllowed || !(await input.stillAllowed())) return { kind: 'reject' }
     if (signal?.aborted || !parts.policy.granted(approved.plan)) return { kind: 'reject' }
-    const runId = crypto.randomUUID()
     const start = parts.runs.start(
       doc.definition,
       runId,
-      fields,
+      verdict.values,
       undefined,
       approved.plan,
       {
@@ -86,7 +95,8 @@ export function createChildCalls(parts: Parts) {
         sequence: run.checkpoints.length
       },
       undefined,
-      run.review
+      run.review,
+      verdict.gate
     )
     if ('reason' in start) return { kind: 'reject' }
     // Ein Eingang im Journal ist noch kein Abschluss. Ohne belegtes Ende bleibt

@@ -13,6 +13,7 @@ import { createTerminals } from '@src/main/terminal/terminals'
 import { fakePtyPort } from '../../../fakes/pty'
 import { sid } from '@tests/fakes/session-id'
 import type { SessionId } from '@src/shared/brands'
+import { cliCallsOn } from '@tests/fakes/cli-calls'
 
 /** Die Bereiche der Fenster, wie der Zusammenbau sie reicht. */
 const scopes = createConnectionScopes(vi.fn())
@@ -34,7 +35,7 @@ function dependencies() {
   const platform = { id: host, runClaude: vi.fn(async () => ({ stdout: '', stderr: '', exitCode: 0 })) }
   return {
     platform,
-    cli: claudeCli(platform),
+    cli: claudeCli(cliCallsOn(platform)),
     listedNow: vi.fn(async (): Promise<ListedNow | undefined> => background),
     listedAfresh: vi.fn(async (): Promise<ListedNow | undefined> => background),
     continuationOf: vi.fn(async (_id: SessionId): Promise<SessionId | undefined> => undefined),

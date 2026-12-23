@@ -35,6 +35,7 @@ function feature(id: string, fields: Partial<Feature> = {}): Feature {
     epic: '',
     sessions: [],
     specHash: '',
+    autopilot: false,
     ...fields
   }
 }
@@ -58,6 +59,8 @@ interface Setup {
   showSunset?: boolean
   sessions?: Session[]
   config?: boolean
+  /** Die Priorität der Features ohne Epic; setzt die Konfiguration (workflow-board/60). */
+  looseFeatures?: string[]
 }
 
 function render(setup: Setup = {}): Promise<string> {
@@ -66,7 +69,8 @@ function render(setup: Setup = {}): Promise<string> {
   const workflow = useWorkflowStateStore()
   if (setup.snapshot)
     workflow.snapshot = { root: '.scratch', features: [], tickets: [], unreadable: [], ...setup.snapshot }
-  if (setup.config) workflow.config = defaultConfig(titles, 'P', 'F', 'B')
+  if (setup.config || setup.looseFeatures)
+    workflow.config = { ...defaultConfig(titles, 'P', 'F', 'B'), looseFeatures: setup.looseFeatures ?? [] }
   useWorkflowNavigationStore().featureQuery = setup.query ?? ''
   useWorkflowNavigationStore().showSunset = setup.showSunset ?? false
   useSessionsStore().sessions = setup.sessions ?? []
@@ -156,15 +160,17 @@ describe('FeatureList: Zeilen', () => {
     expect(done).toMatch(/<span class="">\s*<strong>1<\/strong> geschlossen/)
   })
 
-  it('stellt Features, die dich brauchen, nach oben und zeigt die Sessions', async () => {
+  it('ordnet Features nach der Priorität statt nach Dringlichkeit und zeigt die Sessions (workflow-board/60)', async () => {
     const html = await render({
       snapshot: {
         features: [feature('ruhig'), feature('wartet'), feature('laeuft')],
         tickets: [ticket('wartet', '01', { sessions: sids('s1') }), ticket('laeuft', '01', { sessions: sids('s2') })]
       },
-      sessions: [session('s1', 'needs-you'), session('s2', 'running')]
+      sessions: [session('s1', 'needs-you'), session('s2', 'running')],
+      looseFeatures: ['ruhig']
     })
-    const order = ['WARTET', 'LAEUFT', 'RUHIG'].map((title) => html.indexOf(`<strong>${title}</strong>`))
+    // Gelistet zuerst, dann alphabetisch: Was dich braucht, springt nicht nach oben.
+    const order = ['RUHIG', 'LAEUFT', 'WARTET'].map((title) => html.indexOf(`<strong>${title}</strong>`))
     expect(order).toEqual([...order].sort((a, b) => a - b))
     const waiting = row(html, 'WARTET')
     expect(waiting).toMatch(element('button', ['feature-row', 'needs-you']))
@@ -184,7 +190,7 @@ describe('FeatureList: Zeilen', () => {
     expect(hidden).toContain('<span>1 Feature</span>')
     const shown = await render({ snapshot, showSunset: true })
     expect(row(shown, 'ALT')).toMatch(element('button', ['feature-row', 'sunset']))
-    expect(row(shown, 'ALT')).toContain('<span class="badge">Eingestellt</span>')
+    expect(row(shown, 'ALT')).toContain('<span class="quiet-badge">Eingestellt</span>')
     expect(row(shown, 'ALPHA')).not.toContain('class="badge"')
   })
 })

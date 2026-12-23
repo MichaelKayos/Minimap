@@ -8,7 +8,7 @@
 import { appMenuCommands, type AppMenuState } from './app-menu-commands'
 import { acceleratorOf, keyLabel, type KeySpec } from './command-keys'
 import type { Command, Group } from './command-types'
-import { sessionMenuCommands, uiCommands } from './commands'
+import { epicMenuCommands, featureMenuCommands, sessionMenuCommands, uiCommands } from './commands'
 import { gitCommitMenuCommands } from './git-commit-commands'
 import type { HostInfo } from './host'
 import type { Messages } from './i18n'
@@ -32,6 +32,20 @@ interface OverviewContext {
   m: Messages
   /** Die Befehle der Erweiterungen, die gerade nicht laufen (`stoppedCommands`, erweiterungen/07): nicht gezeigt. */
   stopped?: ReadonlySet<string>
+  /** Die geltenden Kürzel laufender Nutzer-Erweiterungen (erweiterungen/28), je mit Titel aus ihrem Katalog. */
+  added?: readonly AddedKey[]
+}
+
+/** Ein Kürzel einer Nutzer-Erweiterung in der Übersicht: an `before` in seinem Bereich, sonst am Ende. */
+export interface AddedKey {
+  /** `<id>.<befehl>`. */
+  id: string
+  area: OverviewAreaId
+  before?: string | undefined
+  title: string
+  /** Die Sprache des Titels (`lang`): Ein Katalog ohne Deutsch fällt auf Englisch zurück. */
+  lang: 'de' | 'en'
+  keys: KeySpec
 }
 
 export interface OverviewRow {
@@ -46,6 +60,8 @@ export interface OverviewRow {
   keyNames: readonly string[]
   /** Die Tasten sind eine Reihe (← ↑ → ↓), nicht gleichwertig („oder“). */
   series: boolean
+  /** Die Sprache der Aktion, wenn sie nicht die der App sein muss (Titel einer Nutzer-Erweiterung). */
+  lang?: 'de' | 'en'
 }
 
 export interface OverviewArea {
@@ -77,8 +93,14 @@ interface Omitted {
 type KeyedId<G> = { [id in keyof G]: G[id] extends { readonly keys: KeySpec } ? id : never }[keyof G] & string
 
 type CommandPlaces = { readonly [id in KeyedId<typeof appMenuCommands>]: Place | Omitted } & {
-  readonly [id in KeyedId<typeof uiCommands> | KeyedId<typeof gitCommitMenuCommands>]: WindowPlace | Omitted
-} & { readonly [id in KeyedId<typeof paneMenuCommands> | KeyedId<typeof sessionMenuCommands>]: Omitted }
+  readonly [
+    id in KeyedId<typeof uiCommands> | KeyedId<typeof gitCommitMenuCommands> | KeyedId<typeof featureMenuCommands>
+  ]: WindowPlace | Omitted
+} & {
+  readonly [
+    id in KeyedId<typeof paneMenuCommands> | KeyedId<typeof sessionMenuCommands> | KeyedId<typeof epicMenuCommands>
+  ]: Omitted
+}
 
 const where =
   (key: keyof Messages['keyOverview']['where']) =>
@@ -130,6 +152,8 @@ const corePlaces: Omit<CommandPlaces, keyof OverviewPlacesOf<typeof corePlugins>
   'features-search': { area: 'board', where: where('featureBacklog') },
   'ticket-move-back': { area: 'board', where: where('focusedTicket') },
   'ticket-move-forward': { area: 'board', where: where('focusedTicket') },
+  'feature-move-up': { area: 'board', where: where('featureBacklog') },
+  'feature-move-down': { area: 'board', where: where('featureBacklog') },
   'zoom-in': { area: 'view' },
   'zoom-out': { area: 'view' },
   'zoom-reset': { area: 'view' },
@@ -137,13 +161,15 @@ const corePlaces: Omit<CommandPlaces, keyof OverviewPlacesOf<typeof corePlugins>
   'document-edit': { area: 'view', where: where('markdown') },
   'document-selection': { area: 'view', where: where('markdown') },
   'document-selection-close': { area: 'view', where: where('selection') },
-  'studio-escape': { area: 'view', where: where('studio') },
   // Das ⋯-Menü des Feldes zeigt die Tasten der Befehle unter „Gehe zu“ nur an: go-splitRight, go-splitDown, go-maximize.
   'pane-split-right': { omit: 'shown-by-other-command' },
   'pane-split-down': { omit: 'shown-by-other-command' },
   'pane-maximize': { omit: 'shown-by-other-command' },
   // Enter im Menü einer Session ist die Taste des Baums: Zeile tree-open im Katalog.
-  'session-open': { omit: 'in-catalog' }
+  'session-open': { omit: 'in-catalog' },
+  // An der Epic-Karte dieselben Tasten wie an der Feature-Zeile: feature-move-up, feature-move-down.
+  'epic-move-up': { omit: 'shown-by-other-command' },
+  'epic-move-down': { omit: 'shown-by-other-command' }
 }
 
 /**
@@ -209,7 +235,8 @@ interface Source {
 const registry: Record<string, { title(m: Messages): string; keys?: KeySpec }> = {
   ...appMenuCommands,
   ...uiCommands,
-  ...gitCommitMenuCommands
+  ...gitCommitMenuCommands,
+  ...featureMenuCommands
 }
 const appCommands: Group<string, AppMenuState> = appMenuCommands
 
@@ -236,6 +263,20 @@ function catalogSources({ host, window }: OverviewContext): Source[] {
     if (!inWindow(entry.windows, window)) return []
     return [{ ...entry, id, series: !!entry.series }]
   })
+}
+
+/** Setzt die Zeile eines Kürzels einer Nutzer-Erweiterung vor die Zeile von `before`, sonst ans Ende. */
+function withAdded(rows: readonly OverviewRow[], added: AddedKey, { host, m }: OverviewContext): OverviewRow[] {
+  const row: OverviewRow = {
+    ids: [added.id],
+    action: added.title,
+    keys: [overviewKeyLabel(added.keys, host, m)],
+    keyNames: [overviewKeyName(added.keys, host, m)],
+    series: false,
+    lang: added.lang
+  }
+  const at = added.before === undefined ? -1 : rows.findIndex(({ ids }) => ids.includes(added.before!))
+  return at < 0 ? [...rows, row] : [...rows.slice(0, at), row, ...rows.slice(at)]
 }
 
 /**
@@ -273,6 +314,7 @@ export function buildKeyOverview(context: OverviewContext): OverviewArea[] {
     byAction.set(`${source.area}\n${action}\n${place ?? ''}`, row)
     rows.set(source.area, [...(rows.get(source.area) ?? []), row])
   }
+  for (const added of context.added ?? []) rows.set(added.area, withAdded(rows.get(added.area) ?? [], added, context))
   return overviewAreas.flatMap((id) => {
     const areaRows = rows.get(id)
     return areaRows ? [{ id, title: m.keyOverview.areas[id], rows: areaRows }] : []

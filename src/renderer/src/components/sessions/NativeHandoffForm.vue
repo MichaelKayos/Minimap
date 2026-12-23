@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
 import type { useNativeHandoff } from '../../composables/use-native-handoff'
+import { scopeHeading } from '../../sessions/native-handoff-scope'
 import NativeContextChoice from './NativeContextChoice.vue'
 
 const props = defineProps<{ form: ReturnType<typeof useNativeHandoff> }>()
@@ -23,7 +24,10 @@ const {
   append,
   appendContext,
   restore,
-  context
+  context,
+  scope,
+  candidates,
+  words
 } = props.form
 const { chosen, shown, options, mode } = context
 const search = ref('')
@@ -50,7 +54,7 @@ const matches = computed(() =>
     >
     <NativeContextChoice v-model="chosen" :label="t.workContext" :none="t.withoutContext" :options="options" />
     <p v-if="chosen && shown" class="context-state" role="status">
-      {{ t.version(shown.title, shown.revision) }} · {{ t.contextModes[mode] }}
+      {{ t.contextVersion(shown.title, shown.revision) }} · {{ t.contextModes[mode] }}
       <button v-if="mode === 'text'" class="button quiet small insert" type="button" @click="appendContext">
         {{ t.contextText }}
       </button>
@@ -62,6 +66,14 @@ const matches = computed(() =>
       </button>
     </div>
     <label>{{ t.text }}<textarea v-model="text" rows="5" /></label>
+    <details v-if="candidates.length" class="scope">
+      <summary>{{ t.scope }} ({{ scope.length }})</summary>
+      <div class="list">
+        <label v-for="item in candidates" :key="item.key"
+          ><input type="checkbox" v-model="scope" :value="item.key" />{{ scopeHeading(item, words) }}</label
+        >
+      </div>
+    </details>
     <details>
       <summary>{{ t.files }} ({{ files.length }})</summary>
       <p>{{ t.paths }}</p>

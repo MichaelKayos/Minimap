@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import type { DefaultAgent } from '../../../../shared/agent-inbox/profile-presets'
 import DefaultAgentChoice from '../sessions/DefaultAgentChoice.vue'
+import { useAgentDefaults } from '../../composables/use-agent-defaults'
 import { useMessages } from '../../composables/use-i18n'
 import { useNativeStart } from '../../composables/use-native-start'
 import NativeStartPermissions from './NativeStartPermissions.vue'
@@ -55,11 +55,12 @@ const showAccess = computed(() => {
   return !local || (ollamaStartable(ollamaStartState(local)) && connection.value !== 'ready')
 })
 const anyModel = computed(() => connection.value === 'ready' && !ollamaStatus.value)
-const role = ref<DefaultAgent | ''>('')
-const agent = computed(() => (props.allowRoles && role.value ? t.value.inboxProfile.presets[role.value] : undefined))
+const role = ref('')
+const { find } = useAgentDefaults()
+const agent = computed(() => (props.allowRoles ? find(role.value) : undefined))
 function start(name: string, prompt: string) {
   if (!agent.value) return startChat(name, prompt)
-  const [title, instructions] = agent.value
+  const { title, instructions } = agent.value
   return startChat(name.trim() || title || '', [instructions, prompt.trim()].filter(Boolean).join('\n\n'))
 }
 const locationChoices = computed(() =>

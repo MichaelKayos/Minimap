@@ -12,10 +12,11 @@ import { useSidebarActions } from '../../composables/use-sidebar-actions'
 import { useWorkContextRows } from '../../composables/use-work-context-rows'
 import { useWorkContextsStore } from '../../stores/work-contexts'
 import SidebarHeading from '../frame/SidebarHeading.vue'
+import PersonalWorkContext from './PersonalWorkContext.vue'
 import WorkContextCreate from './WorkContextCreate.vue'
 import WorkContextList from './WorkContextList.vue'
 import WorkContextRelink from './WorkContextRelink.vue'
-import WorktreeGroup from './WorktreeGroup.vue'
+import { usePluginSlotsStore } from '../../stores/plugin-slots'
 
 const props = defineProps<{ shown: boolean }>()
 
@@ -25,7 +26,8 @@ const { running } = usePluginStates()
 const { query, state, archive, rows, total } = useWorkContextRows()
 const creating = ref(false)
 const list = useTemplateRef('list')
-const worktreeGroup = useTemplateRef('worktreeGroup')
+const plugins = usePluginSlotsStore()
+const worktreeGroup = useTemplateRef<{ focusList(): void }>('worktreeGroup')
 
 watch(
   () => props.shown,
@@ -63,6 +65,7 @@ defineExpose({
   <section class="work-contexts-section" role="region" aria-labelledby="sidebar-heading-name-workContexts">
     <SidebarHeading area="workContexts" @add-work-context="create" />
     <WorkContextCreate v-if="creating" @created="created" @cancel="cancel" />
+    <PersonalWorkContext v-if="running.has('pull-requests')" />
     <WorkContextRelink />
     <WorkContextList
       ref="list"
@@ -74,7 +77,7 @@ defineExpose({
       @open="actions.openWorkContext"
     />
     <!-- Die Gruppe gehört zur Kern-Erweiterung Worktrees: abgeschaltet fehlt sie (erweiterungen/08). -->
-    <WorktreeGroup v-if="running.has('worktrees')" ref="worktreeGroup" />
+    <component :is="plugins.panes.worktreeGroup" v-if="plugins.panes.worktreeGroup" ref="worktreeGroup" />
   </section>
 </template>
 

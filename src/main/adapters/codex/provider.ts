@@ -1,22 +1,45 @@
 import * as v from 'valibot'
 import { quotaReports } from '../provider-quota'
-import { imageFile } from '../../../shared/sessions/native-context'
+import { imageNameOf } from '../../../shared/sessions/native-context'
 import type { MailToolHandler, NativeAgentProvider, NativeReply } from '../../ports/native-agent-provider'
+import type { InteractionLaunch } from '../../ports/interaction-launch'
 import type { Disposable } from '../../ports/disposable'
 import type { SessionId } from '../../../shared/brands'
 import { nativeEvent, type NativeEvent, type NativeSnapshot } from '../../../shared/sessions/native-session'
-import type { NativeOpen, NativeResume, NativeStart } from '../../../shared/sessions/native-provider'
+import type {
+  NativeCapabilities,
+  NativeOpen,
+  NativeResume,
+  NativeStart
+} from '../../../shared/sessions/native-provider'
 import { providerId } from '../../../shared/sessions/native-values'
 import { listSkills } from './context'
 import { createDiscovery } from './discovery'
 import type { HistoryQuery, HistoryPage } from '../../../shared/sessions/provider-history'
 import { qualified } from './protocol'
 import { createTurn } from './turn'
+import { codexInteractions } from './interactions'
 import { runtime, inspectRuntime, bind, status, available, type Backend } from './runtime'
+import { codexThreadPolicy } from '../../../shared/cli-calls/codex'
+import type { ProfileId } from '../../../shared/cli-calls/types'
 
 const id = v.parse(providerId, 'codex')
 type Emit = (event: NativeEvent) => void
 type Conversation = ReturnType<typeof conversation>
+
+/** Ob die Laufzeit Modell, Profil und Aufwand des Turns anbietet. */
+function offered(capabilities: NativeCapabilities, { profile, model, effort }: NativeStart['config']) {
+  const selected = capabilities.models.find((m) => m.id === model)
+  if (!selected || !capabilities.profiles.includes(profile)) return undefined
+  return !effort || selected.efforts.includes(effort) ? selected : undefined
+}
+
+/** Ob die Laufzeit den Turn nimmt: angebotenes Modell, Skills nur bestätigt, Bilder nur mit einem Modell für Bilder. */
+function supports(capabilities: NativeCapabilities, { config, references }: NativeStart): boolean {
+  if (capabilities.features.skills !== 'confirmed' && references.some((item) => item.kind === 'skill')) return false
+  const selected = offered(capabilities, config)
+  return !!selected && (selected.images || !references.some((ref) => imageNameOf(ref) !== undefined))
+}
 
 function conversation(
   backend: Backend,
@@ -24,9 +47,12 @@ function conversation(
   emit: Emit,
   remove: () => void,
   quota: (data: unknown) => void,
-  mail?: MailToolHandler
+  mail?: MailToolHandler,
+  interactions?: InteractionLaunch
 ) {
   const { sessionId, cwd, accountId } = input
+  // Der Server `minimap-interactions` je App-Server-Instanz (agent-driven-interactions/41).
+  const tools = codexInteractions(interactions, cwd, sessionId)
   let sequence = 'sequence' in input ? input.sequence : 0
   let threadId = 'threadId' in input ? input.threadId : undefined
   let active: ReturnType<typeof createTurn> | undefined
@@ -34,6 +60,11 @@ function conversation(
   let current: Awaited<ReturnType<typeof server.start>> | undefined
   let busy = false
   let closed: Promise<void> | undefined
+  // Das Profil, dessen Werte der Thread trägt (Q43): vor dem ersten Turn das Leseprofil; `bound` die gesendeten Werte.
+  let threadProfile: ProfileId = 'read-only'
+  let bound: string | undefined
+  // Ob der Thread einen Turn hat: Erst dann führt Codex einen Verlauf, den ein neuer Prozess fortsetzen kann.
+  let history = 'threadId' in input
   const server = runtime(
     backend,
     accountId,
@@ -42,14 +73,15 @@ function conversation(
       else if (message.method === 'account/rateLimits/updated' && message.id === undefined) quota(message.params)
       else return active?.receive(message)
     },
-    !!mail
+    !!mail,
+    { cwd, sessionId }
   )
   const supportsMail = () =>
     !!mail && !closed && current && !('reason' in current) && current.capabilities.version === qualified
 
   function close(kind: 'closed' | 'connection-lost') {
     if (closed) return closed
-    closed = server.close().then(() => {
+    closed = Promise.all([server.close(), tools.release()]).then(() => {
       remove()
       if (threadId && kind === 'closed') emit({ kind, sessionId, sequence: ++sequence })
     })
@@ -57,16 +89,40 @@ function conversation(
     return closed
   }
 
-  async function connect() {
-    const next = await server.start()
+  type Started = Exclude<Awaited<ReturnType<typeof server.start>>, { reason: unknown }>
+  /** Die Werte des Threads für ein Profil; mit Shell, wenn die Laufzeit Freigaben anbietet (wie der Turn). */
+  const threadPolicy = (instance: Started, profile: ProfileId) =>
+    codexThreadPolicy(profile, instance.capabilities.profiles.includes('approval'))
+
+  async function connect(fresh = false) {
+    const next = await server.start(fresh)
     current = next
     if ('reason' in next || next.reused) return next
-    const bound = await bind(next.rpc, cwd, threadId, !!supportsMail())
-    if ('reason' in bound) {
+    const policy = threadPolicy(next, threadProfile)
+    const result = await bind(next.rpc, cwd, threadId, !!supportsMail(), policy, () => tools.config(next.interactions))
+    if ('reason' in result) {
       void close('connection-lost')
-      return bound
+      return result
     }
-    threadId = bound.value
+    threadId = result.value
+    bound = JSON.stringify(policy)
+    await tools.confirm(next.rpc, threadId)
+    next.capabilities.features.interactions = tools.support(next.interactions)
+    return next
+  }
+
+  /**
+   * Der Thread folgt dem Profil des Turns (Q43): Andere Werte setzen denselben Thread in einem neuen Prozess fort,
+   * denn ein zweites Fortsetzen im laufenden fände den eigenen Anspruch auf den Thread belegt. Ein Thread ohne Turn
+   * hat noch keinen Verlauf, den Codex fortsetzen könnte („no rollout found“, gemessen mit 0.175.0): Sein erster Turn
+   * läuft im laufenden Prozess, Sandbox und Freigaben des Profils trägt `turn/start`.
+   */
+  async function follow(next: Started, profile: ProfileId) {
+    const policy = JSON.stringify(threadPolicy(next, profile))
+    if (policy === bound) return next
+    threadProfile = profile
+    if (history) return connect(true)
+    bound = policy
     return next
   }
 
@@ -91,14 +147,13 @@ function conversation(
     const next = await connect()
     if ('reason' in next) return next
     if (!threadId || closed) return { reason: 'connection-lost' }
-    const { profile, model, effort } = input.config
-    if (next.capabilities.features.skills !== 'confirmed' && input.references.some((item) => item.kind === 'skill'))
-      return { reason: 'unsupported' }
-    const selected = next.capabilities.models.find((m) => m.id === model)
-    if (!selected || !next.capabilities.profiles.includes(profile)) return { reason: 'unsupported' }
-    if (effort && !selected.efforts.includes(effort)) return { reason: 'unsupported' }
-    if (!selected.images && input.references.some((ref) => ref.kind === 'attachment' && imageFile.test(ref.name)))
-      return { reason: 'unsupported' }
+    if (!supports(next.capabilities, input)) return { reason: 'unsupported' }
+    return run(input, await follow(next, input.config.profile))
+  }
+
+  async function run(input: NativeStart, next: Awaited<ReturnType<typeof connect>>): Promise<NativeReply<true>> {
+    if ('reason' in next) return next
+    if (!threadId || closed) return { reason: 'connection-lost' }
     const turn = createTurn(
       input,
       next.rpc,
@@ -123,6 +178,7 @@ function conversation(
     active = turn
     const result = await turn.start()
     if ('reason' in result) active = undefined
+    else history = true
     return result
   }
 
@@ -201,7 +257,11 @@ function conversation(
   }
 }
 
-export function createCodex(backend: Backend): NativeAgentProvider & Disposable {
+/**
+ * `interactions`: die Vorbereitung für `minimap-interactions` (agent-driven-interactions/41); wirksam nur mit einem
+ * Server, der die Fähigkeit anbietet (`Backend.server().interactions`).
+ */
+export function createCodex(backend: Backend, interactions?: InteractionLaunch): NativeAgentProvider & Disposable {
   const conversations = new Map<SessionId, Conversation>()
   const reports = quotaReports()
   let handler: MailToolHandler | undefined
@@ -225,7 +285,8 @@ export function createCodex(backend: Backend): NativeAgentProvider & Disposable 
       emit,
       () => conversations.delete(key),
       reports.fromCodex,
-      handler && invoke
+      handler && invoke,
+      interactions
     )
     conversations.set(key, entry)
     const result = await entry.open()
@@ -270,7 +331,11 @@ export function createCodex(backend: Backend): NativeAgentProvider & Disposable 
       }
     },
     capabilities: async (sessionId) => {
-      if (!sessionId) return available(backend)
+      if (!sessionId) {
+        const read = await available(backend)
+        if ('value' in read && !interactions) read.value.features.interactions = 'unsupported'
+        return read
+      }
       const value = conversations.get(sessionId)?.capabilities()
       return value ? { value } : { reason: 'connection-lost' }
     },

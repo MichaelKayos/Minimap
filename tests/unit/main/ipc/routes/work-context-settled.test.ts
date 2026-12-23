@@ -24,13 +24,19 @@ describe('Abrechnung nach dem Versand an die Fenster (Tickets 58, 63, 70)', () =
     const subscription = announceSettled(contexts, { environmentPages: () => pages })
     emit({ area: 'sources', session: 's1', contexts: [id] })
     for (const target of [a, b]) {
-      expect(target.send).toHaveBeenCalledWith(workContextSources.changed.channel, { session: 's1' })
-      expect(target.send).toHaveBeenCalledWith(workContexts.accessChanged.channel, { id })
+      expect(target.send).toHaveBeenCalledWith(workContextSources.changed.channel, {
+        session: 's1',
+        at: expect.any(Number)
+      })
+      expect(target.send).toHaveBeenCalledWith(workContexts.accessChanged.channel, { id, at: expect.any(Number) })
     }
     emit({ area: 'context', session: 's1', contexts: [id] })
-    expect(a.send).toHaveBeenCalledWith(workContexts.sessionsChanged.channel, {})
+    expect(a.send).toHaveBeenCalledWith(workContexts.sessionsChanged.channel, { at: expect.any(Number) })
     emit({ area: 'continuation', session: 'neu', contexts: [id] })
-    expect(a.send).toHaveBeenCalledWith(workContextContinuations.changed.channel, { session: 'neu' })
+    expect(a.send).toHaveBeenCalledWith(workContextContinuations.changed.channel, {
+      session: 'neu',
+      at: expect.any(Number)
+    })
     subscription.dispose()
     expect(dispose).toHaveBeenCalled()
   })

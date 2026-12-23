@@ -1,4 +1,4 @@
-import { afterEach, it, expect } from 'vitest'
+import { afterEach, it, expect, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { createFakeApi } from '@tests/unit/fake-api'
 import { mountWithApp } from '@tests/unit/mount'
@@ -121,6 +121,9 @@ it('bewahrt den Punkt über Pause, Diff, Details und Tastaturnavigation', async 
   await w.get('.guided').trigger('keydown', { key: 'j' })
   expect(w.get('.guide-position').text()).toContain('Punkt 2 von 2')
   await click('.guide-diff')
+  // Die Änderungen des Tickets lädt die Erweiterung Git erst beim Zeigen (`panes`, architecture/134).
+  await vi.dynamicImportSettled()
+  await flushPromises()
   expect(w.find('.guided .ticket-changes').exists()).toBe(true)
   await click('.guide-link')
   expect(w.get('.guided').attributes('inert')).toBeDefined()

@@ -1,18 +1,14 @@
 /**
- * Die Anordnung der Felder je Umgebung (app-rahmen/43): in `layouts.json` im
- * Benutzerdatenordner, ein Eintrag je Pfad der Umgebung, `{ version: 1, [Pfad]: Anordnung }`.
- * `version` setzt und prüft `AppData` (dateien/29): Eine neuere Fassung überschreibt es
- * nicht. Geschrieben wird über `AppData` (atomar), gedrosselt nach jeder Änderung und
+ * Die Anordnung der Felder je Umgebung wird nach Änderungen gedrosselt geschrieben und
  * beim Schließen des Fensters (`writer().dispose()` mit dem Bereich des Fensters).
  * Eine fehlende und eine nicht verwendbare Anordnung sind verschiedene Ergebnisse.
  */
 import type { AbsolutePath, EntryPath } from '../../shared/brands'
 import type { LayoutWriteOutcome } from '../../shared/contract/app'
 import * as v from 'valibot'
-import { storedLayout, type StoredLayout, type StoredNode } from '../../shared/contract/stored-layout'
+import type { StoredLayout, StoredNode } from '../../shared/contract/stored-layout'
 import { filledEntry } from '../../shared/contract/values'
-import { asObject } from '../../shared/util/as-object'
-import { APP_FILES, type AppData } from '../ports/app-data'
+import type { WindowProfile } from '../ports/window-profile'
 import type { EnvironmentFiles } from '../ports/environment-files'
 import type { Logger } from '../ports/logger'
 
@@ -36,34 +32,24 @@ export interface LayoutWriter {
   dispose(): void
 }
 
-export function createLayoutStore(appData: AppData, log: Pick<Logger, 'error'>, timers: Timers = realTimers) {
+export function createLayoutStore(
+  layouts: WindowProfile['layouts'],
+  log: Pick<Logger, 'error'>,
+  timers: Timers = realTimers
+) {
   let revision = 0
   const latest = new Map<AbsolutePath, number>()
 
   /** `null` nur bei einem nachweislich fehlenden Eintrag. */
   function remembered(environmentPath: AbsolutePath): StoredLayout | null | 'unavailable' {
-    const data = appData.readChecked(APP_FILES.layouts)
-    if (!data.ok) return 'unavailable'
-    if (!data.value || !Object.hasOwn(data.value, environmentPath)) return null
-    const parsed = v.safeParse(storedLayout, data.value[environmentPath])
-    return parsed.success ? parsed.output : 'unavailable'
+    return layouts.read(environmentPath)
   }
 
   function write(environmentPath: AbsolutePath, layout: StoredLayout | null): LayoutWriteOutcome {
-    try {
-      let updated = false
-      appData.update(APP_FILES.layouts, (current) => {
-        const next: Record<string, unknown> = { ...asObject(current) }
-        if (layout) next[environmentPath] = layout
-        else delete next[environmentPath]
-        updated = true
-        return next
-      })
-      return updated ? 'stored' : 'failed'
-    } catch (error) {
-      log.error('layouts.write', error)
-      return 'failed'
-    }
+    const saved = layouts.save(environmentPath, layout)
+    if (saved === true) return 'stored'
+    if (saved.reason === 'io') log.error('layouts.write', saved.reason)
+    return 'failed'
   }
 
   function writer(): LayoutWriter {

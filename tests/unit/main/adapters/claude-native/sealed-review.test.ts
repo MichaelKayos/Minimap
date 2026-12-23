@@ -4,6 +4,7 @@ import { expect, it, vi } from 'vitest'
 import { help, probe } from './test-protocol'
 import { sealedReview } from '@src/main/adapters/claude-native/sealed-review'
 import type { Print } from '@src/main/adapters/claude-native/access'
+import { cliCallsOver } from '@tests/fakes/cli-calls'
 
 // Aufräumen nach der werkzeuglosen Review (verified-delivery/09): ein Rest im Ordner verwirft das Ergebnis nicht.
 
@@ -41,7 +42,7 @@ function review(turn: Print) {
     }
     return turn(args, options, stdout)
   })
-  const execute = sealedReview(print, async () => true, new AbortController().signal)
+  const execute = sealedReview(cliCallsOver(print), async () => true, new AbortController().signal)
   return () =>
     execute({
       sessionId: sessionId as never,

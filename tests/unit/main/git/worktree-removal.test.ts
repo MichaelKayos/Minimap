@@ -1,3 +1,4 @@
+import { jsonWorktrees } from '@src/main/adapters/app-data/worktree-profile'
 import { describe, expect, it, vi } from 'vitest'
 import { createWorktreeUse } from '@src/main/git/worktree-use'
 import { createWorktreeRemoval } from '@src/main/git/worktree-removal'
@@ -35,7 +36,7 @@ function setup(
     setKey: vi.fn(),
     update: vi.fn()
   } as unknown as AppData
-  const memory = createWorktreeMemory(appData, { error: vi.fn() }, 'posix')
+  const memory = createWorktreeMemory(jsonWorktrees(appData), { error: vi.fn() }, 'posix')
   const changed = vi.fn()
   const use = createWorktreeUse('posix')
   const sources = {

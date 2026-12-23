@@ -1,3 +1,5 @@
+import { closeProvidedStages } from '../composables/use-studio-tabs'
+import { STUDIO_PAGE } from '../frame/studio-layout'
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef, shallowReactive, watch } from 'vue'
 import type { SessionId } from '../../../shared/brands'
@@ -25,6 +27,7 @@ import { useNewSessionStore } from './new-session'
 import { NOTICE_TTL, useNoticesStore } from './notices'
 import { useSessionsStore } from './sessions'
 import { useSidebarStore } from './sidebar'
+import { useViewStore } from './view'
 import { useWorkflowTemplatesStore } from './workflow-templates'
 
 type Assignment = StudioLaunch & { session: SessionId }
@@ -92,6 +95,14 @@ export const useStudioStore = defineStore('studio', () => {
     )
   })
 
+  // Ein Browser-Tab öffnet im Studio: die Reiter anderer Erweiterungen auf der Bühne zu (etwa das Interview der
+  // Assistenten, erweiterungen/31), Seite auf (erweiterungen/30, 36). Die Gäste kennen das Studio nicht; dieser Store
+  // meldet es an.
+  useBrowserTabsStore().onStudioTab(async () => {
+    closeProvidedStages()
+    // Läuft das Studio nicht, öffnet keine Seite (erweiterungen/36).
+    await useViewStore().navigatePluginPage(STUDIO_PAGE)
+  })
   /** Gilt die Datei eines Prototyps woanders, laden seine Tabs neu, und das Studio liest neu (Quelle aus der Session). */
   watch(roots, (now, before) => {
     const moved = [...now].filter(([id, root]) => before.has(id) && before.get(id) !== root).map(([id]) => id)
@@ -276,12 +287,17 @@ export const useStudioStore = defineStore('studio', () => {
     useNewSessionStore().openDialog({ ...clickdummyPreset(), prototype: id, createPrototype: true })
   }
 
-  /** Name und Prompt der Vorlage „Clickdummy“ am Einstieg `prototype`: die Datei-Vorlage mit dieser ID, sonst die eingebaute. */
+  /**
+   * Name und Prompt der Vorlage „Clickdummy“ am Einstieg `prototype`: die Datei-Vorlage mit dieser ID, sonst die
+   * eingebaute; ihre Bausteine eingesetzt (cli-aufrufe/23).
+   */
   function clickdummyPreset(): { name: string; prompt: string } {
-    const own = useWorkflowTemplatesStore()
-      .templatesOf('prototype')
-      .find(({ id }) => id === CLICKDUMMY_TEMPLATE_ID)
-    return { name: m().studio.start.createName, prompt: own?.prompt ?? clickdummyPrompt(currentLanguage()) }
+    const templates = useWorkflowTemplatesStore()
+    const own = templates.templatesOf('prototype').find(({ id }) => id === CLICKDUMMY_TEMPLATE_ID)
+    return {
+      name: m().studio.start.createName,
+      prompt: templates.fillBlocksOf(own?.prompt ?? clickdummyPrompt(currentLanguage()))
+    }
   }
 
   /** „Neue Session …“ mit vorbelegtem Startauftrag; nach dem Start ist sie dem Prototyp zugeordnet. */

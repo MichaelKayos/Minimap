@@ -5,18 +5,14 @@
  * Start (`held`); „Vorbereiten“ selbst nicht (`activity`).
  */
 import type { SessionId } from '../../../shared/brands'
-import type { PathPlatform } from '../../../shared/path-containment'
-import { createPrepareAgain, type WorktreePreparation, type Worktrees } from '../../git'
-import type { GitFiles } from '../../ports/git-files'
+import type { PrepareAgain } from '../../ports/git'
 import { stopIfFree, type StopDependencies } from '../../quit'
 import type { Sessions } from '../../sessions'
 import type { Terminals } from '../../terminal'
 
 interface WorktreeHoldParts {
-  worktrees: Pick<Worktrees, 'rootsOf' | 'isPrepared' | 'markPrepared' | 'agentWorktreeOf'> &
-    Pick<WorktreePreparation, 'prepare'>
-  files: GitFiles
-  platform: PathPlatform
+  /** „Vorbereiten“ aus der Gruppe `worktrees` des Ports `Git` (architecture/134). */
+  prepareAgain: PrepareAgain
   sessions: Pick<Sessions, 'environmentSessions'>
   terminals: Pick<Terminals, 'isStartingIn' | 'isResuming' | 'shellFolders'>
   /** Das Beenden einer Session, wie „Beenden“ es nutzt: Aufräumen beendet damit freie Sessions (Q38). */
@@ -24,14 +20,8 @@ interface WorktreeHoldParts {
 }
 
 /** „Vorbereiten“ (worktree-management/20) mit dem, was Worktrees hält; einmal je Zusammenbau der Routen. */
-export function worktreeHoldChecks({ worktrees, files, platform, sessions, terminals, stop }: WorktreeHoldParts) {
+export function worktreeHoldChecks({ prepareAgain, sessions, terminals, stop }: WorktreeHoldParts) {
   const activity = { sessions, terminals, end: (sessionId: SessionId) => stopIfFree(stop, sessionId) }
-  const prepareAgain = createPrepareAgain({
-    worktrees,
-    prepare: (...args) => worktrees.prepare(...args),
-    files,
-    platform
-  })
   const held = {
     ...activity,
     terminals: {

@@ -13,7 +13,6 @@ const props = defineProps<{
   commandId: string
   snapshot: NativeSnapshot
   rows: NativeRow[]
-  texts: Map<string, string>
   title: string
 }>()
 const emit = defineEmits<{ close: [] }>()
@@ -26,7 +25,7 @@ const fork = useNativeFork(
     commandId: props.commandId,
     snapshot: () => props.snapshot,
     title: () => props.title,
-    text: forkSeed(props.rows, props.texts, props.commandId, t.value)
+    text: forkSeed(props.rows, props.commandId, t.value)
   },
   {
     changes: (query) => api.native.changes(query),

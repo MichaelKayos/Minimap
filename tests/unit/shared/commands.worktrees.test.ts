@@ -1,5 +1,20 @@
 import { describe, expect, it } from 'vitest'
-import { menuEntries } from '@src/shared/commands'
+import { appMenuCommands } from '@src/shared/app-menu-commands'
+import {
+  boardNewMenuCommands,
+  epicMenuCommands,
+  featureMenuCommands,
+  folderMenuCommands,
+  menuEntries,
+  paneMenuCommands,
+  sessionMenuCommands,
+  shellMenuCommands,
+  treeHeadingCommands,
+  uiCommands
+} from '@src/shared/commands'
+import { entryMenuCommands } from '@src/shared/entry-menu-commands'
+import { ribbonAreaCommands, ribbonResetCommands, ribbonShowCommands } from '@src/shared/ribbon-menu-commands'
+import { studioAddCommands, studioMenuCommands } from '@src/shared/studio/menu-commands'
 import { worktreeMenuCommands, type WorktreeMenuState } from '@src/shared/worktree-menu-commands'
 import { messagesFor } from '@src/shared/i18n'
 
@@ -8,6 +23,16 @@ const en = messagesFor('en')
 const ids = <Id extends string>(entries: { id: Id }[]): Id[] => entries.map(({ id }) => id)
 
 describe('Menü ⋯ eines Worktrees (worktree-management/09, Q30)', () => {
+  it('keine Kennung kommt in einer Gruppe des Kerns vor (aus commands.test.ts, erweiterungen/22)', () => {
+    const core = [
+      ...[appMenuCommands, sessionMenuCommands, treeHeadingCommands, featureMenuCommands, epicMenuCommands],
+      ...[paneMenuCommands, shellMenuCommands, folderMenuCommands, boardNewMenuCommands, entryMenuCommands],
+      ...[studioMenuCommands, studioAddCommands, ribbonAreaCommands, ribbonShowCommands, ribbonResetCommands],
+      uiCommands
+    ].flatMap((group) => Object.keys(group))
+    expect(Object.keys(worktreeMenuCommands).filter((id) => core.includes(id))).toEqual([])
+  })
+
   const none = { shell: false, merge: false, cleanUp: false, removeEntry: false }
   const all = { shell: true, merge: true, cleanUp: true, removeEntry: true }
   const worktree = (fields: Partial<WorktreeMenuState> = {}): WorktreeMenuState => ({

@@ -34,6 +34,7 @@ const nodePty = join(resources, 'app.asar.unpacked', 'node_modules', 'node-pty')
 const manifest = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
 
 const problems = inboxPackageProblems(resources, 'minimap-inbox')
+problems.push(...inboxPackageProblems(resources, 'minimap'))
 const wanted = manifest.dependencies['node-pty']
 const versionProblem = nodePtyVersionProblem(nodePty, wanted)
 if (versionProblem) problems.push(versionProblem)

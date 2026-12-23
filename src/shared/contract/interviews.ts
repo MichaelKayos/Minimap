@@ -70,6 +70,7 @@ const refused = v.strictObject({
     'auth',
     'unavailable',
     'invalid',
+    'too-large',
     'sensitive',
     'cancelled',
     'failed',

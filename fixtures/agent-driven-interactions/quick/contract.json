@@ -1,0 +1,291 @@
+{
+  "_": "Vertragstest get_docs (agent-driven-interactions/46): je Kurztyp abgewiesene Antworten zum Beispiel der Fixture des Typs (Nutzlast = Antwort der Fixture mit `set` überschrieben und ohne `omit`) und weitere abgewiesene Inhalte, die die Fixture des Typs nicht hat (`grow`: Liste am Pointer auf so viele Einträge auffüllen, ausgehend vom Aufruf `from` der Fixture, sonst ihrem Beispiel; `put`: Wert am Pointer setzen).",
+  "choice": {
+    "answer": { "optionId": "pilot" },
+    "invalidAnswers": [
+      { "name": "keine Option", "omit": ["optionId"], "path": "/payload/optionId", "rule": "required" },
+      { "name": "fremde Option", "set": { "optionId": "left" }, "path": "/payload/optionId", "rule": "known_option" },
+      { "name": "Zahl statt ID", "set": { "optionId": 3 }, "path": "/payload/optionId", "rule": "known_option" },
+      { "name": "fremdes Feld", "set": { "target": "session-b" }, "path": "/payload/target", "rule": "unknown_field" }
+    ]
+  },
+  "compose": {
+    "invalidAnswers": [
+      { "name": "Pflichtblatt fehlt", "omit": ["track"], "path": "/payload/track", "rule": "required" },
+      { "name": "fremde Option", "set": { "track": "nightly" }, "path": "/payload/track", "rule": "invalid_value" },
+      { "name": "Slider neben dem Raster", "set": { "share": 33 }, "path": "/payload/share", "rule": "invalid_value" },
+      { "name": "Ranking als Text", "set": { "platforms": "win" }, "path": "/payload/platforms", "rule": "invalid_value" },
+      { "name": "Wert ohne Blatt", "set": { "notes": "x" }, "path": "/payload/notes", "rule": "unknown_field" }
+    ]
+  },
+  "budget": {
+    "invalidAnswers": [
+      { "name": "ohne Minuten", "omit": ["minutes"], "path": "/payload/minutes", "rule": "required" },
+      { "name": "Aufgabe doppelt", "set": { "taskIds": ["fix", "fix"] }, "path": "/payload/taskIds", "rule": "invalid_value" },
+      { "name": "fremde Aufgabe", "set": { "taskIds": ["deploy"] }, "path": "/payload/taskIds", "rule": "invalid_value" },
+      { "name": "über dem Budget", "set": { "taskIds": ["fix", "repro", "test", "docs"] }, "path": "/payload/taskIds", "rule": "too_many" }
+    ]
+  },
+  "scope": {
+    "invalidAnswers": [
+      { "name": "leerer Umfang", "set": { "include": "" }, "path": "/payload/include", "rule": "invalid_value" },
+      { "name": "Umfang als Zahl", "set": { "include": 3 }, "path": "/payload/include", "rule": "invalid_value" },
+      { "name": "ohne Abnahme", "omit": ["acceptance"], "path": "/payload/acceptance", "rule": "required" }
+    ]
+  },
+  "sources": {
+    "invalidAnswers": [
+      { "name": "keine Quelle", "set": { "sourceIds": [] }, "path": "/payload/sourceIds", "rule": "invalid_value" },
+      { "name": "fremde Quelle", "set": { "sourceIds": ["secrets"] }, "path": "/payload/sourceIds", "rule": "invalid_value" },
+      { "name": "Quelle doppelt", "set": { "sourceIds": ["pilot", "pilot"] }, "path": "/payload/sourceIds", "rule": "invalid_value" }
+    ]
+  },
+  "matrix": {
+    "invalidAnswers": [
+      { "name": "fremde Variante", "set": { "variantId": "magic" }, "path": "/payload/variantId", "rule": "known_option" },
+      { "name": "ein Gewicht", "set": { "weights": [{ "id": "effort", "weight": 2 }] }, "path": "/payload/weights", "rule": "too_few" },
+      {
+        "name": "alle Gewichte null",
+        "set": { "weights": [{ "id": "effort", "weight": 0 }, { "id": "safety", "weight": 0 }, { "id": "value", "weight": 0 }] },
+        "path": "/payload/weights",
+        "rule": "positive_weight"
+      },
+      {
+        "name": "Gewicht über 5",
+        "set": { "weights": [{ "id": "effort", "weight": 9 }, { "id": "safety", "weight": 4 }, { "id": "value", "weight": 3 }] },
+        "path": "/payload/weights/0/weight",
+        "rule": "out_of_range"
+      }
+    ]
+  },
+  "batch": {
+    "invalidAnswers": [
+      { "name": "eine Entscheidung fehlt", "set": { "decisions": [{ "id": "empty", "action": "accept" }] }, "path": "/payload/decisions", "rule": "too_few" },
+      {
+        "name": "Vorschlag doppelt",
+        "set": { "decisions": [{ "id": "empty", "action": "accept" }, { "id": "empty", "action": "defer" }, { "id": "export", "action": "reject" }] },
+        "path": "/payload/decisions/1/id",
+        "rule": "unique_ids"
+      },
+      {
+        "name": "fremder Vorschlag",
+        "set": { "decisions": [{ "id": "other", "action": "accept" }, { "id": "dates", "action": "defer" }, { "id": "export", "action": "reject" }] },
+        "path": "/payload/decisions/0/id",
+        "rule": "known_option"
+      },
+      {
+        "name": "fremde Aktion",
+        "set": { "decisions": [{ "id": "empty", "action": "merge" }, { "id": "dates", "action": "defer" }, { "id": "export", "action": "reject" }] },
+        "path": "/payload/decisions/0/action",
+        "rule": "allowed_value"
+      }
+    ]
+  },
+  "bug": {
+    "invalidAnswers": [
+      { "name": "fremde Plattform", "set": { "platformId": "amiga" }, "path": "/payload/platformId", "rule": "invalid_value" },
+      { "name": "ohne Schritte", "omit": ["steps"], "path": "/payload/steps", "rule": "required" },
+      { "name": "leere Schritte", "set": { "steps": "" }, "path": "/payload/steps", "rule": "invalid_value" }
+    ]
+  },
+  "handoff": {
+    "invalidAnswers": [
+      { "name": "leeres Ergebnis", "set": { "result": "" }, "path": "/payload/result", "rule": "invalid_value" },
+      { "name": "ohne Verantwortliche", "omit": ["owner"], "path": "/payload/owner", "rule": "required" }
+    ]
+  },
+  "style": {
+    "invalidAnswers": [
+      { "name": "fremde Richtung", "set": { "directionId": "neon" }, "path": "/payload/directionId", "rule": "known_option" },
+      { "name": "fremdes Layout", "set": { "layout": "grid" }, "path": "/payload/layout", "rule": "allowed_value" },
+      { "name": "fremde Sperre", "set": { "locked": ["color"] }, "path": "/payload/locked/0", "rule": "allowed_value" },
+      { "name": "fremdes Ziel", "set": { "target": "footer" }, "path": "/payload/target", "rule": "allowed_value" }
+    ]
+  },
+  "api": {
+    "invalidAnswers": [
+      { "name": "ohne Weg", "omit": ["policy"], "path": "/payload/policy", "rule": "required" },
+      { "name": "eine Änderung fehlt", "set": { "changeIds": ["count", "warnings"] }, "path": "/payload/changeIds", "rule": "too_few" },
+      { "name": "Änderung doppelt", "set": { "changeIds": ["count", "count", "status"] }, "path": "/payload/changeIds/1", "rule": "unique_ids" },
+      { "name": "fremde Änderung", "set": { "changeIds": ["count", "warnings", "other"] }, "path": "/payload/changeIds/2", "rule": "known_option" }
+    ],
+    "invalid": [
+      { "name": "51 Änderungen", "grow": { "/content/changes": 51 }, "path": "/content/changes", "rule": "too_many" },
+      { "name": "51 Verbraucher", "grow": { "/content/changes/0/clients": 51 }, "path": "/content/changes/0/clients", "rule": "too_many" }
+    ]
+  },
+  "grilling": {
+    "invalidAnswers": [
+      {
+        "name": "Schritt doppelt",
+        "set": { "answers": [{ "stepId": "audience", "optionId": "pilot" }, { "stepId": "audience", "optionId": "pilot" }] },
+        "path": "/payload/answers/1/stepId",
+        "rule": "unique_ids"
+      },
+      {
+        "name": "fremder Schritt",
+        "set": { "answers": [{ "stepId": "audience", "optionId": "pilot" }, { "stepId": "budget", "optionId": "pilot" }] },
+        "path": "/payload/answers/1/stepId",
+        "rule": "known_option"
+      },
+      {
+        "name": "fremde Option",
+        "set": { "answers": [{ "stepId": "audience", "optionId": "everyone" }] },
+        "path": "/payload/answers/0/optionId",
+        "rule": "known_option"
+      },
+      {
+        "name": "Antwort auf einem nicht aktiven Zweig",
+        "set": { "answers": [{ "stepId": "audience", "optionId": "pilot" }, { "stepId": "feedback", "optionId": "inbox" }, { "stepId": "duration", "optionId": "week" }, { "stepId": "start", "optionId": "monday" }] },
+        "path": "/payload/answers/3/stepId",
+        "rule": "invalid_value"
+      },
+      {
+        "name": "aktiver Pflichtschritt ohne Antwort",
+        "set": { "answers": [{ "stepId": "audience", "optionId": "pilot" }] },
+        "path": "/payload/answers",
+        "rule": "required"
+      }
+    ]
+  },
+  "database": {
+    "invalidAnswers": [
+      { "name": "zweite Tabelle", "set": { "tableId": "rows" }, "path": "/payload/tableId", "rule": "known_option" },
+      { "name": "Spaltenname mit Großbuchstaben", "set": { "column": "Source" }, "path": "/payload/column", "rule": "pattern" },
+      { "name": "Spalte id", "set": { "column": "id" }, "path": "/payload/column", "rule": "unique_ids" },
+      { "name": "fremder Datentyp", "set": { "type": "REAL" }, "path": "/payload/type", "rule": "allowed_value" },
+      { "name": "Füllwert passt nicht", "set": { "fill": 0 }, "path": "/payload/fill", "rule": "invalid_value" }
+    ],
+    "invalid": [
+      { "name": "51 Tabellen", "grow": { "/content/tables": 51 }, "path": "/content/tables", "rule": "too_many" },
+      {
+        "name": "51 Spalten",
+        "from": "declared",
+        "grow": { "/content/tables/0/columns": 51 },
+        "path": "/content/tables/0/columns",
+        "rule": "too_many"
+      },
+      {
+        "name": "Spaltentyp über 63 Zeichen",
+        "from": "declared",
+        "put": { "/content/tables/0/columns/1/type": "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT" },
+        "path": "/content/tables/0/columns/1/type",
+        "rule": "too_long"
+      }
+    ]
+  },
+  "failure": {
+    "invalidAnswers": [
+      { "name": "ohne Strategie", "omit": ["strategy"], "path": "/payload/strategy", "rule": "required" },
+      { "name": "fremde Strategie", "set": { "strategy": "ignore" }, "path": "/payload/strategy", "rule": "allowed_value" },
+      { "name": "retry ohne Pause", "omit": ["pauseMs"], "path": "/payload/pauseMs", "rule": "required" },
+      { "name": "elf Wiederholungen", "set": { "retries": 11 }, "path": "/payload/retries", "rule": "out_of_range" },
+      { "name": "Pause neben dem Raster", "set": { "pauseMs": 255 }, "path": "/payload/pauseMs", "rule": "invalid_value" },
+      { "name": "abort mit Wiederholungen", "set": { "strategy": "abort" }, "omit": ["pauseMs"], "path": "/payload/retries", "rule": "unknown_field" }
+    ]
+  },
+  "impact": {
+    "invalidAnswers": [
+      { "name": "fremder Ausgangspunkt", "set": { "rootId": "missing" }, "path": "/payload/rootId", "rule": "known_option" },
+      { "name": "kein Prüfbereich", "set": { "testIds": [] }, "path": "/payload/testIds", "rule": "too_few" },
+      { "name": "Prüfbereich doppelt", "set": { "testIds": ["parser", "parser"] }, "path": "/payload/testIds/1", "rule": "unique_ids" },
+      { "name": "nicht erreichbar", "set": { "rootId": "dashboard", "testIds": ["dashboard", "worker"] }, "path": "/payload/testIds/1", "rule": "known_option" }
+    ]
+  },
+  "access": {
+    "invalidAnswers": [
+      {
+        "name": "fehlende Zelle",
+        "set": { "grants": [{ "roleId": "team", "resourceId": "summary", "access": "read" }] },
+        "path": "/payload/grants",
+        "rule": "too_few"
+      },
+      {
+        "name": "doppelte Zelle",
+        "set": {
+          "grants": [
+            { "roleId": "team", "resourceId": "summary", "access": "read" },
+            { "roleId": "team", "resourceId": "raw", "access": "write" },
+            { "roleId": "team", "resourceId": "log", "access": "read" },
+            { "roleId": "guest", "resourceId": "summary", "access": "read" },
+            { "roleId": "guest", "resourceId": "raw", "access": "read" },
+            { "roleId": "guest", "resourceId": "raw", "access": "none" }
+          ]
+        },
+        "path": "/payload/grants/5",
+        "rule": "unique_ids"
+      },
+      {
+        "name": "fremde Rolle",
+        "set": {
+          "grants": [
+            { "roleId": "team", "resourceId": "summary", "access": "read" },
+            { "roleId": "team", "resourceId": "raw", "access": "write" },
+            { "roleId": "team", "resourceId": "log", "access": "read" },
+            { "roleId": "guest", "resourceId": "summary", "access": "read" },
+            { "roleId": "guest", "resourceId": "raw", "access": "read" },
+            { "roleId": "admin", "resourceId": "log", "access": "none" }
+          ]
+        },
+        "path": "/payload/grants/5/roleId",
+        "rule": "known_option"
+      },
+      {
+        "name": "fremde Ressource",
+        "set": {
+          "grants": [
+            { "roleId": "team", "resourceId": "summary", "access": "read" },
+            { "roleId": "team", "resourceId": "raw", "access": "write" },
+            { "roleId": "team", "resourceId": "log", "access": "read" },
+            { "roleId": "guest", "resourceId": "summary", "access": "read" },
+            { "roleId": "guest", "resourceId": "raw", "access": "read" },
+            { "roleId": "guest", "resourceId": "billing", "access": "none" }
+          ]
+        },
+        "path": "/payload/grants/5/resourceId",
+        "rule": "known_option"
+      },
+      {
+        "name": "fremde Stufe",
+        "set": {
+          "grants": [
+            { "roleId": "team", "resourceId": "summary", "access": "read" },
+            { "roleId": "team", "resourceId": "raw", "access": "write" },
+            { "roleId": "team", "resourceId": "log", "access": "read" },
+            { "roleId": "guest", "resourceId": "summary", "access": "read" },
+            { "roleId": "guest", "resourceId": "raw", "access": "read" },
+            { "roleId": "guest", "resourceId": "log", "access": "admin" }
+          ]
+        },
+        "path": "/payload/grants/5/access",
+        "rule": "allowed_value"
+      },
+      { "name": "Zugriff ohne Begründung", "set": { "reason": "  " }, "path": "/payload/reason", "rule": "required" }
+    ],
+    "invalid": [
+      { "name": "51 Rollen", "grow": { "/content/roles": 51 }, "path": "/content/roles", "rule": "too_many" },
+      { "name": "51 Ressourcen", "grow": { "/content/resources": 51 }, "path": "/content/resources", "rule": "too_many" },
+      { "name": "zu viele Zellen", "grow": { "/content/roles": 50, "/content/resources": 50 }, "path": "/content", "rule": "too_many" }
+    ]
+  },
+  "adr": {
+    "invalidAnswers": [
+      { "name": "keine Alternative", "omit": ["optionId"], "path": "/payload/optionId", "rule": "required" },
+      { "name": "fremde Alternative", "set": { "optionId": "rewrite" }, "path": "/payload/optionId", "rule": "invalid_value" },
+      { "name": "ohne Begründung", "omit": ["reason"], "path": "/payload/reason", "rule": "required" },
+      { "name": "Begründung nur aus Leerraum", "set": { "reason": " \n " }, "path": "/payload/reason", "rule": "invalid_value" },
+      { "name": "Modell in der Antwort", "set": { "model": "i1" }, "path": "/payload/model", "rule": "unknown_field" }
+    ]
+  },
+  "component": {
+    "invalidAnswers": [
+      { "name": "fremdes Feld", "set": { "values": { "decision": "hold", "reason": "Der Migrationstest fehlt.", "secret": "Nicht übermitteln" } }, "path": "/payload/values/secret", "rule": "unknown_field" },
+      { "name": "ohne Pflichtfeld", "set": { "values": { "decision": "hold" } }, "path": "/payload/values/reason", "rule": "required" },
+      { "name": "unbekannte Option", "set": { "values": { "decision": "later", "reason": "x" } }, "path": "/payload/values/decision", "rule": "invalid_value" },
+      { "name": "Zahl als Text", "set": { "values": { "decision": "hold", "reason": "Der Migrationstest fehlt.", "cost": "0" } }, "path": "/payload/values/cost", "rule": "invalid_value" },
+      { "name": "leeres optionales Feld", "set": { "values": { "decision": "hold", "reason": "Der Migrationstest fehlt.", "todo": "" } }, "path": "/payload/values/todo", "rule": "invalid_value" },
+      { "name": "andere Version", "set": { "version": 2 }, "path": "/payload/version", "rule": "invalid_value" },
+      { "name": "Entwurf mitgeschickt", "set": { "draft": { "todo": "x" } }, "path": "/payload/draft", "rule": "unknown_field" }
+    ]
+  }
+}

@@ -80,7 +80,7 @@ export const terminal = {
   /** Erst der weiterhin gewünschte Aufruf zeigt das andere Fenster. Die Freigabe gilt einmal. */
   focusElsewhere: request('terminal.focus-elsewhere', { in: requestId, out: v.boolean() }),
   /** Dieses Fenster soll die offene Session zeigen. */
-  show: event('terminal.show', sessionId),
+  show: event('terminal.show', sessionId, { role: 'command' }),
   /**
    * Hängt die App an die Session an. Die Ausgabe kommt über `data`,
    * darum vorher dort anmelden. `attached: false` heißt: Ein anderes Fenster hat sie
@@ -100,7 +100,7 @@ export const terminal = {
   opened: event(
     'terminal.opened',
     schemaOf<TerminalOpened>()(v.object({ connection: terminalConnection, terminalId, kind })),
-    { key: 'connection' }
+    { key: 'connection', role: 'command' }
   ),
   /** Eingabe in ein Terminal; ein fremdes Fenster schreibt nichts (der eine Weg hinein, terminal/76). */
   write: message('terminal.write', { in: v.object({ terminalId, connection, data: terminalText }), reads: true }),
@@ -127,7 +127,7 @@ export const terminal = {
    */
   detach: message('terminal.detach', { in: v.object({ sessionId, connection, movedTo: v.exactOptional(sessionId) }) }),
   /** Das Ende eines Terminals: `onExit(terminalId, …)`, ohne Schlüssel jedes Ende. */
-  exit: event('terminal.exit', terminalExit, { key: 'terminalId' }),
+  exit: event('terminal.exit', terminalExit, { key: 'terminalId', role: 'stream' }),
   /** Die Antwort auf `readScreen`. */
   sendScreen: message('terminal.send-screen', { in: v.object({ requestId, screen }), reads: true }),
   /** Die Ausgabe eines Terminals: `onData(terminalId, …)`. */
@@ -136,12 +136,12 @@ export const terminal = {
     schemaOf<TerminalData>()(
       v.object({ terminalId, connection, phase: v.picklist(['replay', 'live']), data: v.string() })
     ),
-    { key: 'terminalId' }
+    { key: 'terminalId', role: 'stream' }
   ),
   /** Der Hauptprozess will wissen, was ein Terminal zeigt. Je Session wie `data`. */
   readScreen: event(
     'terminal.read-screen',
     schemaOf<TerminalScreenRequest>()(v.object({ requestId: v.number(), sessionId, connection })),
-    { key: 'sessionId' }
+    { key: 'sessionId', role: 'command' }
   )
 }

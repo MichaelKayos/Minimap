@@ -1,3 +1,5 @@
+import { jsonEditor } from '@src/main/adapters/app-data/editor-profile'
+import { jsonSettings } from '@src/main/adapters/app-data/settings'
 import { mkdir, mkdtemp, realpath, readFile, writeFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
@@ -31,9 +33,9 @@ async function project(name: string) {
   const log = { error: vi.fn(), info: vi.fn() }
   const parts: Parameters<typeof routePreview>[1] = {
     files,
-    appData,
+    editor: jsonEditor(appData),
     log,
-    settings: createSettings({ appData, broadcast: vi.fn(), log }),
+    settings: createSettings({ store: jsonSettings(appData), broadcast: vi.fn(), log }),
     scopeOf: createConnectionScopes(log.error).scopeOf,
     host: 'win32',
     imageNetwork: async () => ({ reason: 'blocked' as const }),

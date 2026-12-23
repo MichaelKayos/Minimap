@@ -3,10 +3,8 @@ import * as v from 'valibot'
 import {
   AGENT_PROVIDER_IDS,
   DEFAULT_PROVIDER_ID,
-  GEMINI_MODES,
   agentProviderIdSchema,
   capabilityProfileSchema,
-  geminiModeSchema,
   providerCheckEntrySchema,
   providersCheckStatusSchema,
   resolveProviderId,
@@ -15,7 +13,6 @@ import {
   turnInputSchema,
   type AgentProviderId,
   type CapabilityProfile,
-  type GeminiMode,
   type ProvidersCheckStatus,
   type TurnDecision,
   type TurnFailureReason
@@ -33,7 +30,7 @@ const input = {
 }
 
 describe('Schemas für Agent-Turns', () => {
-  it.each(['read-only', 'edit', 'full'] satisfies CapabilityProfile[])('kennt das Rechteprofil %s', (profile) => {
+  it.each(['read-only', 'workspace', 'full'] satisfies CapabilityProfile[])('kennt das Rechteprofil %s', (profile) => {
     expect(v.parse(capabilityProfileSchema, profile)).toBe(profile)
     expect(v.safeParse(turnInputSchema, { ...input, capabilityProfile: profile }).success).toBe(true)
   })
@@ -79,14 +76,6 @@ describe('Provider-ID, Gemini-Modi und Multi-Provider-Status', () => {
     expect(resolveProviderId(null)).toBe('claude')
     expect(resolveProviderId('unbekannt')).toBe('claude')
     expect(resolveProviderId(42)).toBe('claude')
-  })
-
-  it('validiert Gemini-Modi über geminiModeSchema', () => {
-    expect(GEMINI_MODES).toEqual(['auto', 'accept-edits', 'plan'])
-    for (const mode of GEMINI_MODES satisfies readonly GeminiMode[]) {
-      expect(v.parse(geminiModeSchema, mode)).toBe(mode)
-    }
-    expect(v.safeParse(geminiModeSchema, 'manual').success).toBe(false)
   })
 
   it('validiert ProviderCheckEntry und ProvidersCheckStatus', () => {

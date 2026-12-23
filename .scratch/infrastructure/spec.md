@@ -14,6 +14,7 @@ Am 18. Dezember 2026 zogen die offenen Tickets, die klar zu einem Baustein gehö
 
 - [CI-Tempo](specs/ci-tempo.md)
 - [CI je Plattform](specs/ci-plattformen.md)
+- [Entwicklungsmetriken](specs/entwicklungsmetriken.md)
 
 ## Tickets
 

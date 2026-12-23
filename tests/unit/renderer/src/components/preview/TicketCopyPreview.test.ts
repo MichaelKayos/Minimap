@@ -124,6 +124,12 @@ describe('TicketCopyPreview mit `worktreeFile`: Programmcode eines Worktrees neb
     return mounted
   }
 
+  it('nennt den Worktree selbst, ohne Hinweise an Tickets der Erweiterungen (erweiterungen/26, Offen 2a)', async () => {
+    const { wrapper } = await openFile()
+    expect(wrapper.findAll('.bar .in-worktree')).toHaveLength(1)
+    expect(wrapper.get('.bar .in-worktree .worktree-name').text()).toBe('alpha')
+  })
+
   it('fragt nach der Datei des Worktrees, nicht nach einer Kopie, und zeigt sie nur lesend', async () => {
     const { wrapper, api } = await openFile()
     expect(api.git.showWorktreeFile).toHaveBeenCalledWith({

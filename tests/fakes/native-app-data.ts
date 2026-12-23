@@ -1,3 +1,5 @@
+import { createNativeSessions } from '@src/main/sessions'
+import { jsonNativeHistory } from '@src/main/adapters/app-data/native-history'
 import { parse, record, string, unknown } from 'valibot'
 import type { AppData } from '../../src/main/ports/app-data'
 
@@ -11,4 +13,12 @@ export function nativeAppData(): Pick<AppData, 'readChecked' | 'update'> {
       if (next !== undefined) value = parse(record(string(), unknown()), structuredClone(next))
     }
   }
+}
+
+type Remaining<T> = T extends [unknown, ...infer R] ? R : never
+export function testSessions(
+  data: ReturnType<typeof nativeAppData>,
+  ...parts: Remaining<Parameters<typeof createNativeSessions>>
+) {
+  return createNativeSessions(jsonNativeHistory(data), ...parts)
 }

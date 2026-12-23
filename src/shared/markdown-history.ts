@@ -2,16 +2,7 @@ import * as v from 'valibot'
 import { PREVIEW_TEXT_BYTES } from './explorer'
 import { reviewReference } from './review-notes'
 import { markdownPath } from './markdown-draft'
-
-const integer = (min: number, max: number) => v.pipe(v.number(), v.safeInteger(), v.minValue(min), v.maxValue(max))
-/** Die Obergrenzen der Aufbewahrung; die Untergrenze ist je 1. */
-export const HISTORY_LIMITS = { days: 3650, perFile: 500, mib: 4096 } as const
-export const historyPolicy = v.object({
-  enabled: v.boolean(),
-  days: integer(1, HISTORY_LIMITS.days),
-  perFile: integer(1, HISTORY_LIMITS.perFile),
-  mib: integer(1, HISTORY_LIMITS.mib)
-})
+import { integer } from './markdown-history-policy'
 
 const notes = v.exactOptional(v.array(reviewReference))
 const path = markdownPath

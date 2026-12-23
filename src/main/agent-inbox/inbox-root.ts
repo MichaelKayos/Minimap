@@ -3,7 +3,7 @@ import type { AbsolutePath } from '../../shared/brands'
 import { gitdirTarget, locateGit, repositoryRootOf } from '../../shared/git/git-location'
 import { parseWorktreeList } from '../../shared/git/worktree-output'
 import type { GitFiles } from '../ports/git-files'
-import type { GitCli } from '../ports/git-cli'
+import type { GitInbox } from '../ports/git'
 import type { InboxHost, InboxResult } from '../ports/inbox-host'
 import * as paths from 'node:path'
 const { dirname, join, resolve, sep } = paths
@@ -12,7 +12,8 @@ export interface RootDependencies {
   host: InboxHost
   desktop: boolean
   gitFiles: GitFiles
-  listWorktrees: Pick<GitCli, 'listWorktrees'>['listWorktrees']
+  /** Die Worktrees des Repos aus der Gruppe `inbox` des Ports `Git` (architecture/134). */
+  listWorktrees: GitInbox['listWorktrees']
 }
 export interface InboxRoot {
   id: string
@@ -45,8 +46,8 @@ async function gitCheckout(parts: RootDependencies, root: AbsolutePath, context:
   if ((await parts.gitFiles.kind(join(git, 'index.lock'))) || (await parts.gitFiles.kind(join(git, 'HEAD.lock'))))
     return
   const run = await parts.listWorktrees(root)
-  if ('reason' in run || run.exitCode !== 0) return
-  const entries = parseWorktreeList(run.stdout)
+  if ('reason' in run) return
+  const entries = parseWorktreeList(run.value)
   const main = entries?.[0]
   if (!main || main.bare || !main.head || !/^([a-f0-9]{40}|[a-f0-9]{64})$/.test(main.head)) return
   if ((await parts.host.canonical(main.path)) !== root) return

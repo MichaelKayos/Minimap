@@ -2,9 +2,8 @@
 import { recent } from '../../../shared/contract/recent'
 import type { RecentItem } from '../../../shared/recent-items'
 import { relativePath } from '../../../shared/workflow/paths'
-import { listRecentItems, rememberRecentItem } from '../../environment'
 import type { AbsolutePath } from '../../../shared/brands'
-import type { AppData } from '../../ports/app-data'
+import type { RecentItems } from '../../ports/recents'
 import type { Disposable } from '../../ports/disposable'
 import type { EnvironmentFiles } from '../../ports/environment-files'
 import type { Logger } from '../../ports/logger'
@@ -20,7 +19,7 @@ async function present(files: Pick<EnvironmentFiles, 'kind'>, root: AbsolutePath
 
 export function routeRecent(
   router: AppRouter,
-  appData: AppData,
+  history: RecentItems,
   files: Pick<EnvironmentFiles, 'kind'>,
   registry: Pick<WindowRegistry, 'environmentOf'>,
   log: Pick<Logger, 'error'>
@@ -29,19 +28,15 @@ export function routeRecent(
     list: async (_input, sender) => {
       const root = registry.environmentOf(sender)?.path
       if (!root) return []
-      const items = listRecentItems(appData, root)
+      const items = history.list(root)
       const kept = await Promise.all(items.map((item) => present(files, root, item)))
       return items.filter((_item, index) => kept[index])
     },
     note: (opened, sender) => {
       const root = registry.environmentOf(sender)?.path
       if (!root) return
-      try {
-        rememberRecentItem(appData, root, opened)
-      } catch (error) {
-        // Nur die Liste fehlt dann; das Öffnen selbst ist schon geschehen.
-        log.error('Zuletzt verwendet merken', error)
-      }
+      const result = history.remember(root, opened, Date.now())
+      if ('reason' in result) log.error('Zuletzt verwendet merken', result.reason)
     }
   })
 }

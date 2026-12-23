@@ -88,7 +88,8 @@ export const review: Messages['workflow']['review'] = {
     size: 'Viewport sizes differ.',
     position: 'Scroll positions differ.',
     stale: 'The revision changed.',
-    capture: 'Capture unavailable'
+    capture: 'Capture unavailable',
+    unavailable: 'Without the design studio there is no visual comparison.'
   },
   repeat: {
     one: 'Repeat check',

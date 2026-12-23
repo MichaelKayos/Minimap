@@ -9,20 +9,21 @@ import type { TextLineMatch } from '../../shared/text-search'
 import type { EnvironmentFiles, FolderEntry } from '../ports/environment-files'
 import type { TextSearch } from '../ports/text-search'
 import { isIgnored, rulesFor } from './gitignore'
-import { ownTool } from './own-tool'
+import { ownTool, said } from './own-tool'
 import { entryOf, targetEntry } from './paths'
 import { refusedStep, resultStep, type LocalTool, type ToolContext } from './registry'
 import { numberedLines } from './text'
 
 /** Liest nur den Ausschnitt (`readLines`): Auch eine große Datei gibt ihre Zeilen her (G14). */
 export const readFileTool = (files: EnvironmentFiles): LocalTool =>
-  ownTool('read_file', 'none', async ({ path, offset = 1, limit = OWN_TOOL_LIMITS.readLines }, { folder }) => {
+  ownTool('read_file', 'none', async ({ path, offset = 1, limit = OWN_TOOL_LIMITS.readLines }, context) => {
+    const { folder } = context
     const entry = entryOf(folder, path, false)
     if (typeof entry !== 'string') return refusedStep(entry.reason)
     const count = Math.min(limit, OWN_TOOL_LIMITS.readLines)
     const range = await files.readLines(folder, entry, { from: offset, count })
     if ('reason' in range) return refusedStep(range.reason)
-    const lines = numberedLines(range, offset)
+    const lines = numberedLines(range, offset, context.text)
     return typeof lines === 'string' ? resultStep({ text: lines }) : refusedStep(lines.reason)
   })
 
@@ -48,7 +49,8 @@ function visible(folder: EntryPath, listed: FolderEntry[], rules: Awaited<Return
 const listReason = (reason: FileReason): ToolReason => (reason === 'not-a-file' ? 'not-a-folder' : reason)
 
 export const listDirTool = (files: EnvironmentFiles): LocalTool =>
-  ownTool('list_dir', 'none', async ({ path = '' }, { folder }) => {
+  ownTool('list_dir', 'none', async ({ path = '' }, context) => {
+    const { folder } = context
     const entry = entryOf(folder, path, true)
     if (typeof entry !== 'string') return refusedStep(entry.reason)
     const listed = await files.list(folder, entry, { links: true })
@@ -57,8 +59,9 @@ export const listDirTool = (files: EnvironmentFiles): LocalTool =>
     // Wer einen ignorierten Ordner ausdrücklich nennt, sieht ihn ganz.
     const lines = visible(entry, listed, entry && isIgnored(entry, true, found) ? [] : found)
     const shown = lines.slice(0, OWN_TOOL_LIMITS.listEntries)
-    if (lines.length > shown.length) shown.push(`(${lines.length - shown.length} more entries not shown)`)
-    return resultStep({ text: shown.length ? shown.join('\n') : '(empty folder)' })
+    const more = lines.length - shown.length
+    if (more > 0) shown.push(said(context, 'ollama.result.more-entries', { count: String(more) }))
+    return resultStep({ text: shown.length ? shown.join('\n') : said(context, 'ollama.result.empty-folder') })
   })
 
 const within = (scope: string, path: string): boolean => !scope || path === scope || path.startsWith(`${scope}/`)
@@ -133,8 +136,8 @@ export const searchTool = (files: EnvironmentFiles, search: TextSearch): LocalTo
     }
     const { end, kept, more } = await collect(search, context, pattern, scope, real)
     if ('reason' in end) return refusedStep(end.reason === 'rg-missing' ? 'search-unavailable' : 'failed')
-    if (kept.length === 0) return resultStep({ text: 'No matches.' })
+    if (kept.length === 0) return resultStep({ text: said(context, 'ollama.result.no-matches') })
     const lines = kept.map(matchLine)
-    if (more) lines.push(`(stopped after ${OWN_TOOL_LIMITS.searchMatches} matches; narrow the pattern or path)`)
+    if (more) lines.push(said(context, 'ollama.result.stopped', { count: String(OWN_TOOL_LIMITS.searchMatches) }))
     return resultStep({ text: lines.join('\n') })
   })

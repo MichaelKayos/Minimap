@@ -104,4 +104,20 @@ describe('useSetupPlan: der Plan im Dialog „Projekt einrichten“ (infrastruct
     expect(busy.setup.language.value).toBe('de')
     expect(busy.services.plan).not.toHaveBeenCalled()
   })
+
+  it('plant mit dem Haken für den Standard-Skill neu, aber nicht, solange eingerichtet wird (setup-onboarding/07)', async () => {
+    const { setup: plan, services } = setup()
+    await plan.load(undefined)
+    expect(plan.ticketsSkill.value).toBe(false)
+    plan.chooseTicketsSkill(true)
+    await vi.waitFor(() =>
+      expect(services.plan).toHaveBeenLastCalledWith({ root: '.scratch', language: 'de', ticketsSkill: true })
+    )
+    plan.chooseTicketsSkill(true)
+    expect(services.plan).toHaveBeenCalledTimes(2)
+    const busy = setup({ busy: true })
+    busy.setup.chooseTicketsSkill(true)
+    expect(busy.setup.ticketsSkill.value).toBe(false)
+    expect(busy.services.plan).not.toHaveBeenCalled()
+  })
 })

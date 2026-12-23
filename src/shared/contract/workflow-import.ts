@@ -165,5 +165,7 @@ export const workflowImport = {
    */
   release: request('workflow-import.release', { in: v.object({ token }), out: nothing }),
   /** Fortschritt eines Laufs: `done` von `total` Dateien (`spec.md` und Tickets) erledigt. */
-  progress: event('workflow-import.progress', v.object({ token: v.string(), done: v.number(), total: v.number() }))
+  progress: event('workflow-import.progress', v.object({ token: v.string(), done: v.number(), total: v.number() }), {
+    role: 'stream'
+  })
 }

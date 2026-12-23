@@ -1,0 +1,26 @@
+{
+  "example": {
+    "requestKey": "uebergabe-1",
+    "content": { "type": "handoff", "subject": "Arbeitsstand weitergeben" }
+  },
+  "answer": {
+    "result": "Parser liest Semikolon und Komma.\nTests grün.",
+    "open": "",
+    "next": "Export prüfen",
+    "owner": "Mira"
+  },
+  "invalid": [
+    {
+      "name": "Betreff leer",
+      "content": { "type": "handoff", "subject": "  " },
+      "path": "/content/subject",
+      "rule": "not_empty"
+    },
+    {
+      "name": "Empfänger als fremdes Feld",
+      "content": { "type": "handoff", "subject": "Stand", "recipient": "mira@example.com" },
+      "path": "/content/recipient",
+      "rule": "unknown_field"
+    }
+  ]
+}

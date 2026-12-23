@@ -16,6 +16,7 @@ import type { ProviderInstance } from '../../ports/provider-instance'
 import { readModels } from './models'
 import type { ConversationDeps } from './conversation'
 import { ollamaSessions } from './sessions'
+import { OLLAMA_PROFILES, offeredProfiles } from '../../../shared/cli-calls/profiles'
 
 const id = v.parse(providerId, targets.ollama.instanceId)
 const local = v.parse(accountId, 'local')
@@ -101,7 +102,7 @@ export function ollamaProvider({ api, installed, chat }: OllamaDeps) {
       efforts: model.thinking ? ['high'] : [],
       defaultEffort: null
     }))
-    return { value: { version: state.version, models: listed, profiles: ['read-only', 'approval'], features } }
+    return { value: { version: state.version, models: listed, profiles: offeredProfiles(OLLAMA_PROFILES), features } }
   }
   const sessions = chat && ollamaSessions({ api, ...chat }, id)
   const native: NativeAgentProvider = {

@@ -3,6 +3,7 @@ import { checkedAttachId, claudeCli } from '@src/main/adapters/claude-cli'
 import { STARTING_HOLD_MS, watchActivity } from '@src/main/sessions/activity'
 import { sid } from '@tests/fakes/session-id'
 import type { SessionId } from '@src/shared/brands'
+import { cliCallsOn } from '@tests/fakes/cli-calls'
 
 /** Das Protokoll, das die Sessions sonst reichen. */
 const log = { error: vi.fn(), info: vi.fn() }
@@ -23,7 +24,7 @@ it.each([
   })
 
   watchActivity(
-    { cli: claudeCli({ runClaude }), data: { readHostApp: async () => undefined }, log },
+    { cli: claudeCli(cliCallsOn({ runClaude })), data: { readHostApp: async () => undefined }, log },
     () => true,
     vi.fn(),
     () => false,
@@ -45,7 +46,7 @@ it('plant die nächste Abfrage auch nach einem Wurf außerhalb der Abfrage (A14)
   })
   let wanted: () => boolean = () => true
   watchActivity(
-    { cli: claudeCli({ runClaude }), data: { readHostApp: async () => undefined }, log },
+    { cli: claudeCli(cliCallsOn({ runClaude })), data: { readHostApp: async () => undefined }, log },
     () => wanted(),
     changed,
     () => false,
@@ -71,7 +72,7 @@ describe('Abbau (architecture/81)', () => {
     vi.useFakeTimers()
     const runClaude = vi.fn(async () => ({ exitCode: 0, stdout: '[]', stderr: '' }))
     const watch = watchActivity(
-      { cli: claudeCli({ runClaude }), data: { readHostApp: async () => undefined }, log },
+      { cli: claudeCli(cliCallsOn({ runClaude })), data: { readHostApp: async () => undefined }, log },
       () => true,
       vi.fn(),
       () => false,
@@ -98,7 +99,7 @@ describe('Abbau (architecture/81)', () => {
     )
     const changed = vi.fn()
     const watch = watchActivity(
-      { cli: claudeCli({ runClaude }), data: { readHostApp: async () => undefined }, log },
+      { cli: claudeCli(cliCallsOn({ runClaude })), data: { readHostApp: async () => undefined }, log },
       () => true,
       changed,
       () => false,
@@ -131,7 +132,7 @@ function watchWith(answers: (unknown[] | Error)[], openInApp: (sessionId: Sessio
     return { exitCode: 0, stdout: JSON.stringify(answer), stderr: '' }
   })
   const watch = watchActivity(
-    { cli: claudeCli({ runClaude }), data: { readHostApp: async () => undefined }, log },
+    { cli: claudeCli(cliCallsOn({ runClaude })), data: { readHostApp: async () => undefined }, log },
     () => true,
     changed,
     openInApp,

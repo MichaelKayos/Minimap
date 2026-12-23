@@ -130,7 +130,7 @@ export const studioDesignSystems = {
    * Nicht `reads`: Das Lesen erzeugt `tokens.css` und Token-Blöcke (D10, D16).
    */
   show: request('studio-design-systems.show', { in: none, out: nothing }),
-  snapshot: event('studio-design-systems.snapshot', snapshot),
+  snapshot: event('studio-design-systems.snapshot', snapshot, { role: 'state' }),
   /**
    * Setzt den Standard, nur gegen den gelesenen Stand der Datei
    * (`settingsVersion` des Stands; `null`: Es gab sie nicht). Ein fremder

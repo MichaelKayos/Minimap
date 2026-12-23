@@ -1,5 +1,7 @@
 /** Der Speicher der App-Daten über JSON-Dateien im Nutzerdatenordner. */
-import { renameSync, rmSync } from 'node:fs'
+import { DatabaseSync } from 'node:sqlite'
+import { dirname } from 'node:path'
+import { mkdirSync, renameSync, rmSync } from 'node:fs'
 import { asObject, isRecord } from '../../../shared/util/as-object'
 import type { AppData, AppFile } from '../../ports/app-data'
 import type { Logger } from '../../ports/logger'
@@ -29,6 +31,19 @@ function withoutVersion(value: unknown): unknown {
   if (!isRecord(value)) return value
   const { version: _version, ...rest } = value
   return rest
+}
+
+/** Mehrere Wächter teilen die Dateien. Die Sperre gilt vom Lesen bis zum atomaren Umbenennen. */
+function transaction<T>(file: AppFile, path: string, write: () => T): T {
+  if (file !== 'autopilot.json' && file !== 'autopilot-runs.json' && file !== 'worktrees.json') return write()
+  mkdirSync(dirname(path), { recursive: true })
+  const lock = new DatabaseSync(path + '.lock')
+  try {
+    lock.exec('PRAGMA busy_timeout=2500; BEGIN IMMEDIATE')
+    return write()
+  } finally {
+    lock.close()
+  }
 }
 
 export function createAppData(pathOf: (file: AppFile) => string, log?: Logger): AppData {
@@ -91,19 +106,23 @@ export function createAppData(pathOf: (file: AppFile) => string, log?: Logger): 
     },
     setKey(file, key, value) {
       const path = pathOf(file)
-      const current = contentToChange(file, path)
-      if (!current) return
-      const next = { ...asObject(current.value) }
-      if (value === undefined) delete next[key]
-      else next[key] = value
-      save(path, next)
+      return transaction(file, path, () => {
+        const current = contentToChange(file, path)
+        if (!current) return false
+        const next = { ...asObject(current.value) }
+        if (value === undefined) delete next[key]
+        else next[key] = value
+        save(path, next)
+      })
     },
     update(file, change, options) {
       const path = pathOf(file)
-      const current = options?.onCorrupt === 'preserve' ? readChecked(file) : contentToChange(file, path)
-      if (!current || !('value' in current)) return
-      const next = change(current.value)
-      if (next !== undefined) save(path, next)
+      transaction(file, path, () => {
+        const current = options?.onCorrupt === 'preserve' ? readChecked(file) : contentToChange(file, path)
+        if (!current || !('value' in current)) return
+        const next = change(current.value)
+        if (next !== undefined) save(path, next)
+      })
     }
   }
 }

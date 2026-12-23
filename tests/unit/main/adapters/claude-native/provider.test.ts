@@ -7,6 +7,7 @@ import type { Print } from '@src/main/adapters/claude-native/access'
 import type { CheckoutOwners } from '@src/main/ports/checkout-owners'
 import { nativeOpen, nativeResume, nativeStart } from '@src/shared/sessions/native-provider'
 import { nativeEvent, type NativeEvent } from '@src/shared/sessions/native-session'
+import { cliCallsOver } from '@tests/fakes/cli-calls'
 
 const sessionId = 'e27bedb3-e7c3-49ad-b11b-a1a8435f1072'
 const other = '09087ae4-2ea6-4102-a43f-235d0bbf9c23'
@@ -60,7 +61,11 @@ function setup(
     },
     policy,
     undefined,
-    owners
+    owners,
+    undefined,
+    undefined,
+    undefined,
+    cliCallsOver(print)
   )
   const events: NativeEvent[] = []
   const emit = (event: NativeEvent) => events.push(v.parse(nativeEvent, event))
@@ -221,14 +226,14 @@ it('bietet Arbeitsordner und Ohne Rückfragen nur bei erkannten Modi an und star
   const { provider, cli, connect, print } = setup()
   await connect()
   expect(await provider.capabilities()).toMatchObject({ value: { profiles: ['read-only', 'approval'] } })
-  for (const profile of ['workspace', 'bypass'] as const)
+  for (const profile of ['workspace', 'full'] as const)
     expect(await provider.start({ ...request, config: { ...request.config, profile } })).toEqual({
       reason: 'unsupported'
     })
   expect(print.mock.calls.some(([args]) => args.includes('-p'))).toBe(false)
   cli.help = `${help} --allow-dangerously-skip-permissions --permission-mode (choices: "acceptEdits", "bypassPermissions")`
   expect(await provider.capabilities()).toMatchObject({
-    value: { profiles: ['read-only', 'approval', 'workspace', 'bypass'], features: { bypass: 'confirmed' } }
+    value: { profiles: ['read-only', 'approval', 'workspace', 'full'], features: { bypass: 'confirmed' } }
   })
   provider.dispose()
 })
@@ -281,9 +286,7 @@ it('verwendet nur die bestehende Abo-Anmeldung ohne An- oder Abmeldung', async (
     expect(info).toMatchObject({ state: 'ready', subscription: true })
     expect(JSON.stringify(info)).not.toContain(auth.email)
   }
-  expect(
-    print.mock.calls.every(([args]) => args.join(' ') === '--safe-mode --setting-sources  auth status --json')
-  ).toBe(true)
+  expect(print.mock.calls.every(([args]) => args.join(' ') === '--setting-sources  auth status --json')).toBe(true)
   for (const denied of [
     { authMethod: 'api_key' },
     { apiProvider: 'thirdParty' },

@@ -31,9 +31,11 @@ interface WorkContextSources {
   broadcast: Broadcast
 }
 
-export function workContextParts(sources: WorkContextSources) {
-  const { own, parts, appFiles, cli, sessions, nativeSessions, broadcast } = sources
-  const workContexts = own(
+export function workContextStorage(
+  sources: Pick<WorkContextSources, 'own' | 'parts' | 'appFiles' | 'gitFiles' | 'files'>
+) {
+  const { own, parts, appFiles } = sources
+  return own(
     createWorkContexts(parts.workContexts(appFiles.file), sources.gitFiles, Date.now, sources.files, [
       // Profil, Nutzerdaten und Protokolle: Pfade darin verlassen den Bestand nie (Ticket 67.2).
       homedir(),
@@ -41,6 +43,11 @@ export function workContextParts(sources: WorkContextSources) {
       appFiles.logFolder()
     ])
   )
+}
+export function workContextParts(
+  sources: Omit<WorkContextSources, 'gitFiles' | 'files'> & { workContexts: ReturnType<typeof workContextStorage> }
+) {
+  const { workContexts, own, parts, appFiles, cli, sessions, nativeSessions, broadcast } = sources
   async function terminalOf(environment: AbsolutePath, session: string) {
     const id = sessionIdFrom(session)
     if (!id || 'value' in nativeSessions.find(environment, id)) return undefined
@@ -61,7 +68,7 @@ export function workContextParts(sources: WorkContextSources) {
         const listed = (await cli.listAgents()).find(({ sessionId }) => sessionId === session)
         return typeof listed?.pid === 'number' && listed.pid === ppid
       },
-      changed: () => broadcast(mcpEntries.changed, {})
+      changed: () => broadcast(mcpEntries.changed, { at: Date.now() })
     })
   )
   return { workContexts, workContextMcp }

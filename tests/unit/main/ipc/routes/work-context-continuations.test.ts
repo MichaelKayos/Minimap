@@ -77,7 +77,9 @@ describe('Route der Fortsetzung in einem neuen Chat (Ticket 70)', () => {
     })
     expect(route.sent).toEqual([])
     expect(await route.call(workContextContinuations.bind, { ...input, session: known }, page)).toEqual({ value: true })
-    expect(route.sent).toEqual([{ channel: 'work-context-continuations.changed', value: { session: known } }])
+    expect(route.sent).toEqual([
+      { channel: 'work-context-continuations.changed', value: { session: known, at: expect.any(Number) } }
+    ])
     expect(await route.call(workContextContinuations.list, undefined, page)).toMatchObject({
       value: [{ session: known, source: 'alt', contextId: id, text: 'Weiter' }]
     })

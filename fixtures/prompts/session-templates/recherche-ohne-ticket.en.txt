@@ -1,0 +1,5 @@
+/research @docs/notiz.md
+
+Read CLAUDE.md and docs/agents/issue-tracker.md first. There is no ticket yet: first ask me for the question unless it is already clear.
+
+Answer it using primary sources. Record findings and open points and propose where they belong.

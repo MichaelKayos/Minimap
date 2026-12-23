@@ -1,5 +1,6 @@
 import * as v from 'valibot'
-import { instanceId, type ProviderOffer, type OfferRequest } from './provider-offer'
+import type { ProviderOffer, OfferRequest } from './provider-offer'
+import { instanceId } from './provider-target'
 import { identifier, type profile } from './native-values'
 
 const kinds = v.picklist(['terminal', 'native', 'turn'])

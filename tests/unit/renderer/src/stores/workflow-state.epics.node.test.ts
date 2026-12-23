@@ -42,7 +42,8 @@ describe('Epics anlegen (workflow-board/50)', () => {
     expect(savedEpics().at(-1)).toEqual({
       id: 'farm-und-wirtschaft-2',
       title: 'Farm und Wirtschaft 2',
-      description: 'Ein Satz.'
+      description: 'Ein Satz.',
+      features: []
     })
     expect(savedEpics()).toHaveLength(gameEpics.length + 1)
     expect(workflow.config?.epics.at(-1)?.id).toBe('farm-und-wirtschaft-2')
@@ -77,7 +78,18 @@ describe('Epics anlegen (workflow-board/50)', () => {
       ok: true,
       id: 'aussenwelt'
     })
-    expect(savedEpics().at(-1)).toEqual({ id: 'aussenwelt', title: 'Außenwelt', description: 'Portale.' })
+    expect(savedEpics().at(-1)).toEqual({ id: 'aussenwelt', title: 'Außenwelt', description: 'Portale.', features: [] })
+  })
+
+  it('behält beim Bearbeiten die Priorität des Epics und looseFeatures (workflow-board/60)', async () => {
+    workflow.config = {
+      ...base,
+      epics: gameEpics.map((one) => (one.id === 'welt' ? { ...one, features: ['karte', 'dorf'] } : one)),
+      looseFeatures: ['notizen']
+    }
+    expect(await workflow.epicWork.changeEpic('welt', 'Weltkarte', 'Neu.')).toEqual({ ok: true, id: 'welt' })
+    expect(savedEpics().find(({ id }) => id === 'welt')?.features).toEqual(['karte', 'dorf'])
+    expect(fakeApi().workflow.saveConfig.mock.calls.at(-1)![0].config.looseFeatures).toEqual(['notizen'])
   })
 
   it('ändert beim Bearbeiten Titel und Beschreibung, nie die ID und keine spec.md', async () => {
@@ -85,7 +97,8 @@ describe('Epics anlegen (workflow-board/50)', () => {
     expect(savedEpics().find(({ id }) => id === 'welt')).toEqual({
       id: 'welt',
       title: 'Weltkarte',
-      description: 'Neu.'
+      description: 'Neu.',
+      features: []
     })
     expect(savedEpics().map(({ id }) => id)).toEqual(gameEpics.map(({ id }) => id))
     expect(fakeApi().workflow.assignEpic).not.toHaveBeenCalled()

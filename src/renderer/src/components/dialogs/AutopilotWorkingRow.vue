@@ -22,6 +22,8 @@ const t = useMessages()
 const status = computed(() => {
   const { status: now } = props.row
   if (now === 'unknown') return { tone: statusClass(undefined), word: t.value.autopilot.tickets.refused.unknown }
+  // Wartet auf die Entscheidung des Nutzers (Q94): im Ton von *braucht dich*, mit eigenem Wort.
+  if (now === 'deciding') return { tone: statusClass('needs-you'), word: t.value.status.autopilotRun.deciding }
   return now === 'starting'
     ? { tone: statusClass(undefined), word: t.value.autopilot.tickets.starting }
     : { tone: statusClass(now), word: t.value.status.session[now] }

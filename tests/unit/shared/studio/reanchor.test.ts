@@ -1,3 +1,5 @@
+import { markingRule, explainMarking } from '@src/shared/studio/marking-rule'
+import { previewRule, example } from '@src/shared/studio/ecs-graph'
 import { describe, expect, it } from 'vitest'
 import {
   anchorFactsOf,
@@ -95,6 +97,34 @@ describe('Gewichte (Konzept §7, S3)', () => {
     expect(result).toHaveLength(5)
     expect(result[0]?.element).toBe(link)
     expect(result.map((item) => item.element)).not.toContain(field)
+  })
+})
+
+describe('studio:assignTarget · Vertrag der deklarativen Markierungsregel', () => {
+  it.each([
+    { top: 44.9, second: undefined, keyed: true, gap: 30, expected: 'missing' },
+    { top: 45, second: undefined, keyed: false, gap: 30, expected: 'suggested' },
+    { top: 90, second: 60, keyed: true, gap: 30, expected: 'attached' },
+    { top: 90.1, second: 60.1, keyed: true, gap: 30, expected: 'attached' },
+    { top: 90.1, second: 60.2, keyed: true, gap: 30, expected: 'ambiguous' },
+    { top: 95, second: 64, keyed: true, gap: 30, expected: 'attached' },
+    { top: 95, second: 64, keyed: true, gap: 32, expected: 'ambiguous' },
+    { top: 95, second: 65, keyed: true, gap: 30, expected: 'attached' },
+    { top: 95, second: 66, keyed: true, gap: 30, expected: 'ambiguous' },
+    { top: 95, second: 64, keyed: false, gap: 30, expected: 'suggested' },
+    { top: 95, second: undefined, keyed: true, gap: 100, expected: 'suggested' }
+  ])('liefert für $top und $second bei Abstand $gap auf allen Wegen $expected', (probe) => {
+    const { top, second, keyed, gap, expected } = probe
+    const candidates = [scored(top, keyed)]
+    if (second !== undefined) candidates.push(scored(second))
+    expect(decide(candidates, markingRule(gap))).toBe(expected)
+    const result = explainMarking(top, second, keyed, gap)
+    expect(result.decision).toBe(expected)
+    expect(result.trace.filter((row) => row.matched)).toEqual([{ id: result.rule, matched: true }])
+    const run = previewRule(example(true).nodes, probe, 1)
+    run.run()
+    const last = run.read().trace.at(-1)!
+    expect(last.data[last.node + '.result']).toBe(expected)
   })
 })
 

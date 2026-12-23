@@ -5,6 +5,7 @@ import { ribbonAreaCommands, ribbonResetCommands, ribbonShowCommands } from '../
 import { api } from '../app/api'
 import { areaName } from '../frame/ribbon'
 import { toMenuItems, type MenuItem } from '../menus/menu-items'
+import { usePluginRegisterStore } from '../stores/plugin-register'
 import { useMessages } from './use-i18n'
 import type { RibbonLayout } from './use-ribbon-layout'
 
@@ -18,6 +19,7 @@ interface OpenMenu {
 /** Das Kontextmenü des Ribbons (app-rahmen/77): ausblenden, verschieben, einblenden, zurücksetzen. */
 export function useRibbonMenu(layout: RibbonLayout) {
   const t = useMessages()
+  const register = usePluginRegisterStore()
   const menu = shallowRef<OpenMenu>()
 
   function areaItems(area: RibbonArea): MenuItem[] {
@@ -32,9 +34,17 @@ export function useRibbonMenu(layout: RibbonLayout) {
 
   const showItems = (): MenuItem[] =>
     layout.hidden.value.flatMap((area) =>
-      toMenuItems(menuEntries(ribbonShowCommands, t.value, areaName(t.value.sidebar.ribbon.areas, area), api.host.id), {
-        'ribbon-show': () => layout.setHidden(area, false)
-      })
+      toMenuItems(
+        menuEntries(
+          ribbonShowCommands,
+          t.value,
+          areaName(t.value.sidebar.ribbon.areas, area, register.userAreas),
+          api.host.id
+        ),
+        {
+          'ribbon-show': () => layout.setHidden(area, false)
+        }
+      )
     )
 
   const resetItems = (): MenuItem[] =>

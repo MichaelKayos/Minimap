@@ -25,17 +25,12 @@ import {
 } from '../browser-marking'
 import { MAX_REANCHOR, type AnchorFacts, type TargetMatch } from '../studio/reanchor'
 import { event, message, none, nothing, request, schemaOf } from './define'
-import { bytes } from './values'
+import { bytes, coordinate, generation, length, rect } from './values'
 
 const refused = v.object({ reason: browserReasonSchema })
 const opened = v.union([v.object({ documentEpoch: v.number() }), refused])
 const tab = v.object({ tabId: tabIdSchema })
 
-/** Grenzen statt `finite`: Das Manifest kennt keine Aktion `finite`. */
-const coordinate = v.pipe(v.number(), v.minValue(-100_000), v.maxValue(100_000))
-const length = v.pipe(v.number(), v.minValue(0), v.maxValue(100_000))
-const generation = v.pipe(v.number(), v.integer(), v.minValue(0))
-const rect = v.object({ x: coordinate, y: coordinate, width: length, height: length })
 /** Die Layoutgröße der Seite (Viewport-Preset, design-studio/12): ganze CSS-Pixel. */
 const layoutLength = v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(100_000))
 const layout = v.object({ width: layoutLength, height: layoutLength })
@@ -134,11 +129,12 @@ export const browser = {
   closeTab: request('browser.close-tab', { in: tab, out: nothing }),
   /**
    * Das Rechteck der Gastfläche in CSS-Pixeln (ohne Zoom) oder verborgen, mit
-   * steigender Generation; `layout` ist die Layoutgröße eines Viewport-Presets.
+   * steigender Generation; `clip` ist ihr sichtbarer Teil, wenn ein rollender Vorfahr sie anschneidet, `layout` die
+   * Layoutgröße eines Viewport-Presets.
    */
   reportBounds: message('browser.report-bounds', {
     in: v.union([
-      v.object({ tabId: tabIdSchema, generation, rect, layout: v.exactOptional(layout) }),
+      v.object({ tabId: tabIdSchema, generation, rect, clip: v.exactOptional(rect), layout: v.exactOptional(layout) }),
       v.object({ tabId: tabIdSchema, generation, shown: v.literal(false) })
     ]),
     reads: true
@@ -191,11 +187,13 @@ export const browser = {
     in: v.object({ captureId: v.pipe(v.string(), v.regex(/^cp-[0-9a-hjkmnp-tv-z]{18}$/)) })
   }),
   /** Der Stand eines Gastes, mit Sequenznummer; die Oberfläche verwirft ältere. */
-  snapshotChanged: event('browser.snapshot-changed', v.object({ seq: v.number(), guest: guestStateSchema })),
+  snapshotChanged: event('browser.snapshot-changed', v.object({ seq: v.number(), guest: guestStateSchema }), {
+    role: 'state'
+  }),
   /** Esc im Gast; die Oberfläche behandelt es wie Esc in der App. */
-  escape: event('browser.escape', tab),
+  escape: event('browser.escape', tab, { role: 'command' }),
   /** Der Gast ist weg (geschlossen oder das Fenster endet). */
-  closed: event('browser.closed', tab),
+  closed: event('browser.closed', tab, { role: 'command' }),
   /** Die Datei des Tabs wurde gespeichert (gebündelt); die Oberfläche lädt neu oder zeigt „Neue Version verfügbar“. */
-  sourceChanged: event('browser.source-changed', tab)
+  sourceChanged: event('browser.source-changed', tab, { role: 'command' })
 }

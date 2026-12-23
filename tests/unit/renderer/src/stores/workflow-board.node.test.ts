@@ -238,7 +238,7 @@ describe('Start im Epic (workflow-board/57)', () => {
   beforeEach(() => {
     workflow.config = {
       ...workflow.config!,
-      epics: [{ id: 'farm', title: 'Farm', description: 'Der Hof.' }]
+      epics: [{ id: 'farm', title: 'Farm', description: 'Der Hof.', features: [] }]
     }
     workflow.snapshot = snapshot({
       features: [

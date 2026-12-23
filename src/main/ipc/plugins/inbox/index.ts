@@ -1,31 +1,41 @@
+import type { CoreFields } from '../core-fields'
+import type { InboxProfile } from '../../../ports/inbox-profile'
 /**
  * Haupt-Teil der Agent Inbox (erweiterungen/08, vorher `app/inbox-lifecycle.ts`): `provides` baut ihre Dienste aus
- * ihren Ports und Teilen des Kerns, `routes` meldet ihre fünf Bereiche an, `contributes` gibt ihre Beiträge zu
- * Beenden, Hintergrund, Sessions, offenen Ordnern, Tray und der Zustellung des Workflows. Der Zusammenbau kennt die
- * Inbox nicht mehr; was sie besitzt, endet mit ihrem Bereich (Abschalten, Q11).
+ * ihren Ports und Teilen des Kerns (`core`, erweiterungen/19) beim ersten Gebrauch, `routes` meldet ihre fünf Bereiche an, `contributes` gibt ihre Beiträge zu
+ * Beenden, Hintergrund, Sessions, offenen Ordnern und Tray, `capabilities` die Zustellung des Workflows
+ * (`message-delivery`, erweiterungen/26) und die Gespräche der Prüfung (`review-threads`, erweiterungen/27). Der Zusammenbau kennt die Inbox nicht mehr; was sie besitzt, endet mit ihrem
+ * Bereich (Abschalten, Q11). Ihre Ereignisse `inbox.*` (architecture/127) entstehen in `./events.ts` aus den Ständen
+ * je offenem Ordner.
  */
 import type { AbsolutePath, SessionId } from '../../../../shared/brands'
+import type { ImplOf } from '../../../../shared/capabilities'
 import { messages } from '../../../../shared/i18n/current'
-import { inboxPlugin } from '../../../../shared/plugins/inbox'
+import { inboxWithContract } from '../../../../shared/plugins/inbox/contract'
 import {
   createInboxBackground,
+  inspectSessionIds,
   type AppTrayInbox,
   type InboxThreadWriter,
   type InboxTraySlot
 } from '../../../agent-inbox'
 import { createAppInbox } from './parts'
+import { inboxHandover } from './handover'
 import { serveInboxOverHttp } from './http'
 import type { McpEndpoint } from '../../../mcp-endpoint'
 import type { Settings } from '../../../settings'
+import type { Prompts } from '../../../prompts'
+import { inboxReviewThreads } from '../../routes/inbox-review'
 import type { AppFiles } from '../../../host'
 import type { ConnectionScopes } from '../../../page/connection-scope'
 import type { AgentProvider } from '../../../ports/agent-provider'
-import type { AppData } from '../../../ports/app-data'
+import type { ReviewProfile } from '../../../ports/review-profile'
 import type { AppTraySection } from '../../../ports/app-tray'
 import type { AutopilotQuestionRuns } from '../../../ports/autopilot-questions'
+import type { AutopilotDecisionRuns } from '../../../ports/autopilot-decisions'
 import type { EnvironmentFiles } from '../../../ports/environment-files'
 import type { FileWatcher } from '../../../ports/file-watcher'
-import type { GitCli } from '../../../ports/git-cli'
+import type { Git } from '../../../ports/git'
 import type { GitFiles } from '../../../ports/git-files'
 import type { HostPlatform } from '../../../ports/host-platform'
 import type { InboxHost, InboxHttpParts, InboxHttpServer } from '../../../ports/inbox-host'
@@ -33,15 +43,19 @@ import type { OpenInboxJournal } from '../../../ports/inbox-journal'
 import type { Logger } from '../../../ports/logger'
 import type { WindowRegistry } from '../../../ports/window-registry'
 import type { ProviderPolicy, ProviderRegistry } from '../../../providers'
-import type { Sessions } from '../../../sessions'
+import { wakeSessionTools, type Sessions, type SessionToolsRegister } from '../../../sessions'
 import type { Terminals } from '../../../terminal'
 import { routeInbox } from '../../routes/inbox'
 import { routeInboxAccess } from '../../routes/inbox-access'
 import { routeInboxArtifacts } from '../../routes/inbox-artifacts'
 import { routeInboxExchange } from '../../routes/inbox-exchange'
 import { routeInboxJobs } from '../../routes/inbox-jobs'
-import type { MainContributions } from '../contributions'
-import { defineMainPlugin, type PluginScope } from '../define'
+import type { Autopilot } from '../../../autopilot'
+import type { MainContributions, PluginContributions } from '../contributions'
+import { autopilotDecisionWaits } from './decision-waits'
+import type { CoreContext, PluginScope } from '../core-context'
+import { defineMainPlugin } from '../define'
+import { createInboxEvents } from './events'
 
 /** Die Ports der Inbox: Nur sie braucht sie, darum stehen sie im Bündel der Erweiterungen (erweiterungen/05). */
 interface InboxPorts {
@@ -54,23 +68,25 @@ interface InboxPorts {
   inboxHttpServer?(parts: InboxHttpParts): InboxHttpServer
 }
 
-/** Was der Teil aus dem Zusammenbau braucht; `routeAll` prüft beim Übersetzen, dass `RouteDependencies` es hat. */
-interface InboxParts {
+/** Was der Teil aus dem Zusammenbau braucht (`core`); `routeAll` prüft beim Übersetzen, dass `RouteDependencies` es hat. */
+interface InboxCore {
   ports: InboxPorts
   policy: ProviderPolicy
-  appData: AppData
+  inboxProfile: InboxProfile
+  reviewProfile: ReviewProfile
   appFiles: AppFiles
   files: EnvironmentFiles
   gitFiles: GitFiles
-  gitCli: GitCli
+  /** Was die Inbox von Git liest: Stand des Ordners, verfolgte Dateien, Worktrees (Port `Git`, architecture/134). */
+  git: Pick<Git, 'inbox' | 'checkout'>
   watcher: FileWatcher
   log: Logger
   agentProvider: AgentProvider
   providers: ProviderRegistry
   platform: Pick<HostPlatform, 'id'>
   terminals: Pick<Terminals, 'isAttached' | 'withBackgroundLease'>
-  /** Vor dem Fortsetzen einer gestoppten Session: neues Token für das Studio-Werkzeug (design-studio/24). */
-  studioTool: { wake(session: SessionId): Promise<void> }
+  /** Vor dem Fortsetzen einer gestoppten Session: die Werkzeugsätze auffrischen, etwa das Token des Studios (36). */
+  sessionTools: SessionToolsRegister
   list: Sessions
   registry: WindowRegistry
   scopes: Pick<ConnectionScopes, 'scopeOf'>
@@ -79,6 +95,14 @@ interface InboxParts {
   /** Der MCP-Endpunkt und der Schalter `mcpServerInbox` (mcp-server/05). */
   mcpEndpoint: Pick<McpEndpoint, 'mount'>
   settings: Pick<Settings, 'get' | 'onSet'>
+  /** Die Prompttexte in der Sprache der App für die Turns der Inbox (cli-aufrufe/18). */
+  prompts: Pick<Prompts, 'filled'>
+  /** Die Entscheidungen der Interaktionsseiten (`workflowDecisions`), bei jedem Takt neu: abgeschaltet keine. */
+  contributions?: Pick<PluginContributions, 'workflowDecisions' | 'interactionSessions'> | undefined
+  /** Die Läufe des Autopiloten je Umgebung: Wessen Session wartet auf eine Entscheidung (Q94)? */
+  autopilot?: Pick<Autopilot, 'stateOf'> | undefined
+  /** Die Entscheidungsläufe des Autopiloten im Profil (agent-driven-interactions/22). */
+  autopilotDecisions: AutopilotDecisionRuns
 }
 
 type TrayEntries = AppTrayInbox & { emergency(): Promise<boolean> }
@@ -107,21 +131,33 @@ function traySection(entries: TrayEntries): AppTraySection {
 
 /**
  * Die Zustellung einer Nachricht des Workflows als neues Gespräch der Inbox (erweiterungen/18): Der Kern fragt sie
- * über den Behälter (`agentDelivery`), nicht über den Schreiber der Inbox.
+ * über die Fähigkeit `message-delivery` (erweiterungen/26), nicht über den Schreiber der Inbox.
  */
-export function inboxAgentDelivery(
-  writer: Pick<InboxThreadWriter, 'create'>
-): NonNullable<MainContributions['agentDelivery']> {
-  return async (environment, { text, target }) => {
-    const chat = await writer.create(environment, {
-      kind: 'message',
-      body: text,
-      to: [target],
-      mode: 'addressed',
-      expectsResponse: false,
-      references: []
-    })
-    return 'reason' in chat ? { ok: false, failure: 'uncertain' } : { ok: true, threadId: chat.id }
+export function inboxMessageDelivery(
+  writer: Pick<InboxThreadWriter, 'create'>,
+  /** Die Zustellung beginnt; `done` nennt das angelegte Gespräch für `from: 'workflow'` (architecture/127). */
+  delivery?: () => { done(threadId?: string): void }
+): ImplOf<'message-delivery', 'main'> {
+  return {
+    async deliver({ environment, text, target }) {
+      const running = delivery?.()
+      let threadId: string | undefined
+      try {
+        const chat = await writer.create(environment, {
+          kind: 'message',
+          body: text,
+          to: [target],
+          mode: 'addressed',
+          expectsResponse: false,
+          references: []
+        })
+        if ('reason' in chat) return { reason: 'uncertain' }
+        threadId = chat.id
+        return { value: { threadId } }
+      } finally {
+        running?.done(threadId)
+      }
+    }
   }
 }
 
@@ -130,57 +166,76 @@ export function inboxAgentDelivery(
  * schließt ihre Journale mit `closes`: Wieder eingeschaltet startet die Inbox erst danach, sonst schrieben zwei
  * Zustellungen in ein Journal (erweiterungen/08).
  */
-function provideInbox(parts: InboxParts, scope: PluginScope) {
+function provideInbox(core: InboxCore, scope: PluginScope<typeof inboxWithContract>) {
   const { own } = scope
-  const { ports, registry } = parts
-  const { file } = parts.appFiles
+  const { file } = core.appFiles
   let entries: TrayEntries | undefined
   const slot: InboxTraySlot = {
-    available: () => parts.tray.available(),
+    available: () => core.tray.available(),
     inbox(next) {
       entries = next
-      parts.tray.refresh()
+      core.tray.refresh()
     }
   }
   const { watchInbox, ...services } = createAppInbox(
     {
-      ...parts,
-      data: parts.appData,
-      platform: parts.platform.id,
-      wake: (id) => parts.studioTool.wake(id),
-      host: ports.inboxHost?.(file),
-      notify: ports.systemNotice && inboxNotice(ports.systemNotice),
+      ...core,
+      data: core.inboxProfile,
+      platform: core.platform.id,
+      // Neue Tokens vor dem Wecken: Werkzeugsätze und `minimap-interactions` (Q96), sonst ruft die Session ins Leere.
+      wake: async (id) => {
+        await wakeSessionTools(core.sessionTools, id)
+        await core.contributions?.interactionSessions.wake(id)
+      },
+      decisions: () => core.contributions?.workflowDecisions(),
+      decisionRuns: core.autopilotDecisions,
+      host: core.ports.inboxHost?.(file),
+      notify: core.ports.systemNotice && inboxNotice(core.ports.systemNotice),
       focused: () => {
-        const page = registry.focusedPage()
-        return page ? registry.environmentOf(page)?.path : undefined
+        const page = core.registry.focusedPage()
+        return page ? core.registry.environmentOf(page)?.path : undefined
       }
     },
-    ports.inboxJournal(file),
-    () => parts.list,
-    ports.autopilotQuestions
+    core.ports.inboxJournal(file),
+    () => core.list,
+    core.ports.autopilotQuestions
   )
   const { inboxCoordinator, inboxDelivery } = services
   if (inboxCoordinator) own(inboxCoordinator)
-  const server = ports.inboxHttpServer?.bind(ports)
+  const server = core.ports.inboxHttpServer?.bind(core.ports)
   if (inboxCoordinator && server) {
-    const wiring = { server, coordinator: inboxCoordinator, endpoint: parts.mcpEndpoint, settings: parts.settings }
-    own(serveInboxOverHttp({ ...wiring, registry, platform: parts.platform.id }))
+    const wiring = { server, coordinator: inboxCoordinator, endpoint: core.mcpEndpoint, settings: core.settings }
+    own(serveInboxOverHttp({ ...wiring, registry: core.registry, platform: core.platform.id }))
   }
   own(services.inbox)
   scope.closes({ close: async () => void (await inboxDelivery.shutdown()) })
-  const inboxBackground = own(createInboxBackground({ tray: slot, data: parts.appData, delivery: inboxDelivery }))
+  const inboxBackground = own(createInboxBackground({ tray: slot, data: core.inboxProfile, delivery: inboxDelivery }))
+  // Die Ereignisse der Inbox aus den Ständen je offenem Ordner (architecture/127); abgeschaltet enden die Abos.
+  const events = createInboxEvents(scope)
   function environmentOpened(root: AbsolutePath) {
     let active = true
-    const attention = watchInbox(root, (ids) => registry.showPluginAttention?.(root, ids))
+    const activity = scope.observeActivity?.(root, { kind: 'observers', name: 'attention' })
+    const attention = watchInbox(
+      root,
+      (ids) => {
+        activity?.notify()
+        core.registry.showPluginAttention?.(root, ids)
+      },
+      events.receive
+    )
+    // Ticketläufe der Umgebung, die auf eine benannte Entscheidung warten (agent-driven-interactions/22).
+    const decisions = services.autopilotDecisions?.follow(root)
     if (inboxCoordinator) void inboxBackground.change(inboxCoordinator, root, () => active)
     return {
       dispose() {
         active = false
+        activity?.dispose()
         attention.dispose()
+        decisions?.dispose()
       }
     }
   }
-  const contributions: MainContributions = {
+  const contributions = {
     running: () => inboxDelivery.runningCount(),
     closing: (count) => messages().inboxBackground.closing(count),
     keepsAlive: () => inboxBackground.active(),
@@ -188,37 +243,81 @@ function provideInbox(parts: InboxParts, scope: PluginScope) {
     environmentOpened,
     tray: () => entries && traySection(entries),
     trayArrived: () => inboxBackground.trayArrived(),
-    agentDelivery: inboxAgentDelivery(services.inboxWriter),
-    // Die Gespräche der Prüfung für den Workflow; ohne Koordinator keine, wie ohne Inbox.
-    ...(inboxCoordinator && {
-      reviewInbox: {
-        current: (root) => services.inbox.current(root),
-        reviewRoot: (context) => inboxCoordinator.reviewRoot(context)
-      }
+    // Empfänger und Zustellung einer Übergabe der Interaktionsseiten (agent-driven-interactions/21).
+    handoverInbox: inboxHandover({
+      current: (root) => services.inbox.current(root),
+      deliveries: (root) => inboxDelivery.read(root),
+      ...(inboxCoordinator && { writable: (context: AbsolutePath) => inboxCoordinator.writable(context) }),
+      writer: services.inboxWriter
+    }),
+    // Die blockierende Frage eines Autopilot-Laufs meldet den Lauf an (agent-driven-interactions/22, Q94).
+    ...(services.autopilotDecisions && {
+      decisionWaits: autopilotDecisionWaits({
+        coordinator: services.autopilotDecisions,
+        runsOf: (root) => core.autopilot?.stateOf(root).runs ?? [],
+        log: core.log
+      })
     })
-  }
-  return { ...services, inboxBackground, contributions }
+  } satisfies MainContributions
+  // Die Gespräche der Prüfung für den Workflow; ohne Koordinator führt die Inbox keine (`root` → `none`).
+  const reviewThreads = inboxReviewThreads({
+    coordinator: inboxCoordinator,
+    model: services.inbox,
+    data: core.reviewProfile
+  })
+  // Die Zustellung des Workflows meldet ihr Gespräch als `from: 'workflow'` (architecture/127).
+  const messageDelivery = inboxMessageDelivery(services.inboxWriter, events.workflowDelivery)
+  return { ...services, inboxBackground, contributions, reviewThreads, messageDelivery }
 }
 
-export const inboxMain = defineMainPlugin(inboxPlugin, {
-  provides: (parts: InboxParts, _used, scope) => provideInbox(parts, scope),
-  routes: (router, parts: InboxParts, { provided }) => {
-    const services = { ...parts, ...provided }
+export const inboxMain = defineMainPlugin(inboxWithContract, {
+  fields: {
+    ports: { systemNotice: true, inboxHost: true, inboxJournal: true, autopilotQuestions: true, inboxHttpServer: true },
+    policy: true,
+    inboxProfile: true,
+    reviewProfile: true,
+    appFiles: true,
+    files: true,
+    gitFiles: true,
+    git: { inbox: true, checkout: true },
+    watcher: true,
+    log: true,
+    agentProvider: true,
+    providers: true,
+    platform: { id: true },
+    terminals: { isAttached: true, withBackgroundLease: true },
+    sessionTools: true,
+    list: true,
+    registry: true,
+    scopes: { scopeOf: true },
+    tray: { available: true, refresh: true },
+    mcpEndpoint: { mount: true },
+    settings: { get: true, onSet: true },
+    contributions: { workflowDecisions: true, interactionSessions: true },
+    autopilot: { stateOf: true },
+    autopilotDecisions: true,
+    prompts: { filled: true }
+  } satisfies CoreFields<InboxCore>,
+  provides: (context: CoreContext<InboxCore, Record<never, never>, typeof inboxWithContract>) =>
+    provideInbox(context.core, context),
+  routes: (router, { core }, { provided }) => {
+    const services = { ...core, ...provided }
     return {
       inbox: routeInbox(
         router,
         provided.inbox,
-        parts.registry,
-        parts.scopes.scopeOf,
+        core.registry,
+        core.scopes.scopeOf,
         provided.inboxDelivery,
-        parts.files,
-        parts.appData,
+        core.files,
+        core.inboxProfile,
         provided.inboxWriter,
-        (id) => parts.list.sessionHistory(id),
+        (id) => core.list.sessionHistory(id),
         provided.autopilotInbox,
         provided.inboxCoordinator,
         provided.inboxAccess,
-        provided.inboxBackground
+        provided.inboxBackground,
+        core.reviewProfile
       ),
       inboxAccess: routeInboxAccess(router, services),
       inboxArtifacts: routeInboxArtifacts(router, services),
@@ -226,5 +325,38 @@ export const inboxMain = defineMainPlugin(inboxPlugin, {
       inboxJobs: routeInboxJobs(router, services)
     }
   },
-  contributes: ({ provided }) => provided.contributions
+  // Je Beitrag der Weg zu ihrem Dienst; welche es gibt, steht so ohne Start fest (erweiterungen/19).
+  contributes: {
+    running: ({ provided }) => provided.contributions.running(),
+    closing: ({ provided }, count) => provided.contributions.closing(count),
+    keepsAlive: ({ provided }) => provided.contributions.keepsAlive(),
+    ownSessions: ({ provided }) => provided.contributions.ownSessions(),
+    environmentOpened: ({ provided }, root) => provided.contributions.environmentOpened(root),
+    tray: ({ provided }) => provided.contributions.tray(),
+    trayArrived: ({ provided }) => provided.contributions.trayArrived(),
+    handoverInbox: ({ provided }) => provided.contributions.handoverInbox,
+    decisionWaits: ({ provided }, wait) => provided.contributions.decisionWaits?.(wait)
+  },
+  // Die Fähigkeiten aus den Daten; der Stellvertreter startet die Inbox beim ersten Aufruf (erweiterungen/26).
+  capabilities: {
+    'message-delivery': ({ provided }) => provided.messageDelivery,
+    'review-threads': ({ provided }) => provided.reviewThreads
+  },
+  // Vor dem Start liest die Startseite nur die Sessions aus den Journalen; die Inbox startet dafür nicht.
+  idle: { ownSessions: (core) => idleSessions(core.ports.inboxJournal(core.appFiles.file), core.log) }
 })
+
+/** Die Sessions der Inbox aus allen Journalen, ohne Zustellung und ohne etwas zu öffnen. */
+async function idleSessions(
+  openJournal: OpenInboxJournal,
+  log: Pick<Logger, 'error'>
+): Promise<ReadonlySet<SessionId>> {
+  const ids = new Set<SessionId>()
+  const read = openJournal.inspect
+  // Gemeldet wie in der laufenden Zustellung (`delivery-service.ts`, `knownSessionIds`).
+  if (read)
+    await inspectSessionIds(read(), (id) => ids.add(id)).catch((error: unknown) =>
+      log.error('Inbox-Sessions aus Journalen lesen', error)
+    )
+  return ids
+}

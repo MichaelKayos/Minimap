@@ -14,6 +14,7 @@ import {
 import { modelAliases, models } from '../../../shared/new-session'
 import { FILE_REASONS, fileReasonText } from '../../../shared/file-problem'
 import type { Messages } from '../../../shared/i18n'
+import { confirmsProfile } from '../sessions/native-options'
 
 const fileReason = v.picklist(FILE_REASONS)
 
@@ -154,4 +155,12 @@ export function profileCommand(
 ): InboxProfileWrite | undefined {
   if (dialog.kind === 'list' || !fields.name.trim()) return undefined
   return { ...dialog, ...(requestedActor ? { id: requestedActor.slice(6) } : {}), fields: { ...fields } }
+}
+
+/**
+ * Ob „Speichern“ erst nach der Bestätigung an Ort und Stelle schreibt (cli-aufrufe/41, Q16): bei jedem Speichern mit
+ * `full`, auch wenn das Profil es schon hatte. Ein Postfach fragt nicht, es bleibt immer `read-only`.
+ */
+export function confirmsSave(fields: InboxProfileFields): boolean {
+  return fields.provider !== 'mailbox' && confirmsProfile(fields.capabilityProfile)
 }

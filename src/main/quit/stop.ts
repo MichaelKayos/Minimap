@@ -8,6 +8,7 @@ import { stripVTControlCharacters } from '../../shared/terminal/vt-control'
 import type { StopPhase } from '../../shared/session-progress'
 import { messages } from '../../shared/i18n/current'
 import { timeOperation } from '../../shared/util/timing'
+import { Failed } from '../../shared/failure'
 import type { AttachId, ClaudeCli } from '../ports/claude-cli'
 import type { HostPlatform } from '../ports/host-platform'
 import type { ListedNow } from '../../shared/sessions/listed-activity'
@@ -118,9 +119,19 @@ async function halt(
   return cliStop(deps, attachId)
 }
 
-/** `claude stop` für die kurze ID; scheitert er, `cli-failed` mit seiner Ausgabe. */
+/**
+ * `claude stop` für die kurze ID; scheitert er, `cli-failed` mit seiner Ausgabe. Lässt sich der Aufruf nicht
+ * zusammensetzen, kommt der Grund des Startdiensts mit seinem Wort (cli-aufrufe/08).
+ */
 async function cliStop(deps: StopDependencies, attachId: AttachId): Promise<StopSessionResult> {
-  const { stdout, stderr, exitCode } = await timeOperation('sessions:stop.cli', () => deps.cli.stop(attachId))
+  let ran
+  try {
+    ran = await timeOperation('sessions:stop.cli', () => deps.cli.stop(attachId))
+  } catch (error) {
+    if (error instanceof Failed) return { ok: false, failure: error.failure }
+    throw error
+  }
+  const { stdout, stderr, exitCode } = ran
   if (exitCode === 0) return { ok: true, stopped: true }
   // Farben und andere Steuerfolgen gehören nicht in die Meldung (B11).
   const output = stripVTControlCharacters(`${stderr}${stdout}`).trim()

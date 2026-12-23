@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
 import { useNewSessionSubmit, type SubmitServices } from '@src/renderer/src/composables/use-new-session-submit'
 import type { DialogPreset } from '@src/renderer/src/sessions/dialog-preset'
-import { emptyNewSessionInput } from '@src/renderer/src/sessions/new-session-form'
+import { emptyNewSessionInput, type NewSessionInput } from '@src/renderer/src/sessions/new-session-form'
 import type { Session } from '@src/shared/session'
-import type { ProviderTarget } from '@src/shared/sessions/provider-offer'
+import type { ProviderTarget } from '@src/shared/sessions/provider-target'
 
 function deferred<T>() {
   let resolve!: (value: T) => void
@@ -19,8 +19,10 @@ const preset = {
 
 type Way = 'terminal' | 'direct' | 'native'
 
-function setup(way: Way = 'terminal', options: { folder?: boolean; link?: boolean; blocked?: boolean } = {}) {
-  const input = { ...emptyNewSessionInput(), name: 'Neu', prompt: 'Los', folder: 'src' }
+type Options = { folder?: boolean; link?: boolean; blocked?: boolean; input?: Partial<NewSessionInput> }
+
+function setup(way: Way = 'terminal', options: Options = {}) {
+  const input = { ...emptyNewSessionInput(), name: 'Neu', prompt: 'Los', folder: 'src', ...options.input }
   const agent = { canStart: true, accepted: false, start: vi.fn(async () => session) }
   const services = {
     launchDirect: vi.fn(async () => true as unknown),
@@ -47,7 +49,7 @@ function setup(way: Way = 'terminal', options: { folder?: boolean; link?: boolea
     },
     services as unknown as SubmitServices
   )
-  return { form, services, agent }
+  return { form, services, agent, input }
 }
 
 describe('useNewSessionSubmit (Neue Session starten)', () => {
@@ -101,5 +103,78 @@ describe('useNewSessionSubmit (Neue Session starten)', () => {
     expect(form.directPending.value).toBe(true)
     answer.resolve(true)
     await vi.waitFor(() => expect(form.directPending.value).toBe(false))
+  })
+
+  describe('Bestätigung von `full` bei jedem Start (cli-aufrufe/41)', () => {
+    const bypass: Partial<NewSessionInput> = { profile: 'full' }
+
+    it('im Terminal mit „Ohne Rückfragen“ startet erst nach „Bestätigen“, mit genau dieser Wahl', () => {
+      const { form, services } = setup('terminal', { input: bypass })
+      form.submit()
+      expect(services.start).not.toHaveBeenCalled()
+      expect(form.fullPending.value).toBe(true)
+      form.submit()
+      expect(services.start).not.toHaveBeenCalled()
+      form.confirmFull()
+      expect(form.fullPending.value).toBe(false)
+      expect(services.start).toHaveBeenCalledTimes(1)
+      expect(services.start).toHaveBeenCalledWith(expect.objectContaining({ profile: 'full' }), expect.anything())
+    })
+
+    it('fragt bei jedem Start wieder, nichts bleibt gemerkt', () => {
+      const { form, services } = setup('terminal', { input: bypass })
+      form.submit()
+      form.confirmFull()
+      form.submit()
+      expect(form.fullPending.value).toBe(true)
+      expect(services.start).toHaveBeenCalledTimes(1)
+    })
+
+    it('„Abbrechen“ startet nichts; ein „Bestätigen“ danach auch nicht', () => {
+      const { form, services } = setup('terminal', { input: bypass })
+      form.submit()
+      form.cancelFull()
+      expect(form.fullPending.value).toBe(false)
+      form.confirmFull()
+      expect(services.start).not.toHaveBeenCalled()
+    })
+
+    it('gesperrt, mit unpassendem Ordner oder offener Verknüpfung fragt es gar nicht erst', () => {
+      for (const options of [{ blocked: true }, { folder: false }, { link: false }]) {
+        const { form } = setup('terminal', { ...options, input: bypass })
+        form.submit()
+        expect(form.fullPending.value).toBe(false)
+      }
+    })
+
+    it('eine stehengebliebene Wahl fragt nicht, wo sie nicht mitgeht: Chat, direkt', async () => {
+      for (const way of ['native', 'direct'] as const) {
+        const { form } = setup(way, { input: bypass })
+        form.submit()
+        expect(form.fullPending.value).toBe(false)
+      }
+    })
+
+    it('Gemini mit full (`agy -i`) fragt ebenso, andere Profile nicht', () => {
+      const full = setup('terminal', { input: { providerId: 'gemini', profile: 'full' } })
+      full.form.submit()
+      expect(full.form.fullPending.value).toBe(true)
+      expect(full.services.start).not.toHaveBeenCalled()
+      full.form.confirmFull()
+      expect(full.services.start).toHaveBeenCalledWith(
+        expect.objectContaining({ providerId: 'gemini', profile: 'full' }),
+        expect.anything()
+      )
+      const readOnly = setup('terminal', { input: { providerId: 'gemini', profile: 'read-only' } })
+      readOnly.form.submit()
+      expect(readOnly.form.fullPending.value).toBe(false)
+    })
+
+    it('ohne full startet es sofort', () => {
+      const { form, services } = setup('terminal', { input: { profile: 'workspace' } })
+      form.submit()
+      expect(form.fullPending.value).toBe(false)
+      expect(services.start).toHaveBeenCalledTimes(1)
+    })
   })
 })

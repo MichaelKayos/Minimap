@@ -12,13 +12,14 @@
  */
 import { parse } from 'smol-toml'
 import { childEntry, ROOT_ENTRY } from '../../../shared/brands'
-import { MCP_ENDPOINT_HOST, MCP_TOKEN_VARIABLE, mcpServerPath, type McpServerName } from '../../../shared/mcp/endpoint'
+import { MCP_ENDPOINT_HOST, MCP_TOKEN_VARIABLE, mcpServerPath } from '../../../shared/mcp/endpoint'
 import {
   PROJECT_SERVERS,
   projectEntries,
   projectEntryName,
   type ProjectEntries,
-  type ProjectEntryState
+  type ProjectEntryState,
+  type ProjectServerName
 } from '../../../shared/mcp/project-setup'
 import { stripBom } from '../../../shared/text-shape'
 import { isRecord } from '../../../shared/util/as-object'
@@ -29,7 +30,7 @@ import { tomlTables, type TomlTable } from './toml-tables'
 const SERVERS_KEY = 'mcp_servers'
 
 /** Der eigene Eintrag eines Servers, wie Codex ihn liest (Kriterium 1 von 10). */
-export function codexEntry(server: McpServerName, port: number): Record<string, unknown> {
+export function codexEntry(server: ProjectServerName, port: number): Record<string, unknown> {
   return {
     url: `http://${MCP_ENDPOINT_HOST}:${port}${mcpServerPath(server)}`,
     bearer_token_env_var: MCP_TOKEN_VARIABLE,
@@ -38,7 +39,7 @@ export function codexEntry(server: McpServerName, port: number): Record<string, 
 }
 
 /** Die eigene Tabelle als Text, in den Zeilenenden der Datei. */
-function tableText(server: McpServerName, port: number, newline: string): string {
+function tableText(server: ProjectServerName, port: number, newline: string): string {
   const entry = codexEntry(server, port)
   return [
     `[${SERVERS_KEY}.${projectEntryName(server)}]`,
@@ -61,21 +62,21 @@ type OwnTable = { value: unknown; table: TomlTable }
 
 interface CodexDocument {
   /** Je eigenem Server sein Wert und seine Tabelle im Text, wenn er da ist. */
-  own: Map<McpServerName, OwnTable>
+  own: Map<ProjectServerName, OwnTable>
 }
 
-const samePath = (path: readonly string[] | undefined, server: McpServerName): boolean =>
+const samePath = (path: readonly string[] | undefined, server: ProjectServerName): boolean =>
   path?.length === 2 && path[0] === SERVERS_KEY && path[1] === projectEntryName(server)
 
 /** Ein Kopf, der zu einem eigenen Server gehört oder gehören könnte: genau er, darunter oder unlesbar. */
-const touches = (table: TomlTable, server: McpServerName): boolean =>
+const touches = (table: TomlTable, server: ProjectServerName): boolean =>
   table.path === undefined || (table.path[0] === SERVERS_KEY && table.path[1] === projectEntryName(server))
 
 /** Der eigene Server im Dokument: seine eine Tabelle, `null` ohne ihn, `undefined`, wenn er keine eigene Tabelle ist. */
 function ownTable(
   servers: Record<string, unknown> | undefined,
   tables: readonly TomlTable[],
-  server: McpServerName
+  server: ProjectServerName
 ): OwnTable | null | undefined {
   const found = tables.filter((table) => touches(table, server))
   const name = projectEntryName(server)

@@ -40,7 +40,8 @@ export interface ClaudeTurnSettings {
   /** Das mitgelieferte Programm für verwaltete MCP-Werkzeuge eines Zugs (`managedMcp`, heute das der Inbox). */
   managedMcpCommand?(): Promise<string | undefined>
   permissions(): Promise<object | undefined>
-  savedBackgroundOptions?(attachId: string, sessionId: string, cwd: string): Promise<boolean>
+  /** `modes`: die Modi des wirksamen Aufrufs von `claude.turn`, mit denen die Session gestartet sein darf. */
+  savedBackgroundOptions?(attachId: string, sessionId: string, cwd: string, modes: readonly string[]): Promise<boolean>
 }
 
 async function absent(file: string): Promise<boolean> {
@@ -90,9 +91,9 @@ export function claudeTurnSettings(platform: Places): ClaudeTurnSettings {
       const info = await lstat(file).catch(() => undefined)
       if (info?.isFile()) return file
     },
-    async savedBackgroundOptions(attachId, sessionId, cwd) {
+    async savedBackgroundOptions(attachId, sessionId, cwd, modes) {
       const folder = await configDir()
-      return folder !== undefined && savedBackgroundOptions(folder, attachId, sessionId, cwd)
+      return folder !== undefined && savedBackgroundOptions(folder, attachId, sessionId, cwd, modes)
     },
     async available() {
       const user = await configDir()

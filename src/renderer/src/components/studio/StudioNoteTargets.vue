@@ -12,7 +12,7 @@ import { roleWord } from '../../browser/marking'
 import { useMessages } from '../../composables/use-i18n'
 import { useStudioAnchoringStore } from '../../stores/studio-anchoring'
 import { useStudioNotesStore } from '../../stores/studio-notes'
-import { targetWord } from '../../studio/anchoring'
+import { targetWord } from '../../studio/target-markers'
 import StudioTargetCandidates from './StudioTargetCandidates.vue'
 
 const props = defineProps<{ noteId: string }>()

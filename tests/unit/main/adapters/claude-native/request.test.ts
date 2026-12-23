@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { parse } from 'valibot'
-import { capabilities, printArgs, promptText } from '@src/main/adapters/claude-native/request'
+import { capabilities, printArgs, claudeInput } from '@src/main/adapters/claude-native/request'
 import { nativeCapabilities, nativeStart } from '@src/shared/sessions/native-provider'
 import { maxContextBytes } from '@src/shared/sessions/native-context'
 
@@ -45,7 +45,7 @@ it('fordert eine eigene Entscheidung für jeden Befehl und aktiviert die Shell n
   expect(flag(args, '--tools').split(',')).toContain('Bash')
   expect(JSON.parse(flag(args, '--settings')).permissions.ask).toEqual(['Edit', 'Write', 'Bash'])
   expect(args).not.toContain('--allowedTools')
-  expect(promptText(input({ config: { ...config, shell: true } }))).toBeUndefined()
+  expect(claudeInput(input({ config: { ...config, shell: true } }))).toBeUndefined()
 })
 
 it.each(['read-only', 'approval'])('begrenzt Werkzeuge, Ordner und Rückkanal im Profil %s', (profile) => {
@@ -63,8 +63,9 @@ it.each(['read-only', 'approval'])('begrenzt Werkzeuge, Ordner und Rückkanal im
   expect(flag(args, '--output-format')).toBe('stream-json')
   expect(flag(args, '--session-id')).toBe(sessionId)
   expect(args).toEqual(
-    expect.arrayContaining(['-p', '--restricted', '--safe-mode', '--strict-mcp-config', '--disable-slash-commands'])
+    expect.arrayContaining(['-p', '--restricted', '--strict-mcp-config', '--disable-slash-commands'])
   )
+  expect(args).not.toContain('--safe-mode')
   expect(flag(args, '--setting-sources')).toBe('')
   expect(JSON.parse(flag(args, '--mcp-config'))).toEqual({ mcpServers: {} })
   expect(JSON.parse(flag(args, '--settings'))).toMatchObject({
@@ -79,7 +80,45 @@ it.each(['read-only', 'approval'])('begrenzt Werkzeuge, Ordner und Rückkanal im
   })
   expect(args.join(' ')).not.toMatch(/bypass|skip-permissions|--permission-prompts|PowerShell|--model|--effort/i)
   expect(flag(args, '--disallowedTools')).toBe(profile === 'approval' ? 'Bash' : 'Bash,Edit,Write')
-  expect(promptText(input({ config: { ...config, profile } }))).toBeDefined()
+  expect(claudeInput(input({ config: { ...config, profile } }))).toBeDefined()
+})
+
+it.each(['read-only', 'full'])(
+  'setzt --safe-mode nur mit der Option, die übrige Abschirmung bleibt im Profil %s (agenten-zugriff/11)',
+  (profile) => {
+    const turn = input({ config: { ...config, profile } })
+    expect(printArgs(turn, false)).not.toContain('--safe-mode')
+    const safe = printArgs(turn, false, false, { safeMode: true })
+    expect(safe.filter((arg) => arg === '--safe-mode')).toHaveLength(1)
+    expect(safe).toEqual(expect.arrayContaining(['--strict-mcp-config', '--setting-sources']))
+    expect(flag(safe, '--setting-sources')).toBe('')
+    expect(printArgs(turn, false, true)).not.toContain('--safe-mode')
+  }
+)
+
+it('gibt den Server minimap nur mit Befehl, ohne Token, und erlaubt nur seine Werkzeuge (agenten-zugriff/11)', () => {
+  const server = {
+    command: 'C:\\Minimap\\Minimap.exe',
+    args: ['--minimap-mcp-server=minimap', '--user-data-dir=C:\\d']
+  }
+  const args = printArgs(input(), false, false, { server })
+  expect(args).toContain('--strict-mcp-config')
+  expect(args.filter((arg) => arg === '--mcp-config')).toHaveLength(1)
+  expect(JSON.parse(flag(args, '--mcp-config'))).toEqual({
+    mcpServers: {
+      minimap: {
+        type: 'stdio',
+        command: server.command,
+        args: server.args,
+        env: { MINIMAP_AGENT_TOKEN: '${MINIMAP_AGENT_TOKEN:-}', MINIMAP_AGENT_DOOR: '${MINIMAP_AGENT_DOOR:-}' }
+      }
+    }
+  })
+  expect(args.join(' ')).not.toMatch(/mma_/)
+  expect(JSON.parse(flag(args, '--settings')).permissions.allow).toEqual(['mcp__minimap__*'])
+  expect(flag(args, '--tools').split(',')).toEqual(['Read', 'Glob', 'Grep', 'AskUserQuestion'])
+  const sealed = printArgs(input(), false, true, { server })
+  expect(JSON.parse(flag(sealed, '--mcp-config'))).toEqual({ mcpServers: {} })
 })
 
 it('übergibt nur explizite Modell- und Aufwandswahlen und hält die Benutzereingabe als eigenen Textblock', () => {
@@ -89,7 +128,7 @@ it('übergibt nur explizite Modell- und Aufwandswahlen und hält die Benutzerein
   expect(flag(args, '--model')).toBe('haiku')
   expect(flag(args, '--effort')).toBe('medium')
   expect(args).not.toContain(prompt)
-  const line = promptText(request)!
+  const line = claudeInput(request)!.value
   expect(line.split('\n')).toEqual([line.trimEnd(), ''])
   expect(JSON.parse(line)).toEqual({
     type: 'user',
@@ -113,7 +152,7 @@ it('trennt Bilder und Textbezüge nach Index und übergibt keine Bild-URL', () =
     { index: 1, text: 'data:image/png;base64,iVBORw0KGgo=' },
     { index: 0, text: 'Text der Datei' }
   ]
-  const line = promptText(input({ references: refs, contents }))!
+  const line = claudeInput(input({ references: refs, contents }))!.value
   expect(line).not.toContain('data:image')
   expect(JSON.parse(line)).toMatchObject({
     message: {
@@ -141,12 +180,12 @@ it('lehnt doppelte oder verwaiste Daten, nicht unterstützte Profile, Skills und
     { contents: [part] },
     { references: [{ kind: 'skill', id: 'review' }] },
     { config: { ...config, profile: 'workspace', shell: true } },
-    { config: { ...config, profile: 'bypass', shell: true } },
+    { config: { ...config, profile: 'full', shell: true } },
     { config: { ...config, model: 'unbekannt' } },
     { config: { ...config, effort: 'unbekannt' } },
     { references, contents: [{ index: 0, text: 'ä'.repeat(maxContextBytes / 2 + 1) }] }
   ])
-    expect(promptText(input(patch))).toBeUndefined()
+    expect(claudeInput(input(patch))).toBeUndefined()
 })
 
 it('verweigert fremde URLs, falsche Signaturen, ungültiges Base64 und zu große Bildfolgen', () => {
@@ -158,13 +197,13 @@ it('verweigert fremde URLs, falsche Signaturen, ungültiges Base64 und zu große
     'data:image/jpeg;base64,/9j/',
     'data:image/png;base64,iVBORw0KGgo=;'
   ]) {
-    expect(promptText(input({ references: [image], contents: [{ index: 0, text }] }))).toBeUndefined()
+    expect(claudeInput(input({ references: [image], contents: [{ index: 0, text }] }))).toBeUndefined()
   }
   const bytes = Buffer.alloc(maxContextBytes / 2 + 1)
   bytes.write('89504e470d0a1a0a', 0, 'hex')
   const text = 'data:image/png;base64,' + bytes.toString('base64')
   expect(
-    promptText(
+    claudeInput(
       input({
         references: [image, { ...image, name: 'bild2.png' }],
         contents: [
@@ -173,5 +212,21 @@ it('verweigert fremde URLs, falsche Signaturen, ungültiges Base64 und zu große
         ]
       })
     )
+  ).toBeUndefined()
+})
+
+it('gibt den Blick (Verweis glance) als PNG-Quelle weiter, wie ein angehängtes Bild (agenten-zugriff/11)', () => {
+  const references = [{ kind: 'glance' }]
+  const line = claudeInput(
+    input({ references, contents: [{ index: 0, text: 'data:image/png;base64,iVBORw0KGgo=' }] })
+  )!.value
+  expect(JSON.parse(line).message.content).toEqual([
+    { type: 'text', text: '{"kind":"glance"}' },
+    { type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'iVBORw0KGgo=' } },
+    { type: 'text', text: prompt }
+  ])
+  expect(claudeInput(input({ references }))).toBeUndefined()
+  expect(
+    claudeInput(input({ references, contents: [{ index: 0, text: 'data:image/png;base64,/9j/' }] }))
   ).toBeUndefined()
 })

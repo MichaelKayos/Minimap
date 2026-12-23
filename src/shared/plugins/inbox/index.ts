@@ -5,11 +5,6 @@
  * `src/main/ipc/plugins/inbox/` und `src/renderer/src/plugins/inbox/`; ihre übrigen Dateien bleiben, wo sie
  * waren.
  */
-import { inbox } from '../../contract/inbox'
-import { inboxAccess } from '../../contract/inbox-access'
-import { inboxArtifacts } from '../../contract/inbox-artifacts'
-import { inboxExchange } from '../../contract/inbox-exchange'
-import { inboxJobs } from '../../contract/inbox-jobs'
 import { inbox as inboxDe } from '../../i18n/de/inbox'
 import { inboxAccess as inboxAccessDe } from '../../i18n/de/inbox-access'
 import { inboxAlerts as inboxAlertsDe } from '../../i18n/de/inbox-alerts'
@@ -29,11 +24,11 @@ import { inboxExchange as inboxExchangeEn } from '../../i18n/en/inbox-exchange'
 import { inboxJobs as inboxJobsEn } from '../../i18n/en/inbox-jobs'
 import { inboxProfile as inboxProfileEn } from '../../i18n/en/inboxProfile'
 import { definePlugin } from '../define'
+import { inboxEvents } from './events'
 
 export const inboxPlugin = definePlugin({
   id: 'inbox',
   title: (m) => m.inbox.title,
-  contract: { inbox, inboxAccess, inboxArtifacts, inboxExchange, inboxJobs },
   messages: {
     de: {
       inbox: inboxDe,
@@ -71,6 +66,10 @@ export const inboxPlugin = definePlugin({
   },
   // Die Inbox gehört erst beim Öffnen zum geladenen Code; Strg+F nimmt dort der Filter der Seite.
   pages: { inbox: { filter: true } },
+  // Zustellung für den Workflow und die Agenten der Workflows und der Rollenwahl (erweiterungen/26).
+  capabilities: ['message-delivery', 'agent-directory', 'review-threads'],
+  // `inbox.message-received` und `inbox.message-answered` (architecture/127, `./events.ts`).
+  events: inboxEvents,
   // Im Ribbon nach dem Feature Backlog, vor Workflows; ihre Seite ist die Übersicht (app-rahmen/64).
   ribbonAreas: {
     inbox: {

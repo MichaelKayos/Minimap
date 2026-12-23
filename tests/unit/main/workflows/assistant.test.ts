@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
+import { catalogueTexts } from '@src/shared/prompts/text-of'
 import { absolutePath } from '@src/shared/brands'
 import type { TurnInput, TurnEvent } from '@src/shared/agent-provider'
 import { askWorkflowAssistant } from '@src/main/workflows/assistant'
@@ -38,7 +39,8 @@ function setup(body: unknown = { changes: [task] }) {
     provider,
     allow,
     known: async () => false,
-    lease: async <T>(_: string, work: () => Promise<T>) => work()
+    lease: async <T>(_: string, work: () => Promise<T>) => work(),
+    promptText: catalogueTexts('en')
   }
   const ask = () => askWorkflowAssistant(ports, environment, request, new AbortController().signal)
   return { ask, started, allow, authStatus, ports }

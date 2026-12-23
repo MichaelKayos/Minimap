@@ -42,17 +42,27 @@ function event(kind: 'start' | 'end', x: number): WorkflowNode {
   return { kind, id: kind, x, y: 17, width: 52, height: 52 }
 }
 
-function task(id: string, title: string, x: number, y: number, human: boolean): WorkflowNode {
-  return {
-    id,
-    kind: human ? 'human' : 'prompt',
-    x,
-    y,
-    width: 168,
-    height: 86,
-    name: title,
-    settings: { completion: 'confirmation', ...(!human && { prompt: title }) }
-  }
+type Step = Labels['examples'][number]['steps'][number]
+
+/** Dienstschritte tragen nur Platzhalter, die der Nutzer vor dem Veröffentlichen ersetzt. */
+function settings(step: Step, human: boolean): Record<string, unknown> {
+  if (typeof step === 'string') return { completion: 'confirmation', ...(!human && { prompt: step }) }
+  if (step.command) return { completion: 'command', action: { kind: 'command', target: step.command } }
+  if (step.answers)
+    return { completion: 'confirmation', humanFields: [{ name: 'answers', type: 'string', required: true }] }
+  return { completion: 'confirmation', prompt: step.prompt ?? step.name }
+}
+
+function kindOf(step: Step, human: boolean) {
+  if (typeof step === 'string') return human ? 'human' : 'prompt'
+  if (step.command) return 'service'
+  return step.answers ? 'human' : 'prompt'
+}
+
+function task(id: string, step: Step, x: number, y: number, human: boolean): WorkflowNode {
+  const kind = kindOf(step, human)
+  const name = typeof step === 'string' ? step : step.name
+  return { id, kind, x, y, width: 168, height: 86, name, settings: settings(step, human) }
 }
 
 function humanStep(index: number, i: number, count: number) {
@@ -60,13 +70,13 @@ function humanStep(index: number, i: number, count: number) {
 }
 
 /** Jede Vorlage beginnt manuell. Auch eine Promptaufgabe wartet auf die Bestätigung. */
-function example(name: string, steps: string[], index: number): WorkflowDefinition {
+function example(name: string, steps: Step[], index: number): WorkflowDefinition {
   const nodes: WorkflowNode[] = [event('start', 0)]
   const flows: WorkflowDefinition['flows'] = []
   const review = index === 2
   let x = 108
   let previous = 'start'
-  for (const [i, title] of steps.entries()) {
+  for (const [i, step] of steps.entries()) {
     const id = 'task-' + i
     const human = humanStep(index, i, steps.length)
     if (review && i === 1) {
@@ -77,7 +87,7 @@ function example(name: string, steps: string[], index: number): WorkflowDefiniti
     }
     const y = review ? ([0, -76, 76][i] ?? 0) : 0
     const parallel = y !== 0
-    nodes.push(task(id, title, x, y, human))
+    nodes.push(task(id, step, x, y, human))
     flows.push(line(previous, id))
     if (parallel && i === 1) continue
     x += 216

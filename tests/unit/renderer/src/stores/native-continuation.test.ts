@@ -146,9 +146,9 @@ describe('Beobachten der Übergaben (Ticket 70)', () => {
     const lists = () => vi.mocked(api.workContextContinuations.list).mock.calls.length
     await vi.waitFor(() => expect(lists()).toBe(1))
     list = [bound]
-    api.emit('workContextContinuations.changed', { session: opened })
+    api.emit('workContextContinuations.changed', { session: opened, at: 1 })
     await vi.waitFor(() => expect(store.of(opened)).toEqual(bound))
-    api.emit('workContexts.sessionsChanged', {})
+    api.emit('workContexts.sessionsChanged', { at: 1 })
     await vi.waitFor(() => expect(lists()).toBe(3))
   })
 })

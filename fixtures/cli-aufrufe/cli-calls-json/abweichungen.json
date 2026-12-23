@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "programs": { "codex": "C:\\Tools\\codex.exe" },
+  "paths": {
+    "claude.chat": {
+      "entries": { "safe-mode": "present", "setting-sources": "absent", "print": "absent", "verschwunden": "present" },
+      "extra": ["--add-dir", "../docs"],
+      "env": [
+        { "name": "HTTPS_PROXY", "value": "http://127.0.0.1:3128" },
+        { "name": "API_KEY", "value": "geheim-geheim-geheim", "secret": true },
+        { "name": "MINIMAP_AGENT_TOKEN", "value": "x" },
+        { "name": "A-B", "value": "x" }
+      ]
+    },
+    "claude.turn": { "extra": ["--permission-mode", "acceptEdits"] },
+    "claude.unbekannt": { "extra": ["--x"] },
+    "codex.chat": { "entries": { "safe-mode": 1 }, "env": "kein Array" }
+  }
+}

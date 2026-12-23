@@ -246,6 +246,7 @@ export function deliveryView(row: DeliveryRecord, text?: string): Delivery {
     updatedAt,
     sessionId,
     text,
+    blockedBy: reason === 'recipient-busy' ? row.blockedBy : undefined,
     ...(row.managed ? { coordinated: true } : {})
   }
 }

@@ -4,8 +4,8 @@
  * (ihre Transkripte zählen weiter zur Umgebung). Die Route der Ansicht „Kosten“ (kosten/06) liest beides.
  */
 import { createCostBook, createPrices, type CostParts } from '../costs'
-import type { Worktrees } from '../git'
-import type { AppData } from '../ports/app-data'
+import type { GitWorktrees } from '../ports/git'
+import type { CostProfile } from '../ports/cost-profile'
 import type { Logger } from '../ports/logger'
 import { pathPlatformFor } from '../../shared/path-containment'
 import type { HostPlatform } from '../ports/host-platform'
@@ -13,17 +13,17 @@ import type { UsageTranscripts } from '../ports/usage-transcripts'
 
 /** Was der Zusammenbau dem Kostenbuch gibt. */
 export interface CostBookNeeds {
-  appData: Pick<AppData, 'readChecked' | 'update'>
-  worktrees: Pick<Worktrees, 'rootsOf' | 'removedOf'>
+  costProfile: CostProfile
+  worktrees: Pick<GitWorktrees, 'rootsOf' | 'removedOf'>
   log: Pick<Logger, 'info' | 'warn'>
 }
 
 export function costParts(
   parts: { usageTranscripts: UsageTranscripts; platform: Pick<HostPlatform, 'id'> },
-  { appData, worktrees, log }: CostBookNeeds
+  { costProfile, worktrees, log }: CostBookNeeds
 ): CostParts {
   const book = createCostBook({
-    appData,
+    costProfile,
     usage: parts.usageTranscripts,
     worktreesOf: (environment) => [...worktrees.rootsOf(environment), ...worktrees.removedOf(environment)],
     platform: pathPlatformFor(parts.platform.id),
@@ -31,5 +31,5 @@ export function costParts(
     log,
     now: () => new Date()
   })
-  return { book, prices: createPrices({ appData, log }), dispose: () => book.dispose() }
+  return { book, prices: createPrices({ costProfile, log }), dispose: () => book.dispose() }
 }

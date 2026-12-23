@@ -1,0 +1,68 @@
+.map-grid {
+  /* Höhe der Spaltenköpfe und, in Nah, des Kopfs der Bahn: so weit halten stehende Karten Abstand nach oben. */
+  --head: 30px;
+  --band: 38px;
+  --stick: var(--head);
+  position: relative;
+  display: grid;
+  grid-auto-rows: minmax(2.75rem, auto);
+  column-gap: 22px;
+  row-gap: 6px;
+  min-width: 46rem;
+  padding-bottom: var(--overview-space, 24px);
+}
+
+.map-grid.in {
+  --stick: calc(var(--head) + var(--band));
+}
+
+.map-cells {
+  display: contents;
+}
+
+.stage-head {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  grid-row: 1;
+  height: var(--head);
+  padding: 6px 0;
+  color: var(--muted);
+  font-size: var(--text-m);
+  background: var(--base);
+  border-bottom: 1px solid var(--line);
+}
+
+.lane {
+  border-top: 1px solid var(--line);
+  margin-top: -3px;
+  pointer-events: none;
+}
+
+.lane.first {
+  border-top: 0;
+}
+
+.edges {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.edges path {
+  fill: none;
+  stroke: var(--line-accent);
+  stroke-width: 1.5;
+}
+
+/* Kopf der Bahn in Nah: ein Band über alle Spalten, kein Kasten; bleibt oben stehen, solange die Bahn zu sehen ist. */
+.map-grid.out {
+  min-width: 0;
+}
+.map-grid.out .summary {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

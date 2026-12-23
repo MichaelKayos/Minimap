@@ -83,7 +83,12 @@ export function storageClient(send: (request: StorageRequest) => Promise<unknown
   async function call<T>(request: StorageRequest, schema: v.GenericSchema<unknown, T>): Promise<StorageReply<T>> {
     if (closed) return { reason: 'storage' }
     if (request.op === 'close') closed = true
-    const reply = await send(request)
+    let reply: unknown
+    try {
+      reply = await send(request)
+    } catch {
+      return { reason: 'storage' }
+    }
     const refused = v.safeParse(failure, reply)
     if (refused.success) return refused.output
     const read = v.safeParse(schema, reply)

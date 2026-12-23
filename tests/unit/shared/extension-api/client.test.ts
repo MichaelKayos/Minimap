@@ -1,9 +1,12 @@
 import * as v from 'valibot'
-import { afterEach, describe, expect, it, vi, type Mock } from 'vitest'
+import { afterEach, describe, expect, expectTypeOf, it, vi, type Mock } from 'vitest'
 import { extensionApi as contractArea } from '@src/shared/contract/extension-api'
+import { workflow } from '@src/shared/contract/workflow'
+import type { TicketChange as ApiChange } from '@src/shared/extension-api/api'
 import { createExtensionApi, type ExtensionApiClient, type Repeat } from '@src/shared/extension-api/client'
 import type { LastRunInfo } from '@src/shared/extension-api/api'
 import type { SettingSpec } from '@src/shared/extension-api/manifest'
+import type { BoardTicketChange as BoardChange } from '@src/shared/workflow/model'
 import { sid } from '@tests/fakes/session-id'
 
 const root = '/repo'
@@ -35,7 +38,14 @@ function fakeClient() {
     setSetting: vi.fn(async () => ({ saved: true as const })),
     loadData: vi.fn(async () => ({ data: {} })),
     saveData: vi.fn(async () => ({ saved: true as const })),
-    log: vi.fn()
+    log: vi.fn(),
+    gitState: vi.fn(async () => ({
+      checkout: '',
+      branch: 'main',
+      head: null,
+      status: 'clean' as const,
+      upstream: 'none' as const
+    }))
   }
   const unsubscribe = vi.fn()
   const events = {
@@ -83,18 +93,53 @@ describe('API v1 aus dem Vertrag (erweiterungen/09, Q21)', () => {
         'environment',
         'events',
         // Der eigene Vertrag ext.<id>.* (erweiterungen/12, Q20).
-        'ext'
+        'ext',
+        // Eingriffe vor Lauf und Aufgabe (architecture/136).
+        'workflows',
+        // Git nur lesen, mit benannten Funktionen (architecture/132).
+        'git',
+        // Das eigene Statuswort (erweiterungen/28).
+        'status'
       ].toSorted()
     )
     expect(Object.keys(api.files).toSorted()).toEqual(['follow', 'poll', 'read', 'update'])
     expect(Object.keys(api.sessions).toSorted()).toEqual(['list', 'start', 'status'])
-    const names = JSON.stringify(api, (_key, value: unknown) => (typeof value === 'function' ? 'f' : value))
+    expect(Object.keys(api.git)).toEqual(['state'])
+    const { git: _readOnly, ...rest } = api
+    const names = JSON.stringify(rest, (_key, value: unknown) => (typeof value === 'function' ? 'f' : value))
     expect(names).not.toMatch(/terminal|write\b|notif|sound|beep|pty|git/i)
   })
 
-  it('der Vertrag der API v1 hat keinen Kanal für Terminals, Benachrichtigungen, Töne, PTY oder Git (Q6, Q21)', () => {
+  it('workflows.intercept nur im Erweiterungs-Host: sonst not-main (architecture/136)', () => {
+    const { api } = createExtensionApi(fakeClient().client, { id: 'probe' }, repeat)
+    expect(api.workflows.intercept('task', () => ({ allow: true }))).toEqual({ reason: 'not-main' })
+  })
+
+  it('der Vertrag der API v1 hat keinen Kanal für Terminals, Benachrichtigungen, Töne, PTY oder rohes Git (Q6, Q21)', () => {
     const channels = Object.values(contractArea).map((entry) => entry.channel)
-    for (const channel of channels) expect(channel).not.toMatch(/terminal|shell|notif|sound|pty|git/)
+    for (const channel of channels) expect(channel).not.toMatch(/terminal|shell|notif|sound|pty/)
+    // Git nur als die eine benannte Lesefunktion (architecture/132), kein Schreiben, kein freier Befehl.
+    expect(channels.filter((channel) => /git/.test(channel))).toEqual(['extension-api.git-state'])
+    expect(contractArea.gitState.reads).toBe(true)
+  })
+
+  it('git.state: Umgebung und Kennung als Marken; was keine ist, geht nicht hinaus (architecture/132)', async () => {
+    const { client, area } = fakeClient()
+    const { api } = createExtensionApi(client, { id: 'probe' }, repeat)
+    expect(await api.git.state(root)).toEqual({
+      checkout: '',
+      branch: 'main',
+      head: null,
+      status: 'clean',
+      upstream: 'none'
+    })
+    expect(area.gitState).toHaveBeenLastCalledWith({ environment: root })
+    await api.git.state(root, 'board-2')
+    expect(area.gitState).toHaveBeenLastCalledWith({ environment: root, checkout: 'board-2' })
+    expect(await api.git.state('')).toEqual({ reason: 'unknown-environment' })
+    for (const checkout of ['../wt', '/wt/a', '..'])
+      expect(await api.git.state(root, checkout)).toEqual({ reason: 'unknown-checkout' })
+    expect(area.gitState).toHaveBeenCalledTimes(2)
   })
 
   it('update ohne expect wird verweigert und geht nicht hinaus (Q6)', async () => {
@@ -235,6 +280,22 @@ describe('API v1 aus dem Vertrag (erweiterungen/09, Q21)', () => {
     expect(await api.tickets.read(root, 'fehlt.md')).toEqual({ reason: 'missing' })
   })
 
+  it('writeTicket nimmt nur die Arten der API v1: Prüfpläne und Sessions weist der Vertrag ab (erweiterungen/34)', () => {
+    // Der schmale Typ passt in den des Boards; `client.ts` reicht ihn ohne Cast weiter.
+    expectTypeOf<ApiChange>().toExtend<BoardChange>()
+    const write = (change: unknown) => ({ environment: root, path: 'a.md', hash: 'h', change })
+    const plan = { kind: 'criterionPlan', index: 0, label: 'a', plan: null }
+    const link = { kind: 'linkSession', sessionId: sid('a') }
+    for (const change of [plan, link, { kind: 'unlinkSession', sessionIds: [sid('a')] }])
+      expect(v.safeParse(contractArea.writeTicket.input, write(change)).success, change.kind).toBe(false)
+    // Ein Prüfplan an `addCriterion` fällt weg wie jedes Feld außerhalb des Schemas (`v.object`, ADR 0014).
+    const added = v.safeParse(contractArea.writeTicket.input, write({ kind: 'addCriterion', label: 'neu', plan: {} }))
+    expect(added.success && added.output.change).toEqual({ kind: 'addCriterion', label: 'neu' })
+    // Das Board selbst schreibt sie weiter.
+    const board = { path: 'a.md', hash: 'h', change: plan }
+    expect(v.safeParse(workflow.update.input, board).success).toBe(true)
+  })
+
   it('Befehle: nur freigegebene IDs des App-Menüs gehen hinaus', async () => {
     const { client, area } = fakeClient()
     const { api } = createExtensionApi(client, { id: 'probe' }, repeat)
@@ -242,6 +303,8 @@ describe('API v1 aus dem Vertrag (erweiterungen/09, Q21)', () => {
     expect(area.runCommand).not.toHaveBeenCalled()
     expect(await api.commands.run('file-search')).toEqual({ ran: true })
     expect(area.runCommand).toHaveBeenCalledWith({ id: 'file-search' })
+    expect(await api.commands.run('go-studio')).toEqual({ ran: true })
+    expect(area.runCommand).toHaveBeenCalledWith({ id: 'go-studio' })
   })
 
   it('Befehle zu Erweiterungen, Neustart, Diagnose und Einstellungen sind not-allowed (Q6)', async () => {

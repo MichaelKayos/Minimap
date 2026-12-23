@@ -1,6 +1,8 @@
 import * as v from 'valibot'
 import { win32 } from 'node:path'
-import { imageFile, skillId } from '../../../shared/sessions/native-context'
+import { codexTurnItems, type CodexItem } from '../../../shared/prompts/encode/codex'
+import { lacksContent, wireReferences } from '../../../shared/prompts/encode/references'
+import { skillId } from '../../../shared/sessions/native-context'
 import type { NativeStart } from '../../../shared/sessions/native-provider'
 import type { NativeReply } from '../../ports/native-agent-provider'
 import type { Rpc } from './rpc'
@@ -32,48 +34,30 @@ export async function listSkills(rpc: Rpc, cwd: string): Promise<NativeReply<Map
   return { value }
 }
 
-type Input =
-  | { type: 'text'; text: string }
-  | { type: 'skill'; name: string; path: string }
-  | { type: 'image'; url: string }
-function contextInputs(input: NativeStart): NativeReply<Input[]> {
-  const value: Input[] = []
-  const contents = new Map(input.contents?.map((item) => [item.index, item.text]))
-  for (const [index, ref] of input.references.entries()) {
-    if (ref.kind === 'skill') continue
-    const text = contents.get(index)
-    if (ref.kind !== 'quote' && ref.kind !== 'review-line' && text === undefined) return { reason: 'invalid-input' }
-    if (ref.kind === 'attachment' && imageFile.test(ref.name) && text) {
-      value.push({ type: 'text', text: JSON.stringify(ref) + '\n' }, { type: 'image', url: text })
-    } else value.push({ type: 'text', text: JSON.stringify(text === undefined ? ref : { ...ref, text }) + '\n' })
-  }
-  return { value }
-}
-
+/**
+ * Die Elemente von `turn/start` über den Kodierer `codex`. Vor jedem Aufruf: ein Verweis ohne nötigen Inhalt oder
+ * Überlänge ergibt `invalid-input`; Steuerzeichen im Text entfernt der Kodierer. Gewählte Skills prüft `skills/list`
+ * gegen die bekannten Pfade.
+ */
 export async function codexInputs(
   input: NativeStart,
   rpc: Rpc,
   known: Map<string, string>
-): Promise<NativeReply<Input[]>> {
-  const context = contextInputs(input)
-  if ('reason' in context) return context
-  const { value } = context
+): Promise<NativeReply<CodexItem[]>> {
+  if (lacksContent(input.references, input.contents)) return { reason: 'invalid-input' }
+  const prompt = { text: input.prompt, references: [], images: [], skills: [] }
+  const encoded = codexTurnItems(prompt, wireReferences(input.references, input.contents), known)
+  if ('reason' in encoded && encoded.reason !== 'invalid-reference') return { reason: 'invalid-input' }
   const names = input.references.filter((ref) => ref.kind === 'skill').map((item) => item.id)
-  const missing = new Set(names)
-  const prompt = input.prompt.replace(/(^|\s)\/([\w.-]+)(?=\s|$)/g, (token: string, space: string, name: string) => {
-    if (!names.includes(name)) return token
-    missing.delete(name)
-    return space + '$' + name
-  })
-  value.push({ type: 'text', text: [...Array.from(missing, (name) => '$' + name), prompt].join(' ') })
-  if (!names.length) return { value }
-  // Wie im Protokollversuch: Nennung und strukturierter Eintrag im selben Auftrag.
-  const current = await listSkills(rpc, input.config.cwd)
-  if ('reason' in current) return current
-  for (const name of names) {
-    const path = current.value.get(name)
-    if (!path || path !== known.get(name)) return { reason: 'unsupported' }
-    value.push({ type: 'skill', name, path })
+  if (names.length) {
+    // Wie im Protokollversuch: Nennung und strukturierter Eintrag im selben Auftrag.
+    const current = await listSkills(rpc, input.config.cwd)
+    if ('reason' in current) return current
+    for (const name of names) {
+      const path = current.value.get(name)
+      if (!path || path !== known.get(name)) return { reason: 'unsupported' }
+    }
   }
-  return { value }
+  // Ein Skill ohne bekannten Pfad hat die Prüfung oben schon abgewiesen.
+  return 'reason' in encoded ? { reason: 'unsupported' } : { value: encoded.items }
 }

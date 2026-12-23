@@ -31,7 +31,8 @@ function snapshot(count: number): McpMonitorSnapshot {
         callCount: 4000,
         calls: calls(count)
       },
-      inbox: { mounted: true, tools: ['register_agent'], callCount: 2, calls: [] }
+      inbox: { mounted: true, tools: ['register_agent'], callCount: 2, calls: [] },
+      minimap: { mounted: true, tools: [], callCount: 0, calls: [] }
     }
   }
 }
@@ -53,7 +54,7 @@ function group(
       port: 47615,
       token: `mm_${'A'.repeat(43)}`,
       windows: false,
-      servers: serverRows(snapshot(more.count ?? 14), { extensions: true, inbox: more.inbox ?? true }),
+      servers: serverRows(snapshot(more.count ?? 14), { extensions: true, inbox: more.inbox ?? true, minimap: true }),
       initiallyOpen: more.open,
       folder: undefined,
       project: { reason: 'folder-not-open' as const },
@@ -66,12 +67,13 @@ function group(
 const row = (wrapper: ReturnType<typeof group>, id: string) => wrapper.get(`[data-server="${id}"]`)
 
 describe('Gruppe „MCP-Server“: Abschnitte Endpunkt und Server (mcp-server/07)', () => {
-  it('zeigt Endpunkt, Server und Im Projekt in dieser Reihenfolge, je Server eine Zeile: extensions, inbox, studio', () => {
+  it('zeigt Endpunkt, Server und Im Projekt in dieser Reihenfolge, je Server eine Zeile: extensions, inbox, minimap, studio', () => {
     const wrapper = group()
     expect(wrapper.findAll('h3').map((heading) => heading.text())).toEqual(['Endpunkt', 'Server', 'Im Projekt'])
     expect(wrapper.findAll('.server-row').map((one) => one.attributes('data-server'))).toEqual([
       'extensions',
       'inbox',
+      'minimap',
       'studio'
     ])
   })

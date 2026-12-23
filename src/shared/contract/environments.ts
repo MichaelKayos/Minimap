@@ -44,5 +44,5 @@ export const environments = {
     out: nothing
   }),
   /** Jede neue Liste der zuletzt geöffneten Umgebungen. */
-  recentChanged: event('environments.recent-changed', recentEnvironments)
+  recentChanged: event('environments.recent-changed', recentEnvironments, { role: 'state' })
 }

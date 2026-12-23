@@ -16,6 +16,7 @@ import { useNow } from '../../composables/use-now'
 import { useAutopilotStore } from '../../stores/autopilot'
 import { useSessionsStore } from '../../stores/sessions'
 import { useWorkflowStateStore } from '../../stores/workflow-state'
+import AutopilotRemoteGroup from './AutopilotRemoteGroup.vue'
 import AutopilotBlockedGroup from './AutopilotBlockedGroup.vue'
 import AutopilotRecentRow from './AutopilotRecentRow.vue'
 import AutopilotStuckGroup from './AutopilotStuckGroup.vue'
@@ -61,6 +62,8 @@ const toggleOutput = (path: string): void => {
       :expanded="outputs"
       @toggle="toggleOutput"
     />
+
+    <AutopilotRemoteGroup />
 
     <AutopilotTicketGroup
       class="working"

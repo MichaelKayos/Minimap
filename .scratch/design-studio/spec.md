@@ -1,5 +1,6 @@
 ---
 title: "Design Studio"
+studio: "studio:assignTarget"
 description: "Weboberflächen in Minimap öffnen, Stellen markieren und kommentieren und das Feedback als prüfbaren Auftrag an eine Session übergeben."
 epic: "agentic-development"
 ---

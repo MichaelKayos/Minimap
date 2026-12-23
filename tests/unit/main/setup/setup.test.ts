@@ -10,6 +10,7 @@ import { sha256OfText } from '@src/main/adapters/node-hash'
 import { sessionTemplateSeeder } from '@src/main/setup/session-templates'
 import { planSetup, runSetup, setupState, type SessionTemplateSeeder, type SetupContext } from '@src/main/setup/setup'
 import { environmentFiles } from '@src/main/adapters/node-files/text-files'
+import { standardSkillFolders } from '@src/main/workflows'
 
 const hashText = setupHash(sha256OfText)
 
@@ -377,5 +378,36 @@ describe('Kennzeichen in setup.json', () => {
     expect(hashText('# Glossar\r\n\r\nUmgebung – ein Ordner mit Größe\r\n')).toBe(
       'sha256:2e6934ae4c8c484a8ecd6d513121023fcba4ffe4fb448c9fc1b94d0d43d9c3ad'
     )
+  })
+})
+
+describe('Standard-Skill minimap-tickets (setup-onboarding/07)', () => {
+  const skills = { standardSkills: standardSkillFolders(environmentFiles) }
+
+  it('schreibt ohne Haken nichts unter .claude/ und .agents/, auch mit den Skill-Ordnern im Zusammenbau', async () => {
+    const plan = await planSetup(environmentFiles, environment, undefined, { ...context, ...skills })
+    expect(plan.kind === 'ready' && plan.items.filter(({ kind }) => kind === 'skill')).toEqual([])
+    expect(await runSetup(environmentFiles, environment, undefined, { ...context, ...skills })).toMatchObject({
+      kind: 'done'
+    })
+    expect((await readdir(environment)).filter((name) => name === '.claude' || name === '.agents')).toEqual([])
+  })
+
+  it('legt mit Haken beide Ordner an, vor setup.json', async () => {
+    const chosen = { ...context, ...skills, ticketsSkill: true }
+    const plan = await planSetup(environmentFiles, environment, undefined, chosen)
+    expect(plan.kind === 'ready' && plan.items.filter(({ kind }) => kind === 'skill')).toEqual([
+      { path: '.claude/skills/minimap-tickets', kind: 'skill', action: 'create' },
+      { path: '.agents/skills/minimap-tickets', kind: 'skill', action: 'create' }
+    ])
+    const result = await runSetup(environmentFiles, environment, undefined, chosen)
+    const created = result.kind === 'done' ? result.created : []
+    expect(created.slice(-4)).toEqual([
+      '.claude/skills/minimap-tickets',
+      '.agents/skills/minimap-tickets',
+      REPO_CONFIG_PATH,
+      SETUP_PATH
+    ])
+    expect(await read('.agents/skills/minimap-tickets/SKILL.md')).toContain('](../../../AGENTS.md)')
   })
 })

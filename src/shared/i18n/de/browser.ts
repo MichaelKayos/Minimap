@@ -1,6 +1,7 @@
 /** Texte: siehe ../index.ts. Abschnitt `browser`: die Browser-Ansicht des Studios (design-studio/09). */
 export const browser = {
   heading: 'Studio',
+  model: 'Produktmodell',
   tabs: 'Tabs',
   draftUnavailable: 'Die Quelle dieser Rückmeldung ist nicht verfügbar.',
   resumeDraft: 'Kommentar fortsetzen',
@@ -37,7 +38,6 @@ export const browser = {
     elements: 'Elemente markieren',
     area: 'Bereich markieren'
   },
-  leaveMode: 'Markieren beenden',
   loading: 'Lädt',
   empty: {
     title: 'Kein Tab offen',

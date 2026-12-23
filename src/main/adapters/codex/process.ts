@@ -1,53 +1,36 @@
 import { execFile, spawn } from 'node:child_process'
 import { promisify } from 'node:util'
-import { isAbsolute, join } from 'node:path'
-import { access, mkdir, stat } from 'node:fs/promises'
+import { join } from 'node:path'
+import { mkdir, stat } from 'node:fs/promises'
 import { probeProtocol, qualified, type Evidence } from './protocol'
 import { createInterface } from 'node:readline'
 import { claimThread } from './thread-owner'
 import type { CheckoutOwners } from '../../ports/checkout-owners'
 import type { Disposable } from '../../ports/disposable'
+import type { SessionId } from '../../../shared/brands'
+import type { IssuedSessionServer, SessionServerFor } from '../../../shared/agent-api/session-server'
+import { codexProbeValues, codexServerValues } from '../../../shared/cli-calls/codex'
+import { pathSupported } from '../../../shared/cli-calls/compose'
+import { launchEnvironment } from '../../../shared/cli-calls/environment'
+import type { PathOverrides, StoredOverrides } from '../../../shared/cli-calls/types'
+import { codexCall, codexProbe, codexSystem } from './call'
 
-export function planEnvironment(home: string, token: string, source: NodeJS.ProcessEnv = process.env) {
-  const names = /^(PATH|SystemRoot|WINDIR|COMSPEC|PATHEXT|TEMP|TMP|APPDATA|LOCALAPPDATA|USERPROFILE|LANG|LC_ALL)$/i
-  return {
-    ...Object.fromEntries(Object.entries(source).filter(([key]) => names.test(key))),
-    CODEX_HOME: home,
-    ACCESS_TOKEN: token
-  }
+/** Die Session, für die ein App Server startet: Jede Session hat ihren eigenen Prozess (`runtime` je Gespräch). */
+export interface ServerSession {
+  cwd: string
+  sessionId: SessionId
 }
 
-const provider = 'openai_chatgpt_plan'
-const fields = {
-  name: 'ChatGPT plan',
-  base_url: 'https://api.openai.com/v1',
-  env_key: 'ACCESS_TOKEN',
-  wire_api: 'responses',
-  requires_openai_auth: false,
-  supports_websockets: false,
-  request_max_retries: 0,
-  stream_max_retries: 0
-}
-const config = {
-  model_provider: provider,
-  'windows.sandbox': 'unelevated',
-  'features.unified_exec': false,
-  'features.shell_snapshot': false,
-  'shell_environment_policy.exclude': ['ACCESS_TOKEN', 'OPENAI_API_KEY', 'CODEX_API_KEY'],
-  ...Object.fromEntries(
-    Object.entries(fields).map(([field, value]) => ['model_providers.' + provider + '.' + field, value])
-  )
-}
-function serverArgs(approval: boolean) {
-  return [
-    'app-server',
-    '--listen',
-    'stdio://',
-    ...Object.entries({ ...config, 'features.shell_tool': approval }).flatMap(([key, value]) => [
-      '-c',
-      key + '=' + JSON.stringify(value)
-    ])
-  ]
+/** Die Umgebung der Proben aus dem Katalog (`codex.probe`): das Erlaubte aus `source`, Profil und Token darüber. */
+export function planEnvironment(
+  home: string,
+  token: string,
+  source: NodeJS.ProcessEnv = process.env,
+  overrides: PathOverrides = {}
+) {
+  const probe = codexProbe({}, { CODEX_HOME: home, ACCESS_TOKEN: token }, overrides)
+  if ('reason' in probe) throw new Error(probe.reason)
+  return launchEnvironment(probe, source)
 }
 
 export interface Pipe {
@@ -59,59 +42,40 @@ export interface Pipe {
   listen(line: (line: string) => void, end: () => void): void
 }
 
-export async function findBinary() {
-  const directories = (process.env['PATH'] ?? '').split(';').filter(isAbsolute)
-  const appData = process.env['APPDATA']
-  if (appData)
-    directories.unshift(
-      join(
-        appData,
-        'npm/node_modules/@openai/codex/node_modules/@openai/codex-win32-x64/vendor/x86_64-pc-windows-msvc/bin'
-      )
-    )
-  for (const directory of directories) {
-    const file = join(directory, 'codex.exe')
-    if (
-      await access(file).then(
-        () => true,
-        () => false
-      )
-    )
-      return file
-  }
-  return undefined
-}
-
 // Die lokale Installation darf nur bei unveränderter Datei eine erfolgreiche Probe wiederverwenden.
 export function localServer(
   platform: string,
   root: string,
+  /** Das Programm aus der einen Programmsuche (cli-aufrufe/07), bei jeder Prüfung neu gefragt. */
+  find: () => Promise<string | undefined>,
   tools: 'approval' | 'workspace' = 'approval',
   owners?: CheckoutOwners,
   /** Die Variablen des MCP-Endpunkts, bei jedem Start des Servers neu gefragt (mcp-server/03, Q9). */
-  environment: () => Readonly<Record<string, string>> = () => ({})
+  environment: () => Readonly<Record<string, string>> = () => ({}),
+  /** Der Server `minimap` mit Token je Session für den App Server einer Session (agenten-zugriff/11). */
+  agentApi?: SessionServerFor,
+  /** Die gespeicherten Abweichungen (cli-aufrufe/08), bei jedem Start des Servers neu gefragt. */
+  stored: StoredOverrides = () => ({})
 ) {
   let cached: { key: string; evidence: Evidence } | undefined
   return async () => {
-    if (platform !== 'win32' || process.arch !== 'x64') return { reason: 'incompatible' } as const
-    const file = await findBinary()
+    if (!pathSupported('codex.chat', codexSystem(platform))) return { reason: 'incompatible' } as const
+    const file = await find()
     if (!file) return { reason: 'not-installed' } as const
-    const env = planEnvironment(root, '')
     try {
+      // Die Proben mit den gespeicherten Abweichungen von `codex.probe`, wie die Vorschau sie zeigt.
+      const probe = stored('codex.probe')
+      const env = planEnvironment(root, '', process.env, probe)
       await mkdir(root, { recursive: true })
-      const { stdout } = await promisify(execFile)(file, ['--version'], {
-        env,
-        cwd: root,
-        windowsHide: true,
-        timeout: 5000
-      })
-      const version = /^codex-cli (\d{1,5}\.\d{1,5}\.\d{1,5})$/.exec(stdout.trim())?.[1]
+      const version = await probeVersion(file, root, env, probe)
       if (!version) return { reason: 'incompatible' } as const
       if (!version.startsWith('0.') || Number(version.split('.')[1]) < 175)
         return { reason: 'incompatible', version } as const
       const key = await fileIdentity(file, version)
       const evidence =
-        cached?.key === key ? cached.evidence : await probeProtocol(file, root, env).catch(() => 'blocked' as const)
+        cached?.key === key
+          ? cached.evidence
+          : await probeProtocol(file, root, env, probe).catch(() => 'blocked' as const)
       if (evidence === 'blocked' || (await fileIdentity(file, version)) !== key)
         return { reason: 'incompatible', version } as const
       cached = { key, evidence }
@@ -122,11 +86,14 @@ export function localServer(
         verified: true,
         identity: key,
         workspace: approval && tools === 'workspace',
-        connect: async (account: string, token: string) => {
+        connect: async (account: string, token: string, session?: ServerSession) => {
           const home = join(root, 'threads', account)
           await mkdir(home, { recursive: true })
           if ((await fileIdentity(file, version)) !== key) return
-          return connect(file, { home, token, extra: environment() }, approval, account, owners)
+          const minimap = session && agentApi?.(session)
+          const extra = { ...environment(), ...minimap?.variables }
+          const start = { file, home, platform, extra, overrides: stored('codex.chat'), probe: stored('codex.probe') }
+          return connect({ ...start, token, ...(minimap && { minimap }) }, approval, account, owners)
         }
       }
     } catch {
@@ -134,24 +101,73 @@ export function localServer(
     }
   }
 }
+/** `codex --version` aus dem Katalog (`codex.probe`); `undefined`, wenn die Ausgabe keine Version nennt. */
+async function probeVersion(file: string, root: string, env: NodeJS.ProcessEnv, overrides: PathOverrides) {
+  const probe = codexProbe(codexProbeValues('version'), undefined, overrides)
+  if ('reason' in probe) return undefined
+  const { stdout } = await promisify(execFile)(file, [...probe.args], {
+    env,
+    cwd: root,
+    windowsHide: true,
+    timeout: 5000
+  })
+  return /^codex-cli (\d{1,5}\.\d{1,5}\.\d{1,5})$/.exec(stdout.trim())?.[1]
+}
+
 async function fileIdentity(file: string, version: string) {
   const info = await stat(file)
   return JSON.stringify([file, version, info.ino, info.size, info.mtimeMs, info.ctimeMs])
 }
 
-function connect(
-  file: string,
-  { home, token, extra }: { home: string; token: string; extra: Readonly<Record<string, string>> },
+/** Wirft der Start, endet das Token gleich mit. */
+function started<T>(minimap: IssuedSessionServer | undefined, start: () => T): T {
+  try {
+    return start()
+  } catch (error) {
+    minimap?.end()
+    throw error
+  }
+}
+
+interface ServerStart {
+  overrides: PathOverrides
+  /** Die Abweichungen von `codex.probe` für die Probe `--help` vor einem Start mit Zusatzargumenten. */
+  probe: PathOverrides
+  file: string
+  home: string
+  platform: string
+  token: string
+  /** Die Variablen des Endpunkts und des Servers `minimap`; Protokollvariablen des Wegs `codex.chat`. */
+  extra: Readonly<Record<string, string>>
+  minimap?: IssuedSessionServer
+}
+
+/** Der Aufruf des App Servers aus dem Katalog (`codex.chat`); ein Grund startet nichts und beendet das Token. */
+async function connect(
+  { file, home, platform, token, extra, minimap, overrides, probe }: ServerStart,
   approval: boolean,
   account: string,
   owners?: CheckoutOwners
-): Pipe {
-  const child = spawn(file, serverArgs(approval), {
-    cwd: home,
-    env: { ...extra, ...planEnvironment(home, token) },
-    windowsHide: true,
-    stdio: ['pipe', 'pipe', 'ignore']
-  })
+): Promise<Pipe | undefined> {
+  const request = {
+    values: codexServerValues(approval, minimap?.server),
+    input: { kind: 'rpc-items', value: '' },
+    env: { ...extra, CODEX_HOME: home, ACCESS_TOKEN: token },
+    overrides
+  } as const
+  const plan = await codexCall('codex.chat', file, request, platform, { probe })
+  if ('reason' in plan) {
+    minimap?.end()
+    return undefined
+  }
+  const child = started(minimap, () =>
+    spawn(file, [...plan.args], {
+      cwd: home,
+      env: launchEnvironment(plan, process.env),
+      windowsHide: true,
+      stdio: ['pipe', 'pipe', 'ignore']
+    })
+  )
   // Ein geschlossenes Rohr oder ein versandtes Signal bestätigt kein Prozessende.
   const exited = new Promise<void>((resolve) => {
     child.once('exit', () => resolve())
@@ -159,6 +175,8 @@ function connect(
       if (child.pid === undefined) resolve()
     })
   })
+  // Das Token je Session gilt, solange der Prozess lebt (agenten-zugriff/11).
+  if (minimap) void exited.then(() => minimap.end())
   return {
     exited,
     claim: (thread) => claimThread(home, thread, child.pid, exited),

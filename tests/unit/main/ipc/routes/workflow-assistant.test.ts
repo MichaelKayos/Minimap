@@ -1,4 +1,5 @@
 import { it, expect, vi } from 'vitest'
+import { catalogueTexts } from '@src/shared/prompts/text-of'
 import { routeHarness } from '@tests/support/route-harness'
 import { memoryFiles } from '@tests/fakes/memory-files'
 import { fakePage } from '@tests/fakes/connection'
@@ -37,6 +38,7 @@ it('bindet die einmalige Freigabe und Lesesession an das Projekt des Absenders',
         }
       },
       lease: async (_, work) => work(),
+      promptText: catalogueTexts('en'),
       registry: { environmentOf: () => ({ name: 'Test', path: root }) },
       scopeOf: () => scope,
       dialog: { message },

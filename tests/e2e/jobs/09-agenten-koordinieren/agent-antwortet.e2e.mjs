@@ -1,5 +1,6 @@
 // Job 09 „Agenten koordinieren“, Use Case 6 (job.md). Den Turn des Agenten spielt die Ersatz-CLI
-// (`printInboxTurn` in tests/fakes/platform.ts): INBOX_REPLY antwortet, INBOX_WAIT läuft bis zum Stopp.
+// (`printInboxTurn` in tests/fakes/platform.ts): INBOX_REPLY antwortet, INBOX_WAIT läuft bis zum Stopp,
+// INBOX_FAIL scheitert.
 // Jede Journey hat ihren eigenen Agenten: Die Freigabe einer Rolle bleibt im Profil der App.
 import { randomUUID } from 'node:crypto'
 import { readFile, writeFile } from 'node:fs/promises'
@@ -14,6 +15,7 @@ import {
   chatRow,
   chatText,
   conversation,
+  filterButton,
   newChatButton,
   newChats,
   openInbox,
@@ -104,6 +106,53 @@ nordlicht(({ openProject }) => {
       await test.step('Im Chat-Ordner liegt nur die eigene Nachricht', async () => {
         const [created] = await newChats(state.chats)
         expect((await chatText(created ?? '')).match(/^from: /gm)).toEqual(['from: '])
+      })
+    })
+
+    // Andere Grenze: gemeinsames Journal der Aufträge und ein zweiter Auftrag im Chat-Ordner.
+    test('Ein gescheiterter Auftrag geht noch einmal an denselben Agenten, und er antwortet', async () => {
+      const job = () => byRole('dialog', 'INBOX_FAIL')
+      await test.step('Umgebung Nordlicht öffnen, Rolle „E2E Wiederholer“ freigeben', async () => {
+        await approvedAgent(openProject, 'e2e-wiederholer', 'E2E Wiederholer')
+        await expect(newChatButton()).toBeVisible()
+      })
+
+      await test.step('„Neue Unterhaltung“ an „E2E Wiederholer“, „INBOX_FAIL“, „Senden“', async () => {
+        await send('E2E Wiederholer', 'INBOX_FAIL')
+        await expect(deliveryButton('E2E Wiederholer')).toContainText('gescheitert')
+      })
+
+      await test.step('Zurück zur Liste, Filter „Braucht dich“', async () => {
+        await openInbox()
+        await filterButton('Braucht dich').click()
+        await expect(chatRow('INBOX_FAIL')).toBeVisible()
+      })
+
+      await test.step('Unterhaltung und Zustellung öffnen, „Klären“', async () => {
+        await chatRow('INBOX_FAIL').click()
+        await deliveryButton('E2E Wiederholer').click()
+        await byRole('button', 'Klären', deliveryDialog()).click()
+        await expect(job().getByRole('combobox', { name: 'Auftrag' })).toHaveValue('again')
+      })
+
+      await test.step('Grund „INBOX_REPLY“, „Übernehmen“', async () => {
+        await job().getByRole('textbox', { name: 'Grund oder Ergebnis' }).fill('INBOX_REPLY')
+        await byRole('button', 'Übernehmen', job()).click()
+        await expect(conversation('INBOX_FAIL')).toContainText('Antwort der Ersatz-CLI')
+      })
+
+      await test.step('Unter „Braucht dich“ steht die Unterhaltung nicht mehr', async () => {
+        await openInbox()
+        await expect(chatRow('INBOX_FAIL')).toBeVisible()
+        await filterButton('Braucht dich').click()
+        await expect(chatRow('INBOX_FAIL')).toHaveCount(0)
+      })
+
+      await test.step('Im Chat-Ordner liegen die Frage, genau ein neuer Auftrag und eine Antwort', async () => {
+        const [created] = await newChats(state.chats)
+        const text = await chatText(created ?? '')
+        const count = (kind) => text.split('\n').filter((line) => line === `kind: ${kind}`).length
+        expect(['question', 'assignment', 'response'].map(count)).toEqual([1, 1, 1])
       })
     })
 

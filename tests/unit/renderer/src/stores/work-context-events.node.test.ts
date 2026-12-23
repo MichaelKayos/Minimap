@@ -70,7 +70,7 @@ describe('Ereignisse eines Arbeitsstands im Fenster (Ticket 62)', () => {
     store.follow()
     await store.load(id)
     facts = [{ ...held, state: 'applied' }]
-    api.emit('workContextEvents.changed', { id })
+    api.emit('workContextEvents.changed', { id, at: 1 })
     await new Promise((resolve) => setTimeout(resolve, 0))
     expect(store.facts[id]?.facts[0]?.state).toBe('applied')
   })

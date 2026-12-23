@@ -3,12 +3,14 @@
  * Gruppe „Erweiterungen“ der Seite Einstellungen (erweiterungen/06, 07; Teile für 11 bis 13): je Ort ein Abschnitt
  * (Q16), eingebaut mit Schaltern für die optionalen und einer Zeile für die festen Kernteile (Q11), für alle Ordner und
  * aus diesem Ordner mit Vertrauen und dessen Rücknahme (Q7, 11). Im abgesicherten Start steht oben, dass er gilt, mit
- * dem Weg zurück (Q23); der Entwicklermodus (Q25, Q36) unten, nur mit `withDeveloper`. Sind welche fehlgeschlagen,
+ * dem Weg zurück (Q23). Den Entwicklermodus bringt seit erweiterungen/32 die Kern-Erweiterung „Erweiterungs-Entwicklung“
+ * als Abschnitt unter ihrer Zeile (`settingsSections`); `expand` klappt eine Zeile auf und setzt den Fokus in ihren
+ * Abschnitt (Befehl „Neue Erweiterung…“). Sind welche fehlgeschlagen,
  * sagt es eine ruhige Summenzeile über der Liste (Abnahme 06). `origins` nennt die Orte mit eigenem Abschnitt (seit
  * dem Lader, erweiterungen/10, alle drei). Die Gruppe hält keinen Stand außer, welche Einstellungen aufgeklappt sind; alles andere meldet sie
  * nach oben.
  */
-import { computed, ref, useId } from 'vue'
+import { computed, nextTick, ref, useId, watch } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
 import {
   awaitingTrust,
@@ -18,7 +20,6 @@ import {
   type ExtensionEntry,
   type ExtensionOrigin
 } from '../../extensions/extension-view'
-import ExtensionDeveloper from './ExtensionDeveloper.vue'
 import ExtensionRow from './ExtensionRow.vue'
 
 const props = defineProps<{
@@ -26,12 +27,8 @@ const props = defineProps<{
   /** Die Orte mit eigenem Abschnitt; ohne Angabe alle drei. */
   origins?: readonly ExtensionOrigin[]
   safeMode?: boolean
-  /** Zeigt den Abschnitt „Entwicklung“ (Q25, Q36; erweiterungen/13). */
-  withDeveloper?: boolean
-  developer?: boolean
-  developerFolder?: string | undefined
-  /** Der Ordner des Fensters liegt im Entwicklungsordner: „Neue Erweiterung…“ (erweiterungen/13). */
-  here?: boolean
+  /** Klappt diese Zeile auf und setzt den Fokus in ihren Abschnitt (erweiterungen/32); jede neue Anfrage einmal. */
+  expand?: { readonly id: string } | undefined
   /** Aufgeklappt beim Erscheinen, etwa nach einem Sprung zu den Einstellungen einer Erweiterung. */
   initiallyOpen?: string | undefined
 }>()
@@ -42,9 +39,6 @@ const emit = defineEmits<{
   trust: []
   revokeTrust: []
   restart: []
-  'update:developer': [on: boolean]
-  chooseFolder: []
-  newExtension: [id: string]
 }>()
 
 const messages = useMessages()
@@ -58,6 +52,34 @@ function setOpen(id: string, open: boolean): void {
   else next.delete(id)
   opened.value = next
 }
+
+const root = ref<HTMLElement>()
+/** Wie oft der Fokus auf den Abschnitt wartet: Er lädt beim Aufklappen (`settingsSections`, erweiterungen/29). */
+const FOCUS_TRIES = 20
+
+async function focusSection(id: string): Promise<void> {
+  for (let tries = 0; tries < FOCUS_TRIES; tries += 1) {
+    await nextTick()
+    const block = root.value?.querySelector<HTMLElement>(
+      `[data-extension="${CSS.escape(id)}"] .extension-settings-block`
+    )
+    const field = block?.querySelector<HTMLElement>(
+      '.extension-section:is(input, button), .extension-section :is(input, button)'
+    )
+    if (field) return field.focus()
+    await new Promise((resolve) => setTimeout(resolve, 25))
+  }
+}
+
+watch(
+  () => props.expand,
+  (wanted) => {
+    if (!wanted) return
+    setOpen(wanted.id, true)
+    void focusSection(wanted.id)
+  },
+  { immediate: true }
+)
 
 const failed = computed(() => failedCount(props.entries))
 const untrusted = computed(() => awaitingTrust(props.entries).length > 0)
@@ -79,7 +101,7 @@ const sections = computed(() =>
 </script>
 
 <template>
-  <div class="extensions" data-setting="extensions">
+  <div ref="root" class="extensions" data-setting="extensions">
     <p v-if="safeMode" class="safe-mode" role="status">
       <strong>{{ t.safeMode.title }}</strong>
       <button type="button" class="button" @click="emit('restart')">{{ t.safeMode.restart }}</button>
@@ -109,7 +131,6 @@ const sections = computed(() =>
           :key="entry.id"
           :entry="entry"
           :open="opened.has(entry.id)"
-          :developer="developer"
           @update:open="(open) => setOpen(entry.id, open)"
           @toggle="(on) => emit('toggle', entry.id, on)"
           @setting="(key, value) => emit('setting', entry.id, key, value)"
@@ -122,15 +143,6 @@ const sections = computed(() =>
         <span>{{ t.fixedParts.join(' · ') }}</span>
       </p>
     </section>
-    <ExtensionDeveloper
-      v-if="withDeveloper"
-      :developer="developer"
-      :developer-folder="developerFolder"
-      :here="here"
-      @update:developer="(on) => emit('update:developer', on)"
-      @choose-folder="emit('chooseFolder')"
-      @new-extension="(id) => emit('newExtension', id)"
-    />
   </div>
 </template>
 

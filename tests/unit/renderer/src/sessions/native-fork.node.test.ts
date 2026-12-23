@@ -12,26 +12,34 @@ import type { NativeRow } from '@src/renderer/src/sessions/native-timeline'
 
 const labels = { user: 'Du', agent: 'Agent' }
 const rows = [
-  { kind: 'user', id: 'uone' },
+  { kind: 'user', id: 'uone', text: 'Erste Frage' },
   { kind: 'event', id: 'e1' },
-  { kind: 'assistant', id: 'a1', text: 'Antwort' },
-  { kind: 'assistant', id: 'a2' },
-  { kind: 'user', id: 'utwo' },
-  { kind: 'assistant', id: 'a3' }
+  { kind: 'assistant', id: 'a1', text: 'Antwort', state: 'done' },
+  { kind: 'assistant', id: 'a2', text: '', state: 'done' },
+  { kind: 'user', id: 'utwo', text: 'Zweite Frage' },
+  { kind: 'assistant', id: 'a3', text: 'Später', state: 'done' }
 ] as NativeRow[]
-const texts = new Map([
-  ['uone', 'Erste Frage'],
-  ['utwo', 'Zweite Frage'],
-  ['a3', 'Später']
-])
 
 describe('forkSeed: Entwurf einer Abzweigung', () => {
+  it('nimmt die Überlegung des Modells nicht mit (native-agent-sessions/56)', () => {
+    const thought = { kind: 'reasoning', id: 'r1', text: 'Geheim', redacted: false, state: 'done', durationMs: 1 }
+    const withThought = [rows[0], thought, ...rows.slice(1)] as NativeRow[]
+    expect(forkSeed(withThought, 'two', labels)).toBe('Du\nErste Frage\n\nAgent\nAntwort\n\nZweite Frage')
+  })
   it('nimmt das Gespräch bis zur Frage mit Absendern, die Frage ohne, leere Antworten und Ereignisse nicht', () => {
-    expect(forkSeed(rows, texts, 'two', labels)).toBe('Du\nErste Frage\n\nAgent\nAntwort\n\nZweite Frage')
+    expect(forkSeed(rows, 'two', labels)).toBe('Du\nErste Frage\n\nAgent\nAntwort\n\nZweite Frage')
+  })
+
+  it('übernimmt einen Inhaltsblock mit seiner Textalternative als Beitrag des Agenten', () => {
+    const block = { kind: 'block', id: 'b3', block: { alt: 'Diagramm: A nach B', type: 'diagram' } }
+    const withBlock = [...rows.slice(0, 3), block, ...rows.slice(3)] as NativeRow[]
+    expect(forkSeed(withBlock, 'two', labels)).toBe(
+      'Du\nErste Frage\n\nAgent\nAntwort\n\nAgent\nDiagramm: A nach B\n\nZweite Frage'
+    )
   })
 
   it('bleibt leer, wenn die Frage nicht im Verlauf steht', () => {
-    expect(forkSeed(rows, texts, 'drei', labels)).toBe('')
+    expect(forkSeed(rows, 'drei', labels)).toBe('')
   })
 })
 

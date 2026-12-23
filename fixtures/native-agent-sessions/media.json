@@ -1,0 +1,112 @@
+{
+  "image": {
+    "blockId": "md-1",
+    "messageId": "m-9",
+    "order": 0,
+    "author": "agent",
+    "origin": "tool",
+    "version": 1,
+    "status": "complete",
+    "alt": "Importvorschau: Der Preis 42 steht in der Spalte Ort, die Spalte Preis ist leer.",
+    "type": "media",
+    "title": "Bildbeleg · Importvorschau",
+    "kind": "image",
+    "source": { "label": "import-vorschau.png", "revision": "c41a7e2", "path": "docs/belege/import-vorschau.png" }
+  },
+  "pdfPage": {
+    "blockId": "md-2",
+    "messageId": "m-9",
+    "order": 1,
+    "author": "agent",
+    "origin": "tool",
+    "version": 1,
+    "status": "complete",
+    "alt": "Seite 3 des Pilotberichts: Tabelle der Rückmeldungen mit 18 Meldungen in vier Themen.",
+    "type": "media",
+    "title": "Pilotbericht · Seite 3",
+    "kind": "pdf-page",
+    "source": { "label": "pilotbericht.pdf", "revision": "v2", "path": "docs/pilotbericht.pdf" },
+    "excerpt": { "page": 3, "pageCount": 12 },
+    "preview": "docs/belege/pilotbericht-s3.png"
+  },
+  "audio": {
+    "blockId": "md-3",
+    "messageId": "m-9",
+    "order": 2,
+    "author": "agent",
+    "origin": "tool",
+    "version": 1,
+    "status": "complete",
+    "alt": "Interview mit einer Pilotnutzerin über den Import, Ausschnitt von 0:42 bis 1:10.",
+    "type": "media",
+    "title": "Interview · Import",
+    "kind": "audio",
+    "source": { "label": "interview-03.m4a", "path": "aufnahmen/interview-03.m4a" },
+    "excerpt": { "startMs": 42000, "endMs": 70000 },
+    "cues": [
+      { "startMs": 42000, "endMs": 51000, "speaker": "Nutzerin", "text": "Wenn das mittlere Feld leer ist, steht der Preis am falschen Platz." },
+      { "startMs": 51000, "endMs": 70000, "speaker": "Interviewer", "text": "Passiert das bei jeder Datei?" }
+    ]
+  },
+  "video": {
+    "blockId": "md-4",
+    "messageId": "m-9",
+    "order": 3,
+    "author": "agent",
+    "origin": "tool",
+    "version": 1,
+    "status": "complete",
+    "alt": "Bildschirmaufnahme des Imports mit leerer Preisspalte.",
+    "type": "media",
+    "title": "Bildschirmaufnahme · Import",
+    "kind": "video",
+    "source": { "label": "import.webm", "revision": "c41a7e2", "path": "aufnahmen/import.webm" },
+    "preview": "aufnahmen/import-standbild.png"
+  },
+  "transcript": {
+    "blockId": "md-5",
+    "messageId": "m-9",
+    "order": 4,
+    "author": "agent",
+    "origin": "tool",
+    "version": 2,
+    "status": "complete",
+    "alt": "Transkriptauszug des Interviews ab 0:42: Der Preis steht bei leerem mittlerem Feld am falschen Platz.",
+    "type": "media",
+    "title": "Interview · Transkriptauszug",
+    "kind": "transcript",
+    "source": { "label": "interview-03.vtt", "revision": "r1", "path": "aufnahmen/interview-03.vtt" },
+    "excerpt": { "startMs": 42000 },
+    "cues": [
+      { "startMs": 42000, "speaker": "Nutzerin", "text": "Wenn das mittlere Feld leer ist, steht der Preis am falschen Platz." }
+    ]
+  },
+  "external": {
+    "blockId": "md-6",
+    "messageId": "m-9",
+    "order": 5,
+    "author": "agent",
+    "origin": "provider",
+    "version": 1,
+    "status": "complete",
+    "alt": "Diagramm der Ausfallraten aus dem öffentlichen Bericht.",
+    "type": "media",
+    "title": "Ausfallraten",
+    "kind": "image",
+    "source": { "label": "Öffentlicher Bericht", "address": "https://example.org/ausfall.png" }
+  },
+  "wrongFormat": {
+    "blockId": "md-7",
+    "messageId": "m-9",
+    "order": 6,
+    "author": "agent",
+    "origin": "tool",
+    "version": 1,
+    "status": "complete",
+    "alt": "Eine Tabelle als Bild angekündigt.",
+    "type": "media",
+    "title": "Tabelle",
+    "kind": "image",
+    "source": { "label": "tabelle.docx", "path": "docs/tabelle.docx" }
+  }
+}

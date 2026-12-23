@@ -28,6 +28,7 @@ export const workflowAssistant = {
     auth: 'Sign in to the provider first.',
     sensitive: 'Sensitive information detected.',
     invalid: 'Invalid request or response.',
+    'too-large': 'Prompt too long',
     failed: 'AI request failed.',
     cancelled: 'AI request cancelled.'
   },

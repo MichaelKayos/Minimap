@@ -35,7 +35,8 @@ export type FakeCompaction = 'complete' | 'twice' | 'interrupt' | 'silent' | 're
 type FakeResponder = (input: NativeStart, finish: (text: string) => void) => void
 
 export function fakeNativeProvider(
-  mode: 'question' | 'complete' | 'wait' = 'question',
+  /** `thinking`: nur eine Überlegung, dann wartet der Lauf (native-agent-sessions/56). */
+  mode: 'question' | 'complete' | 'wait' | 'thinking' = 'question',
   name = 'fake',
   /** Eine Art des Verdichtens (M15) oder eine eigene Antwort auf jeden Turn (Mail). */
   option?: FakeCompaction | FakeResponder
@@ -66,6 +67,38 @@ export function fakeNativeProvider(
     conversations.set(input.sessionId, { state, emit })
     return { value: state }
   }
+  function startableOf(
+    input: NativeStart
+  ): { reason: 'wrong-session' | 'signed-out' | 'busy' } | { conversation: Conversation } {
+    const conversation = conversations.get(input.sessionId)
+    if (!conversation) return { reason: 'wrong-session' }
+    if (connection.state !== 'ready') return { reason: 'signed-out' }
+    if (conversation.state.phase !== 'free' || conversation.state.lastRun?.runId === input.runId)
+      return { reason: 'busy' }
+    return { conversation }
+  }
+
+  /** Der Lauf nach `mode`: nur eine Überlegung, sonst Text, dann Frage oder Abschluss. */
+  function play(conversation: Conversation, runId: NativeStart['runId']): void {
+    if (mode === 'thinking') {
+      for (const [text, observedAt] of [
+        ['', 1000],
+        ['Plan', 1400],
+        ['', 2000]
+      ] as const)
+        send(conversation, { kind: 'reasoning', runId, text, observedAt })
+      return
+    }
+    send(conversation, { kind: 'text-delta', runId, text: 'Hallo' })
+    if (mode === 'question')
+      send(conversation, {
+        kind: 'requested',
+        runId,
+        request: { kind: 'question', requestId: 'q', actionId: 'a', subject: 'Weiter?' }
+      })
+    if (mode === 'complete') send(conversation, { kind: 'completed', runId })
+  }
+
   return {
     id,
     /** Meldet ein Ereignis wie der Anbieter, mit fortlaufender Nummer (nur für Tests). */
@@ -116,28 +149,19 @@ export function fakeNativeProvider(
       return open(input, emit)
     },
     async start(input) {
-      const { sessionId, runId, config } = input
-      const conversation = conversations.get(sessionId)
-      if (!conversation) return { reason: 'wrong-session' }
-      if (connection.state !== 'ready') return { reason: 'signed-out' }
-      if (conversation.state.phase !== 'free' || conversation.state.lastRun?.runId === runId) return { reason: 'busy' }
-      send(conversation, { kind: 'started', runId, config })
+      const startable = startableOf(input)
+      if ('reason' in startable) return startable
+      const { conversation } = startable
+      send(conversation, { kind: 'started', runId: input.runId, config: input.config })
       if (respond) {
         respond(input, (text) => {
-          if (conversation.state.phase !== 'active' || conversation.state.runId !== runId) return
-          send(conversation, { kind: 'text-delta', runId, text })
-          send(conversation, { kind: 'completed', runId })
+          if (conversation.state.phase !== 'active' || conversation.state.runId !== input.runId) return
+          send(conversation, { kind: 'text-delta', runId: input.runId, text })
+          send(conversation, { kind: 'completed', runId: input.runId })
         })
         return { value: true }
       }
-      send(conversation, { kind: 'text-delta', runId, text: 'Hallo' })
-      if (mode === 'question')
-        send(conversation, {
-          kind: 'requested',
-          runId,
-          request: { kind: 'question', requestId: 'q', actionId: 'a', subject: 'Weiter?' }
-        })
-      if (mode === 'complete') send(conversation, { kind: 'completed', runId })
+      play(conversation, input.runId)
       return { value: true }
     },
     async interrupt({ sessionId, runId }) {

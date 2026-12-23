@@ -32,17 +32,11 @@ async function setup() {
       snapshot,
       commandId: 'two',
       title: 'Test',
-      texts: new Map([
-        ['uone', 'Erste Frage'],
-        ['a1', 'Antwort'],
-        ['utwo', 'Zweite Frage'],
-        ['a3', 'Später']
-      ]),
       rows: [
-        { kind: 'user', id: 'uone' },
-        { kind: 'assistant', id: 'a1' },
-        { kind: 'user', id: 'utwo' },
-        { kind: 'assistant', id: 'a3' }
+        { kind: 'user', id: 'uone', text: 'Erste Frage' },
+        { kind: 'assistant', id: 'a1', text: 'Antwort', state: 'done' },
+        { kind: 'user', id: 'utwo', text: 'Zweite Frage' },
+        { kind: 'assistant', id: 'a3', text: 'Später', state: 'done' }
       ]
     },
     api: { native: { changes, changeFile, fork, overview } },

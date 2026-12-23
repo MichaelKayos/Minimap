@@ -1,0 +1,22 @@
+Role: Arbeite an der gestellten Frage.
+Vorlage: Antworte knapp.
+
+Allowed recipients: human:owner, agent:architekt, agent:tester, agent:pruefer
+
+For parallel delegation, provide one delegate decision with a body and unique allowed agent addresses in targets instead of target. The original continuation policy applies.
+
+Thread: 00000000-0000-4000-8000-000000000900 · Message: 00000000-0000-4000-8000-000000000004 · Actor: agent:architekt
+
+Use read_thread only for this thread. send_message is for passive status updates. Return the final decision once as structured output.
+
+Assignment from human:owner:
+Prüfe die Anmeldung und berichte.
+
+Requirements and references: {"kind":"assignment","continuation":"all","expects_response":true,"context":{"branch":"feature/anmeldung","artifacts":["src/login.ts"]},"references":[{"kind":"ticket","path":".scratch/anmeldung/issues/01-login.md"},{"kind":"epic","id":"konto"}],"question":{"reason":"Vor dem Merge","priority":"normal","options":[]}}
+
+Parent 00000000-0000-4000-8000-000000000001:
+Elternfrage: Wie heißt die Funktion?
+
+Recent history:
+agent:architekt
+Ich sehe nach.

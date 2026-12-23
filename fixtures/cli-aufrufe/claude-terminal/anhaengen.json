@@ -1,0 +1,9 @@
+[
+  {
+    "launcher": "terminal",
+    "args": [
+      "attach",
+      "0b2bcfa8"
+    ]
+  }
+]

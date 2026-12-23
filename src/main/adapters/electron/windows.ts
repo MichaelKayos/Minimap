@@ -125,6 +125,7 @@ function wrap(window: BrowserWindow): AppWindow {
 
 /** Was die Fenster vom System wissen müssen. */
 interface WindowHostOptions {
+  headless?: boolean
   /** Der Rahmen hängt vom System ab (app-rahmen/28). */
   host: PlatformId
   /** Im Paket lädt die Seite über `app://`, beim Entwickeln vom Dev-Server. */
@@ -132,18 +133,22 @@ interface WindowHostOptions {
   log: Pick<Logger, 'error'>
 }
 
-export function electronWindowHost({ host, packaged, log }: WindowHostOptions): WindowHost {
+export function electronWindowHost({ headless, host, packaged, log }: WindowHostOptions): WindowHost {
   /** Beim Entwickeln lädt die App ihre Seite vom Dev-Server. */
   const devServerUrl = packaged ? undefined : process.env['ELECTRON_RENDERER_URL'] || undefined
   // Vor „bereit“ und nur einmal: Erst als sicher und standard gemeldet, gilt `'self'` der CSP für
   // `app://minimap` und `fetch` geht dorthin. Ausgeliefert wird ab dem ersten Fenster. Die Bündel der
   // Nutzer-Erweiterungen laden als Module aus `minimap-extension:` (erweiterungen/10), mit CORS.
-  protocol.registerSchemesAsPrivileged([
-    ...(devServerUrl
-      ? []
-      : [{ scheme: APP_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true } }]),
-    { scheme: EXTENSION_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } }
-  ])
+  if (!headless)
+    protocol.registerSchemesAsPrivileged([
+      ...(devServerUrl
+        ? []
+        : [{ scheme: APP_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true } }]),
+      {
+        scheme: EXTENSION_SCHEME,
+        privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true }
+      }
+    ])
   let serving = Boolean(devServerUrl)
 
   return {

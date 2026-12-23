@@ -9,7 +9,9 @@
  * Fabriken in einem neuen Bereich.
  */
 import { effectScope, getCurrentScope, onScopeDispose, watch, type EffectScope } from 'vue'
-import { nameIn, type PluginOrigin } from '../../../shared/plugins/define'
+import { nameIn, type Plugin, type PluginOrigin } from '../../../shared/plugins/define'
+import { isSimplePage } from '../frame/pages'
+import { useSidebarActions } from './use-sidebar-actions'
 
 /** Was der Host vom Renderer-Teil braucht; die Teile selbst importiert nur der Rahmen (Zone `renderer-plugins`). */
 interface PluginCommandsPart {
@@ -77,4 +79,24 @@ export function usePluginScopes(parts: readonly PluginCommandsPart[], options: S
   else apply(undefined)
   if (getCurrentScope()) onScopeDispose(() => [...scopes.keys()].forEach(stop))
   return { commands, scopes }
+}
+
+/**
+ * Die Befehle des Fensters einer Erweiterung aus ihren Daten (`opens`, erweiterungen/19): je Befehl mit `window: true`
+ * und einer eigenen Seite eine Fabrik, die im Bereich der Erweiterung den Handler baut. So bringt kein Renderer-Teil
+ * Code für seine Befehle mit. Befehle der Oberfläche (`uiCommands`) mit `opens: { settings: true }` bekommen ihren
+ * Handler in der Suche (`settingsOpeners`, erweiterungen/32).
+ */
+export function opensCommands(plugin: Plugin): Readonly<Record<string, () => () => void>> {
+  return Object.fromEntries(
+    Object.entries(plugin.menuCommands).flatMap(([id, { window, opens }]) => {
+      const page = typeof opens === 'string' ? nameIn(plugin, opens) : undefined
+      if (!window || !isSimplePage(page)) return []
+      const factory = () => {
+        const actions = useSidebarActions()
+        return () => void actions.openPage(page)
+      }
+      return [[id, factory] as const]
+    })
+  )
 }

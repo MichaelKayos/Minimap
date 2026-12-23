@@ -9,7 +9,7 @@ import type { PendingLink } from '../../../shared/contract/workflow'
 import type { Messages } from '../../../shared/i18n'
 import type { Session } from '../../../shared/session'
 import { isArchived, isClosed, ticketOfSession, type NextStart } from '../../../shared/workflow/board'
-import type { Criterion, Feature, Ticket, TicketChange } from '../../../shared/workflow/model'
+import type { Criterion, Feature, Ticket, BoardTicketChange } from '../../../shared/workflow/model'
 import { pathProblem, relativePath } from '../../../shared/workflow/paths'
 import { ticketStateWord, type TicketStateWord } from './ticket-state'
 import type { SessionId } from '../../../shared/brands'
@@ -24,7 +24,7 @@ type WorkflowText = Messages['workflow']
  */
 export interface PendingChange {
   path: string
-  change: TicketChange
+  change: BoardTicketChange
   reason: 'changed' | 'failed'
   /** Was die Änderung war, in Worten: „Kriterium „b“ abhaken“. */
   description: string

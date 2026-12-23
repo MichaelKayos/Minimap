@@ -6,6 +6,7 @@ import {
   isSwitchable,
   ofOrigin,
   stateWord,
+  withStandingBy,
   type ExtensionEntry,
   type ExtensionState
 } from '@src/renderer/src/extensions/extension-view'
@@ -38,7 +39,7 @@ describe('Liste der Erweiterungen: reine Logik (erweiterungen/06, 07)', () => {
     expect(states.map(stateWord)).toEqual([
       'an',
       'aus',
-      'an',
+      'fest',
       'braucht „Inbox“',
       'fehlgeschlagen · abgestürzt',
       'fehlgeschlagen · lädt nicht',
@@ -50,7 +51,7 @@ describe('Liste der Erweiterungen: reine Logik (erweiterungen/06, 07)', () => {
     expect(states.map(stateWord)).toEqual([
       'on',
       'off',
-      'on',
+      'fixed',
       'needs “Inbox”',
       'failed · crashed',
       'failed · does not load',
@@ -82,5 +83,20 @@ describe('Liste der Erweiterungen: reine Logik (erweiterungen/06, 07)', () => {
     ]
     expect(ofOrigin(entries, 'core').map(({ id }) => id)).toEqual(['a', 'b', 'fest'])
     expect(failedCount(entries)).toBe(2)
+  })
+})
+
+describe('„steht zurück“ (erweiterungen/26, Entscheidung 5)', () => {
+  it('eine eingeschaltete, die bei einer Fähigkeit hinter einer früheren steht: Wort, an und schaltbar', () => {
+    const standingBy = new Map([['zweite', ['agent-directory']]])
+    const shown = withStandingBy(entry('zweite', { kind: 'on' }, 'user'), standingBy)
+    expect(shown.state).toEqual({ kind: 'standing-by' })
+    expect(stateWord(shown.state)).toBe('steht zurück')
+    setLanguage('en')
+    expect(stateWord(shown.state)).toBe('standing by')
+    expect(isEnabled(shown.state)).toBe(true)
+    expect(isSwitchable(shown.state)).toBe(true)
+    expect(withStandingBy(entry('erste', { kind: 'on' }), standingBy).state).toEqual({ kind: 'on' })
+    expect(withStandingBy(entry('zweite', { kind: 'off' }), standingBy).state).toEqual({ kind: 'off' })
   })
 })

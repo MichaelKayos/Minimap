@@ -1,3 +1,4 @@
+import { jsonNativeHistory } from '@src/main/adapters/app-data/native-history'
 import { afterEach, expect, it, vi } from 'vitest'
 import { absolutePath } from '@src/shared/brands'
 import { createNativeSessions } from '@src/main/sessions'
@@ -22,7 +23,14 @@ afterEach(() => {
 async function session(provider: ReturnType<typeof fakeNativeProvider>, data = nativeAppData()) {
   const ownership = createSessionOwnership()
   const source = vi.spyOn(provider, 'open')
-  const registry = createNativeSessions(data, provider, fakeNativeFolders(), undefined, undefined, ownership)
+  const registry = createNativeSessions(
+    jsonNativeHistory(data),
+    provider,
+    fakeNativeFolders(),
+    undefined,
+    undefined,
+    ownership
+  )
   disposers.push(() => registry.dispose())
   const heard: NativeHappening[] = []
   registry.observe((_entry, happening) => heard.push(happening))
@@ -173,7 +181,11 @@ it('behält Protokoll, Zeitpunkt, Herkunft und Werte über den Neustart; ein off
   const silent = await measured('silent')
   expect(await silent.item.compact()).toHaveProperty('value')
   expect(silent.registry.flushHistory(root)).toBe(true)
-  const again = createNativeSessions(silent.data, fakeNativeProvider('wait', 'fake', 'complete'), fakeNativeFolders())
+  const again = createNativeSessions(
+    jsonNativeHistory(silent.data),
+    fakeNativeProvider('wait', 'fake', 'complete'),
+    fakeNativeFolders()
+  )
   disposers.push(() => again.dispose())
   const found = again.find(root, silent.sessionId)
   if ('reason' in found) throw Error(found.reason)
@@ -195,7 +207,7 @@ it('behält eine beobachtete Verdichtung mit Vorher- und Nachherwert über den N
   // Die Folgemessung wird nur verzögert gesichert; der Neustart danach muss sie trotzdem kennen.
   emit({ ...run, kind: 'context-usage', usage: { ...usage, used: 120 }, sequence: 5 })
   expect(registry.flushHistory(root)).toBe(true)
-  const again = createNativeSessions(data, fakeNativeProvider('wait'), fakeNativeFolders())
+  const again = createNativeSessions(jsonNativeHistory(data), fakeNativeProvider('wait'), fakeNativeFolders())
   disposers.push(() => again.dispose())
   const found = again.find(root, sessionId)
   if ('reason' in found) throw Error(found.reason)
@@ -214,7 +226,7 @@ it('verwirft ein unlesbares Protokoll, ohne das Register unlesbar zu machen', as
     for (const entry of file.entries) entry.compactions = [{ id: '', state: 'kaputt' }]
     return file
   })
-  const again = createNativeSessions(setup.data, fakeNativeProvider('complete'), fakeNativeFolders())
+  const again = createNativeSessions(jsonNativeHistory(setup.data), fakeNativeProvider('complete'), fakeNativeFolders())
   disposers.push(() => again.dispose())
   const found = again.find(root, setup.sessionId)
   if ('reason' in found) throw Error(found.reason)

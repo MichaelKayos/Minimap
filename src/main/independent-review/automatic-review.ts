@@ -4,9 +4,9 @@ import { providerId } from '../../shared/sessions/native-values'
 import { columnOf, isReviewColumn, isOpenWork } from '../../shared/workflow/board'
 import type { Ticket, WorkflowConfig } from '../../shared/workflow/model'
 import type { IndependentState, IndependentSwitch } from '../../shared/workflow/independent-review'
-import type { AppData } from '../ports/app-data'
+import type { ReviewProfile } from '../ports/review-profile'
 import type { NativeSessions } from '../sessions'
-import { createIndependentStore, reviewKey as key } from './independent-store'
+import { reviewKey as key } from '../ports/review-profile'
 
 type Material = { brief: string; head: string; revision: string; binary?: readonly string[] }
 type Report = Extract<Awaited<ReturnType<NativeSessions['review']>>, { value: unknown }>['value']
@@ -17,7 +17,7 @@ function withBinary(report: Report, binary: readonly string[]): Report {
   return { ...report, unchecked: [...report.unchecked, ...missing.map((path) => `${path}: binary`)].slice(0, 100) }
 }
 interface Parts {
-  appData: AppData
+  reviewProfile: ReviewProfile
   finding?: (root: AbsolutePath, path: string) => void
   review: NativeSessions['review']
   material: (root: AbsolutePath, ticket: Ticket) => Promise<Material | undefined>
@@ -50,7 +50,7 @@ function phase(item: Ticket, config: WorkflowConfig) {
  * sobald eine andere Version installiert ist. Nur ein fertiger Bericht sperrt dieselbe Fassung.
  */
 export function createAutomaticReview({
-  appData,
+  reviewProfile,
   review,
   material,
   notify,
@@ -59,7 +59,7 @@ export function createAutomaticReview({
   account,
   now = Date.now
 }: Parts) {
-  const store = createIndependentStore(appData, now)
+  const store = reviewProfile.independent(now)
   const last = new Map<AbsolutePath, Map<string, Ticket>>()
   const running = new Map<string, AbortController>()
   const revisions = new Map<string, string>()

@@ -1,11 +1,11 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
-import { snapshot } from '@tests/fakes/inbox-snapshot'
+import { inbox } from '@src/shared/contract/inbox'
+import type { ReviewQuestion } from '@src/shared/workflow/review-thread'
 import { mountWithApp } from '@tests/unit/mount'
 import { createFakeApi } from '@tests/unit/fake-api'
 import { useDrawerStore } from '@src/renderer/src/stores/drawer'
 import { useEnvironmentStore } from '@src/renderer/src/stores/environment'
-import { useInboxStore } from '@src/renderer/src/stores/inbox'
 import { useReviewChatStore } from '@src/renderer/src/stores/review-chat'
 import { useViewStore } from '@src/renderer/src/stores/view'
 import { useReviewReturnStore } from '@src/renderer/src/stores/work-context-review-return'
@@ -24,15 +24,20 @@ afterEach(() => close?.())
 
 function setup() {
   const api = createFakeApi()
-  api.inbox.reviewThread.mockResolvedValue({ reason: 'none' } as never)
+  api.answer(inbox.reviewThread, () => ({ reason: 'missing' }))
+  const ask = vi.fn<(question: ReviewQuestion) => void>()
+  api.answer(inbox.askReview, (question) => {
+    ask(question)
+    return { reason: 'unavailable' }
+  })
   const opener = document.createElement('button')
   document.body.append(opener)
   opener.focus()
-  return { api, opener }
+  return { api, opener, ask }
 }
 
 it('gibt beim Schließen den vorherigen Inhalt, den Fokus und den Entwurf zurück', async () => {
-  const { api, opener } = setup()
+  const { api, opener, ask } = setup()
   const { wrapper } = mountWithApp(ReviewChat, { api, attach: true })
   close = () => {
     wrapper.unmount()
@@ -40,7 +45,6 @@ it('gibt beim Schließen den vorherigen Inhalt, den Fokus und den Entwurf zurüc
   }
   const store = useReviewChatStore()
   const drawer = useDrawerStore()
-  useInboxStore().snapshot = snapshot([])
   expect(drawer.rightExpanded).toBe(false)
   store.open(git)
   await flushPromises()
@@ -51,7 +55,7 @@ it('gibt beim Schließen den vorherigen Inhalt, den Fokus und den Entwurf zurüc
   expect(drawer.rightExpanded).toBe(false)
   expect(document.activeElement).toBe(opener)
   expect(store.drafts.get(git)?.body).toBe('Warum fehlt der Status?')
-  expect(api.inbox.askReview).not.toHaveBeenCalled()
+  expect(ask).not.toHaveBeenCalled()
 })
 
 it('trennt Entwürfe zweier Tickets mit Nummer 84 und zweier Projekte', async () => {
@@ -105,18 +109,17 @@ it('schließt den Prüfchat beim Rückweg zum Arbeitsstand; der Entwurf der Sess
 })
 
 it('kontaktiert erst beim Senden einen Agenten und sendet nur den Text, keinen Arbeitsstand', async () => {
-  const { api } = setup()
-  api.inbox.askReview.mockResolvedValue({ reason: 'failed' } as never)
+  const { api, ask } = setup()
   const { wrapper } = mountWithApp(ReviewChat, { api, attach: true })
   close = () => wrapper.unmount()
   const store = useReviewChatStore()
   store.open(git)
   store.drafts.set(git, { body: 'Prüffrage', recipient: 'agent:umsetzung' })
   await flushPromises()
-  expect(api.inbox.askReview).not.toHaveBeenCalled()
+  expect(ask).not.toHaveBeenCalled()
   await store.send(git, 'agent:umsetzung', 'Prüffrage')
-  expect(api.inbox.askReview).toHaveBeenCalledOnce()
-  const sent = api.inbox.askReview.mock.calls[0]![0]
+  expect(ask).toHaveBeenCalledOnce()
+  const sent = ask.mock.calls[0]![0]
   expect(Object.keys(sent).sort()).toEqual(['body', 'recipient', 'reference', 'requestId', 'path'].sort())
   expect(sent).toMatchObject({ path: git, body: 'Prüffrage', recipient: 'agent:umsetzung' })
   expect(api.workContexts.read).not.toHaveBeenCalled()

@@ -9,6 +9,7 @@ import { watchActivity } from '@src/main/sessions/activity'
 import { createSessionEvents } from '@src/main/sessions/session-events'
 import { absolutePath } from '@src/shared/brands'
 import { recordingEvents } from '@tests/fakes/event-sink'
+import { cliCallsOn } from '@tests/fakes/cli-calls'
 
 afterEach(() => vi.useRealTimers())
 
@@ -28,7 +29,7 @@ it('meldet einen neuen Status und das Ende, nicht schon die erste Liste', async 
   const environments = vi.fn(() => [{ path: absolutePath(resolve('/repo')), roots: [] }])
   const watch = watchActivity(
     {
-      cli: claudeCli({ runClaude }),
+      cli: claudeCli(cliCallsOn({ runClaude })),
       data: { readHostApp: async () => undefined },
       log: { error: vi.fn(), info: vi.fn() },
       events: createSessionEvents({ sink: events, environments })

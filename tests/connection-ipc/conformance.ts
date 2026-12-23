@@ -34,7 +34,7 @@ const area = {
   ask: request('t.ask', { in: v.optional(v.number()), out: v.string(), clients: [...ANY] }),
   note: message('t.note', { in: v.number(), clients: [...ANY] }),
   windowOnly: request('t.window-only', { in: none, out: v.string() }),
-  changed: event('t.changed', v.number())
+  changed: event('t.changed', v.number(), { role: 'state' })
 }
 
 const BUILD = 'build-1'

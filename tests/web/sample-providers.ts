@@ -31,11 +31,7 @@ export function sampleProviders({ answer }: FakeTransport, folder: string) {
     save({ ...value, ...input })
   )
   answer(providers.remember, (target) => save({ ...value, last: value.remember ? target : null }))
-  answer(providers.executable, (action) => {
-    const file = action === 'reset' ? null : 'C:/Programme/Codex/codex.exe'
-    if (action !== 'test') save({ ...value, file })
-    return { value: file }
-  })
+  answer(providers.executable, () => ({ value: 'C:/Programme/Codex/codex.exe' }))
   answer(providers.offer, ({ instanceId, kind }) => {
     const target = { instanceId, kind }
     if (sameTarget(target, targets.direct) && !value.direct) return { reason: 'unavailable' }

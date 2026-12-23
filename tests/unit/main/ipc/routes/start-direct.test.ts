@@ -14,11 +14,12 @@ import { command, environment, files } from './shell-environment'
 import { createNativeFolders } from '@src/main/git'
 
 it.each([
-  { folder: undefined, cwd: environment.path },
-  { folder: 'nach-src', cwd: 'D:\\nordlicht\\src' }
+  { folder: undefined, worktree: undefined, cwd: environment.path },
+  { folder: undefined, worktree: 'D:\\stand', cwd: 'D:\\stand' },
+  { folder: 'nach-src', worktree: undefined, cwd: 'D:\\nordlicht\\src' }
 ])(
   'öffnet die direkte CLI genau einmal in $cwd und liefert ihre Ausgabe vor und nach dem Neuladen',
-  async ({ folder, cwd }) => {
+  async ({ folder, worktree, cwd }) => {
     const owner = fakePage(7)
     const ptys = fakePtyPort()
     const scopes = createConnectionScopes(vi.fn())
@@ -33,7 +34,7 @@ it.each([
     const allows = vi.fn(() => true)
     const folders = createNativeFolders({
       platform: 'win32',
-      linked: async () => [],
+      linked: async () => (worktree ? [worktree] : []),
       realPath: async (path) => path,
       directoryId: async (path) => path,
       occupied: async () => () => false,
@@ -58,7 +59,7 @@ it.each([
         worktrees: {
           reserveShellFolder: () => ({ dispose() {} }),
           reserveWorktreeShell: vi.fn(),
-          rootsOf: () => [],
+          rootsOf: () => (worktree ? [worktree] : []),
           noteUsed: vi.fn()
         },
         pathPlatform: 'win32',
@@ -66,9 +67,17 @@ it.each([
         direct: { providers, ownership, policy: { allows }, nativeSessions: folders }
       })
     )
-    const request = { instanceId: 'local', ...(folder && { folder }), prompt: '--äh & x' }
+    const request = {
+      instanceId: 'local',
+      ...(folder && { folder }),
+      ...(worktree && { worktree }),
+      prompt: '--äh & x'
+    }
     const start = () => route.call(shell.startAgent, request, owner)
     try {
+      expect(await route.call(shell.startAgent, { ...request, worktree: 'D:\\unbekannt' }, owner)).toEqual({
+        reason: 'no-folder'
+      })
       allows.mockReturnValueOnce(false)
       expect(await start()).toEqual({ reason: 'permission-required' })
       expect(await route.call(shell.startAgent, { ...request, folder: 'raus' }, owner)).toEqual({ reason: 'no-folder' })
@@ -81,8 +90,12 @@ it.each([
       const { shellId } = reply.value
       const id = sessionIdFrom(shellId.slice('agent-'.length))!
       expect(ownership.reserve(id)).toBeUndefined()
-      expect(await folders.claim(environment.path, undefined, true)).toEqual({ reason: 'busy' })
-      expect(await folders.claimWriter(environment.path, environment.path, { kind: 'workflow' })).toEqual({
+      const listed = await folders.list(environment.path)
+      if (!('value' in listed)) throw Error(listed.reason)
+      const checkout = listed.value.find((f) => f.path === (worktree ?? environment.path))!
+      expect(checkout).toBeDefined()
+      expect(await folders.claim(environment.path, checkout.key, true)).toEqual({ reason: 'busy' })
+      expect(await folders.claimWriter(environment.path, checkout.path, { kind: 'workflow' })).toEqual({
         reason: 'busy'
       })
       const pty = ptys.last()
@@ -123,7 +136,7 @@ it.each([
       expect(pty.written).toEqual(['neu'])
       expect(await route.call(shell.program, { shellId }, owner)).toEqual({ running: true, command: 'local' })
       pty.exit()
-      const chat = await folders.claim(environment.path, undefined, true, {
+      const chat = await folders.claim(environment.path, checkout.key, true, {
         kind: 'chat',
         attended: true,
         canShare: () => true
@@ -134,9 +147,9 @@ it.each([
       expect(ptys.spawned).toHaveLength(1)
       expect(await start()).toHaveProperty('value')
       if ('value' in chat) chat.value.dispose()
-      expect(await folders.claim(environment.path, undefined, true)).toEqual({ reason: 'busy' })
+      expect(await folders.claim(environment.path, checkout.key, true)).toEqual({ reason: 'busy' })
       ptys.last().exit()
-      expect(await folders.claim(environment.path, undefined, true)).toHaveProperty('value')
+      expect(await folders.claim(environment.path, checkout.key, true)).toHaveProperty('value')
     } finally {
       scopes.dispose()
       for (const pty of ptys.spawned) pty.exit({ killed: true })

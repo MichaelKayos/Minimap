@@ -1,6 +1,6 @@
 import { it, expect } from 'vitest'
 import { ticket } from '@tests/unit/builders'
-import { message, uid } from '@tests/fakes/inbox-snapshot'
+import { message, uid } from '@tests/fakes/review-threads'
 import { correctionRows, newAnswers, retainedProofs } from '@src/shared/workflow/recheck'
 import type { ReturnSnapshot } from '@src/shared/workflow/return-history'
 import { reviewDecision } from '@src/shared/workflow/review-decision'

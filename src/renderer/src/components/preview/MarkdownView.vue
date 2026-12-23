@@ -44,7 +44,26 @@ const article = useTemplateRef<HTMLElement>('article')
 const initial = props.html
 let shown = initial
 let path = props.context.path
-const markup = computed(() => (props.context.profile === 'file' ? initial : props.html))
+// Eine Antwort im Chat wächst beim Streamen nur hinten (native-agent-sessions/55): Vue behält die gesetzte Fassung,
+// der Zuwachs wird angehängt. So bleiben Knoten und Auswahl der fertigen Blöcke stehen.
+const set = shallowRef(props.html)
+let appended = props.html
+watch(
+  () => props.html,
+  (html) => {
+    const root = article.value
+    if (props.context.profile === 'file' || html === appended) return
+    if (root && props.context.profile === 'chat' && appended.endsWith('>') && html.startsWith(appended))
+      root.insertAdjacentHTML('beforeend', html.slice(appended.length))
+    else {
+      if (root && appended !== set.value) root.innerHTML = html
+      set.value = html
+    }
+    appended = html
+  },
+  { flush: 'pre' }
+)
+const markup = computed(() => (props.context.profile === 'file' ? initial : set.value))
 onBeforeUpdate(() => {
   const root = article.value
   if (!root || props.context.profile !== 'file' || shown === props.html) return

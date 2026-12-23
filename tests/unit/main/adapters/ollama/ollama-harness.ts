@@ -14,6 +14,7 @@ import { ollamaHttp } from '@src/main/adapters/ollama/http'
 import { ollamaProvider } from '@src/main/adapters/ollama/provider'
 import { environmentFiles } from '@src/main/adapters/node-files/text-files'
 import { absolutePath } from '@src/shared/brands'
+import type { PromptTextOf } from '@src/shared/prompts/text-of'
 import type { NativeStart } from '@src/shared/sessions/native-provider'
 import type { NativeEvent, NativeSnapshot } from '@src/shared/sessions/native-session'
 import { accountId, nativeSessionId, runId } from '@src/shared/sessions/native-values'
@@ -61,7 +62,8 @@ export function provider(
   port: number,
   data: string,
   contextLength = 8192,
-  registry?: (run: ToolRun) => Promise<ToolRegistry>
+  registry?: (run: ToolRun) => Promise<ToolRegistry>,
+  promptText?: PromptTextOf
 ) {
   const tools = fakeToolRegistry()
   // Jeder Lauf, für den die Schleife ihr Register baut, und das Ende jeder Session (ollama-integration/11).
@@ -80,7 +82,8 @@ export function provider(
           return tools.registry
         }),
       contextLength: () => contextLength,
-      ended
+      ended,
+      promptText
     }
   })
   cleanup.push(made.dispose)

@@ -229,8 +229,19 @@ function bytesOf(path: string): number {
   return size(path) + size(`${path}-wal`)
 }
 
+/** Nur beim App-Start stammen offene Vormerkungen aus einem früheren Lauf (Tickets 58, 63, 70). */
+function recoverReservations(connection: DatabaseSync, mode: 'startup' | 'client') {
+  if (mode === 'client') return
+  settleOrphanedUses(connection)
+  settleOrphanedContinuations(connection)
+}
+
 /** Eine Verbindung je Arbeits-Thread; nach gescheitertem Öffnen versucht die nächste Anfrage es erneut. */
-export function workContextDatabase(path: string, steps: SchemaSteps = SCHEMA_STEPS) {
+export function workContextDatabase(
+  path: string,
+  steps: SchemaSteps = SCHEMA_STEPS,
+  mode: 'startup' | 'client' = 'startup'
+) {
   let connection: DatabaseSync | undefined
   const removals = removalsPath(path)
   /** Was das letzte Öffnen nach einer Rücksicherung erneut löschte und widerrief (S-61). */
@@ -250,9 +261,7 @@ export function workContextDatabase(path: string, steps: SchemaSteps = SCHEMA_ST
         // Nach einer Rücksicherung kehrt nichts Gelöschtes und nichts Widerrufenes zurück (P1-6, S-61).
         if (removals) restored = reapplied(opened.db, removals)
         connection = opened.db
-        // Tickets 58, 63, 70: Vormerkungen aus einem früheren Lauf gelten als ungewiss übermittelt.
-        settleOrphanedUses(connection)
-        settleOrphanedContinuations(connection)
+        recoverReservations(connection, mode)
       }
       if (request.op === 'store-info') return { bytes: bytesOf(path), restored }
       const result = execute(connection, request)

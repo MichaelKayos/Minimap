@@ -2,12 +2,11 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { parse } from 'valibot'
 import { accountId, actionId, nativeRequestId as requestId, threadId } from '@src/shared/sessions/native-values'
 import { absolutePath } from '@src/shared/brands'
-import { createNativeSessions } from '@src/main/sessions'
 import { createSessionOwnership } from '@src/main/providers'
 import { fakeNativeFolders } from '@tests/fakes/native-folders'
 import { fakeNativeProvider } from '@tests/fakes/native-agent-provider'
 import type { NativeEvent } from '@src/shared/sessions/native-session'
-import { nativeAppData } from '@tests/fakes/native-app-data'
+import { nativeAppData, testSessions } from '@tests/fakes/native-app-data'
 
 const root = absolutePath('/a')
 async function setup(mode: 'wait' | 'complete' = 'wait', allows?: () => boolean) {
@@ -17,7 +16,7 @@ async function setup(mode: 'wait' | 'complete' = 'wait', allows?: () => boolean)
   const folders = fakeNativeFolders()
   const readText = vi.fn(async () => ({ text: 'alt', version: '1' }))
   const ownership = createSessionOwnership()
-  const registry = createNativeSessions(data, provider, folders, { readText }, allows, ownership)
+  const registry = testSessions(data, provider, folders, { readText }, allows, ownership)
   const opened = await registry.open(root)
   if ('reason' in opened) throw Error(opened.reason)
   const { sessionId } = opened.value.snapshot
@@ -52,7 +51,7 @@ it('prüft vor dem Öffnen nach der Verbindungsprobe erneut, ob der Anbieter noc
     return state
   }
   const open = vi.spyOn(provider, 'open')
-  const sessions = createNativeSessions(nativeAppData(), provider, fakeNativeFolders(), undefined, () => active)
+  const sessions = testSessions(nativeAppData(), provider, fakeNativeFolders(), undefined, () => active)
   expect(await sessions.open(root)).toEqual({ reason: 'permission-required' })
   expect(open).not.toHaveBeenCalled()
   sessions.dispose()
@@ -62,10 +61,7 @@ it('lässt dieselbe UUID nur lesen, bis der Anbieter die alte Bindung freigibt',
   const { item, data, sessionId, ownership } = await setup()
   const other = fakeNativeProvider()
   const resume = vi.spyOn(other, 'resume')
-  const second = createNativeSessions(data, other, fakeNativeFolders(), undefined, undefined, ownership).find(
-    root,
-    sessionId
-  )
+  const second = testSessions(data, other, fakeNativeFolders(), undefined, undefined, ownership).find(root, sessionId)
   if ('reason' in second) throw Error(second.reason)
   expect(await second.value.resume()).toEqual({ reason: 'busy' })
   expect(resume).not.toHaveBeenCalled()
@@ -336,7 +332,7 @@ it('bindet nach Neustart eine freie Session vor der nächsten Eingabe genau einm
   const { data, sessionId, draft } = await setup()
   const provider = fakeNativeProvider('complete')
   const resume = vi.spyOn(provider, 'resume')
-  const registry = createNativeSessions(data, provider, fakeNativeFolders())
+  const registry = testSessions(data, provider, fakeNativeFolders())
   const found = registry.find(root, sessionId)
   if ('reason' in found) throw Error(found.reason)
   const [first, second] = await Promise.all([
@@ -358,7 +354,7 @@ it.each(['wrong-account', 'missing-folder', 'session-not-found', 'busy'] as cons
     else if (reason === 'session-not-found') provider.resume = async () => ({ reason })
     else folders.claim = async () => ({ reason })
     const start = vi.spyOn(provider, 'start')
-    const registry = createNativeSessions(data, provider, folders)
+    const registry = testSessions(data, provider, folders)
     const found = registry.find(root, sessionId)
     if ('reason' in found) throw Error(found.reason)
     expect(await found.value.start(draft)).toEqual({ reason })
@@ -395,7 +391,7 @@ it('hält den letzten bestätigten Stand auch beim erzwungenen Abbau und lässt 
   emit({ kind: 'text-delta', sessionId, runId, sequence: 3, text: 'angefangen' })
   registry.dispose()
   emit({ kind: 'completed', sessionId, runId, sequence: 4 })
-  const found = createNativeSessions(data, fakeNativeProvider(), fakeNativeFolders()).find(root, sessionId)
+  const found = testSessions(data, fakeNativeProvider(), fakeNativeFolders()).find(root, sessionId)
   if ('reason' in found) throw Error(found.reason)
   expect(found.value.snapshot.lastRun?.result.kind).toBe('unknown')
   expect(found.value.entry.conversation.history[0]?.events).toContainEqual(
@@ -411,7 +407,7 @@ it('zeigt eine endgültige Ablehnung auch nach dem Neustart nie als angenommen',
   expect(start).toHaveBeenCalledOnce()
   const provider = fakeNativeProvider('complete')
   const retry = vi.spyOn(provider, 'start')
-  const restored = createNativeSessions(data, provider, fakeNativeFolders()).find(root, sessionId)
+  const restored = testSessions(data, provider, fakeNativeFolders()).find(root, sessionId)
   if ('reason' in restored) throw Error(restored.reason)
   expect(await restored.value.start(draft)).toEqual({ reason: 'rate-limited' })
   expect(retry).not.toHaveBeenCalled()
@@ -441,7 +437,7 @@ it('bindet vor der ausdrücklichen Skill-Auswahl den gespeicherten Thread wieder
   const provider = fakeNativeProvider('complete')
   const resume = vi.spyOn(provider, 'resume')
   provider.skills = async () => ({ value: ['demo'] })
-  const found = createNativeSessions(data, provider, fakeNativeFolders()).find(root, sessionId)
+  const found = testSessions(data, provider, fakeNativeFolders()).find(root, sessionId)
   if ('reason' in found) throw Error(found.reason)
   expect(resume).not.toHaveBeenCalled()
   expect(await found.value.skills()).toEqual({ value: ['demo'] })
@@ -453,7 +449,7 @@ it('führt nach Neustart und erneutem Verlust ohne neuen Auftrag die Folge lück
   registry.dispose()
   const provider = fakeNativeProvider('complete')
   const source = vi.spyOn(provider, 'resume')
-  const again = createNativeSessions(data, provider, fakeNativeFolders()).find(root, sessionId)
+  const again = testSessions(data, provider, fakeNativeFolders()).find(root, sessionId)
   if ('reason' in again) throw Error(again.reason)
   expect(again.value.entry.conversation.history.at(-1)?.events.at(-1)).toMatchObject({
     kind: 'connection-lost',
@@ -461,7 +457,7 @@ it('führt nach Neustart und erneutem Verlust ohne neuen Auftrag die Folge lück
   })
   await again.value.resume()
   source.mock.calls[0]?.[1]({ kind: 'connection-lost', sessionId, sequence: 4 })
-  const read = createNativeSessions(data, fakeNativeProvider(), fakeNativeFolders()).find(root, sessionId)
+  const read = testSessions(data, fakeNativeProvider(), fakeNativeFolders()).find(root, sessionId)
   if ('reason' in read) throw Error(read.reason)
   expect(read.value.entry.conversation.history.at(-1)?.events.map((event) => event.sequence)).toEqual([1, 2, 3, 4])
 })

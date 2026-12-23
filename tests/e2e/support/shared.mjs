@@ -48,14 +48,19 @@ export const ribbonArea = (name) => find(`#ribbon-${name}`)
  * Zeigt einen Bereich in der Seitenleiste, über das Ribbon. Er gilt je Ordner: Wer
  * „Sessions“ wählt, stellt danach Dateien (`explorer`) wieder ein. `click()` klappt die
  * Seitenleiste nie ein: Ist der Bereich schon gewählt, klickt es nur, wenn sie eingeklappt
- * ist. Workspace geht über „Gehe zu › Sessions“ (Strg+Umschalt+S): Das Ribbon zeigte dazu die
- * Anordnung und verließe das Raster oder Vollbild, in dem viele Fälle den Session-Baum brauchen.
+ * ist oder die Seite Einstellungen ihre Gliederung darin zeigt (app-rahmen/84; der gewählte Bereich
+ * bleibt dabei `aria-current`, ein Klick zeigt ihn wieder). Workspace geht über „Gehe zu › Sessions“
+ * (Strg+Umschalt+S): Das Ribbon zeigte dazu die Anordnung und verließe das Raster oder Vollbild, in dem viele
+ * Fälle den Session-Baum brauchen.
  */
 export const sidebarTab = (name) => ({
   async click() {
     const button = ribbonArea(name)
     if ((await button.getAttribute('aria-current')) === 'true') {
-      if (!(await find('aside#environment-explorer').isVisible())) await button.click()
+      const hidden =
+        !(await find('aside#environment-explorer').isVisible()) ||
+        (await ribbonArea('settings').getAttribute('aria-current')) === 'page'
+      if (hidden) await button.click()
     } else if (name === 'workspace') await goTo('sessions')
     else await button.click()
     await expect(button).toHaveAttribute('aria-current', 'true')

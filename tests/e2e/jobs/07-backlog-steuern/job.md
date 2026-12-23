@@ -210,7 +210,7 @@ Datei: `tickets-ohne-klick-starten.e2e.mjs` (übernommen von testing/58, Fälle 
 - **Ergebnis:** Der Autopilot holt das abholbare Ticket aus „Bereit“: eine Session im neuen Worktree `alpha-02`, ihre Kachel trägt „automatisch“, `stage` und `sessions:` stehen nur in der Kopie im Worktree.
 - **Grenzen:** App-Daten im Hauptprozess (`autopilot.json`, `autopilot-runs.json`), git (nachgebaut, `git-antworten.json`), `claude --bg` (nachgebaut, Vorlage „Autopilot-Ersatz“ des Einstiegs `auto-ticket` in `.minimap/templates/`), Dateisystem, IPC.
 
-`useAutopilot()` aus `ausgangslage.mjs` legt Antworten von git und die Vorlage an; `afterEach` schaltet den Autopilot über die App aus und löscht App-Daten, Antworten, Worktrees und Sessions aus `agents.json`.
+`useAutopilot()` aus `ausgangslage.mjs` markiert Alpha mit `autopilot: true` in seiner `spec.md` (always-on-agents/20: Der Wächter holt nur Tickets markierter Features), legt Antworten von git und die Vorlage an; `afterEach` schaltet den Autopilot über die App aus und löscht App-Daten, Antworten, Worktrees und Sessions aus `agents.json`.
 
 ### Journey: Eingeschaltet holt der Autopilot „Zwei“ aus „Bereit“ in einen eigenen Worktree
 
@@ -272,3 +272,58 @@ Datei: `kosten-ueberblicken.e2e.mjs`
 8. Zurück-Link „Feature Backlog“ → die Übersicht der Features.
 
 `beforeEach` schreibt das Transkript (das Fixture mit `cwd` in jeder Nachricht) und hängt die Session an #02; `afterEach` löscht Transkript, CSV und die Momentaufnahme fürs Team, samt `.minimap/usage/` (oder `.minimap/`), wenn der Test den Ordner angelegt hat. Das Kostenbuch im Profil behält die Summen der Session (so gewollt, kosten/05); nur die Seite „Kosten“ zeigt sie.
+
+## 12. Backlog ordnen
+
+Datei: `backlog-ordnen.e2e.mjs` (workflow-board/61)
+
+- **Auslöser:** eine Epic-Karte im Feature Backlog ziehen.
+- **Ergebnis:** Die Karte steht an der neuen Stelle, und die Liste `epics` in `.minimap/workflow.json` hat die neue Reihenfolge.
+- **Grenzen:** Ziehen im Fenster (HTML5), IPC, `.minimap/workflow.json` auf der Platte.
+
+### Journey: Die gezogene Reihenfolge der Epics steht in .minimap/workflow.json
+
+1. `.minimap/workflow.json` mit den Epics „Wegenetz“ und „Dorfleben“, Umgebung Nordlicht öffnen, „Feature Backlog“ → Wegenetz vor Dorfleben.
+2. „Dorfleben“ auf die obere Hälfte von „Wegenetz“ ziehen → Dorfleben vor Wegenetz.
+3. `workflow.json` → `epics` in der neuen Reihenfolge.
+
+## 13. Features dem Autopilot geben
+
+Datei: `features-dem-autopilot-geben.e2e.mjs` (workflow-board/62)
+
+- **Auslöser:** der Schalter „Autopilot“ neben einer Epic-Karte im Feature Backlog.
+- **Ergebnis:** Der Schalter ist an, die `spec.md` jedes Features des Epics trägt `autopilot: true`, und im Epic sind die Schalter der Features an.
+- **Grenzen:** Klick im Fenster, IPC, die `spec.md` der Features auf der Platte und der Dateiwächter.
+
+### Journey: Der Schalter am Epic markiert alle seine Features in ihrer spec.md
+
+1. `.minimap/workflow.json` mit dem Epic „Wegenetz“, zwei Features mit `epic: wegenetz`, Umgebung Nordlicht öffnen, „Feature Backlog“ → Schalter „Autopilot Wegenetz“ aus.
+2. Schalter „Autopilot Wegenetz“ klicken → an.
+3. Die `spec.md` beider Features → `autopilot: true`.
+4. Epic „Wegenetz“ öffnen → die Schalter „Autopilot Pfade“ und „Autopilot Brücken“ an.
+
+## 14. Ein Inkrement planen
+
+Datei: `inkrement-planen.e2e.mjs`
+
+- **Auslöser:** Im Feature Backlog ein Arbeitspaket anlegen.
+- **Ergebnis:** Ein unveröffentlichter Draft auf dem Paket-Branch und nur die bestätigte Teilmenge in der lokalen Autopilot-Auswahl.
+- **Grenzen:** Fenster, IPC, Projektbindung einer nachgebildeten Git-Arbeitskopie, PR-Datei und persistierte Auswahl. Der Autopilot bleibt ausgeschaltet.
+
+### Journey: Das Arbeitspaket erhält einen lokalen Draft und merkt nur die gewählten Tickets vor
+
+1. Im Backlog ein Paket beginnen.
+2. Alpha als Paket „Lieferung“ speichern und die PR-Datei im zugehörigen Worktree prüfen.
+3. Das Paket vormerken und die beiden offenen Tickets in der Auswahl prüfen.
+4. Drei abwählen. Nur Zwei bleibt vorgemerkt. Kein Lauf hat begonnen.
+
+## Projektbezug im Studio nachlesen
+
+Auf der Projektkarte führt eine verknüpfte Aufgabe zur Regel im Produktmodell. Der Rückweg erhält die Auswahl. Eine Aufgabe ohne Bezug bleibt ohne Schreibwirkung auf der Karte.
+
+### Journey: Eine Regel über Feature und Ticket öffnen und zur Auswahl zurückkehren
+
+1. Über das Ribbon die Projektkarte öffnen und Alpha auswählen.
+2. Der Verknüpfung ins Studio folgen und zum Feature zurückkehren.
+3. In der Nahansicht die gleiche Regel am Ticket öffnen und die Auswahl wiederherstellen.
+4. Zu einer Aufgabe ohne Bezug wechseln und prüfen, dass die Dateien unverändert sind.

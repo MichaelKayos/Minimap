@@ -1,0 +1,106 @@
+{
+  "pilot": {
+    "blockId": "d-1",
+    "messageId": "m-7",
+    "order": 1,
+    "author": "agent",
+    "origin": "tool",
+    "version": 1,
+    "status": "complete",
+    "alt": "Rückmeldungen je Thema in Pilotwoche 1: Leere Felder 8, Datum 5, Tastatur 3, Export 2 Meldungen. Quelle pilot.csv.",
+    "type": "data",
+    "title": "Rückmeldungen je Thema · Pilotwoche 1",
+    "columns": [
+      { "key": "topic", "label": "Thema", "kind": "text" },
+      { "key": "count", "label": "Anzahl", "unit": "Meldungen", "kind": "number" },
+      { "key": "task", "label": "Aufgabe", "kind": "text" }
+    ],
+    "rows": [
+      {
+        "rowId": "r-1",
+        "cells": ["Leere Felder", 8, "Import prüfen"],
+        "evidence": {
+          "sourceId": "pilot",
+          "revision": "c41a7e2",
+          "location": "Zeilen 4–11",
+          "excerpt": "Vier Zeilen verlieren beim Einlesen eine Spalte."
+        }
+      },
+      {
+        "rowId": "r-2",
+        "cells": ["Datum", 5, "Format ergänzen"],
+        "evidence": {
+          "sourceId": "pilot",
+          "revision": "c41a7e2",
+          "location": "Zeilen 12–16",
+          "excerpt": "Die Eingabe 12.01. wird im Export anders dargestellt."
+        }
+      },
+      {
+        "rowId": "r-3",
+        "cells": ["Tastatur", 3, "Fokus prüfen"],
+        "evidence": {
+          "sourceId": "pilot",
+          "revision": "9b0d311",
+          "location": "Zeilen 17–19",
+          "excerpt": "Nach dem Import fehlt mir der Fokus auf der Tabelle."
+        }
+      },
+      { "rowId": "r-4", "cells": ["Export", 2, null] }
+    ],
+    "sources": [{ "sourceId": "pilot", "label": "pilot.csv", "revision": "c41a7e2" }],
+    "chart": { "label": "topic", "value": "count" }
+  },
+  "cellsMismatch": {
+    "blockId": "d-2",
+    "messageId": "m-7",
+    "order": 2,
+    "author": "agent",
+    "origin": "tool",
+    "version": 1,
+    "status": "complete",
+    "alt": "Tabelle mit fehlender Zelle",
+    "type": "data",
+    "title": "Kaputt",
+    "columns": [
+      { "key": "topic", "label": "Thema", "kind": "text" },
+      { "key": "count", "label": "Anzahl", "kind": "number" }
+    ],
+    "rows": [{ "rowId": "r-1", "cells": ["Nur ein Wert"] }],
+    "sources": []
+  },
+  "chartOnText": {
+    "blockId": "d-3",
+    "messageId": "m-7",
+    "order": 3,
+    "author": "agent",
+    "origin": "tool",
+    "version": 1,
+    "status": "complete",
+    "alt": "Diagramm über eine Textspalte",
+    "type": "data",
+    "title": "Kaputt",
+    "columns": [
+      { "key": "topic", "label": "Thema", "kind": "text" },
+      { "key": "task", "label": "Aufgabe", "kind": "text" }
+    ],
+    "rows": [{ "rowId": "r-1", "cells": ["A", "B"] }],
+    "sources": [],
+    "chart": { "label": "topic", "value": "task" }
+  },
+  "danglingSource": {
+    "blockId": "d-4",
+    "messageId": "m-7",
+    "order": 4,
+    "author": "agent",
+    "origin": "tool",
+    "version": 1,
+    "status": "complete",
+    "alt": "Zeile mit unbekannter Quelle",
+    "type": "data",
+    "title": "Verweis ins Leere",
+    "columns": [{ "key": "topic", "label": "Thema", "kind": "text" }],
+    "rows": [{ "rowId": "r-1", "cells": ["A"], "evidence": { "sourceId": "fehlt", "revision": "c41a7e2" } }],
+    "sources": []
+  }
+}

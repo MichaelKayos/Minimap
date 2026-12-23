@@ -7,7 +7,7 @@ import { defaultConfig } from '@src/shared/workflow/config'
 import type { Ticket, WorkflowSnapshot } from '@src/shared/workflow/model'
 import { describe, expect, it, vi } from 'vitest'
 import { createTicketEventSource } from '@src/main/workflow/ticket-events'
-import { recordingEvents } from '@tests/fakes/event-sink'
+import { expectEvent, expectNoEvent, recordingEvents } from '@tests/fakes/event-sink'
 import { ticket } from '../../builders'
 
 const environment = absolutePath('/env')
@@ -27,60 +27,63 @@ function source(configOf = vi.fn(async () => config)) {
   const events = recordingEvents()
   const log = { error: vi.fn() }
   const tickets = createTicketEventSource({ events, configOf, log })
-  const seen = () => events.events.map(({ name, payload }) => [name, payload])
-  return { events, tickets, seen, log, configOf }
+  return { events, tickets, log, configOf }
 }
 
 describe('Ereignisse der Tickets aus dem Stand des Boards', () => {
   it('der erste Stand einer Umgebung meldet nichts', async () => {
-    const { tickets, seen } = source()
+    const { tickets, events } = source()
     await tickets.observe(environment, snapshotOf(one()))
-    expect(seen()).toEqual([])
+    expect(events.names()).toEqual([])
   })
 
   it('ein neuer Pfad meldet ticket.created, auch wenn ein anderer die Datei schrieb', async () => {
-    const { tickets, seen } = source()
+    const { tickets, events } = source()
     await tickets.observe(environment, snapshotOf(one()))
     const neu = one({ path: '.scratch/alpha/issues/02-neu.md' })
 
     await tickets.observe(environment, snapshotOf(one(), neu))
 
-    expect(seen()).toEqual([['ticket.created', { environment, ticket: neu.path }]])
+    expect(events.names()).toEqual(['ticket.created'])
+    expectEvent(events, 'ticket.created', { environment, ticket: neu.path })
   })
 
   it('eine andere Spalte meldet ticket.moved mit beiden Spalten, nicht zusätzlich ticket.changed', async () => {
-    const { tickets, seen } = source()
+    const { tickets, events } = source()
     const before = one({ status: 'ready-for-agent' })
     await tickets.observe(environment, snapshotOf(before))
 
     await tickets.observe(environment, snapshotOf(one({ status: 'ready-for-agent', stage: 'build', hash: 'h2' })))
 
-    expect(seen()).toEqual([['ticket.moved', { environment, ticket: before.path, from: 'ready', to: 'build' }]])
+    expectEvent(events, 'ticket.moved', { environment, ticket: before.path, from: 'ready', to: 'build' })
+    expectNoEvent(events, 'ticket.changed')
+    expect(events.names()).toEqual(['ticket.moved'])
   })
 
   it('anderer Inhalt in derselben Spalte meldet ticket.changed', async () => {
-    const { tickets, seen } = source()
+    const { tickets, events } = source()
     const before = one()
     await tickets.observe(environment, snapshotOf(before))
 
     await tickets.observe(environment, snapshotOf(one({ hash: 'h2', comments: 'Kriterium abgehakt' })))
 
-    expect(seen()).toEqual([['ticket.changed', { environment, ticket: before.path }]])
+    expect(events.names()).toEqual(['ticket.changed'])
+    expectEvent(events, 'ticket.changed', { environment, ticket: before.path })
   })
 
   it('ein unveränderter Stand, ein entferntes Ticket und ein unlesbarer Stand melden nichts', async () => {
-    const { tickets, seen } = source()
+    const { tickets, events } = source()
     await tickets.observe(environment, snapshotOf(one()))
 
     await tickets.observe(environment, snapshotOf(one()))
     await tickets.observe(environment, { ...snapshotOf(), problem: 'unreadable' })
     await tickets.observe(environment, snapshotOf())
 
-    expect(seen()).toEqual([])
+    expect(events.names()).toEqual([])
   })
 
   it('ein anderer Basisordner beginnt neu, ohne Meldung', async () => {
-    const { tickets, seen } = source()
+    const { tickets, events } = source()
     await tickets.observe(environment, snapshotOf(one()))
 
     await tickets.observe(environment, {
@@ -88,28 +91,29 @@ describe('Ereignisse der Tickets aus dem Stand des Boards', () => {
       root: 'tickets'
     })
 
-    expect(seen()).toEqual([])
+    expect(events.names()).toEqual([])
   })
 
   it('Umgebungen zählen getrennt; vergessen beginnt neu', async () => {
-    const { tickets, seen } = source()
+    const { tickets, events } = source()
     await tickets.observe(environment, snapshotOf())
     await tickets.observe(other, snapshotOf(one()))
     tickets.forget(environment)
 
     await tickets.observe(environment, snapshotOf(one()))
 
-    expect(seen()).toEqual([])
+    expect(events.names()).toEqual([])
   })
 
   it('zwei Fenster mit demselben Stand melden jede Änderung nur einmal', async () => {
-    const { tickets, seen } = source()
+    const { tickets, events } = source()
     await tickets.observe(environment, snapshotOf())
     const neu = snapshotOf(one())
 
     await Promise.all([tickets.observe(environment, neu), tickets.observe(environment, neu)])
 
-    expect(seen()).toEqual([['ticket.created', { environment, ticket: one().path }]])
+    expect(events.names()).toEqual(['ticket.created'])
+    expectEvent(events, 'ticket.created', { environment, ticket: one().path })
   })
 
   it('kommen die Stände schneller, als die Konfiguration gelesen ist, bleibt die Reihenfolge', async () => {
@@ -120,7 +124,7 @@ describe('Ereignisse der Tickets aus dem Stand des Boards', () => {
           release = () => resolve(config)
         })
     )
-    const { tickets, seen } = source(slow)
+    const { tickets, events } = source(slow)
     const first = tickets.observe(environment, snapshotOf())
     const second = tickets.observe(environment, snapshotOf(one()))
     const third = tickets.observe(environment, snapshotOf(one({ hash: 'h2' })))
@@ -131,19 +135,19 @@ describe('Ereignisse der Tickets aus dem Stand des Boards', () => {
     }
     await Promise.all([first, second, third])
 
-    expect(seen().map(([name]) => name)).toEqual(['ticket.created', 'ticket.changed'])
+    expect(events.names()).toEqual(['ticket.created', 'ticket.changed'])
   })
 
   it('scheitert das Lesen der Konfiguration, steht es im Protokoll, und der Stand gilt als gesehen', async () => {
     const failing = vi.fn(async () => config)
-    const { tickets, seen, log } = source(failing)
+    const { tickets, events, log } = source(failing)
     await tickets.observe(environment, snapshotOf())
     failing.mockRejectedValueOnce(new Error('kaputt'))
 
     await tickets.observe(environment, snapshotOf(one()))
     await tickets.observe(environment, snapshotOf(one()))
 
-    expect(seen()).toEqual([])
+    expect(events.names()).toEqual([])
     expect(log.error).toHaveBeenCalledOnce()
   })
 })

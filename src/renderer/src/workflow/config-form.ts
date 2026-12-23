@@ -16,13 +16,14 @@ export function keepReason(config: WorkflowConfig, id: string, usedStages: reado
 
 /**
  * Geändert gegenüber dem gespeicherten Stand? Beide sind reine Daten aus JSON.
- * `epics` zählt nicht: Der Abschnitt hat dafür keine Oberfläche, und Epics ändern
- * sich an anderer Stelle (beim Speichern gilt immer der aktuelle Stand).
+ * `epics` und `looseFeatures` zählen nicht: Der Abschnitt hat dafür keine Oberfläche,
+ * und Epics und Priorität ändern sich an anderer Stelle (beim Speichern gilt
+ * immer der aktuelle Stand).
  */
 export function isDirty(draft: WorkflowConfig | undefined, saved: WorkflowConfig | undefined): boolean {
   if (!draft || !saved) return false
-  const { epics: _draftEpics, ...draftRest } = draft
-  const { epics: _savedEpics, ...savedRest } = saved
+  const { epics: _draftEpics, looseFeatures: _draftLoose, ...draftRest } = draft
+  const { epics: _savedEpics, looseFeatures: _savedLoose, ...savedRest } = saved
   return JSON.stringify(draftRest) !== JSON.stringify(savedRest)
 }
 

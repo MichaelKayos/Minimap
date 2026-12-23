@@ -13,7 +13,7 @@ import { withSeriesProof } from '../../support/series-proof.mjs'
 import { project, showFeatures, lockTicket } from '../../support/shared.mjs'
 import { nordlicht } from '../../support/nordlicht.mjs'
 
-nordlicht(({ openProject }) => {
+nordlicht(({ openProject, startPage }) => {
   test.describe('Board mit Tickets aus Worktrees', () => {
     const answersFile = join(e2eRoot, 'git-antworten.json')
     const worktrees = join(e2eRoot, `${projectName}.worktrees`)
@@ -55,6 +55,8 @@ nordlicht(({ openProject }) => {
     }
 
     test.beforeEach(async () => {
+      // Während die Testordner ersetzt werden, darf kein Fenster des vorigen Falls sie beobachten.
+      await startPage()
       await rm(scratch, { recursive: true, force: true })
       await rm(minimapDir, { recursive: true, force: true })
       for (const base of [project, worktree]) {
@@ -167,6 +169,9 @@ nordlicht(({ openProject }) => {
       const content = await prepareGuide('- [x] Farbe\n  - Prüfung: standard · Blau · workflow:check@v1')
       const beta = join(scratch, 'beta', 'issues', '01-fremd.md')
       const last = join(scratch, 'beta', 'issues', '02-ziel.md')
+      // Beide Feature-Ordner gehören zum Ausgangsstand. Die Tickets kommen erst nach Alpha hinzu.
+      await put(join(scratch, 'beta', 'spec.md'), '# Beta\n')
+      await mkdir(dirname(beta), { recursive: true })
       await withSeriesProof(
         join(e2eRoot, 'profile'),
         project,
@@ -177,8 +182,8 @@ nordlicht(({ openProject }) => {
           await showFeatures()
           await expect(byRole('button', /Geführt/, page().getByRole('main'))).toBeVisible()
           // Die lokale Wartezeit von Alpha beginnt vor den Einträgen aus Beta.
-          await put(join(scratch, 'beta', 'spec.md'), '# Beta\n')
           await put(beta, '# 01: Fremd\n\n**Status:** ready-for-human\n')
+          await expect(byRole('button', /Fremd/, page().getByRole('main'))).toBeVisible()
           await put(last, '# 02: Ziel\n\n**Status:** ready-for-human\n')
           await expect(byRole('button', /Ziel/, page().getByRole('main'))).toBeVisible()
           await byRole('button', 'Prüfung starten').click()

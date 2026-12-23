@@ -7,6 +7,7 @@ import { geminiProvider } from '@src/main/adapters/gemini-provider'
 import type { HostPlatform } from '@src/main/ports/host-platform'
 import { fakeFileWatcher } from '@tests/fakes/file-watcher'
 import { sid } from '@tests/fakes/session-id'
+import { launchCliCalls } from '@tests/fakes/cli-calls'
 
 function fakePlatform(): Pick<HostPlatform, 'id' | 'shellVariables'> {
   return {
@@ -53,6 +54,7 @@ describe('geminiProvider', () => {
 
     const watcher = fakeFileWatcher()
     const provider = geminiProvider(fakePlatform(), watcher, {
+      launch: launchCliCalls,
       dataDir: () => dir,
       findBinary: async () => '/opt/homebrew/bin/agy',
       run: async (_bin, args) => {
@@ -74,13 +76,14 @@ describe('geminiProvider', () => {
     const cwd = absolutePath('/work')
     const launch = await provider.terminal.launch(
       cwd,
-      { model: 'gemini-4-neon-high', effort: 'high', mode: 'plan' },
+      { model: 'gemini-4-neon-high', effort: 'high', profile: 'read-only' },
       'Auftrag',
       { MINIMAP_WORKTREE: '/work' }
     )
     expect(launch).toMatchObject({
       value: {
-        args: ['--model', 'gemini-4-neon-high', '--mode', 'plan', '--effort', 'high', '-i', 'Auftrag'],
+        // Ein einzelnes Wort bekommt ein Leerzeichen (Einzelwortschutz, cli-aufrufe/20).
+        args: ['--model', 'gemini-4-neon-high', '--mode', 'plan', '--effort', 'high', '-i', 'Auftrag '],
         env: { MINIMAP_WORKTREE: '/work' }
       }
     })
@@ -110,5 +113,32 @@ describe('geminiProvider', () => {
     await provider.catalogue.metadata.archiveSession(sessionId, '/Users/dev/Projekte/App')
     const afterSettings = await readFile(settingsPath, 'utf8')
     expect(afterSettings).toBe(originalSettings)
+  })
+
+  it('gibt dem Turn die Prompttexte des Zusammenbaus weiter (cli-aufrufe/17)', async () => {
+    const calls: (readonly string[])[] = []
+    const provider = geminiProvider(fakePlatform(), fakeFileWatcher(), {
+      launch: launchCliCalls,
+      findBinary: async () => '/opt/agy',
+      run: async () => ({ ok: true, stdout: 'Signed in\n', stderr: '', exitCode: 0 }),
+      print: async (_binary, args) => {
+        calls.push(args)
+        return { exitCode: 1, stderr: '' }
+      },
+      promptText: () => 'Entscheidung'
+    })
+    const input = {
+      cwd: absolutePath('/projekt'),
+      threadId: 't',
+      agentId: 'a',
+      deliveryId: 'd',
+      runId: 'r',
+      session: { kind: 'new' as const, id: sid('4b8bd2e2-ffdc-450c-b141-053dd203c54b') },
+      prompt: 'Auftrag',
+      capabilityProfile: 'read-only' as const,
+      deadline: Date.now() + 60_000
+    }
+    for await (const _ of provider.turns.startTurn(input, new AbortController().signal));
+    expect(calls[0]).toContain('--print=Entscheidung\n\nAuftrag')
   })
 })

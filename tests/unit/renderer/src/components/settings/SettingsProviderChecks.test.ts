@@ -39,19 +39,20 @@ async function setup(language: 'de' | 'en' = 'de', load = async () => ({ value: 
 }
 
 describe('Anbieter › Verbindungen und Diagnose (app-rahmen/86, Entscheidungen 8 und 9)', () => {
-  it('zeigt CLI-Status, Programmpfad, Chat-Verbindungen und Diagnose, ohne beim Öffnen zu prüfen', async () => {
+  it('zeigt CLI-Status, Installation, Chat-Verbindungen und Diagnose, ohne beim Öffnen zu prüfen', async () => {
     const { wrapper, api } = await setup()
     expect(wrapper.get('.settings-checks').attributes('data-setting')).toBe('cli')
     expect(wrapper.findAll('summary').map((summary) => summary.text())).toEqual([
       'CLI-Status',
-      'Programm für neue Codex-Terminals',
       'Installation in deiner Shell',
       'Codex · Chat',
       'Claude Code · Chat',
       'Lokale Diagnose'
     ])
-    expect(wrapper.text()).toContain('Automatisch suchen')
-    expect(wrapper.find('.row button').text()).toBe('Pfad prüfen')
+    // Das Programm wählt Anbieter › Aufruf für jeden Anbieter; hier steht es nicht ein zweites Mal (cli-aufrufe/10).
+    expect(wrapper.text()).not.toContain('Automatisch suchen')
+    expect(wrapper.text()).not.toContain('Pfad prüfen')
+    expect(wrapper.text()).not.toContain('Programm für neue Codex-Terminals')
     expect(api.native.connection).not.toHaveBeenCalled()
     expect(api.providers.savePreferences).not.toHaveBeenCalled()
   })

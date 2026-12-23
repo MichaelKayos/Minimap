@@ -14,6 +14,7 @@ import type { Session } from '../../../shared/session'
 import type { ContextSuggestion } from '../../../shared/work-contexts/session-links'
 import { api } from '../app/api'
 import { showsSuggestion, subjectOfView, suggestFor, untouched, type StartFor } from '../work-contexts/quick-start'
+import { usePersonalTargetStore, type Destination } from './personal-target'
 import { useCheckoutSelectionStore } from './checkout-selection'
 import { useEnvironmentStore } from './environment'
 import { useNativeStartStore } from './native-start'
@@ -108,15 +109,37 @@ export const useNativeQuickStartStore = defineStore('native-quick-start', () => 
     return session
   }
 
+  function fallback(request: QuickStart) {
+    return request.folder ?? selection.preview ?? selection.current ?? environment.environment?.path
+  }
   async function run(request: QuickStart): Promise<boolean> {
     const instance = nativeInstance()
-    const path = request.folder ?? selection.preview ?? selection.current ?? environment.environment?.path
-    if (!instance || !path) return false
-    const wanted = await suggestion(path, request)
+    if (!instance) return false
+    const personal = usePersonalTargetStore()
+    const destination = await personal.destination(request.folder, request.contextId)
+    if (destination === null) return true
+    const path = destination?.path ?? fallback(request)
+    if (!path) return false
+    const wanted = await suggestion(
+      path,
+      destination?.contextId ? { ...request, contextId: destination.contextId } : request
+    )
+    return startHere(path, instance, wanted, destination)
+  }
+  async function startHere(
+    path: string,
+    instance: string,
+    wanted: ContextSuggestion,
+    destination: Destination | undefined
+  ) {
     const known = reusable(path, instance, wanted)
     const session = known ?? (await open(instance, path))
     if (!session) return false
-    if (!known) await contexts.begin(session.id, wanted)
+    if (!known) {
+      if (destination?.contextId) {
+        if (!(await usePersonalTargetStore().attach(session.id, destination))) return false
+      } else await contexts.begin(session.id, wanted)
+    }
     await sidebar.showSession(session)
     return true
   }

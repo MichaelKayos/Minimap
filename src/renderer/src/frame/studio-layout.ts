@@ -6,6 +6,12 @@
  * was der Nutzer außerhalb des Studios gewählt hat.
  */
 
+/**
+ * Die Seite des Studios beim Namen: Sie gehört der Kern-Erweiterung `design-studio` (erweiterungen/36), der Rahmen
+ * kennt sie nicht als Literal-Typ.
+ */
+export const STUDIO_PAGE: string = 'studio'
+
 /** Ab dieser Fensterbreite bleibt die linke Seitenleiste im Studio, wie sie eingestellt ist. */
 const STUDIO_WIDE_WINDOW = 1440
 

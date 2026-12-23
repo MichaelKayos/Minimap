@@ -76,6 +76,21 @@ describe('Code startet beim ersten Gebrauch, mit Kontextobjekt (erweiterungen/09
     const broken = lazyExtension(async () => Promise.reject(new SyntaxError('kaputt')), api())
     expect(await broken.page('uebersicht')).toEqual({ reason: 'load-failed' })
   })
+
+  it('ein Teil der Art capabilities lädt beim ersten Gebrauch, einmal; ein fehlender ist unknown-part (erweiterungen/26)', async () => {
+    const directory = { profiles: () => ({ value: [] }) }
+    const load = vi.fn(async () => ({ default: { capabilities: { 'agent-directory': directory } } }))
+    const extension = lazyExtension(load, api())
+    expect(load).not.toHaveBeenCalled()
+    expect(await extension.part('capabilities', 'agent-directory')).toMatchObject({ impl: directory })
+    expect(await extension.part('capabilities', 'worktree-view')).toEqual({ reason: 'unknown-part' })
+    expect(await extension.part('capabilities', 'toString')).toEqual({ reason: 'unknown-part' })
+    expect(load).toHaveBeenCalledTimes(1)
+    const broken = lazyExtension(async () => Promise.reject(new SyntaxError('kaputt')), api())
+    expect(await broken.part('capabilities', 'agent-directory')).toEqual({ reason: 'load-failed' })
+    extension.dispose()
+    expect(await extension.part('capabilities', 'agent-directory')).toEqual({ reason: 'disposed' })
+  })
 })
 
 describe('Haupt-Teil im Erweiterungs-Host: Start und eigener Vertrag (erweiterungen/12, Q20)', () => {
@@ -136,5 +151,89 @@ describe('Abschalten während activate (erweiterungen/12)', () => {
     expect(await activating).toEqual({ reason: 'disposed' })
     expect(unsubscribe).toHaveBeenCalledOnce()
     expect(deactivate).toHaveBeenCalledOnce()
+  })
+})
+
+describe('Listen, Zähler und Abschnitt (erweiterungen/29)', () => {
+  const requires = { sidebarLists: ['liste'], settingsSection: true }
+
+  it('fehlt im Bündel ein Teil aus dem Manifest, ist es load-failed, gleich welcher Gebrauch lädt; activate lief nicht', async () => {
+    const activate = vi.fn()
+    const load = async () => ({ default: { activate, commands: { hallo: vi.fn() }, settingsSection: {} } })
+    const extension = lazyExtension(load, api(), { requires })
+    expect(await extension.part('sidebarLists', 'liste')).toEqual({ reason: 'load-failed' })
+    expect(await extension.run('hallo')).toEqual({ reason: 'load-failed' })
+    expect(await extension.page('seite')).toEqual({ reason: 'load-failed' })
+    expect(activate).not.toHaveBeenCalled()
+    const noSection = lazyExtension(async () => ({ sidebarLists: { liste: {} } }), api(), { requires })
+    expect(await noSection.run('hallo')).toEqual({ reason: 'load-failed' })
+  })
+
+  it('Liste und Abschnitt kommen mit dem Kontextobjekt; onReady meldet das geladene Bündel', async () => {
+    const list = { name: 'Liste' }
+    const section = { name: 'Abschnitt' }
+    const onReady = vi.fn()
+    const extension = lazyExtension(async () => ({ sidebarLists: { liste: list }, settingsSection: section }), api(), {
+      requires,
+      onReady
+    })
+    expect(onReady).not.toHaveBeenCalled()
+    const shown = await extension.part('sidebarLists', 'liste')
+    expect(shown).toMatchObject({ impl: list })
+    expect(await extension.part('settingsSection', '')).toMatchObject({ impl: section })
+    expect(await extension.part('sidebarLists', 'fehlt')).toEqual({ reason: 'unknown-part' })
+    expect(onReady).toHaveBeenCalledOnce()
+  })
+
+  it('der Zähler ist vor dem Laden undefined; was er wirft, fängt er und meldet es einmal', async () => {
+    const own = api()
+    let fail = false
+    const ribbonCount = {
+      liste: () => {
+        if (fail) throw new RangeError('x')
+        return { needs: 2 }
+      }
+    }
+    const extension = lazyExtension(async () => ({ ribbonCount, sidebarLists: { liste: {} } }), own)
+    expect(extension.count('liste')).toBeUndefined()
+    await extension.activate()
+    expect(extension.count('liste')).toEqual({ needs: 2 })
+    expect(extension.count('fehlt')).toBeUndefined()
+    fail = true
+    expect(extension.count('liste')).toBeUndefined()
+    expect(extension.count('liste')).toBeUndefined()
+    expect(own.logger.error).toHaveBeenCalledOnce()
+    extension.dispose()
+    fail = false
+    expect(extension.count('liste')).toBeUndefined()
+  })
+})
+
+describe('Ansichten der Inhaltsarten im Bündel (erweiterungen/24)', () => {
+  const view = { component: { render: () => null }, notice: 'unreadable' }
+
+  it('part paneKinds lädt einmal und gibt die Ansicht mit demselben Kontextobjekt wie eine Seite', async () => {
+    const load = vi.fn(async () => ({ default: { pages: { seite: {} }, paneKinds: { zaehlung: view } } }))
+    const extension = lazyExtension(load, api(), { requires: { missing: () => [] } })
+    const part = await extension.part('paneKinds', 'zaehlung')
+    const page = await extension.page('seite')
+    expect(part).toMatchObject({ impl: view })
+    expect('context' in part && 'context' in page && part.context === page.context).toBe(true)
+    expect(load).toHaveBeenCalledOnce()
+    expect(await extension.part('paneKinds', 'fehlt')).toEqual({ reason: 'unknown-part' })
+    extension.dispose()
+    expect(await extension.part('paneKinds', 'zaehlung')).toEqual({ reason: 'disposed' })
+  })
+
+  it('nennt requires etwas, das fehlt, ist das Bündel load-failed, auch für Befehle; im Protokoll nur die Art', async () => {
+    const own = api()
+    const hello = vi.fn()
+    const extension = lazyExtension(async () => ({ commands: { hello } }), own, {
+      requires: { missing: () => ['zaehlung'] }
+    })
+    expect(await extension.run('hello')).toEqual({ reason: 'load-failed' })
+    expect(await extension.part('paneKinds', 'zaehlung')).toEqual({ reason: 'load-failed' })
+    expect(hello).not.toHaveBeenCalled()
+    expect(own.logger.error).toHaveBeenCalledWith('Laden gescheitert: zaehlung')
   })
 })

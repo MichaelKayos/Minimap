@@ -1,4 +1,6 @@
+import { workflowStores } from '@tests/fakes/workflow-profile'
 import { it, expect, vi } from 'vitest'
+import { acceptedReview } from '@src/main/git'
 import { absolutePath, entryPath } from '@src/shared/brands'
 import { workflow } from '@src/shared/contract/workflow'
 import { APP_FILES } from '@src/main/ports/app-data'
@@ -9,9 +11,7 @@ import { memoryAppData } from '@tests/fakes/app-data'
 import { memoryFiles } from '@tests/fakes/memory-files'
 import { fakePage } from '@tests/fakes/connection'
 import { routeHarness } from '@tests/support/route-harness'
-import { reviewLinks } from '@src/main/agent-inbox'
-import { createSerially } from '@src/main/workflow/board'
-import { snapshot, uid } from '@tests/fakes/inbox-snapshot'
+import { fakeReviewThreads, uid } from '@tests/fakes/review-threads'
 
 const root = absolutePath('/test')
 const path = entryPath('.scratch/alpha/issues/02-test.md')
@@ -34,7 +34,7 @@ async function interrupted() {
   const sender = fakePage(2)
   const parts = {
     files,
-    appData,
+    ...workflowStores(appData),
     registry: { environmentOf: () => ({ path: root, name: 'Test' }) },
     board: { state: { readWorkflow: createWorkflowReader() }, watch: { refreshWorkflow: vi.fn() } }
   } as unknown as WorkflowParts
@@ -106,15 +106,13 @@ it('nennt eine noch nicht zugestellte Frage im verknüpften Prüfchat als eigene
   const { route, sender, notes, files } = await interrupted()
   const parts = route.parts as WorkflowParts
   const id = uid(2)
-  await reviewLinks(parts.appData, id, createSerially()).send(
-    { path, recipient: 'agent:tester', body: 'Frage', requestId: uid(3) },
-    notes[0]!.id,
-    async () => ({ reason: 'unavailable' as const })
-  )
-  parts.inboxCoordinator = { reviewRoot: async () => ({ value: { root, id, context: root, checkout: null } }) }
+  // Die Zustellung der Frage blieb offen: Die Verknüpfung hält sie als `pending` (erweiterungen/27).
+  const pending = { path, recipient: 'agent:tester', body: 'Frage', requestId: uid(3) }
+  const link = { threadId: notes[0]!.id, pending }
+  parts.reviewThreads = () => fakeReviewThreads({ root, id, links: [{ path, link }] })
   parts.returnSources = {
     sessions: async () => [],
-    inbox: { current: () => snapshot([]) },
+    review: acceptedReview(parts.reviewProfile.files),
     trees: { viewsOf: () => [], details: vi.fn(), reviewDiff: vi.fn(), reviewText: vi.fn() }
   }
   await route.call(workflow.returnHistory, path, sender)

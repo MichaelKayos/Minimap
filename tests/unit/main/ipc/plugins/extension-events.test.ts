@@ -12,6 +12,7 @@ import { readManifest, type ExtensionManifest } from '@src/shared/extension-api/
 import { createExtensionEvents } from '@src/main/ipc/plugins/extension-events'
 import type { Connection } from '@src/main/ports/connection'
 import { fakeConnection, fakePage } from '@tests/fakes/connection'
+import { expectEvent, recordingEvents } from '@tests/fakes/event-sink'
 
 function manifest(id: string, events: Record<string, unknown> = {}): ExtensionManifest {
   const read = readManifest({
@@ -35,19 +36,16 @@ const zaehler = manifest('zaehler', {
 
 /** Der Kern mit einem Sink, der aufzeichnet; `running` sind die laufenden Erweiterungen je Absender. */
 function setup(running: (sender: Connection, id: string) => ExtensionManifest | undefined = () => zaehler) {
-  const published: Array<{ name: string; payload: unknown }> = []
-  const sink = {
-    publishOwn: vi.fn((name: string, payload: unknown) => {
-      published.push({ name, payload })
-      return { id: eventIdOf('b', published.length) }
-    })
-  }
+  const sink = recordingEvents('b')
   const catalog = createExtensionEvents({
-    running: () => [zaehler],
-    runningFor: async (sender, id) => running(sender, id),
+    running: (id) => (id === zaehler.id ? zaehler : undefined),
+    runningFor: async (sender, id) => {
+      const manifest = running(sender, id)
+      return manifest && { manifest, origin: { version: 1, environment: null } }
+    },
     sink
   })
-  return { catalog, published, sink }
+  return { catalog, sink }
 }
 
 const host = fakeConnection('extension-host-1', 'extension-host')
@@ -55,12 +53,13 @@ const payload = { ticket: '.scratch/a/issues/01.md', art: 'offen' }
 
 describe('Senden eigener Ereignisse (erweiterungen/16, Q32)', () => {
   it('nimmt ein erklärtes Ereignis mit passender Nutzlast: Der Sink vergibt die id', async () => {
-    const { catalog, published } = setup()
+    const { catalog, sink } = setup()
 
     expect(await catalog.publish(host, { extension: 'zaehler', name: 'ext.zaehler.gezaehlt', payload })).toEqual({
       id: 'b:1'
     })
-    expect(published).toEqual([{ name: 'ext.zaehler.gezaehlt', payload }])
+    expect(sink.names()).toEqual(['ext.zaehler.gezaehlt'])
+    expectEvent(sink, 'ext.zaehler.gezaehlt', payload)
   })
 
   it.each([
@@ -71,7 +70,7 @@ describe('Senden eigener Ereignisse (erweiterungen/16, Q32)', () => {
     const { catalog, sink } = setup()
 
     expect(await catalog.publish(host, { extension: 'zaehler', name, payload })).toEqual({ reason: 'not-own' })
-    expect(sink.publishOwn).not.toHaveBeenCalled()
+    expect(sink.events).toEqual([])
   })
 
   it('verweigert ein Ereignis, das das Manifest nicht erklärt, und eine Nutzlast, die nicht passt', async () => {
@@ -84,7 +83,7 @@ describe('Senden eigener Ereignisse (erweiterungen/16, Q32)', () => {
       expect(
         await catalog.publish(host, { extension: 'zaehler', name: 'ext.zaehler.gezaehlt', payload: wrong })
       ).toEqual({ reason: 'invalid-payload' })
-    expect(sink.publishOwn).not.toHaveBeenCalled()
+    expect(sink.events).toEqual([])
   })
 
   it('verweigert, wenn die Erweiterung für den Absender nicht läuft (aus, fehlgeschlagen, anderer Ordner)', async () => {
@@ -96,12 +95,18 @@ describe('Senden eigener Ereignisse (erweiterungen/16, Q32)', () => {
       reason: 'not-running'
     })
     expect(running).toHaveBeenCalledWith(window, 'zaehler')
-    expect(sink.publishOwn).not.toHaveBeenCalled()
+    expect(sink.events).toEqual([])
   })
 })
 
 describe('Katalog beim Nachlesen: accepts', () => {
-  const event = (name: string, body: unknown): CoreEvent => ({ name, id: eventIdOf('b', 1), at: 1, payload: body })
+  const event = (name: string, body: unknown): CoreEvent => ({
+    name,
+    id: eventIdOf('b', 1),
+    at: 1,
+    origin: { version: 1, environment: null },
+    payload: body
+  })
 
   it('Ereignisse des Kerns gehören immer dazu', () => {
     expect(setup().catalog.accepts(event('session.ended', { sessionId: 's', kind: 'cli' }))).toBe(true)

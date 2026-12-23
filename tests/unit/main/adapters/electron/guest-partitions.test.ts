@@ -9,7 +9,7 @@ describe('Partitionen der Gäste (S9)', () => {
     partitions.acquire('studio:1:http://localhost:5173')
     await partitions.release('studio:1:http://localhost:5173')
     expect(clear).not.toHaveBeenCalled()
-    await partitions.release('studio:1:http://localhost:5173')
+    expect(await partitions.release('studio:1:http://localhost:5173')).toBe(true)
     expect(clear).toHaveBeenCalledExactlyOnceWith('studio:1:http://localhost:5173')
   })
 
@@ -35,7 +35,7 @@ describe('Partitionen der Gäste (S9)', () => {
     const logError = vi.fn()
     const partitions = createGuestPartitions(() => Promise.reject(new Error('weg')), logError)
     partitions.acquire('p')
-    await partitions.release('p')
+    expect(await partitions.release('p')).toBe(false)
     expect(logError).toHaveBeenCalledWith('Partition eines Browser-Tabs leeren', expect.any(Error))
   })
 })

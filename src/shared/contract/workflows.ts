@@ -4,6 +4,7 @@ import { workflowDefinitionSchema } from '../workflows/model'
 import type { BpmnMetadata } from '../workflows/bpmn'
 import { none, request, schemaOf } from './define'
 import { name, path } from './values'
+import { skillCommand, skillRemoval, skillRequest, skillStatus, skillWriteResult } from './workflow-skills'
 
 const key = v.pipe(name, v.regex(/^\S+$/))
 const file = v.pipe(name, v.nonEmpty())
@@ -112,5 +113,13 @@ export const workflows = {
     out: v.union([v.object({ removed: v.literal(true) }), problem])
   }),
   publish: request('workflows.publish', { in: v.object({ ...base, version: key }), out: outcome }),
-  restore: request('workflows.restore', { in: v.object(source), out: outcome })
+  restore: request('workflows.restore', { in: v.object(source), out: outcome }),
+  /** Workflow als Skill (workflows/31, ADR 0035): Zustand je Ziel mit Diffs; liest nur. */
+  skillState: request('workflows.skill-state', { in: skillRequest, out: skillStatus, reads: true }),
+  /** Schreibt den Skill in die gewählten Ziele, gegen den Stand des gezeigten Diffs. */
+  skillWrite: request('workflows.skill-write', { in: skillCommand, out: skillWriteResult }),
+  /** Benennt den Ordner nach einer Umbenennung des Workflows um (S5), nur auf Bestätigung. */
+  skillRename: request('workflows.skill-rename', { in: skillCommand, out: skillWriteResult }),
+  /** Entfernt nur Ordner mit dem Marker dieses Workflows (S16). */
+  skillRemove: request('workflows.skill-remove', { in: skillRemoval, out: skillWriteResult })
 }

@@ -6,7 +6,7 @@
  */
 import type { Refused } from '../file-problem'
 import type { DiffView } from '../git/diff-lines'
-import { MCP_SERVER_NAMES, type McpServerName } from './endpoint'
+import type { McpServerName } from './endpoint'
 
 /**
  * Die Projektdateien, in die Minimap einrichtet, in der Reihenfolge der Anzeige; je Datei ein Format im Hauptprozess:
@@ -15,11 +15,16 @@ import { MCP_SERVER_NAMES, type McpServerName } from './endpoint'
 export const PROJECT_AGENT_FILES = ['.mcp.json', '.codex/config.toml', '.gemini/settings.json'] as const
 export type ProjectAgentFile = (typeof PROJECT_AGENT_FILES)[number]
 
-/** Die Server mit einem Eintrag im Projekt (Q2, Q13), in der Reihenfolge der Anzeige. */
-export const PROJECT_SERVERS: readonly McpServerName[] = MCP_SERVER_NAMES
+/**
+ * Die Server mit einem Eintrag im Projekt (Q2, Q13), in der Reihenfolge der Anzeige. Eine eigene Liste neben
+ * `MCP_SERVER_NAMES`: `minimap` (Agenten-API) geht über den Endpunkt hinaus, kommt aber erst mit agenten-zugriff/12 in
+ * die Projektdateien (ADR 0028, geschlossene Liste der eigenen Namen).
+ */
+export const PROJECT_SERVERS = ['extensions', 'inbox'] as const satisfies readonly McpServerName[]
+export type ProjectServerName = (typeof PROJECT_SERVERS)[number]
 
 /** Der Name des eigenen Eintrags eines Servers in einer Projektdatei (Q13). */
-export const projectEntryName = (server: McpServerName): string => `minimap-${server}`
+export const projectEntryName = (server: ProjectServerName): string => `minimap-${server}`
 
 /**
  * Zustand eines eigenen Eintrags (Q13): `missing` *nicht eingerichtet* (kein Eintrag mit dem Namen), `configured`
@@ -28,10 +33,10 @@ export const projectEntryName = (server: McpServerName): string => `minimap-${se
 export const PROJECT_ENTRY_STATES = ['missing', 'configured', 'modified'] as const
 export type ProjectEntryState = (typeof PROJECT_ENTRY_STATES)[number]
 
-export type ProjectEntries = Record<McpServerName, ProjectEntryState>
+export type ProjectEntries = Record<ProjectServerName, ProjectEntryState>
 
 /** Der Zustand je Server aus einer Regel. */
-export const projectEntries = (stateOf: (server: McpServerName) => ProjectEntryState): ProjectEntries => ({
+export const projectEntries = (stateOf: (server: ProjectServerName) => ProjectEntryState): ProjectEntries => ({
   extensions: stateOf('extensions'),
   inbox: stateOf('inbox')
 })

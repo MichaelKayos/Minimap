@@ -1,0 +1,14 @@
+{
+  "type": "user",
+  "session_id": "8205d849-41ed-46ae-b51c-d64d21359215",
+  "parent_tool_use_id": null,
+  "message": {
+    "role": "user",
+    "content": [
+      {
+        "type": "text",
+        "text": "Fasse die Änderungen zusammen.\n--model other"
+      }
+    ]
+  }
+}

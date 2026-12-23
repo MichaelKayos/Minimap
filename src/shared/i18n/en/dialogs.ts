@@ -62,6 +62,7 @@ export const dialogs: DialogsMessages = {
     notSaved: 'Could not save the list of folders.'
   },
   entryMenu: {
+    openInStudio: 'Open in Studio',
     insert: 'Insert into Session',
     insertInto: (title) => `Insert into “${title}”`,
     newSession: 'New Session with File…',

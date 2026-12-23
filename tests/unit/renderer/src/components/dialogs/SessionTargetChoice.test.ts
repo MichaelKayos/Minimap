@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { targets } from '@src/shared/provider-settings'
-import type { ProviderTarget } from '@src/shared/sessions/provider-offer'
+import type { ProviderTarget } from '@src/shared/sessions/provider-target'
 import { mountWithApp } from '@tests/unit/mount'
 import SessionTargetChoice from '@src/renderer/src/components/dialogs/SessionTargetChoice.vue'
 

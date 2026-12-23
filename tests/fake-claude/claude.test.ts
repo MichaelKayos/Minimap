@@ -8,6 +8,7 @@ import { afterAll, describe, expect, it } from 'vitest'
 import { claudeCli } from '../../src/main/adapters/claude-cli'
 import { isAgentList, isAttachHelp } from '../../src/shared/claude/claude-cli'
 import type { ShellResult } from '../../src/main/ports/claude-cli'
+import { cliCallsOn } from '../fakes/cli-calls'
 
 const fake = resolve(import.meta.dirname, 'claude.cjs')
 const claudeDir = mkdtempSync(join(tmpdir(), 'minimap-fake-claude-'))
@@ -30,7 +31,7 @@ function runClaude(args: readonly string[], options: { cwd?: string } = {}): Pro
   })
 }
 
-const cli = claudeCli({ runClaude })
+const cli = claudeCli(cliCallsOn({ runClaude }))
 
 describe('Nachgebautes claude hinter dem echten Adapter', () => {
   it('besteht die Prüfung beim Start', async () => {

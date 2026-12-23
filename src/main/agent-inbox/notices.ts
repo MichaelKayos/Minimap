@@ -2,15 +2,11 @@ import type { AbsolutePath } from '../../shared/brands'
 import type { InboxSnapshot } from '../../shared/agent-inbox/model'
 import type { InboxAttentionItem } from '../../shared/agent-inbox/questions'
 import type { DeliverySnapshot } from '../../shared/agent-inbox/delivery'
-import { inboxMemory, initialMemory, type NoticeKind } from '../../shared/agent-inbox/view-memory'
-import { APP_FILES, type AppData } from '../ports/app-data'
-import { safeParse } from 'valibot'
-import { isRecord } from '../../shared/util/as-object'
+import { initialMemory, type NoticeKind } from '../../shared/agent-inbox/view-memory'
+import type { InboxProfile } from '../ports/inbox-profile'
 
-export function readInboxMemory(data: AppData, path: AbsolutePath) {
-  const all = data.read(APP_FILES.inboxView)
-  const parsed = safeParse(inboxMemory, isRecord(all) ? all[path] : undefined)
-  return parsed.success ? parsed.output : initialMemory()
+export function readInboxMemory(data: InboxProfile, path: AbsolutePath) {
+  return data.view(path)
 }
 
 type Item = { key: string; threadId: string; kind: NoticeKind }

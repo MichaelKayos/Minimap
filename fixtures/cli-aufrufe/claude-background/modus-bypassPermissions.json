@@ -1,0 +1,8 @@
+{
+  "args": [
+    "--bg",
+    "--permission-mode=bypassPermissions",
+    "--",
+    "Text "
+  ]
+}

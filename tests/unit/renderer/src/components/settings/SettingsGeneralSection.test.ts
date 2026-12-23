@@ -1,3 +1,4 @@
+import { registeredArea } from '@tests/unit/renderer/src/frame/registered-area'
 import { flushPromises } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mountWithApp } from '@tests/unit/mount'
@@ -28,6 +29,7 @@ async function general(values: Partial<SettingValues> = {}, options: { language?
   })
   mounted = result.wrapper
   useSettingsStore().follow()
+  await vi.dynamicImportSettled()
   await flushPromises()
   return result
 }
@@ -127,7 +129,7 @@ describe('Einstellungen › Allgemein: Sprache, Fenster schließen, Automatisch 
 
 describe('Einstellungen › Allgemein › Ribbon (app-rahmen/85, Entscheidung 10)', () => {
   it('zeigt die Bereiche in der Reihenfolge des Ribbons; der Haken blendet aus und ein', async () => {
-    const { wrapper, api } = await general({ ribbonOrder: ['studio'], ribbonHidden: ['inbox'] })
+    const { wrapper, api } = await general({ ribbonOrder: [registeredArea('studio').id], ribbonHidden: ['inbox'] })
     expect(ribbonRows(wrapper)[0]).toBe('studio')
     const inbox = wrapper.get<HTMLInputElement>('input[name="ribbon-inbox"]')
     expect(inbox.element.checked).toBe(false)
@@ -182,7 +184,7 @@ describe('Einstellungen › Allgemein › Ribbon (app-rahmen/85, Entscheidung 10
   })
 
   it('Bereiche einer Erweiterung, die nicht läuft, stehen nicht da', async () => {
-    const { wrapper } = await general({ disabledPlugins: ['inbox'] })
+    const { wrapper } = await general({ pluginSwitches: { inbox: 'off' } })
     expect(ribbonRows(wrapper)).not.toContain('inbox')
     expect(wrapper.find('[data-setting="ribbon-workspace"]').exists()).toBe(true)
   })
@@ -209,7 +211,7 @@ describe('Einstellungen › Allgemein › Austausch und globale Vorlagen (app-ra
   })
 
   it('ohne laufende Inbox fehlt der Unterabschnitt', async () => {
-    const { wrapper } = await general({ disabledPlugins: ['inbox'] })
+    const { wrapper } = await general({ pluginSwitches: { inbox: 'off' } })
     expect(wrapper.find('[data-setting="inbox-exchange"]').exists()).toBe(false)
     expect(wrapper.find('select[data-exchange]').exists()).toBe(false)
   })
@@ -217,7 +219,10 @@ describe('Einstellungen › Allgemein › Austausch und globale Vorlagen (app-ra
 
 describe('Einstellungen › Allgemein › Ribbon: Arbeitsstände (M15, 74)', () => {
   it('ein gemerktes „worktrees“ steht als Arbeitsstände an seiner Stelle; wieder eingeblendet bleibt kein Altwert', async () => {
-    const { wrapper, api } = await general({ ribbonOrder: ['worktrees', 'studio'], ribbonHidden: ['worktrees'] })
+    const { wrapper, api } = await general({
+      ribbonOrder: ['worktrees', registeredArea('studio').id],
+      ribbonHidden: ['worktrees']
+    })
     expect(ribbonRows(wrapper)).toEqual([
       'workContexts',
       'studio',
@@ -226,6 +231,8 @@ describe('Einstellungen › Allgemein › Ribbon: Arbeitsstände (M15, 74)', () 
       'inbox',
       'workflows',
       'explorer',
+      'pull-requests',
+      'projectMap',
       'monitor'
     ])
     const contexts = wrapper.get<HTMLInputElement>('input[name="ribbon-workContexts"]')

@@ -9,12 +9,7 @@ import { timeOperation } from '../../shared/util/timing'
 import type { StartPhase } from '../../shared/session-progress'
 import type { AttachId, Backgrounded, StartInput } from '../ports/claude-cli'
 import type { RunInTerminal, NewSessionDependencies } from './new-session'
-import {
-  backgroundedAttachId,
-  bypassDisclaimerArguments,
-  commandNames,
-  newSessionArguments
-} from '../../shared/claude/claude-cli'
+import { backgroundedAttachId, commandNames, needsBypassDisclaimer, terminalCall } from '../../shared/claude/claude-cli'
 
 /** Zusätzliche Umgebungsvariablen für `claude`, etwa die des Worktrees. */
 type ExtraEnvironment = Readonly<Record<string, string>> | undefined
@@ -48,7 +43,7 @@ async function confirmBypassDisclaimer(
     if (data.bypassDisclaimerAccepted()) accepted.abort()
   }, BYPASS_POLL_MS)
   try {
-    await run(bypassDisclaimerArguments, cwd, accepted.signal, env)
+    await run(terminalCall('bypass-disclaimer'), cwd, accepted.signal, env)
   } finally {
     clearInterval(timer)
   }
@@ -58,20 +53,27 @@ async function confirmBypassDisclaimer(
   return undefined
 }
 
-/** Wie `startInBackground`, aber im Terminal: Rückfragen beantwortet der Nutzer dort. */
+/**
+ * Wie `startInBackground`, aber im Terminal: Rückfragen beantwortet der Nutzer dort. Den Hinweis verlangt der Modus,
+ * den das Profil mit den gespeicherten Abweichungen von `claude.terminal` setzt, nicht die Kennung des Profils
+ * (cli-aufrufe/31). Die Probe über Pipes nimmt dasselbe Profil mit denselben Abweichungen (Q44), also denselben Modus.
+ */
 async function runInTerminal(
   run: RunInTerminal,
-  dependencies: Pick<NewSessionDependencies, 'cli' | 'data'>,
+  dependencies: Pick<NewSessionDependencies, 'cli' | 'data' | 'callOverrides'>,
   input: StartInput,
   cwd: string,
   env: ExtraEnvironment
 ): Promise<SessionResult<Backgrounded>> {
-  if (input.permissionMode === 'bypassPermissions') {
+  if (needsBypassDisclaimer(input.profile, dependencies.callOverrides)) {
     const started = await confirmBypassDisclaimer(run, dependencies, input, cwd, env)
     if (started) return started
   }
-  const args = newSessionArguments(input)
-  const { stdout, exitCode, failure: interrupted } = await run(args, cwd, undefined, env)
+  const call = terminalCall(input)
+  // Den Startprompt weist nur Überlänge ab (Schutzsatz, cli-aufrufe/20); dann startet nichts.
+  if ('reason' in call)
+    return { ok: false, failure: { kind: 'too-large', message: messages().failures.newSession.promptTooLong } }
+  const { stdout, exitCode, failure: interrupted } = await run(call, cwd, undefined, env)
   if (interrupted) return { ok: false, failure: interrupted }
   const attachId = exitCode === 0 ? backgroundedAttachId(stdout, true) : undefined
   if (!attachId) {

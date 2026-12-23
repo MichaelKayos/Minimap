@@ -15,7 +15,7 @@ export function sessionParts(
 ): {
   cli: ClaudeCli
   data: ClaudeData
-  attach(id: AttachId): TerminalCommand
+  attach(id: AttachId, cwd?: string): TerminalCommand
 } {
   return {
     cli: {
@@ -38,6 +38,6 @@ export function sessionParts(
         return { ...index, historyOf: (...args) => sessions.historyOf(index, ...args).then(previousValue) }
       }
     },
-    attach: (id) => previousValue(sessions.attach(id))
+    attach: (id, cwd) => previousValue(sessions.attach(id, cwd))
   }
 }

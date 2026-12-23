@@ -1,3 +1,4 @@
+import { jsonWorktrees } from '@src/main/adapters/app-data/worktree-profile'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { watchWorktrees } from '@src/main/git/worktree-watch'
 import { createWorktreeMemory } from '@src/main/git/worktree-memory'
@@ -15,7 +16,7 @@ const DIRTY = gitOutput('# branch.oid abc\0# branch.head x\0? neu.txt\0')
 function memoryData(stored: unknown = undefined) {
   const setKey = vi.fn()
   const appData = fakeAppData({ read: () => stored, setKey })
-  return { memory: createWorktreeMemory(appData, { error: vi.fn() }, 'posix'), setKey }
+  return { memory: createWorktreeMemory(jsonWorktrees(appData), { error: vi.fn() }, 'posix'), setKey }
 }
 
 let close: (() => void) | undefined

@@ -56,5 +56,5 @@ export function pathProblem(value: string): 'outside' | 'unsupported' | undefine
   return 'unsupported'
 }
 
-/** Ein Ordnername für ein Feature: klein, Ziffern und Bindestriche. */
-export const FEATURE_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
+/** Klein, Ziffern und Bindestriche. Der Ideenordner darf kein unsichtbares Feature werden. */
+export const FEATURE_SLUG = /^(?!ideen$)[a-z0-9]+(?:-[a-z0-9]+)*$/

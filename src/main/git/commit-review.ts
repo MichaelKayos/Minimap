@@ -6,7 +6,7 @@ import type { PathPlatform } from '../../shared/path-containment'
 import type { GitCli } from '../ports/git-cli'
 import type { GitFiles } from '../ports/git-files'
 import { actionResources } from './action-resources'
-import { pathRulesFor } from './path-rules'
+import { pathRulesFor } from '../platform'
 
 const digest = (value: string) => createHash('sha256').update(value).digest('hex')
 

@@ -26,10 +26,13 @@ type PublishResult = { readonly id: EventId } | { readonly reason: PublishReason
 
 interface Options {
   /** Die Manifeste der Erweiterungen, die gerade laufen dürfen: bereit, an, nicht fehlgeschlagen. */
-  running(): readonly ExtensionManifest[]
+  running(id: string, origin: NonNullable<CoreEvent['origin']>): ExtensionManifest | undefined
   /** Das Manifest der Erweiterung `id`, wenn sie für diesen Absender läuft; sonst `undefined`. */
-  runningFor(sender: Connection, id: string): Promise<ExtensionManifest | undefined>
-  sink: OwnEventSink
+  runningFor(
+    sender: Connection,
+    id: string
+  ): Promise<{ manifest: ExtensionManifest; origin: NonNullable<CoreEvent['origin']> } | undefined>
+  sink: Pick<OwnEventSink, 'publishOwn'>
 }
 
 export interface ExtensionEvents {
@@ -54,13 +57,13 @@ export function createExtensionEvents(options: Options): ExtensionEvents {
     async publish(sender, { extension, name, payload }) {
       const owner = ownerOf(name)
       if (!owner || owner.id !== extension) return { reason: 'not-own' }
-      const manifest = await options.runningFor(sender, extension)
-      if (!manifest) return { reason: 'not-running' }
-      const refused = declares(manifest, owner.event, payload)
+      const senderPart = await options.runningFor(sender, extension)
+      if (!senderPart) return { reason: 'not-running' }
+      const refused = declares(senderPart.manifest, owner.event, payload)
       if (refused) return { reason: refused }
       // Geprüft gegen das Schema des Manifests: nur Wörter.
       return (
-        options.sink.publishOwn(`ext.${owner.id}.${owner.event}`, payload as ExtPayload) ?? {
+        options.sink.publishOwn(`ext.${owner.id}.${owner.event}`, payload as ExtPayload, senderPart.origin) ?? {
           reason: 'invalid-payload'
         }
       )
@@ -68,9 +71,9 @@ export function createExtensionEvents(options: Options): ExtensionEvents {
     accepts(event) {
       const owner = ownerOf(event.name)
       if (!owner) return !event.name.startsWith('ext.')
-      return options
-        .running()
-        .some((manifest) => manifest.id === owner.id && !declares(manifest, owner.event, event.payload))
+      if (!event.origin) return false
+      const manifest = options.running(owner.id, event.origin)
+      return !!manifest && !declares(manifest, owner.event, event.payload)
     }
   }
 }

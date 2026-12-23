@@ -120,15 +120,20 @@ export class DeliveryEngine {
     await this.serial(async () => {
       if (!this.enabled || input !== this.input) return
       await input.reconcile(this.journal, this.runtime.uuid, this.now())
-      if (snapshot.checkout !== undefined && input.hasCoordinated) {
-        await this.runtime.dispatch?.reconcile(this.root, snapshot, this.journal, this.now(), this.runtime.uuid)
-      }
+      await this.reproject()
       for (const turn of this.active.values()) {
         if (input.revokesDelivery(turn.row, turn.profile, this.journal)) this.controls.abort(turn, 'shutdown')
       }
       this.changed()
       await this.pump()
     })
+  }
+
+  private async reproject(managed = true): Promise<void> {
+    const { snapshot, hasCoordinated } = this.input
+    if (!managed || snapshot.checkout === undefined || !hasCoordinated) return
+    if (await this.runtime.dispatch?.reconcile(this.root, snapshot, this.journal, this.now(), this.runtime.uuid))
+      this.changed()
   }
 
   refresh(): Promise<void> {
@@ -236,7 +241,8 @@ export class DeliveryEngine {
     const id = bound ?? sessionIdFrom(this.runtime.uuid())
     if (!id) return
     const reservation = await this.reserve(row, id)
-    if (!reservation) return
+    // Den Grund, etwa einen belegten Empfänger, kennt nur der gemeinsame Anspruch.
+    if (!reservation) return this.reproject(!!row.managed)
     const template = !bound ? await turnTemplate(this.runtime, this.root, profile) : undefined
     if (!bound && profile.template && template === undefined) {
       await this.set(reservation, 'blocked', 'provider-unavailable')
@@ -328,7 +334,8 @@ export class DeliveryEngine {
       await this.set(row, 'blocked', 'chain-timeout')
       return
     }
-    const input = prepareTurnInput(this.root, row, profile, source, { ...timing, deadline: deadline.at })
+    const text = this.runtime.promptText
+    const input = prepareTurnInput(this.root, row, profile, source, { ...timing, deadline: deadline.at, text })
     const turn: ActiveTurn = { row, controller: new AbortController(), prefix: '', profile, deadline }
     this.lastThread = row.threadId
     this.active.set(row.id, turn)
@@ -381,7 +388,7 @@ export class DeliveryEngine {
     if (!reservation) return undefined
     turn.row = reservation
     if (!live()) return undefined
-    const timing = { kind: 'new', deadline: input.deadline, template } as const
+    const timing = { kind: 'new', deadline: input.deadline, template, text: this.runtime.promptText } as const
     return prepareTurnInput(this.root, reservation, turn.profile, source, timing)
   }
 

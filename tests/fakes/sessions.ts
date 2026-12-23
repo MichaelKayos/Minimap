@@ -4,14 +4,16 @@ import { createSessions } from '@src/main/sessions/sessions'
 import type { LocatedSession, TranscriptChange } from '@src/main/ports/claude-data'
 import type { WindowRegistry } from '@src/main/ports/window-registry'
 import type { EventSink } from '@src/main/ports/event-sink'
-import type { SessionId } from '@src/shared/brands'
-import { fakeAppData } from './app-data'
+import type { AbsolutePath, SessionId } from '@src/shared/brands'
+import { memoryAppData } from './app-data'
+import { jsonProfile } from '@src/main/adapters/app-data/profile'
 import { fakeClaudeData, fakeDesktopArchive, fakeTranscriptIndex } from './claude-data'
 
 export type EnvironmentPage = ReturnType<WindowRegistry['environmentPages']>[number]
 
 /** Die Worktrees der Umgebung (worktree-management/08, 11); ohne Angabe keine, wie ohne Git. */
 interface FakeWorktrees {
+  headlessRoot?: AbsolutePath
   enabled?: () => boolean
   roots?: string[]
   removed?: string[]
@@ -40,7 +42,7 @@ export function sessionsWithFakes(
     platform: { id: 'win32' },
     cli: { listAgents },
     data,
-    appData: fakeAppData(),
+    origins: jsonProfile(memoryAppData().appData, { error: vi.fn() }, 'posix').origins,
     registry: { startPage: () => null, environmentPages, showAttention: vi.fn(), focusedPage: () => null },
     onFocus: () => ({ dispose: vi.fn() }),
     isAttached: () => false,

@@ -1,6 +1,7 @@
 export const nativeDesk = {
   occupied: 'Another preview is open in this window. Close it before starting a new one.',
   workspace: 'Chat workspace',
+  environment: 'Environment',
   changes: 'Changes',
   terminal: 'Terminal beside chat',
   plan: 'Plan',

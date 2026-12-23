@@ -1,3 +1,4 @@
+import { jsonReviews } from '@src/main/adapters/app-data/review-profile'
 import { createSerially } from '@src/main/workflow/board'
 import { createWorkflowReader } from '@src/main/workflow/read'
 import { config } from '../autopilot/start-ticket-world'
@@ -9,7 +10,8 @@ import { readTicket } from '@src/shared/workflow/markdown'
 import { relativePath } from '@src/shared/workflow/paths'
 import { readCheckPlan } from '@src/shared/workflow/check-plan'
 import { compareAssignment } from '@src/shared/workflow/assignment'
-import { createAssignments, prunedAssignments } from '@src/main/workflow/assignment'
+import { prunedAssignments } from '@src/main/adapters/app-data/assignments-review'
+import { createAssignments } from '@src/main/workflow/assignment'
 import { memoryAppData } from '@tests/fakes/app-data'
 import { memoryFiles } from '@tests/fakes/memory-files'
 
@@ -22,7 +24,7 @@ const head = 'a'.repeat(40)
 function setup(text = fixture.original) {
   const { appData } = memoryAppData()
   const files = memoryFiles({ [entry]: text, [fixture.spec]: '# Login\nPIN' })
-  return createAssignments(files, appData, { head: async () => ({ stdout: head, stderr: '', exitCode: 0 }) })
+  return createAssignments(files, jsonReviews(appData), { head: async () => ({ value: head }) })
 }
 it('behält beim zweiten Start und nach zwei Nacharbeiten den ersten Auftrag samt fehlendem Prototyp', async () => {
   const store = setup()
@@ -45,7 +47,7 @@ it('gibt ausschließlich die unveränderte HTML-Referenz des Auftrags für das S
   const { appData } = memoryAppData()
   const path = relativePath('prototype.html')!
   const files = memoryFiles({ [entry]: fixture.original, [path]: '<button>Dialog</button>' })
-  const store = createAssignments(files, appData, { head: async () => ({ stdout: head, stderr: '', exitCode: 0 }) })
+  const store = createAssignments(files, jsonReviews(appData), { head: async () => ({ value: head }) })
   expect(await store.design(root, entry)).toBeNull()
   await store.capture(root, root, original)
   expect(await store.design(root, entry)).toMatchObject({ path })

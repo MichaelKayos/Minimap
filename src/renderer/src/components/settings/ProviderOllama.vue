@@ -5,9 +5,12 @@
  * (`ProviderOllamaServers.vue`, ollama-integration/11). Port und Kontext gelten für alle Ordner, das Standardmodell
  * auch für diesen Ordner. Jedes Feld schreibt sofort in die Einstellungen (`settings.set`); ein neuer Port prüft gleich
  * neu. Den Zustand fragt der Abschnitt beim Erscheinen und auf Knopfdruck; läuft Ollama nicht, steht der Befehl zum
- * Starten zum Kopieren daneben wie im Dialog „Neue Session“ (ollama-integration/08).
+ * Starten zum Kopieren daneben wie im Dialog „Neue Session“ (ollama-integration/08). Darunter das Werkzeugangebot je
+ * Profil, nur lesend aus `src/shared` (cli-aufrufe/31, Q16, Q41: kein Weg, kein Vertrag).
  */
 import { computed, onMounted, ref, shallowRef } from 'vue'
+import { OLLAMA_TABLE } from '../../../../shared/cli-calls/profile-overrides'
+import { previewProfiles } from '../../../../shared/cli-calls/profile-preview'
 import { OLLAMA_MAX_PORT, type OllamaStatus } from '../../../../shared/sessions/ollama'
 import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'
@@ -16,6 +19,7 @@ import { modelChoices } from '../../settings/ollama-settings'
 import { useEnvironmentStore } from '../../stores/environment'
 import { useSettingsStore } from '../../stores/settings'
 import OllamaCommand from '../sessions/OllamaCommand.vue'
+import ProviderCallProfiles from './ProviderCallProfiles.vue'
 import ProviderOllamaContexts from './ProviderOllamaContexts.vue'
 import ProviderOllamaServers from './ProviderOllamaServers.vue'
 import SettingsNumber from './SettingsNumber.vue'
@@ -27,6 +31,8 @@ const own = computed(() => words.value.ollamaSettings)
 const settings = useSettingsStore()
 const environments = useEnvironmentStore()
 const folder = computed(() => environments.environment?.path)
+
+const profiles = previewProfiles(OLLAMA_TABLE, {})
 
 const status = shallowRef<OllamaStatus>()
 const checking = ref(false)
@@ -122,4 +128,5 @@ function chooseFolder(event: Event): void {
   </SettingsRow>
   <ProviderOllamaContexts v-if="models.length" :models="models" />
   <ProviderOllamaServers />
+  <ProviderCallProfiles :profiles="profiles" />
 </template>

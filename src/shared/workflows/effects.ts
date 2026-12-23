@@ -1,6 +1,6 @@
 import { waitSchema } from './triggers'
 import * as v from 'valibot'
-import { capabilityProfileSchema, type CapabilityProfile } from '../agent-provider'
+import { capabilityProfileSchema, storedCapabilityProfileSchema, type CapabilityProfile } from '../agent-provider'
 import type { WorkflowDefinition, WorkflowNode } from './model'
 
 const text = v.pipe(
@@ -21,7 +21,7 @@ export const usageSchema = v.strictObject({
 export type WorkflowUsage = v.InferOutput<typeof usageSchema>
 export const secretName = v.pipe(v.string(), v.regex(/^[a-zA-Z][\w.-]{0,99}$/))
 const configuration = v.looseObject({
-  rights: v.optional(capabilityProfileSchema),
+  rights: v.optional(storedCapabilityProfileSchema),
   session: v.optional(v.picklist(['new', 'previous', 'named', 'selected'])),
   sessionName: v.optional(text),
   action: v.optional(v.looseObject({ kind: serviceRight, target: text })),
@@ -78,6 +78,8 @@ function humanDestination(local: Config): Destination | undefined {
   if (!wait.success || local.assignee) return undefined
   const event = wait.output
   if (event.kind === 'timer') return { right: 'wait', target: String(event.minutes) + ' min' }
+  if (event.kind === 'decision') return { right: 'wait', target: 'decision:' + event.interactionId }
+  if (event.kind === 'event') return { right: 'wait', target: event.event }
   return { right: 'wait', target: event.kind === 'git' ? 'HEAD' : event.path }
 }
 

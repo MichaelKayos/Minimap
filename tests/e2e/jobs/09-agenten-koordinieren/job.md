@@ -150,6 +150,18 @@ Andere Grenze: Abbruch des laufenden Prozesses.
 4. „Stoppen“ → „abgebrochen“.
 5. Chat-Ordner → nur die eigene Nachricht.
 
+### Abzweig: Ein gescheiterter Auftrag geht noch einmal an denselben Agenten, und er antwortet
+
+Andere Grenze: gemeinsames Journal der Aufträge, zweiter Auftrag im Chat-Ordner.
+
+1. Agent „E2E Wiederholer“ freigeben → „Neue Unterhaltung“.
+2. „INBOX_FAIL“ an „E2E Wiederholer“ → Zustellung „gescheitert“.
+3. Zurück zur Liste, Filter „Braucht dich“ → Zeile „INBOX_FAIL“.
+4. Unterhaltung und Zustellung öffnen, „Klären“ → „Erneut beauftragen“ ist gewählt.
+5. Grund „INBOX_REPLY“, „Übernehmen“ → „Antwort der Ersatz-CLI“ im Chat.
+6. Zurück zur Liste, Filter „Braucht dich“ → keine Zeile „INBOX_FAIL“ mehr.
+7. Chat-Ordner → die Frage, genau ein neuer Auftrag und eine Antwort.
+
 ### Abzweig: Der Verlauf des Agenten steht nur lesend in der Zustellung, nicht unter den Sessions
 
 Andere Grenze: Transkript und `agents.json` von Claude Code auf der Platte.

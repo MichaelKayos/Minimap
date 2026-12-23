@@ -41,7 +41,7 @@ function input(fields: Partial<CostDataInput> = {}): CostDataInput {
         ticket({ path: T2, feature: 'alpha', title: 'Zweites', number: '02' })
       ]
     },
-    epics: [{ id: 'e1', title: 'Epos', description: '' }],
+    epics: [{ id: 'e1', title: 'Epos', description: '', features: [] }],
     epicLinks: {},
     sessions: [
       listed('a', { title: 'Anmelden', status: 'running', origin: 'cli', location: 'terminal' }),

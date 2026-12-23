@@ -88,7 +88,7 @@ export const search = {
    */
   start: message('search.start', { in: requestId, reads: true }),
   stop: message('search.stop', { in: none, reads: true }),
-  files: event('search.files', fileSearchChunk),
+  files: event('search.files', fileSearchChunk, { role: 'stream' }),
   /**
    * Durchsucht die Inhalte der Dateien der Umgebung (suche/06). Die Treffer
    * kommen in Stücken über `text`, darum vorher dort anmelden. Eine frühere
@@ -96,5 +96,5 @@ export const search = {
    */
   textStart: message('search.text-start', { in: textSearchStart, reads: true }),
   textStop: message('search.text-stop', { in: none, reads: true }),
-  text: event('search.text', textSearchChunk)
+  text: event('search.text', textSearchChunk, { role: 'stream' })
 }

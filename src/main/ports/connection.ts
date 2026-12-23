@@ -29,6 +29,12 @@ export interface Connection {
    * Verbindungen über Rahmen. Ein Fenster hat es nicht; es bleibt, bis es schließt.
    */
   disconnect?(reason: 'slow-consumer'): void
+  /**
+   * Die Verbindung der Kern-Erweiterungen im Prozess (erweiterungen/19): Art `extension-host`, damit ihre API v1 dieselben
+   * Routen nimmt wie der Host, aber nicht der Host. Sie hat kein `disconnect` (wie ein Fenster, Frage 3 dort): Ein
+   * langsamer Handler eines Kern-Haupt-Teils ist ein Programmierfehler, kein Grund zum Trennen.
+   */
+  readonly core?: true
 }
 
 /**
@@ -59,7 +65,10 @@ export function windowConnectionId(pageId: number): ConnectionId {
   return v.parse(connectionIdSchema, `window-${pageId}`)
 }
 
-/** Die Kennung der `n`-ten Verbindung der Art `kind` über Rahmen (architecture/114); vergeben nur im Kern. */
-export function streamConnectionId(kind: Exclude<ConnectionKind, 'window'>, n: number): ConnectionId {
+/**
+ * Die Kennung der `n`-ten Verbindung der Art `kind` über Rahmen (architecture/114); vergeben nur im Kern. Die der
+ * Kern-Erweiterungen heißt `core-<n>`: Sie zählt in einem eigenen `serve` und träfe sonst die des Hosts.
+ */
+export function streamConnectionId(kind: Exclude<ConnectionKind, 'window'> | 'core', n: number): ConnectionId {
   return v.parse(connectionIdSchema, `${kind}-${n}`)
 }

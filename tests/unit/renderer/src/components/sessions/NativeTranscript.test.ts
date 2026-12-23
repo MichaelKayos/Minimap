@@ -10,19 +10,21 @@ it('setzt abgeschlossene Antworten als Markdown und bewahrt den Originaltext fü
   const { wrapper } = mountWithApp(NativeTranscript, {
     props: {
       rows: [
-        { id: 'u', kind: 'user' },
-        { id: 'a', kind: 'assistant' }
+        { id: 'u', kind: 'user', text: source },
+        { id: 'a', kind: 'assistant', text: source, state: 'streaming' }
       ],
-      texts: new Map([
-        ['u', source],
-        ['a', source]
-      ]),
       ready: false
     },
     api: { clipboard: { writeText } }
   })
-  expect(wrapper.find('strong').exists()).toBe(false)
+  // Beim Streamen steht der fertige Absatz schon gesetzt, der offene Codeblock bleibt Klartext (native-agent-sessions/55).
+  expect(wrapper.get('.assistant strong').text()).toBe('Hallo')
+  expect(wrapper.find('.assistant pre').exists()).toBe(false)
+  expect(wrapper.get('.assistant .rest').text()).toBe('```ts\nconst a = 1\n```')
+  expect(wrapper.find('.assistant .save').exists()).toBe(false)
   await wrapper.setProps({ ready: true })
+  expect(wrapper.find('.assistant .rest').exists()).toBe(false)
+  expect(wrapper.find('.assistant .save').exists()).toBe(true)
   expect(wrapper.get('.user p').text()).toBe(source)
   expect(wrapper.get('.assistant strong').text()).toBe('Hallo')
   expect(wrapper.get('pre code').text()).toBe('const a = 1')
@@ -37,7 +39,7 @@ it('kopiert einen Codeblock der Antwort über seinen eigenen Knopf, ohne den Res
   const writeText = vi.fn().mockResolvedValue({ ok: true })
   const source = 'Vorher\n\n```sh\nnpm test\n```'
   const { wrapper } = mountWithApp(NativeTranscript, {
-    props: { rows: [{ id: 'a', kind: 'assistant' }], texts: new Map([['a', source]]), ready: true },
+    props: { rows: [{ id: 'a', kind: 'assistant', text: source, state: 'done' }], ready: true },
     api: { clipboard: { writeText } }
   })
   await flushPromises()
@@ -55,7 +57,7 @@ it('kopiert einen Codeblock der Antwort über seinen eigenen Knopf, ohne den Res
 it('kürzt ein langes Zitat nur durch eine eigene Auswahl', async () => {
   const source = 'x'.repeat(4097)
   const { wrapper } = mountWithApp(NativeTranscript, {
-    props: { rows: [{ id: 'a', kind: 'assistant' }], texts: new Map([['a', source]]), ready: true }
+    props: { rows: [{ id: 'a', kind: 'assistant', text: source, state: 'done' }], ready: true }
   })
   await wrapper.get('.tools button:last-child').trigger('click')
   expect(wrapper.get('textarea').element.value).toBe(source)
@@ -74,7 +76,7 @@ it('legt die Markdown-Antwort nur unter einem freien Namen an und öffnet sie in
     .mockResolvedValueOnce({ ok: false, reason: 'changed', message: 'Konflikt' })
     .mockResolvedValue({ ok: true, hash: 'abc' })
   const { wrapper } = mountWithApp(NativeTranscript, {
-    props: { rows: [{ id: 'a', kind: 'assistant' }], texts: new Map([['a', text]]), ready: true },
+    props: { rows: [{ id: 'a', kind: 'assistant', text, state: 'done' }], ready: true },
     api: { preview: { save } }
   })
   await wrapper.get('.save').trigger('click')
@@ -102,7 +104,7 @@ it('legt die Markdown-Antwort nur unter einem freien Namen an und öffnet sie in
 it('zeigt HTML als Text und lädt weder Bilder noch aktiviert es Links', async () => {
   const source = '<img src="x"> ![Foto](https://example.org/a) [Web](https://example.org) [Datei](file:///a)'
   const { wrapper, api } = mountWithApp(NativeTranscript, {
-    props: { rows: [{ id: 'a', kind: 'assistant' }], texts: new Map([['a', source]]), ready: true }
+    props: { rows: [{ id: 'a', kind: 'assistant', text: source, state: 'done' }], ready: true }
   })
   expect(wrapper.get('.answer').attributes('data-profile')).toBe('chat')
   expect(wrapper.get('.answer').text()).toContain('<img src="x">')
@@ -113,6 +115,22 @@ it('zeigt HTML als Text und lädt weder Bilder noch aktiviert es Links', async (
   await link.trigger('keydown', { key: 'Enter' })
   await flushPromises()
   expect(api.app.openExternal).not.toHaveBeenCalled()
+  expect(api.preview.externalImage).not.toHaveBeenCalled()
+  expect(api.preview.documentImage).not.toHaveBeenCalled()
+  wrapper.unmount()
+})
+
+it('hält auch beim Streamen angehängte Blöcke inert (native-agent-sessions/55)', async () => {
+  const first = '![Foto](https://example.org/a) [Web](https://example.org)\n\nmehr'
+  const { wrapper, api } = mountWithApp(NativeTranscript, {
+    props: { rows: [{ id: 'a', kind: 'assistant', text: first, state: 'streaming' }], ready: false }
+  })
+  const text = first + '\n\n[Zwei](https://example.net) ![Bild](x.png)\n\nnoch'
+  await wrapper.setProps({ rows: [{ id: 'a', kind: 'assistant', text, state: 'streaming' }] })
+  await flushPromises()
+  expect(wrapper.findAll('.answer a').map((link) => link.text())).toEqual(['Web', 'Zwei'])
+  expect(wrapper.find('img, [href], [data-image-source]').exists()).toBe(false)
+  expect(wrapper.get('.rest').text()).toBe('noch')
   expect(api.preview.externalImage).not.toHaveBeenCalled()
   expect(api.preview.documentImage).not.toHaveBeenCalled()
   wrapper.unmount()

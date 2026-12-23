@@ -1,0 +1,217 @@
+/** Die Einträge des Aufrufkatalogs (cli-aufrufe/02, ADR 0045): je Eintrag sein Name im Teil „Aufruf“ (cli-aufrufe/10). */
+export const cliCalls = {
+  entries: {
+    'safe-mode': 'Abgesicherter Modus',
+    'setting-sources': 'Quellen der Einstellungen',
+    restricted: 'Eingeschränkt',
+    print: 'Ohne Terminal',
+    verbose: 'Ausführliche Ausgabe',
+    'input-format': 'Eingabeformat',
+    'output-format': 'Ausgabeformat',
+    'include-partial-messages': 'Teilnachrichten',
+    tools: 'Werkzeuge',
+    'no-session-persistence': 'Ohne gespeicherte Session',
+    'disallowed-tools': 'Gesperrte Werkzeuge',
+    'disable-slash-commands': 'Ohne Slash-Befehle',
+    'permission-prompt-tool': 'Rückfragen über stdio',
+    'permission-mode': 'Freigabemodus',
+    'allow-dangerously-skip-permissions': 'Ohne Rückfrage erlaubt',
+    'strict-mcp-config': 'Nur eigene MCP-Server',
+    'mcp-config': 'MCP-Server',
+    'no-chrome': 'Ohne Chrome',
+    settings: 'Einstellungen',
+    'disable-all-hooks': 'Hooks aus',
+    'auto-memory': 'Automatisches Gedächtnis',
+    'settings-env': 'Variablen in den Einstellungen',
+    permissions: 'Berechtigungen',
+    'permissions-block-reads': 'Lesen nur im Arbeitsordner',
+    'permissions-block-writes': 'Schreiben nur im Arbeitsordner',
+    'permissions-ask': 'Werkzeuge mit Rückfrage',
+    'permissions-allow': 'Werkzeuge ohne Rückfrage',
+    'session-server-allow': 'Werkzeuge der Agenten-API',
+    'permissions-deny': 'Gesperrte Werkzeuge',
+    model: 'Modell',
+    effort: 'Effort',
+    resume: 'Fortsetzen',
+    'session-id': 'Session-ID',
+    environment: 'Geerbte Variablen',
+    'mcp-token': 'Token des MCP-Endpunkts',
+    'mcp-port': 'Port des MCP-Endpunkts',
+    'agent-token': 'Token der Agenten-API',
+    'agent-door': 'Tür der Agenten-API',
+    // Die übrigen Wege von Claude (cli-aufrufe/03).
+    'permission-prompts': 'Rückfragen',
+    'allowed-tools': 'Erlaubte Werkzeuge',
+    'json-schema': 'Ausgabeschema',
+    background: 'Im Hintergrund',
+    name: 'Name',
+    'work-context-config': 'Arbeitsstände',
+    'interactions-config': 'Entscheidungen',
+    'dangerously-skip-permissions': 'Hinweis zu Freigaben',
+    attach: 'Anhängen',
+    agents: 'Sessions auflisten',
+    json: 'Als JSON',
+    all: 'Auch gestoppte',
+    auth: 'Anmeldung',
+    help: 'Hilfe',
+    version: 'Version',
+    stop: 'Anhalten',
+    remove: 'Entfernen',
+    'platform-environment': 'Umgebung der Plattform',
+    worktree: 'Worktree',
+    'worktree-branch': 'Branch des Worktrees',
+    'worktree-base': 'Basis des Worktrees',
+    'port-base': 'Erster Port des Worktrees',
+    'inbox-turn': 'Zuordnung des Inbox-Turns',
+    mode: 'Modus',
+    'print-timeout': 'Zeitlimit',
+    prompt: 'Prompt',
+    command: 'Befehl',
+    // Codex (cli-aufrufe/04)
+    'app-server': 'App Server',
+    listen: 'Verbindung',
+    'model-provider': 'Modellanbieter',
+    'windows-sandbox': 'Windows-Sandbox',
+    'unified-exec': 'Gemeinsame Ausführung',
+    'shell-snapshot': 'Schnappschuss der Shell',
+    'shell-environment-exclude': 'Variablen ohne Shell',
+    'provider-name': 'Name des Anbieters',
+    'provider-base-url': 'Adresse des Anbieters',
+    'provider-env-key': 'Variable des Tokens',
+    'provider-wire-api': 'Schnittstelle',
+    'provider-requires-openai-auth': 'Anmeldung bei OpenAI',
+    'provider-supports-websockets': 'WebSockets',
+    'provider-request-max-retries': 'Wiederholungen der Anfrage',
+    'provider-stream-max-retries': 'Wiederholungen des Streams',
+    'shell-tool': 'Shell-Werkzeug',
+    'mcp-command': 'Befehl des Servers minimap',
+    'mcp-args': 'Argumente des Servers minimap',
+    'mcp-env-vars': 'Variablen des Servers minimap',
+    'thread-sandbox': 'Sandbox des Threads',
+    'thread-approval-policy': 'Freigaben im Thread',
+    'thread-config': 'MCP-Server des Threads',
+    'turn-approval-policy': 'Freigaben im Turn',
+    'turn-sandbox-policy': 'Sandbox des Turns',
+    'codex-home': 'Profilordner',
+    'access-token': 'Zugangstoken',
+    'generate-json-schema': 'Protokollschema',
+    'schema-out': 'Zielordner',
+    // Minimap (cli-aufrufe/06)
+    'app-entry': 'Hauptbündel',
+    'mcp-server': 'MCP-Server',
+    'user-data-dir': 'Eigenes Profil',
+    'ozone-platform': 'Ohne Anzeige',
+    'environment-folder': 'Umgebung'
+  },
+  // Der Teil „Aufruf“ in Einstellungen › Anbieter (cli-aufrufe/10).
+  view: {
+    providers: { claude: 'Claude Code', codex: 'Codex', antigravity: 'Antigravity' },
+    resetAll: 'Alle zurücksetzen',
+    program: 'Programm',
+    version: 'Version',
+    automatic: 'Automatisch',
+    chosen: 'Gewählt',
+    choose: 'Datei wählen',
+    path: 'Weg',
+    /** Die Namen der Wege je Anbieter (`<anbieter>.<weg>`). */
+    paths: {
+      claude: {
+        chat: 'Chat',
+        'sealed-review': 'Prüfung ohne Werkzeuge',
+        turn: 'Agenten-Turn',
+        background: 'Hintergrund-Session',
+        autopilot: 'Autopilot',
+        'background-answer': 'Antwort an Hintergrund-Session',
+        terminal: 'Terminal',
+        sessions: 'Befehle der Sessions',
+        probe: 'Proben',
+        quota: 'Kontingent',
+        'commit-suggestion': 'Commit-Vorschlag'
+      },
+      codex: {
+        chat: 'Chat',
+        probe: 'Proben',
+        terminal: 'Terminal',
+        quota: 'Kontingent'
+      },
+      antigravity: {
+        turn: 'Agenten-Turn',
+        probe: 'Proben',
+        terminal: 'Terminal',
+        quota: 'Kontingent'
+      }
+    },
+    call: 'Aufruf',
+    copy: 'Kopieren',
+    copied: 'Kopiert',
+    profile: 'Profil',
+    // Der Block „Profile“ (cli-aufrufe/31).
+    profiles: 'Profile',
+    resetProfiles: 'Profile zurücksetzen',
+    /** Der Wert gilt nur mit der Unterwahl `shell` (Claude-Chat) oder dem Shell-Werkzeug (Codex). */
+    withShell: 'mit Shell',
+    /** Die Werte des Profils kommen aus dem Profil eines anderen Wegs (Q44: `claude --bg` aus „Terminal“). */
+    profilesFrom: (path: string) => `aus ${path}`,
+    /** Turn-`full`: die Regeln aus `settings.json` des Nutzers, erst zur Laufzeit bekannt. */
+    userRules: 'Nutzerregeln',
+    /** Namen der Modi zur Wahl, die der Dialog „Neue Session“ nicht kennt (Q41: `default` im Chat und Turn). */
+    modes: { default: 'Nachfragen' },
+    inherits: 'Geerbte Variablen',
+    inheritsAll: 'Ganze Umgebung',
+    inheritsNone: 'Keine',
+    values: 'Werte',
+    fixedValues: 'Feste Werte',
+    remove: 'Entfernen',
+    reset: 'Zurücksetzen',
+    apply: 'Übernehmen',
+    add: 'Hinzufügen',
+    extra: 'Zusatzargumente',
+    variables: 'Zusatzvariablen',
+    templateVariables: 'Vorlagenvariablen',
+    name: 'Name',
+    value: 'Wert',
+    secret: 'geheim',
+    /** Ob eine geheime Zusatzvariable einen Wert hat; das Fenster kennt ihn nicht (Q22). */
+    secretSet: 'gesetzt',
+    secretUnset: 'nicht gesetzt',
+    /** Der Zustand eines Werts als Wort. */
+    states: {
+      default: 'Vorgabe',
+      changed: 'geändert',
+      removed: 'entfernt',
+      fixed: 'fest',
+      perCall: 'je Aufruf',
+      ready: 'Bereit',
+      /** Ein Zusatzargument, das `--help` der CLI nicht nennt, oder ohne lesbare Hilfe (Q18). */
+      unknown: 'unbekannt',
+      unchecked: 'nicht prüfbar'
+    },
+    /** Ein Grund als Wort (`CliCallReason` und `unsaved`), wie im Autopiloten. */
+    reasons: {
+      'program-missing': 'Programm fehlt',
+      'program-incompatible': 'Programm unpassend',
+      'flag-locked': 'Flag gesperrt',
+      'flag-unknown': 'Flag unbekannt',
+      'value-invalid': 'Wert ungültig',
+      'path-unsupported': 'Aufruf nicht verfügbar',
+      unsaved: 'Nicht gespeichert'
+    },
+    /** Die Folge als Wort, nur wo ein Wert die Isolation lockert (Spec „Sicherheit“, Q48: Wörter, keine Sätze). */
+    consequences: {
+      'setting-sources': 'liest Hooks',
+      'strict-mcp-config': 'eigene MCP-Server',
+      'disable-all-hooks': 'Hooks laufen',
+      'windows-sandbox': 'andere Sandbox'
+    }
+  },
+  // Die Folge einer Abweichung, die ein Profil lockert (cli-aufrufe/29, `PROFILE_CONSEQUENCES`).
+  loosens: {
+    mode: 'weniger Rückfragen',
+    tools: 'mehr Werkzeuge',
+    asks: 'ohne Rückfrage',
+    folder: 'außerhalb des Ordners',
+    other: 'womöglich lockerer'
+  }
+}
+
+export type CliCallMessages = typeof cliCalls

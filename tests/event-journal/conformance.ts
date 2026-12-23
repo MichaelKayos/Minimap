@@ -55,6 +55,15 @@ export function eventJournalConformance(name: string, open: () => Promise<EventJ
       expect(await subject.since(before.id)).toEqual({ events: after, more: false })
     })
 
+    it('ohne Cursor liest es ab dem ältesten Ereignis, das es hält (architecture/126)', async () => {
+      const store = await journal()
+      expect(await store.since(undefined)).toEqual({ events: [], more: false })
+      store.deliver(journalEvent('b1', 1))
+      store.deliver(journalEvent('b1', 2))
+      const read = await store.since(undefined)
+      expect('events' in read && read.events.map(({ id }) => id)).toEqual(['b1:1', 'b1:2'])
+    })
+
     it('ein unbekannter Cursor liefert expired', async () => {
       const subject = await journal()
       subject.deliver(journalEvent('a1', 1))

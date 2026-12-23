@@ -1,4 +1,5 @@
 import * as v from 'valibot'
+import { replaceOnce } from '../template-variables/replace'
 
 /** Eine Quelle mit Feldname, nie ein Objektzugriff. Startfelder und Variablen nutzen start bzw. vars. */
 export const referenceSchema = v.pipe(v.string(), v.regex(/^[\w:-]+\.[a-zA-Z_][\w-]*$/u))
@@ -13,6 +14,29 @@ export function templateReferences(text: string): string[] | undefined {
     names.push(name)
   }
   return names
+}
+
+/** Der Wert einer Quelle (`start.*`, `vars.*`, Ausgabe eines Knotens) oder warum es keinen gibt. */
+type ReferenceValue = { value: string } | { reason: 'unknown' | 'invalid' }
+
+/**
+ * Füllt die Platzhalter `{{quelle.feld}}` eines Knotens über die eine Ersetzung (`replaceOnce`, cli-aufrufe/35);
+ * Vorschau und Start nehmen diese Funktion, jede mit ihrem Resolver. Unbekannt heißt kein Start: Der erste
+ * Platzhalter ohne Wert gibt seinen Grund, ein unvollständiges Paar `syntax`. Vorlagenvariablen gelten hier nicht.
+ */
+export function fillReferences(
+  text: string,
+  resolve: (reference: string) => ReferenceValue
+): { text: string } | { reason: 'syntax' | 'unknown' | 'invalid' } {
+  const names = templateReferences(text)
+  if (!names) return { reason: 'syntax' }
+  const values = new Map<string, string>()
+  for (const name of names) {
+    const found = resolve(name)
+    if ('reason' in found) return found
+    values.set(name, found.value)
+  }
+  return { text: replaceOnce(text, /\{\{([^{}]*)\}\}/gu, (name) => ({ value: values.get(name.trim()) ?? '' })) }
 }
 
 const scalar = v.pipe(v.string(), v.parseJson(), v.union([v.string(), v.boolean(), v.pipe(v.number(), v.finite())]))

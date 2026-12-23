@@ -1,3 +1,4 @@
+import { jsonCosts } from '@src/main/adapters/app-data/cost-profile'
 /**
  * Bezeichnung und Kennung des Rechners (kosten/09): vorgegeben der Hostname, die Kennung einmal zufällig und dann
  * fest, ein ungültiges Feld fällt auf die Vorgabe zurück, eine nicht lesbare Datei wird nicht überschrieben.
@@ -10,7 +11,15 @@ import { failingAppData, fakeAppData, memoryAppData } from '@tests/fakes/app-dat
 function labels(appData = memoryAppData().appData, hostname = () => 'Luis-MacBook.local') {
   let count = 0
   const log = { error: vi.fn() }
-  return { log, labels: createMachineLabels({ appData, hostname, newId: () => `id-${++count}`, log }) }
+  return {
+    log,
+    labels: createMachineLabels({
+      machineStore: jsonCosts(appData, 'posix'),
+      hostname,
+      newId: () => `id-${++count}`,
+      log
+    })
+  }
 }
 
 describe('Bezeichnung des Rechners (kosten/09)', () => {

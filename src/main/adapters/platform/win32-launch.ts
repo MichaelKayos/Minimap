@@ -65,9 +65,9 @@ function launchOfShim(
   folder: string,
   folders: string[],
   lookup: LaunchLookup,
-  separator: string
+  separator: string,
+  cmdFile = joinPath(folder, 'claude.cmd', separator)
 ): ClaudeLaunch | undefined {
-  const cmdFile = joinPath(folder, 'claude.cmd', separator)
   const text = lookup.readText(cmdFile)
   const relative = text === undefined ? undefined : shimTargetOf(text)
   if (!relative) return undefined
@@ -121,6 +121,24 @@ const fileSystem: LaunchLookup = {
 
 export function findClaudeLaunch(pathValue: string, home: string): ClaudeLaunch | undefined {
   return chooseLaunch(searchFoldersOf(pathValue, home, delimiter, sep), fileSystem, sep)
+}
+
+/**
+ * Wie ein gewählter Pfad startet (cli-aufrufe/07): eine `.exe` direkt, eine Batch-Datei über ihr Ziel wie bei der
+ * Suche; Node dafür neben ihr oder im PATH. Anderes startet die App nicht. Gilt für `claude.cmd` wie für `agy.cmd`
+ * (Q30): nie über `cmd.exe`.
+ */
+export function chosenProgramLaunch(
+  file: string,
+  pathValue: string,
+  lookup: LaunchLookup = fileSystem,
+  separator = sep
+): ClaudeLaunch | undefined {
+  if (!lookup.isFile(file)) return undefined
+  if (/\.exe$/i.test(file)) return { found: file, file, prefixArgs: [] }
+  if (!/\.cmd$/i.test(file)) return undefined
+  const folder = file.slice(0, Math.max(file.lastIndexOf('\\'), file.lastIndexOf('/')))
+  return launchOfShim(folder, searchFoldersOf(pathValue, '', delimiter, separator), lookup, separator, file)
 }
 
 /**

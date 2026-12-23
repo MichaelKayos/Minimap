@@ -1,3 +1,4 @@
+import { jsonWorkflows } from '@src/main/adapters/app-data/workflow-profile'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
@@ -32,7 +33,7 @@ beforeEach(() => {
 })
 afterEach(() => rmSync(folder, { recursive: true, force: true }))
 const file = () => join(folder, APP_FILES.workflowRuns)
-const data = () => createAppData((name) => join(folder, name))
+const data = () => jsonWorkflows(createAppData((name) => join(folder, name)))
 const fresh = (environment = env) =>
   createWorkflowRuns(data(), environment, { now: () => 1000, containsSecret: (text) => text.includes('secret-value') })
 function value<T extends object>(result: T): Exclude<T, { reason: string }>
@@ -152,15 +153,15 @@ describe('Lokales Laufjournal', () => {
     expect(readFileSync(file(), 'utf8')).toBe(invalid)
   })
   it('gibt ohne gespeicherten Prüfpunkt keinen Auftrag heraus', () => {
-    const blocked = createWorkflowRuns(fakeAppData(), env)
+    const blocked = createWorkflowRuns(jsonWorkflows(fakeAppData()), env)
     expect(blocked.start(def, 'r')).toEqual({ reason: 'unavailable' })
     const broken = createWorkflowRuns(
-      {
+      jsonWorkflows({
         ...fakeAppData(),
         update() {
           throw new Error('Fehler')
         }
-      },
+      }),
       env
     )
     expect(broken.start(def, 'r')).toEqual({ reason: 'unavailable' })
@@ -202,3 +203,13 @@ it.each(['accept', 'reject', 'revise'] as const)(
     expect(readFileSync(file(), 'utf8')).not.toContain('privat')
   }
 )
+
+it('liest eine gespeicherte Freigabe mit der alten Stufe `edit` als `workspace` (cli-aufrufe/28, Q10)', () => {
+  start()
+  const stored = JSON.parse(readFileSync(file(), 'utf8')) as { runs: { run: Record<string, unknown> }[] }
+  const permission = { key: 'k', right: 'prompt', target: 'new', level: 'edit', nodeIds: ['job'], selected: false }
+  stored.runs[0]!.run['approved'] = { id: 'test', version: '1', file: 'f', permissions: [permission] }
+  writeFileSync(file(), JSON.stringify(stored))
+  const read = value(fresh().get('r'))
+  expect(read.run).toMatchObject({ approved: { permissions: [{ level: 'workspace' }] } })
+})

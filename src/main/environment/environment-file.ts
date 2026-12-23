@@ -139,9 +139,14 @@ export function createEnvironmentFile({ files, watcher, scopeOf, log }: Environm
       failed: (error) => log.error('ENVIRONMENT.md ließ sich nicht lesen', { error })
     })
     part.follower = follower
-    part.watch = watcher.watch(environment, { depth: 0, keep: [{ depth: 0, name: 'ENVIRONMENT.md' }] }, (event) => {
-      if (event.kind === 'touched' || event.kind === 'rescan') follower.touch()
-    })
+    part.watch = watcher.watch(
+      environment,
+      { depth: 0, keep: [{ depth: 0, name: 'ENVIRONMENT.md' }] },
+      (event) => {
+        if (event.kind === 'touched' || event.kind === 'rescan') follower.touch()
+      },
+      { environment, owner: 'environment-file' }
+    )
     void follower.refresh()
   }
 

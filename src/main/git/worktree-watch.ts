@@ -16,7 +16,7 @@ import { git } from '../../shared/contract/git'
 import { poll } from '../../shared/util/follow'
 import { publish } from '../page/publish'
 import { WindowPart, type ScopeOf } from '../page/connection-scope'
-import type { AppData } from '../ports/app-data'
+import type { WorktreeProfile } from '../ports/worktree-profile'
 import type { Disposable } from '../ports/disposable'
 import type { FileWatcher } from '../ports/file-watcher'
 import type { GitCli } from '../ports/git-cli'
@@ -68,6 +68,7 @@ const RECHECK_MS = 60_000
 const PARALLEL = 4
 
 interface WorktreeSources {
+  protectRemoval?: ((root: string, branch: string | null, path?: string) => Promise<boolean>) | undefined
   cli: GitCli
   files: WorktreeFiles
   platform: PathPlatform
@@ -161,8 +162,10 @@ async function readWorktrees(
     changed[entry.path] = listed ?? last[entry.path] ?? []
     const feature = await featureCommits(entry, { owner, folder, base }, commits)
     if (feature) committed[entry.path] = feature
-    const view: WorktreeView = { path: entry.path, branch: entry.branch, base, owner, state, since: since[at]! }
+    const { path, branch } = entry
+    const view: WorktreeView = { path, branch, base, owner, state, since: since[at]! }
     return withExtras(view, {
+      automaticBranch: known.automaticBranch,
       behind: await behindOf(entry, base, state, inputs),
       main: list.main,
       head: entry.head,
@@ -306,7 +309,7 @@ export function watchWorktrees(
 /** Was `createWorktrees` von außen braucht. */
 interface WorktreesParts extends WorktreeSources {
   previousWriter?: ((path: string) => Promise<boolean>) | undefined
-  appData: AppData
+  worktreeProfile: WorktreeProfile
   /** Der Ort der Worktrees aus „Workflow konfigurieren“ (worktree-management/05). */
   locationOf?: (environmentPath: string) => Promise<string>
   /** Die Ordner der Worktrees einer Umgebung haben sich geändert: Die Sessions neu zuordnen. */
@@ -332,7 +335,7 @@ class WorktreesOfWindow implements Disposable {
  * Worktrees gelten, solange ein Fenster der Umgebung sie beobachtet; ohne
  * Fenster (etwa auf der Startseite) zählen nur Sessions im Ordner selbst.
  */
-export function createWorktrees({ appData, rootsChanged, ...parts }: WorktreesParts) {
+export function createWorktrees({ worktreeProfile, rootsChanged, ...parts }: WorktreesParts) {
   /** Der Ort je Umgebung, wie Dialog und Anlegen ihn zuletzt lasen: für `locationFolderOf`. */
   const locations = new Map<string, string>()
   const sources: WorktreeSources & Pick<WorktreesParts, 'locationOf'> = {
@@ -343,7 +346,7 @@ export function createWorktrees({ appData, rootsChanged, ...parts }: WorktreesPa
       return location
     }
   }
-  const memory = createWorktreeMemory(appData, sources.log, sources.platform)
+  const memory = createWorktreeMemory(worktreeProfile, sources.log, sources.platform)
   const use = createWorktreeUse(sources.platform, sources.files.realPath)
   const removalSources = { ...sources, previousWriter: parts.previousWriter, reserveCleanup: use.reserveCleanup }
   const { noteCreated, discardCancelled, ...removal } = createWorktreeRemoval(removalSources, memory, changed)
@@ -435,9 +438,10 @@ export function createWorktrees({ appData, rootsChanged, ...parts }: WorktreesPa
   async function create(
     environmentPath: string,
     request: Extract<WorktreeRequest, { kind: 'new' }> & { packageTitle?: string },
-    signal?: AbortSignal
+    signal?: AbortSignal,
+    origin?: 'autopilot'
   ): Promise<NewWorktreeResult> {
-    const added = await createWorktree(environmentPath, request, sources, memory, signal)
+    const added = await createWorktree(environmentPath, request, sources, memory, signal, origin)
     noteCreated(environmentPath, added)
     // Abgebrochen (worktree-management/19): Ein halber Worktree geht gleich wieder.
     const created = signal?.aborted ? await discardCancelled(environmentPath, added) : added

@@ -10,7 +10,7 @@ import type { McpToolServer } from '../ports/mcp-endpoint'
 import type { McpEndpoint } from './endpoint'
 
 /** Die Schalter der Server, die nach außen gehen (Q2). */
-type McpServerSwitch = 'mcpServerExtensions' | 'mcpServerInbox'
+type McpServerSwitch = 'mcpServerExtensions' | 'mcpServerInbox' | 'mcpServerMinimap'
 
 interface SwitchParts {
   endpoint: Pick<McpEndpoint, 'mount'>

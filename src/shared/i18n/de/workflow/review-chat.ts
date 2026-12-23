@@ -18,5 +18,8 @@ export const reviewChat = {
   missing: 'Ursprüngliche Fassung nicht verfügbar',
   retry: 'Erneut versuchen',
   discard: 'Frage verwerfen',
-  empty: 'Noch keine Nachrichten'
+  empty: 'Noch keine Nachrichten',
+  recipient: 'Empfänger',
+  draft: 'Entwurf',
+  send: 'Senden'
 }

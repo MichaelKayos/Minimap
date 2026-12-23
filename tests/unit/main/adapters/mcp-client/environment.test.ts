@@ -5,7 +5,7 @@
 import { chmodSync, mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 import { commandOnPath, stdioEnvironment } from '@src/main/adapters/mcp-client/environment'
 
 describe('Umgebung eines stdio-Servers', () => {
@@ -27,18 +27,38 @@ describe('Umgebung eines stdio-Servers', () => {
   })
 })
 
+describe('Befehl eines stdio-Servers im PATH, auf jedem System', () => {
+  it('überspringt relative Ordner, fehlende Ordner und Ordner gleichen Namens', async () => {
+    const root = realpathSync(mkdtempSync(join(tmpdir(), 'mcp-path-alle-')))
+    const folder = join(root, 'ordner')
+    const tools = join(root, 'werkzeuge')
+    mkdirSync(join(folder, 'helfer'), { recursive: true })
+    mkdirSync(tools)
+    writeFileSync(join(tools, 'helfer'), '#!/bin/sh\n')
+    chmodSync(join(tools, 'helfer'), 0o755)
+    const path = ['relativ', join(root, 'fehlt'), folder, tools].join(delimiter)
+    expect(await commandOnPath('helfer', path)).toBe(join(tools, 'helfer'))
+    expect(await commandOnPath('unbekannt', path)).toBe('unbekannt')
+    expect(await commandOnPath('a\\helfer', path)).toBe('a\\helfer')
+    expect(await commandOnPath('helfer', '')).toBe('helfer')
+  })
+})
+
 describe.skipIf(process.platform === 'win32')('Befehl eines stdio-Servers im PATH', () => {
+  // Angelegt erst in beforeAll: Den Rumpf eines übersprungenen describe sammelt Vitest auch unter Windows.
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'mcp-path-')))
   const first = join(root, 'erst')
   const second = join(root, 'dann')
-  mkdirSync(first)
-  mkdirSync(second)
-  writeFileSync(join(first, 'werkzeug'), 'kein Programm')
-  mkdirSync(join(first, 'ordner'))
-  for (const name of ['werkzeug', 'ordner']) {
-    writeFileSync(join(second, name), '#!/bin/sh\n')
-    chmodSync(join(second, name), 0o755)
-  }
+  beforeAll(() => {
+    mkdirSync(first)
+    mkdirSync(second)
+    writeFileSync(join(first, 'werkzeug'), 'kein Programm')
+    mkdirSync(join(first, 'ordner'))
+    for (const name of ['werkzeug', 'ordner']) {
+      writeFileSync(join(second, name), '#!/bin/sh\n')
+      chmodSync(join(second, name), 0o755)
+    }
+  })
   const path = ['relativ', first, second].join(delimiter)
 
   it('findet einen bloßen Namen im ersten Ordner, wo er ausführbar ist', async () => {

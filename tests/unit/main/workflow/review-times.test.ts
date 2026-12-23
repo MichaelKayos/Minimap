@@ -1,3 +1,4 @@
+import { jsonReviews } from '@src/main/adapters/app-data/review-profile'
 import { it, expect, vi } from 'vitest'
 import { snapshot, ticket } from '@tests/unit/builders'
 import { memoryAppData } from '@tests/fakes/app-data'
@@ -14,7 +15,14 @@ it('nimmt beim ersten Lesen das Dateidatum in der Kopie, behält es über einen 
     .spyOn(files, 'stat')
     .mockResolvedValue({ kind: 'file', identity: '1', stamp: '1', writable: true, executable: false, modifiedAt: 200 })
   const read = (now: number, stage = 'verify') =>
-    reviewTimes(files, appData, root, snapshot({ tickets: [{ ...item, stage }] }), workflowDefaults('de'), now)
+    reviewTimes(
+      files,
+      jsonReviews(appData),
+      root,
+      snapshot({ tickets: [{ ...item, stage }] }),
+      workflowDefaults('de'),
+      now
+    )
   expect(await read(300)).toEqual({ [item.path]: 200 })
   expect(stat).toHaveBeenCalledWith('/copy', item.path)
   expect(await read(400)).toEqual({ [item.path]: 200 })

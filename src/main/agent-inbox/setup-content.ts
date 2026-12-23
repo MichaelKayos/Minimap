@@ -34,7 +34,7 @@ Lies zu Beginn, an Meilensteinen und vor der Übergabe dein Postfach. Kein Polli
 
 1. Prüfe get_inbox_info mit {"versions":[2]}. Falls nötig, beantrage über register_agent nur benötigte Rechte. Ohne lokale Freigabe anhalten. Ermittle Empfänger über list_agents.
 2. Lies list_messages mit {"limit":20} und folge next_cursor bis null. Lies den Ursprung bei Bedarf über read_thread. Beanspruche einen Auftrag vor Arbeitsbeginn über claim_delivery mit delivery_id und expected_revision. Verwende für jede Absicht einen neuen idempotency_key. Bei einer Wiederholung denselben Schlüssel mit unverändertem Inhalt verwenden.
-3. Bestätige mit acknowledge, delivery_id und claim_id getrennt received und started. Beginne erst nach bestätigtem Anspruch. Bei unklarem Ausgang prüfe delivery_status und halte an. Keine zweite Ausführung starten.
+3. Bestätige mit acknowledge, delivery_id und claim_id getrennt received und started. Beginne erst nach bestätigtem Anspruch. Der Anspruch verfällt zum Zeitpunkt expires_at. started verlängert ihn auf 15 Minuten, ein anderer Wert steht in lease_ms. Dauert die Arbeit länger, sende rechtzeitig phase working mit neuem idempotency_key. Nach Ablauf gilt der Ausgang als unklar und completed wird abgelehnt. Bei unklarem Ausgang prüfe delivery_status und halte an. Keine zweite Ausführung starten.
 4. Eine Antwort ist standardmäßig passiv. Bei einem begonnenen Auftrag muss reply die erhaltene claim_id enthalten. Verwende als parent_id die Auftragsnachricht. Beispiel mit Platzhaltern:
 
 ~~~json

@@ -3,7 +3,7 @@
  * ohne Vue: welcher Anbieter startet und in welchem Ordner.
  */
 import { targets } from '../../../shared/provider-settings'
-import type { ProviderTarget } from '../../../shared/sessions/provider-offer'
+import type { ProviderTarget } from '../../../shared/sessions/provider-target'
 
 const nativeTargets = [targets.claudeChat, targets.chat]
 

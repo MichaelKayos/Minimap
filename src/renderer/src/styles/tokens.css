@@ -149,6 +149,19 @@
   --file-red: #e8a7ae;
   --file-indigo: #bac6ed;
   --file-folder: #b5c7e4;
+  /*
+   * Stilauswahl (agent-driven-interactions/47): die benannten Farbwelten der Beispieldaten, je Grund, Text und
+   * Akzent (Text und Akzent mindestens 4,5 : 1 auf dem Grund). Sie gelten nur in den Proben, nie im Rahmen.
+   */
+  --style-ink-ground: #202435;
+  --style-ink-text: #f3f5ff;
+  --style-ink-accent: #bbb5ff;
+  --style-paper-ground: #f6f0df;
+  --style-paper-text: #30271c;
+  --style-paper-accent: #93341b;
+  --style-mint-ground: #d4f5e1;
+  --style-mint-text: #072e2c;
+  --style-mint-accent: #116655;
   --sans: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
   --reader-sans: 'Inter', var(--sans);
   --reader-serif: 'Source Serif 4', Georgia, serif;

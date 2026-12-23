@@ -1,3 +1,4 @@
+import { workflowStores } from '@tests/fakes/workflow-profile'
 import { describe, expect, it } from 'vitest'
 import { workflow } from '@src/shared/contract/workflow'
 import { routeWorkflow, type WorkflowParts } from '@src/main/ipc/routes/workflow'
@@ -14,9 +15,9 @@ const windowIn = (environment: string) => ({ kind: 'window', environment }) as u
 function routes() {
   const { appData, files } = memoryAppData()
   const parts = {
+    ...workflowStores(appData),
     files: memoryFiles({}),
     board: { state: {}, watch: {} },
-    appData,
     registry: {
       environmentOf: (page: { environment?: string }) =>
         page.environment ? { path: page.environment, name: '' } : null

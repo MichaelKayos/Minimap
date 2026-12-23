@@ -17,37 +17,26 @@
  * ohne Werkzeug am Leben.
  */
 import { randomBytes, randomUUID } from 'node:crypto'
-import * as v from 'valibot'
-import { sessionIdSchema, type AbsolutePath, type SessionId } from '../../shared/brands'
+import type { AbsolutePath, SessionId } from '../../shared/brands'
 import { sameFolder, type PathPlatform } from '../../shared/path-containment'
 import type { HandoffRecord, ResultWay } from '../../shared/studio/handoff'
 import type { HandoffBodyWords } from '../../shared/studio/handoff-result'
 import { MAX_CHECKS, type CheckEvidence } from '../../shared/studio/check-tab'
 import type { StudioRefusal } from '../../shared/studio/studio-refusal'
 import { studioMcpConfig } from '../../shared/studio/studio-tool'
+import { NO_MCP_SERVERS } from '../../shared/mcp/server-switch'
 import { isRecord } from '../../shared/util/as-object'
-import { APP_FILES, type AppData } from '../ports/app-data'
+import type { StudioProfile, ToolSession } from '../ports/studio-profile'
 import type { Disposable } from '../ports/disposable'
 import type { EnvironmentFiles } from '../ports/environment-files'
 import type { StudioToolCalls } from '../ports/local-tools'
 import type { Logger } from '../ports/logger'
-import type { StudioPipeListener, StudioToolHost } from '../ports/studio-tool'
-import { createHandoffJournal } from './handoff-journal'
+import type { StudioPipeListener, LocalToolHost } from '../ports/studio-tool'
 import { createToolGateway, type ToolGatewayParts, type ToolGrant } from './tool-gateway'
 import { reportResult } from './tool-report'
 
-/** So viele Sessions mit Werkzeug merkt sich die App höchstens. */
-const MAX_SESSIONS = 500
 /** So viele Abweisungen stehen je Auftrag im Verlauf. */
 const MAX_REFUSALS = 10
-
-const absolute = v.pipe(v.string(), v.nonEmpty(), v.brand('AbsolutePath'))
-const toolSessionSchema = v.object({
-  key: v.pipe(v.string(), v.regex(/^[a-z0-9-]{1,64}$/)),
-  environment: absolute,
-  root: absolute
-})
-type ToolSession = v.InferOutput<typeof toolSessionSchema>
 
 /** Ein Start mit Werkzeug: die Datei für `--mcp-config`, danach `bind` mit der Session oder `cancel`. */
 interface ToolStart {
@@ -57,8 +46,8 @@ interface ToolStart {
 }
 
 interface StudioToolParts {
-  host: StudioToolHost | undefined
-  appData: AppData
+  host: LocalToolHost | undefined
+  studioProfile: StudioProfile
   files: EnvironmentFiles
   platform: PathPlatform
   /** Die PID der Session laut `claude agents`. */
@@ -71,58 +60,53 @@ interface StudioToolParts {
   check?: ToolGatewayParts['check']
   /** Eine Prüftab-Freigabe endete. */
   approvalEnded?: ToolGatewayParts['approvalEnded']
+  /** Die Werkzeuge des Dev-Browsers nach allen Prüfungen der Identität (agent-driven-interactions/61). */
+  dev?: ToolGatewayParts['dev']
+  /** Die letzte Verbindung eines Grants ist zu. */
+  connectionEnded?: ToolGatewayParts['connectionEnded']
+  /** Die zuletzt geprüfte Fassung eines Prototyps unter einem Grant (agent-driven-interactions/63). */
+  checkedVersion?: (grantId: string, prototype: string) => number | undefined
 }
 
 export function createStudioTool(parts: StudioToolParts) {
-  const { host, appData, log } = parts
-  const journal = createHandoffJournal(appData)
+  const { host, studioProfile, log } = parts
+  const journal = studioProfile.journal
   const listeners = new Set<(environment: AbsolutePath) => void>()
   /** Der jüngste Grant je Datei; ein neuer ersetzt ihn (`superseded`). */
   const current = new Map<string, ToolGrant>()
   /** Das letzte Schreiben je Datei: nie zwei zugleich, sie teilten sich `<key>.json.part`. */
   const writing = new Map<string, Promise<AbsolutePath | undefined>>()
   let listening: Promise<StudioPipeListener | undefined> | undefined
+  /** Nach `dispose` gibt das Werkzeug keinen Grant mehr (erweiterungen/36). */
+  let disposed = false
 
   const gateway = createToolGateway({
     now: parts.now ?? (() => Date.now()),
     token: parts.token ?? (() => randomBytes(32).toString('base64url')),
     platform: parts.platform,
     pidOf: parts.pidOf,
-    report: (grant, input) => reportResult({ files: parts.files, journal, words: parts.words, log }, grant, input),
+    report: (grant, input) =>
+      reportResult(
+        { files: parts.files, journal, words: parts.words, log, checkedVersion: parts.checkedVersion },
+        grant,
+        input
+      ),
     // Nach dem Einlösen braucht die Datei das Token nicht mehr; vor dem nächsten Wecken kommt ein neues.
     redeemed: (grant) => {
       const still = (): boolean => current.get(grant.key) === grant
       if (still()) void rewrite(grant.key, '', still)
     },
     refused: noteRefusal,
-    check: (grant, tool, input) => parts.check?.(grant, tool, input) ?? Promise.resolve({ reason: 'no-check-tab' }),
-    approvalEnded: (grant, end) => parts.approvalEnded?.(grant, end)
+    check: (grant, tool, input, serial) =>
+      parts.check?.(grant, tool, input, serial) ?? Promise.resolve({ reason: 'no-check-tab' }),
+    approvalEnded: (grant, end) => parts.approvalEnded?.(grant, end),
+    dev: (grant, tool, input) => parts.dev?.(grant, tool, input) ?? Promise.resolve({ reason: 'unknown-tool' }),
+    connectionEnded: (grant) => parts.connectionEnded?.(grant)
   })
 
-  function sessions(): Record<string, ToolSession> {
-    try {
-      const all = appData.read(APP_FILES.studioTool)
-      if (!isRecord(all)) return {}
-      const out: Record<string, ToolSession> = {}
-      for (const [id, entry] of Object.entries(all).slice(-MAX_SESSIONS)) {
-        const parsed = v.safeParse(toolSessionSchema, entry)
-        if (v.is(sessionIdSchema, id) && parsed.success) out[id] = parsed.output
-      }
-      return out
-    } catch {
-      return {}
-    }
-  }
-
-  function remember(session: SessionId, entry: ToolSession): void {
-    try {
-      appData.update(APP_FILES.studioTool, (now) => {
-        const kept = Object.entries(isRecord(now) ? now : {}).filter(([id]) => id !== session)
-        return Object.fromEntries([...kept.slice(-(MAX_SESSIONS - 1)), [session, entry]])
-      })
-    } catch (error) {
-      log.error('Studio-Werkzeug merken', error)
-    }
+  const sessions = studioProfile.sessions
+  function remember(session: SessionId, entry: ToolSession) {
+    if (!studioProfile.remember(session, entry)) log.error('Studio-Werkzeug merken', 'io')
   }
 
   function listen(): Promise<StudioPipeListener | undefined> {
@@ -226,7 +210,7 @@ export function createStudioTool(parts: StudioToolParts) {
     available: (): boolean => !!host?.server,
     /** Ein Start aus dem Studio: die Datei für `--mcp-config`; `undefined` ohne Werkzeug (Dateiweg). */
     async start(environment: AbsolutePath, root: AbsolutePath): Promise<ToolStart | undefined> {
-      if (!host?.server) return undefined
+      if (!host?.server || disposed) return undefined
       const entry: ToolSession = { key: randomUUID(), environment, root }
       const issued = await issue(entry)
       if (!issued) return undefined
@@ -236,17 +220,19 @@ export function createStudioTool(parts: StudioToolParts) {
           gateway.bind(issued.grant.id, session)
           remember(session, entry)
         },
+        // Auch ein Start, der als gescheitert gilt, kann laufen: Die Datei bleibt ohne Server, sonst endet die
+        // Session beim Wecken an ihrem `--mcp-config` (R1).
         cancel() {
           gateway.revoke(issued.grant.id, 'revoked')
           current.delete(entry.key)
-          void host.removeConfig(entry.key)
+          void host.writeConfig(entry.key, NO_MCP_SERVERS)
         }
       }
     },
     /** Vor dem Wecken einer Session mit Werkzeug: nur der Inhalt ihrer Datei, mit neuem Token. */
     async wake(session: SessionId): Promise<void> {
       const entry = sessions()[session]
-      if (entry) await issue(entry, session)
+      if (entry && !disposed) await issue(entry, session)
     },
     /** Wie das Ergebnis eines Auftrags an diese Session zurückkommt (Q15, N4, N15). */
     resultWay(session: SessionId): ResultWay {
@@ -272,18 +258,39 @@ export function createStudioTool(parts: StudioToolParts) {
       endApproval: gateway.endApproval,
       approval: gateway.approval,
       allows: gateway.allows,
+      stepRefusal: gateway.stepRefusal,
       revoke: gateway.revoke
     },
-    /** Ein App-geprüfter Beleg aus dem Prüftab am Auftrag: Daraus folgt „im Prüftab geprüft“ (ticket 18). */
-    recordCheck(grant: ToolGrant, task: string | undefined, evidence: CheckEvidence): void {
-      patchRecord(grant, task, (now) => ({ ...now, checks: [...(now.checks ?? []), evidence].slice(-MAX_CHECKS) }))
+    /**
+     * Ein App-geprüfter Beleg aus dem Prüftab am Auftrag: Daraus folgt „im Prüftab geprüft“ (ticket 18). Die Fassung
+     * (agent-driven-interactions/63) trägt er nur, wenn der Auftrag dem Prototyp des Prüftabs gilt: Derselbe Schlüssel
+     * wie der Nachweis in `report_result`.
+     */
+    recordCheck(
+      grant: ToolGrant,
+      task: string | undefined,
+      evidence: CheckEvidence,
+      at?: { prototype: string; version: number }
+    ): void {
+      patchRecord(grant, task, (now) => {
+        const stamped = at && now.prototype === at.prototype ? { ...evidence, version: at.version } : evidence
+        return { ...now, checks: [...(now.checks ?? []), stamped].slice(-MAX_CHECKS) }
+      })
     },
     /** Das Journal einer Umgebung hat sich geändert (eine Abweisung steht im Verlauf). */
     onChanged(listener: (environment: AbsolutePath) => void): Disposable {
       listeners.add(listener)
       return { dispose: () => listeners.delete(listener) }
     },
+    /**
+     * Ende mit der App oder beim Abschalten des Studios (erweiterungen/36): Die Pipe schließt, die Grants dieses Laufs
+     * sind widerrufen, und weder `start` noch `wake` geben einen neuen. Die Dateien bleiben; wieder eingeschaltet weckt
+     * ein neues Werkzeug die Sessions mit neuem Token.
+     */
     dispose(): void {
+      disposed = true
+      for (const grant of current.values()) gateway.revoke(grant.id, 'revoked')
+      current.clear()
       listeners.clear()
       void listening?.then((listener) => listener?.dispose())
       listening = undefined

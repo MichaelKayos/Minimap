@@ -13,7 +13,7 @@ import type { DesignSystemsSnapshot } from '../../shared/studio/design-systems-m
 import type { PatchReason } from '../../shared/studio/prototype-file'
 import type { EnvironmentFiles } from '../ports/environment-files'
 import { DESIGN_SYSTEMS_FOLDER } from './design-systems-read'
-import { STUDIO_FOLDER } from './read'
+import { STUDIO_FOLDER } from '../../shared/studio/folder'
 
 /** Die Projekteinstellung, relativ zur Umgebung. */
 export const DESIGN_SETTINGS_FILE = childEntry(STUDIO_FOLDER, 'design-systems.json')

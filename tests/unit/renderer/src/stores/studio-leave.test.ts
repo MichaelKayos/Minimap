@@ -5,6 +5,7 @@ import { beforeEach, it, expect } from 'vitest'
 import { browser } from '@src/shared/contract/browser'
 import { useBrowserTabsStore } from '@src/renderer/src/stores/browser-tabs'
 import { useEditingStore } from '@src/renderer/src/stores/editing'
+import { useStudioStore } from '@src/renderer/src/stores/studio'
 import { useViewStore } from '@src/renderer/src/stores/view'
 import { useDialogsStore } from '@src/renderer/src/stores/dialogs'
 import { fakeApi } from '../../../api-module'
@@ -20,6 +21,8 @@ beforeEach(async () => {
   api.app.checkingLeave.mockImplementation(() => undefined as never)
   api.app.answerLeave.mockImplementation(() => undefined as never)
   const tabs = useBrowserTabsStore()
+  // Das Studio meldet seinen Sprung zur Seite an (erweiterungen/30).
+  useStudioStore()
   scope.run(() => {
     tabs.follow()
     useEditingStore().follow()

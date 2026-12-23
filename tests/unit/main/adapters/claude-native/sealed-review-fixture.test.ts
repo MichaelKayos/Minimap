@@ -8,6 +8,7 @@ import { sealedReview } from '@src/main/adapters/claude-native/sealed-review'
 import type { Print } from '@src/main/adapters/claude-native/access'
 import { help, probe } from './test-protocol'
 import { sid } from '@tests/fakes/session-id'
+import { cliCallsOver } from '@tests/fakes/cli-calls'
 
 const sessionId = 'e27bedb3-e7c3-49ad-b11b-a1a8435f1072'
 const auth = {
@@ -52,7 +53,7 @@ function review(turn: Print) {
     }
     return turn(args, options, stdout)
   })
-  const run = sealedReview(print, async () => true, new AbortController().signal)
+  const run = sealedReview(cliCallsOver(print), async () => true, new AbortController().signal)
   return run({
     sessionId: sid(sessionId),
     model: 'sonnet',

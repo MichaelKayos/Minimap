@@ -1,3 +1,4 @@
+import { jsonExtensions } from '@src/main/adapters/app-data/extension-profile'
 /**
  * Der Autoren-Weg als Ganzes (erweiterungen/13, Abnahme 3, Research A-15): Was eine Session aus der Vorlage „Neue
  * Erweiterung“ mit den Werkzeugen tut – Gerüst, Bau, Neubau – läuft im Entwicklungsordner ohne Vertrauensfrage: Der
@@ -14,7 +15,9 @@ import { extensionUrl } from '@src/shared/extension-api/hosting'
 import { pathPlatformFor } from '@src/shared/path-containment'
 import { build, scaffold } from '@src/main/adapters/extension-tools/offline'
 import { environmentFiles } from '@src/main/adapters/node-files/text-files'
-import { createExtensionDevelopment } from '@src/main/ipc/plugins/extension-development'
+import { createCapabilities } from '@src/main/ipc/plugins/capabilities'
+import { createExtensionDevelopment } from '@src/main/ipc/plugins/extension-development/development'
+import { exemptOf } from '@src/main/ipc/plugins/trust-exemption'
 import { createUserExtensions } from '@src/main/ipc/plugins/user-extensions'
 import { memoryAppData } from '@tests/fakes/app-data'
 
@@ -39,21 +42,27 @@ afterAll(() => rmSync(root, { recursive: true, force: true }))
 async function loader(on: boolean) {
   const { appData } = memoryAppData()
   const development = createExtensionDevelopment({
-    data: appData,
+    data: jsonExtensions(appData, { error: () => {} }),
     files: environmentFiles,
     userFolder: absolutePath(join(root, 'nutzerdaten')),
     platform: pathPlatformFor(process.platform)
   })
   // Nach dem Gerüst wählt der Nutzer den Ordner der neuen Erweiterung als Entwicklungsordner.
   expect(await development.choose(folder)).toEqual({ folder })
-  development.setOn(on)
+  // Die Erweiterungs-Entwicklung an heißt Entwicklermodus an (erweiterungen/32): ihr Anbieter im Register.
+  const capabilities = createCapabilities(() => ['extension-development'])
+  if (on)
+    capabilities.add('extension-development', 'trust-exemption', {
+      covers: ({ id, environment }) => ({ value: development.coversExtension(id, environment) }),
+      folder: () => ({ value: development.folder() })
+    })
   return createUserExtensions({
     files: environmentFiles,
     userFolder: absolutePath(join(root, 'nutzerdaten')),
     appVersion: '0.1.0',
     reserved: [],
-    data: appData,
-    development
+    data: jsonExtensions(appData, { error: () => {} }),
+    exempt: exemptOf(capabilities, { error: () => undefined })
   })
 }
 

@@ -1,3 +1,5 @@
+import { gitFolder } from '../../../shared/git/worktrees'
+import { sameFolder } from '../../../shared/path-containment'
 import type { Disposable } from '../../ports/disposable'
 import type { CheckoutWriter, NativeFolders } from '../../ports/native-folders'
 import { randomUUID } from 'node:crypto'
@@ -37,6 +39,11 @@ interface Transfer {
 
 function destination(parts: ShellDependencies, root: AbsolutePath, input: Input, handoff?: Transfer) {
   return async () => {
+    if (input.worktree) {
+      if (input.folder || handoff) return undefined
+      const known = parts.worktrees.rootsOf(root).find((path) => sameFolder(path, input.worktree!, parts.pathPlatform))
+      return known ? gitFolder(known) : undefined
+    }
     if (!handoff || handoff.cwd === root) return target(parts.files, root, input.folder)
     return parts.worktrees.rootsOf(root).includes(handoff.cwd) ? handoff.cwd : undefined
   }

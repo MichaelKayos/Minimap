@@ -1,0 +1,14 @@
+{
+  "type": "user",
+  "session_id": "e27bedb3-e7c3-49ad-b11b-a1a8435f1072",
+  "parent_tool_use_id": null,
+  "message": {
+    "role": "user",
+    "content": [
+      {
+        "type": "text",
+        "text": "Prüfe das Material.\n{\"brief\":\"Anmeldung\",\"revision\":\"abc123\",\"sources\":[]}"
+      }
+    ]
+  }
+}

@@ -135,7 +135,7 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
     expect(await findings(platformChoice, code)).toEqual([])
   })
 
-  it('erlaubt TanStack AI nur hinter dem eigenen Adapter', async () => {
+  it('lässt TanStack AI nirgends zu, auch nicht in der Anzeige des nativen Chats (ADR 0044)', async () => {
     const sample = "import type { TextAdapter } from '@tanstack/ai-claude-code/byok'\nexport type X = TextAdapter\n"
     const dynamic = "export const x = import('@tanstack/ai-codex')\n"
     expect(await findings(probe.ports, sample)).toContainEqual(
@@ -144,7 +144,13 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
     expect(await findings(probe.app, dynamic)).toContainEqual(
       expect.stringMatching(/^no-restricted-syntax: .*TanStack AI/)
     )
-    expect(await findings('src/main/adapters/tanstack-ai/probe.ts', sample)).toEqual([])
+    const display = "import { useChat } from '@tanstack/ai-vue'\nexport const x = useChat\n"
+    expect(await findings('src/renderer/src/composables/use-native-stream.ts', display)).toContainEqual(
+      expect.stringMatching(/^no-restricted-imports: .*TanStack AI/)
+    )
+    expect(await findings('src/main/adapters/codex/probe.ts', sample)).toContainEqual(
+      expect.stringMatching(/^no-restricted-imports: .*TanStack AI/)
+    )
   })
 
   it('lässt das Agent SDK und die Leser der Claude-Dateien nur hinter ClaudeData zu', async () => {

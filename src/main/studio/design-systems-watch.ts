@@ -30,7 +30,7 @@ import type { Connection } from '../ports/connection'
 import { DESIGN_SETTINGS_FILE, readDesignSettings } from './design-systems-default'
 import { findUnsetDesignFiles } from './design-systems-discover'
 import { readDesignSystems, writeTokens, type WorktreeOf } from './design-systems-read'
-import { STUDIO_FOLDER } from './read'
+import { STUDIO_FOLDER } from '../../shared/studio/folder'
 import { tokensById, type TokenBlocks } from './token-blocks'
 import { switchesEnvironment } from './environment-switch'
 
@@ -133,8 +133,14 @@ class DesignSystemsOfWindow implements Disposable {
     for (const watch of this.watches) watch.close()
     const studio = join(environment, ...STUDIO_FOLDER.split('/'))
     this.watches = [
-      this.parts.watcher.watch(studio, DESIGN_SYSTEMS_RULE, this.changed(studio)),
-      this.parts.watcher.watch(environment, ROOT_DESIGN_RULE, this.changed(environment))
+      this.parts.watcher.watch(studio, DESIGN_SYSTEMS_RULE, this.changed(studio), {
+        environment,
+        owner: 'studio.design-systems'
+      }),
+      this.parts.watcher.watch(environment, ROOT_DESIGN_RULE, this.changed(environment), {
+        environment,
+        owner: 'studio.design-systems'
+      })
     ]
     void this.snapshot.refresh()
   }

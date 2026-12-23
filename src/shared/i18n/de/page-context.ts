@@ -6,6 +6,25 @@ export const pageContext = {
   quickActions: 'Schnellaktionen',
   /** Kopf des Kontexts, den der Auftrag mitbekommt; die Zeilen folgen. */
   heading: 'Was ich gerade sehe:',
+  /** Zeilen unter der Seite (agenten-zugriff/05): dieselbe Fassung zeigt `view.show`. */
+  facts: {
+    line: (line: number): string => `Zeile ${line}`,
+    selection: (from: number, to: number): string =>
+      from === to ? `Auswahl in Zeile ${from}` : `Auswahl Zeile ${from}–${to}`,
+    status: (word: string): string => `Status: ${word}`,
+    unknownStatus: 'unbekannt',
+    ticket: (ticket: string): string => `Ticket: ${ticket}`,
+    filter: (filter: string): string => `Filter: ${filter}`,
+    beside: (label: string): string => `Daneben: ${label}`,
+    base: {
+      head: 'gegen HEAD',
+      index: 'im Index',
+      worktree: 'im Arbeitsordner',
+      commit: 'eines Commits',
+      stash: 'eines Stashs',
+      branch: 'gegen den Branch'
+    }
+  },
   pages: {
     grid: 'Alle Sessions',
     file: 'Datei',

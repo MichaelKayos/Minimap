@@ -1,6 +1,7 @@
 import { computed, onMounted, ref, shallowRef, watch } from 'vue'
 import { sameTarget, targets } from '../../../shared/provider-settings'
-import type { ProviderTarget, ProviderOffer } from '../../../shared/sessions/provider-offer'
+import type { ProviderOffer } from '../../../shared/sessions/provider-offer'
+import type { ProviderTarget } from '../../../shared/sessions/provider-target'
 import { api } from '../app/api'
 import { useProviderSettingsStore } from '../stores/provider-settings'
 import { useSettingsStore } from '../stores/settings'

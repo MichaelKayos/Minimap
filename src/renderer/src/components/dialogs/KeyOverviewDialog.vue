@@ -9,11 +9,13 @@ import { buildKeyOverview } from '../../../../shared/key-overview'
 import { filterOverview } from '../../../../shared/key-overview-filter'
 import type { WindowKind } from '../../../../shared/key-catalog'
 import { corePlugins } from '../../../../shared/plugins'
+import { switchedOff } from '../../../../shared/plugins/order'
 import { stoppedCommands } from '../../../../shared/plugins/registry'
 import { api } from '../../app/api'
-import { useMessages } from '../../composables/use-i18n'
+import { currentLanguage, useMessages } from '../../composables/use-i18n'
 import { keyOverviewKey, rangeParts, SCROLL_STEP } from '../../menus/key-overview-keys'
 import { useSettingsStore } from '../../stores/settings'
+import { useUserExtensionsStore } from '../../stores/user-extensions'
 import MarkedText from '../search/MarkedText.vue'
 import AppIcon from '../ui/AppIcon.vue'
 import ModalDialog from '../ui/ModalDialog.vue'
@@ -27,12 +29,15 @@ const t = useMessages()
 const query = ref('')
 // Ohne die Befehle abgeschalteter Erweiterungen (erweiterungen/07).
 const settings = useSettingsStore()
+// Dazu die geltenden Kürzel der laufenden Nutzer-Erweiterungen, nur im Fenster einer Umgebung (erweiterungen/28).
+const users = useUserExtensionsStore()
 const areas = computed(() =>
   buildKeyOverview({
     host: api.host.id,
     window: props.windowKind,
     m: t.value,
-    stopped: stoppedCommands(corePlugins, settings.values.disabledPlugins)
+    stopped: stoppedCommands(corePlugins, switchedOff(corePlugins, settings.values.pluginSwitches)),
+    ...(props.windowKind === 'environment' && { added: users.keyParts(currentLanguage()).added })
   })
 )
 const found = computed(() => filterOverview(areas.value, query.value))

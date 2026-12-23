@@ -52,6 +52,11 @@ export const board: Pick<
       back: 'Back to backlog',
       clear: 'Clear selection',
       hint: 'Select open tickets. Later backlog changes will not expand the package.',
+      withPr: 'Minimap creates a work context, worktree, branch and unpublished PR.',
+      showPr: 'Open PR',
+      createPr: 'Create local PR',
+      prFailure:
+        'Tickets linked. The PR could not be saved. Check the branch and reconcile any differing ticket versions in the worktree.',
       automatic: 'Minimap creates a dedicated worktree and a work context.',
       empty: 'No more open tickets available.',
       saving: 'Saving…',
@@ -99,7 +104,6 @@ export const board: Pick<
     allSunset: 'All features in this folder have been sunset.',
     epics: {
       sectionTitle: 'Epics',
-      sectionNote: 'Features that belong together. A click opens the epic with all its features.',
       looseTitle: 'Other features',
       toggle: (title, open) => `${open ? 'Collapse' : 'Expand'} ${title}`,
       count: (count) => (count === 1 ? '1 epic' : `${count} epics`),
@@ -115,6 +119,7 @@ export const board: Pick<
       needsYou: 'needs you:',
       running: 'running:',
       more: (count) => `+${count}`,
+      autopilotShare: (on, of) => `${on}/${of}`,
       inEpic: 'in',
       searchAll: 'Search features and epics',
       searchEpic: 'Search features in this epic',
@@ -150,6 +155,19 @@ export const board: Pick<
       epic: 'Epic …',
       removeFromEpic: 'Remove from epic',
       sunset: 'This feature has been sunset.'
+    },
+    priority: {
+      moveUp: 'Move up',
+      moveDown: 'Move down',
+      local: 'saved locally',
+      position: (title, at, of) => `${title}: position ${at} of ${of}`,
+      refused: {
+        'not-ready': 'Order not saved: the configuration is still loading.',
+        unlisted: 'Order not saved: the epic is not listed in workflow.json.',
+        changed: 'Order not saved: the configuration changed in the meantime.',
+        invalid: 'Order not saved: the configuration is invalid.',
+        failed: 'Order not saved: writing failed.'
+      }
     }
   },
   counts: {

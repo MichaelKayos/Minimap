@@ -27,6 +27,8 @@ const deliveryReasonSchema = v.union([
     'claimed',
     'received',
     'mailbox',
+    'recipient-busy',
+    'resolved',
     'repeated-task',
     'repeated-failure',
     'cycle',
@@ -83,6 +85,8 @@ export const deliverySchema = v.object({
   startedAt: v.optional(instant),
   coordinated: v.optional(v.boolean()),
   reason: v.optional(deliveryReasonSchema),
+  /** Der Auftrag, der den Empfänger belegt, zum Grund `recipient-busy`. */
+  blockedBy: v.optional(v.object({ threadId: inboxIdSchema, messageId: inboxIdSchema })),
   attempt: timestamp,
   updatedAt: instant,
   sessionId: v.optional(sessionIdSchema),

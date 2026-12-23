@@ -177,6 +177,21 @@ describe('Vermerk und Spezifikation', () => {
       editedFeatureSpec(current, { title: 'T' }, { title: 'Neu', description: 'D', epic: '' }, 'de')
     ).not.toContain('epic')
   })
+
+  it('editedFeatureSpec: setzt oder entfernt autopilot: true mit „Speichern“, ohne Angabe bleibt es (always-on-agents/20)', () => {
+    const current = '---\ntitle: T\nepic: e1\n---\n'
+    expect(editedFeatureSpec(current, { title: 'T' }, { title: 'T', description: '', autopilot: true }, 'de')).toBe(
+      '---\ntitle: T\nepic: e1\nautopilot: true\n---\n'
+    )
+    const marked = '---\ntitle: T\nautopilot: true\nepic: e1\n---\n'
+    expect(editedFeatureSpec(marked, { title: 'T' }, { title: 'T', description: '' }, 'de')).toBe(marked)
+    expect(editedFeatureSpec(marked, { title: 'T' }, { title: 'T', description: '', autopilot: false }, 'de')).toBe(
+      current
+    )
+    expect(
+      editedFeatureSpec(undefined, { title: 'T' }, { title: 'Neu', description: '', autopilot: true }, 'de')
+    ).toMatch(/^---\ntitle: "Neu"\nautopilot: true\n---\n/)
+  })
 })
 
 describe('linkedSessionSpec (sessions/54)', () => {

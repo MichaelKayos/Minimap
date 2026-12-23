@@ -8,6 +8,7 @@ import { targets } from '@src/shared/provider-settings'
 import { accountId } from '@src/shared/sessions/native-values'
 import type { NativeCapabilities } from '@src/shared/sessions/native-provider'
 import type { TemplateAgent } from '@src/shared/workflow/template-agent'
+import { usePluginStates } from '@src/renderer/src/composables/use-plugin-states'
 import NewAgentOptions from '@src/renderer/src/components/dialogs/NewAgentOptions.vue'
 
 const config = {
@@ -137,5 +138,13 @@ it('verweigert fehlende Lesegrenzen und prüft beim Wiederholen auch Ordner und 
   await flushPromises()
   expect(wrapper.text()).toContain('Kontingent')
   expect(api.native.open).not.toHaveBeenCalled()
+  wrapper.unmount()
+})
+it('ohne Inbox bietet die Rollenwahl die Rückfall-Vorgaben des Kerns an (erweiterungen/26, Offen 1 b)', async () => {
+  const { wrapper } = setup()
+  usePluginStates().setEnabled('inbox', false)
+  await flushPromises()
+  const options = wrapper.findAll('select[name=default-agent] option').map((option) => option.attributes('value'))
+  expect(options).toEqual(['', 'chiefOfStaff', 'orchestrator'])
   wrapper.unmount()
 })

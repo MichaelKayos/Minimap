@@ -74,6 +74,7 @@ export async function discardIncomplete(
   if (!removed.ok) return removed
   memory.markRemoved(environmentPath, [entry.path])
   halfCreated.forget(environmentPath, entry.path)
+  if (await sources.protectRemoval?.(environmentPath, branch)) return { ok: false, reason: 'branch-kept' }
   const deleted = await sources.cli.forceDeleteBranch(environmentPath, branch)
   return succeeded(deleted) ? { ok: true } : { ok: false, reason: 'branch-kept' }
 }

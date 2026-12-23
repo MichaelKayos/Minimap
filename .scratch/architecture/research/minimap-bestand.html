@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Minimap · Markierungen wiederfinden</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5f5ef;color:#192f31;font:16px/1.55 system-ui,sans-serif}
+main{max-width:1080px;margin:auto;padding:32px clamp(18px,5vw,64px)}
+header,footer{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;font-size:14px}
+header{border-bottom:1px solid #becbc6;padding-bottom:18px}
+h1{font-size:clamp(30px,5vw,52px);letter-spacing:-.05em;line-height:1.08;margin:36px 0 12px}
+h2{font-size:21px;margin:6px 0 14px;letter-spacing:-.025em}
+p{max-width:72ch;margin:0 0 18px}
+a{color:#006454;text-underline-offset:3px}
+small{font-size:13px;font-weight:650;letter-spacing:.04em}
+section{display:grid;grid-template-columns: minmax(210px, 1fr) 2fr;background:white;border:1px solid #cad3cd;border-radius:14px;overflow:hidden;margin:26px 0}
+nav{background:#e8ede8;padding:18px 12px}
+button{font:inherit;text-align:left;display:block;width:100%;border:0;border-radius:7px;background:none;color:inherit;padding:12px;cursor:pointer}
+button:hover{background:#d6e3dc}
+button[aria-pressed=true]{background:#164f46;color:white}
+article{padding:clamp(18px,4vw,36px)}
+ol{padding-left:22px}
+li{padding:4px 0 8px 8px}
+li::marker{font-weight:bold;color:#187360}
+aside{padding:16px;background:#eff6ed;border-left:4px solid #237865}
+details{border-top:1px solid #cad3cd;padding:14px 0}
+summary{cursor:pointer;font-weight:600}
+details p{margin:12px 0}
+footer{margin-top:24px;color:#49615d}
+@media(max-width:660px){section{grid-template-columns:1fr}nav{padding:8px}button{padding:8px}}
+</style>
+<main>
+<header><b>Minimap　/　Design-Studio　/　<a href="../../../.scratch/design-studio/issues/19-reanchoring.md">Ticket 19</a></b><span>Rekonstruktion · 30fb9f4</span></header>
+<h1>Markierungen wiederfinden</h1>
+<p>Was passiert mit einer Rückmeldung, wenn sich der Prototyp ändert? Wähle einen Fall und verfolge den Weg von der Zuordnung bis zum sichtbaren Ergebnis.</p>
+<section>
+<nav aria-label="Beispielfall">
+<button aria-pressed="true">Eindeutiger Treffer</button>
+<button aria-pressed="false">Zwei ähnliche Treffer</button>
+<button aria-pressed="false">Bestätigtes Ziel</button>
+<button aria-pressed="false">Doppelte Zuordnung</button>
+<button aria-pressed="false">Verborgenes Ziel</button>
+</nav>
+<article aria-live="polite">
+<small>STUDIO　/　ABLAUF</small>
+<h2 id="title"></h2>
+<ol id="steps"></ol>
+<aside id="outcome"></aside>
+</article>
+</section>
+<details open><summary>Woher wissen wir das?</summary>
+<p>Die Beispiele beginnen auf derselben Route. Die Punktwerte sind gewählt, die Regeln stammen aus dem Code. Die Links führen zum untersuchten Commit auf GitHub.</p>
+<p id="links"></p>
+<p><b>26 Tests bestanden</b> · 21 zur Zuordnung und 5 zur Anzeige im Renderer. Der lokale Testlauf prüfte diese beiden Module am 21. Dezember 2026. Die Zahlen beziehen sich auf alle fünf Fälle zusammen und weitere Regeln der Module.</p>
+</details>
+<details><summary>Was ist noch offen?</summary>
+<p>Die Seite erklärt fünf ausgewählte Fälle. Die Beispiele führen keinen Browser und keine echte Zuordnung aus. Die Darstellung im laufenden Studio wurde hier nicht überprüft. Die genaue Absicht hinter den Grenzwerten lässt sich aus ihrem Zahlenwert allein nicht ableiten.</p>
+<p>Eine historische Produktidee, Session, ein Worktree und ein Pull Request wurden diesem Ticket hier nicht zugeordnet. <a href="ecs-studio.md">Zum Integrationsvorschlag für die Projektkarte</a></p>
+</details>
+<footer><span>Lokale Momentaufnahme · 21. Dezember 2026</span><a href="https://github.com/MichaelKayos/Minimap/pull/268">Projektkarte · PR #268</a></footer>
+</main>
+<script>
+const cases = [
+  ['Ein Ziel wird automatisch zugeordnet', 'Der beste Treffer hat einen passenden Projektschlüssel und 95 Punkte.', 'Der zweite erreicht 60. Der Abstand von 35 erfüllt die Grenze von 30.', 'Das Ziel ist sichtbar und hat eine Position auf der Seite.', 'Zugeordnet · Der Marker erscheint am Ziel.', 284, 102],
+  ['Das Studio lässt die Auswahl offen', 'Zwei Kandidaten erreichen 95 und 70 Punkte.', 'Beide liegen über der Vorschlagsschwelle von 45. Der Abstand beträgt nur 25.', 'Das Studio kann die Kandidaten zur Auswahl anbieten.', 'Mehrdeutig · Kein automatischer Marker.', 284, 109],
+  ['Eine frühere Bestätigung zählt', 'Die Person hat ein Ziel ohne Projektschlüssel bereits bestätigt.', 'Genau ein Element passt zum gespeicherten Abdruck.', 'Diese Bestätigung hat Vorrang vor der üblichen Punktentscheidung. Das Element ist sichtbar.', 'Zugeordnet · Der Marker erscheint auch ohne Projektschlüssel.', 317, 125],
+  ['Zwei Ziele landen auf einem Element', 'Eine Rückmeldung enthält zwei Ziele.', 'Beide werden zunächst automatisch demselben Element zugeordnet.', 'Die Gruppenprüfung nimmt beide Zuordnungen zurück. Bei zwei getrennten Rückmeldungen wäre dieselbe Position erlaubt.', 'Mehrdeutig · Die Rückmeldung erhält hier keinen Marker.', 330, 179],
+  ['Gefunden und trotzdem unsichtbar', 'Eine Rückmeldung hat ein einzelnes eindeutig erkanntes Ziel.', 'Das Element ist verborgen und liefert keine sichtbare Fläche.', 'Die Oberfläche zeigt den Zustand „Verborgen“. Ein Marker braucht eine sichtbare Position.', 'Verborgen · Die Zuordnung bleibt erhalten.', 298, 209]
+]
+const root = 'https://github.com/MichaelKayos/Minimap/blob/30fb9f4c4456c94a25ea39e08a69a9ee8dee4114/'
+const buttons = document.querySelectorAll('button')
+function showCase(index) {
+  const [title, first, second, third, outcome, rule, test] = cases[index]
+  buttons.forEach((button, at) => button.setAttribute('aria-pressed', String(at === index)))
+  document.querySelector('#title').textContent = title
+  document.querySelector('#steps').replaceChildren(...[first, second, third].map(text => {
+    const item = document.createElement('li')
+    item.textContent = text
+    return item
+  }))
+  document.querySelector('#outcome').textContent = outcome
+  const links = document.querySelector('#links')
+  links.replaceChildren()
+  for (const [label, path] of [['Regel', 'src/shared/studio/reanchor.ts#L'+rule], ['Zugehöriger Test', 'tests/unit/shared/studio/reanchor.test.ts#L'+test], ['Anzeige', 'src/renderer/src/studio/anchoring.ts#L17'], ['Markerposition', 'src/renderer/src/studio/anchoring.ts#L82']]) {
+    const link = document.createElement('a')
+    link.href = root + path
+    link.textContent = label
+    links.append(link, '　')
+  }
+}
+buttons.forEach((button, index) => button.addEventListener('click', () => showCase(index)))
+showCase(0)
+</script>
+</html>

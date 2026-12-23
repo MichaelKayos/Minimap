@@ -1,3 +1,4 @@
+import { jsonExtensions } from '@src/main/adapters/app-data/extension-profile'
 /**
  * Einstellungen und Daten einer Erweiterung in den Nutzerdaten (erweiterungen/09, Q18) mit dem echten Adapter der
  * App-Daten: Der Adapter setzt in jede Datei `version` (die Fassung der App) und nimmt sie beim Lesen weg. Darum liegen
@@ -8,7 +9,7 @@
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createAppData } from '@src/main/adapters/app-data'
 import { extensionStore } from '@src/main/ipc/routes/extension-api-store'
 import { memoryFiles } from '@tests/fakes/memory-files'
@@ -23,9 +24,11 @@ afterEach(() => rm(folder, { recursive: true, force: true }))
 
 const store = () =>
   extensionStore({
-    appData: createAppData((file) => join(folder, file)),
-    files: memoryFiles({}),
-    log: { error: vi.fn() }
+    extensionProfile: jsonExtensions(
+      createAppData((file) => join(folder, file)),
+      { error: () => {} }
+    ),
+    files: memoryFiles({})
   })
 
 const onDisk = async (file: string) => JSON.parse(await readFile(join(folder, file), 'utf8')) as unknown

@@ -1,3 +1,4 @@
+import { jsonInbox } from '@src/main/adapters/app-data/inbox-profile'
 import { describe, expect, it, vi } from 'vitest'
 import { fakeAppData } from '@tests/fakes/app-data'
 import { absolutePath } from '@src/shared/brands'
@@ -110,7 +111,7 @@ describe('Veröffentlichung aus dem Desktop', () => {
     })
     const post = () =>
       postFromInbox(
-        { context, writer, coordinator, snapshot: data, live, appData },
+        { context, writer, coordinator, snapshot: data, live, inboxProfile: jsonInbox(appData) },
         { ...input, mode: 'addressed', to: [actor] }
       )
     for (const patch of [

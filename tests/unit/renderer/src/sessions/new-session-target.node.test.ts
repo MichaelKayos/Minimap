@@ -5,7 +5,7 @@ import {
   targetStatusOf,
   templateIncompatible
 } from '@src/renderer/src/sessions/new-session-target'
-import type { ProviderTarget } from '@src/shared/sessions/provider-offer'
+import type { ProviderTarget } from '@src/shared/sessions/provider-target'
 import type { TemplateAgent } from '@src/shared/workflow/template-agent'
 
 const terminal = { instanceId: 'claude', kind: 'terminal' } as ProviderTarget

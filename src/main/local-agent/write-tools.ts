@@ -5,13 +5,14 @@
  * dazwischen geändert, kommt `changed` (bei `write_file` `exists`), und nichts wird geschrieben.
  */
 import type { EnvironmentFiles } from '../ports/environment-files'
-import { EDIT_MAX_BYTES, ownTool, readEntry } from './own-tool'
+import { EDIT_MAX_BYTES, ownTool, readEntry, said } from './own-tool'
 import { entryOf, parentEntry } from './paths'
 import { refusedStep, type LocalTool } from './registry'
 import { approvalDiff, replaceOnce } from './text'
 
 export const editFileTool = (files: EnvironmentFiles): LocalTool =>
-  ownTool('edit_file', 'required', async ({ path, old, new: replacement }, { folder }) => {
+  ownTool('edit_file', 'required', async ({ path, old, new: replacement }, context) => {
+    const { folder } = context
     const read = await readEntry(files, folder, path)
     if ('reason' in read) return refusedStep(read.reason)
     const { entry, text, version } = read
@@ -25,13 +26,14 @@ export const editFileTool = (files: EnvironmentFiles): LocalTool =>
           expect: { version },
           maxBytes: EDIT_MAX_BYTES
         })
-        return 'reason' in written ? written : { text: `Edited ${entry}.` }
+        return 'reason' in written ? written : { text: said(context, 'ollama.result.edited', { path: entry }) }
       }
     }
   })
 
 export const writeFileTool = (files: EnvironmentFiles): LocalTool =>
-  ownTool('write_file', 'required', async ({ path, content }, { folder }) => {
+  ownTool('write_file', 'required', async ({ path, content }, context) => {
+    const { folder } = context
     const entry = entryOf(folder, path, false)
     if (typeof entry !== 'string') return refusedStep(entry.reason)
     const there = await files.kind(folder, entry, { follow: false })
@@ -44,7 +46,7 @@ export const writeFileTool = (files: EnvironmentFiles): LocalTool =>
       preview: { entry, diff: approvalDiff(entry, undefined, content) },
       async apply() {
         const written = await files.update(folder, entry, () => content, { expect: 'absent' })
-        return 'reason' in written ? written : { text: `Created ${entry}.` }
+        return 'reason' in written ? written : { text: said(context, 'ollama.result.created', { path: entry }) }
       }
     }
   })

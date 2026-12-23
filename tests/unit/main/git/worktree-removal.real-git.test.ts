@@ -1,3 +1,4 @@
+import { jsonWorktrees } from '@src/main/adapters/app-data/worktree-profile'
 import { mkdir, readFile, unlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
@@ -19,7 +20,7 @@ async function setup() {
   await git('worktree', 'add', '-b', 'test', path)
   const log = { error: vi.fn() }
   const platform = repo.startsWith('/') ? 'posix' : 'win32'
-  const memory = createWorktreeMemory(fakeAppData(), log, platform)
+  const memory = createWorktreeMemory(jsonWorktrees(fakeAppData()), log, platform)
   const sources = {
     cli,
     files: fakeWorktreeFiles('all'),

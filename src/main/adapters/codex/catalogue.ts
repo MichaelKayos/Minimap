@@ -72,6 +72,8 @@ export async function codexCapabilities(
         skills: version === qualified ? 'confirmed' : 'unconfirmed',
         references: 'confirmed',
         attachments: 'confirmed',
+        // Bis ein qualifizierter Server sie anbietet (agent-driven-interactions/41, 25).
+        interactions: 'unsupported',
         // Kein nachgewiesener Werkzeugweg für Arbeitsstände im App Server (Forschung 46): Textweg.
         'work-context-tools': 'unsupported',
         // thread/compacted und contextCompaction werden erkannt (isoliert getestet), aber ohne autorisierten

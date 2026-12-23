@@ -96,15 +96,17 @@ function attach(
   function greet(hello: { protocol: number; build: string }): void {
     if (hello.protocol !== PROTOCOL) return shut('protocol-mismatch')
     if (hello.build !== options.build) return shut('build-mismatch')
-    const opened: Connection = {
-      id: streamConnectionId(stream.kind, next()),
+    const base = {
       kind: stream.kind,
-      send: (channel, value) => {
+      send: (channel: string, value: unknown) => {
         if (!closed) stream.post({ type: 'evt', channel, value })
       },
-      isClosed: () => closed,
-      disconnect: shut
+      isClosed: () => closed
     }
+    // Die Verbindung der Kern-Erweiterungen wird nie getrennt (erweiterungen/19); jede andere kann es.
+    const opened: Connection = stream.core
+      ? { ...base, id: streamConnectionId('core', next()), core: true }
+      : { ...base, id: streamConnectionId(stream.kind, next()), disconnect: shut }
     connection = opened
     stream.post({ type: 'welcome', connection: opened.id, boot: options.boot })
     options.opened?.(opened)

@@ -2,7 +2,7 @@
  * Die Einstellungen des Autopilots (always-on-agents, Spec Q1, Q3, Q4, Q8,
  * Q10, Q15, Q16, Q26, Q35): Auslöserspalte, Geltungsbereich, Schalter,
  * Gleichzeitigkeit, Vorlage je Einstieg, Modell, Effort und
- * Berechtigungsmodus, alles, was der Dialog „Autopilot“ einstellt
+ * Profil (cli-aufrufe Q45), alles, was der Dialog „Autopilot“ einstellt
  * (always-on-agents/08). Gespeichert lokal je Rechner und Ordner im
  * Benutzerdatenordner, nie in `workflow.json` (Q4, always-on-agents/04);
  * gelesen mit `readAutopilotConfig`. Reine Funktionen.
@@ -15,14 +15,16 @@ import { asObject } from '../util/as-object'
 import { orUndefined } from '../util/lenient'
 import type { WorkflowConfig } from '../workflow/model'
 import { templateTarget, type SessionTemplate } from '../workflow/templates'
-import {
-  autopilotPermissionModes,
-  type AutopilotPermissionMode,
-  type AutopilotStartSettings,
-  type AutopilotTemplates
-} from './unattended-start'
+import { autopilotProfileOfMode, autopilotProfiles, type AutopilotProfile } from './autopilot-profile'
+import { type AutopilotStartSettings, type AutopilotTemplates } from './unattended-start'
 
-/** Welche Features der Autopilot sieht (Q3): alle des Ordners oder die gewählten Features und die Features der gewählten Epics. */
+/**
+ * Die alte lokale Auswahl (Q3): alle Features des Ordners oder die gewählten
+ * Features und die Features der gewählten Epics. Der Wächter richtet sich nicht
+ * mehr danach, sondern nach der Markierung `autopilot: true` in der `spec.md`
+ * (always-on-agents/20, Q86); eine gespeicherte Auswahl dient nur noch dem
+ * Umzug ins Repo (Q109, `selection-offer.ts`). „Alle“ gilt als keine Auswahl.
+ */
 export type AutopilotScope = { kind: 'all' } | { kind: 'picked'; features: string[]; epics: string[] }
 
 /** Liegt das Feature im Geltungsbereich, direkt oder über sein Epic? Eingestellte prüft der Aufrufer. */
@@ -38,7 +40,11 @@ export interface AutopilotConfig {
   /** Der Schalter (Q10): bleibt gespeichert; beim nächsten Öffnen macht der Wächter weiter. */
   on: boolean
   /** Wie viele Sessions mit Status *läuft* der Autopilot zugleich hält (Q8): 1 bis `MAX_CONCURRENCY`. */
+  cleanupMerged?: boolean | undefined
+  reviewLimit?: number | undefined
   concurrency: number
+  /** Ohne Wert nur vor jedem Abholen (Q89). */
+  fetchMinutes?: number | undefined
   /** Die gewählte Vorlage je Einstieg (Q26). */
   templates: AutopilotTemplates
   /** Ohne Wert der Standardanbieter (`DEFAULT_PROVIDER_ID`). */
@@ -46,12 +52,14 @@ export interface AutopilotConfig {
   /** Ohne Wert „Standard“ (Q16). */
   model?: SessionModel | undefined
   effort?: Effort | undefined
-  /** Ohne Wert „Automatisch“ (Q15); „Alles erlauben“ nie. */
-  permissionMode?: AutopilotPermissionMode | undefined
+  /** Das Profil seines Wegs `claude.autopilot` (cli-aufrufe Q45); ohne Wert `workspace` (`auto`). Nie `full`. */
+  profile?: AutopilotProfile | undefined
 }
 
 /** Höchstens so viele Sessions zugleich (Q8). */
 export const MAX_CONCURRENCY = 4
+export const DEFAULT_FETCH_MINUTES = 5
+export const fetchMinutesSchema = v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(35791))
 
 /** Ab Werk: aus, eine Session zur Zeit, aus „Bereit“, alle Features, Standardvorlagen (Q1, Q3, Q8). */
 export const DEFAULT_AUTOPILOT: AutopilotConfig = {
@@ -81,10 +89,15 @@ export const scopeSchema = v.variant('kind', [
  * nicht gesetzt (Q4). Mit denselben Grenzen wie der Vertrag: Ein zu langer
  * Wert fällt auf die Vorgabe zurück, statt die Antwort an den Dialog scheitern zu lassen.
  */
+export const reviewLimitSchema = v.pipe(v.number(), v.safeInteger(), v.minValue(0))
+export const DEFAULT_REVIEW_LIMIT = 5
 const storedConfig = v.object({
+  fetchMinutes: orUndefined(fetchMinutesSchema),
   trigger: orUndefined(nameSchema),
   scope: orUndefined(scopeSchema),
   on: orUndefined(v.boolean()),
+  cleanupMerged: orUndefined(v.boolean()),
+  reviewLimit: orUndefined(reviewLimitSchema),
   concurrency: orUndefined(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(MAX_CONCURRENCY))),
   templates: orUndefined(
     v.object({ 'auto-ticket': orUndefined(nameSchema), 'auto-bug-ticket': orUndefined(nameSchema) })
@@ -92,7 +105,9 @@ const storedConfig = v.object({
   provider: orUndefined(agentProviderIdSchema),
   model: orUndefined(sessionModelSchema),
   effort: orUndefined(v.picklist(efforts)),
-  permissionMode: orUndefined(v.picklist(autopilotPermissionModes))
+  profile: orUndefined(v.picklist(autopilotProfiles)),
+  /** Vor cli-aufrufe Q45 das Wort der CLI; gelesen als Profil (`autopilotProfileOfMode`), geschrieben nie mehr. */
+  permissionMode: v.optional(v.unknown())
 })
 
 /**
@@ -102,13 +117,17 @@ const storedConfig = v.object({
 export function readAutopilotConfig(stored: unknown): AutopilotConfig {
   const parsed = v.safeParse(storedConfig, asObject(stored))
   if (!parsed.success) return DEFAULT_AUTOPILOT
-  const { trigger, scope, on, concurrency, templates, provider, model, effort, permissionMode } = parsed.output
+  const { trigger, scope, on, concurrency, templates, provider, model, effort } = parsed.output
+  const profile = parsed.output.profile ?? autopilotProfileOfMode(parsed.output.permissionMode)
   const ticket = templates?.['auto-ticket']
   const bug = templates?.['auto-bug-ticket']
   return {
+    ...(parsed.output.fetchMinutes && { fetchMinutes: parsed.output.fetchMinutes }),
     trigger: trigger ?? DEFAULT_AUTOPILOT.trigger,
     scope: scope ?? DEFAULT_AUTOPILOT.scope,
     on: on ?? DEFAULT_AUTOPILOT.on,
+    ...(parsed.output.cleanupMerged !== undefined && { cleanupMerged: parsed.output.cleanupMerged }),
+    ...(parsed.output.reviewLimit !== undefined && { reviewLimit: parsed.output.reviewLimit }),
     concurrency: concurrency ?? DEFAULT_AUTOPILOT.concurrency,
     templates: {
       ...(ticket !== undefined && { 'auto-ticket': ticket }),
@@ -117,20 +136,20 @@ export function readAutopilotConfig(stored: unknown): AutopilotConfig {
     ...(provider && { provider }),
     ...(model && { model }),
     ...(effort && { effort }),
-    ...(permissionMode && { permissionMode })
+    ...(profile && { profile })
   }
 }
 
 /** Was der Start ohne Klick aus der Konfiguration bekommt (always-on-agents/03). */
 export function startSettingsOf(config: AutopilotConfig): AutopilotStartSettings {
-  const { provider, model, effort, permissionMode, templates, trigger } = config
+  const { provider, model, effort, profile, templates, trigger } = config
   return {
     templates,
     trigger,
     ...(provider && { provider }),
     ...(model && { model }),
     ...(effort && { effort }),
-    ...(permissionMode && { permissionMode })
+    ...(profile && { profile })
   }
 }
 

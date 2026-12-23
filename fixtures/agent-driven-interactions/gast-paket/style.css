@@ -1,0 +1,4 @@
+/* Positivkontrolle: Kommt diese Farbe an, lud die Seite ihre CSS-Datei aus dem Paket. */
+#ziel {
+  color: rgb(1, 2, 3);
+}

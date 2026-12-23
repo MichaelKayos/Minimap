@@ -26,6 +26,7 @@ import type { AppRouter } from '../sender'
 import type { Disposable } from '../../ports/disposable'
 import { WindowPart, type ConnectionScopes } from '../../page/connection-scope'
 import type { EnvironmentFiles } from '../../ports/environment-files'
+import { routeView } from './view'
 
 /**
  * Was nur die Fenster von Electron können: die Startseite öffnen und das
@@ -44,7 +45,7 @@ export interface AppRouteDependencies {
   windows: AppWindowShell
   /** Befehle des App-Menüs aus der Suche (suche/02). */
   commands: AppCommands
-  registry: Pick<WindowRegistry, 'environmentOf' | 'focusPage'>
+  registry: Pick<WindowRegistry, 'environmentOf' | 'focusPage' | 'reportView'>
   /** Die Grenzen je Fenster (`page/connection-scope.ts`). */
   scopes: Pick<ConnectionScopes, 'rateLimitPerConnection' | 'scopeOf'>
   shell: Pick<ShellHost, 'openUrl'>
@@ -80,8 +81,10 @@ export function routeApp(router: AppRouter, dependencies: AppRouteDependencies):
   // Je Fenster ein Schreiber; schließt das Fenster, schreibt er, was noch wartet.
   const layoutWriters = new WindowPart<LayoutWriter>()
   const { layouts, files, workspaceLibrary } = dependencies
+  // Was das Fenster zeigt (agenten-zugriff/05): ein eigener Bereich des Vertrags, aber eine Sache des Fensters.
+  const view = routeView(router, { changed: (sender, report) => registry.reportView(sender, report) })
 
-  return router.area(app, {
+  const area = router.area(app, {
     claudeStatus: () => claude.status(),
     recheckClaude: () => claude.recheck(),
     providersStatus: () => dependencies.providersStatus.status(),
@@ -151,4 +154,10 @@ export function routeApp(router: AppRouter, dependencies: AppRouteDependencies):
     recording: () => dependencies.commands.recording(),
     answerQuit: ({ requestId, choice }, sender) => dependencies.quit.quitAnswerReceived(requestId, choice, sender)
   })
+  return {
+    dispose: () => {
+      area.dispose()
+      view.dispose()
+    }
+  }
 }

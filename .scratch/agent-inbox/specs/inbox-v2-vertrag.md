@@ -86,7 +86,7 @@ Ein Server je stdio-Verbindung spricht mit dem gemeinsamen Koordinator. Die Einr
 | delegate | Ursprung, Ziele, Zielbeschreibung, Quelle, Entscheidungen, Artefakte, offene Fragen, nächster Schritt | strukturierte Übergabe, Zustellungen, später Fortsetzungsbedingung |
 | ask_human | Frage, Kontext, Optionen, Vorschlag, Wirkung | Nachricht und offene Aktions-ID |
 | claim_delivery | Zustell-ID, erwartete Revision | exklusiver Anspruch mit Ablauf und neuer Revision |
-| acknowledge | Zustell-ID, Anspruch, Phase, ggf. Ergebnis-ID | Empfang, Arbeitsbeginn oder Abschluss getrennt bestätigen |
+| acknowledge | Zustell-ID, Anspruch, Phase, ggf. Ergebnis-ID | Empfang, Arbeitsbeginn, Fortgang oder Abschluss getrennt bestätigen; Beginn und Fortgang verlängern den Anspruch |
 | delivery_status | Nachrichten- oder Zustell-ID | zulässige Zustände, Gründe und Versuche |
 | wait_for_reply · V2.1 | Eltern-ID, kurze Frist | Ergebnis-ID oder Zeitablauf ohne Modellaufruf |
 

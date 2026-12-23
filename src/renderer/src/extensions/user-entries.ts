@@ -1,10 +1,13 @@
 /**
  * Die Nutzer-Erweiterungen in der Oberfläche (erweiterungen/10, Q16, Q18, Q19, Q22): was der Lader fand, als Einträge
- * der Liste der Erweiterungen („Für alle Ordner“, „Aus diesem Ordner“) und als Menge der laufenden. Reine Logik ohne
- * Vue; Code der Erweiterungen läuft dafür nicht (Q17).
+ * der Liste der Erweiterungen („Für alle Ordner“, „Aus diesem Ordner“). Reine Logik ohne Vue; Code der Erweiterungen
+ * läuft dafür nicht (Q17).
  *
- * Eine bereite läuft, solange sie nicht in `disabledPlugins` steht und alles, was sie nutzt (`uses`), läuft: eine
- * Kern-Erweiterung oder eine andere bereite. Sonst „aus“ bzw. „braucht X“, wie bei den Kern-Erweiterungen.
+ * Eine bereite läuft, solange der Schalter sie nicht abschaltet (`pluginSwitches`, `switchedOff`) und alles, was sie nutzt (`uses`), läuft: eine
+ * Kern-Erweiterung oder eine andere bereite. Sonst „aus“ bzw. „braucht X“, wie bei den Kern-Erweiterungen. Die Folge
+ * rechnet mit denselben Funktionen wie das Register des Fensters (`manifestToPlugin`, `registerPlugins`,
+ * `switchedOrder`, erweiterungen/25); Darstellungsdaten (Name, Version, Art und Grenzen der Einstellungen) liest die
+ * Liste aus dem Manifest.
  */
 import * as v from 'valibot'
 import type { Language } from '../../../shared/i18n'
@@ -15,8 +18,11 @@ import {
   type ExtensionManifest,
   type SettingSpec
 } from '../../../shared/extension-api/manifest'
+import { manifestToPlugin } from '../../../shared/plugins/manifest-to-plugin'
 import { switchedOrder } from '../../../shared/plugins/order'
+import { registerPlugins } from '../../../shared/plugins/register'
 import {
+  declaresIntercepts,
   localized,
   switchedState,
   type ExtensionEntry,
@@ -36,6 +42,8 @@ export interface LoadedExtension {
   readonly scope?: string
   /** Im Entwicklungsordner bei Entwicklermodus (erweiterungen/13): mit „Neu laden“. */
   readonly development?: true
+  /** Das Statuswort ihres Haupt-Teils, wenn er eins setzte (erweiterungen/28). */
+  readonly status?: string
 }
 
 /** Was der Vertrag liefert: das Manifest als Daten. */
@@ -47,17 +55,19 @@ interface Listed {
   readonly hash?: string | undefined
   readonly scope?: string | undefined
   readonly development?: true | undefined
+  readonly status?: string | undefined
 }
 
 type SettingValue = boolean | string | number
 
 /** Liest die Manifeste noch einmal mit dem Schema (fremde Daten); passt eins nicht, ist die Erweiterung ungültig. */
 export function readUserExtensions(listed: readonly Listed[]): LoadedExtension[] {
-  return listed.map(({ id, place, state, manifest, hash, scope, development }) => {
+  return listed.map(({ id, place, state, manifest, hash, scope, development, status }) => {
     const trust = {
       ...(hash !== undefined && { hash }),
       ...(scope !== undefined && { scope }),
-      ...(development && { development })
+      ...(development && { development }),
+      ...(status !== undefined && { status })
     }
     if (manifest === undefined) return { id, place, state, ...trust }
     const read = readManifest(manifest)
@@ -68,7 +78,7 @@ export function readUserExtensions(listed: readonly Listed[]): LoadedExtension[]
 }
 
 interface Switches {
-  /** `disabledPlugins`. */
+  /** Die abgeschalteten (`switchedOff` über `pluginSwitches`). */
   readonly disabled: readonly string[]
   /** Die Kern-Erweiterungen, die laufen. */
   readonly core: readonly string[]
@@ -76,20 +86,18 @@ interface Switches {
 
 /** Die Folge der bereiten mit Schalter und `uses`; Kern-Erweiterungen, die laufen, zählen als da. */
 function orderOf(list: readonly LoadedExtension[], { disabled, core }: Switches) {
-  const ready = list.flatMap(({ id, state, manifest }) =>
-    state.kind === 'ready' && manifest ? [{ id, uses: manifest.uses }] : []
+  const ready = list.flatMap(({ state, manifest }) =>
+    state.kind === 'ready' && manifest ? [manifestToPlugin(manifest)] : []
   )
-  return switchedOrder([...core.map((id) => ({ id })), ...ready], disabled)
-}
-
-/** Die Nutzer-Erweiterungen, die laufen dürfen: Ihre Beiträge erscheinen, ihr Code lädt beim ersten Gebrauch. */
-export function userRunning(list: readonly LoadedExtension[], switches: Switches): ReadonlySet<string> {
-  const users = new Set(list.map(({ id }) => id))
-  return new Set(orderOf(list, switches).start.filter((id) => users.has(id)))
+  // Eine Kern-Erweiterung, die läuft, ist da, auch mit gespeichertem „aus“ (eine feste, architecture/130).
+  return switchedOrder(
+    [...core.map((id) => ({ id })), ...registerPlugins([], ready).plugins],
+    disabled.filter((id) => !core.includes(id))
+  )
 }
 
 /** Ein Text des eigenen Katalogs in beiden Sprachen; fehlt er im Englischen, keiner (Q19). */
-export function textOf(manifest: ExtensionManifest, key: string): Localized | undefined {
+function textOf(manifest: ExtensionManifest, key: string): Localized | undefined {
   const en = manifest.messages.en[key]
   if (en === undefined) return undefined
   const de = manifest.messages.de?.[key]
@@ -149,10 +157,20 @@ interface EntryInput extends Switches {
   /** Die gespeicherten Einstellungen je Erweiterung. */
   readonly values: Readonly<Record<string, Readonly<Record<string, SettingValue>>>>
   readonly language: Language
+  /** Je Erweiterung die Kürzel, die nicht gelten, beschriftet für dieses System (erweiterungen/28). */
+  readonly taken?: ReadonlyMap<string, readonly string[]>
 }
 
 const partsOf = (manifest: ExtensionManifest | undefined): ExtensionEntry['parts'] =>
   manifest?.main ? 'main' : manifest?.renderer ? 'renderer' : 'files'
+
+/** Die Merkmale aus Vertrauen, Entwicklungsordner, `intercepts` und eigenem Abschnitt, nur wenn gesetzt. */
+const marksOf = ({ state, development, manifest }: LoadedExtension) => ({
+  ...(state.kind === 'untrusted' && state.change && { change: state.change }),
+  ...(development && { development: true as const }),
+  ...(declaresIntercepts(manifest?.intercepts) && { intercepts: true as const }),
+  ...(manifest?.contributes.settingsSection && { section: true as const })
+})
 
 export function userEntries(list: readonly LoadedExtension[], input: EntryInput): ExtensionEntry[] {
   const order = orderOf(list, input)
@@ -163,6 +181,7 @@ export function userEntries(list: readonly LoadedExtension[], input: EntryInput)
   return list.map((extension) => {
     const { id, place, manifest } = extension
     const state = stateOf(extension, order, name)
+    const taken = input.taken?.get(id)
     const settings = Object.entries(manifest?.settings ?? {}).map(([key, spec]) =>
       fieldOf(manifest as ExtensionManifest, key, spec, input.values[id]?.[key])
     )
@@ -173,8 +192,8 @@ export function userEntries(list: readonly LoadedExtension[], input: EntryInput)
       origin: place,
       state,
       parts: partsOf(manifest),
-      ...(extension.state.kind === 'untrusted' && extension.state.change && { change: extension.state.change }),
-      ...(extension.development && { development: true as const }),
+      ...marksOf(extension),
+      ...(taken?.length && { keysTaken: taken }),
       ...(settings.length > 0 && { settings })
     }
   })

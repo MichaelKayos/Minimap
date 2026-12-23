@@ -136,7 +136,7 @@ describe('Ticket-Typ', () => {
 })
 
 describe('Epic', () => {
-  const epics = [{ id: 'farm', title: 'Farm', description: '' }]
+  const epics = [{ id: 'farm', title: 'Farm', description: '', features: [] }]
 
   it('zählt im Epic jede Session einmal, auch an mehreren seiner Features', () => {
     const result = assignCosts(

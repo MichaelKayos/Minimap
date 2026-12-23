@@ -3,27 +3,30 @@
  * Sessions, offene Ordner und Tray. Der Zusammenbau legt den Behälter einmal an und fragt nur ihn; welche
  * Erweiterung beiträgt, weiß er nicht. Gelesen wird bei jeder Frage neu, darum darf ein Beitrag nach Sessions,
  * Fenstern und Tray kommen (die Haupt-Teile starten mit den Routen). Ein Beitrag endet mit dem Bereich seiner
- * Erweiterung (`startMainPlugins`): Abschalten nimmt ihn heraus (Q11).
+ * Erweiterung (`switchMainPlugins`): Abschalten nimmt ihn heraus (Q11).
  *
- * Genau die Stellen, an denen heute die Inbox hängt (Spike 02, Abweichung 8); mehr nicht. Dazu Dienste, die der
- * Kern nutzt, ohne die Erweiterung zu importieren: die Zustellung einer Nachricht des Workflows (erweiterungen/18)
- * und die Gespräche der Prüfung, die Rückgabe, Abnahme und Notizen eines Tickets lesen (`reviewInbox`).
+ * Genau die Stellen, an denen heute die Inbox hängt (Spike 02, Abweichung 8); mehr nicht. Dienste mit einer Regel
+ * statt einer Summe (ein Anbieter oder viele) sind Fähigkeiten des Kerns (`src/shared/capabilities/`,
+ * `./capabilities.ts`, erweiterungen/26), etwa die Zustellung einer Nachricht des Workflows (`message-delivery`) und
+ * die Gespräche der Prüfung (`review-threads`, erweiterungen/27). Von den Interaktionsseiten die Vorbereitung eines
+ * Laufs für ihren MCP-Server (`interactionLaunch`), ihre Sessions aus `claude --bg` und ihre Gäste (`isGuest`).
  */
 import type { AbsolutePath, SessionId } from '../../../shared/brands'
 import { disposeAll } from '../../lifecycle'
 import type { AppTraySection } from '../../ports/app-tray'
+import type { WindowConnection } from '../../ports/connection'
 import type { Disposable } from '../../ports/disposable'
+import type { HandoverInbox } from '../../ports/handover-inbox'
+import type { InteractionWait } from '../../ports/interaction-controller'
+import type {
+  InteractionLaunch,
+  InteractionRun,
+  InteractionSessions,
+  InteractionSessionStart,
+  PreparedInteractions
+} from '../../ports/interaction-launch'
 import type { Logger } from '../../ports/logger'
-import type { ReviewParts, ReturnSources } from '../../workflow'
-
-/** Eine Nachricht des Workflows an einen Menschen (Dienst `message`, etwa an `human:local`). */
-interface AgentMessage {
-  text: string
-  target: string
-}
-
-/** Zugestellt mit der ID des Gesprächs, oder ungewiss: Vielleicht ist sie geschrieben, vielleicht nicht. */
-type AgentDelivery = { ok: true; threadId: string } | { ok: false; failure: 'uncertain' }
+import type { WorkflowDecisions } from '../../ports/workflow-decisions'
 
 /** Was eine Erweiterung zu Diensten des Kerns beiträgt; jedes Feld ist frei. */
 export interface MainContributions {
@@ -34,6 +37,12 @@ export interface MainContributions {
    * (Inbox: „2 Inbox-Turns werden beendet.“). Der Kern zeigt ihn, ohne die Erweiterung zu kennen (erweiterungen/08).
    */
   closing?(count: number): string
+  /**
+   * Arbeit, nach der nur das Abschalten fragt, nicht das Beenden (Interaktionsseiten: verbundene Claude-Sessions).
+   * Beim Beenden fragt der Kern schon nach diesen Sessions; zählte sie `running`, stünden sie dort zweimal. Der Satz
+   * kommt ebenso aus `closing`.
+   */
+  switchOffWork?(): number
   /** Hält die App, wenn alle Fenster zu sind (Inbox: Zustellung im Hintergrund). */
   keepsAlive?(): boolean
   /** Sessions der Erweiterung: Die Liste der Sessions zeigt sie nicht (Inbox: ihre Züge). */
@@ -44,17 +53,25 @@ export interface MainContributions {
   tray?(): AppTraySection | undefined
   /** Das Symbol des Trays kam nach dem Start (Linux, app-rahmen/81). */
   trayArrived?(): void
-  /** Stellt eine Nachricht des Workflows zu (Inbox: ein neues Gespräch, erweiterungen/18). */
-  agentDelivery?(environment: AbsolutePath, message: AgentMessage): Promise<AgentDelivery>
-  /** Die Gespräche der Prüfung für den Workflow (Inbox: Lesemodell und Wurzel des Ordners). */
-  reviewInbox?: ReviewInbox
+  /** Empfänger und Zustellung einer Übergabe der Interaktionsseiten (Inbox, agent-driven-interactions/21). */
+  handoverInbox?: HandoverInbox
+  /** Der Stand benannter Entscheidungen für wartende Workflow-Zweige (Interaktionsseiten, agent-driven-interactions/22). */
+  workflowDecisions?: WorkflowDecisions
+  /** Erfährt jedes Warten einer Session auf ihre Seite (Inbox: Autopilot-Läufe, agent-driven-interactions/22, Q94). */
+  decisionWaits?(wait: InteractionWait): void
+  /**
+   * Bereitet einen nativen Claude-Lauf für den MCP-Server `minimap-interactions` vor (Interaktionsseiten); ohne
+   * Beitrag startet der Lauf ohne ihn.
+   */
+  interactionLaunch?: InteractionLaunch['prepare']
+  /**
+   * Der Server `minimap-interactions` für Sessions aus `claude --bg` (Interaktionsseiten, Q96): die Datei für
+   * `--mcp-config` beim ersten Start und ein neues Token vor jedem Wecken; ohne Beitrag starten sie ohne ihn.
+   */
+  interactionSessions?: InteractionSessions
+  /** Ist die Seite ein Gast der Erweiterung (Interaktionsseiten)? Gäste setzen ihre Policy selbst (S9). */
+  isGuest?(page: Pick<WindowConnection, 'pageId'>): boolean
 }
-
-/**
- * Die Gespräche der Prüfung (Inbox): ihr Stand je Ordner und die Wurzel, unter der Rückgabe, Abnahme und Notizen eines
- * Tickets stehen. Der Workflow fragt sie über den Behälter, ohne die Erweiterung zu kennen.
- */
-type ReviewInbox = ReturnSources['inbox'] & NonNullable<ReviewParts['inboxCoordinator']>
 
 /** Was eine Erweiterung im Behälter angemeldet hat, und je offenem Ordner, was ihr `environmentOpened` hält. */
 interface Entry {
@@ -68,7 +85,13 @@ interface OpenRoot {
   readonly root: AbsolutePath
 }
 
-export function createPluginContributions(log: Pick<Logger, 'error'>) {
+/** Was der Kern selbst tut, wenn keine Erweiterung den Dienst bietet. */
+interface CoreFallbacks {
+  /** Vor dem Wecken ohne Erweiterung „Interaktionen“: die Datei der Session ohne Server (R5). */
+  interactionSessionsOff?: ((session: SessionId) => Promise<void>) | undefined
+}
+
+export function createPluginContributions(log: Pick<Logger, 'error'>, fallbacks: CoreFallbacks = {}) {
   // Je Anmeldung ein Eintrag: Abmelden nimmt genau ihn heraus.
   const all = new Set<Entry>()
   const roots = new Set<OpenRoot>()
@@ -84,17 +107,21 @@ export function createPluginContributions(log: Pick<Logger, 'error'>) {
     entry.opened.delete(root)
     if (opened) disposeAll([opened], log).dispose()
   }
-  const workOf = (one: MainContributions): string[] => {
-    const count = one.running?.() ?? 0
-    return count > 0 && one.closing ? [one.closing(count)] : []
-  }
+  const sentence = (one: MainContributions, count: number): string[] =>
+    count > 0 && one.closing ? [one.closing(count)] : []
+  /** Was beim Beenden endet. */
+  const workOf = (one: MainContributions): string[] => sentence(one, one.running?.() ?? 0)
+  /** Was beim Abschalten endet: dazu, wonach nur das Abschalten fragt. */
+  const switchOffWorkOf = (one: MainContributions): string[] =>
+    sentence(one, (one.running?.() ?? 0) + (one.switchOffWork?.() ?? 0))
   return {
     /**
      * Meldet die Beiträge einer Erweiterung an (`id` nennt sie); schon offene Ordner holt sie nach (Q11). Das
      * `Disposable` nimmt sie heraus und gibt frei, was sie je offenem Ordner hielt; die Ordner bleiben offen.
      */
     add(id: string, contributions: MainContributions): Disposable {
-      const entry: Entry = { id, contributions: { ...contributions }, opened: new Map() }
+      // Nicht kopiert: Die Beiträge einer Erweiterung vor ihrem Start lesen erst beim Fragen (erweiterungen/19).
+      const entry: Entry = { id, contributions, opened: new Map() }
       all.add(entry)
       for (const root of roots) open(entry, root)
       return {
@@ -109,7 +136,7 @@ export function createPluginContributions(log: Pick<Logger, 'error'>) {
     runningWork: (): readonly string[] => each().flatMap(workOf),
     /** Die laufende Arbeit einer Erweiterung, für die Rückfrage vor dem Abschalten (erweiterungen/08). */
     runningWorkOf: (id: string): readonly string[] =>
-      [...all].flatMap((entry) => (entry.id === id ? workOf(entry.contributions) : [])),
+      [...all].flatMap((entry) => (entry.id === id ? switchOffWorkOf(entry.contributions) : [])),
     keepsAlive: (): boolean => each().some((one) => one.keepsAlive?.() === true),
     async ownSessions(): Promise<ReadonlySet<SessionId>> {
       const sets = await Promise.all(each().map((one) => one.ownSessions?.() ?? none))
@@ -132,18 +159,50 @@ export function createPluginContributions(log: Pick<Logger, 'error'>) {
     },
     tray: (): readonly AppTraySection[] => each().flatMap((one) => one.tray?.() ?? []),
     trayArrived: (): void => each().forEach((one) => one.trayArrived?.()),
+    /** Die Übergabe über die Inbox der ersten Erweiterung, die sie bietet; ohne eine `undefined`. */
+    handoverInbox: (): HandoverInbox | undefined => each().find((one) => one.handoverInbox)?.handoverInbox,
+    /** Die Entscheidungen der ersten Erweiterung, die sie bietet; ohne eine `undefined`: Kein Zweig rückt vor. */
+    workflowDecisions: (): WorkflowDecisions | undefined =>
+      each().find((one) => one.workflowDecisions)?.workflowDecisions,
+    /** Meldet ein Warten auf eine Seite an jede Erweiterung, die davon erfahren will. */
+    decisionWaits: (wait: InteractionWait): void => each().forEach((one) => one.decisionWaits?.(wait)),
     /**
-     * Die Zustellung der ersten Erweiterung, die eine bietet; ohne eine `undefined`: Der Workflow lehnt die
-     * Nachricht dann ab, wie ohne Inbox.
+     * Die Vorbereitung eines Laufs der ersten Erweiterung, die eine bietet; ohne eine `undefined`, der Lauf startet
+     * ohne MCP-Server wie vorher.
      */
-    agentDelivery(environment: AbsolutePath, message: AgentMessage): Promise<AgentDelivery> | undefined {
-      return each()
-        .find((one) => one.agentDelivery)
-        ?.agentDelivery?.(environment, message)
+    interactionLaunch: (run: InteractionRun): Promise<PreparedInteractions | undefined> =>
+      each()
+        .find((one) => one.interactionLaunch)
+        ?.interactionLaunch?.(run) ?? Promise.resolve(undefined),
+    /**
+     * Der Server für Sessions aus `claude --bg` der ersten Erweiterung, die ihn bietet; ohne einen keiner (Q96). Ohne
+     * Erweiterung leert der Kern vor dem Wecken die Datei der Session (`interactionSessionsOff`, R5).
+     */
+    interactionSessions: {
+      start: (cwd: AbsolutePath): Promise<InteractionSessionStart | undefined> =>
+        each()
+          .find((one) => one.interactionSessions)
+          ?.interactionSessions?.start(cwd) ?? Promise.resolve(undefined),
+      wake: async (session: SessionId): Promise<void> => {
+        const sessions = each().find((one) => one.interactionSessions)?.interactionSessions
+        await (sessions ? sessions.wake(session) : fallbacks.interactionSessionsOff?.(session))
+      }
     },
-    /** Die Gespräche der Prüfung der ersten Erweiterung, die sie bietet; ohne eine `undefined`, wie ohne Inbox. */
-    reviewInbox: (): ReviewInbox | undefined => each().find((one) => one.reviewInbox)?.reviewInbox
+    /** Ist die Seite ein Gast einer Erweiterung? */
+    isGuest: (page: Pick<WindowConnection, 'pageId'>): boolean => each().some((one) => one.isGuest?.(page) === true)
   }
 }
 
 export type PluginContributions = ReturnType<typeof createPluginContributions>
+
+/** Was die Routen des Kerns vom Behälter nutzen (`RouteDependencies.contributions`). */
+export type CoreContributions = Pick<
+  PluginContributions,
+  | 'add'
+  | 'runningWorkOf'
+  | 'ownSessions'
+  | 'handoverInbox'
+  | 'workflowDecisions'
+  | 'decisionWaits'
+  | 'interactionSessions'
+>

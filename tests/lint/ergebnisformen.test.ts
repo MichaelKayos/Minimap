@@ -3,8 +3,8 @@ import ts from 'typescript'
 import { describe, expect, it } from 'vitest'
 
 // Sperrliste für alte Ergebnisformen (architecture/110, docs/architecture.md, „Fehler und Ergebnisse“).
-// Als Muster gilt: ein exportierter `*Result`-Typ ist entweder eine Vereinigung mit `Refused<…>` (Wert oder
-// `reason` aus einer geschlossenen Menge) oder eine Vereinigung von `{ ok: true, … }` und `{ ok: false, failure }`.
+// Als Muster gilt: ein exportierter `*Result`-Typ ist entweder eine Vereinigung mit `Refused<…>` oder einem Interface,
+// das es erweitert (Wert oder `reason` aus einer geschlossenen Menge), oder eine Vereinigung von `{ ok: true, … }` und `{ ok: false, failure }`.
 // Alles andere steht unten mit Namen. Die Liste darf nur schrumpfen: Ein neuer Abweichler lässt den Test
 // scheitern, ein umgebauter muss aus der Liste. Der Test sucht unter `src/` und nennt keine Pfade.
 
@@ -72,7 +72,13 @@ function property(node: ts.Node, name: string): ts.PropertySignature | undefined
 function follows(declaration: Declaration, byName: Map<string, Declaration>): boolean {
   if (!ts.isTypeAliasDeclaration(declaration)) return false
   const parts = members(declaration.type, byName)
-  const isRefused = (part: ts.Node): boolean => ts.isTypeReferenceNode(part) && part.typeName.getText() === 'Refused'
+  // Eine Ablehnung ist `Refused<…>` selbst oder ein Interface, das es erweitert (etwa mit `ok: false` als Diskriminator).
+  const isRefused = (part: ts.Node): boolean =>
+    (ts.isTypeReferenceNode(part) && part.typeName.getText() === 'Refused') ||
+    (ts.isInterfaceDeclaration(part) &&
+      (part.heritageClauses ?? []).some((clause) =>
+        clause.types.some((type) => type.expression.getText() === 'Refused')
+      ))
   if (parts.some(isRefused)) return true
   return (
     parts.length > 0 &&

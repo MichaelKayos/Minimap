@@ -7,6 +7,7 @@
  */
 import { parse } from 'yaml'
 import { childEntry, ROOT_ENTRY, type AbsolutePath, type EntryPath, type SessionId } from '../../shared/brands'
+import { STUDIO_FOLDER } from '../../shared/studio/folder'
 import { splitHead } from '../../shared/frontmatter'
 import { isRecord } from '../../shared/util/as-object'
 import {
@@ -23,7 +24,6 @@ import type { StudioEntry, StudioProblem, StudioSnapshot } from '../../shared/st
 import type { EnvironmentFiles } from '../ports/environment-files'
 
 /** Die Ordner der Ablage, relativ zur Umgebung. */
-export const STUDIO_FOLDER = childEntry(ROOT_ENTRY, '.minimap', 'studio')
 export const PROTOTYPES_FOLDER = childEntry(STUDIO_FOLDER, 'prototypes')
 const NOTES_FOLDER = childEntry(STUDIO_FOLDER, 'notes')
 

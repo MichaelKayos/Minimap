@@ -46,6 +46,13 @@ export interface GuestPolicy {
   prepareGuest(contents: WebContents, address: GuestAddress, blocked: () => void): void
   /** Nach jedem Anhängen des Debuggers, auch nach dem Lösen und Neuladen: CDP-Abfangregeln; das Laden wartet darauf. */
   debuggerAttached(contents: WebContents): Promise<void>
+  /**
+   * Vor dem ersten Laden eines Gastes, nach `prepareGuest`: ob seine Abschottung
+   * steht. Ein Grund heißt: Der Gast lädt nicht (Interaktionsgast, Auftrag 03).
+   */
+  checkGuest?(contents: WebContents): Promise<Refused<BrowserReason> | undefined>
+  /** Der letzte Tab der Partition ist zu und sie ist geleert: Die Policy darf sie wieder vergeben. */
+  released?(partition: string): Promise<void>
 }
 
 /** Die Partition je Fenster und Quelle, flüchtig. */
@@ -73,8 +80,8 @@ export async function fileResponse(
   return new Response(new Uint8Array(read.data), { status: 200, headers: FILE_HEADERS })
 }
 
-/** Rechte, Geräte, Bildschirm, Auswahl von HID/USB/seriell und Downloads: alles abgelehnt. */
-function denyEverything(session: Session): void {
+/** Rechte, Geräte, Bildschirm, Auswahl von HID/USB/seriell und Downloads: alles abgelehnt. Auch für Interaktionsgäste. */
+export function denyEverything(session: Session): void {
   // Ohne Handler gewährt Electron jedes Recht (Spike 04); die der App gelten nur für `defaultSession`.
   session.setPermissionRequestHandler((_contents, _permission, grant) => grant(false))
   session.setPermissionCheckHandler(() => false)
@@ -95,6 +102,20 @@ function denyEverything(session: Session): void {
   session.on('will-download', (event) => event.preventDefault())
 }
 
+/** Gäste, an deren Debugger die Abfangregeln für Dialoge schon hören (das Hören bleibt über ein neues Anhängen). */
+const listening = new WeakSet<WebContents>()
+
+/** `alert`, `confirm`, `prompt` abgelehnt; `beforeunload` lässt gehen, sonst hielte die Seite das Neuladen auf. Einmal je Gast. */
+export function refuseDialogs(contents: WebContents): void {
+  if (listening.has(contents)) return
+  listening.add(contents)
+  const cdp = contents.debugger
+  cdp.on('message', (_event, method, params: { type?: string }) => {
+    if (method === 'Page.javascriptDialogOpening')
+      cdp.sendCommand('Page.handleJavaScriptDialog', { accept: params.type === 'beforeunload' }).catch(() => undefined)
+  })
+}
+
 interface PolicyParts {
   files: Pick<EnvironmentFiles, 'readBytes'>
   proxy: DenyProxy
@@ -102,8 +123,6 @@ interface PolicyParts {
 
 export function createSourcePolicy({ files, proxy }: PolicyParts): GuestPolicy {
   const network = guestNetwork()
-  /** Gäste, an deren Debugger die Abfangregeln schon hören (das Hören bleibt über ein neues Anhängen). */
-  const listening = new WeakSet<WebContents>()
 
   return {
     partitionOf,
@@ -117,8 +136,11 @@ export function createSourcePolicy({ files, proxy }: PolicyParts): GuestPolicy {
         if (!cancel) network.started(session, details.id, details.webContentsId)
         decide({ cancel })
       })
-      if (address.kind === 'file')
+      if (address.kind === 'file') {
+        // Ein neuer Versuch nach einem Fehlschlag (der Host merkt sich nur Gelungenes): ein zweites `handle` würfe.
+        if (session.protocol.isProtocolHandled(GUEST_SCHEME)) session.protocol.unhandle(GUEST_SCHEME)
         session.protocol.handle(GUEST_SCHEME, (request) => fileResponse(files, address, request.url))
+      }
       const port = await proxy.port()
       if (port === undefined) return { reason: 'capability-unavailable' }
       try {
@@ -146,16 +168,7 @@ export function createSourcePolicy({ files, proxy }: PolicyParts): GuestPolicy {
     },
     async debuggerAttached(contents) {
       const cdp = contents.debugger
-      if (!listening.has(contents)) {
-        listening.add(contents)
-        // `alert`, `confirm`, `prompt` abgelehnt; `beforeunload` lässt gehen, sonst hielte die Seite das Neuladen auf.
-        cdp.on('message', (_event, method, params: { type?: string }) => {
-          if (method === 'Page.javascriptDialogOpening')
-            cdp
-              .sendCommand('Page.handleJavaScriptDialog', { accept: params.type === 'beforeunload' })
-              .catch(() => undefined)
-        })
-      }
+      refuseDialogs(contents)
       try {
         await cdp.sendCommand('Page.enable')
         await cdp.sendCommand('Page.setInterceptFileChooserDialog', { enabled: true })

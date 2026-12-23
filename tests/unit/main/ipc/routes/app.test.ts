@@ -1,6 +1,7 @@
 import type { WindowConnection } from '@src/main/ports/connection'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { app } from '@src/shared/contract/app'
+import { view } from '@src/shared/contract/view'
 import { absolutePath } from '@src/shared/brands'
 import { fakeSystemHost } from '../../../fake-system-host'
 import { routeHarness } from '@tests/support/route-harness'
@@ -25,7 +26,7 @@ const dependencies = (windows: AppRouteDependencies['windows']): AppRouteDepende
   providersStatus: { status: vi.fn(), recheck: vi.fn() },
   windows,
   commands: { run: vi.fn(), recording: vi.fn(() => false) },
-  registry: { environmentOf: vi.fn(), focusPage: vi.fn() },
+  registry: { environmentOf: vi.fn(), focusPage: vi.fn(), reportView: vi.fn() },
   scopes,
   shell: host.shell,
   leave: { answerLeave: vi.fn(), checkingLeave: vi.fn() },
@@ -242,4 +243,13 @@ it('sagt der Suche, ob eine Aufzeichnung läuft (suche/02)', async () => {
   expect(await route.call(app.recording, undefined, page())).toBe(false)
   vi.mocked(deps.commands.recording).mockReturnValue(true)
   expect(await route.call(app.recording, undefined, page())).toBe(true)
+})
+
+it('gibt die Ansicht des Fensters (view.changed) an das Fenster-Register (agenten-zugriff/05)', () => {
+  const deps = dependencies({ showStartPage: vi.fn(), showMenu: vi.fn() })
+  const route = routeHarness<WindowConnection>((router) => routeApp(router, deps))
+  const sender = page()
+  const report = { subject: { kind: 'page' as const, page: 'archive' }, included: false }
+  route.send(view.changed, report, sender)
+  expect(deps.registry.reportView).toHaveBeenCalledWith(sender, report)
 })

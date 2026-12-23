@@ -36,6 +36,14 @@ export const backgroundSessionId = v.pipe(
   v.check((id) => !directTerminalId.test(id))
 )
 
+/** Grenzen statt `finite`: Das Manifest kennt keine Aktion `finite`. */
+export const coordinate = v.pipe(v.number(), v.minValue(-100_000), v.maxValue(100_000))
+export const length = v.pipe(v.number(), v.minValue(0), v.maxValue(100_000))
+/** Ein Zähler ab 0, etwa die Generation einer Gastfläche oder eines Dokuments. */
+export const generation = v.pipe(v.number(), v.integer(), v.minValue(0))
+/** Ein Rechteck in CSS-Pixeln, etwa die Fläche eines Gastes im Fenster. */
+export const rect = v.object({ x: coordinate, y: coordinate, width: length, height: length })
+
 /** Zählt die Oberfläche selbst hoch, um Antworten zuzuordnen. */
 export const requestId = v.pipe(v.number(), v.safeInteger())
 

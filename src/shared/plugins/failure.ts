@@ -4,7 +4,10 @@
  * fehlt, ist kein JSON oder passt nicht zum Schema, oder seine `id` ist nicht der Name des Ordners), `reserved-id`
  * (die `id` gehört einer Kern-Erweiterung, Q16) und `incompatible-version` (`minAppVersion` ist neuer als die App);
  * `load-failed` und `crashed` kommen beim ersten Gebrauch und vom Erweiterungs-Host-Prozess (12), `too-slow` vom Host,
- * wenn er wiederholt wegen `slow-consumer` getrennt wurde (Ereignisse nicht quittiert, ADR 0027).
+ * wenn er wiederholt wegen `slow-consumer` getrennt wurde (Ereignisse nicht quittiert, ADR 0027). `name-conflict`
+ * setzt das Register im Fenster (`registerPlugins`, erweiterungen/25): Eine Nutzer-Erweiterung trägt einen Namen
+ * (Befehl, Seite, Einstellung, Bereich) oder eine `id`, die schon im Register steht; nur sie steht, die übrigen
+ * laufen. Im Hauptprozess setzt ihn erst erweiterungen/19.
  */
 export const FAILURE_REASONS = [
   'crashed',
@@ -12,7 +15,8 @@ export const FAILURE_REASONS = [
   'incompatible-version',
   'invalid-manifest',
   'reserved-id',
-  'too-slow'
+  'too-slow',
+  'name-conflict'
 ] as const
 
 export type FailureReason = (typeof FAILURE_REASONS)[number]

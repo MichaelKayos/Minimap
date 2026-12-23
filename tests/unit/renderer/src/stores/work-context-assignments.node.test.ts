@@ -32,12 +32,12 @@ describe('Zuordnungen im Fenster (Ticket 75)', () => {
     store.follow()
     await store.load()
     api.answer(contract.workContexts.assignments, () => ({ value: [pair] }))
-    api.emit('workContexts.assignmentsChanged', {})
+    api.emit('workContexts.assignmentsChanged', { at: 1 })
     await vi.waitFor(() => expect(store.of(a)).toEqual([pair]))
     const reads = vi.mocked(api.workContexts.assignments).mock.calls.length
-    api.emit('workContexts.lifecycleChanged', { id: a })
+    api.emit('workContexts.lifecycleChanged', { id: a, at: 1 })
     api.emit('workContexts.changed', { id: a, revision: 2 })
-    api.emit('workContexts.relinked', {})
+    api.emit('workContexts.relinked', { at: 1 })
     await vi.waitFor(() => expect(vi.mocked(api.workContexts.assignments).mock.calls).toHaveLength(reads + 3))
   })
 
@@ -48,7 +48,7 @@ describe('Zuordnungen im Fenster (Ticket 75)', () => {
     await store.load()
     // Das Neulesen antwortet noch nicht: Der Name darf trotzdem nicht stehen bleiben.
     api.answer(contract.workContexts.assignments, () => new Promise(() => {}))
-    api.emit('workContextDeletion.deleted', { id: a })
+    api.emit('workContextDeletion.deleted', { id: a, at: 1 })
     expect(store.of(a)).toEqual([])
     expect(JSON.stringify(store.rows)).not.toContain('"A"')
   })

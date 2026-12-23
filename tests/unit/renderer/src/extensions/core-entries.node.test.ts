@@ -4,6 +4,8 @@ import { corePlugins } from '@src/shared/plugins'
 import { definePlugin } from '@src/shared/plugins/define'
 import { switchedOrder } from '@src/shared/plugins/order'
 import { coreEntries } from '@src/renderer/src/extensions/core-entries'
+import { probeManifest, userProbe } from '@tests/support/user-probe'
+import { hasSwitch } from '@src/renderer/src/extensions/extension-view'
 
 // Probe-Erweiterungen mit Einstellungen aus ihrem Schema (erweiterungen/07, Q18).
 const messages = {
@@ -29,21 +31,38 @@ const probe = definePlugin({
   menuCommands: {},
   pages: {}
 })
-const user = definePlugin({
-  id: 'user-probe',
-  origin: 'user',
-  uses: ['probe'],
-  contract: {},
-  messages: { de: {}, en: {} },
-  settings: {},
-  menuCommands: {},
-  pages: {}
-})
+// Eine Nutzer-Erweiterung entsteht aus ihrem Manifest (erweiterungen/25); hier ohne Titel, wie ohne `name` im Katalog.
+const { title: _title, ...user } = userProbe(probeManifest('user-probe', { uses: ['probe'] }))
 
 describe('Einträge der Kern-Erweiterungen für die Liste (erweiterungen/07)', () => {
   it('der Systemmonitor steht mit seinem Namen aus dem Katalog, ohne Version, als „an“', () => {
     const entries = coreEntries(corePlugins, switchedOrder(corePlugins, []).states, {}, 'de')
     expect(entries).toEqual([
+      // Git ist seit architecture/130 eine feste Kern-Erweiterung: ohne Schalter, als „fest“.
+      {
+        id: 'git',
+        name: { de: 'Git', en: 'Git' },
+        origin: 'core',
+        state: { kind: 'fixed' },
+        parts: 'main',
+        fixed: true
+      },
+      // Das Design-Studio ist seit erweiterungen/36 eine Kern-Erweiterung, frisch an; vor dem Systemmonitor wie im Ribbon.
+      {
+        id: 'design-studio',
+        name: { de: 'Design-Studio', en: 'Design Studio' },
+        origin: 'core',
+        state: { kind: 'on' },
+        parts: 'main'
+      },
+      // Die Assistenten des Studios seit erweiterungen/31, frisch an; nach dem Studio, das sie nutzen.
+      {
+        id: 'studio-assistants',
+        name: { de: 'Assistenten des Studios', en: 'Studio assistants' },
+        origin: 'core',
+        state: { kind: 'on' },
+        parts: 'main'
+      },
       {
         id: 'system-monitor',
         name: { de: 'Systemmonitor', en: 'System monitor' },
@@ -57,6 +76,44 @@ describe('Einträge der Kern-Erweiterungen für die Liste (erweiterungen/07)', (
       {
         id: 'worktrees',
         name: { de: 'Worktrees', en: 'Worktrees' },
+        origin: 'core',
+        state: { kind: 'on' },
+        parts: 'main'
+      },
+      // Die Interaktionsseiten („Entscheidungen“) ebenso, abschaltbar wie die Inbox, mit der Vorgabe für alle
+      // Ordner (Ticket 10, Q75).
+      {
+        id: 'interactions',
+        name: { de: 'Entscheidungen', en: 'Decisions' },
+        origin: 'core',
+        state: { kind: 'on' },
+        parts: 'main',
+        settings: [
+          {
+            key: 'interactionsDefault',
+            kind: 'boolean',
+            label: { de: 'Für alle Ordner ein', en: 'On for all folders' },
+            value: false
+          },
+          {
+            key: 'interactionsSkill',
+            kind: 'boolean',
+            label: { de: 'Skill minimap-interactions für Agenten', en: 'Skill minimap-interactions for agents' },
+            value: false
+          }
+        ]
+      },
+      {
+        id: 'pull-requests',
+        name: { de: 'Pull Requests', en: 'Pull requests' },
+        origin: 'core',
+        state: { kind: 'on' },
+        parts: 'main'
+      },
+      // Die Erweiterungs-Entwicklung ist seit erweiterungen/32 eine Kern-Erweiterung; hier ist keine abgeschaltet.
+      {
+        id: 'extension-development',
+        name: { de: 'Erweiterungs-Entwicklung', en: 'Extension development' },
         origin: 'core',
         state: { kind: 'on' },
         parts: 'main'
@@ -80,6 +137,24 @@ describe('Einträge der Kern-Erweiterungen für die Liste (erweiterungen/07)', (
       { kind: 'failed', reason: 'load-failed' },
       { kind: 'needs', dependency: 'Probe' }
     ])
+  })
+
+  it('eine feste steht als „fest“, auch mit gespeichertem „aus“; schlug ihr Start fehl, fehlgeschlagen (architecture/130)', () => {
+    const fixed = { ...probe, switch: 'fixed' as const }
+    const states = switchedOrder([fixed, user], ['probe']).states
+    expect(coreEntries([fixed, user], states, {}, 'de').map(({ state }) => state)).toEqual([
+      { kind: 'fixed' },
+      { kind: 'on' }
+    ])
+    const failures = new Map([['probe', 'load-failed' as const]])
+    const failed = switchedOrder([fixed, user], [], ['probe']).states
+    const entries = coreEntries([fixed, user], failed, {}, 'de', failures)
+    expect(entries.map(({ state }) => state)).toEqual([
+      { kind: 'failed', reason: 'load-failed' },
+      { kind: 'needs', dependency: 'Probe' }
+    ])
+    // Auch fehlgeschlagen ohne Schalter: Ein- und Ausschalten wirkte bei ihr nicht.
+    expect(entries.map(hasSwitch)).toEqual([false, true])
   })
 
   it('Einstellungen aus dem Schema: Auswahl, Zahl mit Grenzen, Text, Häkchen; der Wert aus den Einstellungen', () => {

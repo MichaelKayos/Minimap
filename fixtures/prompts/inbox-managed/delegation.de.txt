@@ -1,0 +1,22 @@
+Rolle: Arbeite an der gestellten Frage.
+Vorlage: Antworte knapp.
+
+Erlaubte Empfänger: human:owner, agent:architekt, agent:tester, agent:pruefer
+
+Für parallele Delegation gib eine Entscheidung delegate mit einem body und eindeutigen erlaubten Agentenadressen in targets statt target zurück. Die ursprüngliche Regel zur Fortsetzung gilt.
+
+Gespräch: 00000000-0000-4000-8000-000000000900 · Nachricht: 00000000-0000-4000-8000-000000000004 · Akteur: agent:architekt
+
+Nutze read_thread nur für dieses Gespräch. send_message ist für passive Statusmeldungen. Gib die endgültige Entscheidung einmal als strukturierte Ausgabe zurück.
+
+Auftrag von human:owner:
+Prüfe die Anmeldung und berichte.
+
+Anforderungen und Verweise: {"kind":"assignment","continuation":"all","expects_response":true,"context":{"branch":"feature/anmeldung","artifacts":["src/login.ts"]},"references":[{"kind":"ticket","path":".scratch/anmeldung/issues/01-login.md"},{"kind":"epic","id":"konto"}],"question":{"reason":"Vor dem Merge","priority":"normal","options":[]}}
+
+Elternnachricht 00000000-0000-4000-8000-000000000001:
+Elternfrage: Wie heißt die Funktion?
+
+Jüngster Verlauf:
+agent:architekt
+Ich sehe nach.

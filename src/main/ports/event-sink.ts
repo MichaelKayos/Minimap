@@ -10,11 +10,14 @@
  * Ereignisse sind nur zum Lesen: `publish` gibt nichts zurück, ein Ausgang kann
  * nichts verhindern oder ändern.
  */
-import type { CoreEvent, CoreEventName, PayloadOf } from '../../shared/contract/events'
+import type { CoreEvent, KernelEventName, PayloadOf } from '../../shared/contract/events'
 
 export interface EventSink {
-  /** Meldet, was eben geschah. Eine Nutzlast, die nicht zum Katalog passt, geht nicht hinaus. */
-  publish<N extends CoreEventName>(name: N, payload: PayloadOf<N>): void
+  /**
+   * Meldet, was eben geschah. Eine Nutzlast, die nicht zum Katalog passt, geht nicht hinaus. Nur Ereignisse des
+   * Kerns: Die einer Kern-Erweiterung meldet ihr Haupt-Teil über seinen Bereich (`PluginScope.publish`, architecture/123).
+   */
+  publish<N extends KernelEventName>(name: N, payload: PayloadOf<N>): void
 }
 
 /**

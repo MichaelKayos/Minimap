@@ -71,8 +71,9 @@
     "capability_profile": {
       "enum": [
         "read-only",
-        "edit",
-        "full"
+        "workspace",
+        "full",
+        "edit"
       ],
       "type": "string"
     },

@@ -11,7 +11,6 @@ import { ollamaSettings, type Settings } from '@src/main/settings'
 import type { WindowConnection as Page } from '@src/main/ports/connection'
 import { WindowPart } from '@src/main/page/connection-scope'
 import { app } from '@src/shared/contract/app'
-import { canvas } from '@src/shared/contract/canvas'
 import { explorer } from '@src/shared/contract/explorer'
 import { git } from '@src/shared/contract/git'
 import { preview } from '@src/shared/contract/preview'
@@ -186,7 +185,8 @@ describe('zwei Aufrufe von compose (architecture/94)', () => {
       const page = { id: 7 }
       shell.send(explorer.showFolders.channel, page, [])
       shell.send(preview.show.channel, page, { slot: 'p1' })
-      shell.send(canvas.show.channel, page, { slot: 'p1' })
+      // Der Kanal als Text: Der Test übersetzt auch ohne die Kern-Erweiterung Canvas (erweiterungen/22).
+      shell.send('canvas.show', page, { slot: 'p1' })
       shell.send(search.stop.channel, page)
       shell.send(git.watchBranch.channel, page)
       shell.send(git.watchCheckout.channel, page)

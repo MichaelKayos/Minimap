@@ -87,6 +87,17 @@ describe('Liste des Dialogs „Projekt einrichten“ (setup-onboarding/02)', () 
     })
   })
 
+  it('lässt die Ordner des Standard-Skills aus den Gruppen; sie stehen beim Haken (setup-onboarding/07)', () => {
+    const skill: SetupPlanItem[] = [
+      { path: '.claude/skills/minimap-tickets', kind: 'skill', action: 'create' },
+      { path: '.agents/skills/minimap-tickets', kind: 'skill', action: 'skip' }
+    ]
+    const { changing, unchanged } = groupPlan([...plan, ...skill])
+    expect(changing.flatMap((one) => one.items).some(({ kind }) => kind === 'skill')).toBe(false)
+    expect(unchanged.some(({ kind }) => kind === 'skill')).toBe(false)
+    expect(splitPath(skill[0]!)).toEqual({ folder: '.claude/skills/', name: 'minimap-tickets/' })
+  })
+
   it('fasst neue Dateien eines Unterordners in einer Zeile zusammen, nicht aber oben liegende oder ergänzte', () => {
     const rows = rowsOf([
       content('AGENTS.md'),

@@ -9,9 +9,9 @@ import { fakePtyPort } from '@tests/fakes/pty'
 import { createConnectionScopes } from '@src/main/page/connection-scope'
 import { createSessionOwnership } from '@src/main/providers'
 import { appProviders, registeredChat } from '@src/main/app/provider-registry'
-import { createNativeSessions, createHandoffs } from '@src/main/sessions'
+import { createHandoffs } from '@src/main/sessions'
 import { parts } from '@tests/unit/main/app/compose-fakes'
-import { nativeAppData } from '@tests/fakes/native-app-data'
+import { nativeAppData, testSessions } from '@tests/fakes/native-app-data'
 import { fakeNativeProvider } from '@tests/fakes/native-agent-provider'
 import { fakeNativeFolders } from '@tests/fakes/native-folders'
 import { createTerminals } from '@src/main/terminal'
@@ -113,8 +113,7 @@ async function prepare(kind: 'terminal' | 'native', id: string) {
   const chat = registeredChat(providers, provider.id, () => true)
   const folders = fakeNativeFolders()
   const data = nativeAppData()
-  const registry = () =>
-    createNativeSessions(data, chat.provider, folders, undefined, chat.allows, undefined, chat.others)
+  const registry = () => testSessions(data, chat.provider, folders, undefined, chat.allows, undefined, chat.others)
   const sessions = registry()
   const handoffs = createHandoffs(sessions)
   const opened = await sessions.open(folder)

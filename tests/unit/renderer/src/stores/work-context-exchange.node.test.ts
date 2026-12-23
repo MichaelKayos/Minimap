@@ -72,7 +72,7 @@ describe('Austauschfassung im Fenster (Ticket 67)', () => {
     for (const event of ['accessChanged', 'changed', 'structureChanged', 'lifecycleChanged'] as const) {
       await store.check()
       expect(store.preview).not.toBeNull()
-      api.emit(`workContexts.${event}`, { id: a, revision: 3 })
+      api.emit(`workContexts.${event}`, { id: a, revision: 3, at: 1 })
       await vi.waitFor(() => expect(store.preview).toBeNull())
     }
   })
@@ -108,9 +108,9 @@ describe('Abgleich der Austauschfassung im Fenster (Ticket 68)', () => {
     for (const event of ['accessChanged', 'changed', 'structureChanged', 'lifecycleChanged'] as const) {
       await reconcile.check()
       expect(reconcile.stale).toBe(false)
-      api.emit(`workContexts.${event}`, { id: checkout, revision: 3 })
+      api.emit(`workContexts.${event}`, { id: checkout, revision: 3, at: 1 })
       expect(reconcile.preview).not.toBeNull()
-      api.emit(`workContexts.${event}`, { id: a, revision: 3 })
+      api.emit(`workContexts.${event}`, { id: a, revision: 3, at: 1 })
       await vi.waitFor(() => expect(reconcile.preview).toBeNull())
       expect(reconcile.stale).toBe(true)
     }

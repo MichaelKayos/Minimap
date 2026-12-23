@@ -23,12 +23,16 @@ export const MCP_PORT_VARIABLE = 'MINIMAP_MCP_PORT'
 /** Der Token des Rechners: `mm_` und 32 Zufallsbytes in base64url (Q9); auf dem Bildschirm gekürzt (Q24). */
 export const MCP_TOKEN_PATTERN = /^mm_[A-Za-z0-9_-]{43}$/
 
-/** Die Server, die über den Endpunkt nach außen gehen können (Q2), mit ihrem Pfad (Q1). */
-export const MCP_SERVER_NAMES = ['extensions', 'inbox'] as const
+/**
+ * Die Server, die über den Endpunkt nach außen gehen können (Q2), mit ihrem Pfad (Q1); `minimap` ist die Agenten-API
+ * (agenten-zugriff/14). Welche davon einen Eintrag im Projekt bekommen, sagt `PROJECT_SERVERS` (`./project-setup.ts`).
+ */
+export const MCP_SERVER_NAMES = ['extensions', 'inbox', 'minimap'] as const
 export type McpServerName = (typeof MCP_SERVER_NAMES)[number]
 const MCP_SERVER_PATHS: Readonly<Record<McpServerName, string>> = {
   extensions: '/mcp/extensions',
-  inbox: '/mcp/inbox'
+  inbox: '/mcp/inbox',
+  minimap: '/mcp/minimap'
 }
 
 /** Die Zustände des Endpunkts als geschlossene Menge; `bind-failed` deckt jeden anderen Fehler beim Binden ab. */

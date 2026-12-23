@@ -1,3 +1,4 @@
+import { jsonNativeHistory } from '@src/main/adapters/app-data/native-history'
 import { describe, expect, it, vi } from 'vitest'
 import { absolutePath } from '@src/shared/brands'
 import { native } from '@src/shared/contract/native'
@@ -15,7 +16,7 @@ import { seeded } from '../../work-contexts/event-seed'
 describe('Mithören an einer nativen Session (Ticket 62)', () => {
   it('erfasst das Ende eines Laufs, ohne einen weiteren Modellauftrag zu starten', async () => {
     const provider = fakeNativeProvider('complete')
-    const sessions = createNativeSessions(nativeAppData(), provider, fakeNativeFolders())
+    const sessions = createNativeSessions(jsonNativeHistory(nativeAppData()), provider, fakeNativeFolders())
     const registry = { environmentOf: () => ({ name: 'A', path: absolutePath('/root') }) }
     const scopes = createConnectionScopes(vi.fn())
     const { call } = routeHarness<Page>((router) => routeNative(router, sessions, registry, scopes.scopeOf))

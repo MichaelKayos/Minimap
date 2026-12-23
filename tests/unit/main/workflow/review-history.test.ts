@@ -3,7 +3,7 @@ import { it, expect, vi } from 'vitest'
 import { absolutePath } from '@src/shared/brands'
 import { memoryAppData } from '@tests/fakes/app-data'
 import { APP_FILES, type AppFile } from '@src/main/ports/app-data'
-import { createReviewHistory } from '@src/main/workflow/review-history'
+import { createReviewHistory } from '@src/main/adapters/app-data/review-history'
 import { reviewDecision } from '@src/shared/workflow/review-decision'
 import type { ReviewHistoryReply } from '@src/shared/workflow/review-history'
 

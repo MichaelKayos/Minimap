@@ -41,9 +41,12 @@ const heading = useTemplateRef<HTMLElement>('heading')
 const headingId = useId()
 
 const parent = computed(() => parentTitle(words.value, page.section))
-const scope = computed(() =>
-  isFolderSection(page.section) ? `${words.value.folderScope} · ${environment.environment?.name ?? ''}` : ''
-)
+/** Der Reiter „Prompt-Texte“ gilt für den ganzen Rechner (cli-aufrufe/25, Q39), der Rest von Workflow für den Ordner. */
+const machineWide = computed(() => page.section === 'workflow-templates' && page.templatesTab === 'prompts')
+const scope = computed(() => {
+  if (machineWide.value) return words.value.machineScope
+  return isFolderSection(page.section) ? `${words.value.folderScope} · ${environment.environment?.name ?? ''}` : ''
+})
 const sections = computed(() => navigation.groups.value.flatMap((group) => [...SETTINGS_GROUPS[group]]))
 const picked = computed({
   get: () => page.section,

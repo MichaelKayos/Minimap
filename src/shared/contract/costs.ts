@@ -250,5 +250,5 @@ export const costs = {
     ])
   }),
   /** Ein neuer Stand für ein Fenster mit Abo, nur wenn er sich geändert hat. */
-  changed: event('costs.changed', data)
+  changed: event('costs.changed', data, { role: 'state' })
 }

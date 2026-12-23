@@ -7,15 +7,12 @@
  * Vorgabe zurück und wird geschrieben; ist die Datei nicht lesbar oder von einer neueren Fassung, gilt die Vorgabe
  * bis zum nächsten Start, ohne zu schreiben.
  */
-import * as v from 'valibot'
 import { cleanMachineLabel, defaultMachineLabel, type MachineLabel } from '../../shared/costs/team-snapshot'
-import { APP_FILES, type AppData } from '../ports/app-data'
+import type { CostProfile } from '../ports/cost-profile'
 import type { Logger } from '../ports/logger'
 
-const idSchema = v.pipe(v.string(), v.nonEmpty(), v.maxLength(100))
-
 interface MachineLabelParts {
-  appData: Pick<AppData, 'readChecked' | 'update'>
+  machineStore: Pick<CostProfile, 'machine' | 'saveMachine'>
   /** Der Hostname (`HostPlatform.machineName`); wirft er, gilt der Ersatzname. */
   hostname(): string
   /** Eine neue zufällige Kennung. */
@@ -26,7 +23,7 @@ interface MachineLabelParts {
 /** `invalid`: leer oder zu lang; `io`: Schreiben scheiterte. */
 type RenameResult = { kind: 'saved'; label: string } | { kind: 'failed'; reason: 'invalid' | 'io' }
 
-export function createMachineLabels({ appData, hostname, newId, log }: MachineLabelParts) {
+export function createMachineLabels({ machineStore, hostname, newId, log }: MachineLabelParts) {
   let known: MachineLabel | undefined
 
   function fallbackLabel(): string {
@@ -39,22 +36,15 @@ export function createMachineLabels({ appData, hostname, newId, log }: MachineLa
   }
 
   function write(next: MachineLabel): boolean {
-    try {
-      appData.update(APP_FILES.machineLabel, () => ({ ...next }))
-      return true
-    } catch (error) {
-      log.error('Kosten: Bezeichnung des Rechners speichern', error)
-      return false
-    }
+    const saved = machineStore.saveMachine(next)
+    if (!saved) log.error('Kosten: Bezeichnung des Rechners speichern', 'io')
+    return saved
   }
-
   function read(): MachineLabel {
-    const stored = appData.readChecked(APP_FILES.machineLabel)
-    const value = stored.ok ? stored.value : undefined
-    const label = typeof value?.['label'] === 'string' ? cleanMachineLabel(value['label']) : undefined
-    const id = v.safeParse(idSchema, value?.['machineId'])
-    const next = { label: label ?? fallbackLabel(), machineId: id.success ? id.output : newId() }
-    if (stored.ok && (label === undefined || !id.success)) write(next)
+    const stored = machineStore.machine()
+    const { label, machineId } = stored.ok ? stored.value : {}
+    const next = { label: label ?? fallbackLabel(), machineId: machineId ?? newId() }
+    if (stored.ok && (label === undefined || !machineId)) write(next)
     return next
   }
 

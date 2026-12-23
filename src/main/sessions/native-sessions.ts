@@ -4,6 +4,8 @@ import { independentReview } from './independent-review'
 import { randomUUID } from 'node:crypto'
 import { is, parse } from 'valibot'
 import type { InventoryReader } from '../ports/native-inventory'
+import type { FolderFactsReader } from '../ports/native-folder-facts'
+import { folderFactsOf } from './native-folder-facts'
 import { inventoryProvider, type Inventory } from '../../shared/sessions/native-inventory'
 import type { AbsolutePath, SessionId } from '../../shared/brands'
 import type { NativeSnapshot } from '../../shared/sessions/native-session'
@@ -15,7 +17,7 @@ import type { NativeAgentProvider, NativeReply } from '../ports/native-agent-pro
 import type { EnvironmentFiles } from '../ports/environment-files'
 import type { NativeFolders } from '../ports/native-folders'
 import type { NativeIndex } from '../ports/native-index'
-import type { AppData } from '../ports/app-data'
+import type { NativeHistory } from '../ports/native-history'
 import type { HistoryQuery, HistoryPage } from '../../shared/sessions/provider-history'
 import { nativeOverview } from './native-overview'
 import { nativeArchive } from './native-archive'
@@ -25,26 +27,30 @@ import { createSessionOwnership } from '../providers'
 import { createNativeConversation, type NativeConversation } from './native-conversation'
 import { nativeObservers } from './native-observer'
 import type { SessionEventSource } from './session-events'
-import { newEntry, nativeStore, restored, saveNative, type NativeEntry, type NativeSeed } from './native-store'
+import type { PromptTextOf } from '../../shared/prompts/text-of'
+import { newEntry, restored, type NativeEntry, type NativeSeed } from './native-store'
 
 type Current = NativeEntry['conversation']
 type Registry = Map<SessionId, NativeConversation>
-/** Was nur der Zusammenbau und einzelne Tests mitgeben: Index, Inventar, die Quelle `session.*`. */
+/** Was nur der Zusammenbau und einzelne Tests mitgeben: Index, Inventar, Ordnerangaben (57), die Quelle `session.*`. */
 interface NativeExtras {
   index?: NativeIndex | undefined
   readInventory?: InventoryReader | undefined
+  readFolderFacts?: FolderFactsReader | undefined
   sessions?: Pick<SessionEventSource, 'watchNative'> | undefined
+  /** Die Texte des Katalogs für die unabhängige Prüfung (cli-aufrufe/16). */
+  promptText?: PromptTextOf | undefined
 }
 
 export function createNativeSessions(
-  data: Pick<AppData, 'readChecked' | 'update'>,
+  store: NativeHistory,
   primary: NativeAgentProvider,
   folders: NativeFolders,
   files?: Pick<EnvironmentFiles, 'readText'> & Partial<Pick<EnvironmentFiles, 'list'>>,
   allows?: (root: string, use: ProviderUse, cwd?: string) => boolean,
   ownership = createSessionOwnership(),
   others: NativeAgentProvider[] = [],
-  { index, readInventory, sessions }: NativeExtras = {}
+  { index, readInventory, readFolderFacts, sessions, promptText }: NativeExtras = {}
 ) {
   const observers = nativeObservers()
   const providers = new Map([primary, ...others].map((item) => [item.id, item]))
@@ -67,17 +73,14 @@ export function createNativeSessions(
   const { save, discard, unsaved, ...history } = nativeCheckpoints(write, (root) => overview.changed(root))
   function write(): NativeReply<true> {
     if (!loaded || 'reason' in loaded || disposed) return { reason: 'storage' }
-    return saveNative(
-      data,
-      Array.from(loaded.value.values(), (item) => item.entry)
-    )
+    return store.replace(Array.from(loaded.value.values(), (item) => item.entry))
   }
 
   // Ein gespeicherter Thread bleibt an seinen Anbieter gebunden. Ohne Adapter
   // bleibt er lesbar, reconnectThread verweigert eine abweichende Anbieter-ID.
   function registry(): NativeReply<Registry> {
     if (loaded) return loaded
-    const read = nativeStore(data)
+    const read = store.load()
     if ('reason' in read) return read
     const value: Registry = new Map()
     for (const entry of read.value)
@@ -371,7 +374,12 @@ export function createNativeSessions(
   return {
     name: 'native.stop',
     observe: observers.observe,
-    review: independentReview(providerFor, files, (root, use, cwd) => !disposed && !!allows?.(root, use, cwd)),
+    review: independentReview(
+      providerFor,
+      files,
+      (root, use, cwd) => !disposed && !!allows?.(root, use, cwd),
+      promptText
+    ),
     shutdown,
     stop,
     runningCount,
@@ -386,6 +394,7 @@ export function createNativeSessions(
     list,
     discover,
     inventory,
+    ...folderFactsOf(readFolderFacts),
     gitAllowed,
     find,
     ...shelf,

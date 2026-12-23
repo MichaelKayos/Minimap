@@ -18,6 +18,7 @@ import type { AbsolutePath, EntryPath } from '../../shared/brands'
 import { columnId } from '../../shared/contract/events/ticket'
 import { columnOf } from '../../shared/workflow/board'
 import type { Ticket, WorkflowConfig, WorkflowSnapshot } from '../../shared/workflow/model'
+import { createSerially } from '../../shared/util/serially'
 import type { EventSink } from '../ports/event-sink'
 import type { Logger } from '../ports/logger'
 
@@ -41,7 +42,7 @@ const asColumn = (id: string) => v.safeParse(columnId, id)
 
 export function createTicketEventSource({ events, configOf, log }: TicketEventParts) {
   const baselines = new Map<AbsolutePath, Baseline>()
-  const queues = new Map<AbsolutePath, Promise<void>>()
+  const serially = createSerially()
 
   function compare(environment: AbsolutePath, before: Baseline, after: WorkflowSnapshot, config: WorkflowConfig) {
     for (const ticket of after.tickets) {
@@ -78,12 +79,7 @@ export function createTicketEventSource({ events, configOf, log }: TicketEventPa
   return {
     /** Ein neuer Stand des Boards der Umgebung; fertig, wenn er verglichen ist. */
     observe(environment: AbsolutePath, snapshot: WorkflowSnapshot): Promise<void> {
-      const next = (queues.get(environment) ?? Promise.resolve()).then(() => step(environment, snapshot))
-      queues.set(environment, next)
-      void next.then(() => {
-        if (queues.get(environment) === next) queues.delete(environment)
-      })
-      return next
+      return serially(environment, () => step(environment, snapshot))
     },
     /** Das letzte Fenster der Umgebung ist zu: Der nächste Stand beginnt neu. */
     forget(environment: AbsolutePath): void {

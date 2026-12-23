@@ -1,3 +1,5 @@
+import { jsonBoardConfig } from '@src/main/adapters/app-data/board-config'
+import { automationStore } from '@src/main/adapters/app-data/automation-store'
 import { it, expect, vi } from 'vitest'
 import { absolutePath } from '@src/shared/brands'
 import { nativeAppData } from '@tests/fakes/native-app-data'
@@ -21,7 +23,14 @@ it('verwehrt fremden Fenstern und anderen Projektordnern den Zugriff', async ({ 
     b = page(2)
   const jobs = scheduledChecks({
     nativeSessions: sessions,
-    appData: { inspect: vi.fn(), removeHistoryVersion: vi.fn(), ...nativeAppData(), read: vi.fn(), setKey: vi.fn() },
+    automations: automationStore(nativeAppData()),
+    boardConfig: jsonBoardConfig({
+      inspect: vi.fn(),
+      removeHistoryVersion: vi.fn(),
+      ...nativeAppData(),
+      read: vi.fn(),
+      setKey: vi.fn()
+    }),
     registry: { environmentPages: () => [{ page: a, environment: { name: 'Root', path: root } }] },
     files: memoryFiles({
       '.scratch/tasks/issues/01-ready.md': '# 01: Bereit\n\n**Status:** ready-for-agent\n',

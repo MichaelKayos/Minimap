@@ -1,16 +1,21 @@
 <script setup lang="ts">
-/** Name des Features mit „Feature bearbeiten“ und darunter der Ordner der Tickets, ein Klick zeigt ihn im Explorer. */
+/**
+ * Name des Features mit „Feature bearbeiten“ und darunter der Ordner der Tickets, ein Klick zeigt ihn im Explorer;
+ * daneben die Hinweise der Erweiterungen am Feature (`featureHints`, agent-driven-interactions/19).
+ */
 import { computed } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
 import { useExplorerStore } from '../../stores/explorer'
 import { useWorkflowStateStore } from '../../stores/workflow-state'
 import { useWorkflowDialogsStore } from '../../stores/workflow-dialogs'
+import { usePluginSlotsStore } from '../../stores/plugin-slots'
 import AppIcon from '../ui/AppIcon.vue'
 
 const board = useWorkflowStateStore()
 const workflowDialogs = useWorkflowDialogsStore()
 const explorer = useExplorerStore()
 const t = useMessages()
+const slots = usePluginSlotsStore()
 
 const title = computed(() => board.feature?.title ?? board.featureId)
 const issuesFolder = computed(() => (board.feature ? `${board.feature.path}/issues` : ''))
@@ -44,6 +49,14 @@ function showIssues(): void {
     >
       {{ issuesFolder }}/
     </button>
+    <div v-if="board.feature && slots.featureHints.length" class="feature-hints">
+      <component
+        :is="hint"
+        v-for="(hint, index) in slots.featureHints"
+        :key="`plugin-hint-${index}`"
+        :feature="board.feature"
+      />
+    </div>
   </div>
 </template>
 
@@ -84,6 +97,17 @@ function showIssues(): void {
   border-radius: var(--radius-s);
   cursor: pointer;
   overflow-wrap: anywhere;
+}
+
+.feature-hints {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.feature-hints:empty {
+  display: none;
 }
 
 .path:hover {

@@ -26,7 +26,10 @@ const exact = computed(() => t.value.autopilot.tickets.span(formatTime(props.row
   <AutopilotTicketRow :label="row.label">
     <span class="status" :class="tone"
       ><span v-if="tone" class="status-dot" aria-hidden="true"></span
-      ><span :class="{ 'status-word': tone }">{{ t.status.autopilotRun[row.result] }}</span></span
+      ><span :class="{ 'status-word': tone }"
+        >{{ t.status.autopilotRun[row.result]
+        }}<template v-if="row.cleanedAt"> · {{ t.autopilot.cleaned }}</template></span
+      ></span
     >
     <time :datetime="new Date(row.start).toISOString()" :title="exact">{{ span }}</time>
   </AutopilotTicketRow>

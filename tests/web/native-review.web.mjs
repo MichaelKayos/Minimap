@@ -17,7 +17,7 @@ for (const width of [1080, 360]) {
       await expect(run.locator('pre')).toContainText(code ? 'FAIL' : 'PASS')
     }
     await details.nth(1).locator('summary').click()
-    const open = page.getByRole('button', { name: 'Datei prüfen' })
+    const open = details.nth(1).getByRole('button', { name: 'Zeile 3 prüfen' })
     await open.focus()
     await page.keyboard.press('Enter')
     const panel = page.locator('aside.review')

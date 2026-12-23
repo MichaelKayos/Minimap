@@ -1,9 +1,10 @@
 import { ref } from 'vue'
 import type { NewSessionRequest } from '../../../shared/new-session'
 import type { Session } from '../../../shared/session'
-import type { ProviderTarget } from '../../../shared/sessions/provider-offer'
+import type { ProviderTarget } from '../../../shared/sessions/provider-target'
 import type { DialogPreset, SessionLink } from '../sessions/dialog-preset'
 import { startRequest, ticketLinkFor, type NewSessionInput } from '../sessions/new-session-form'
+import { confirmsStart } from '../sessions/new-session-options'
 import { startMode } from '../sessions/new-session-target'
 import { createBusy } from './use-busy'
 
@@ -48,11 +49,13 @@ export interface SubmitServices {
  * „Agent“, direkt in einer Shell (`launchDirect`; scheitert es, bleibt der Dialog mit Hinweis
  * am Ordner offen, `directFailed`) oder im Terminal (`start` an das Raster). Gesperrt
  * (`startBlocked`) tut er nichts. Die Zuordnung zum Ticket gilt wie beim Öffnen gewählt, auch
- * wenn der Chat danach erst die Übersicht neu lädt.
+ * wenn der Chat danach erst die Übersicht neu lädt. Ein Start im Terminal mit `full` wartet bei jedem Start auf
+ * „Bestätigen“ (`fullPending`, `confirmFull`, cli-aufrufe/41); bis dahin und nach „Abbrechen“ startet nichts.
  */
 export function useNewSessionSubmit(inputs: SubmitInputs, services: SubmitServices) {
   const { input } = inputs
   const directFailed = ref(false)
+  const fullPending = ref(false)
   const assignmentFailed = ref(false)
   const { busy: securing, run: secure } = createBusy()
   const { busy: directPending, run } = createBusy()
@@ -99,15 +102,35 @@ export function useNewSessionSubmit(inputs: SubmitInputs, services: SubmitServic
     else if (started !== undefined) directFailed.value = true
   }
 
-  function submit(): void {
-    if (securing.value || inputs.startBlocked()) return
-    const mode = startMode({ native: inputs.native(), direct: inputs.direct() })
-    if (mode === 'direct') return void startDirect()
-    if (mode === 'native') return void startAgent()
+  function startTerminal(confirmed: boolean): void {
     if (!inputs.terminalReady() || !inputs.settleFolder() || inputs.settleLink() === false) return
     const worktree = inputs.requestedWorktree()
-    services.start({ ...startRequest(input), ...(worktree && { worktree }) }, ticketLink())
+    const request = { ...startRequest(input), ...(worktree && { worktree }) }
+    fullPending.value = !confirmed && confirmsStart(request)
+    if (!fullPending.value) services.start(request, ticketLink())
   }
 
-  return { directPending, directFailed, submit, securing, assignmentFailed }
+  const blocked = () => securing.value || inputs.startBlocked()
+  const mode = () => startMode({ native: inputs.native(), direct: inputs.direct() })
+
+  function submit(): void {
+    if (blocked() || fullPending.value) return
+    const way = mode()
+    if (way === 'direct') return void startDirect()
+    if (way === 'native') return void startAgent()
+    startTerminal(false)
+  }
+
+  /** „Bestätigen“: prüft wie „Starten“ und startet mit genau dieser Wahl. */
+  function confirmFull(): void {
+    if (!fullPending.value) return
+    fullPending.value = false
+    if (!blocked() && mode() === 'terminal') startTerminal(true)
+  }
+
+  function cancelFull(): void {
+    fullPending.value = false
+  }
+
+  return { directPending, directFailed, submit, securing, assignmentFailed, fullPending, confirmFull, cancelFull }
 }

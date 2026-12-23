@@ -1,3 +1,4 @@
+import { jsonNativeHistory } from '@src/main/adapters/app-data/native-history'
 import { expect, it, vi } from 'vitest'
 import { parse } from 'valibot'
 import { actionId, nativeRequestId as requestId } from '@src/shared/sessions/native-values'
@@ -18,7 +19,7 @@ async function approvalRun(allows?: () => boolean) {
   const source = vi.spyOn(provider, 'open')
   const readText = vi.fn(async () => ({ text: 'alt', version: '1' }))
   const registry = createNativeSessions(
-    data,
+    jsonNativeHistory(data),
     provider,
     fakeNativeFolders(),
     { readText },
@@ -159,7 +160,10 @@ it('hält die Erlaubnis über das Laufende hinaus, speichert sie nie und verwirf
   const stored = JSON.stringify(data.readChecked('native-sessions.json'))
   expect(stored).toContain('approve-session')
   expect(stored).not.toMatch(/grant/i)
-  const restarted = createNativeSessions(data, fakeNativeProvider('wait'), fakeNativeFolders()).find(root, sessionId)
+  const restarted = createNativeSessions(jsonNativeHistory(data), fakeNativeProvider('wait'), fakeNativeFolders()).find(
+    root,
+    sessionId
+  )
   expect(restarted).toMatchObject({ value: expect.anything() })
   if ('value' in restarted) expect(restarted.value.grants()).toEqual([])
   expect(await item.close()).toEqual({ value: true })

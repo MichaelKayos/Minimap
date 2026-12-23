@@ -5,7 +5,7 @@
  * hingehört. Der Zustand wird je Dokument abgeleitet und nie gespeichert;
  * gespeichert wird nur eine Neuzuordnung, als neue Revision.
  */
-import type { PageRect } from '../../../shared/browser-marking'
+import { targetWord } from './target-markers'
 import type { NoteEntry, NoteTarget } from '../../../shared/studio/note'
 import {
   anchorFactsOf,
@@ -14,9 +14,6 @@ import {
   type TargetMatch,
   type TargetWord
 } from '../../../shared/studio/reanchor'
-
-export const targetWord = (match: TargetMatch): TargetWord =>
-  match.state === 'attached' && match.hidden ? 'hidden' : match.state
 
 const found = (word: TargetWord): boolean => word === 'attached' || word === 'hidden'
 const gone = (word: TargetWord): boolean => word === 'missing' || word === 'unsupported'
@@ -72,20 +69,6 @@ export function matchesByNote(
     at += count
   }
   return byNote
-}
-
-/**
- * Wo der Marker einer Rückmeldung mit Zielen steht: an der Box des ersten
- * automatisch gefundenen, sichtbaren Ziels, in Dokumentkoordinaten. Vorschlag,
- * „mehrdeutig“, „Ziel fehlt“ und verborgene Ziele bekommen keinen (C05, S13).
- */
-export function markerBoxes(byNote: ReadonlyMap<string, readonly TargetMatch[]>): ReadonlyMap<string, PageRect> {
-  const boxes = new Map<string, PageRect>()
-  for (const [id, matches] of byNote) {
-    const box = matches.find((match) => targetWord(match) === 'attached')?.candidates[0]?.box
-    if (box) boxes.set(id, box)
-  }
-  return boxes
 }
 
 /** Die Ziele mit dem neu zugeordneten an Stelle `index`; die übrigen bleiben, wie sie gespeichert sind. */

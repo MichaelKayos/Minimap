@@ -2,6 +2,27 @@ import type { RunOutcome } from '../../autopilot/runs'
 
 /** Die Wörter für Status, Subagent-Status und Herkunft wie im Glossar. */
 export const status = {
+  autopilotCli: {
+    on: 'Autopilot an',
+    off: 'Autopilot aus',
+    free: 'Ordner frei',
+    git: 'Git fehlt oder ist zu alt',
+    claude: 'Claude fehlt',
+    auth: 'nicht angemeldet',
+    trust: 'Ordner nicht vertraut',
+    ready: 'bereit',
+    picked: 'abgeholt',
+    started: 'gestartet',
+    result: 'Ergebnis',
+    fetched: 'geholt',
+    advanced: 'vorgespult',
+    offline: 'offline',
+    cleaned: 'entfernt',
+    locked: 'Ordner gesperrt',
+    unavailable: 'nicht verfügbar',
+    invalid: 'ungültige Argumente',
+    stopped: 'beendet'
+  },
   session: {
     'needs-you': 'braucht dich',
     free: 'frei',
@@ -36,8 +57,11 @@ export const status = {
   autopilotRun: {
     running: 'läuft',
     'in-review': 'in Prüfung',
+    'question-open': 'Frage offen',
     'check-red': 'Check rot',
     'needs-you': 'braucht dich',
+    /** Angehalten, bis der Nutzer die Entscheidung des Agenten beantwortet (Q94). */
+    deciding: 'wartet auf Entscheidung',
     stuck: 'hängengeblieben',
     'prepare-failed': 'Vorbereitung gescheitert',
     'start-failed': 'Start gescheitert'

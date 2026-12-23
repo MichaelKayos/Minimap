@@ -4,7 +4,7 @@ import { bareHead } from './bare-head'
  * Adapter zum Port `ports/git-files.ts`: Dateien außerhalb der App mit `node:fs`.
  */
 import { constants } from 'node:fs'
-import { copyFile, lstat, mkdir, readdir, readFile, realpath, stat } from 'node:fs/promises'
+import { copyFile, rmdir, lstat, mkdir, readdir, readFile, realpath, stat } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import { absolutePath } from '../../../shared/brands'
 import { containsPath, isRelativeInside } from '../../../shared/path-containment'
@@ -88,6 +88,16 @@ async function targetInside(root: string, relative: string): Promise<string | un
 }
 
 export const nodeGitFiles: GitFiles & WorktreeFiles & PreparationFiles = {
+  async detachModules(root) {
+    if (pathPlatform !== 'win32') return true
+    const modules = join(root, 'node_modules')
+    try {
+      if ((await lstat(modules)).isSymbolicLink()) await rmdir(modules)
+      return true
+    } catch (error) {
+      return error instanceof Error && 'code' in error && error.code === 'ENOENT'
+    }
+  },
   acquireIndex,
   fileStamp,
   recoveryFolder,

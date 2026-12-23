@@ -75,3 +75,23 @@ describe('Klick und Maus auf einem Link des Programms (OSC 8, infrastructure/27)
     expect(linkTipAt('mailto:jemand@example.com', 4, 5)).toBeUndefined()
   })
 })
+
+describe('interner Verweis auf eine Interaktion (agent-driven-interactions/34)', () => {
+  const never = (): string => {
+    throw new Error('Text gelesen')
+  }
+
+  it('ist weder Web noch Datei und geht nie in den Browser', () => {
+    expect(['minimap://interaction/a', 'MINIMAP://interaction/b', 'minimap://irgendwas'].map(linkKindOf)).toEqual([
+      'internal',
+      'internal',
+      'internal'
+    ])
+    expect(linkKindOf('minimap-interaction://package/a')).toBe('other')
+    expect(linkActivation('minimap://interaction/a', never)).toEqual({ kind: 'internal' })
+  })
+
+  it('zeigt kein Ziel an der Maus', () => {
+    expect(linkTipAt('minimap://interaction/a', 4, 5)).toBeUndefined()
+  })
+})

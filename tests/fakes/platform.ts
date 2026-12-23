@@ -3,6 +3,7 @@ import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { isAbsolute, join, resolve } from 'node:path'
 import { setTimeout as pause } from 'node:timers/promises'
 import { fakeAutopilotPrint, visibleFakeAgents } from './autopilot-questions'
+import { startMcpAgent, stopMcpAgent } from './mcp-agent'
 import { parsedJson } from '../../src/shared/workflow/repo-config'
 import { studioDecision } from './studio-idea'
 import type { ClaudePrintResult, ShellResult } from '../../src/main/ports/claude-cli'
@@ -43,6 +44,7 @@ interface RecordedGit {
   stdout: string
   exitCode?: number
   addsWorktree?: boolean
+  linkedCheckout?: boolean
   removesWorktree?: boolean
 }
 
@@ -73,6 +75,10 @@ async function addWorktree(args: readonly string[], answers: RecordedGit[], repo
   if (!branch || !path) return
   await mkdir(path, { recursive: true })
   if (repo) await copyCheckedIn(repo, path)
+  if (repo && answers.some((item) => item.linkedCheckout && argsMatch(item.args, args))) {
+    await writeFile(join(path, '.git'), 'gitdir: ' + join(repo, '.git') + '\n')
+    answers.push({ args: ['symbolic-ref', '--quiet', '--short', 'HEAD'], cwd: path, stdout: branch + '\n' })
+  }
   const gitPath = isWindows ? path.replaceAll('\\', '/') : path
   const entry = `worktree ${gitPath}\nHEAD ${'e'.repeat(40)}\nbranch refs/heads/${branch}\nlocked\n\n`
   const next = answers.map((answer) =>
@@ -161,9 +167,14 @@ async function startFakeBackground(args: readonly string[], cwd?: string): Promi
     return appendBackground(AUTOPILOT_SESSION, 'auto30', cwd, 0, name)
   }
   if (args.includes(SLOW_START_PROMPT)) return appendBackground(SLOW_START_SESSION, 'langsam', cwd, 1000)
+  // Ein Agent, der die Werkzeuge aus `--mcp-config` aufruft (tests/fakes/mcp-agent.ts).
+  const agent = await startMcpAgent(fixtureRoot, args, cwd)
+  if (agent) return appendBackground(agent.sessionId, agent.id, cwd, 0)
   if (args[0] === '--resume' && args[1] === RESUMABLE_SESSION)
     return appendBackground(RESUMABLE_SESSION, 'weiter16', cwd, 300)
 
+  // Der Aufruf über Pipes geht mit, damit ein Test ihn lesen kann (`pipe-start-args.json`, cli-aufrufe/31, Q44).
+  await writeFile(join(fixtureRoot, 'pipe-start-args.json'), JSON.stringify(['--bg', ...args]))
   await pause(2000)
   return {
     stdout: '',
@@ -177,6 +188,7 @@ async function stopFakeBackground(attachId: string | undefined): Promise<ShellRe
     await pause(300)
     return { stdout: '', stderr: 'Error: could not reach the session', exitCode: 1 }
   }
+  stopMcpAgent(attachId)
   await pause(1500)
   const agents: { id: string }[] = JSON.parse(await agentsText())
   await writeFile(agentsFile, JSON.stringify(agents.filter(({ id }) => id !== attachId)))
@@ -221,6 +233,14 @@ function inboxDecision(args: readonly string[], stdin: string, reply: boolean) {
   return reply ? { kind: 'reply', body: 'Antwort der Ersatz-CLI' } : { kind: 'no_reply' }
 }
 
+function printFailure(stdin: string, mode: string | undefined, sessionId: string): ClaudePrintResult | undefined {
+  // Scheitert endgültig, bis ein neuer Auftrag INBOX_REPLY verlangt.
+  if (stdin.includes('INBOX_FAIL') && mode !== 'REPLY') return { exitCode: 1, stderr: 'Gescheitert' }
+  if (mode !== 'RETRY' || failedPrintSessions.has(sessionId)) return
+  failedPrintSessions.add(sessionId)
+  return { exitCode: 1, stderr: 'ENOTFOUND' }
+}
+
 async function printTurn(
   args: readonly string[],
   stdin: string,
@@ -231,10 +251,8 @@ async function printTurn(
   if (!sessionId) return { reason: 'failed' }
   if (signal.aborted) return { reason: 'canceled' }
   const mode = /\bINBOX_(RETRY|WAIT|REPLY)\b/.exec(stdin)?.[1]
-  if (mode === 'RETRY' && !failedPrintSessions.has(sessionId)) {
-    failedPrintSessions.add(sessionId)
-    return { exitCode: 1, stderr: 'ENOTFOUND' }
-  }
+  const failure = printFailure(stdin, mode, sessionId)
+  if (failure) return failure
   stdout(JSON.stringify({ type: 'system', subtype: 'init', session_id: sessionId }) + '\n')
   if (mode === 'WAIT') return waitForPrintStop(signal)
   stdout(
@@ -268,12 +286,9 @@ function recordedAnswer(
 export const platform: HostPlatform = {
   // Das echte System: Menü, Kürzel und Schrift richten sich danach.
   id: isWindows ? 'win32' : process.platform === 'linux' ? 'linux' : 'darwin',
-  async findClaude() {
+  async locateClaude(chosen) {
     // Liegt diese Datei im Testprofil, fehlt `claude` (Seite „claude fehlt“).
-    const missing = await claudeMissing()
-    // Wie die echte Suche unter Windows: ohne Meldung, die Seite zeigt dann keine.
-    if (missing) return { stdout: '', stderr: '', exitCode: 1 }
-    return { stdout: '/demo/bin/claude', stderr: '', exitCode: 0 }
+    return (await claudeMissing()) ? undefined : { file: chosen ?? '/demo/bin/claude' }
   },
   async runClaude(args, options) {
     // Ohne `claude` scheitert jeder Aufruf wie beim echten Fehlen (app-rahmen/32).
@@ -291,16 +306,19 @@ export const platform: HostPlatform = {
     }
     return printTurn(args, stdin, signal, stdout)
   },
-  claudeTerminal([command, attachId]) {
+  claudeTerminal(call) {
+    const [command, attachId] = call
     const node = process.env['MINIMAP_E2E_NODE']
     if (!node) throw new Error('Die Node.js-Laufzeit für das Testterminal fehlt.')
-    // Start im Terminal: fragt wie Claude Code nach dem Vertrauen in den Ordner.
+    // Start im Terminal: fragt wie Claude Code nach dem Vertrauen in den Ordner; der Aufruf geht mit, damit ein Test
+    // ihn lesen kann (`start-args.json` neben agents.json, cli-aufrufe/31).
     if (command === '--bg') {
       return {
         file: node,
         args: [
           resolve(import.meta.dirname, '../../tests/e2e/fixtures/fake-claude-bg.cjs'),
-          join(fixtureRoot, 'agents.json')
+          join(fixtureRoot, 'agents.json'),
+          ...call
         ],
         env: process.env,
         startMarker: null

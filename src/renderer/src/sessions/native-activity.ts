@@ -5,6 +5,7 @@
  * des Anbieters und das Ende eines Laufs (mit Fehlern unterwegs oder wieder gefangen).
  */
 import type { Messages } from '../../../shared/i18n'
+import { entryInside, isRelativeInside, type PathPlatform } from '../../../shared/path-containment'
 import type { NativeEvent } from '../../../shared/sessions/native-session'
 import { failureHint } from './provider-diagnostics'
 
@@ -40,4 +41,30 @@ export function activityNotice(
   if (event.kind === 'completed' && context.hadFailure) return words.completedWithErrors
   if (event.kind === 'completed' && context.recovered) return messages.nativeExecution.recovered
   return resultNotice(event.kind, words)
+}
+
+type ActivityTool = Extract<NativeEvent, { kind: 'tool' }>['tool']
+
+/** Die Datei des Werkzeugs zum Öffnen, nur innerhalb der Umgebung und nicht gelöscht. */
+export function toolPathOf(
+  item: ActivityTool | undefined,
+  root: string | undefined,
+  platform: PathPlatform
+): string | undefined {
+  const target = item?.previewPath ?? (item?.action === 'file' ? item.target : undefined)
+  if (!root || !target || !item?.cwd || item.change === 'deleted') return undefined
+  const absolute = isRelativeInside(target) ? item.cwd + '/' + target : target
+  return entryInside(root, absolute, platform)
+}
+
+/** Ausgabe und Diff des Werkzeugs, nur die vorhandenen, in dieser Reihenfolge. */
+export function toolOutputsOf(
+  item: ActivityTool | undefined,
+  diffLabel: string
+): { part: 'output' | 'diff'; props: { text: string; label?: string } }[] {
+  const output = item?.output?.text
+  return [
+    ...(output ? [{ part: 'output' as const, props: { text: output } }] : []),
+    ...(item?.diff ? [{ part: 'diff' as const, props: { text: item.diff.text, label: diffLabel } }] : [])
+  ]
 }

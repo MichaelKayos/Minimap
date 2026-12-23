@@ -217,16 +217,16 @@ describe('Beobachten der Sessions der Arbeitsstände (Ticket 58)', () => {
     const lists = () => vi.mocked(api.workContexts.sessions).mock.calls.length
     const reads = () => vi.mocked(api.workContexts.read).mock.calls.length
     await vi.waitFor(() => expect(lists()).toBe(1))
-    api.emit('workContexts.sessionsChanged', {})
+    api.emit('workContexts.sessionsChanged', { at: 1 })
     await vi.waitFor(() => expect(lists()).toBe(2))
     await store.preview(id)
     const before = reads()
     // Ein Stand ohne Vorschau liest nichts nach.
     api.emit('workContexts.changed', { id: other, revision: 2 })
     api.emit('workContexts.changed', { id, revision: 4 })
-    api.emit('workContexts.accessChanged', { id })
-    api.emit('workContexts.structureChanged', { id })
-    api.emit('workContexts.lifecycleChanged', { id })
+    api.emit('workContexts.accessChanged', { id, at: 1 })
+    api.emit('workContexts.structureChanged', { id, at: 1 })
+    api.emit('workContexts.lifecycleChanged', { id, at: 1 })
     await vi.waitFor(() => expect(reads()).toBe(before + 4))
   })
 })

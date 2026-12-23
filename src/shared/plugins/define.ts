@@ -9,20 +9,41 @@ import type * as v from 'valibot'
 import type { AppMenuState, AppSubmenu } from '../app-menu-commands'
 import type { KeySpec } from '../command-keys'
 import type { Entry } from '../contract/define'
+import type { CoreEventEntry } from '../contract/events/define'
+import type { InterceptLevel } from '../extension-api/intercept'
 import type { OverviewAreaId } from '../key-catalog'
 import type { RibbonIcon, SearchIcon } from '../search-icon'
+import { isCapabilityName, userMayOffer, type CapabilityName } from '../capabilities/names'
 
 /** Ein Bereich des Vertrags: Name des Eintrags → Eintrag. */
 type ContractArea = Readonly<Record<string, Entry>>
 
+/**
+ * Wo eine Erweiterung in Workflows eingreift (architecture/136): je Ebene (`run` vor dem Lauf, `task` vor jeder
+ * Aufgabe) die geschlossene Menge ihrer Gründe einer Ablehnung. Nur erklärte Ebenen nimmt `intercept` an; die
+ * Einstellungen zeigen danach, dass sie eingreift.
+ */
+type PluginIntercepts = { readonly [L in InterceptLevel]?: { readonly reasons: readonly string[] } }
+
 /** Ein Teil des Katalogs: Text, Funktion oder tiefer. */
 export type CatalogPart = Readonly<Record<string, unknown>>
 
-/** Woher eine Erweiterung kommt. Nur Nutzer-Erweiterungen bekommen Namensräume (`nameIn`). */
+/**
+ * Woher eine Erweiterung kommt. Nur Nutzer-Erweiterungen bekommen Namensräume (`nameIn`); sie entstehen allein aus
+ * dem Manifest (`manifestToPlugin`, erweiterungen/25), `definePlugin` ist für den Kern.
+ */
 export type PluginOrigin = 'core' | 'user'
 
+/**
+ * Was ein Befehl öffnet, als Daten statt einer Fabrik (erweiterungen/19): eine eigene Seite aus `pages`, oder die
+ * eigene Zeile in Einstellungen › Erweiterungen mit ihrem Abschnitt (`{ settings: true }`, ab erweiterungen/29 und 32).
+ * Den Handler baut der Rahmen; vor dem Gebrauch läuft so kein Code der Erweiterung. Eine weitere Form kommt nur als
+ * neues Glied mit Eintrag in `docs/breaking-changes.md`.
+ */
+type PluginOpens<Pages extends string = string> = Pages | { readonly settings: true }
+
 /** Ein Befehl des App-Menüs; sein Titel liest nur den Katalog der eigenen Erweiterung (kein Typ-Zyklus, TS2456). */
-interface PluginMenuCommand<M> {
+interface PluginMenuCommand<M, Pages extends string = string> {
   title(m: M): string
   keys?: KeySpec
   scope?: string
@@ -40,14 +61,23 @@ interface PluginMenuCommand<M> {
   overview?: { area: OverviewAreaId; before?: string }
   /** Sein Symbol in der Suche der App. */
   icon?: SearchIcon
+  /** Was er im Fenster öffnet (nur mit `window: true`); der Rahmen baut daraus den Handler. */
+  opens?: PluginOpens<Pages>
+  /**
+   * Im Terminal bleibt die Taste beim Prozess (`claude`, Shell), das Menü bekommt sie dort nicht: für Befehle, die im
+   * Terminal nichts täten. Terminal-Sessions verlieren durch eine Erweiterung keine Taste (Pro-Modus).
+   */
+  terminalKeeps?: true
 }
 
 /**
  * Ein Befehl der Oberfläche (erweiterungen/05): Knopf oder Kürzel in einer Ansicht, im Register `uiCommands`
  * (`src/shared/commands.ts`). Wie beim App-Menü liest der Titel nur den eigenen Katalog.
  */
-interface PluginUiCommand<M> {
+interface PluginUiCommand<M, Pages extends string = string> {
   title(m: M): string
+  /** Was er öffnet; der Rahmen baut daraus den Handler (für Befehle der Oberfläche erst mit erweiterungen/32). */
+  opens?: PluginOpens<Pages>
   keys?: KeySpec
   /** Wo die Taste gilt (`Command.scope`); zwei Befehle im selben Bereich teilen keine Taste. */
   scope?: string
@@ -65,7 +95,7 @@ export interface PluginPage {
 
 /**
  * Ein Ribbon-Bereich (erweiterungen/18): ein Knopf im Ribbon mit Liste in der Seitenleiste, Befehl unter „Gehe zu“
- * (`go-<bereich>`) und gemerkt wie die Bereiche des Kerns (`sidebarTabs`, `ribbonOrder`). Liste und Zähler bringt
+ * (`go-<bereich>`, bei Nutzer-Erweiterungen `<id>.go-<bereich>`, `goCommandOf`, erweiterungen/29) und gemerkt wie die Bereiche des Kerns (`sidebarTabs`, `ribbonOrder`). Liste und Zähler bringt
  * der Renderer-Teil (`sidebarLists`, `ribbonCount`). Der Name liest nur den eigenen Katalog.
  */
 type PluginRibbonArea<M, Page extends string> = {
@@ -76,8 +106,20 @@ type PluginRibbonArea<M, Page extends string> = {
   searchIcon?: SearchIcon
   /** Sein Platz im Ribbon: vor diesem Bereich des Kerns; ohne Angabe am Ende. */
   before?: string
+  /** Fehlt die optionale Erweiterung am Ziel, vor diesem Bereich des Kerns einordnen. */
+  fallbackBefore?: string
   /** „Gehe zu“ bringt den Fokus in seine Liste in der Seitenleiste. */
   focus?: true
+  /**
+   * Nur aus dem Manifest (`manifestToPlugin`, erweiterungen/29): der Schlüssel des Namens im eigenen Katalog. So liest
+   * das Ribbon auch die Sprache, in der der Name steht (`lang`, Q19).
+   */
+  titleKey?: string
+  /**
+   * Ein „+“ in seiner Kopfzeile (erweiterungen/30) mit diesem Namen: Es öffnet das Menü seiner Liste
+   * (`showAddMenu(opener)` und `addMenu` der Liste aus `sidebarLists`). Ohne Angabe hat die Kopfzeile keine Aktion.
+   */
+  add?: { title(m: M): string }
 } & (
   | {
       /** Hat eine Übersichtsseite: `page`, eine Seite der Erweiterung; zeigt der Hauptbereich sie, folgt der Bereich. */
@@ -109,25 +151,43 @@ interface PluginSpec<
   C extends Readonly<Record<string, ContractArea>>,
   M extends CatalogPart,
   S extends Readonly<Record<string, v.GenericSchema>>,
-  Cmd extends Readonly<Record<string, PluginMenuCommand<M>>>,
+  Cmd extends Readonly<Record<string, PluginMenuCommand<M, keyof P & string>>>,
   P extends Readonly<Record<string, PluginPage>>,
   U extends readonly string[] = readonly string[],
-  UI extends Readonly<Record<string, PluginUiCommand<M>>> = Readonly<Record<string, PluginUiCommand<M>>>,
+  UI extends Readonly<Record<string, PluginUiCommand<M, keyof P & string>>> = Readonly<
+    Record<string, PluginUiCommand<M, keyof P & string>>
+  >,
   R extends Readonly<Record<string, PluginRibbonArea<M, keyof P & string>>> = Readonly<
     Record<string, PluginRibbonArea<M, keyof P & string>>
-  >
+  >,
+  Caps extends readonly string[] = readonly string[],
+  E extends readonly PluginEvent<Id>[] = readonly PluginEvent<Id>[],
+  I extends PluginIntercepts = PluginIntercepts
 > {
   /** Kleinbuchstaben, Ziffern und `-`: taugt für die CLI (Q24). */
   readonly id: Id
   /** Ihr Name in der Liste der Erweiterungen (erweiterungen/07); liest nur den eigenen Katalog. Ohne: die `id`. */
   title?(m: M): string
-  /** Ohne Angabe eine Kern-Erweiterung; sie behält ihre Namen (Kanäle, Befehls-IDs, Schlüssel). */
+  /**
+   * Ohne Angabe eine Kern-Erweiterung; sie behält ihre Namen (Kanäle, Befehls-IDs, Schlüssel). Eine
+   * Nutzer-Erweiterung setzt nur `manifestToPlugin`.
+   */
   readonly origin?: O
-  /** Bereiche des Vertrags. Kanäle einer Nutzer-Erweiterung beginnen mit `ext.<id>.` (Q20). */
-  readonly contract: C
-  /** Beide Sprachen Pflicht (Q19); `en` hat die Form von `de`. */
+  /**
+   * Bereiche des Vertrags. Kanäle einer Nutzer-Erweiterung beginnen mit `ext.<id>.` (Q20). Kern-Erweiterungen
+   * geben ihn nicht hier, sondern mit `withContract` in `<id>/contract.ts`: Ihre Schemas brauchen nur Haupt und
+   * Preload, und die Daten lädt die Oberfläche vor dem ersten Bild (Budget des Einstiegs).
+   */
+  readonly contract?: C
+  /**
+   * Beide Sprachen Pflicht (Q19); `en` hat die Form von `de`. Bei Nutzer-Erweiterungen fällt `de` Text für Text auf
+   * `en` zurück (`manifestToPlugin`).
+   */
   readonly messages: { readonly de: M; readonly en: NoInfer<M> }
-  /** Schema mit Vorgabe je Schlüssel; gespeichert als Schlüssel, bei Nutzer-Erweiterungen als `<id>.<schlüssel>`. */
+  /**
+   * Schema mit Vorgabe je Schlüssel; gespeichert als Schlüssel, bei Nutzer-Erweiterungen als `<id>.<schlüssel>`
+   * (ihre Schemas macht `manifestToPlugin` aus dem Manifest, `settingSchemaOf`).
+   */
   readonly settings: S
   /** Die Beschriftungen der Einstellungen in der Liste (erweiterungen/07); ohne Eintrag steht der Schlüssel. */
   settingLabels?(m: M): { readonly [K in keyof S]?: SettingLabel }
@@ -143,11 +203,48 @@ interface PluginSpec<
    * nicht, die `id` nennt den Dienst.
    */
   readonly uses?: U
+  /**
+   * Der Schalter ohne Wahl (erweiterungen/37): ohne Angabe an. Nur Kern-Erweiterungen erklären ihn, `manifestToPlugin`
+   * setzt ihn nie; ein gesetzter Eintrag in `pluginSwitches` überschreibt ihn (`switchedOff` in `./order.ts`).
+   */
+  readonly defaultSwitch?: 'on' | 'off'
   /** Ribbon-Bereiche (erweiterungen/18); bei Nutzer-Erweiterungen mit der ID `<id>.<bereich>`. */
   readonly ribbonAreas?: R
   /** Inhaltsarten der Felder (erweiterungen/08): je Art die Endungen ihrer Dateien. */
   readonly paneKinds?: Readonly<Record<string, PluginPaneKind>>
+  /**
+   * Die Fähigkeiten des Kerns, die sie anbietet (erweiterungen/26, `src/shared/capabilities/`); die Umsetzung gibt
+   * ihr Teil (`capabilities: { '<name>': … }`). Nennen die Daten eine, verlangt der Teil sie beim Übersetzen.
+   */
+  readonly capabilities?: Caps
+  /**
+   * Die Ereignisse der Erweiterung (architecture/123, ADR 0033), mit `coreEvent()` wie die des Kerns. Ihr Name ist
+   * `<id>.<was-geschah>`: Ein anderer erster Teil scheitert beim Übersetzen. Pflicht für jede Kern-Erweiterung, auch
+   * leer (`tests/lint/ereignisse-der-erweiterungen.test.ts`); der Katalog (`contract/events/index.ts`) nimmt sie auf.
+   */
+  readonly events?: E
+  /**
+   * `'fixed'`: eine feste Kern-Erweiterung (architecture/130, Git). Die Liste der Erweiterungen zeigt sie ohne
+   * Schalter als „fest“; ein gespeichertes „aus“ in `pluginSwitches` (oder ein altes `disabledPlugins`) hat keine
+   * Wirkung (`switchedOff` in `./order.ts`). Schlägt ihr Start fehl, gilt sie trotzdem als fehlgeschlagen. Ohne
+   * Angabe ist sie schaltbar. Nur Kern-Erweiterungen; `manifestToPlugin` setzt es nie.
+   */
+  readonly switch?: 'fixed'
+  /**
+   * Eingriffe vor Lauf und Aufgabe (architecture/136): je Ebene die Gründe einer Ablehnung. Der Haupt-Teil meldet
+   * seinen Handler mit `workflows.intercept` an (`src/main/ipc/plugins/define.ts`).
+   */
+  readonly intercepts?: I
 }
+
+/** Die Ebenen, auf denen `P` eingreift, und je Ebene ihre Gründe. */
+export type InterceptsOf<P extends Plugin> = NonNullable<P['intercepts']>
+
+/** Ein Ereignis einer Kern-Erweiterung `Id`: ein Eintrag aus `coreEvent()` mit dem Namen `<id>.<was-geschah>`. */
+type PluginEvent<Id extends string = string> = CoreEventEntry<`${Id}.${string}`>
+
+/** Die Ereignisse einer Erweiterung, oder keine. */
+export type EventsOf<P extends Plugin> = NonNullable<P['events']>[number]
 
 /** Eine erklärte Erweiterung. */
 export type Plugin = PluginSpec<
@@ -164,20 +261,46 @@ export type Plugin = PluginSpec<
   Readonly<Record<string, PluginRibbonArea<CatalogPart, string>>>
 >
 
+/**
+ * Eine Kern-Erweiterung (erweiterungen/03). Nur für den Kern: Nutzer-Erweiterungen entstehen allein aus
+ * `extension.json` über `manifestToPlugin` (`./manifest-to-plugin.ts`, erweiterungen/25); `origin` nimmt hier
+ * nur `core`.
+ */
 export function definePlugin<
   const Id extends string,
-  C extends Readonly<Record<string, ContractArea>>,
   M extends CatalogPart,
   const S extends Readonly<Record<string, v.GenericSchema>>,
-  const Cmd extends Readonly<Record<string, PluginMenuCommand<M>>>,
+  const Cmd extends Readonly<Record<string, PluginMenuCommand<M, keyof P & string>>>,
   const P extends Readonly<Record<string, PluginPage>>,
-  const UI extends Readonly<Record<string, PluginUiCommand<M>>>,
+  const UI extends Readonly<Record<string, PluginUiCommand<M, keyof P & string>>>,
   const R extends Readonly<Record<string, PluginRibbonArea<M, keyof P & string>>>,
-  const O extends PluginOrigin = 'core',
-  const U extends readonly string[] = readonly []
->(spec: PluginSpec<Id, O, C, M, S, Cmd, P, U, UI, R>): PluginSpec<Id, O, C, M, S, Cmd, P, U, Given<UI>, Given<R>> {
-  return spec as PluginSpec<Id, O, C, M, S, Cmd, P, U, Given<UI>, Given<R>>
+  const U extends readonly string[] = readonly [],
+  const Caps extends readonly CapabilityName[] = readonly [],
+  const E extends readonly PluginEvent<NoInfer<Id>>[] = readonly [],
+  const I extends PluginIntercepts = Record<never, never>,
+  C extends Readonly<Record<string, ContractArea>> = Record<never, never>
+>(
+  spec: PluginSpec<Id, 'core', C, M, S, Cmd, P, U, UI, R, Caps, E, I>
+): Defined<Id, C, M, S, Cmd, P, U, UI, R, Caps, E, I> {
+  return spec as Defined<Id, C, M, S, Cmd, P, U, UI, R, Caps, E, I>
 }
+
+/** Was `definePlugin` liefert: Mit Vertrag ist `contract` gesetzt, ohne bleibt es offen (Kern-Erweiterungen). */
+type Defined<
+  Id extends string,
+  C extends Readonly<Record<string, ContractArea>>,
+  M extends CatalogPart,
+  S extends Readonly<Record<string, v.GenericSchema>>,
+  Cmd extends Readonly<Record<string, PluginMenuCommand<M, keyof P & string>>>,
+  P extends Readonly<Record<string, PluginPage>>,
+  U extends readonly string[],
+  UI extends Readonly<Record<string, PluginUiCommand<M, keyof P & string>>>,
+  R extends Readonly<Record<string, PluginRibbonArea<M, keyof P & string>>>,
+  Caps extends readonly CapabilityName[],
+  E extends readonly PluginEvent<Id>[],
+  I extends PluginIntercepts
+> = PluginSpec<Id, 'core', C, M, S, Cmd, P, U, Given<UI>, Given<R>, Caps, E, I> &
+  ([keyof C] extends [never] ? unknown : { readonly contract: C })
 
 /**
  * Ohne `uiCommands` (oder `ribbonAreas`) bleibt der Parameter bei seiner Schranke (ein Index über `string`); dann
@@ -185,31 +308,90 @@ export function definePlugin<
  */
 type Given<UI> = string extends keyof UI ? Record<never, never> : UI
 
-/** Der Name eines Beitrags im Register: Kern-Erweiterungen behalten ihn, Nutzer-Erweiterungen bekommen `<id>.`. */
+/**
+ * Der Name eines Beitrags im Register: Kern-Erweiterungen behalten ihn, Nutzer-Erweiterungen (aus dem Manifest,
+ * `manifestToPlugin`) bekommen `<id>.`. Nur hier entsteht `<id>.<name>`; zurück geht es mit `ownerOf`.
+ */
 export type NameIn<P extends Plugin, K extends string> = NonNullable<P['origin']> extends 'user' ? `${P['id']}.${K}` : K
 
 export const nameIn = (plugin: Pick<Plugin, 'id' | 'origin'>, name: string): string =>
   plugin.origin === 'user' ? `${plugin.id}.${name}` : name
 
+/**
+ * Der Befehl „Gehe zu“ eines Ribbon-Bereichs (erweiterungen/29, Entscheidung 7): im Kern `go-<bereich>`, bei einer
+ * Nutzer-Erweiterung `<id>.go-<bereich>` wie jeder ihrer Befehle (Q24).
+ */
+export const goCommandOf = (plugin: Pick<Plugin, 'id' | 'origin'>, area: string): string =>
+  plugin.origin === 'user' ? nameIn(plugin, `go-${area}`) : `go-${area}`
+
 /** Wie die ID einer Erweiterung und der Name eines Befehls aussehen dürfen: für die CLI ohne Anführungszeichen. */
 export const CLI_NAME = /^[a-z][a-z0-9-]*$/
 
 /**
- * Prüft beim Start, was der Typ nicht sagen kann: IDs für die CLI (Q24) und die Kanäle einer Nutzer-Erweiterung
- * unter `ext.<id>.` (Q20). Eine Kennung statt eines Satzes, wie bei `plugin-duplicate`.
+ * Was der Typ nicht sagen kann, beim Eintrag in das Register: IDs für die CLI (Q24) und die Kanäle einer
+ * Nutzer-Erweiterung unter `ext.<id>.` (Q20). Eine Kennung statt eines Satzes, wie bei `plugin-duplicate`; ohne
+ * Befund `undefined`. Für eine Nutzer-Erweiterung ist das ein Ergebnis (`registerPlugins`, erweiterungen/25), für
+ * den Kern ein Programmierfehler (`checkedPlugins` wirft).
  */
-export function checkPlugin(plugin: Plugin): void {
-  if (!CLI_NAME.test(plugin.id)) throw new Error(`plugin-id:${plugin.id}`)
-  for (const id of [
+export function pluginProblem(plugin: Plugin): string | undefined {
+  if (!CLI_NAME.test(plugin.id)) return `plugin-id:${plugin.id}`
+  const names = [
     ...Object.keys(plugin.menuCommands),
     ...Object.keys(plugin.uiCommands ?? {}),
     ...Object.keys(plugin.ribbonAreas ?? {}),
     ...Object.keys(plugin.paneKinds ?? {})
-  ])
-    if (!CLI_NAME.test(id)) throw new Error(`plugin-command-id:${plugin.id}:${id}`)
-  if (plugin.origin !== 'user') return
-  for (const area of Object.values(plugin.contract))
-    for (const entry of Object.values(area))
-      if (!entry.channel.startsWith(`ext.${plugin.id}.`))
-        throw new Error(`plugin-channel:${plugin.id}:${entry.channel}`)
+  ]
+  const badName = names.find((id) => !CLI_NAME.test(id))
+  if (badName !== undefined) return `plugin-command-id:${plugin.id}:${badName}`
+  const capability = capabilityProblem(plugin)
+  if (capability !== undefined) return `plugin-capability:${plugin.id}:${capability}`
+  if (plugin.origin !== 'user') return undefined
+  const channels = Object.values(plugin.contract ?? {}).flatMap((area) =>
+    Object.values(area).map(({ channel }) => channel)
+  )
+  const foreign = channels.find((channel) => !channel.startsWith(`ext.${plugin.id}.`))
+  return foreign === undefined ? undefined : `plugin-channel:${plugin.id}:${foreign}`
 }
+
+/**
+ * Eine Fähigkeit, die die Erweiterung nicht anbieten darf (erweiterungen/26): ein Name außerhalb des Katalogs, und für
+ * Nutzer eine, die nur der Kern anbietet (`OFFERED_BY`).
+ */
+const capabilityProblem = (plugin: Plugin): string | undefined =>
+  (plugin.capabilities ?? []).find((name) => (plugin.origin === 'user' ? !userMayOffer(name) : !isCapabilityName(name)))
+
+/**
+ * Was ein Befehl öffnet, muss es geben (erweiterungen/19): eine Seite aus `pages`. `{ settings: true }` (die eigene
+ * Zeile in Einstellungen › Erweiterungen mit ihrem Abschnitt, erweiterungen/29 und 32) gilt immer.
+ */
+function opensProblem(plugin: Plugin): string | undefined {
+  const commands = { ...plugin.menuCommands, ...plugin.uiCommands }
+  const wrong = Object.entries(commands).find(
+    ([, { opens }]) => opens !== undefined && typeof opens === 'string' && !Object.hasOwn(plugin.pages, opens)
+  )
+  return wrong && `plugin-opens:${plugin.id}:${wrong[0]}`
+}
+
+function checkPlugin(plugin: Plugin): void {
+  const problem = pluginProblem(plugin) ?? opensProblem(plugin)
+  if (problem !== undefined) throw new Error(problem)
+}
+
+/**
+ * Der Eintrag der Kern-Erweiterungen in das Register (erweiterungen/23): Sie gehen beim Laden der Liste hier durch
+ * und werfen bei einem Befund. Eine Nutzer-Erweiterung fragt `registerPlugins` beim Hinzufügen nach
+ * `pluginProblem`, als Ergebnis (erweiterungen/25). Die Ableitungen in `registry.ts` prüfen nicht erneut.
+ */
+export function checkedPlugins<const L extends readonly Plugin[]>(list: L): L {
+  list.forEach(checkPlugin)
+  return list
+}
+
+/**
+ * Die Daten einer Erweiterung samt ihrem Vertrag. Nur Haupt, Preload und `src/shared/contract/index.ts` nehmen sie
+ * (über `<id>/contract.ts` und `../contracts.ts`); die Oberfläche liest die Daten ohne Vertrag aus `corePlugins`.
+ */
+export const withContract = <P extends Plugin, C extends Readonly<Record<string, ContractArea>>>(
+  plugin: P,
+  contract: C
+) => ({ ...plugin, contract })

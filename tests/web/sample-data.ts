@@ -1,4 +1,6 @@
 import { sampleProviders } from './sample-providers'
+import { PROMPT_CATALOGUE } from '../../src/shared/prompts/catalogue'
+import { promptTextViews } from '../../src/shared/prompts/prompt-file'
 import { samplePlugins } from './plugin-samples'
 import { reviewVersion } from '../../src/renderer/src/preview/review-anchor'
 import { toLf } from '../../src/shared/text-shape'
@@ -24,6 +26,7 @@ import typography from '../../fixtures/markdown/typography.md?raw'
 import technical from '../../fixtures/markdown/technical.md?raw'
 import edges from '../../fixtures/markdown/edges.md?raw'
 import { staticSvg } from '../../src/shared/diagram-file'
+import { projectGraph } from '../../src/shared/project-graph'
 import { contract } from '../../src/shared/contract'
 import type { Environment, RecentEnvironment } from '../../src/shared/environment'
 import type { HostInfo } from '../../src/shared/host'
@@ -204,7 +207,8 @@ const feature: Feature = {
   sunsetReason: '',
   epic: '',
   sessions: [],
-  specHash: 'spec'
+  specHash: 'spec',
+  autopilot: false
 }
 
 const exportFeature: Feature = {
@@ -284,9 +288,18 @@ function sampleMarkdown(mib: number): string {
 /** `host`: das System, für das die Oberfläche zeichnet; die Clickdummy-Werkbank wählt es (user-interface/17). */
 export function createSampleTransport(view: WebView, language: 'de' | 'en' = 'de', host: HostInfo = { id: 'linux' }) {
   const fake = createFakeTransport({ host, language })
+  // Der Kern abonniert jeden Namen des Katalogs (architecture/123).
+  fake.answer(contract.events.subscribe, () => ({ refused: [] }))
+  // Wie im leeren App-Profil gibt es beim Start keine aktiven oder ausstehenden Zugriffe.
+  fake.answer(contract.workContexts.list, () => ({ value: [] }))
+  fake.answer(contract.agentAccess.list, () => ({ grants: [], requests: [] }))
+  fake.answer(contract.agentAccess.preGrants, () => [])
+  fake.answer(contract.clientTokens.list, () => [])
   sampleProviders(fake, environment.path)
   // Die Beispieldaten der Kern-Erweiterungen, je eine Datei unter `plugins/` (erweiterungen/05).
   samplePlugins(fake)
+  // Die Prompttexte ohne Abweichungen, für den Dokument-Prüfprompt (cli-aufrufe/22).
+  fake.answer(contract.prompts.texts, () => ({ language, texts: promptTextViews(PROMPT_CATALOGUE, {}) }))
   const { answer, emit } = fake
   const {
     app,
@@ -330,10 +343,9 @@ export function createSampleTransport(view: WebView, language: 'de' | 'en' = 'de
   // Ohne Hauptprozess hat keine Erweiterung laufende Arbeit: Abschalten geht ohne Rückfrage (erweiterungen/08).
   answer(app.mayDisablePlugin, same(true))
   answer(app.pluginFailures, same([]))
-  // Die Gruppe „Erweiterungen“ der Einstellungen: keine Nutzer-Erweiterungen, kein abgesicherter Start, Entwicklermodus aus.
+  // Die Gruppe „Erweiterungen“ der Einstellungen: keine Nutzer-Erweiterungen, kein abgesicherter Start.
   answer(contract.userExtensions.list, same([]))
   answer(contract.userExtensions.mode, same({ safeMode: false, announce: false }))
-  answer(contract.extensionDevelopment.state, same({ on: false, here: false }))
   answer(app.language, same(language))
   answer(settings.all, sampleSettings)
   answer(environments.recent, same(recent))
@@ -341,7 +353,7 @@ export function createSampleTransport(view: WebView, language: 'de' | 'en' = 'de
   // Der MCP-Endpunkt ab Werk aus, ohne Clients (mcp-server/07); der Clickdummy mcp-server/einstellungen ersetzt das.
   const idle = { mounted: false, tools: [], callCount: 0, calls: [] }
   answer(contract.mcpEndpoint.state, same({ state: 'off' }))
-  answer(contract.mcpEndpoint.monitor, same({ clients: [], servers: { extensions: idle, inbox: idle } }))
+  answer(contract.mcpEndpoint.monitor, same({ clients: [], servers: { extensions: idle, inbox: idle, minimap: idle } }))
   answer(contract.mcpEndpoint.token, same({ token: `mm_${'S'.repeat(43)}` }))
   answer(contract.mcpEndpoint.startupHint, same(null))
   // Die Einrichtung im Projekt (mcp-server/08): `.mcp.json` fehlt, Einrichten legt sie an (Diff ohne Hauptprozess).
@@ -359,6 +371,20 @@ export function createSampleTransport(view: WebView, language: 'de' | 'en' = 'de
   answer(terminal.attach, same({ ok: true, attached: true }))
   answer(terminal.showElsewhere, same(false))
   answer(setup.status, same(status))
+  answer(contract.projectMap.show, ({ days }) =>
+    projectGraph({
+      board: snapshot,
+      config,
+      sessions,
+      ideas: [],
+      worktrees: [],
+      runs: [],
+      now: Date.now(),
+      days,
+      forkOf: () => undefined,
+      unassigned: messagesFor(language).costs.groups.noTicket
+    })
+  )
   answer(workflow.config, same(configState))
   sampleCosts(fake, { board: snapshot, sessions, config })
   answer(workflow.pendingLinks, same([]))

@@ -50,7 +50,6 @@ export const keyOverview: KeyOverviewMessages = {
     focusedTicket: 'focused ticket',
     markdown: 'Markdown preview',
     selection: 'selection in a document',
-    studio: 'Studio',
     nativeSession: 'native session'
   },
   keys: {

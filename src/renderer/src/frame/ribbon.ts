@@ -5,7 +5,9 @@
  * Hauptbereich gehört, ob der gewählte ihr folgt, was ein Klick auf einen Bereich tut
  * und wohin die Pfeiltasten den Fokus bewegen.
  */
-import type { Messages } from '../../../shared/i18n'
+import type { Language, Messages } from '../../../shared/i18n'
+import { textIn } from '../../../shared/plugins/manifest-to-plugin'
+import type { PluginAreaInfo } from '../../../shared/plugins/registry'
 import {
   isCoreRibbonArea,
   pluginRibbonArea,
@@ -13,19 +15,51 @@ import {
   ribbonAreas,
   type RibbonArea
 } from '../../../shared/ribbon-areas'
-import { m } from '../composables/use-i18n'
+import { currentLanguage, m } from '../composables/use-i18n'
 import { isSimplePage, type PageKind } from './pages'
 
+/** Die Ribbon-Bereiche der Nutzer-Erweiterungen (erweiterungen/29, `userAreas` im Store `plugin-register`). */
+type Users = readonly PluginAreaInfo[]
+
 /** Hat der Bereich eine Übersichtsseite im Hauptbereich (Entscheidung 12)? */
-export const hasOverview = (area: RibbonArea): boolean =>
-  ribbonAreas.some(({ id, overview }) => id === area && overview)
+export const hasOverview = (area: RibbonArea, users: Users = []): boolean =>
+  ribbonAreas.some(({ id, overview }) => id === area && overview) ||
+  users.some(({ id, overview }) => id === area && overview)
+
+/** Ein Name mit der Sprache, in der er steht; ohne `lang` die des Fensters. */
+interface AreaLabel {
+  text: string
+  lang?: Language | undefined
+}
+
+/**
+ * Der Name eines Bereichs mit seiner Sprache (Q19): bei einer Nutzer-Erweiterung aus ihrem Katalog in der Sprache des
+ * Fensters, mit `lang`, wenn er auf Englisch zurückfällt (erweiterungen/29); sonst wie `areaName`.
+ */
+export function areaLabel(
+  areas: Messages['sidebar']['ribbon']['areas'],
+  area: RibbonArea | 'sessions',
+  users: Users = []
+): AreaLabel {
+  const user = area === 'sessions' ? undefined : users.find(({ id }) => id === area)?.user
+  const local = user && textIn(user.messages[currentLanguage()], user.titleKey)
+  return local ?? { text: areaName(areas, area, users) }
+}
 
 /**
  * Der Name eines Bereichs (oder des Abschnitts Sessions) im Ribbon, in der Kopfzeile und in den Einstellungen: aus
- * dem Katalog des Kerns, bei einem Bereich einer Erweiterung aus ihrem (erweiterungen/18).
+ * dem Katalog des Kerns, bei einem Bereich einer Erweiterung aus ihrem (erweiterungen/18, 29).
  */
-export const areaName = (areas: Messages['sidebar']['ribbon']['areas'], area: RibbonArea | 'sessions'): string =>
-  area === 'sessions' || isCoreRibbonArea(area) ? areas[area] : (pluginRibbonArea(area)?.title(m()) ?? area)
+export function areaName(
+  areas: Messages['sidebar']['ribbon']['areas'],
+  area: RibbonArea | 'sessions',
+  users: Users = []
+): string {
+  if (area === 'sessions' || isCoreRibbonArea(area)) return areas[area]
+  const plugin = pluginRibbonArea(area, users)
+  if (!plugin) return area
+  return plugin.user ? plugin.title(plugin.user.messages[currentLanguage()]) : plugin.title(m())
+}
 
 /** Was der Hauptbereich zeigt, so weit es für den Bereich zählt (Store `view.ts`). */
 export interface ShownPage {
@@ -45,7 +79,7 @@ export interface ShownPage {
 const PAGE_AREAS: Partial<Record<string, RibbonArea>> = {
   workflows: 'workflows',
   workContext: 'workContexts',
-  studio: 'studio',
+  projectMap: 'projectMap',
   review: 'features',
   ...Object.fromEntries(pluginRibbonAreas.flatMap(({ id, page }) => (page ? [[page, id as RibbonArea]] : [])))
 }
@@ -59,8 +93,9 @@ const PAGE_AREAS: Partial<Record<string, RibbonArea>> = {
  * Workspace wählt nur das Ribbon oder „Gehe zu“, denn auch eine Session aus dem Baum kann
  * in der Anordnung aufgehen.
  */
-export function areaOfPage(shown: ShownPage): RibbonArea | undefined {
-  const own = shown.page && PAGE_AREAS[shown.page]
+export function areaOfPage(shown: ShownPage, users: Users = []): RibbonArea | undefined {
+  const user = users.find(({ page }) => page !== undefined && page === shown.page)
+  const own = shown.page && (PAGE_AREAS[shown.page] ?? (user?.id as RibbonArea | undefined))
   if (own) return own
   if (shown.fullscreen || isSimplePage(shown.page) || shown.page === 'costs' || shown.kind === 'worktree')
     return undefined
@@ -74,8 +109,12 @@ export function areaOfPage(shown: ShownPage): RibbonArea | undefined {
  * Worktrees nimmt sie nicht weg (M15, Ticket 74). Andere Seiten wählen ihren Bereich.
  * Gibt den neuen Bereich oder `undefined` (nichts ändern).
  */
-export function followedArea(current: RibbonArea, shown: RibbonArea | undefined): RibbonArea | undefined {
-  if (!shown || shown === current || !hasOverview(current)) return undefined
+export function followedArea(
+  current: RibbonArea,
+  shown: RibbonArea | undefined,
+  users: Users = []
+): RibbonArea | undefined {
+  if (!shown || shown === current || !hasOverview(current, users)) return undefined
   return current === 'workContexts' && shown === 'workspace' ? undefined : shown
 }
 
@@ -90,6 +129,6 @@ type RibbonChoice =
  * Steht die Seite Einstellungen (`onSettings`), zeigt sich jeder Bereich, auch der gewählte,
  * ohne die Seitenleiste einzuklappen (Entscheidung 28); `use-ribbon-areas.ts` verlässt die Seite.
  */
-export function chooseArea(area: RibbonArea, current: RibbonArea, onSettings = false): RibbonChoice {
-  return area === current && !onSettings ? { do: 'toggle' } : { do: 'show', area, overview: hasOverview(area) }
+export function chooseArea(area: RibbonArea, current: RibbonArea, onSettings = false, users: Users = []): RibbonChoice {
+  return area === current && !onSettings ? { do: 'toggle' } : { do: 'show', area, overview: hasOverview(area, users) }
 }

@@ -1,3 +1,4 @@
+import { jsonNativeHistory } from '@src/main/adapters/app-data/native-history'
 import { describe, expect, it, vi } from 'vitest'
 import { absolutePath } from '@src/shared/brands'
 import { native } from '@src/shared/contract/native'
@@ -47,12 +48,27 @@ function boot(data: ReturnType<typeof nativeAppData>, contexts: ReturnType<typeo
   }
   const codex = withAttachments(fakeNativeProvider('complete'))
   const claude = withAttachments(fakeNativeProvider('complete', 'claude'))
-  const sessions = createNativeSessions(data, codex, fakeNativeFolders(), undefined, undefined, undefined, [claude])
+  const sessions = createNativeSessions(
+    jsonNativeHistory(data),
+    codex,
+    fakeNativeFolders(),
+    undefined,
+    undefined,
+    undefined,
+    [claude]
+  )
   const scopes = createConnectionScopes(vi.fn())
   const { call } = routeHarness<Page>((router) => {
-    routeNative(router, sessions, registry, scopes.scopeOf, ...[undefined, undefined, undefined, undefined], {
-      prepare: (item, draft) => contexts.gate.prepare(item, draft)
-    })
+    routeNative(
+      router,
+      sessions,
+      registry,
+      scopes.scopeOf,
+      ...[undefined, undefined, undefined, undefined, undefined, undefined, undefined],
+      {
+        prepare: (item, draft) => contexts.gate.prepare(item, draft)
+      }
+    )
     routeWorkContexts(router, contexts, registry, sessions)
   })
   return { a, call, codex, claude }

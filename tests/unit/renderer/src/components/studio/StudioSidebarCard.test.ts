@@ -1,6 +1,8 @@
 import { flushPromises } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import RightSidebarContent from '@src/renderer/src/components/frame/RightSidebarContent.vue'
 import StudioSidebarCard from '@src/renderer/src/components/studio/StudioSidebarCard.vue'
+import { usePluginStates } from '@src/renderer/src/composables/use-plugin-states'
 import { single } from '@src/renderer/src/frame/layout'
 import { useSessionsStore } from '@src/renderer/src/stores/sessions'
 import { useStudioStore } from '@src/renderer/src/stores/studio'
@@ -31,9 +33,11 @@ const prototype = (id: string, sessionId?: string): StudioEntry => ({
 
 async function card(
   entry: StudioEntry,
-  { language = 'de', inPane = false }: { language?: 'de' | 'en'; inPane?: boolean } = {}
+  { language = 'de', inPane = false, frame = false }: { language?: 'de' | 'en'; inPane?: boolean; frame?: boolean } = {}
 ) {
-  const { wrapper, api } = mountWithApp(StudioSidebarCard, { attach: true, language })
+  const { wrapper, api } = frame
+    ? mountWithApp(RightSidebarContent, { attach: true, language, props: { sessions: [] } })
+    : mountWithApp(StudioSidebarCard, { attach: true, language })
   mounted = wrapper
   if (inPane) await useViewStore().switchWorkspace(single('p1', { kind: 'session', id: sid('s-1'), reading: false }))
   api.browser.restore.mockResolvedValue({ tabs: [], active: 0, draft: null })
@@ -75,5 +79,15 @@ describe('Rechte Seitenleiste im Studio ohne gezeigte Session (design-studio/16)
   it('spricht Englisch mit denselben Schlüsseln', async () => {
     const { wrapper } = await card(prototype('pr-b'), { language: 'en' })
     expect(wrapper.findAll('button').map((button) => button.text())).toEqual(['Assign session …', 'New session …'])
+  })
+
+  it('steht im Rahmen als rechte Seitenleiste des Studios (`pageAside.studio`) und geht mit dem Studio (erweiterungen/36)', async () => {
+    const { wrapper } = await card(prototype('pr-b'), { frame: true })
+    expect(useViewStore().page).toBe('studio')
+    // Die Seitenleiste lädt erst beim Zeigen (`load`).
+    await vi.waitFor(() => expect(wrapper.find('.studio-sidebar-card').exists()).toBe(true))
+    usePluginStates().setEnabled('design-studio', false)
+    await flushPromises()
+    expect(wrapper.find('.studio-sidebar-card').exists()).toBe(false)
   })
 })

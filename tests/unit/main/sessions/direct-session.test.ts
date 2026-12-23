@@ -23,7 +23,7 @@ describe('Interaktive direkte PTY-Sessions (Start, Resume, Stop, Modell-Vertrag)
         folder: '',
         providerId: 'gemini',
         model: 'gemini-4-neon-high',
-        mode: 'accept-edits',
+        profile: 'workspace',
         effort: 'high',
         name: '',
         prompt: 'Hallo Gemini'
@@ -37,9 +37,10 @@ describe('Interaktive direkte PTY-Sessions (Start, Resume, Stop, Modell-Vertrag)
       model: 'gemini-4-neon-high',
       mode: 'plan'
     })
+    // Das alte Wort von `agy -i` bleibt lesbar (cli-aufrufe/31).
     expect(choices.model).toBe('gemini-4-neon-high')
     expect(choices.providerId).toBe('gemini')
-    expect(choices.mode).toBe('plan')
+    expect(choices.profile).toBe('read-only')
 
     // Ungültige Zeichen in Modell-ID werden verworfen.
     expect(toChoices({ folder: '', model: 'bad model!;' }).model).toBeUndefined()
@@ -59,7 +60,7 @@ describe('Interaktive direkte PTY-Sessions (Start, Resume, Stop, Modell-Vertrag)
       ok: true,
       value: {
         file: '/opt/homebrew/bin/agy',
-        args: ['--model', input.model ?? '', '--mode', input.mode ?? '', '-i', input.prompt ?? ''],
+        args: ['--model', input.model ?? '', '--profile', input.profile ?? '', '-i', input.prompt ?? ''],
         env: { ...env },
         startMarker: null
       }
@@ -89,7 +90,7 @@ describe('Interaktive direkte PTY-Sessions (Start, Resume, Stop, Modell-Vertrag)
         folder: '',
         providerId: 'gemini',
         model: 'gemini-4-neon-high',
-        mode: 'auto',
+        profile: 'full',
         prompt: 'Bitte prüfen'
       },
       owner,
@@ -104,7 +105,7 @@ describe('Interaktive direkte PTY-Sessions (Start, Resume, Stop, Modell-Vertrag)
       instanceId: 'gemini',
       command: {
         file: '/opt/homebrew/bin/agy',
-        args: ['--model', 'gemini-4-neon-high', '--mode', 'auto', '-i', 'Bitte prüfen'],
+        args: ['--model', 'gemini-4-neon-high', '--profile', 'full', '-i', 'Bitte prüfen'],
         env: {},
         startMarker: null
       },

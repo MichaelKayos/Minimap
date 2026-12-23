@@ -5,7 +5,7 @@ import { MCP_REDEEM_WINDOW_MS } from '@src/shared/work-contexts/mcp-access'
 import { absolutePath } from '@src/shared/brands'
 import { workContexts } from '@src/shared/contract/work-contexts'
 import { memoryWorkContextStore } from '@tests/fakes/work-context-store'
-import { fakeStudioToolHost } from '@tests/fakes/studio-tool-host'
+import { fakeLocalToolHost } from '@tests/fakes/local-tool-host'
 import { files, env, user, goal, note, denied, valueOf, setup } from './mcp-seed'
 
 describe('Lokaler MCP-Zugang (Ticket 69)', () => {
@@ -31,7 +31,7 @@ describe('Lokaler MCP-Zugang (Ticket 69)', () => {
         files,
         () => 1
       ),
-      host: { ...fakeStudioToolHost(), server: undefined },
+      host: { ...fakeLocalToolHost(), server: undefined },
       now: () => 1,
       token: () => 't',
       id: () => crypto.randomUUID(),
@@ -156,7 +156,7 @@ describe('Lokaler MCP-Zugang (Ticket 69)', () => {
     expect(access.bindingOf(env, 't1')).toBeUndefined()
     expect(valueOf(await contexts.access(env, id)).grants).toMatchObject([{ revoked: expect.any(Number) }])
     // Die Rechteansicht des Stands erfährt den Widerruf.
-    expect(broadcast).toHaveBeenCalledWith(workContexts.accessChanged, { id })
+    expect(broadcast).toHaveBeenCalledWith(workContexts.accessChanged, { id, at: expect.any(Number) })
   })
 
   it('erteilt nach einem Widerruf in der Rechteansicht eine neue Freigabe, nicht die alte', async () => {
@@ -185,7 +185,7 @@ describe('Lokaler MCP-Zugang (Ticket 69)', () => {
     broadcast.mockClear()
     valueOf(await access.grant(env, other.id, binding.id, 'target'))
     expect(valueOf(await contexts.access(env, id)).grants.filter((grant) => grant.revoked === undefined)).toEqual([])
-    expect(broadcast).toHaveBeenCalledWith(workContexts.accessChanged, { id })
+    expect(broadcast).toHaveBeenCalledWith(workContexts.accessChanged, { id, at: expect.any(Number) })
   })
 
   it('meldet den Widerruf verwaister Freigaben an die Rechteansicht', async () => {
@@ -200,7 +200,7 @@ describe('Lokaler MCP-Zugang (Ticket 69)', () => {
     valueOf(await contexts.grant(env, id, { scope: 'session', use: 'source', recipient }))
     await access.list(env)
     expect(valueOf(await contexts.access(env, id)).grants).toMatchObject([{ revoked: expect.any(Number) }])
-    expect(broadcast).toHaveBeenCalledWith(workContexts.accessChanged, { id })
+    expect(broadcast).toHaveBeenCalledWith(workContexts.accessChanged, { id, at: expect.any(Number) })
   })
 
   it('ersetzt eine frühere Aktivierung derselben Session', async () => {

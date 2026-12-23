@@ -19,9 +19,10 @@ import { writingDefaults, writingExtensions } from '../../preview/markdown-writi
 import MarkdownWriting from './MarkdownWriting.vue'
 import { markdownExtensions, placeSelection } from '../../preview/markdown-editor'
 import type { LineTarget } from '../../preview/line-target'
+import { cursorOf, type FileCursor } from '../../preview/file-cursor'
 
 const props = defineProps<{ text: string; editable: boolean; path?: string | undefined }>()
-const emit = defineEmits<{ input: [text: string]; cursor: [line: number] }>()
+const emit = defineEmits<{ input: [text: string]; cursor: [cursor: FileCursor] }>()
 const t = useMessages()
 const host = useTemplateRef<HTMLElement>('host')
 const whitespace = ref(false)
@@ -63,8 +64,13 @@ onMounted(() => {
       options.of(preferences()),
       spaces.of([]),
       EditorView.updateListener.of((update) => {
-        if (update.selectionSet && update.view.hasFocus)
-          emit('cursor', update.state.doc.lineAt(update.state.selection.main.head).number)
+        if (update.selectionSet && update.view.hasFocus) {
+          const { doc, selection } = update.state
+          emit(
+            'cursor',
+            cursorOf((offset) => doc.lineAt(offset).number, selection.main.anchor, selection.main.head)
+          )
+        }
         if (
           update.docChanged &&
           props.editable &&

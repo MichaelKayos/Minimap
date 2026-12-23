@@ -1,0 +1,11 @@
+[
+  {
+    "launcher": "print",
+    "args": [
+      "-p"
+    ],
+    "env": {},
+    "stdin": "<prompt>",
+    "cwd": "/repo"
+  }
+]

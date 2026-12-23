@@ -9,6 +9,7 @@ import { createConnectionScopes } from '@src/main/page/connection-scope'
 import { fakePage } from '@tests/fakes/connection'
 import { fakePtyPort } from '@tests/fakes/pty'
 import type { AttachId } from '@src/main/ports/claude-cli'
+import { cliCallsOn } from '@tests/fakes/cli-calls'
 
 const job = recording.find(({ kind }) => kind === 'background')!
 const before = sid(job.sessionId)
@@ -32,7 +33,7 @@ it('eine überholte Statusabfrage kann nach /clear keinen alten Stand veröffent
   const cleared = vi.fn()
   const watch = watchActivity(
     {
-      cli: claudeCli({ runClaude }),
+      cli: claudeCli(cliCallsOn({ runClaude })),
       data: { readHostApp: async () => undefined },
       log: { error: vi.fn(), info: vi.fn() }
     },
@@ -71,7 +72,7 @@ it('fehlende und mehrdeutige Einträge belegen keine neue Session zur Attach-ID'
   const cleared = vi.fn()
   const watch = watchActivity(
     {
-      cli: claudeCli({ runClaude }),
+      cli: claudeCli(cliCallsOn({ runClaude })),
       data: { readHostApp: async () => undefined },
       log: { error: vi.fn(), info: vi.fn() }
     },
@@ -109,7 +110,7 @@ it.each([
   const cleared = vi.fn()
   const watch = watchActivity(
     {
-      cli: claudeCli({ runClaude }),
+      cli: claudeCli(cliCallsOn({ runClaude })),
       data: { readHostApp: async () => undefined },
       log: { error: vi.fn(), info: vi.fn() }
     },
@@ -152,7 +153,7 @@ it.each([
   })
   const watch = watchActivity(
     {
-      cli: claudeCli({ runClaude }),
+      cli: claudeCli(cliCallsOn({ runClaude })),
       data: { readHostApp: async () => undefined },
       log: { error: vi.fn(), info: vi.fn() }
     },
@@ -231,7 +232,7 @@ it.each([
   })
   const watch = watchActivity(
     {
-      cli: claudeCli({ runClaude }),
+      cli: claudeCli(cliCallsOn({ runClaude })),
       data: { readHostApp: async () => undefined },
       log: { error: vi.fn(), info: vi.fn() }
     },

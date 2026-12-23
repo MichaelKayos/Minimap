@@ -247,7 +247,7 @@ describe('Gegendruck über den echten Router (erweiterungen/15)', () => {
     const seen: CoreEvent[] = []
     // Ein Client, der nie quittiert: roh über den Transport, ohne events.on.
     void slow.transport.on('session.ended', (event) => void seen.push(event as CoreEvent))
-    slow.transport.send('events.subscribe', { names: ['session.ended'] })
+    void slow.transport.invoke('events.subscribe', { names: ['session.ended'] })
     await vi.waitFor(() => expect(live.count()).toBe(1))
 
     for (let n = 1; n <= 10; n++) sink.publish('session.ended', { sessionId: sid(`s${n}`), kind: 'cli' })

@@ -1,3 +1,4 @@
+import { jsonCosts } from '@src/main/adapters/app-data/cost-profile'
 import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -6,7 +7,7 @@ import lines from '@fixtures/claude-data/usage.json'
 import { createAppData } from '@src/main/adapters/app-data'
 import { usageTranscripts } from '@src/main/adapters/claude-data'
 import { createCostBook, type CostBookRead } from '@src/main/costs'
-import { costBookFile } from '@src/main/costs/cost-book-file'
+import { costBookFile } from '@src/main/adapters/app-data/cost-book-file'
 import type { AppData } from '@src/main/ports/app-data'
 import type { UsageTranscripts } from '@src/main/ports/usage-transcripts'
 import { projectFolderName, type UsageState } from '@src/shared/claude-data/usage-session'
@@ -39,7 +40,7 @@ function setup({ saveEveryMs = 0 } = {}) {
   const bookPath = join(userData, costBookFile(ENVIRONMENT, 'posix'))
   const open = (usage: UsageTranscripts = usageTranscripts(() => claude), data: AppData = appData) =>
     createCostBook({
-      appData: data,
+      costProfile: jsonCosts(data, 'posix'),
       usage,
       worktreesOf: () => [WORKTREE_PATH],
       platform: 'posix',
@@ -268,7 +269,7 @@ describe('Kostenbuch: kaputte und unlesbare Dateien', () => {
     const usage: UsageTranscripts = { read: async () => ({ sessions: {} }) }
     const appData = { readChecked: () => ({ ok: true as const, value: undefined }), update }
     const book = createCostBook({
-      appData,
+      costProfile: jsonCosts(appData, 'posix'),
       usage,
       worktreesOf: () => [],
       platform: 'posix',
@@ -336,7 +337,7 @@ describe('Kostenbuch: Reihenfolge und Schreiben', () => {
   it('schreibt nichts, wenn sich nichts änderte', async () => {
     const appData = { readChecked: vi.fn(() => ({ ok: true as const, value: undefined })), update: vi.fn() }
     const quiet = createCostBook({
-      appData,
+      costProfile: jsonCosts(appData, 'posix'),
       usage: { read: async () => ({ sessions: {} }) },
       worktreesOf: () => [],
       platform: 'posix',

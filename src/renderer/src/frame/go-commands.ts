@@ -12,6 +12,7 @@ import {
   type CoreRibbonArea,
   type RibbonArea
 } from '../../../shared/ribbon-areas'
+import type { PluginAreaInfo } from '../../../shared/plugins/registry'
 import type { Session } from '../../../shared/session'
 import type { Edge } from './layout'
 
@@ -42,17 +43,28 @@ const AREA_STEPS: Record<CoreRibbonArea, AreaStep> = {
   explorer: { overview: false, focus: true },
   // Arbeitsstände zeigen ihre Übersicht und die Liste (M15, Ticket 53), wie Studio.
   workContexts: { overview: true, focus: true },
-  studio: { overview: true, focus: true }
+  projectMap: { overview: true, focus: false }
 }
 
 /** Ein Abschnitt in der Seitenleiste eines Bereichs, der früher ein eigener Bereich war. */
 export type AreaSection = 'sessions' | 'worktrees'
 
 /** Der Schritt eines Bereichs: im Kern aus `AREA_STEPS`, bei einer Erweiterung aus ihren Daten (erweiterungen/18). */
-function areaStep(area: RibbonArea): AreaStep {
+function areaStep(area: RibbonArea, users: readonly PluginAreaInfo[] = []): AreaStep {
   if (isCoreRibbonArea(area)) return AREA_STEPS[area]
-  const plugin = pluginRibbonArea(area)
+  const plugin = pluginRibbonArea(area, users)
   return { overview: plugin?.overview === true, focus: plugin?.focus === true }
+}
+
+/**
+ * „Gehe zu“ eines Bereichs einer Nutzer-Erweiterung (erweiterungen/29): Ihr Befehl heißt `<id>.go-<bereich>`
+ * (`command` in `users`) und kommt über das App-Menü; der Schritt steht in ihrem Manifest. Ein fremder Name, ein
+ * Dialog oder die Suche darüber: nichts.
+ */
+export function planUserGo(command: string, users: readonly PluginAreaInfo[], covered: boolean): GoPlan {
+  const area = users.find((one) => one.command === command)
+  if (covered || !area) return { do: 'nothing' }
+  return { do: 'area', area: area.id as RibbonArea, ...areaStep(area.id as RibbonArea, users) }
 }
 
 /**

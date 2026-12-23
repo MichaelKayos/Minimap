@@ -1,0 +1,20 @@
+[
+  {
+    "launcher": "run",
+    "args": [
+      "--bg",
+      "--model=opus",
+      "--effort=high",
+      "--permission-mode=plan",
+      "--name=Entwurf",
+      "--",
+      "Text "
+    ],
+    "env": {
+      "MINIMAP_WORKTREE": "wt",
+      "MINIMAP_WORKTREE_BRANCH": "feature/x",
+      "MINIMAP_WORKTREE_BASE": "main"
+    },
+    "cwd": "/projekt"
+  }
+]

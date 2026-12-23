@@ -142,7 +142,7 @@ export function costDataWith(
       sessions: sids(...ids)
     })),
     features: features.map(({ id, epic = '', sessions: ids = [] }) => ({ id, epic, sessions: sids(...ids) })),
-    epics: epics.map(({ id, title }) => ({ id, title, description: '' })),
+    epics: epics.map(({ id, title }) => ({ id, title, description: '', features: [] })),
     epicLinks: Object.fromEntries(Object.entries(board.epicLinks ?? {}).map(([epic, ids]) => [epic, sids(...ids)])),
     startedFrom: Object.fromEntries(Object.entries(board.startedFrom ?? {}).map(([id, from]) => [id, sid(from)]))
   })

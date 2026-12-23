@@ -1,0 +1,756 @@
+{
+  "model": {
+    "title": "Native Antworten in Minimap",
+    "revision": "144876501fae93eecd6e66617303f6fe1cf01ada",
+    "elements": [
+      {
+        "id": "user",
+        "kind": "person",
+        "label": "Entwicklerin",
+        "description": "Beantwortet eine Frage zu ihrer laufenden Session."
+      },
+      {
+        "id": "mini",
+        "kind": "system",
+        "label": "Minimap",
+        "description": "Ordnet die Antwort der offenen Frage zu."
+      },
+      {
+        "id": "cli",
+        "kind": "system",
+        "label": "Claude Code",
+        "description": "Stellt die Frage und verarbeitet die Antwort."
+      },
+      {
+        "id": "service",
+        "kind": "system",
+        "label": "Claude API",
+        "description": "Externer Modellzugang. Die Verbindung ist hier eine Annahme."
+      },
+      {
+        "id": "chat",
+        "kind": "container",
+        "label": "Chat",
+        "description": "Zeigt die Auswahl und übergibt die Antwort.",
+        "parent": "mini",
+        "technology": "Vue · Electron",
+        "source": "src/renderer/src/components/sessions/NativeDecision.vue:85"
+      },
+      {
+        "id": "main",
+        "kind": "container",
+        "label": "Hauptprozess",
+        "description": "Prüft die aktive Anfrage und vermittelt die Antwort.",
+        "parent": "mini",
+        "technology": "Node.js",
+        "source": "src/main/ipc/routes/native.ts:249"
+      },
+      {
+        "id": "route",
+        "kind": "component",
+        "label": "IPC-Route",
+        "description": "Ordnet den Aufruf dem schreibberechtigten Gespräch zu.",
+        "parent": "main",
+        "technology": "TypeScript",
+        "source": "src/main/ipc/routes/native.ts:249"
+      },
+      {
+        "id": "answers",
+        "kind": "component",
+        "label": "Antwortprüfung",
+        "description": "Verhindert doppelte Antworten und prüft den aktuellen Lauf.",
+        "parent": "main",
+        "technology": "TypeScript",
+        "source": "src/main/sessions/native-answers.ts:33"
+      },
+      {
+        "id": "adapter",
+        "kind": "component",
+        "label": "Claude-Adapter",
+        "description": "Prüft die mögliche Auswahl und erzeugt die Antwort für die CLI.",
+        "parent": "main",
+        "technology": "TypeScript",
+        "source": "src/main/adapters/claude-native/decisions.ts:248"
+      },
+      {
+        "id": "entry",
+        "kind": "code",
+        "label": "answer()",
+        "description": "Nimmt den Auftrag für die offene Frage an.",
+        "parent": "answers",
+        "technology": "Funktion",
+        "source": "src/main/sessions/native-answers.ts:33"
+      },
+      {
+        "id": "verify",
+        "kind": "code",
+        "label": "checkedAnswer()",
+        "description": "Lehnt eine Antwort ab, wenn Anfrage oder Lauf nicht mehr passen.",
+        "parent": "answers",
+        "technology": "Import · Funktion",
+        "source": "src/main/sessions/native-recovery.ts:74"
+      },
+      {
+        "id": "send",
+        "kind": "code",
+        "label": "provider.answer()",
+        "description": "Wird nur nach erfolgreicher Prüfung aufgerufen.",
+        "parent": "answers",
+        "technology": "Port · Aufruf",
+        "source": "src/main/sessions/native-answers.ts:61"
+      },
+      {
+        "id": "host",
+        "kind": "node",
+        "label": "Arbeitsplatz",
+        "description": "Lokale Beispielumgebung ohne realen Providerstart.",
+        "technology": "Windows x64"
+      },
+      {
+        "id": "runtime",
+        "kind": "node",
+        "label": "Electron",
+        "description": "Prozessumgebung der App.",
+        "parent": "host",
+        "technology": "Electron"
+      },
+      {
+        "id": "ui1",
+        "kind": "instance",
+        "label": "Chat 1",
+        "description": "Renderer dieser Umgebung.",
+        "parent": "runtime",
+        "ref": "chat"
+      },
+      {
+        "id": "host1",
+        "kind": "instance",
+        "label": "Host 1",
+        "description": "Hauptprozess der App.",
+        "parent": "runtime",
+        "ref": "main"
+      },
+      {
+        "id": "claude1",
+        "kind": "instance",
+        "label": "CLI 1",
+        "description": "Externer Prozess auf demselben Rechner.",
+        "parent": "host",
+        "ref": "cli"
+      }
+    ],
+    "relations": [
+      {
+        "id": "asks",
+        "from": "user",
+        "to": "mini",
+        "label": "beantwortet Frage",
+        "protocol": "UI"
+      },
+      {
+        "id": "hands",
+        "from": "mini",
+        "to": "cli",
+        "label": "übergibt Antwort",
+        "protocol": "stdio"
+      },
+      {
+        "id": "model",
+        "from": "cli",
+        "to": "service",
+        "label": "fragt Modell",
+        "protocol": "HTTPS"
+      },
+      {
+        "id": "types",
+        "from": "user",
+        "to": "chat",
+        "label": "wählt Antwort",
+        "protocol": "UI"
+      },
+      {
+        "id": "ipc",
+        "from": "chat",
+        "to": "main",
+        "label": "sendet Antwort",
+        "protocol": "IPC"
+      },
+      {
+        "id": "pass",
+        "from": "main",
+        "to": "cli",
+        "label": "antwortet",
+        "protocol": "stdio"
+      },
+      {
+        "id": "invoke",
+        "from": "chat",
+        "to": "route",
+        "label": "ruft native.answer",
+        "protocol": "IPC"
+      },
+      {
+        "id": "bind",
+        "from": "route",
+        "to": "answers",
+        "label": "ordnet Anfrage zu",
+        "protocol": "Aufruf"
+      },
+      {
+        "id": "deliver",
+        "from": "answers",
+        "to": "adapter",
+        "label": "leitet weiter",
+        "protocol": "Port"
+      },
+      {
+        "id": "write",
+        "from": "adapter",
+        "to": "cli",
+        "label": "schreibt Antwort",
+        "protocol": "stdio"
+      },
+      {
+        "id": "validate",
+        "from": "entry",
+        "to": "verify",
+        "label": "prüft Bindung",
+        "protocol": "Aufruf"
+      },
+      {
+        "id": "call",
+        "from": "entry",
+        "to": "send",
+        "label": "bei Erfolg",
+        "protocol": "Aufruf"
+      },
+      {
+        "id": "local",
+        "from": "ui1",
+        "to": "host1",
+        "label": "sendet Antwort",
+        "protocol": "IPC"
+      },
+      {
+        "id": "pipe",
+        "from": "host1",
+        "to": "claude1",
+        "label": "antwortet",
+        "protocol": "stdio"
+      }
+    ],
+    "views": [
+      {
+        "id": "context",
+        "kind": "context",
+        "title": "Minimap im Kontext",
+        "scope": "mini",
+        "members": [
+          "user",
+          "mini",
+          "cli"
+        ],
+        "links": [
+          "asks",
+          "hands"
+        ]
+      },
+      {
+        "id": "container",
+        "kind": "container",
+        "title": "Anwendungen in Minimap",
+        "scope": "mini",
+        "members": [
+          "user",
+          "chat",
+          "main",
+          "cli"
+        ],
+        "links": [
+          "types",
+          "ipc",
+          "pass"
+        ]
+      },
+      {
+        "id": "component",
+        "kind": "component",
+        "title": "Im Hauptprozess",
+        "scope": "main",
+        "members": [
+          "chat",
+          "route",
+          "answers",
+          "adapter",
+          "cli"
+        ],
+        "links": [
+          "invoke",
+          "bind",
+          "deliver",
+          "write"
+        ]
+      },
+      {
+        "id": "code",
+        "kind": "code",
+        "title": "Antwortprüfung im Code",
+        "scope": "answers",
+        "members": [
+          "verify",
+          "entry",
+          "send"
+        ],
+        "links": [
+          "validate",
+          "call"
+        ]
+      },
+      {
+        "id": "landscape",
+        "kind": "landscape",
+        "title": "Beteiligte Systeme",
+        "members": [
+          "user",
+          "mini",
+          "cli",
+          "service"
+        ],
+        "links": [
+          "asks",
+          "hands",
+          "model"
+        ]
+      },
+      {
+        "id": "dynamic",
+        "kind": "dynamic",
+        "title": "Antwort zustellen",
+        "scope": "main",
+        "members": [
+          "chat",
+          "route",
+          "answers",
+          "adapter",
+          "cli"
+        ],
+        "links": [
+          "invoke",
+          "bind",
+          "deliver",
+          "write"
+        ]
+      },
+      {
+        "id": "deployment",
+        "kind": "deployment",
+        "title": "Lokale Ausführung",
+        "scope": "host",
+        "members": [
+          "ui1",
+          "host1",
+          "claude1"
+        ],
+        "links": [
+          "local",
+          "pipe"
+        ],
+        "environment": "Lokal"
+      }
+    ]
+  },
+  "invalid": [
+    {
+      "name": "Titel fehlt",
+      "change": [
+        {
+          "pointer": "/title",
+          "remove": true
+        }
+      ],
+      "path": "/title",
+      "rule": "form"
+    },
+    {
+      "name": "Element-ID doppelt",
+      "change": [
+        {
+          "pointer": "/elements/3/id",
+          "value": "cli"
+        }
+      ],
+      "path": "/elements/3/id",
+      "rule": "duplicate_id"
+    },
+    {
+      "name": "Beziehungs-ID doppelt",
+      "change": [
+        {
+          "pointer": "/relations/1/id",
+          "value": "asks"
+        }
+      ],
+      "path": "/relations/1/id",
+      "rule": "duplicate_id"
+    },
+    {
+      "name": "Sicht-ID doppelt",
+      "change": [
+        {
+          "pointer": "/views/4/id",
+          "value": "context"
+        }
+      ],
+      "path": "/views/4/id",
+      "rule": "duplicate_id"
+    },
+    {
+      "name": "übergeordnetes Element fehlt",
+      "change": [
+        {
+          "pointer": "/elements/13/parent",
+          "value": "nowhere"
+        }
+      ],
+      "path": "/elements/13/parent",
+      "rule": "unknown_parent"
+    },
+    {
+      "name": "Komponente direkt im System (falsche Ebene)",
+      "change": [
+        {
+          "pointer": "/elements/6/parent",
+          "value": "mini"
+        }
+      ],
+      "path": "/elements/6/parent",
+      "rule": "wrong_level"
+    },
+    {
+      "name": "Container ohne System (falsche Ebene)",
+      "change": [
+        {
+          "pointer": "/elements/4/parent",
+          "remove": true
+        }
+      ],
+      "path": "/elements/4/parent",
+      "rule": "wrong_level"
+    },
+    {
+      "name": "Person in einem System (falsche Ebene)",
+      "change": [
+        {
+          "pointer": "/elements/0/parent",
+          "value": "mini"
+        }
+      ],
+      "path": "/elements/0/parent",
+      "rule": "wrong_level"
+    },
+    {
+      "name": "Container ohne Technik",
+      "change": [
+        {
+          "pointer": "/elements/5/technology",
+          "remove": true
+        }
+      ],
+      "path": "/elements/5/technology",
+      "rule": "missing_technology"
+    },
+    {
+      "name": "Deployment-Knoten ohne Technik",
+      "change": [
+        {
+          "pointer": "/elements/12/technology",
+          "remove": true
+        }
+      ],
+      "path": "/elements/12/technology",
+      "rule": "missing_technology"
+    },
+    {
+      "name": "Quelle außerhalb von src",
+      "change": [
+        {
+          "pointer": "/elements/4/source",
+          "value": "src/../secret.ts:1"
+        }
+      ],
+      "path": "/elements/4/source",
+      "rule": "invalid_source"
+    },
+    {
+      "name": "Quelle ohne Zeile",
+      "change": [
+        {
+          "pointer": "/elements/5/source",
+          "value": "src/main/ipc/routes/native.ts"
+        }
+      ],
+      "path": "/elements/5/source",
+      "rule": "invalid_source"
+    },
+    {
+      "name": "Instanz ohne referenzierten Container",
+      "change": [
+        {
+          "pointer": "/elements/14/ref",
+          "remove": true
+        }
+      ],
+      "path": "/elements/14/ref",
+      "rule": "instance_ref"
+    },
+    {
+      "name": "Instanz verweist auf ein unbekanntes Element",
+      "change": [
+        {
+          "pointer": "/elements/14/ref",
+          "value": "ghost"
+        }
+      ],
+      "path": "/elements/14/ref",
+      "rule": "instance_ref"
+    },
+    {
+      "name": "Instanz verweist auf eine Komponente",
+      "change": [
+        {
+          "pointer": "/elements/15/ref",
+          "value": "route"
+        }
+      ],
+      "path": "/elements/15/ref",
+      "rule": "instance_ref"
+    },
+    {
+      "name": "Verweis an einem System",
+      "change": [
+        {
+          "pointer": "/elements/1/ref",
+          "value": "cli"
+        }
+      ],
+      "path": "/elements/1/ref",
+      "rule": "instance_ref"
+    },
+    {
+      "name": "Kreis in Deployment-Knoten",
+      "change": [
+        {
+          "pointer": "/elements/12/parent",
+          "value": "runtime"
+        }
+      ],
+      "path": "/elements/12/parent",
+      "rule": "parent_cycle"
+    },
+    {
+      "name": "Deployment-Knoten in sich selbst",
+      "change": [
+        {
+          "pointer": "/elements/13/parent",
+          "value": "runtime"
+        }
+      ],
+      "path": "/elements/13/parent",
+      "rule": "parent_cycle"
+    },
+    {
+      "name": "Beziehung mit unbekannter Quelle",
+      "change": [
+        {
+          "pointer": "/relations/0/from",
+          "value": "ghost"
+        }
+      ],
+      "path": "/relations/0/from",
+      "rule": "unknown_endpoint"
+    },
+    {
+      "name": "Beziehung mit unbekanntem Ziel",
+      "change": [
+        {
+          "pointer": "/relations/2/to",
+          "value": "ghost"
+        }
+      ],
+      "path": "/relations/2/to",
+      "rule": "unknown_endpoint"
+    },
+    {
+      "name": "falscher Geltungsbereich der Containersicht",
+      "change": [
+        {
+          "pointer": "/views/1/scope",
+          "value": "chat"
+        }
+      ],
+      "path": "/views/1/scope",
+      "rule": "wrong_scope"
+    },
+    {
+      "name": "unbekannter Geltungsbereich",
+      "change": [
+        {
+          "pointer": "/views/2/scope",
+          "value": "ghost"
+        }
+      ],
+      "path": "/views/2/scope",
+      "rule": "wrong_scope"
+    },
+    {
+      "name": "Landschaft mit Geltungsbereich",
+      "change": [
+        {
+          "pointer": "/views/4/scope",
+          "value": "mini"
+        }
+      ],
+      "path": "/views/4/scope",
+      "rule": "wrong_scope"
+    },
+    {
+      "name": "Kontext ohne Geltungsbereich",
+      "change": [
+        {
+          "pointer": "/views/0/scope",
+          "remove": true
+        }
+      ],
+      "path": "/views/0/scope",
+      "rule": "wrong_scope"
+    },
+    {
+      "name": "Deployment ohne Umgebung",
+      "change": [
+        {
+          "pointer": "/views/6/environment",
+          "remove": true
+        }
+      ],
+      "path": "/views/6/environment",
+      "rule": "missing_environment"
+    },
+    {
+      "name": "Instanz außerhalb der Umgebung",
+      "change": [
+        {
+          "pointer": "/views/6/scope",
+          "value": "runtime"
+        }
+      ],
+      "path": "/views/6/members/2",
+      "rule": "outside_environment"
+    },
+    {
+      "name": "Mitglied doppelt",
+      "change": [
+        {
+          "pointer": "/views/0/members/-",
+          "value": "user"
+        }
+      ],
+      "path": "/views/0/members/3",
+      "rule": "duplicate_member"
+    },
+    {
+      "name": "unbekanntes Mitglied",
+      "change": [
+        {
+          "pointer": "/views/0/members/-",
+          "value": "ghost"
+        }
+      ],
+      "path": "/views/0/members/3",
+      "rule": "unknown_member"
+    },
+    {
+      "name": "Container in der Codesicht",
+      "change": [
+        {
+          "pointer": "/views/3/members/-",
+          "value": "chat"
+        }
+      ],
+      "path": "/views/3/members/3",
+      "rule": "member_kind"
+    },
+    {
+      "name": "Code außerhalb der Grenze",
+      "change": [
+        {
+          "pointer": "/views/3/scope",
+          "value": "route"
+        }
+      ],
+      "path": "/views/3/members/0",
+      "rule": "outside_boundary"
+    },
+    {
+      "name": "zentrales System fehlt im Kontext",
+      "change": [
+        {
+          "pointer": "/views/0/members",
+          "value": [
+            "user",
+            "cli"
+          ]
+        },
+        {
+          "pointer": "/views/0/links",
+          "value": []
+        }
+      ],
+      "path": "/views/0/members",
+      "rule": "missing_focus"
+    },
+    {
+      "name": "Ablauf ohne Schritt",
+      "change": [
+        {
+          "pointer": "/views/5/links",
+          "value": []
+        }
+      ],
+      "path": "/views/5/links",
+      "rule": "empty_flow"
+    },
+    {
+      "name": "unbekannte Beziehung in einer Sicht",
+      "change": [
+        {
+          "pointer": "/views/0/links/-",
+          "value": "missing"
+        }
+      ],
+      "path": "/views/0/links/2",
+      "rule": "unknown_relation"
+    },
+    {
+      "name": "unsichtbares Kantenende",
+      "change": [
+        {
+          "pointer": "/views/0/links/-",
+          "value": "types"
+        }
+      ],
+      "path": "/views/0/links/2",
+      "rule": "hidden_link_end"
+    },
+    {
+      "name": "statische Sicht wiederholt eine Beziehung",
+      "change": [
+        {
+          "pointer": "/views/0/links/-",
+          "value": "asks"
+        }
+      ],
+      "path": "/views/0/links/2",
+      "rule": "repeated_link"
+    }
+  ]
+}

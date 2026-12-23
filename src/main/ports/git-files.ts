@@ -35,6 +35,7 @@ export interface GitFiles extends GitFacts {
  * Hauptordner, den Git nennt, vergleichbar sind.
  */
 export interface WorktreeFiles extends Pick<GitFacts, 'kind'> {
+  detachModules?(path: string): Promise<boolean>
   /** Liest die vollständige neue Datei im Worktree, ohne Verweisen nach außen zu folgen. */
   readReviewFile?(
     root: string,

@@ -1,31 +1,26 @@
-import * as v from 'valibot'
-import { sessionIdSchema, type SessionId } from '../../shared/brands'
-import { APP_FILES, type AppData } from '../ports/app-data'
+import type { SessionId } from '../../shared/brands'
+import type { DirectBindings, DirectBinding } from '../ports/session-origins'
 import type { ProviderInstance } from '../ports/provider-instance'
 import type { SessionOwnership } from '../providers'
 
 type Catalogue = NonNullable<ProviderInstance['catalogue']>
-const binding = v.object({ instanceId: v.string(), conversation: sessionIdSchema })
 
 /** Die Minimap-ID bleibt in Tickets und Fenstern stabil. Nur der Adapter erhält die Gesprächs-ID. */
-export function directAliases(data: AppData, ownership: SessionOwnership) {
+export function directAliases(data: DirectBindings, ownership: SessionOwnership) {
   const localIds = new Map<SessionId, SessionId>()
-  const conversations = new Map<SessionId, v.InferOutput<typeof binding>>()
-  const file = APP_FILES.directAliases
-  const stored = data.readChecked(file)
-  function remember(id: SessionId, value: v.InferOutput<typeof binding>) {
+  const conversations = new Map<SessionId, DirectBinding>()
+  const stored = data.load()
+  function remember(id: SessionId, value: DirectBinding, persist = false) {
     if (conversations.has(id) || conversations.has(value.conversation) || !ownership.bind(id, value.conversation))
       return false
+    // Auch nach einem Speicherfehler bleibt die Schreibreservierung bestehen.
+    // Eine abgelehnte Bindung darf aber keine Verweise umleiten.
+    if (persist && data.insert(id, value) !== true) return false
     localIds.set(value.conversation, id)
     conversations.set(id, value)
     return true
   }
-  if (stored.ok)
-    for (const [key, raw] of Object.entries(stored.value ?? {})) {
-      const id = v.safeParse(sessionIdSchema, key)
-      const parsed = v.safeParse(binding, raw)
-      if (id.success && parsed.success) remember(id.output, parsed.output)
-    }
+  if ('value' in stored) for (const [id, row] of stored.value) remember(id, row)
   function forInstance(instanceId: string) {
     function remote(id: SessionId) {
       const row = conversations.get(id)
@@ -37,9 +32,7 @@ export function directAliases(data: AppData, ownership: SessionOwnership) {
     }
     function bind(id: SessionId, conversation: SessionId) {
       const row = { instanceId, conversation }
-      if (!stored.ok || !remember(id, row)) return false
-      data.setKey(file, id, row)
-      return true
+      return 'value' in stored && remember(id, row, true)
     }
     return { bind, remote, local }
   }

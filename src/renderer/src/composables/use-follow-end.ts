@@ -29,13 +29,27 @@ export function useFollowEnd(
     if (atEnd.value && !paused()) latest()
   }
 
-  // Auch beim Wachsen der Eingabe am Gesprächsende bleiben, sofern dort gelesen wird.
-  watch(history, (element, _, cleanup) => {
-    if (!element || typeof ResizeObserver === 'undefined') return
-    const observer = new ResizeObserver(follow)
-    observer.observe(element)
-    cleanup(() => observer.disconnect())
-  })
+  // Auch beim Wachsen der Eingabe am Gesprächsende bleiben, sofern dort gelesen wird. Dazu wächst der Inhalt ohne
+  // eigene Quelle in `changes`, etwa eine neue Interaktionskarte oder eine geladene Vorschau (native-agent-sessions/53).
+  watch(
+    history,
+    (element, _, cleanup) => {
+      if (!element || typeof ResizeObserver === 'undefined') return
+      const observer = new ResizeObserver(follow)
+      const observeAll = () => {
+        observer.observe(element)
+        for (const child of Array.from(element.children)) observer.observe(child)
+      }
+      observeAll()
+      const children = typeof MutationObserver === 'undefined' ? undefined : new MutationObserver(observeAll)
+      children?.observe(element, { childList: true })
+      cleanup(() => {
+        observer.disconnect()
+        children?.disconnect()
+      })
+    },
+    { immediate: true }
+  )
   watch(changes, follow, { flush: 'post' })
 
   return { atEnd, scroll, latest }

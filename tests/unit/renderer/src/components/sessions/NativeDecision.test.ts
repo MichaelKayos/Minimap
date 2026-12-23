@@ -109,6 +109,37 @@ it('verhindert die automatische Wiederholung von Eingabe- und Leertaste', () => 
   }
 })
 
+// native-agent-sessions/48: Nur die aktive Anfrage ist beantwortbar, mit Ziel, Argumenten und Reichweite.
+it('zeigt nur die erste offene Anfrage mit Ordner, Befehl und Reichweite und beantwortet sie einmal', async () => {
+  const snapshot = parse(nativeSnapshot, {
+    phase: 'active',
+    providerId: 'claude',
+    sessionId: '75cc9116-cc41-48df-a12e-8daf5cd164a1',
+    threadId: 'thread',
+    accountId: 'user',
+    sequence: 1,
+    lastRun: null,
+    runId: 'run',
+    config: { cwd: 'C:/code', model: 'm', effort: null, profile: 'approval', shell: true },
+    pending: [
+      { requestId: 'first', actionId: 'a1', kind: 'command', subject: 'npm test -- parse.test.ts' },
+      { requestId: 'second', actionId: 'a2', kind: 'command', subject: 'rm -rf dist' }
+    ]
+  })
+  const { wrapper, api } = mountWithApp(NativeDecision, { props: { snapshot } })
+  api.answer(native.answer, () => ({ value: true }))
+  expect(wrapper.text()).toContain('C:/code')
+  expect(wrapper.get('pre').text()).toBe('npm test -- parse.test.ts')
+  expect(wrapper.text()).not.toContain('rm -rf dist')
+  expect(wrapper.get('span[id]').text().length).toBeGreaterThan(0)
+  await wrapper.get('button.primary').trigger('click')
+  await wrapper.get('button.primary').trigger('click')
+  expect(api.native.answer).toHaveBeenCalledOnce()
+  expect(api.native.answer).toHaveBeenCalledWith(expect.objectContaining({ requestId: 'first', runId: 'run' }))
+  await wrapper.setProps({ snapshot: { ...snapshot, phase: 'ended' } as never })
+  expect(wrapper.find('section').exists()).toBe(false)
+})
+
 function fileRequest(view: ReturnType<typeof setup>) {
   const previous = view.wrapper.props('snapshot')
   return view.wrapper.setProps({

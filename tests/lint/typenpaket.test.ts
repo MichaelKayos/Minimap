@@ -21,6 +21,33 @@ function files(at: string): string[] {
   }
 }
 
+/**
+ * Was das Paket mitbringen darf: die Deklarationen, die `index.d.ts` erreicht und die API v1 braucht (erweiterungen/34).
+ * Wörtlich, nicht aus dem Erzeuger abgeleitet; ein neuer Eintrag kommt nur mit einem Absatz in
+ * `docs/breaking-changes.md`. Holt eine Datei der API etwas aus `workflow/`, `i18n/` oder dem Client herein, scheitert
+ * dieser Test: die Kante schneiden, nicht die Liste erweitern.
+ */
+const ALLOWED = [
+  'shared/brands.d.ts',
+  'shared/contract/define.d.ts',
+  'shared/contract/events/define.d.ts',
+  'shared/contract/events/extension.d.ts',
+  'shared/contract/events/index.d.ts',
+  'shared/contract/events/since.d.ts',
+  'shared/contract/events/subscribe.d.ts',
+  // `where` von `events.on` (architecture/124).
+  'shared/contract/events/where.d.ts',
+  'shared/contract/extension-events.d.ts',
+  'shared/contract/listen.d.ts',
+  'shared/extension-api/api.d.ts',
+  'shared/extension-api/guards.d.ts',
+  // `api.workflows.intercept` (architecture/136).
+  'shared/extension-api/intercept.d.ts',
+  'shared/extension-api/own-contract.d.ts',
+  // `LastRunInfo.reason` in `sessions.list` (session-ereignisse/07): nur die Liste `nativeReason`.
+  'shared/sessions/native-reason.d.ts'
+]
+
 const written = () =>
   new Map(files(folder).map((file) => [relative(folder, file).split(sep).join('/'), readFileSync(file, 'utf8')]))
 
@@ -36,8 +63,14 @@ describe('Typenpaket ohne Repository', () => {
   }
 
   it('die Deklarationen unter packages/extension-api/types/ sind auf dem Stand von src/shared/', () => {
-    expect([...written().keys()].sort()).toEqual([...types.keys()].sort())
-    for (const [path, text] of types) expect(written().get(path), path).toBe(text)
+    // Einmal lesen: je Datei neu gelesen dauert der Vergleich auf einem ausgelasteten Rechner länger als die Zeitgrenze.
+    const actual = written()
+    expect([...actual.keys()].sort()).toEqual([...types.keys()].sort())
+    for (const [path, text] of types) expect(actual.get(path), path).toBe(text)
+  })
+
+  it('nur die Deklarationen der Erlaubnisliste: jede weitere Datei lässt den Test scheitern (erweiterungen/34)', () => {
+    expect([...types.keys()].sort()).toEqual(ALLOWED)
   })
 
   it('jeder Verweis von index.d.ts nach src/shared/ hat dort seine Deklaration', () => {

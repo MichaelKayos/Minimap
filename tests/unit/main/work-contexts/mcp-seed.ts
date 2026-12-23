@@ -5,7 +5,7 @@ import type { FactFiles } from '@src/main/work-contexts/checkout-facts'
 import { MCP_TOKEN_VARIABLE } from '@src/shared/work-contexts/mcp-access'
 import { absolutePath } from '@src/shared/brands'
 import { memoryWorkContextStore } from '@tests/fakes/work-context-store'
-import { fakeStudioToolHost } from '@tests/fakes/studio-tool-host'
+import { fakeLocalToolHost } from '@tests/fakes/local-tool-host'
 import { sid } from '@tests/fakes/session-id'
 
 /** Ordner ohne Repository, je ein eigenes Projekt. */
@@ -49,7 +49,7 @@ export async function setup() {
       template: 'feature'
     })
   )
-  const host = fakeStudioToolHost()
+  const host = fakeLocalToolHost()
   const listen = vi.spyOn(host, 'listen')
   const writeConfig = vi.spyOn(host, 'writeConfig')
   const changed = vi.fn()

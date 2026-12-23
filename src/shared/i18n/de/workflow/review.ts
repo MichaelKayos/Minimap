@@ -87,7 +87,9 @@ export const review = {
     size: 'Fenstergrößen stimmen nicht überein.',
     position: 'Scrollpositionen stimmen nicht überein.',
     stale: 'Die Fassung hat sich geändert.',
-    capture: 'Aufnahme nicht verfügbar'
+    capture: 'Aufnahme nicht verfügbar',
+    /** Ohne Anbieter des Prüftabs (Design-Studio aus, erweiterungen/36). */
+    unavailable: 'Ohne Design-Studio gibt es keinen Bildvergleich.'
   },
   repeat: {
     one: 'Prüfung wiederholen',

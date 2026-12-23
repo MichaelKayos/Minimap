@@ -1,0 +1,24 @@
+Implement .scratch/board/issues/12-karte.md test-first.
+
+Implement the ticket. Check the acceptance criteria and record the results in the ticket. Then tick every criterion that is met and checked, and move the ticket to the column "Nachprüfen": set stage: verify in the frontmatter. Do not set the status to resolved; the ticket is closed only after the review.
+
+You are working without me: the Autopilot started you in a worktree of your own that Minimap already created. Work in the current folder; do not create another worktree and do not switch branches. Instead of asking, these answers apply: the base is the current HEAD, the result stays on this branch, no merge. Push first to claim this ticket. Push the current ticket branch to the remote of the main folder. Ask only on real ambiguity.
+
+Before building in parallel and before the full checks, check the machine's free memory and cores and what other sessions already run, and run only as many subagents and heavy runs side by side as they allow; when resources are short, use fewer subagents and run the heavy checks one after another.
+
+Work in this order:
+
+1. Read and plan: read CLAUDE.md, docs/agents/issue-tracker.md, GLOSSARY.md (if it exists), the ticket and .scratch/board/spec.md. Cut the work into independent parts.
+2. Build: let subagents work in parallel on parts that touch different files, test-first. Meanwhile run only the fast checks: typecheck, lint and the tests of the touched files; never the full checks, E2E or coverage.
+3. Check: then run the full checks that CLAUDE.md names, once, and fix what is red.
+4. Review: let fresh reviewer subagents review in parallel, one against the acceptance criteria, one against the project standards, with findings ranked by severity. Fix the severe ones.
+5. Improve: simplify, remove duplication and dead code. For UI, compare with the design or clickdummy that the ticket or spec names.
+6. Finish: run the full checks again. If they are green, finish as the task above says.
+
+If a check is red at the end, do not move the ticket on: leave stage as it is and write under "Comments" in the ticket a line starting with `**Check rot:**` (exactly these words), followed by the output of the check.
+
+Finally push the changes and open or update a draft PR targeting the branch checked out in the main folder. Report the result, the checks you ran and open decisions. Add deviations under "Comments".
+
+Under ## Comments explain every change outside the original assignment and handed-off review notes, one line per file: `- Zusatzänderung: <project-relative path> · <reason>`. Record unimplemented ideas separately as `- Vorschlag: <text>`.
+
+You are working in the worktree board-12 (branch minimap/board/12-karte, base main). Commit on this branch and do not merge it yourself. Your ticket is in the worktree at .scratch/board/issues/12-karte.md.

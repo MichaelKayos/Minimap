@@ -106,7 +106,7 @@ describe('Workflow-Bibliothek und Entwürfe', () => {
     await main.navigate({ type: 'workflows' })
     await flushPromises()
     await wrapper.get('[data-tab=templates]').trigger('click')
-    expect(wrapper.findAll('.entry-open')).toHaveLength(5)
+    expect(wrapper.findAll('.entry-open')).toHaveLength(6)
     await wrapper.get('.entry-open').trigger('click')
     await flushPromises()
     await wrapper.get('form').trigger('submit')

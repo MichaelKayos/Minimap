@@ -2,6 +2,7 @@
 import type { AbsolutePath, SessionId } from '../../shared/brands'
 import { sessions as contract } from '../../shared/contract/sessions'
 import { publish } from '../page/publish'
+import { createStateSource } from '../page/state-source'
 import type { HistoryEntry, Session, SessionList, SessionOverviews } from '../../shared/session'
 import { inEnvironment } from '../../shared/git/worktrees'
 import { containsPath } from '../../shared/path-containment'
@@ -26,7 +27,7 @@ import { cacheSessionList } from './session-inventory'
 import { environmentFolders, inRemoved, isSessionInside, overviewOf, type EnvironmentFolders } from './session-list'
 import { createSessionEvents } from './session-events'
 import { sessionOrigins } from './session-origins'
-import type { AppData } from '../ports/app-data'
+import type { OriginStores } from '../ports/session-origins'
 import type { WindowRegistry } from '../ports/window-registry'
 import type { WindowConnection } from '../ports/connection'
 import type { Logger } from '../ports/logger'
@@ -45,11 +46,12 @@ interface ListState {
 
 /** Was die Sessions-Daten von außen brauchen. Kommt aus dem Zusammenbau (app/compose.ts). */
 interface SessionSources {
+  headlessRoot?: AbsolutePath | undefined
   enabled?(): boolean
   platform: Pick<HostPlatform, 'id'>
   cli: Pick<ClaudeCli, 'listAgents'>
   data: ClaudeData
-  appData: AppData
+  origins: OriginStores
   registry: Pick<WindowRegistry, 'startPage' | 'environmentPages' | 'showAttention' | 'focusedPage'>
   /** Ein Fenster der App bekommt den Fokus. Die Abfrage des Status läuft dann sofort (sessions/47). */
   onFocus(listener: () => void): Disposable
@@ -100,10 +102,11 @@ interface SessionSources {
  * beobachten und zwischenspeichern, gehört zu diesem Objekt; ein Test legt sein eigenes an.
  */
 export function createSessions({
+  headlessRoot,
   platform,
   cli,
   data,
-  appData,
+  origins,
   registry,
   isAttached,
   onAttachmentsChanged,
@@ -147,7 +150,7 @@ export function createSessions({
   const accessReuseMs = platform.id === 'win32' ? 2_500 : 0
   const sessionList = cacheSessionList(data, schedulePush)
 
-  const { markAutomatic, listedSessions } = sessionOrigins(appData, log, schedulePush, visibleFoldersOf)
+  const { markAutomatic, listedSessions } = sessionOrigins(origins, log, schedulePush, visibleFoldersOf)
 
   let transcripts: Promise<TranscriptIndex> | undefined
   let desktopArchive: Promise<DesktopArchive> | undefined
@@ -187,16 +190,14 @@ export function createSessions({
     schedulePush()
   }
 
-  function hasOpenWindow(): boolean {
-    return !!registry.startPage() || registry.environmentPages().length > 0
-  }
+  const hasSubscribers = () => !!headlessRoot || !!registry.startPage() || registry.environmentPages().length > 0
 
-  // Ohne offenes Fenster ruht die Abfrage.
+  // Ohne Fenster und ohne Autopilot ruht die Abfrage.
   function watchedActivity(): ActivityWatch {
     if (!activity) {
       const created = watchActivity(
         { cli, data, log, background, events: sessionSource },
-        () => hasOpenWindow() && enabled(),
+        () => hasSubscribers() && enabled(),
         schedulePush,
         isAttached,
         isStopping,
@@ -384,12 +385,11 @@ export function createSessions({
   }
 
   /** Wer erfährt, dass die Sessions einer Umgebung neu gelesen und ihren Fenstern gemeldet sind (always-on-agents/04). */
-  const listedListeners = new Set<(environmentPath: AbsolutePath) => void>()
+  const listedListeners = createStateSource<[environmentPath: AbsolutePath]>()
 
   /** Meldet jeden gemeldeten Stand der Sessions einer Umgebung; der Abbau meldet ab. */
   function onListed(listener: (environmentPath: AbsolutePath) => void): Disposable {
-    listedListeners.add(listener)
-    return { dispose: () => listedListeners.delete(listener) }
+    return listedListeners.on(listener)
   }
 
   /** Kennt die App den Status der Sessions schon? Vor der ersten gelungenen Abfrage gilt keine als lebend. */
@@ -431,7 +431,7 @@ export function createSessions({
 
   /** Liest den Stand jedes offenen Fensters; ohne offenes Fenster nichts. */
   async function readListState(): Promise<ListState | undefined> {
-    if (!hasOpenWindow()) return undefined
+    if (!hasSubscribers()) return undefined
     // Vor dem Lesen vergeben (architecture/82), siehe `revision`.
     const counted = ++revision
     try {
@@ -470,7 +470,8 @@ export function createSessions({
 
   /** Meldet `onListed` jede Umgebung, deren Fenster eben ihren Stand bekamen. */
   function announceListed(state: ListState): void {
-    for (const { path } of state.windows) for (const listener of listedListeners) listener(path)
+    if (headlessRoot) listedListeners.emit(headlessRoot)
+    for (const { path } of state.windows) listedListeners.emit(path)
   }
 
   /** Schickt jedem Fenster seinen Stand. */

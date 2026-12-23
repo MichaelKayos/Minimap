@@ -1,0 +1,11 @@
+{
+  "file": "<codex>",
+  "args": [
+    "app-server",
+    "--listen",
+    "stdio://"
+  ],
+  "cwd": "<tmp>",
+  "inheritsAll": true,
+  "stdin": "{\"id\":1,\"method\":\"initialize\",\"params\":{\"clientInfo\":{\"name\":\"Minimap\",\"version\":\"1\"}}}\n{\"method\":\"initialized\"}\n{\"id\":2,\"method\":\"account/rateLimits/read\",\"params\":{}}\n"
+}

@@ -28,7 +28,8 @@ export function routeWorkContextMcp(
     grant: async ({ id, binding, use }, sender) => {
       const reply = await access.grant(at(sender), id, binding, use)
       if ('value' in reply)
-        for (const { page } of registry.environmentPages()) publish(page, workContexts.accessChanged, { id })
+        for (const { page } of registry.environmentPages())
+          publish(page, workContexts.accessChanged, { id, at: Date.now() })
       return reply
     }
   })

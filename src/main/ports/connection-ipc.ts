@@ -18,6 +18,11 @@ import type { Disposable } from './disposable'
 /** Eine Verbindung, die sich geöffnet hat: ihre Art und die Seite des Kerns am Strom. */
 export interface OpenedStream extends FrameStream<ServerFrame> {
   readonly kind: Exclude<ConnectionKind, 'window'>
+  /**
+   * Die Verbindung der Kern-Erweiterungen im Prozess (erweiterungen/19, `adapters/electron/core-connection.ts`): Art
+   * `extension-host` wie der Host, aber nie getrennt und nie mit dem Host verwechselt (`Connection.core`).
+   */
+  readonly core?: true
 }
 
 export interface ConnectionIpc {

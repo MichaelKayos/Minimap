@@ -180,13 +180,14 @@ class CanvasesOfWindow implements Disposable {
 /** Die Canvas je Fenster: Der Zusammenbau baut das einmal, so teilen zwei Zusammenbauten keinen Teil (architecture/99). */
 /** Was die Canvas braucht: woher sie liest, wie sie das Fenster der Seite findet und wohin Fehler gehen. */
 interface CanvasWatchParts {
+  observeActivity?: import('../../../../shared/registration').ObserveActivity | undefined
   images: ImageResources
   files: EnvironmentFiles
   scopeOf: ScopeOf
   log: Pick<Logger, 'error'>
 }
 
-export function createCanvasWatch({ files, images, scopeOf, log }: CanvasWatchParts) {
+export function createCanvasWatch({ files, images, scopeOf, log, observeActivity }: CanvasWatchParts) {
   const canvases = new WindowPart<CanvasesOfWindow>()
 
   /**
@@ -203,18 +204,24 @@ export function createCanvasWatch({ files, images, scopeOf, log }: CanvasWatchPa
     const part = canvases.of(scopeOf(contents), () => new CanvasesOfWindow())
     part.stop(slot)
     if (entry === undefined || !canvases.alive) return
+    const activity = observeActivity?.(environmentPath, { name: 'document', kind: 'polling', interval: CHECK_MS })
+    const close = watchCanvas(
+      files,
+      environmentPath,
+      entry,
+      (state) => {
+        activity?.notify()
+        const update: CanvasUpdate = { slot, path: entry, state }
+        publish(contents, contract.update, update)
+      },
+      log
+    )
     part.slots.set(slot, {
       path: entry,
-      closeCanvas: watchCanvas(
-        files,
-        environmentPath,
-        entry,
-        (state) => {
-          const update: CanvasUpdate = { slot, path: entry, state }
-          publish(contents, contract.update, update)
-        },
-        log
-      )
+      closeCanvas() {
+        activity?.dispose()
+        close()
+      }
     })
   }
 

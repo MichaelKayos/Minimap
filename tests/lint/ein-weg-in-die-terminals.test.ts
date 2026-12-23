@@ -33,7 +33,7 @@ const portImport = (file: string): string =>
 
 const outside = [
   real('src/main/git/*.ts'),
-  real('src/main/browser/*.ts'),
+  real('src/main/chat-preview/*.ts'),
   real('src/main/ipc/routes/*.ts'),
   real('src/main/app/*.ts'),
   real('src/main/adapters/node-pty/*.ts')

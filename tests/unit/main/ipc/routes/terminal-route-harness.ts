@@ -49,7 +49,10 @@ export function world(terminalAllowed?: TerminalDependencies['terminalAllowed'])
     claudeTerminal: (args: readonly string[]) => ({ file: 'claude', args: [...args], env: {}, startMarker: null })
   }
   // Der eine Zustand für Terminals und Zugang, wie im Zusammenbau.
+  const runtime = vi.fn(() => vi.fn())
   const terminals = createTerminals({
+    runtime,
+    runtimeEnvironment: () => home.path,
     attachSession: (id) => platform.claudeTerminal(['attach', id]),
     pty: ptys.port,
     log,
@@ -73,6 +76,7 @@ export function world(terminalAllowed?: TerminalDependencies['terminalAllowed'])
 
   return {
     scopes,
+    runtime,
     terminals,
     ptys,
     sessions,

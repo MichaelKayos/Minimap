@@ -63,7 +63,7 @@ export function createAgentTools(parts: AgentToolParts): AgentTools {
   function announce(id: string, reply: WorkContextAccess<ContributionOutcome>) {
     if (!('value' in reply) || !parts.broadcast) return reply
     if (reply.value.applied) parts.broadcast(entries.changed, { id, revision: reply.value.revision })
-    if (reply.value.suggestions.length) parts.broadcast(entries.suggestionsChanged, { id })
+    if (reply.value.suggestions.length) parts.broadcast(entries.suggestionsChanged, { id, at: Date.now() })
     return reply
   }
   /**

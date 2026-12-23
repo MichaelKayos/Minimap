@@ -16,8 +16,8 @@ const fresh: AgentRecipient = { kind: 'agent', session: 'neu', instance: 'claude
 const user = { kind: 'user' } as const
 const uuid = () => crypto.randomUUID()
 
-function storeAt(path: string): WorkContextStore {
-  const execute = workContextDatabase(path)
+function storeAt(path: string, mode: 'startup' | 'client' = 'startup'): WorkContextStore {
+  const execute = workContextDatabase(path, undefined, mode)
   let now = 1000
   return workContextClient(
     async (request) => execute(structuredClone(request)),
@@ -257,6 +257,10 @@ describe('Bestätigte Fortsetzung im Bestand (Ticket 70)', { timeout: 30_000 }, 
     const a = await projectOf(store)
     const { id, binding } = await prepared(store, a)
     valueOf(await store.reserveContinuation(a, reservation('c1')))
+    // Ein parallel gestarteter Client lässt die Vormerkung der laufenden App in Ruhe.
+    const client = storeAt(path, 'client')
+    expect(valueOf(await client.continuations(a))[0]?.outcome).toBe('pending')
+    await client.close()
     // Absturz zwischen Vormerkung und Abrechnung.
     await store.close()
     const again = storeAt(path)

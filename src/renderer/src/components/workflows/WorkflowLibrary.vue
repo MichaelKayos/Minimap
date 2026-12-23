@@ -4,6 +4,8 @@ import { useMessages } from '../../composables/use-i18n'
 import { filteredEntries, libraryTemplates, type LibraryFilter, type Entry } from '../../workflows/library'
 import { workflowPreview } from '../../../../shared/workflows/preview'
 import { useSettingsStore } from '../../stores/settings'
+import { useWorkflowSkillsStore } from '../../stores/workflow-skills'
+import { skillEntries } from '../../workflows/skill-dialog'
 import WorkflowCard from './WorkflowCard.vue'
 import AppIcon from '../ui/AppIcon.vue'
 
@@ -12,6 +14,9 @@ const emit = defineEmits<{ open: [file: string]; menu: [file: string]; create: [
 const t = useMessages()
 const l = computed(() => t.value.workflows.library)
 const settings = useSettingsStore()
+const skills = useWorkflowSkillsStore()
+const newest = computed(() => new Set(skillEntries(props.items).map((entry) => entry.file)))
+const skillOf = (entry: Entry) => (newest.value.has(entry.file) ? skills.rows[entry.id] : undefined)
 const layout = computed(() => settings.values.workflowLibraryLayout)
 const query = ref('')
 const filter = ref<LibraryFilter>('active')
@@ -95,6 +100,7 @@ function reset() {
       :layout="layout"
       :templates="templates"
       :entry="entry"
+      :skill="skillOf(entry)"
       @open="choose(entry)"
       @menu="$emit('menu', $event)"
     />

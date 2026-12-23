@@ -13,7 +13,7 @@ import * as v from 'valibot'
 import { eventIdSchema } from '../../brands'
 import { CLI_NAME } from '../../plugins/define'
 import { coreEventSchema, type CoreEvent } from './index'
-import { eventTime } from './define'
+import { environment, eventTime, PAYLOAD_FIELDS, PAYLOAD_KEY, payloadWord } from './define'
 
 /** Ein Name `ext.<id>.<was-geschah>`: `<id>` ist die Kennung der Erweiterung, beide Teile wie ihre Befehle (CLI). */
 const EXT_EVENT_NAME = new RegExp(`^ext\\.${CLI_NAME.source.slice(1, -1)}\\.${CLI_NAME.source.slice(1, -1)}$`)
@@ -21,22 +21,8 @@ const EXT_EVENT_NAME = new RegExp(`^ext\\.${CLI_NAME.source.slice(1, -1)}\\.${CL
 /** So lang darf ein Name höchstens sein: Kennung (64) und Ereignis (64) mit `ext.` und Punkt. */
 const EXT_NAME_CHARS = 140
 
-/** Ein Feld der Nutzlast heißt wie die des Kerns: klein beginnend, Buchstaben und Ziffern (`sessionId`). */
-export const PAYLOAD_KEY = /^[a-z][A-Za-z0-9]{0,39}$/
-
-/** So viele Felder hat eine Nutzlast höchstens. */
-export const PAYLOAD_FIELDS = 20
-
-/** Ein Steuerzeichen (C0 und C1, auch Zeilenumbrüche). */
-const isControl = (code: number): boolean => code < 0x20 || (code >= 0x7f && code <= 0x9f)
-
-/** Eine Kennung in der Nutzlast: ein Pfad, eine ID, ein Wort; eine Zeile, ohne Steuerzeichen. */
-export const payloadWord = v.pipe(
-  v.string(),
-  v.nonEmpty(),
-  v.maxLength(4_096),
-  v.check((text) => ![...text].some((char) => isControl(char.charCodeAt(0))))
-)
+/** Kennung, Schlüssel und Zahl der Felder der Nutzlast (`./define.ts`); hier weiter angeboten für Manifest und Katalog. */
+export { PAYLOAD_FIELDS, PAYLOAD_KEY, payloadWord } from './define'
 
 /** Der Name eines eigenen Ereignisses. */
 export type ExtEventName = `ext.${string}.${string}`
@@ -67,6 +53,7 @@ export const extEventNameSchema = v.pipe(v.string(), v.check(isExtEventName)) as
 /** Die Hülle eines eigenen Ereignisses, gleich welche Erweiterung es erklärt. */
 export const extEventSchema = v.object({
   name: extEventNameSchema,
+  origin: v.exactOptional(v.strictObject({ version: v.literal(1), environment: v.nullable(environment) })),
   id: eventIdSchema,
   at: eventTime,
   payload: v.pipe(v.record(v.pipe(v.string(), v.regex(PAYLOAD_KEY)), payloadWord), v.maxEntries(PAYLOAD_FIELDS))

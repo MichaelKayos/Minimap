@@ -97,6 +97,44 @@ export function gitCliOn(platform: Pick<HostPlatform, 'runGit'>): GitCli {
       }),
     ...gitWriteOn(platform),
     ...gitBarCommands(inRepo),
+    checkUpstream: (repo, remote, ref) =>
+      withRefs([remote, ref], () => inRepo(repo, ['ls-remote', '--exit-code', '--refs', '--', remote, ref])),
+    upstream: (repo) =>
+      inRepo(repo, [
+        'for-each-ref',
+        '--format=%(HEAD)%00%(refname)%00%(upstream:remotename)%00%(upstream:remoteref)',
+        'refs/heads'
+      ]),
+    fetch: (repo, remote) =>
+      withRefs([remote], () =>
+        inRepo(
+          repo,
+          [
+            '-c',
+            'core.hooksPath=/dev/null',
+            'fetch',
+            '--prune',
+            '--no-prune-tags',
+            '--no-recurse-submodules',
+            '--no-write-fetch-head',
+            '--',
+            remote
+          ],
+          WORKTREE_WRITE_TIMEOUT_MS
+        )
+      ),
+    remoteTip: (repo, remote, branch) =>
+      withRefs([remote, branch], () =>
+        inRepo(repo, ['rev-parse', '--verify', '--quiet', 'refs/remotes/' + remote + '/' + branch + '^{commit}'])
+      ),
+    fastForward: (repo, commit) =>
+      commit !== undefined && !FULL_HASH.test(commit)
+        ? Promise.resolve(REFUSED)
+        : inRepo(
+            repo,
+            [...isolated, 'merge', '--ff-only', '--no-autostash', '--no-overwrite-ignore', commit ?? '@{upstream}'],
+            WORKTREE_WRITE_TIMEOUT_MS
+          ),
     effectiveRoot: (repo) => inRepo(repo, ['rev-parse', '--show-toplevel']),
     pushRemotes: (repo) => inRepo(repo, ['remote', '-v']),
     pushConfig: (repo, remote) =>

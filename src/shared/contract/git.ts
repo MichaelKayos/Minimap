@@ -56,6 +56,7 @@ const worktrees = schemaOf<WorktreeView[]>()(
         ])
       ),
       since: v.pipe(v.number(), v.minValue(0)),
+      automaticBranch: v.exactOptional(v.string()),
       lockedByOther: v.exactOptional(v.literal(true)),
       behind: v.exactOptional(count),
       head: v.exactOptional(v.string()),
@@ -234,32 +235,32 @@ export const git = {
    */
   watchBranch: message('git.watch-branch', { in: none, reads: true }),
   /** Der Branch, oder nichts, wenn die Umgebung zu keinem Repo gehört. */
-  branch: event('git.branch', v.nullable(v.string())),
+  branch: event('git.branch', v.nullable(v.string()), { role: 'state' }),
   /**
    * Ab jetzt meldet `checkout` den Zustand des Checkouts dieses Fensters (ADR 0017),
    * sofort und danach bei jeder Änderung. Dort vorher anmelden.
    */
   watchCheckout: message('git.watch-checkout', { in: none, reads: true }),
   /** Der Zustand, oder nichts: kein Repo, kein nutzbares Git oder ein Fehler des Aufrufs. */
-  checkout: event('git.checkout', v.nullable(checkout)),
+  checkout: event('git.checkout', v.nullable(checkout), { role: 'state' }),
   /**
    * Ein Beobachter sah nach, und nichts war anders (worktree-management/30), welcher:
    * der von `worktrees` oder der von `checkout`. Kommt nur nach `worktreeDiff` einer
    * offenen Änderung, je Anfrage höchstens einmal: Ihr Inhalt steht in keiner Meldung.
    */
-  looked: event('git.looked', v.picklist(LOOK_SOURCES)),
+  looked: event('git.looked', v.picklist(LOOK_SOURCES), { role: 'command' }),
   /**
    * Ab jetzt meldet `worktrees` die Worktrees der Umgebung dieses Fensters
    * (worktree-management/08), sofort und danach bei jeder Änderung. Dort vorher anmelden.
    */
   watchWorktrees: message('git.watch-worktrees', { in: none, reads: true }),
   /** Die Worktrees; leer ohne nutzbares Git und wenn die Umgebung nicht der Hauptordner eines Repos ist. */
-  worktrees: event('git.worktrees', worktrees),
+  worktrees: event('git.worktrees', worktrees, { role: 'state' }),
   /**
    * Wie Worktrees in der Umgebung gehen (worktree-management/09), vor jeder
    * Liste von `worktrees`: `none` heißt „Kein Git“ statt einer leeren Liste.
    */
-  worktreeSupport: event('git.worktree-support', v.picklist(WORKTREE_SUPPORT)),
+  worktreeSupport: event('git.worktree-support', v.picklist(WORKTREE_SUPPORT), { role: 'state' }),
   /**
    * Der Diff einer Datei aus „Geänderte Dateien“, „Offene Änderungen“
    * (worktree-management/30) oder einem Commit (34), nur lesend. Der Hauptprozess
@@ -344,7 +345,9 @@ export const git = {
   /** „Abbrechen“ (worktree-management/20, wie Q40): bricht „Vorbereiten“ mit dieser `requestId` in diesem Fenster ab. */
   cancelPreparation: request('git.cancel-preparation', { in: v.object({ requestId }), out: nothing }),
   /** Der Schritt von „Vorbereiten“, der gerade beginnt: `copying` die Dateien, `setup` die Befehle. */
-  preparation: event('git.preparation', v.object({ requestId: v.number(), phase: v.picklist(['copying', 'setup']) })),
+  preparation: event('git.preparation', v.object({ requestId: v.number(), phase: v.picklist(['copying', 'setup']) }), {
+    role: 'stream'
+  }),
   /** „Zustimmung entziehen“ (worktree-management/19): Danach fragt Minimap vor der Vorbereitung wieder. */
   revokeSetupApproval: request('git.revoke-setup-approval', { in: none, out: v.object({ ok: v.boolean() }) })
 }

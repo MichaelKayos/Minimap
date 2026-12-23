@@ -5,7 +5,7 @@
  * den gezeigten Text; mit `recheck` bindet er neu an einen schon geöffneten Chat.
  */
 import { computed, onMounted, ref, shallowRef, watch } from 'vue'
-import type { ProviderTarget } from '../../../shared/sessions/provider-offer'
+import type { ProviderTarget } from '../../../shared/sessions/provider-target'
 import type { ContinuationMaterial } from '../../../shared/work-contexts/continuations'
 import { api } from '../app/api'
 import { canOpen, continuationTargets, loadedCount } from '../sessions/continuation'

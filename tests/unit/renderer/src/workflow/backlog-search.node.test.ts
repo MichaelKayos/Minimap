@@ -12,15 +12,16 @@ const features = [
 ]
 const input: BacklogInput = {
   features,
-  epics: [{ id: 'konto', title: 'Konto', description: '' }],
+  epics: [{ id: 'konto', title: 'Konto', description: '', features: [] }],
   showSunset: false,
   figuresOf: () => undefined,
   attentionOf: () => ({ needsYou: 0, running: 0 })
 }
 
-function search(query: string, options: { epicMode?: boolean; open?: boolean } = {}) {
+function search(query: string, options: { epicMode?: boolean; open?: boolean; looseOrder?: string[] } = {}) {
   const openCard = options.open ? epicCardOf(input, 'konto') : undefined
-  return backlogSearch({ query, input, openCard, epicMode: options.epicMode ?? false, visible: features }, words)
+  const state = { query, input, openCard, epicMode: options.epicMode ?? false, visible: features }
+  return backlogSearch({ ...state, looseOrder: options.looseOrder ?? [] }, words)
 }
 
 describe('Suche im Feature Backlog (infrastructure/27)', () => {
@@ -30,6 +31,29 @@ describe('Suche im Feature Backlog (infrastructure/27)', () => {
     expect(found).toMatchObject({ query: 'board', searching: true, heading: '1 von 3 Features' })
     expect(firstHit(found)).toEqual({ kind: 'feature', id: 'board' })
     expect(firstHit(search('nichts'))).toBeUndefined()
+  })
+
+  it('ohne Epics: ohne Suchbegriff nach looseFeatures, beim Suchen nach Dringlichkeit (workflow-board/60)', () => {
+    const plain = [
+      feature({ id: 'b', title: 'Beta' }),
+      feature({ id: 'a', title: 'Alpha' }),
+      feature({ id: 'c', title: 'Gamma' })
+    ]
+    const attentionOf = (id: string) => ({ needsYou: id === 'a' ? 1 : 0, running: 0 })
+    const state = {
+      input: { ...input, features: plain, attentionOf },
+      openCard: undefined,
+      epicMode: false,
+      visible: plain
+    }
+    const ids = (query: string) =>
+      backlogSearch({ ...state, query, looseOrder: ['c'] }, words).plain.map(({ id }) => id)
+    expect(ids('')).toEqual(['c', 'a', 'b'])
+    expect(ids('a')).toEqual(['a', 'b', 'c'])
+    expect(firstHit(backlogSearch({ ...state, query: '', looseOrder: ['c'] }, words))).toEqual({
+      kind: 'feature',
+      id: 'c'
+    })
   })
 
   it('mit Epics: Enter öffnet zuerst ein passendes Epic, sonst das erste Feature', () => {

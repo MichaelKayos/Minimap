@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { AbsolutePath, SessionId } from '../../shared/brands'
 import type { MailJob, MailSummary } from '../../shared/sessions/native-mail'
+import type { PromptTextOf } from '../../shared/prompts/text-of'
 import type { NativeSessions } from './native-sessions'
 import type { NativeConversation } from './native-conversation'
 import type { Grant } from './mail-grants'
@@ -23,7 +24,8 @@ function parts(job: MailJob): Part[] {
 export function mailQueue(
   sessions: NativeSessions,
   notify: (id: SessionId) => void,
-  current: (id: SessionId) => Grant | undefined
+  current: (id: SessionId) => Grant | undefined,
+  texts?: PromptTextOf
 ) {
   const owners = new WeakMap<Part, Owner>()
   const grants = new WeakMap<Part, Grant>()
@@ -32,7 +34,7 @@ export function mailQueue(
   const inflight = new Set<Part>()
   const timers = new Map<AbsolutePath, ReturnType<typeof setTimeout>>()
   const tracked = new Set<AbsolutePath>()
-  const delivery = mailDelivery(sessions)
+  const delivery = mailDelivery(sessions, texts)
   let disposed = false
   function schedule(root: AbsolutePath) {
     if (disposed || timers.has(root) || !tracked.has(root)) return

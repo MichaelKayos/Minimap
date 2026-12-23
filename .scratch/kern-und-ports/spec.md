@@ -34,3 +34,9 @@ Teil des Epics „Software Design“. Der Baustein ist das, was der Hauptprozess
 ## Wie man hier eine Verbesserungs-Session startet
 
 Lies die Karte, besonders „Regeln und Leitplanken“ und „Schulden und Reibung“, und wähle ein Ticket unter `issues/` (02 und folgende sind nach Nutzen geordnet). PR #49 ist gemergt (`94b02eb4a`); was er hier geändert hat, steht in der Karte unter „Was PR #49 gebracht hat“, laufende Arbeit unter „Laufende Änderungen“. Es gelten `npm run check:fast` während der Arbeit, vor der Prüfspalte `npm run check` und `npm run quality:change`; die Grenzen prüfen fallow (`.fallowrc.jsonc`, `.fallowrc.main.jsonc`) und ESLint mit der Ratsche in `eslint-suppressions.json`.
+
+## Integration von App, Kern und Erweiterungen
+
+[Gemeinsamer Implementierungsplan und Reihenfolge](../architecture/specs/plugin-app-core.md) · [Architekturreview](../architecture/research/plugin-app-core/README.md)
+
+- [10 · Git hinter einem öffentlichen Port verdrahten](issues/10-git-verdrahtung.md)

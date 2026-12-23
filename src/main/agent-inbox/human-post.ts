@@ -1,5 +1,5 @@
 import { createAccessStore } from './access'
-import type { AppData } from '../ports/app-data'
+import type { InboxProfile } from '../ports/inbox-profile'
 import { randomUUID } from 'node:crypto'
 import type { AbsolutePath } from '../../shared/brands'
 import type { ChatWriteResult, NewChatInput, SendChatMessage } from '../../shared/agent-inbox/chat-writes'
@@ -16,11 +16,11 @@ type Context = {
   writer: Pick<InboxThreadWriter, 'create' | 'send'>
   coordinator: Pick<InboxCoordinator, 'resolve' | 'publish'> | undefined
   live: () => boolean
-  appData?: AppData | undefined
+  inboxProfile?: InboxProfile | undefined
 }
 const unavailable = { reason: 'unavailable' } as const
 
-function canReceive(snapshot: InboxSnapshot, id: string, inboxId: string, data?: AppData) {
+function canReceive(snapshot: InboxSnapshot, id: string, inboxId: string, data?: InboxProfile) {
   const profile = snapshot.profiles.find((agent) => 'agent:' + agent.id === id)
   if (profile) return profile.provider === 'mailbox' || profile.activation !== 'disabled'
   if (!data) return false
@@ -89,7 +89,7 @@ export async function postFromInbox(parts: Context, input: Input): Promise<ChatW
   const binding = await coordinator.resolve(context)
   if ('reason' in binding || !live()) return unavailable
   if ('threadId' in input && current?.thread.schemaVersion !== 2) return writer.send(binding.value.root, input)
-  const permitted = () => input.to.every((id) => canReceive(snapshot, id, binding.value.id, parts.appData))
+  const permitted = () => input.to.every((id) => canReceive(snapshot, id, binding.value.id, parts.inboxProfile))
   if (!permitted()) return { reason: 'invalid-recipients' }
   const receipt = await coordinator.publish(
     context,

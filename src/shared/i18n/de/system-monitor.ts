@@ -9,6 +9,16 @@ export const systemMonitor = {
   /** Der Name der Fläche, die mit den Pfeiltasten rollt. */
   region: 'Tabelle der Prozesse',
   waiting: 'Messe …',
+  trace: {
+    title: 'Diagnose der letzten Messung',
+    operation: { measure: 'Gesamte Messung', processTrees: 'Prozessbäume der Terminals', systemList: 'Systemprozesse' },
+    level: { info: 'Info', warn: 'Warnung' },
+    outcome: { ok: 'erfolgreich', unavailable: 'nicht verfügbar' },
+    duration: (ms: number) => ms.toLocaleString('de-DE', { maximumFractionDigits: 2 }) + ' ms',
+    span: (id: number, parent?: number) => (parent === undefined ? 'Span ' + id : 'Span ' + id + ' unter ' + parent),
+    id: (source: string, id: string, timestamp: number) =>
+      new Date(timestamp).toLocaleTimeString('de-DE') + ' · ' + source + ' · Trace ' + id
+  },
   columns: {
     process: 'Prozess',
     kind: 'Art',

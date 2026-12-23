@@ -15,13 +15,12 @@ import {
   prototypeNameSchema
 } from '../studio/prototype-file'
 import { prototypeSourceSchema } from '../studio/source'
+import { prototypeId, resolvedSource } from '../studio/visual-check-schemas'
 import { event, none, nothing, request, schemaOf } from './define'
 import { path, revision, sessionId } from './values'
 
-const prototypeId = v.pipe(
-  v.string(),
-  v.check((id) => isStudioId('pr', id))
-)
+// Mit der Prüfspalte geteilt (`visual-check`, erweiterungen/36).
+export type { ResolvedSource } from '../studio/visual-check-schemas'
 /** Eine Datei unter `prototypes/`, wie sie heißt; neuere Fassungen dürfen andere IDs tragen. */
 const fileName = v.pipe(v.string(), v.maxLength(200))
 const version = v.pipe(v.string(), v.maxLength(200))
@@ -39,6 +38,15 @@ const editable = v.object({
   name: shownName,
   createdAt: isoTime,
   source: v.nullable(prototypeSourceSchema),
+  /** Aus welcher Interaktion (mit Titel) und Fassung kopiert (agent-driven-interactions/20); nur Anzeige. */
+  origin: v.optional(
+    v.object({
+      interactionId: v.pipe(v.string(), v.maxLength(64)),
+      title: v.optional(v.pipe(v.string(), v.maxLength(200))),
+      version: count,
+      copiedAt: isoTime
+    })
+  ),
   prototypeKind: v.optional(v.picklist(PROTOTYPE_KINDS)),
   designSystem: v.optional(
     v.object({
@@ -87,28 +95,32 @@ const writeResult = schemaOf<StudioWriteResult>()(
   v.union([v.object({ ok: v.literal(true) }), v.object({ reason: writeReason })])
 )
 
-/**
- * Wogegen die Quelle eines Prototyps gilt (S12): eine Datei mit dem Ordner,
- * gegen den ihr relativer Pfad aufgelöst ist (`session`: Worktree der Session,
- * `window`: Ordner des Fensters), oder eine Dev-URL. `none`: ohne Quelle.
- */
-export type ResolvedSource =
-  | { kind: 'file'; root: string; path: string; where: 'session' | 'window' }
-  | { kind: 'url'; url: string }
-  | { kind: 'none' }
-const resolvedSource = schemaOf<ResolvedSource | Refused<'gone'>>()(
-  v.union([
-    v.object({ kind: v.literal('file'), root: path, path, where: v.picklist(['session', 'window']) }),
-    v.object({ kind: v.literal('url'), url: path }),
-    v.object({ kind: v.literal('none') }),
-    v.object({ reason: v.literal('gone') })
-  ])
-)
-
 export const studio = {
+  inventory: request('studio.inventory', { in: v.object({ environment: path }), out: v.string(), reads: true }),
+  evidence: request('studio.evidence', {
+    in: v.object({ environment: path }),
+    out: v.union([
+      v.object({ reason: v.literal('unavailable') }),
+      v.object({
+        sources: v.array(
+          v.object({
+            path: v.string(),
+            line: v.number(),
+            revision: v.string(),
+            kind: v.picklist(['code', 'test', 'docs'])
+          })
+        )
+      })
+    ]),
+    reads: true
+  }),
+  model: request('studio.model', {
+    in: v.object({ environment: path, command: v.pipe(v.string(), v.maxLength(1000000)) }),
+    out: v.string()
+  }),
   /** Das Fenster zeigt das Studio; der Stand kommt über `snapshot`. */
   show: request('studio.show', { in: none, out: nothing, reads: true }),
-  snapshot: event('studio.snapshot', snapshot),
+  snapshot: event('studio.snapshot', snapshot, { role: 'state' }),
   /**
    * Legt einen Prototyp an. Die ID entsteht einmal je Absicht in der
    * Oberfläche; ein zweiter Aufruf mit ihr bekommt `exists` (S7). Die

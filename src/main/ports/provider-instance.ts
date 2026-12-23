@@ -21,7 +21,7 @@ type Terminal = {
       sessions?: Omit<DirectTerminalSessions, 'startCommand'>
       launch(
         cwd: AbsolutePath,
-        options: TerminalOptions & Pick<StartInput, 'mode'>,
+        options: TerminalOptions & Pick<StartInput, 'profile'>,
         prompt?: string,
         env?: Readonly<Record<string, string>>
       ): Promise<NativeReply<TerminalCommand>>

@@ -1,56 +1,58 @@
 <script setup lang="ts">
 /**
  * Der Bereich „Studio“ der Seitenleiste (design-studio/08, Q7, Q8, Q17, wie im
- * Clickdummy): erst Ideation und Interviews, dann Prototypen, darunter
+ * Clickdummy): erst die Einstiege der Reiter, dann Prototypen, darunter
  * „Nicht eingerichtet“ mit den Clickdummies ohne Prototyp. Über den Prototypen
  * der Abschnitt „Designsysteme“ (design-systems/05). Fehlerhafte Dateien
  * stehen mit ihrem Grund am Ende; sie halten die anderen nicht auf.
  * Ein Klick wählt (`studio.open`), ein Clickdummy wird dabei erst zum Prototyp.
  * Das Plus steht in der Kopfzeile des Bereichs (app-rahmen/66) und öffnet hier sein Menü.
+ *
+ * Über den Prototypen stehen die Einstiege der Reiter aus `design-studio.tabs` (erweiterungen/36), etwa Interview,
+ * Ideen und Recherche der Assistenten (erweiterungen/31); das Studio hat keine eigenen. Ist ein Reiter mit `panel`
+ * offen, nimmt er den Bereich ein; meldet er `back`, schließt er, und der Fokus geht an seinen Einstieg
+ * (`data-studio-tab-entry`).
  */
 import { computed, nextTick, useId, useTemplateRef, watch } from 'vue'
 import { menuEntries } from '../../../../shared/commands'
-import { studioAddCommands, studioMenuCommands } from '../../../../shared/studio-menu-commands'
+import { studioAddCommands, studioMenuCommands } from '../../../../shared/studio/menu-commands'
 import { api } from '../../app/api'
-import { useInterviewsStore } from '../../stores/interviews'
 import { useMessages } from '../../composables/use-i18n'
 import { useAnchoredMenu } from '../../composables/use-row-menu'
 import { toMenuItems, type MenuItem } from '../../menus/menu-items'
+import { usePluginSlotsStore } from '../../stores/plugin-slots'
 import { useSessionsStore } from '../../stores/sessions'
-import { useStudioIdeasStore } from '../../stores/studio-ideas'
-import InterviewList from './InterviewList.vue'
+import { openWith, partComponent, useStudioTabs, type StudioTab } from '../../composables/use-studio-tabs'
 import StudioOtherFiles from './StudioOtherFiles.vue'
-import StudioIdeas from './StudioIdeas.vue'
-import StudioResearch from './StudioResearch.vue'
-import { useResearchPoolStore } from '../../stores/research-pool'
 import { useStudioDesignSystemApplyStore } from '../../stores/studio-design-system-apply'
 import { useStudioDesignSystemsStore } from '../../stores/studio-design-systems'
 import { useStudioStore } from '../../stores/studio'
 import { prototypeRows } from '../../studio/studio-rows'
-import AppIcon from '../ui/AppIcon.vue'
 import ContextMenu from '../ui/ContextMenu.vue'
 import StudioDesignSystems from './StudioDesignSystems.vue'
 import StudioPrototypeRow from './StudioPrototypeRow.vue'
 
-const interviews = useInterviewsStore()
 const t = useMessages()
 const studio = useStudioStore()
-const ideas = useStudioIdeasStore()
-const pool = useResearchPoolStore()
 const designSystems = useStudioDesignSystemsStore()
 const designSystemApply = useStudioDesignSystemApplyStore()
-const researchEntry = useTemplateRef('researchEntry')
+const home = useTemplateRef('home')
+const tabs = useStudioTabs()
+const panel = computed(() => openWith(tabs.value, 'panel'))
+const panelView = computed(() => panel.value?.panel && partComponent(panel.value.panel))
+const entries = computed(() => tabs.value.filter((tab) => tab.entry !== undefined))
 
-function leaveResearch(): void {
-  pool.close()
-  void nextTick(() => researchEntry.value?.focus())
+function leave(tab: StudioTab | undefined): void {
+  if (!tab) return
+  tab.close()
+  void nextTick(() => home.value?.querySelector<HTMLElement>(`[data-studio-tab-entry="${tab.id}"]`)?.focus())
 }
 const sessions = useSessionsStore()
+const slots = usePluginSlotsStore()
 const list = useTemplateRef('list')
 
 const rows = computed(() => prototypeRows(studio.prototypes, sessions.sessions ?? [], designSystems.snapshot))
 const empty = computed(() => !rows.value.length && !studio.snapshot.unset.length)
-const ideaLabel = computed(() => (ideas.pending ? t.value.studio.ideas.running : t.value.studio.ideas.heading))
 
 const { menu, menuRow, showMenu, showMenuBelow, closeMenu } = useAnchoredMenu(() => rows.value)
 
@@ -77,11 +79,17 @@ const menuItems = computed<MenuItem[]>(() => {
   if (!row) return []
   const { id } = row
   return toMenuItems(
-    menuEntries(studioMenuCommands, t.value, { editable: !row.readOnly, hasSession: row.hasSession }, api.host.id),
+    menuEntries(
+      studioMenuCommands,
+      t.value,
+      { editable: !row.readOnly, hasSession: row.hasSession, offer: !!slots.studioOffer && row.fileSource },
+      api.host.id
+    ),
     {
       'studio-open': () => studio.open(id),
       'studio-assign': () => studio.showAssign(id),
       'studio-new-session': () => studio.newSessionFor(id),
+      'studio-offer': () => slots.studioOffer?.offer(id),
       'studio-choose-design-system': () => (designSystemApply.choosing = id),
       'studio-remove': () => void studio.remove(id)
     }
@@ -120,21 +128,9 @@ defineExpose({ focusList, showAddMenu, addMenu })
 </script>
 
 <template>
-  <StudioResearch v-if="pool.visible" class="studio-panel" @back="leaveResearch" />
-  <StudioIdeas v-else-if="ideas.visible" class="studio-panel" />
-  <div v-else class="studio-panel">
-    <button type="button" class="button quiet" data-ideate-studio @click="interviews.open()">
-      <AppIcon name="chat" />{{ t.studio.interview.open }}
-    </button>
-    <InterviewList />
-    <div class="entries">
-      <button type="button" class="button" data-idea-open @click="ideas.show()">
-        {{ ideaLabel }}
-      </button>
-      <button ref="researchEntry" type="button" class="button" data-research-open @click="pool.show()">
-        {{ t.studio.pool.entry }}
-      </button>
-    </div>
+  <component :is="panelView" v-if="panelView" :key="panel?.key" class="studio-panel" @back="leave(panel)" />
+  <div v-else ref="home" class="studio-panel">
+    <component :is="tab.entry" v-for="tab in entries" :key="tab.key" />
     <div ref="list" class="scroller" @keydown="onKeydown">
       <StudioDesignSystems />
       <h3 class="heading">{{ t.studio.heading }}</h3>
@@ -184,16 +180,6 @@ defineExpose({ focusList, showAddMenu, addMenu })
   min-height: 0;
 }
 
-.entries {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 4px 12px 12px;
-}
-.entries .button {
-  flex: auto;
-  white-space: normal;
-}
 .heading {
   padding: 0 12px 6px 16px;
   margin: 0;

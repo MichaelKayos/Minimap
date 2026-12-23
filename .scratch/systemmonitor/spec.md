@@ -17,6 +17,10 @@ Entschieden im Grilling vom 16. Dezember 2026 (Q24–Q31), das mit [ADR 0024](..
 - **Q30 Windows:** Terminals mit Werten erst mit terminal/75 (Job-Objekt); bis dahin unter Windows nur die Prozesse von Electron und die Terminals ohne Werte.
 - **Q31 Claude Code:** nach bestem Bemühen am Namen `claude` außerhalb der Prozessbäume von Minimap erkannt, zusammengezählt, als Schätzung beschriftet („etwa“); nicht gefunden: „nicht gefunden“ als Wort.
 
+## Diagnostik von Plugins und Systemen
+
+Der [Plan für Protokolle, Messungen und Traces](specs/diagnostik.md) ergänzt die bestehende Prozessansicht. Die erste Messspur folgt einem konkreten Durchlauf des Systemmonitors. Die weiteren Quellen werden über den Diagnosezugang angebunden. Q25 und Q28 gelten weiter.
+
 ## Tickets
 
 | Nr. | Ticket | Blockiert von |
@@ -25,3 +29,9 @@ Entschieden im Grilling vom 16. Dezember 2026 (Q24–Q31), das mit [ADR 0024](..
 | 02 | [Terminals im Monitor](issues/02-terminals-im-monitor.md) | 01, terminal/74 |
 | 03 | [Zeile Claude Code](issues/03-zeile-claude-code.md) | 02 |
 | 04 | [Eigener Ribbon-Bereich und Ressourcen](issues/04-eigener-ribbon-bereich-und-ressourcen.md) | 01 |
+| 05 | [Erste Messspur vom Kern bis zur Anzeige](issues/05-erste-messspur.md) | – |
+| 06 | [Strukturierte Diagnose an den Besitzer binden](issues/06-diagnosezugang.md) | 05 |
+| 07 | [Diagnose für Erweiterungen an den Host anschließen](issues/07-plugin-host.md) | 06, erweiterungen/48, erweiterungen/51, prozesse-und-zusammenbau/15 |
+| 08 | [Workflow- und Systemschritte zusammenhängend verfolgen](issues/08-workflow-ecs.md) | 06, studio-ecs/07, studio-ecs/18 |
+| 09 | [Protokoll, Messwerte und Ablauf im Monitor verbinden](issues/09-monitor-details.md) | 06 |
+| 10 | [Diagnosegrenzen unter Last und bei Hostwechsel prüfen](issues/10-diagnose-vertrag.md) | 07, 08, 09 |

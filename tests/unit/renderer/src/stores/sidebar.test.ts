@@ -1,3 +1,4 @@
+import { registeredArea, registeredPage } from '@tests/unit/renderer/src/frame/registered-area'
 import { createPinia, setActivePinia } from 'pinia'
 import { effectScope } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -173,9 +174,9 @@ describe('Breite der Seitenleiste im Speicher der Oberfläche (session-baum-seit
     await vi.advanceTimersByTimeAsync(0)
     expect(restarted.areaOf('/projekte/b')).toBe('inbox')
     // Ist die Inbox abgeschaltet, zeigt der Ordner Workspace; gemerkt bleibt ihr Bereich (erweiterungen/08).
-    useSettingsStore().set('disabledPlugins', ['inbox'])
+    useSettingsStore().set('pluginSwitches', { inbox: 'off' })
     expect(restarted.areaOf('/projekte/b')).toBe('workspace')
-    useSettingsStore().set('disabledPlugins', [])
+    useSettingsStore().set('pluginSwitches', {})
     expect(restarted.areaOf('/projekte/b')).toBe('inbox')
     // Wählt man im Ordner mit dem früheren „sessions“ den Workspace, wird er so gemerkt.
     restarted.setArea('/projekte/a', 'workspace')
@@ -184,8 +185,20 @@ describe('Breite der Seitenleiste im Speicher der Oberfläche (session-baum-seit
       value: { '/projekte/a': 'workspace', '/projekte/b': 'inbox' }
     })
   })
+  it('setArea nimmt einen Namen: ein Bereich einer Erweiterung, die nicht läuft, oder ein unbekannter ändert nichts (erweiterungen/36)', async () => {
+    stored({})
+    const sidebar = useSidebarStore()
+    follow(sidebar)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(sidebar.setArea('/projekte/a', registeredArea('studio').id)).toBe(true)
+    expect(sidebar.areaOf('/projekte/a')).toBe('studio')
+    useSettingsStore().set('pluginSwitches', { 'design-studio': 'off' })
+    expect(sidebar.setArea('/projekte/b', registeredArea('studio').id)).toBe(false)
+    expect(sidebar.setArea('/projekte/b', 'gibt-es-nicht')).toBe(false)
+    expect(sidebar.areaOf('/projekte/b')).toBe('workspace')
+  })
   it('Arbeitsstände merken sich je Ordner: Ein Projekt wählt den Bereich, ein anderes behält seinen (M15, 53, D50)', async () => {
-    stored({ sidebarTabs: { '/projekte/a': 'worktrees', '/projekte/b': 'studio' } })
+    stored({ sidebarTabs: { '/projekte/a': 'worktrees', '/projekte/b': registeredArea('studio').id } })
     const sidebar = useSidebarStore()
     follow(sidebar)
     await vi.advanceTimersByTimeAsync(0)
@@ -203,7 +216,7 @@ describe('Breite der Seitenleiste im Speicher der Oberfläche (session-baum-seit
         '/projekte/a': 'explorer',
         '/projekte/b': 'sessions',
         '/projekte/c': 'worktrees',
-        '/projekte/d': 'studio'
+        '/projekte/d': registeredArea('studio').id
       }
     })
     const sidebar = useSidebarStore()
@@ -244,7 +257,10 @@ describe('Seitenleisten im Studio (design-studio/16, N6)', () => {
 
   const windowOf = (innerWidth: number) =>
     vi.stubGlobal('window', { innerWidth, addEventListener: vi.fn(), removeEventListener: vi.fn() })
-  const toStudio = () => useViewStore().navigate([{ type: 'park' }, { type: 'page', kind: 'studio' }])
+  function toStudio() {
+    const kind = registeredPage('studio')
+    return useViewStore().navigate([{ type: 'park' }, { type: 'page', kind }])
+  }
 
   it('klappt die linke Leiste unter 1440 px ein, ohne die Einstellung zu überschreiben', async () => {
     windowOf(1280)

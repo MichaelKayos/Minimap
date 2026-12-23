@@ -7,7 +7,7 @@ import * as v from 'valibot'
 import { deletionScopeSchema, storeInfoSchema, type DeletionScope, type StoreInfo } from '../work-contexts/deletion'
 import { idSchema } from '../work-contexts/model'
 import { event, none, request } from './define'
-import { access } from './work-contexts'
+import { access, confirmedAt } from './work-contexts'
 
 export const workContextDeletion = {
   /** Was die Löschung entfernen würde; ändert nichts, ein Abbruch braucht keine Anfrage. */
@@ -28,5 +28,5 @@ export const workContextDeletion = {
     reads: true
   }),
   /** Erst nach der bestätigten Transaktion: Der Stand ist gelöscht; offene Ansichten räumen ihn weg. */
-  deleted: event('work-context-deletion.deleted', v.object({ id: idSchema }))
+  deleted: event('work-context-deletion.deleted', v.object({ id: idSchema, ...confirmedAt }), { role: 'state' })
 }

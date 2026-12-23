@@ -1,3 +1,4 @@
+import { jsonEditor } from '@src/main/adapters/app-data/editor-profile'
 import { mkdtempSync, rmSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
@@ -5,7 +6,7 @@ import { beforeEach, afterEach, describe, it, expect, vi } from 'vitest'
 import { absolutePath } from '@src/shared/brands'
 import { createAppData } from '@src/main/adapters/app-data'
 import { createMarkdownHistory } from '@src/main/explorer/markdown-history'
-import { readMarkdownDraft, writeMarkdownDraft } from '@src/main/explorer/markdown-drafts'
+import { readMarkdownDraft, writeMarkdownDraft } from '@src/main/adapters/app-data/markdown-drafts'
 
 const root = absolutePath('/work')
 const path = 'Plan.md'
@@ -21,7 +22,7 @@ function setup() {
   const limits = { enabled: true, days: 30, perFile: 2, bytes: 12 }
   const create = () =>
     createMarkdownHistory(
-      data,
+      jsonEditor(data).history,
       () => limits,
       () => time++
     )

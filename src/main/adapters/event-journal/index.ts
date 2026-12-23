@@ -153,7 +153,8 @@ export function fileEventJournal({ folder, limits: given, log }: JournalOptions)
     },
     async since(cursor, keep = () => true) {
       const events: CoreEvent[] = []
-      let found = false
+      // Ohne Cursor gilt alles ab dem ältesten Ereignis.
+      let found = cursor === undefined
       for await (const line of journalLines(folder)) {
         if (!found) {
           // Erst der schnelle Blick, dann das Schema: Nur die Zeile mit dem Cursor wird vorher gelesen.

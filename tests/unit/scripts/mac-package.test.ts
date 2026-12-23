@@ -30,6 +30,7 @@ describe('Paket für Apple Silicon', () => {
     add(framework, 'dL7pKGdnNz796PbbjQWNKmHXBZaB9tsX\x01\x08' + '00001100')
     add('Resources/app.asar')
     add('Resources/bin/minimap-inbox')
+    add('Resources/bin/minimap')
     add('Resources/licenses/Node-26.15.0.txt')
     add('Resources/licenses/THIRD-PARTY-LICENSES.txt')
     add('Resources/licenses/CascadiaMono-OFL.txt')

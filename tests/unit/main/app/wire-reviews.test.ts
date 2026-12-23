@@ -3,7 +3,7 @@ import { absolutePath } from '@src/shared/brands'
 import { ticket } from '@tests/unit/builders'
 import { memoryAppData } from '@tests/fakes/app-data'
 import { accountOf, cliVersionOf, wireReviews } from '@src/main/app/wire-reviews'
-import { workflow } from '@src/shared/contract/workflow'
+import { expectEvent, recordingEvents } from '@tests/fakes/event-sink'
 
 // Die Verdrahtung der automatischen Review (verified-delivery/09): Material, Meldungen, CLI-Version, Aufräumen.
 
@@ -22,6 +22,7 @@ function setup() {
   const other = { isClosed: () => false, send: vi.fn() }
   const assignments = { read: vi.fn(() => null as unknown) }
   const released = { board: vi.fn(), trees: vi.fn() }
+  const events = recordingEvents()
   const worktrees = {
     ticketWorktree: vi.fn(async () => '/tree'),
     reviewRead: vi.fn(async () => ({ details: { ok: false }, diff: vi.fn() })),
@@ -37,11 +38,13 @@ function setup() {
         { page: other, environment: { path: '/andere' } }
       ]
     },
-    worktrees,
+    // Der Port `Git` (architecture/134): Worktrees und die eigene Lesung des Worktrees.
+    git: { worktrees, review: { read: worktrees.reviewRead } },
     nativeSessions: { review: vi.fn() },
+    events,
     log: { error: vi.fn() }
   } as never)
-  return { service, page, other, assignments, worktrees, released, own: parts.captured! }
+  return { service, page, other, assignments, worktrees, released, events, own: parts.captured! }
 }
 
 it('liest Material nur mit vereinbartem Auftrag und aus dem Worktree des Tickets', async () => {
@@ -55,10 +58,16 @@ it('liest Material nur mit vereinbartem Auftrag und aus dem Worktree des Tickets
   expect(worktrees.reviewRead).toHaveBeenCalledWith(root, '/tree')
 })
 
-it('meldet Änderungen nur den Seiten der eigenen Umgebung', () => {
-  const { own, page, other } = setup()
+it('meldet einen neuen Stand als Ereignis des Katalogs mit Umgebung, ohne Kanal daneben (architecture/135)', () => {
+  const { own, page, other, events } = setup()
   own.notify(root as never, 'a.md' as never)
-  expect(page.send).toHaveBeenCalledWith(workflow.independentReviewChanged.channel, 'a.md')
+  own.notify(root as never, '' as never)
+  expect(events.events.map(({ name, payload }) => ({ name, payload }))).toEqual([
+    { name: 'ticket.review-changed', payload: { environment: root, ticket: 'a.md' } },
+    { name: 'ticket.review-changed', payload: { environment: root } }
+  ])
+  expectEvent(events, 'ticket.review-changed', { environment: root })
+  expect(page.send).not.toHaveBeenCalled()
   expect(other.send).not.toHaveBeenCalled()
 })
 

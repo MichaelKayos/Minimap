@@ -113,3 +113,24 @@ export const mainSeesRunning = (sessionId) =>
       ),
     { timeoutMsg: 'Der Hauptprozess sieht die Session nicht im Hintergrund laufen.' }
   )
+
+/** Zwei lokale Entwürfe und die hier getestete Rangfolge im sonst leeren PR-Bestand. */
+export function usePullRequestRecords() {
+  const folder = join(project, '.minimap', 'pull-requests')
+  const state = join(e2eRoot, 'profile', 'extension-data', 'pull-requests', 'data.json')
+  const records = ['csv', 'preview']
+  test.afterEach(async () => {
+    for (const id of records) await rm(join(folder, id + '.md'), { force: true })
+    await rm(state, { force: true })
+  })
+  return async () => {
+    await mkdir(folder, { recursive: true })
+    for (const id of records) {
+      const title = id === 'csv' ? 'CSV-Export' : 'Exportvorschau'
+      await writeFile(
+        join(folder, id + '.md'),
+        `---\nschema_version: 2\nid: ${id}\ntitle: ${title}\nstage: design\nbranch: feature/${id}\nbase: main\n---\n\n# ${title}\n`
+      )
+    }
+  }
+}

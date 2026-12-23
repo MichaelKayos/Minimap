@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { ref, computed, defineAsyncComponent, useTemplateRef, watch } from 'vue'
+import { ref, computed, defineAsyncComponent, onBeforeUnmount, useTemplateRef, watch } from 'vue'
 import { connectMarkdownScroll } from '../../preview/markdown-scroll'
 import { useMessages } from '../../composables/use-i18n'
 import type { MarkdownBlock } from '../../preview/markdown-blocks'
 import type { TaskChange } from '../../preview/document-tasks'
+import type { FileCursor } from '../../preview/file-cursor'
 import type { LineTarget } from '../../preview/line-target'
 import type { MarkdownContext } from '../../preview/markdown-profile'
+import { useFileCursorStore } from '../../stores/file-cursor'
 import FilePreviewCode from './FilePreviewCode.vue'
 import LoadingNotice from '../ui/LoadingNotice.vue'
 import MarkdownSplit from './MarkdownSplit.vue'
@@ -27,6 +29,8 @@ const t = useMessages()
 const code = useTemplateRef('code')
 const editor = useTemplateRef('editor')
 let pendingJump: LineTarget | undefined
+/** Erst mit der ersten Meldung: Die Vorschau kommt auch ohne Store aus, etwa beim Rendern auf dem Server. */
+let cursors: ReturnType<typeof useFileCursorStore> | undefined
 watch(editor, (ready) => {
   if (ready && pendingJump) ready.place(pendingJump)
   pendingJump = undefined
@@ -35,6 +39,8 @@ watch(
   () => props.markdownSource,
   (active) => {
     if (!active) pendingJump = undefined
+    // Die Stelle des Editors gilt nicht in der Leseansicht und umgekehrt.
+    if (props.context.path) cursors?.forget(props.context.path)
   }
 )
 function place(target: LineTarget) {
@@ -68,9 +74,19 @@ watch(
   () => sync?.refresh(),
   { flush: 'post' }
 )
-function cursorMoved(line: number) {
-  sync?.cursor(line)
+/** Zeile und Auswahl gehen in die Ansicht des Fensters (agenten-zugriff/05), nie der Text. */
+function report(cursor: FileCursor) {
+  if (!props.context.path) return
+  cursors ??= useFileCursorStore()
+  cursors.report(props.context.path, cursor)
 }
+function cursorMoved(cursor: FileCursor) {
+  sync?.cursor(cursor.line)
+  report(cursor)
+}
+onBeforeUnmount(() => {
+  if (props.context.path) cursors?.forget(props.context.path)
+})
 defineExpose({
   changeTask: (change: TaskChange) => props.markdownSource && editor.value?.changeTask(change),
   splitReader: computed(() => layout.value?.reader ?? null),
@@ -98,6 +114,7 @@ defineExpose({
     :html="html"
     :editable="editable"
     @input="emit('input', $event)"
+    @cursor="report"
   />
   <KeepAlive>
     <MarkdownSplit

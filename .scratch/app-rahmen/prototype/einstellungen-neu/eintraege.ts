@@ -1,3 +1,4 @@
+import { inboxLabels } from '@src/renderer/src/settings/inbox-labels'
 /**
  * Die Einstellungen, die das Filterfeld findet (Entscheidung 7), mit denselben Beschriftungen wie ihre Zeilen. Beim Bau
  * melden die Abschnitte ihre Zeilen selbst an; die Liste hier steht für diese Anmeldung.
@@ -10,7 +11,8 @@ export function settingEntries(t: Messages, w: Words): SettingEntry[] {
   const p = t.providerSettings
   const reader = t.files.reader
   const history = t.files.history
-  const fields = t.inbox.delivery.settings.fields
+  const labels = inboxLabels(t)
+  const fields: Readonly<Record<string, string>> = labels?.inbox.delivery.settings.fields ?? {}
   const config = t.workflow.config
   const autopilot = t.autopilot.settings
   return [
@@ -32,13 +34,15 @@ export function settingEntries(t: Messages, w: Words): SettingEntry[] {
     { label: p.direct, section: 'providers', setting: 'direct' },
     { label: w.rules, section: 'providers', setting: 'policy' },
     { label: p.managed, section: 'providers', setting: 'managed' },
-    ...(Object.keys(fields) as (keyof typeof fields)[]).map((key) => ({
-      label: fields[key],
+    ...Object.entries(fields).map(([key, label]) => ({
+      label,
       section: 'inbox-limits' as const,
       setting: `limit-${key}`
     })),
     { label: w.background, section: 'inbox-messages', setting: 'background' },
-    { label: t.inboxExchange.heading, section: 'general', setting: 'inbox-exchange' },
+    ...(labels
+      ? [{ label: labels.inboxExchange.heading, section: 'general' as const, setting: 'inbox-exchange' }]
+      : []),
     { label: config.session, section: 'workflow', setting: 'session' },
     { label: config.target, section: 'workflow', setting: 'session' },
     { label: config.ticketSession, section: 'workflow', setting: 'session' },
@@ -60,9 +64,13 @@ export function settingEntries(t: Messages, w: Words): SettingEntry[] {
     { label: p.installations, section: 'providers', setting: 'installations' },
     { label: p.cliOverview, section: 'connections', setting: 'cli' },
     { label: w.density, section: 'inbox-messages', setting: 'density' },
-    { label: t.inbox.delivery.settings.limits, section: 'inbox-limits', setting: 'limits' },
-    { label: t.inboxAccess.trust, section: 'inbox-rights', setting: 'trust' },
-    { label: t.inboxAlerts.enabled, section: 'inbox-messages', setting: 'alerts' },
+    ...(labels
+      ? ([
+          { label: labels.inbox.delivery.settings.limits, section: 'inbox-limits', setting: 'limits' },
+          { label: labels.inboxAccess.trust, section: 'inbox-rights', setting: 'trust' },
+          { label: labels.inboxAlerts.enabled, section: 'inbox-messages', setting: 'alerts' }
+        ] satisfies SettingEntry[])
+      : []),
     { label: config.root, section: 'workflow', setting: 'base' },
     { label: config.columns, section: 'workflow', setting: 'columns' },
     { label: t.workflow.config.mapping, section: 'workflow', setting: 'mapping' },

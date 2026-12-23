@@ -157,7 +157,7 @@ Die Rückfrage vor dem Trennen eines offenen Terminals unter Windows samt „Abb
 Datei: `links-aus-der-ausgabe-oeffnen.e2e.mjs` (übernommen von testing/46, Fall 13-links-absichern)
 
 - **Auslöser:** Klick auf einen Link oder Dateipfad in der Ausgabe der Session.
-- **Ergebnis:** Nennt der Text ein anderes Ziel als den Link, fragt die App, bevor der Browser öffnet; ein ehrlicher Link öffnet direkt; ein Dateipfad öffnet die Datei im Feld daneben.
+- **Ergebnis:** Nennt der Text ein anderes Ziel als den Link, fragt die App, bevor der Browser öffnet; ein ehrlicher Link öffnet direkt; ein Dateipfad öffnet die Datei im Feld daneben; ein Verweis auf eine Entscheidung der Session öffnet genau diese in der App.
 - **Grenzen:** PTY (Ausgabe von `attach` mit OSC 8), Hauptprozess (Browser über `host.mockShell('openUrl')`, Prüfung des Pfads im Dateisystem), Fokus.
 
 ### Journey: Vor einem Link, dessen Text ein anderes Ziel nennt, fragt die App; ein ehrlicher öffnet direkt
@@ -179,6 +179,18 @@ Datei: `links-aus-der-ausgabe-oeffnen.e2e.mjs` (übernommen von testing/46, Fall
 4. Das Terminal der Session bleibt sichtbar.
 5. Der Explorer zeigt `navigation.ts` gewählt.
 6. Nichts ging an den Browser.
+
+### Journey (Abzweig): Ein Verweis auf eine Entscheidung öffnet genau diese; „Zur Session“ führt zurück ins Terminal
+
+agent-driven-interactions/34 und 46. Grenze: Interaktionsspeicher im Profil (`interactions.json`), Ausgabe von `attach` mit OSC 8 und sichtbarem Verweis, PTY-Eingabe der Session.
+
+1. Fragen der Session gespeichert, Nordlicht neu öffnen, Kachel öffnen → im Sessionkopf „Entscheidung Offen“.
+2. „Mein Entwurf“ ohne Enter tippen → genau das kommt in der Session an.
+3. „Navigation vergleichen“ (OSC 8) klicken → Seite „Entscheidungen“ mit genau dieser Frage, ihrer Session und „Version 1“; an Session und Browser ging nichts.
+4. „Zur Session“ → zurück im Terminal derselben Session; „ weiter“ tippen → der Entwurf geht weiter.
+5. Den sichtbaren Verweis `minimap://interaction/quiz-1` klicken → die Seite zeigt das Quiz; „Zur Session“.
+6. „Fremde Frage“ (Frage einer anderen Session) klicken → nichts öffnet, nichts geht an den Browser.
+7. Der Eintrag „Quiz Offen“ im Sessionkopf öffnet die zuletzt gezeigte Frage der Session.
 
 ## 9. Wenn das Beenden scheitert
 
@@ -236,3 +248,20 @@ Datei: `mit-ollama-arbeiten.e2e.mjs` (ollama-integration/08)
 4. „Einmal erlauben“ → die Antwort des Modells im Chat.
 5. Unter dem Eingabefeld → `328 ein · 34 aus` und „lokal“.
 6. Im Projekt → `notiz.md` mit dem Inhalt aus dem Werkzeugaufruf.
+
+## 12. Im Chat interaktiv darstellen lassen
+
+Datei: `interaktiv-darstellen.e2e.mjs` (agent-driven-interactions/46, Kriterium 3; Weg über den Terminal-Link: Use Case 8)
+
+- **Auslöser:** Im nativen Chat Plus, „Interaktiv darstellen …“, „Anfrage senden“.
+- **Ergebnis:** Die Absicht nennt die offene Frage der Session; die Vorschau zeigt die Bitte mit ID und Fassung. Das Öffnen sendet nichts, der Nachrichtenentwurf bleibt; gesendet wird genau die Bitte.
+- **Grenzen:** Interaktionsspeicher im Profil (`interactions.json`), Ersatzkonto mit dem Server `minimap-interactions` als Fähigkeit (`MINIMAP_E2E_MAIL=1` mit `MINIMAP_E2E_INTERACTIONS=1`, `tests/e2e/build/mail-provider.ts`; nur dann nimmt es auch Dateiverweise an, sonst öffnet das Plus keine Auswahl), Journal der Sessions im Profil (`mail-native-sessions.json`).
+- **Ausgangslage:** eine Session „Gestaltung“ des Ersatzkontos mit der offenen Frage „Navigation vergleichen“; `afterEach` löscht Interaktionsspeicher, Journal und Layouts des Profils.
+
+### Journey: Die Bitte nennt Frage, ID und Fassung; Öffnen sendet nichts, der Entwurf bleibt
+
+1. Session „Gestaltung“ mit offener Frage „Navigation vergleichen“, Chat öffnen → Eingabefeld.
+2. „Mein Entwurf“ tippen, Plus, „Interaktiv darstellen …“ → Absicht „Interaktiv darstellen · Navigation vergleichen“, Vorschau mit ID und Fassung.
+3. Im Journal → kein Auftrag: Das Öffnen sendet nichts.
+4. „Zur Nachricht“ → „Mein Entwurf“ steht unverändert im Eingabefeld.
+5. Wieder „Interaktiv darstellen …“, „Anfrage senden“ → im Journal genau die Bitte, der Entwurf bleibt.

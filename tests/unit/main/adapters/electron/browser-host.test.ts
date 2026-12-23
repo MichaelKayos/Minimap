@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { dev, electron, owner, setup as setupWith, shown } from './guest-electron-fake'
+import { boxOf, dev, electron, owner, setup as setupWith, shown } from './guest-electron-fake'
 
 vi.mock('electron', async () => (await import('./guest-electron-fake')).electronModule)
 
@@ -8,6 +8,7 @@ const setup = () => setupWith(electronBrowserHost)
 
 beforeEach(() => {
   electron.views.length = 0
+  electron.boxes.length = 0
   electron.sessions.clear()
 })
 afterEach(() => void vi.useRealTimers())
@@ -266,7 +267,7 @@ describe('View-Adapter: Navigation und Dokumentgeneration', () => {
     expect(first.webContents.close).toHaveBeenCalledOnce()
     expect(electron.sessions.get('studio:1:http://localhost:5173')!.clearStorageData).toHaveBeenCalledOnce()
     expect(view().options.webPreferences['session']).toBe(electron.sessions.get('studio:1:http://127.0.0.1:4000'))
-    expect(window.contentView.addChildView).toHaveBeenLastCalledWith(view())
+    expect(window.contentView.addChildView).toHaveBeenLastCalledWith(boxOf(view()))
     view().webContents.navigateTo('http://127.0.0.1:4000/')
     expect(await loaded).toEqual({ tabId: 't1', documentEpoch: 2 })
   })
@@ -344,5 +345,16 @@ describe('View-Adapter: Esc und Schließen', () => {
     await vi.waitFor(() => expect(events.at(-1)).toEqual({ kind: 'closed', tabId: 't1' }))
     expect(electron.sessions.get('studio:1:http://localhost:5173')!.clearStorageData).toHaveBeenCalledOnce()
     expect(await host.freeze('t1')).toEqual({ reason: 'gone' })
+  })
+
+  it('nimmt den Container aus dem Fenster, wenn der gezeigte Gast von selbst endet', async () => {
+    const { host, open, view, window } = setup()
+    await open()
+    host.place('t1', shown(1))
+    const box = boxOf(view())
+    expect(window.contentView.addChildView).toHaveBeenCalledWith(box)
+    view().webContents.destroyed = true
+    view().webContents.emit('destroyed')
+    expect(window.contentView.removeChildView).toHaveBeenCalledWith(box)
   })
 })

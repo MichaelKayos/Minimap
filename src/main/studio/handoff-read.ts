@@ -11,7 +11,7 @@ import type { HandoffBodyWords, HandoffView } from '../../shared/studio/handoff-
 import { isStudioId } from '../../shared/studio/ids'
 import type { EnvironmentFiles } from '../ports/environment-files'
 import { readHandoffText } from './handoff-file'
-import { STUDIO_FOLDER } from './read'
+import { STUDIO_FOLDER } from '../../shared/studio/folder'
 
 export const HANDOFFS_FOLDER = childEntry(STUDIO_FOLDER, 'handoffs')
 

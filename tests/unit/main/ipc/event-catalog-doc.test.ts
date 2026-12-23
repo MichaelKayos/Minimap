@@ -6,7 +6,10 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
+import { coreEvents } from '@src/shared/contract/events'
+import { corePlugins } from '@src/shared/plugins'
 import { CATALOG_END, CATALOG_START, eventCatalog } from '@tests/support/event-catalog'
+import { ORIGINS } from '@tests/support/event-origins'
 
 const DOC = join(__dirname, '../../../../docs/ereignisse.md')
 
@@ -21,4 +24,16 @@ it('docs/ereignisse.md trägt den Katalog, wie das Manifest ihn beschreibt', () 
   }
   expect(start).toBeGreaterThan(0)
   expect(current).toBe(eventCatalog())
+})
+
+it('der Katalog hat je Erweiterung einen Abschnitt, den Kern zuerst, mit Beispiel und Herkunft je Ereignis (architecture/126)', () => {
+  const catalog = eventCatalog()
+  const sections = [...catalog.matchAll(/^### (.+)$/gm)].map(([, title]) => title)
+  expect(sections).toEqual(['Kern (`core`)', ...corePlugins.map(({ id }) => `\`${id}\``)])
+  for (const { name, example } of coreEvents) {
+    const rows = catalog.split('\n').filter((line) => line.startsWith(`| \`${name}\` |`))
+    expect(rows, name).toHaveLength(1)
+    expect(rows[0], name).toContain(`\`${JSON.stringify(example)}\``)
+    expect(rows[0], name).toContain(`\`${ORIGINS[name][1]}\``)
+  }
 })

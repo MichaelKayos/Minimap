@@ -1,5 +1,6 @@
 /**
- * Der Entwicklermodus im Fenster (erweiterungen/13, Q25, Q36): Schalter und Ordnerwahl gehen an den Hauptprozess; ein
+ * Der Entwicklermodus im Fenster (erweiterungen/13, Q25, Q36; ohne eigenen Schalter seit erweiterungen/32): Die
+ * Ordnerwahl geht an den Hauptprozess; ein
  * Ordner, der nicht der einer Erweiterung ist, oder ein Fehler steht als leiser Hinweis. „Neue Erweiterung…“ öffnet den Dialog „Neue Session“ mit
  * der Vorlage: Name, erste Nachricht und `extension: { id, place: 'folder' }`, also mit dem Werkzeugsatz „extensions“.
  */
@@ -15,27 +16,21 @@ import { useNoticesStore } from '@src/renderer/src/stores/notices'
 import { fakeApi } from '../../../api-module'
 
 let api: ReturnType<typeof fakeApi>
-let state: { on: boolean; folder?: string; here: boolean }
+let state: { folder?: string; here: boolean }
 
 beforeEach(() => {
   setActivePinia(createPinia())
   api = fakeApi()
-  state = { on: false, here: false }
+  state = { here: false }
   api.answer(contract.extensionDevelopment.state, () => state)
-  api.answer(contract.extensionDevelopment.setOn, ({ on }) => {
-    state = { ...state, on }
-    return { saved: true }
-  })
 })
 
 describe('Entwicklermodus im Fenster (erweiterungen/13)', () => {
-  it('liest den Stand und schaltet über den Hauptprozess', async () => {
+  it('liest den Stand aus dem Hauptprozess; einen Schalter hat er nicht mehr', async () => {
     const store = useExtensionDevelopmentStore()
     await store.load()
-    expect(store.state).toEqual({ on: false, here: false })
-    await store.setOn(true)
-    expect(api.extensionDevelopment.setOn).toHaveBeenCalledWith({ on: true })
-    expect(store.state.on).toBe(true)
+    expect(store.state).toEqual({ here: false })
+    expect(store).not.toHaveProperty('setOn')
   })
 
   it('der gewählte Ordner steht danach da; einer ohne Erweiterung ist ein leiser Hinweis, Abbrechen nichts', async () => {
@@ -46,7 +41,7 @@ describe('Entwicklermodus im Fenster (erweiterungen/13)', () => {
     expect(notices.notice).toBeUndefined()
     api.answer(contract.extensionDevelopment.chooseFolder, () => ({ reason: 'not-extension-folder' }))
     await store.chooseFolder()
-    expect(notices.notice?.text).toBe(m().extensions.developer.notExtensionFolder)
+    expect(notices.notice?.text).toBe(m().extensionDevelopment.section.notExtensionFolder)
     api.answer(contract.extensionDevelopment.chooseFolder, () => {
       state = { ...state, folder: '/home/ada/code/kosten/.minimap/extensions/kosten' }
       return { folder: '/home/ada/code/kosten/.minimap/extensions/kosten' }
@@ -65,8 +60,8 @@ describe('Entwicklermodus im Fenster (erweiterungen/13)', () => {
     const open = dialogs.open
     if (open?.kind !== 'new-session') throw new Error('Dialog „Neue Session“ erwartet')
     expect(open.preset).toMatchObject({
-      name: m().extensions.developer.sessionName('kosten'),
-      prompt: m().extensions.developer.prompt('kosten'),
+      name: m().extensionDevelopment.section.sessionName('kosten'),
+      prompt: m().extensionDevelopment.section.prompt('kosten'),
       extension: { id: 'kosten', place: 'folder' }
     })
     const sent = dialogRequest({ folder: '', name: 'Kosten', prompt: 'los' }, open.preset)

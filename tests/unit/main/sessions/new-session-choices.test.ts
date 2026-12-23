@@ -1,3 +1,4 @@
+import { jsonSessionChoices } from '@src/main/adapters/app-data/session-choices'
 import { absolutePath, type AbsolutePath } from '@src/shared/brands'
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -12,18 +13,18 @@ import {
 } from '@src/main/sessions/new-session-choices'
 import { createAppData } from '@src/main/adapters/app-data'
 import { environmentFiles } from '@src/main/adapters/node-files/text-files'
-import type { AppData } from '@src/main/ports/app-data'
+import type { SessionChoices } from '@src/main/ports/session-choices'
 
 let folder: string
 let file: string
-let data: AppData
+let data: SessionChoices
 let environment: AbsolutePath
 
 beforeEach(() => {
   // Wie in der App ein echter Pfad: Unter Windows nennt tmpdir() oft eine 8.3-Kurzform.
   folder = realpathSync.native(mkdtempSync(join(tmpdir(), 'minimap-choices-')))
   file = join(folder, 'new-session.json')
-  data = createAppData((name) => join(folder, name))
+  data = jsonSessionChoices(createAppData((name) => join(folder, name)))
   environment = absolutePath(join(folder, 'projekt'))
   mkdirSync(join(environment, 'app'), { recursive: true })
 })
@@ -36,96 +37,107 @@ const stored = () => JSON.parse(readFileSync(file, 'utf8'))
 
 describe('toChoices', () => {
   it('übernimmt nur, was der Dialog anbietet', () => {
-    expect(toChoices({ folder: 'app', model: 'gpt', effort: 'max', permissionMode: 'yolo', name: 'x' })).toEqual({
+    expect(toChoices({ folder: 'app', model: 'gpt', effort: 'max', profile: 'yolo', name: 'x' })).toEqual({
       folder: 'app',
       model: undefined,
-      effort: 'max',
-      permissionMode: undefined
+      effort: 'max'
     })
   })
 
   it('nimmt für Unbrauchbares die Umgebung und „Standard“', () => {
-    expect(toChoices(undefined)).toEqual({ folder: '', model: undefined, effort: undefined, permissionMode: undefined })
+    expect(toChoices(undefined)).toEqual({ folder: '', model: undefined, effort: undefined })
     expect(toChoices({ folder: 3 }).folder).toBe('')
   })
 
-  it('übernimmt providerId und mode und bleibt für alte Einträge ohne diese Felder rückwärtskompatibel', () => {
-    expect(toChoices({ folder: 'app', providerId: 'gemini', mode: 'plan' })).toEqual({
+  it('übernimmt providerId und Profil und bleibt für alte Einträge ohne diese Felder rückwärtskompatibel', () => {
+    expect(toChoices({ folder: 'app', providerId: 'gemini', profile: 'read-only' })).toEqual({
       folder: 'app',
       providerId: 'gemini',
-      model: undefined,
-      effort: undefined,
-      permissionMode: undefined,
-      mode: 'plan'
+      profile: 'read-only'
     })
-    expect(toChoices({ folder: 'app', providerId: 'ungueltig', mode: 'falsch' })).toEqual({
-      folder: 'app',
-      providerId: undefined,
-      model: undefined,
-      effort: undefined,
-      permissionMode: undefined,
-      mode: undefined
-    })
-    expect(toChoices({ folder: 'app', model: 'sonnet' })).toEqual({
-      folder: 'app',
-      providerId: undefined,
-      model: 'sonnet',
-      effort: undefined,
-      permissionMode: undefined,
-      mode: undefined
-    })
+    expect(toChoices({ folder: 'app', providerId: 'ungueltig', profile: 'falsch' })).toEqual({ folder: 'app' })
+    expect(toChoices({ folder: 'app', model: 'sonnet' })).toEqual({ folder: 'app', model: 'sonnet' })
+  })
+
+  it('liest die alten Wörter der CLIs als Profil (cli-aufrufe/31)', () => {
+    expect(toChoices({ folder: '', permissionMode: 'manual' }).profile).toBe('approval')
+    expect(toChoices({ folder: '', permissionMode: 'acceptEdits' }).profile).toBe('workspace')
+    expect(toChoices({ folder: '', permissionMode: 'plan' }).profile).toBe('read-only')
+    expect(toChoices({ folder: '', providerId: 'gemini', mode: 'accept-edits' }).profile).toBe('workspace')
+    expect(toChoices({ folder: '', providerId: 'gemini', mode: 'plan', permissionMode: 'manual' }).profile).toBe(
+      'read-only'
+    )
+    // Claudes `auto` und `dontAsk` haben kein Profil: „Standard“.
+    expect(toChoices({ folder: '', permissionMode: 'auto' }).profile).toBeUndefined()
+    expect(toChoices({ folder: '', permissionMode: 'dontAsk' }).profile).toBeUndefined()
+  })
+
+  it('lässt full für den einen Start stehen; nur das Merken übergeht es', () => {
+    expect(toChoices({ folder: '', profile: 'full' }).profile).toBe('full')
+    expect(toChoices({ folder: '', providerId: 'gemini', profile: 'full' }).profile).toBe('full')
+  })
+
+  it('nimmt nur ein Profil, das der Start des Anbieters anbietet', () => {
+    expect(toChoices({ folder: '', providerId: 'gemini', profile: 'approval' }).profile).toBeUndefined()
+    expect(toChoices({ folder: '', profile: 'approval' }).profile).toBe('approval')
   })
 })
 
 describe('rememberedChoices', () => {
   it('steht ohne gemerkten Eintrag überall auf „Standard“', () => {
-    expect(rememberedChoices(data, environment)).toEqual({
-      folder: '',
-      model: undefined,
-      effort: undefined,
-      permissionMode: undefined
-    })
+    expect(rememberedChoices(data, environment)).toEqual({ folder: '', model: undefined, effort: undefined })
   })
 
-  it('übergeht bypassPermissions auch beim Lesen, weil sich die Datei von Hand ändern lässt', () => {
-    writeFileSync(
-      file,
-      JSON.stringify({ [environment]: { folder: 'app', model: 'opus', permissionMode: 'bypassPermissions' } })
-    )
-
-    expect(rememberedChoices(data, environment)).toEqual({
-      folder: 'app',
-      model: 'opus',
-      effort: undefined,
-      permissionMode: undefined
-    })
+  it('übergeht full auch beim Lesen, alt wie neu, weil sich die Datei von Hand ändern lässt', () => {
+    for (const entry of [
+      { permissionMode: 'bypassPermissions' },
+      { providerId: 'gemini', mode: 'auto' },
+      { profile: 'full' }
+    ]) {
+      writeFileSync(file, JSON.stringify({ [environment]: { folder: 'app', model: 'opus', ...entry } }))
+      expect(rememberedChoices(data, environment).profile).toBeUndefined()
+    }
   })
 })
 
 describe('rememberChoices', () => {
   it('merkt sich die Wahl je Umgebung und lässt andere stehen', () => {
     rememberChoices(data, absolutePath('/anderes'), { folder: '', model: 'haiku' })
-    rememberChoices(data, environment, { folder: 'app', model: 'opus', effort: 'high', permissionMode: 'plan' })
+    rememberChoices(data, environment, { folder: 'app', model: 'opus', effort: 'high', profile: 'read-only' })
 
     expect(stored()).toEqual({
       version: 1,
       '/anderes': { folder: '', model: 'haiku' },
-      [environment]: { folder: 'app', model: 'opus', effort: 'high', permissionMode: 'plan' }
+      [environment]: { folder: 'app', model: 'opus', effort: 'high', profile: 'read-only' }
     })
   })
 
-  it('behält bei bypassPermissions den Modus von vorher', () => {
-    // Sonst fiele der Schnellstart auf „Standard“ zurück.
-    rememberChoices(data, environment, { folder: '', permissionMode: 'acceptEdits' })
-    rememberChoices(data, environment, { folder: 'app', permissionMode: 'bypassPermissions' })
+  it('schreibt einen alten Eintrag mit dem Profil statt des Worts', () => {
+    writeFileSync(file, JSON.stringify({ [environment]: { folder: '', permissionMode: 'acceptEdits' } }))
+    rememberChoices(data, environment, { ...rememberedChoices(data, environment), model: 'opus' })
 
-    expect(rememberedChoices(data, environment)).toMatchObject({ folder: 'app', permissionMode: 'acceptEdits' })
+    expect(stored()[environment]).toEqual({ folder: '', model: 'opus', profile: 'workspace' })
   })
 
-  it('merkt sich bei bypassPermissions ohne Vorgänger „Standard“', () => {
-    rememberChoices(data, environment, { folder: '', permissionMode: 'bypassPermissions' })
+  it('behält bei full das Profil von vorher', () => {
+    // Sonst fiele der Schnellstart auf „Standard“ zurück.
+    rememberChoices(data, environment, { folder: '', profile: 'workspace' })
+    rememberChoices(data, environment, { folder: 'app', profile: 'full' })
 
-    expect(stored()[environment].permissionMode).toBeUndefined()
+    expect(rememberedChoices(data, environment)).toMatchObject({ folder: 'app', profile: 'workspace' })
+  })
+
+  it('merkt sich bei full ohne Vorgänger „Standard“, auch bei Gemini', () => {
+    rememberChoices(data, environment, { folder: '', providerId: 'gemini', profile: 'full' })
+
+    expect(stored()[environment].profile).toBeUndefined()
+  })
+
+  it('nimmt beim Wechsel zu Gemini kein Profil mit, das agy nicht anbietet', () => {
+    rememberChoices(data, environment, { folder: '', profile: 'approval' })
+    rememberChoices(data, environment, { folder: '', providerId: 'gemini', profile: 'full' })
+
+    expect(stored()[environment].profile).toBeUndefined()
   })
 })
 
@@ -145,13 +157,13 @@ describe('rememberedChoices: kaputte Datei', () => {
   it('nimmt von einem Eintrag mit falschen Typen nur die brauchbaren Felder', () => {
     writeFileSync(
       file,
-      JSON.stringify({ [environment]: { folder: 4, model: 'opus', effort: ['max'], permissionMode: 'plan' } })
+      JSON.stringify({ [environment]: { folder: 4, model: 'opus', effort: ['max'], profile: 'read-only' } })
     )
     expect(rememberedChoices(data, environment)).toEqual({
       folder: '',
       model: 'opus',
       effort: undefined,
-      permissionMode: 'plan'
+      profile: 'read-only'
     })
   })
 })

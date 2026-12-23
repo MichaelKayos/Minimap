@@ -12,7 +12,7 @@
  */
 import { computed, ref } from 'vue'
 import { menuEntries } from '../../../../shared/commands'
-import { designSystemAddCommands, designSystemMenuCommands } from '../../../../shared/studio-menu-commands'
+import { designSystemAddCommands, designSystemMenuCommands } from '../../../../shared/studio/menu-commands'
 import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'
 import { useAnchoredMenu } from '../../composables/use-row-menu'

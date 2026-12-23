@@ -2,11 +2,13 @@
  * Fragt den Kern über das Gateway der Werkzeuge „extensions“ (erweiterungen/17): Die Datei des Grants (unter den
  * Nutzerdaten, 0600) nennt, wo das Gateway in diesem Lauf der App lauscht und mit welchem Token. Die App schreibt sie
  * bei jedem Start neu; der MCP-Prozess liest sie bei jeder Frage. Eine Frage je Verbindung, eine Zeile hin, eine
- * zurück. Läuft die App nicht (Datei fehlt, Pipe tot, keine Antwort), ist der Grund `app-not-running`.
+ * zurück. Läuft die App nicht (Datei fehlt, Pipe tot, keine Antwort), ist der Grund `app-not-running`. Steht in der
+ * Datei `{ off: true }`, ist die Erweiterungs-Entwicklung aus (erweiterungen/32): `switched-off`, ohne Pipe.
  */
 import { readFile } from 'node:fs/promises'
 import { connect } from 'node:net'
 import * as v from 'valibot'
+import type { EventsSinceQuery } from '../../../shared/extension-tools/events-since'
 import {
   gatewayReplySchema,
   grantFileSchema,
@@ -48,11 +50,16 @@ function exchange(address: string, line: string): Promise<string | undefined> {
   })
 }
 
-export async function askApp(grantFile: string | undefined, op: GatewayRequest['op']): Promise<ExtensionToolAnswer> {
+export async function askApp(
+  grantFile: string | undefined,
+  op: GatewayRequest['op'],
+  since?: EventsSinceQuery
+): Promise<ExtensionToolAnswer> {
   if (!grantFile) return { reason: 'not-granted' }
   const grant = v.safeParse(grantFileSchema, parsed((await readFile(grantFile, 'utf8').catch(() => '')) || ''))
   if (!grant.success) return notRunning
-  const answer = await exchange(grant.output.address, JSON.stringify({ token: grant.output.token, op }))
+  if ('off' in grant.output) return { reason: 'switched-off' }
+  const answer = await exchange(grant.output.address, JSON.stringify({ token: grant.output.token, op, since }))
   const reply = v.safeParse(gatewayReplySchema, answer === undefined ? undefined : parsed(answer))
   return reply.success ? reply.output : notRunning
 }

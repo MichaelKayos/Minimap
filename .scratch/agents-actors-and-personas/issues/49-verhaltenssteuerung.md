@@ -25,3 +25,5 @@ Dieselbe aufgezeichnete Folge aus Auswahl, Zielwechsel, Rückfrage, abgelehntem 
 16.12.2026 · Drei parallele Literaturrecherchen und eine ausführbare Vorprobe liegen vor. Acht Tests der einfachen Regeln bestanden. Der praktische Vergleich von Behavior Trees, GOAP und Ereignisregeln steht noch aus. [Software-Design](../specs/agent-runtime.md) · [Vergleich](../research/agent-runtime/vergleich.md) · [Agents](../../design-studio/prototype/produktstudio-gesamt/clickdummy.html#agents)
 
 16.12.2026 · G13 legt den visuellen Behavior Tree als Bedienoberfläche fest. Eine ausführbare Browserprobe zeigt die Auswahl nach Ast und Ziel. Die Wahl der Laufzeit ist noch offen. [Prüfweg 58](58-agent-editor.md)
+
+- 2026-12-20: Entschieden in M2 ([Minimap-Agenten](../specs/minimap-agenten.md)): Behavior Tree aus Daten mit festem Knotensatz, kein GOAP. Den praktischen Vergleich mit Ereignisregeln übernimmt der Spike [70](70-spike-takt-und-nachspielen.md).

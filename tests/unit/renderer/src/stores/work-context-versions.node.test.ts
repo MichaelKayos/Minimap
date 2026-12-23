@@ -65,7 +65,7 @@ describe('Versionen im Fenster (Ticket 56)', () => {
     store.follow()
     await store.load(id)
     api.answer(contract.workContexts.milestones, () => ({ value: [{ revision: 1, name: 'Anfang', created: 2 }] }))
-    api.emit('workContexts.milestonesChanged', { id })
+    api.emit('workContexts.milestonesChanged', { id, at: 1 })
     await vi.waitFor(() =>
       expect(store.versions[id]?.milestones).toEqual([{ revision: 1, name: 'Anfang', created: 2 }])
     )

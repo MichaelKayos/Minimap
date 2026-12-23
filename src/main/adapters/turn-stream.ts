@@ -10,38 +10,9 @@ import { parsedJson } from '../../shared/workflow/repo-config'
 import type { AgentSessions, SessionResult } from '../ports/agent-provider'
 import type { LocatedSession, SessionMetadata } from '../ports/agent-session-data'
 
-const MAX_PROMPT_BYTES = 64 * 1024
 const MAX_LINE_BYTES = 512 * 1024
 const MAX_TEXT_CHARS = 64 * 1024
 const MAX_DIAGNOSTIC_CHARS = 8192
-
-export const DECISION_JSON = JSON.stringify({
-  type: 'object',
-  properties: {
-    kind: { enum: ['reply', 'no_reply', 'delegate', 'request_human'] },
-    body: { type: 'string', maxLength: 60000 },
-    targets: {
-      type: 'array',
-      minItems: 2,
-      maxItems: 99,
-      items: { type: 'string', pattern: '^agent:[a-z0-9]+(?:-[a-z0-9]+)*$' }
-    },
-    target: { type: 'string', pattern: '^agent:[a-z0-9]+(?:-[a-z0-9]+)*$' }
-  },
-  required: ['kind'],
-  additionalProperties: false
-})
-
-const PROVIDER_CONTEXT = [
-  'Return a structured decision: reply, no_reply, delegate, or request_human.',
-  'reply and request_human require a body. delegate requires a body and a target from the allowed recipients.'
-].join(' ')
-
-export function formatTurnPrompt(prompt: string, maxBytes = MAX_PROMPT_BYTES): string {
-  return Buffer.from(PROVIDER_CONTEXT + '\n\n' + prompt, 'utf8')
-    .subarray(0, maxBytes)
-    .toString('utf8')
-}
 
 class TurnLineReader {
   private remaining = ''

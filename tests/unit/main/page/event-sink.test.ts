@@ -12,6 +12,9 @@ import { memoryJournal } from '@tests/fakes/event-journal'
 import { sid } from '@tests/fakes/session-id'
 import { eventSinkConformance } from '../../../event-sink/conformance'
 
+// Die Konformität sendet auch `probe.done` einer Kern-Erweiterung (architecture/125).
+vi.mock('@src/shared/plugins', async () => (await import('@tests/support/event-probe')).withEventProbe())
+
 eventSinkConformance('createEventSink', (boot, now) => {
   const delivered: CoreEvent[] = []
   return {

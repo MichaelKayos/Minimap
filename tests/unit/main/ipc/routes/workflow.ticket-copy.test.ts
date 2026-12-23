@@ -1,3 +1,4 @@
+import { workflowStores } from '@tests/fakes/workflow-profile'
 import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { workflow } from '@src/shared/contract/workflow'
 import { routeWorkflow, type WorkflowParts } from '@src/main/ipc/routes/workflow'
@@ -24,6 +25,7 @@ let route: RouteHarness<Page>
 beforeEach(() => {
   vi.clearAllMocks()
   const parts = {
+    ...workflowStores(),
     files,
     board,
     registry: {

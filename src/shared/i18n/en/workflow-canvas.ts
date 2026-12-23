@@ -64,6 +64,7 @@ export const workflowCanvas = {
     invalidSettings: 'Invalid settings',
     missingCompletion: 'Missing completion rule',
     invalidCondition: 'Invalid condition',
-    typeMismatch: 'Type mismatch'
+    typeMismatch: 'Type mismatch',
+    unwatchedPath: 'The path is outside the environment watcher'
   }
 }

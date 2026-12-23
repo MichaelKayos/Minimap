@@ -6,8 +6,8 @@ import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { byRole, expect, find, inPage, Key, keys, restartApp, test, waitUntil, e2eRoot } from '../support/harness.mjs'
 import { host } from '../support/driver.mjs'
-import { openProject } from '../support/project-window.mjs'
 import { expectMainError } from '../support/logged-errors.mjs'
+import { openProject } from '../support/project-window.mjs'
 
 const claudeDir = join(e2eRoot, 'claude')
 
@@ -117,6 +117,11 @@ test.describe('Mit einer Session arbeiten › Terminal ohne mitgeliefertes ConPT
     'Terminal zeigt mit dem ConPTY von Windows seine Ausgabe, und das Protokoll nennt das Fehlen (Feinschliff 21)',
     { tag: '@nur-windows' },
     async () => {
+      // Der Neustart wartet unter Windows bis zu 15 s auf das Ende der App mit laufender Session, dann startet sie
+      // neu; zusammen mit dem Öffnen der Umgebung reichen die 45 s eines Falls dafür nicht sicher.
+      test.setTimeout(90_000)
+      // Das Fehlen steht absichtlich als Fehler im Protokoll (testarchitektur/75).
+      expectMainError({ operation: 'Mitgeliefertes ConPTY fehlt' })
       // Der Helfer prüft beim ersten Terminal, ob conpty.dll und OpenConsole.exe da sind. Der
       // E2E-Bau lässt ihn OpenConsole.exe übersehen; die Datei selbst teilen parallele Läufe und
       // andere Arbeitskopien, umbenennen ließe dort Terminals scheitern (reliability/15).
@@ -171,6 +176,11 @@ test.describe('Mit einer Session arbeiten › Terminal ohne mitgeliefertes ConPT
 // Nach den Fällen davor läuft die Session aus „Neue Session starten und tippen“ noch.
 test.describe('Nichts verlieren › Minimap mit laufender Session beenden', () => {
   test('Rückfrage im Fenster statt einer Meldung des Systems, und Abbrechen lässt die App offen (app-rahmen/27)', async () => {
+    await test.step('Umgebung Polarstern öffnen', async () => {
+      // Scheiterte ein Fall davor, startet Playwright die App neu, und oft ist nur die Startseite offen. Ihre Liste
+      // zeigt die Session als „läuft“, doch ohne Fenster einer Umgebung zählt das Beenden keine und fragt nicht.
+      await openPolarstern()
+    })
     await test.step('Warten, bis eine Session läuft', async () => {
       await expect
         .poll(

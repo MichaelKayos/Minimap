@@ -1,5 +1,5 @@
 import * as v from 'valibot'
-import { instanceId } from '../../shared/sessions/provider-offer'
+import { instanceId } from '../../shared/sessions/provider-target'
 import type { ProviderQuota, QuotaWindow } from '../../shared/provider-quota'
 import type { AccountQuota } from '../ports/account-quota'
 

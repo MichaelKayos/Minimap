@@ -1,14 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import { markerBoxes, targetWord } from '@src/renderer/src/studio/target-markers'
 import type { NoteEntry } from '@src/shared/studio/note'
 import type { TargetMatch } from '@src/shared/studio/reanchor'
-import {
-  groupWord,
-  markerBoxes,
-  matchesByNote,
-  pageAnchors,
-  reassigned,
-  targetWord
-} from '@src/renderer/src/studio/anchoring'
+import { groupWord, matchesByNote, pageAnchors, reassigned } from '@src/renderer/src/studio/anchoring'
 
 const box = { x: 1, y: 2, width: 3, height: 4 }
 const match = (state: TargetMatch['state'], hidden = false, withBox = true): TargetMatch => ({

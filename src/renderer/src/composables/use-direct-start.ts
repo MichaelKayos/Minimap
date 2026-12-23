@@ -1,4 +1,4 @@
-import type { ProviderTarget } from '../../../shared/sessions/provider-offer'
+import type { ProviderTarget } from '../../../shared/sessions/provider-target'
 import { useProviderSettingsStore } from '../stores/provider-settings'
 import { useShellsStore } from '../stores/shells'
 

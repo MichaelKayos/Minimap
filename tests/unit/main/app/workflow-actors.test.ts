@@ -1,8 +1,12 @@
+import { jsonWorkflows } from '@src/main/adapters/app-data/workflow-profile'
 import { describe, expect, it, vi } from 'vitest'
 import type { InboxThreadWriter } from '@src/main/agent-inbox'
-import { inboxAgentDelivery } from '@src/main/ipc/plugins/inbox'
+import { inboxMessageDelivery } from '@src/main/ipc/plugins/inbox'
 import { withWorkflowActors } from '@src/main/app/workflow-actors'
-import { createPluginContributions } from '@src/main/ipc/plugins/contributions'
+import { createCapabilities, type Capabilities } from '@src/main/ipc/plugins/capabilities'
+import type { ExtensionHost } from '@src/main/ipc/plugins/extension-host'
+import { hostCapabilities } from '@src/main/ipc/plugins/host-capabilities'
+import type { MainPart } from '@src/main/ipc/plugins/user-extensions'
 import type { RouteDependencies } from '@src/main/ipc/routes/all'
 import type { WorkflowExecution } from '@src/main/workflows'
 import { taskEffect } from '@src/shared/workflows/effects'
@@ -22,6 +26,28 @@ import { sid } from '@tests/fakes/session-id'
 const environment = absolutePath('/work')
 const cwd = absolutePath('/checkout')
 const shape = { x: 0, y: 0, width: 40, height: 30 }
+
+type HostCall = ExtensionHost['callCapability']
+
+/** Eine Nutzer-Erweiterung `bote`, die `message-delivery` aus ihrem Haupt-Teil über den Host anbietet (erweiterungen/35). */
+function userDelivery(capabilities: Capabilities, callCapability: HostCall) {
+  const bote = {
+    key: 'bote',
+    id: 'bote',
+    code: '',
+    manifest: { capabilities: ['message-delivery'] }
+  } as unknown as MainPart
+  const onParts: ExtensionHost['onParts'] = (listener) => (listener([bote]), { dispose: () => {} })
+  const host = { callCapability, onParts }
+  hostCapabilities({
+    capabilities,
+    host,
+    keyOf: (id) => id,
+    order: () => ['bote'],
+    shownManifests: () => [{ id: 'bote' }],
+    log: { error: vi.fn() }
+  })
+}
 function message(target = 'human:local'): WorkflowExecution {
   const action = { kind: 'message', target, text: 'Prüfung abgeschlossen' }
   const settings = { action, completion: 'result', outputs: [{ name: 'threadId', type: 'string', required: true }] }
@@ -59,9 +85,9 @@ function setup({ delivery = true } = {}) {
   const pages = [{ environment: active, page }]
   const ready = vi.fn(() => true)
   const create = vi.fn<InboxThreadWriter['create']>().mockResolvedValue({ ok: true, id: 'thread' })
-  // Die Inbox meldet ihre Zustellung im Behälter an (erweiterungen/18); ohne sie bleibt er leer.
-  const contributions = createPluginContributions({ error: vi.fn() })
-  if (delivery) contributions.add('inbox', { agentDelivery: inboxAgentDelivery({ create }) })
+  // Die Inbox bietet ihre Zustellung als Fähigkeit an (erweiterungen/26); ohne sie gibt es keinen Anbieter.
+  const capabilities = createCapabilities(() => ['inbox'])
+  if (delivery) capabilities.add('inbox', 'message-delivery', inboxMessageDelivery({ create }))
   const dispose = vi.fn()
   const reserve = vi.fn(async (): Promise<{ dispose: () => void } | undefined> => ({ dispose }))
   // Nur die tatsächlich benutzten Ports des Zusammenbaus sind hier besetzt.
@@ -81,9 +107,9 @@ function setup({ delivery = true } = {}) {
     platform: { id: 'win32' },
     system: { dialog: { message: vi.fn() } },
     scopes: {},
-    appData: fakeAppData(),
+    workflows: jsonWorkflows(fakeAppData()),
     files: memoryFiles({}),
-    contributions,
+    capabilities,
     claudeReady: { ready },
     worktrees: { reserveWorktreeShell: reserve }
   } as unknown as RouteDependencies
@@ -101,7 +127,18 @@ function setup({ delivery = true } = {}) {
     if (!actor) throw new Error('Dienst fehlt')
     return actor.execute(input)
   }
-  return { execute, authorize, ready, pages, create, reserve, dispose, nativeSessions, files: parts.files }
+  return {
+    execute,
+    authorize,
+    ready,
+    pages,
+    create,
+    reserve,
+    dispose,
+    nativeSessions,
+    files: parts.files,
+    capabilities
+  }
 }
 
 describe('Ausführer im Hauptprozess', () => {
@@ -226,7 +263,7 @@ describe('Ausführer im Hauptprozess', () => {
   it('beachtet bei jeder Prüfung die aktuelle Umgebung, Verbindung und Sessionwahl', () => {
     const { authorize, ready, pages } = setup()
     const prompt: WorkflowNode = { ...shape, id: 'p', kind: 'prompt' }
-    expect(authorize(prompt)).toEqual({ allowed: true, connected: true, level: 'edit' })
+    expect(authorize(prompt)).toEqual({ allowed: true, connected: true, level: 'workspace' })
     ready.mockReturnValue(false)
     expect(authorize(prompt).connected).toBe(false)
     ready.mockReturnValue(true)
@@ -268,6 +305,41 @@ describe('Ausführer im Hauptprozess', () => {
     expect(await execute(message())).toEqual({ value: { kind: 'reject' } })
     expect(create).not.toHaveBeenCalled()
     expect(reserve).not.toHaveBeenCalled()
+  })
+  it('antwortet der Anbieter unavailable (Start schlug fehl), lehnt der Dienst ab, statt unbekannt zu melden (erweiterungen/26)', async () => {
+    const { execute, capabilities, reserve } = setup({ delivery: false })
+    const deliver = vi.fn(async () => ({ reason: 'unavailable' as const }))
+    capabilities.add('probe', 'message-delivery', { deliver })
+    expect(await execute(message())).toEqual({ value: { kind: 'reject' } })
+    expect(deliver).toHaveBeenCalledOnce()
+    expect(reserve).not.toHaveBeenCalled()
+  })
+  it('eine Nutzer-Erweiterung stellt über den Erweiterungs-Host zu; nie gesendet lehnt ab, nach dem Senden ohne Antwort unbekannt (erweiterungen/35)', async () => {
+    const { execute, capabilities, reserve } = setup({ delivery: false })
+    const answers: Awaited<ReturnType<HostCall>>[] = [
+      { output: { value: { threadId: 'vom-host' } } },
+      { reason: 'not-sent' },
+      { reason: 'timeout' }
+    ]
+    const callCapability = vi.fn<HostCall>(async () => answers.shift() ?? { reason: 'not-sent' })
+    userDelivery(capabilities, callCapability)
+    expect(await execute(message())).toEqual({ value: { kind: 'complete', outputs: { threadId: 'vom-host' } } })
+    expect(callCapability).toHaveBeenCalledWith('bote', 'message-delivery', 'deliver', {
+      environment,
+      text: 'Prüfung abgeschlossen',
+      target: 'human:local'
+    })
+    expect(await execute(message())).toEqual({ value: { kind: 'reject' } })
+    expect(await execute(message())).toEqual({ value: { kind: 'unknown' } })
+    expect(reserve).not.toHaveBeenCalled()
+  })
+  it('mit der Inbox steht die Nutzer-Erweiterung zurück: Die Inbox stellt zu (erweiterungen/35)', async () => {
+    const { execute, capabilities, create } = setup()
+    const callCapability = vi.fn<HostCall>(async () => ({ reason: 'not-sent' }))
+    userDelivery(capabilities, callCapability)
+    expect(await execute(message())).toEqual({ value: { kind: 'complete', outputs: { threadId: 'thread' } } })
+    expect(create).toHaveBeenCalledOnce()
+    expect(callCapability).not.toHaveBeenCalled()
   })
   it('hält die Reservierung bis zur Rückkehr des Dienstes und gibt sie genau einmal frei', async () => {
     const { execute, create, reserve, dispose } = setup()

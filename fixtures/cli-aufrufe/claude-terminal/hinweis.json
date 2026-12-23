@@ -1,0 +1,8 @@
+[
+  {
+    "launcher": "terminal",
+    "args": [
+      "--dangerously-skip-permissions"
+    ]
+  }
+]

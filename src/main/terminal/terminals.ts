@@ -17,7 +17,7 @@ import type { ResumeSessionResult, StopSessionResult } from '../../shared/sessio
 import { nextAccess, noAccess, type AccessEffect, type AccessEvent } from '../../shared/sessions/session-access'
 import { isChanging, isResuming, resumingOwner } from '../../shared/sessions/session-access-queries'
 import { endingOf, type LifecycleEffect, type LifecycleEvent } from '../../shared/terminal/terminal-lifecycle'
-import type { WindowConnection } from '../ports/connection'
+import type { Connection, WindowConnection } from '../ports/connection'
 import type { AttachSessionResult, ShellKept, TerminalScreen, TerminalSize } from '../../shared/terminal'
 import { keptShellsOf } from './shell-queries'
 import { shellAccess } from './shell-access'
@@ -144,7 +144,7 @@ export function createTerminals({
    * Bereich: Schließt das Fenster danach, enden sie mit ihm, ohne auf die Frist zu warten. Besitzer ist die
    * Kennung der Verbindung (architecture/112), die beim Neuladen bleibt und nach dem Schließen nie wiederkommt.
    */
-  function endWithWindow(owner: WindowConnection, scope = scopeOf(owner)): void {
+  function endWithWindow(owner: Connection, scope = scopeOf(owner)): void {
     windows.of(scope, () => ({
       dispose() {
         directCommands.clearForOwner(owner.id)
@@ -247,7 +247,7 @@ export function createTerminals({
    */
 
   function beginStart(
-    owner: WindowConnection,
+    owner: Connection,
     environment: string,
     pathPlatform: PathPlatform,
     also: readonly string[] = []
@@ -436,6 +436,9 @@ export function createTerminals({
       dispatchTerminal({ type: 'cleared', sessionId, movedTo })
     },
 
+    observeOutput(id: SessionId, changed: () => void) {
+      return attachedRuntime(id)?.pty.onData(() => changed())
+    },
     /** Nur das Fenster, das gefragt wurde, darf antworten. */
     terminalScreenReceived(requestId: number, screen: TerminalScreen, from: WindowConnection): void {
       screens.received(requestId, screen, from)
@@ -444,11 +447,12 @@ export function createTerminals({
      * Das `attach` der Session für die automatisierte Eingabe. Lesen und Tippen gelten nur diesem:
      * Ist es durch ein anderes ersetzt, geschieht nichts mehr.
      */
-    terminalForInput(sessionId: SessionId): RenameTerminal | undefined {
+    terminalForInput(sessionId: SessionId): (RenameTerminal & { identity?: string }) | undefined {
       const attachment = attachedRuntime(sessionId)
       if (!attachment) return undefined
       const isCurrent = (): boolean => attachedRuntime(sessionId) === attachment
       return {
+        identity: attachment.terminalId,
         screen: async () => (isCurrent() ? screens.ask(attachment.owner, sessionId, attachment.connection) : undefined),
         // Derselbe Weg wie `write` (terminal/76): Ein gehaltenes Terminal (`away`) nimmt nichts an.
         write(data) {
@@ -492,7 +496,8 @@ export function createTerminals({
         const tracked: Runtime = trackPty(
           effect.pty,
           open(effect.size, (data) => publishTerminalData(tracked, 'live', data)),
-          dispatchTerminal
+          dispatchTerminal,
+          ptyParts
         )
         announceTerminal(tracked)
         return tracked

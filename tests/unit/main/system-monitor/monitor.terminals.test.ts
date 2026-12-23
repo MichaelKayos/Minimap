@@ -4,6 +4,7 @@
  * Tray, und schickt ihm, welches Feld es öffnen soll. Nichts beendet einen Prozess.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createTraceStore } from '@src/main/diagnostics/trace-store'
 import { createConnectionScopes } from '@src/main/page/connection-scope'
 import type { WindowConnection as Page } from '@src/main/ports/connection'
 import type { SystemProcess } from '@src/main/ports/system-processes'
@@ -43,6 +44,7 @@ function setUp(trees: TerminalTree[], shown?: TerminalToShow, system: SystemProc
   const metrics = fakeProcessMetrics([])
   metrics.memory = undefined
   const systemMonitor = createSystemMonitor({
+    access: createTraceStore().ports.openMonitor(),
     metrics,
     system: { list: async () => system },
     terminals,
@@ -71,6 +73,8 @@ describe('Systemmonitor: Terminals (systemmonitor/02)', () => {
     systemMonitor.watch(page)
     await vi.advanceTimersByTimeAsync(0)
     expect(page.send).toHaveBeenCalledWith(monitor.snapshot.channel, {
+      instance: 1,
+      observations: expect.any(Array),
       app: [],
       terminals: [
         {

@@ -7,6 +7,7 @@ import { useInboxStore } from '@src/renderer/src/stores/inbox'
 import { useInboxAttentionStore } from '@src/renderer/src/stores/inbox-attention'
 import InboxLiveDelivery from '@src/renderer/src/components/agent-inbox/InboxLiveDelivery.vue'
 import InboxMessageDeliveries from '@src/renderer/src/components/agent-inbox/InboxMessageDeliveries.vue'
+import { useInboxChatOpenStore } from '@src/renderer/src/stores/inbox-chat-open'
 import { useInboxDelivery } from '@src/renderer/src/stores/inbox-delivery'
 import { mountWithApp } from '@tests/unit/mount'
 
@@ -70,8 +71,8 @@ describe('Zustellungen in der Inbox', () => {
     ['running', undefined, true, ['Stoppen']],
     ['running', 'claimed', true, []],
     ['awaiting_approval', 'manual', true, ['Ausführen']],
-    ['failed', 'failed', true, []],
-    ['uncertain', 'unclear', true, []],
+    ['failed', 'failed', true, ['Klären']],
+    ['uncertain', 'unclear', true, ['Klären']],
     ['queued', undefined, false, ['Abbrechen']],
     ['awaiting_approval', 'permission-contact-unavailable', false, ['Abbrechen']],
     ['awaiting_approval', 'manual', false, ['Ausführen', 'Abbrechen']],
@@ -92,6 +93,51 @@ describe('Zustellungen in der Inbox', () => {
       expect(wrapper.findAll('tbody button').map((b) => b.text())).toEqual(expected)
     }
   )
+  it('öffnet aus der Zustellung die Entscheidung und meldet einen fehlenden Auftrag', async () => {
+    const job = {
+      deliveryId: row.id,
+      threadId,
+      messageId,
+      recipient: 'agent:reviewer',
+      fingerprint: 'a'.repeat(64),
+      revision: 4,
+      state: 'failed'
+    }
+    const list = vi
+      .fn()
+      .mockResolvedValueOnce({ value: [] })
+      .mockResolvedValue({ value: [job] })
+    const { wrapper, pinia } = mountWithApp(InboxMessageDeliveries, {
+      props: { message },
+      api: { inboxJobs: { list } }
+    })
+    mounted = wrapper
+    useInboxDelivery(pinia).snapshot = { ...snapshot, deliveries: [{ ...row, coordinated: true }] }
+    await flushPromises()
+    await wrapper.get('.delivery-button').trigger('click')
+    const decide = () => wrapper.findAll('tbody button').find((button) => button.text() === 'Klären')!
+    await decide().trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[role=alert]').text()).toBe('Auftrag nicht verfügbar')
+    await decide().trigger('click')
+    await flushPromises()
+    expect(wrapper.get('.job-dialog').text()).toContain('Erneut beauftragen')
+  })
+  it('führt vom wartenden zum belegenden Auftrag', async () => {
+    const { wrapper, pinia } = mountWithApp(InboxMessageDeliveries, { props: { message } })
+    mounted = wrapper
+    const open = vi.spyOn(useInboxChatOpenStore(pinia), 'openChat').mockResolvedValue(true)
+    const blockedBy = { threadId, messageId: recipientId }
+    useInboxDelivery(pinia).snapshot = {
+      ...snapshot,
+      deliveries: [{ ...row, status: 'blocked', reason: 'recipient-busy', coordinated: true, blockedBy }]
+    }
+    await flushPromises()
+    await wrapper.get('.delivery-button').trigger('click')
+    await wrapper.get('tbody button').trigger('click')
+    expect(open).toHaveBeenCalledWith(threadId, recipientId)
+    expect(wrapper.find('dialog').exists()).toBe(false)
+  })
   it('unterscheidet Fragen, Freigaben, Grenzen und Fehler und öffnet die konkrete Zustellung', async () => {
     const { wrapper, pinia } = mountWithApp(InboxAttentionLinks)
     mounted = wrapper

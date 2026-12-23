@@ -1,25 +1,40 @@
-import type { AbsolutePath } from '../../../shared/brands'
+import type { AbsolutePath, EventId } from '../../../shared/brands'
+import type { CoreEvent } from '../../../shared/contract/events'
 import { readTicket } from '../../../shared/workflow/markdown'
 import { relativePath } from '../../../shared/workflow/paths'
 import type { WatchedEvent } from '../../../shared/workflows/triggers'
 import type { EnvironmentFiles } from '../../ports/environment-files'
-import type { GitCli } from '../../ports/git-cli'
+import type { GitWorkflow } from '../../ports/git'
 
+/** Die Antwort von `events.since`: die Ereignisse nach dem Cursor, oder `expired`. */
+export type JournalPage = { events: CoreEvent[]; more: boolean } | { reason: 'expired' }
+
+/**
+ * Was Auslöser und Warteknoten von der Welt lesen (architecture/129): die Uhr für Zeitpläne und Zeitgeber, den Zustand
+ * einer Kurzform (`read`) nur nach einem Ereignis oder einmal beim Öffnen, und das Journal der Ereignisse.
+ */
 export interface TriggerSources {
+  /** Bei einer Lücke den Board-Stand erneuern, ohne daraus einen Auftrag zu erfinden. */
+  refreshTickets?: () => void
+  accepts?: ((event: CoreEvent) => boolean) | undefined
   now: () => number
   read: (event: WatchedEvent) => Promise<string | undefined>
+  /** Die `id` des neuesten Ereignisses, das der Hauptprozess sah: der Cursor einer neuen Aktivierung. */
+  latest?: (() => EventId | undefined) | undefined
+  /** Nachlesen aus dem Journal (`events.since`), wie eine Verbindung es sieht. */
+  since?: ((cursor: EventId) => Promise<JournalPage>) | undefined
 }
 
 export function projectEvents(
   environment: AbsolutePath,
   files: EnvironmentFiles,
-  git: Pick<GitCli, 'head'>
+  git: Pick<GitWorkflow, 'head'>
 ): TriggerSources {
   async function readHead() {
     const result = await git.head(environment)
-    if ('reason' in result) return undefined
-    if (result.exitCode === 1) return 'missing'
-    return result.exitCode === 0 ? result.stdout.trim() : undefined
+    if ('value' in result) return result.value.trim()
+    // Noch kein Commit: wie eine fehlende Datei. Jeder andere Grund heißt „nicht lesbar“.
+    return result.reason === 'no-commit' ? 'missing' : undefined
   }
 
   async function read(event: WatchedEvent) {

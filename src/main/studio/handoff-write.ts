@@ -22,7 +22,8 @@ import type { EnvironmentFiles } from '../ports/environment-files'
 import { readDesignSystem } from './design-systems-read'
 import { readNoteText } from './note-file'
 import { noteEntry } from './notes'
-import { prototypeEntry, STUDIO_FOLDER } from './read'
+import { STUDIO_FOLDER } from '../../shared/studio/folder'
+import { prototypeEntry } from './read'
 
 const HANDOFFS_FOLDER = childEntry(STUDIO_FOLDER, 'handoffs')
 

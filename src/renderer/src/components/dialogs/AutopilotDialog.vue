@@ -33,6 +33,7 @@ const sidebar = useSidebarActions()
 const t = useMessages()
 
 const busy = ref(false)
+const disabled = computed(() => busy.value || autopilot.view?.runningHeadless)
 const failure = ref<string>()
 
 const summary = computed(() => autopilotSummary(autopilot.view, board.config?.columns ?? []))
@@ -44,7 +45,7 @@ onUnmounted(() => autopilot.dialogOpen(false))
 
 /** Der Schalter: Ein Fehler steht im Fuß. */
 async function run(action: () => Promise<AutopilotOutcome>): Promise<void> {
-  if (busy.value) return
+  if (disabled.value) return
   busy.value = true
   failure.value = undefined
   const result = await action()
@@ -114,7 +115,7 @@ function openSettings(): void {
           type="button"
           class="button"
           :class="[action, { primary: footer.primary === action }]"
-          :disabled="busy"
+          :disabled="disabled"
           @click="toggleActions[action]"
         >
           {{ t.autopilot.actions[action] }}

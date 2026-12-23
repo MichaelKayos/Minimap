@@ -69,7 +69,7 @@ describe('Seitenleiste: Arbeitsstände des Projekts (M15, Ticket 53)', () => {
   it('die Gruppe Worktrees gehört zur Kern-Erweiterung Worktrees: abgeschaltet fehlt sie (erweiterungen/08)', async () => {
     const { wrapper } = await panel()
     expect(wrapper.find('#sidebar-panel-worktrees').exists()).toBe(true)
-    useSettingsStore().set('disabledPlugins', ['worktrees'])
+    useSettingsStore().set('pluginSwitches', { worktrees: 'off' })
     await flushPromises()
     expect(wrapper.find('#sidebar-panel-worktrees').exists()).toBe(false)
     expect(titles(wrapper)).toEqual(['Ribbon', 'Git-Leiste'])

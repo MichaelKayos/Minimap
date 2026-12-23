@@ -6,11 +6,12 @@ import { RIBBON_AREAS, ribbonAreas } from '@src/shared/ribbon-areas'
 const texts = de.sidebar.ribbon
 
 function setup(patch: Partial<RibbonState> = {}) {
-  const actions = { pick: vi.fn(), settings: vi.fn(), setExpanded: vi.fn() }
+  const actions = { pick: vi.fn(), imports: vi.fn(), settings: vi.fn(), setExpanded: vi.fn() }
   const state: RibbonState = {
     host: { id: 'win32' },
     current: 'features',
     visible: RIBBON_AREAS,
+    onImports: false,
     onSettings: false,
     expanded: true,
     narrow: false,
@@ -73,20 +74,22 @@ describe('ribbonGroups: die Knöpfe des Ribbons (app-rahmen/65, infrastructure/2
     void areas[2]!.run()
     expect(actions.pick).toHaveBeenCalledWith(ribbonAreas[2]!.id)
     void end[0]!.run()
-    expect(actions.settings).toHaveBeenCalled()
+    expect(actions.imports).toHaveBeenCalled()
     void end[1]!.run()
+    expect(actions.settings).toHaveBeenCalled()
+    void end[2]!.run()
     expect(actions.setExpanded).toHaveBeenCalledWith(false)
   })
 
   it('beschriftet Ein-/Ausklappen nach dem Zustand und lässt es im schmalen Fenster weg', () => {
-    expect(setup({ expanded: false }).end[1]).toMatchObject({ icon: 'right', name: texts.expand })
-    expect(setup({ expanded: true }).end[1]).toMatchObject({ icon: 'left', name: texts.collapse })
-    expect(setup({ narrow: true }).end.map(({ id }) => id)).toEqual(['ribbon-settings'])
+    expect(setup({ expanded: false }).end[2]).toMatchObject({ icon: 'right', name: texts.expand })
+    expect(setup({ expanded: true }).end[2]).toMatchObject({ icon: 'left', name: texts.collapse })
+    expect(setup({ narrow: true }).end.map(({ id }) => id)).toEqual(['ribbon-imports', 'ribbon-settings'])
   })
 
   it('markiert die Einstellungen als Seite, wenn sie offen sind', () => {
-    expect(setup({ onSettings: true }).end[0]!.current).toBe('page')
-    expect(setup().end[0]!.current).toBeUndefined()
+    expect(setup({ onSettings: true }).end[1]!.current).toBe('page')
+    expect(setup().end[1]!.current).toBeUndefined()
   })
 })
 

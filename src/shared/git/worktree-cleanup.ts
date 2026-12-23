@@ -31,6 +31,7 @@ export const CLEAN_UP_REASONS = [
   'base-elsewhere',
   'unmerged',
   'git',
+  'pr-protected',
   'remove-refused',
   'timeout',
   'branch-kept'
@@ -150,7 +151,10 @@ export function cleanUpRefusal({
   if (!baseCheckedOut) return 'base-elsewhere'
   if (running) return 'running'
   if (locked && !own) return 'locked'
-  if (state.squash) return undefined
+  return state.squash ? undefined : ancestryRefusal(mergedIntoMain)
+}
+
+function ancestryRefusal(mergedIntoMain: boolean | undefined): CleanUpReason | undefined {
   if (mergedIntoMain === undefined) return 'git'
   return mergedIntoMain ? undefined : 'unmerged'
 }

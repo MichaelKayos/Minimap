@@ -1,8 +1,9 @@
 import type { AgentProviderId } from '../../../shared/agent-provider'
 import type { SessionId } from '../../../shared/brands'
+import { offersStartProfile } from '../../../shared/cli-calls/start-profiles'
 import type { ExtensionTarget } from '../../../shared/extension-tools/tools'
 import { models, type NewSessionChoices, type NewSessionRequest, type SessionModel } from '../../../shared/new-session'
-import type { ProviderTarget } from '../../../shared/sessions/provider-offer'
+import type { ProviderTarget } from '../../../shared/sessions/provider-target'
 import type { TemplateAgent } from '../../../shared/workflow/template-agent'
 import type { SessionTemplate } from '../../../shared/workflow/templates'
 import type { Feature } from '../../../shared/workflow/model'
@@ -143,11 +144,16 @@ export function applyProviderOverrides(
   const preferredModel = overrides.model ?? choices.model
   if (providerId === 'gemini') {
     const model = preferredModel && !models.some((item) => item === preferredModel) ? preferredModel : undefined
-    const { permissionMode: _ignoredPermission, model: _ignoredModel, ...rest } = choices
-    return { ...rest, providerId, ...(model !== undefined && { model }) }
+    const { profile, model: _ignoredModel, ...rest } = choices
+    return {
+      ...rest,
+      providerId,
+      ...(offersStartProfile('gemini', profile) && { profile }),
+      ...(model !== undefined && { model })
+    }
   }
   const model = preferredModel && models.some((item) => item === preferredModel) ? preferredModel : undefined
-  const { mode: _ignoredMode, model: _ignoredModel, ...rest } = choices
+  const { model: _ignoredModel, ...rest } = choices
   return {
     ...rest,
     ...(providerId !== undefined && { providerId }),

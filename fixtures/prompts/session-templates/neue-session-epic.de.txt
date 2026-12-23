@@ -1,0 +1,10 @@
+Wir arbeiten am Epic „Konto“. Lies zuerst CLAUDE.md und docs/agents/issue-tracker.md.
+
+Beschreibung: Alles rund ums Konto.
+
+Zum Epic gehören diese Features, jedes mit seinen Tickets unter <Ordner>/issues/:
+- Anmeldung: .scratch/anmeldung/spec.md
+
+Ein Feature gehört zum Epic durch die Zeile epic: "konto" in der Frontmatter seiner spec.md.
+
+Warte auf meine nächste Nachricht.

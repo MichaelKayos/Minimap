@@ -5,7 +5,10 @@
  */
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import * as v from 'valibot'
 import { contract } from '@src/shared/contract'
+import type { OutputOf } from '@src/shared/contract/define'
+import { extensionId } from '@src/shared/contract/events/extension-switch'
 import { useUserExtensionsStore } from '@src/renderer/src/stores/user-extensions'
 import { fakeApi } from '../../../api-module'
 
@@ -62,7 +65,7 @@ describe('Neuladen einer Erweiterung (erweiterungen/13)', () => {
     const stop = store.listen()
     await store.load()
     await store.run('kosten', 'zaehlen')
-    api.emit('userExtensions.reloaded', { id: 'kosten' })
+    api.emitEvent('extension.reloaded', { extension: v.parse(extensionId, 'kosten'), kind: 'user' })
     await vi.waitFor(() => expect(listed).toHaveBeenCalledTimes(2))
     await store.run('kosten', 'zaehlen')
     expect(loadBundle).toHaveBeenLastCalledWith('minimap-extension://kosten/dist/renderer.js?reload=1')
@@ -76,5 +79,22 @@ describe('Neuladen einer Erweiterung (erweiterungen/13)', () => {
       { id: 'kosten', development: true },
       { id: 'andere', development: undefined }
     ])
+  })
+})
+
+describe('Zwei Lesungen zugleich', () => {
+  it('wer auf eine überholte Lesung wartet, sieht danach den Stand der neuesten (Vertrauensfrage beim Öffnen)', async () => {
+    type Listed = OutputOf<typeof contract.userExtensions.list>
+    let answerSecond: (value: Listed) => void = () => {}
+    const answers: Promise<Listed>[] = [Promise.resolve([]), new Promise<Listed>((done) => (answerSecond = done))]
+    api.answer(contract.userExtensions.list, () => answers.shift() ?? Promise.resolve([]))
+    const store = useUserExtensionsStore()
+    // Die erste Antwort kommt zuerst, ist aber schon überholt: Ihr Aufrufer wartet auf die zweite.
+    const seen = store.load().then(() => store.list.map(({ id }) => id))
+    const second = store.load()
+    await new Promise((done) => setTimeout(done, 0))
+    answerSecond([{ id: 'neu', place: 'folder', state: { kind: 'untrusted' }, hash: 'a'.repeat(64) }])
+    expect(await seen).toEqual(['neu'])
+    await second
   })
 })

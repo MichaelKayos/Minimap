@@ -10,9 +10,14 @@
  * Was an der Auftragsdatei scheitert, hat einen eigenen Grund: `gone` (sie fehlt),
  * `busy` (sie ändert sich gerade oder ist gesperrt; noch einmal melden lohnt),
  * `failed` (Lesen oder Schreiben geht nicht). `invalid` heißt nur: falsche Angaben.
+ *
+ * Prüfnachweis (agent-driven-interactions/63): Die Antwort nennt die zuletzt geprüfte Fassung des Prototyps und zählt
+ * nur die App-geprüften Belege dieser Fassung; ohne solche bleibt sie „nicht geprüft“. Ein Beleg einer früheren
+ * Fassung bürgt nicht für die neue.
  */
 import { childEntry, type AbsolutePath, type EntryPath, type SessionId } from '../../shared/brands'
 import { gitFolder } from '../../shared/git/worktrees'
+import type { HandoffRecord } from '../../shared/studio/handoff'
 import type { HandoffBodyWords } from '../../shared/studio/handoff-result'
 import { withAgentNote } from '../../shared/studio/handoff-result-write'
 import type { StudioRefusal } from '../../shared/studio/studio-refusal'
@@ -20,7 +25,7 @@ import type { ReportResultInput } from '../../shared/studio/studio-tool'
 import type { EnvironmentFiles, UpdateResult } from '../ports/environment-files'
 import type { FileReason } from '../../shared/file-problem'
 import type { Logger } from '../ports/logger'
-import type { HandoffJournal } from './handoff-journal'
+import type { HandoffJournal } from '../ports/studio-profile'
 import { HANDOFFS_FOLDER } from './handoff-read'
 
 type Answer = { ok: true; result?: unknown } | { reason: StudioRefusal }
@@ -42,6 +47,8 @@ interface ReportParts {
   /** Die Wörter, mit denen die Zeilen entstehen, und alle, in denen die Datei entstanden sein kann. */
   words(): { write: HandoffBodyWords; known: readonly HandoffBodyWords[] }
   log: Pick<Logger, 'error'>
+  /** Die zuletzt gültig geprüfte Fassung des Prototyps unter diesem Grant (agent-driven-interactions/63). */
+  checkedVersion?: ((grantId: string, prototype: string) => number | undefined) | undefined
 }
 
 /** So oft versucht es das Schreiben, wenn die Datei sich zwischen Lesen und Schreiben ändert. */
@@ -53,9 +60,20 @@ function fileRefusal(reason: FileReason): StudioRefusal {
   return reason === 'changed' || reason === 'locked' ? 'busy' : 'failed'
 }
 
+/** Was die App für die geprüfte Fassung belegt hat: die Fassung, bestandene und gescheiterte Belege. */
+function proof(parts: ReportParts, grant: { id?: string | undefined }, record: HandoffRecord) {
+  const version = grant.id === undefined ? undefined : parts.checkedVersion?.(grant.id, record.prototype)
+  if (version === undefined) return { check: 'unchecked' as const }
+  const ofVersion = (record.checks ?? []).filter((check) => check.version === version)
+  const passed = ofVersion.filter((check) => check.passed).length
+  const failed = ofVersion.length - passed
+  // „geprüft“ nur mit bestandenem Beleg und ohne gescheiterten in derselben Fassung.
+  return { check: passed && !failed ? ('checked' as const) : ('unchecked' as const), version, passed, failed }
+}
+
 export async function reportResult(
   parts: ReportParts,
-  grant: { environment: AbsolutePath; root: AbsolutePath; session: SessionId },
+  grant: { id?: string | undefined; environment: AbsolutePath; root: AbsolutePath; session: SessionId },
   input: ReportResultInput
 ): Promise<Answer> {
   const record = parts.journal.of(grant.environment).find(({ id }) => id === input.task)
@@ -82,7 +100,10 @@ export async function reportResult(
     const text = withAgentNote(read.text, write, known, reported)
     const written = await parts.files.update(root, entry, () => text, { expect: { version: read.version } })
     if (!('reason' in written)) {
-      return { ok: true, result: { accepted: true, task: record.id, feedback: input.feedback, check: 'unchecked' } }
+      return {
+        ok: true,
+        result: { accepted: true, task: record.id, feedback: input.feedback, ...proof(parts, grant, record) }
+      }
     }
     if (written.reason !== 'changed') {
       parts.log.error('Ergebnis aus report_result', `${record.id}: ${written.reason}`)

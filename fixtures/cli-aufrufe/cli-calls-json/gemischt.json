@@ -1,0 +1,4 @@
+{
+  "version": 1,
+  "programs": { "claude": "nicht/absolut", "gemini": "/opt/agy", "antigravity": "/opt/agy/bin/agy" }
+}

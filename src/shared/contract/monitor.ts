@@ -11,6 +11,8 @@
  * je Session, ohne Aktion.
  */
 import * as v from 'valibot'
+import { extensionSample } from '../diagnostics/extension'
+import { observationSchema } from '../diagnostics/observation'
 import { terminalIdSchema } from '../brands'
 import { APP_PROCESS_KINDS, PROCESS_COMMAND_MAX, type MonitorSnapshot } from '../system-monitor/snapshot'
 import { event, message, none, request, nothing, schemaOf } from './define'
@@ -52,6 +54,9 @@ const claudeCode = v.variant('state', [
 const snapshot = schemaOf<MonitorSnapshot>()(
   v.object({
     terminals: v.array(terminal),
+    instance: v.exactOptional(v.pipe(v.number(), v.integer(), v.minValue(1))),
+    extensionSamples: v.exactOptional(v.pipe(v.array(extensionSample), v.maxLength(64))),
+    observations: v.exactOptional(v.pipe(v.array(observationSchema), v.maxLength(3))),
     claudeCode,
     memory: v.exactOptional(v.object({ totalBytes: amount, usedBytes: amount })),
     app: v.array(
@@ -77,5 +82,5 @@ export const monitor = {
    * Shell). `false`: Das Terminal ist nicht mehr offen. Ändert nichts im Backend.
    */
   show: request('monitor.show', { in: v.object({ terminalId: terminalIdSchema }), out: v.boolean(), reads: true }),
-  snapshot: event('monitor.snapshot', snapshot)
+  snapshot: event('monitor.snapshot', snapshot, { role: 'state' })
 }

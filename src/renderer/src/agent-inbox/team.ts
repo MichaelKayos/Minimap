@@ -2,7 +2,7 @@ import type { InboxProfileFields, InboxProfileWrite } from '../../../shared/agen
 import type { AgentProfile } from '../../../shared/agent-profiles/model'
 import type { Messages } from '../../../shared/i18n'
 import { profilePresets, presetRights, type ProfilePreset } from '../../../shared/agent-inbox/profile-presets'
-import { editableProfile } from './profiles'
+import { confirmsSave, editableProfile } from './profiles'
 
 const allRoles = Object.keys(profilePresets).filter((key): key is ProfilePreset => Object.hasOwn(profilePresets, key))
 export const teams = {
@@ -81,3 +81,10 @@ export function teamCommand(row: Member, members: Member[], version?: string): I
   const fields = { ...row.fields, allowedTargets: contactsOf(row, members) }
   return version ? { kind: 'edit', id: row.id, version, fields } : { kind: 'new', id: row.id, fields }
 }
+
+/**
+ * Ob „Übernehmen“ erst auf „Bestätigen“ wartet (cli-aufrufe/41, Q11, Q16): sobald einer der geprüften Schreibbefehle
+ * ein Profil mit `full` speichert, auch wenn es `full` schon hatte und nur seine Kontakte ändert; wie im Profileditor.
+ */
+export const teamConfirmsSave = (prepared: readonly InboxProfileWrite[]): boolean =>
+  prepared.some((command) => confirmsSave(command.fields))

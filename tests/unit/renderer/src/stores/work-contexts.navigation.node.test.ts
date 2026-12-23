@@ -91,7 +91,7 @@ describe('Arbeitsstände beim Navigieren (M15, Ticket 53)', () => {
     await store.load()
     api.answer(contract.workContexts.list, () => ({ value: [summary(b, 'B')] }))
     api.answer(contract.workContexts.archive, () => ({ value: [{ ...summary(a, 'A'), state: 'archived' as const }] }))
-    api.emit('workContexts.lifecycleChanged', { id: a })
+    api.emit('workContexts.lifecycleChanged', { id: a, at: 1 })
     await vi.waitFor(() => expect(store.contexts.map(({ id }) => id)).toEqual([b]))
     await vi.waitFor(() => expect(store.exists(a)).toBe(true))
   })

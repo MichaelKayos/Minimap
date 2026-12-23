@@ -11,10 +11,12 @@ import AppIcon from '../ui/AppIcon.vue'
 const props = defineProps<{
   icon: InstanceType<typeof AppIcon>['$props']['name']
   name: string
+  /** Die Sprache des Namens, wenn er aus dem Katalog einer Nutzer-Erweiterung kommt (Q19, erweiterungen/29). */
+  nameLang?: 'de' | 'en' | undefined
   /** Ausgeklappt: Name und Zähler neben dem Symbol. */
   open: boolean
   /** Der Zähler unter dem Namen; eine Statusfarbe nur mit Wort (Entscheidung 13). */
-  word?: { text: string; tone?: 'needs-you' | 'running' | undefined } | undefined
+  word?: { text: string; tone?: 'needs-you' | 'running' | undefined; lang?: 'de' | 'en' | undefined } | undefined
   /** Die Zahl auf dem Symbol, eingeklappt. */
   badge?: string | undefined
 }>()
@@ -26,8 +28,8 @@ const wordClass = computed(() => (props.word?.tone ? ['status-word', `status-${p
   <button type="button" class="ribbon-item" :class="{ open }">
     <AppIcon :name="icon" />
     <span v-if="open" class="text">
-      <span class="label truncate">{{ name }}</span>
-      <span v-if="word" class="word truncate" :class="wordClass">{{ word.text }}</span>
+      <span class="label truncate" :lang="nameLang">{{ name }}</span>
+      <span v-if="word" class="word truncate" :class="wordClass" :lang="word.lang">{{ word.text }}</span>
     </span>
     <!-- Die Zahl auf der Ecke ist für Vorleser still: Das Wort steht im Namen des Knopfs. -->
     <span v-else-if="badge" class="badge" aria-hidden="true">{{ badge }}</span>

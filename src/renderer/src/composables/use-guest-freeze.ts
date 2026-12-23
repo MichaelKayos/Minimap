@@ -3,6 +3,7 @@ import type { ViewportSize } from '../../../shared/browser'
 import { api } from '../app/api'
 import { coversGuest } from '../browser/covering'
 import { createFreezer } from '../browser/freeze'
+import { useAgentAccessStore } from '../stores/agent-access'
 import { useDrawerStore } from '../stores/drawer'
 import { useNoticesStore } from '../stores/notices'
 import { useOverlaysStore } from '../stores/overlays'
@@ -28,6 +29,7 @@ export function useGuestFreeze(options: {
   const overlays = useOverlaysStore()
   const drawer = useDrawerStore()
   const notices = useNoticesStore()
+  const access = useAgentAccessStore()
   /** Die Aufnahme als `blob:`-Adresse (CSP `img-src 'self' blob:`). */
   const image = shallowRef<string>()
   /**
@@ -45,7 +47,7 @@ export function useGuestFreeze(options: {
         overlays: overlays.stack.length - Number(!!options.ownerDialog?.()),
         drawer: drawer.visible,
         rightDrawer: drawer.rightDrawerVisible,
-        operations: notices.stackShown
+        operations: notices.stackShown || access.access.requests.length > 0
       }) ||
       (options.holding?.() ?? false)
   )

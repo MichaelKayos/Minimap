@@ -7,7 +7,7 @@ import type { InboxCoordinator } from './coordinator'
 import type { InboxClaims } from './claims'
 import { scanProfiles, type InboxScan } from './scan'
 import type { EnvironmentFiles } from '../ports/environment-files'
-import type { AppData } from '../ports/app-data'
+import type { InboxProfile } from '../ports/inbox-profile'
 import type { ToolCall, ArgumentsOf } from './mcp-tools'
 
 export type Peer = InboxRoot & InboxPeer
@@ -17,7 +17,7 @@ export interface McpParts {
   claims: InboxClaims
   access: InboxAccess
   files: EnvironmentFiles
-  data: AppData
+  data: InboxProfile
   desktop?: boolean
   readDelivery?: import('./delivery-service').InboxDelivery['read']
   managed?: { handle(peer: Peer, request: ToolCall): Promise<unknown> } | undefined

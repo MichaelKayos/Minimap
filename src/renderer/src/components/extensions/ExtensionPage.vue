@@ -36,7 +36,7 @@ const title = computed(() => store.pageTitle(props.page, currentLanguage()))
 /** Schlug sie fehl, mit Grund; läuft sie sonst nicht: „aus“; sonst lud die Seite nicht. */
 const word = computed(() => {
   if (!t.value || !shown.value || !('reason' in shown.value)) return undefined
-  const failed = store.failureOf(props.page.slice(0, props.page.indexOf('.')))
+  const failed = store.pageFailure(props.page)
   if (failed) return stateWord({ kind: 'failed', reason: failed })
   return shown.value.reason === 'not-running'
     ? stateWord({ kind: 'off' })

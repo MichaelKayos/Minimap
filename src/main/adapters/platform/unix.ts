@@ -110,10 +110,12 @@ export interface UnixFlavor {
 }
 
 /**
- * Eine POSIX-Plattform (ADR 0007): `findClaude` liest einmal über die Login-Shell,
+ * Eine POSIX-Plattform (ADR 0007): `locateClaude` liest einmal über die Login-Shell,
  * wo `claude` liegt und welche Variablen gelten. Danach starten Aufrufe und
  * Terminals das Programm direkt. Ist `claude` ein Alias oder eine Funktion,
  * oder ist die Auflösung noch nicht da, geht es wie bisher über die Shell.
+ * Ein gewählter Pfad (cli-aufrufe/07) ersetzt das gefundene Programm; die Variablen
+ * der Login-Shell bleiben.
  */
 export function createUnixPlatform(
   flavor: UnixFlavor,
@@ -124,10 +126,13 @@ export function createUnixPlatform(
   let pending: Promise<ClaudeRuntime> | undefined
   /** Die letzte fertige Auflösung, für das Terminal, das nicht warten kann. */
   let resolved: ClaudeRuntime | undefined
+  /** Der gewählte Pfad aus der Programmsuche; `undefined`: was die Login-Shell findet. */
+  let chosen: string | undefined
 
   function resolveAfresh(): Promise<ClaudeRuntime> {
     const run = shell(flavor.resolveScript).then((result) => {
-      const runtime = parseClaudeRuntime(result.stdout)
+      const found = parseClaudeRuntime(result.stdout)
+      const runtime: ClaudeRuntime = chosen ? { kind: 'direct', file: chosen, env: found.env } : found
       if (pending === run) resolved = runtime
       return runtime
     })
@@ -143,11 +148,11 @@ export function createUnixPlatform(
 
   return {
     id: flavor.id,
-    async findClaude() {
+    async locateClaude(file) {
+      chosen = file
       const found = await resolveAfresh()
-      if (found.kind === 'direct') return { stdout: found.file, stderr: '', exitCode: 0 }
-      if (found.kind === 'shell') return { stdout: `claude: ${found.reason}`, stderr: '', exitCode: 0 }
-      return { stdout: '', stderr: '', exitCode: 1 }
+      if (found.kind === 'direct') return { file: found.file }
+      return found.kind === 'shell' ? { file: 'claude', shell: found.reason } : undefined
     },
     async runClaude(args, options) {
       const found = await runtime().catch(() => undefined)

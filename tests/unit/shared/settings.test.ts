@@ -33,10 +33,12 @@ describe('Liste der Einstellungen (app-rahmen/50)', () => {
       ribbonOrder: [],
       ribbonHidden: [],
       sidebarTabs: {},
+      projectMapView: {},
       nativeCompanions: {},
       defaultProvider: 'claude',
       preferredSessionKind: 'terminal',
       providerActions: {},
+      claudeSafeMode: false,
       recentSessionTemplates: [],
       sessionsLayout: 'cards',
       backlogCollapsed: {},
@@ -57,11 +59,15 @@ describe('Liste der Einstellungen (app-rahmen/50)', () => {
       contextThresholds: [70, 85, 95],
       closeHintShown: false,
       closeButton: 'tray',
-      disabledPlugins: [],
+      pluginSwitches: {},
       mcpEndpointAutoStart: false,
       mcpEndpointPort: 47615,
       mcpServerExtensions: true,
       mcpServerInbox: true,
+      mcpServerMinimap: true,
+      agentApiAccess: {},
+      interactionsDefault: false,
+      interactionsSkill: false,
       ollamaPort: 11434,
       ollamaModel: null,
       ollamaFolderModels: {},
@@ -69,6 +75,18 @@ describe('Liste der Einstellungen (app-rahmen/50)', () => {
       ollamaMcpServers: [],
       ollamaFolderMcpServers: {}
     })
+  })
+
+  it('vorab erteilte Zugriffe der Agenten-API (agenten-zugriff/07): ungültige Teile fallen weg und gelten als Aus', () => {
+    const { values, invalid } = readSettings({
+      agentApiAccess: {
+        '/u': { 'agent:minimap': 'see', 'client:codex-1': 'admin', 'human:owner': 'view', 'client:c2': 'off' },
+        '/v': 'see'
+      }
+    })
+    expect(invalid).toEqual([])
+    expect(values.agentApiAccess).toEqual({ '/u': { 'agent:minimap': 'see', 'client:c2': 'off' } })
+    expect(readSettings({ agentApiAccess: ['see'] })).toMatchObject({ values: { agentApiAccess: {} } })
   })
 
   it('MCP-Server für Ollama (ollama-integration/11): aus beiden Listen fallen nur die ungültigen Server', () => {
@@ -125,11 +143,40 @@ describe('Liste der Einstellungen (app-rahmen/50)', () => {
   it('abgeschaltete Erweiterungen (erweiterungen/07): eine fremde Kennung fällt weg, die übrigen bleiben', () => {
     const { values, invalid } = readSettings({ disabledPlugins: ['system-monitor', 'Kein Name', 7, 'inbox'] })
     expect(invalid).toEqual([])
-    expect(values.disabledPlugins).toEqual(['system-monitor', 'inbox'])
+    expect(values.pluginSwitches).toEqual({ 'system-monitor': 'off', inbox: 'off' })
     expect(readSettings({ disabledPlugins: 'system-monitor' })).toMatchObject({
-      values: { disabledPlugins: [] },
-      invalid: ['disabledPlugins']
+      values: { pluginSwitches: {} },
+      invalid: []
     })
+  })
+
+  it('Schalter mit Vorgabe (erweiterungen/37): ohne Eintrag leer, eine fremde Kennung oder ein fremder Zustand fällt weg', () => {
+    expect(readSettings({}).values.pluginSwitches).toEqual({})
+    const { values, invalid } = readSettings({
+      pluginSwitches: { inbox: 'off', canvas: 'on', 'Kein Name': 'off', worktrees: 'vielleicht' }
+    })
+    expect(invalid).toEqual([])
+    expect(values.pluginSwitches).toEqual({ inbox: 'off', canvas: 'on' })
+  })
+
+  it('ein gespeichertes disabledPlugins gilt als „aus“, ein ausdrücklicher Schalter gewinnt (erweiterungen/37)', () => {
+    const stored = { disabledPlugins: ['inbox', 'canvas'], pluginSwitches: { inbox: 'on' } }
+    expect(readSettings(stored).values.pluginSwitches).toEqual({ inbox: 'on', canvas: 'off' })
+    expect(readSettings(stored).values).not.toHaveProperty('disabledPlugins')
+  })
+
+  it('ausdrücklich gewinnt auch an der Grenze von 200 Einträgen; die alten füllen nur auf (erweiterungen/37)', () => {
+    const ids = Array.from({ length: 200 }, (_, index) => `alt-${index}`)
+    const explicit = { 'alt-199': 'on', neu: 'on' } as const
+    const switches = readSettings({ disabledPlugins: ids, pluginSwitches: explicit }).values.pluginSwitches
+    expect(Object.keys(switches)).toHaveLength(200)
+    expect(switches).toMatchObject(explicit)
+    expect(switches['alt-0']).toBe('off')
+  })
+
+  it('merkt den Reiter Umgebung der Begleitfläche je Session (native-agent-sessions/57)', () => {
+    const { values } = readSettings({ nativeCompanions: { a: 'environment', b: 'team', c: 'unbekannt' } })
+    expect(values.nativeCompanions).toEqual({ a: 'environment', b: 'team' })
   })
 
   it('behält gültige Faltungen, wenn ein anderer Dateieintrag beschädigt ist', () => {
@@ -227,6 +274,20 @@ describe('Liste der Einstellungen (app-rahmen/50)', () => {
       })
       expect(invalid).toEqual([])
       expect(values).toMatchObject({ sidebarTabs: { '/b': 'inbox' }, ribbonOrder: ['studio'], ribbonHidden: [] })
+    })
+
+    it('ein Bereich einer Nutzer-Erweiterung bleibt gemerkt, auch wenn sie fehlt; andere Formen fallen weg (erweiterungen/29)', () => {
+      const { values, invalid } = readSettings({
+        sidebarTabs: { '/a': 'weg.liste', '/b': 'a.b.c', '/c': 'Weg.liste' },
+        ribbonOrder: ['studio', 'weg.liste', 'fremd', 'a.b.c'],
+        ribbonHidden: ['weg.liste', 'Weg.liste']
+      })
+      expect(invalid).toEqual([])
+      expect(values).toMatchObject({
+        sidebarTabs: { '/a': 'weg.liste' },
+        ribbonOrder: ['studio', 'weg.liste'],
+        ribbonHidden: ['weg.liste']
+      })
     })
 
     it('nimmt jeden der sieben Ribbon-Bereiche und die früheren „worktrees“ und „sessions“ an', () => {

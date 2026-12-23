@@ -1,3 +1,4 @@
+import { jsonWorkflows } from '@src/main/adapters/app-data/workflow-profile'
 import { afterEach, beforeEach, it, expect, vi } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -40,11 +41,11 @@ function ok(result: object) {
 }
 function setup() {
   const data = createAppData((name) => join(folder, name))
-  const runs = createWorkflowRuns(data, environment)
+  const runs = createWorkflowRuns(jsonWorkflows(data), environment)
   const execute = vi.fn<WorkflowExecutor['execute']>(async () => ({ value: { kind: 'complete' } }))
   function open() {
     return createRunMonitor({
-      data,
+      data: jsonWorkflows(data),
       environment,
       library: {
         version: async ({ id }) => ({
@@ -84,40 +85,43 @@ function setup() {
 it.each([
   ['stop', 'stopped'],
   ['cancel', 'cancelled']
-] as const)('überträgt %s nach Neustart auf alle Aufrufe, aber nicht auf Abzweigung und Neustart', (kind, status) => {
-  const { runs, start, last, read, wait, open, execute } = setup()
-  start('root')
-  const branch = start('branch', 'root')
-  ok(runs.apply({ ...branch, kind: 'fail' }, 1))
-  const ref = wait('inner', 'branch')
-  ok(runs.fork('inner', 2, 'fork'))
-  ok(runs.restart('branch', 2, 'restart'))
-  wait('outside', 'restart')
-  const monitor = open()
-  const prior = last('root')
-  ok(monitor.control({ kind, runId: 'root', sequence: prior.sequence }))
-  for (const id of ['root', 'branch', 'inner']) expect(last(id).state.status).toBe(status)
-  expect(read('inner').source?.kind).toBe('call')
-  expect(read('fork').source?.kind).toBe('fork')
-  expect(read('restart').source?.kind).toBe('restart')
-  expect(last('fork').state.status).toBe('blocked')
-  expect(last('restart').state.status).toBe('blocked')
-  expect(last('outside').state.status).toBe('waiting')
-  expect(
-    monitor.control({
-      kind: 'answer',
-      runId: 'inner',
-      sequence: last('inner').sequence,
-      invocationId: ref.invocationId,
-      questionId: 'q',
-      answer: 'yes'
-    })
-  ).toHaveProperty('reason')
-  const count = read('inner').checkpoints.length
-  open()
-  expect(read('inner').checkpoints).toHaveLength(count)
-  expect(execute).not.toHaveBeenCalled()
-})
+] as const)(
+  'überträgt %s nach Neustart auf alle Aufrufe, aber nicht auf Abzweigung und Neustart',
+  async (kind, status) => {
+    const { runs, start, last, read, wait, open, execute } = setup()
+    start('root')
+    const branch = start('branch', 'root')
+    ok(runs.apply({ ...branch, kind: 'fail' }, 1))
+    const ref = wait('inner', 'branch')
+    ok(runs.fork('inner', 2, 'fork'))
+    ok(runs.restart('branch', 2, 'restart'))
+    wait('outside', 'restart')
+    const monitor = open()
+    const prior = last('root')
+    ok(await monitor.control({ kind, runId: 'root', sequence: prior.sequence }))
+    for (const id of ['root', 'branch', 'inner']) expect(last(id).state.status).toBe(status)
+    expect(read('inner').source?.kind).toBe('call')
+    expect(read('fork').source?.kind).toBe('fork')
+    expect(read('restart').source?.kind).toBe('restart')
+    expect(last('fork').state.status).toBe('blocked')
+    expect(last('restart').state.status).toBe('blocked')
+    expect(last('outside').state.status).toBe('waiting')
+    expect(
+      await monitor.control({
+        kind: 'answer',
+        runId: 'inner',
+        sequence: last('inner').sequence,
+        invocationId: ref.invocationId,
+        questionId: 'q',
+        answer: 'yes'
+      })
+    ).toHaveProperty('reason')
+    const count = read('inner').checkpoints.length
+    open()
+    expect(read('inner').checkpoints).toHaveLength(count)
+    expect(execute).not.toHaveBeenCalled()
+  }
+)
 
 it('beendet alte abgetrennte Timer vor dem ersten Poll ohne erneute Aktivierung', async () => {
   const { data, runs, start, last, open, execute } = setup()

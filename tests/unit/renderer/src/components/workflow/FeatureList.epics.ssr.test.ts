@@ -106,15 +106,14 @@ describe('FeatureList mit Epics: Übersicht', () => {
       'feature:Ideen',
       'feature:Notizen'
     ])
-    // Zwei Abschnitte mit Überschrift, der erste mit der Erklärung in einem Satz, der zweite ohne.
+    // Zwei Abschnitte mit Überschrift, ohne erklärenden Satz darunter (workflow-board/62).
     expect(html).toMatch(
       /id="section-epics"[^>]*><button[^>]*aria-expanded="true"[^>]*>.*?<span>Epics<\/span><span class="count">8<\/span>/
     )
     expect(html).toMatch(
       /id="section-loose"[^>]*><button[^>]*aria-expanded="true"[^>]*>.*?<span>Weitere Features<\/span><span class="count">2<\/span>/
     )
-    expect(html.match(/class="section-note truncate"/g)).toHaveLength(1)
-    expect(html).toContain('Thematisch zusammengehörige Features')
+    expect(html).not.toContain('section-note')
     expect(html).not.toContain('Ohne Epic')
   })
 
@@ -244,7 +243,8 @@ describe('FeatureList mit Epics: Suche', () => {
 describe('FeatureList mit Epics: geöffnetes Epic', () => {
   it('zeigt den Kopf wie im Board: Titel, „Epic · id · n Features“, Beschreibung, Stand, ohne Weg zurück (app-rahmen/66)', async () => {
     const { tickets, sessions } = withSessions()
-    const html = await render({ tickets, sessions, epicId: 'welt' })
+    const epics = gameEpics.map((one) => (one.id === 'welt' ? { ...one, features: ['karte', 'wetter'] } : one))
+    const html = await render({ tickets, sessions, epics, epicId: 'welt' })
     expect(html).toContain('class="page features epic-page"')
     expect(html).not.toContain('back-link')
     expect(html).toMatch(/<h1 id="features-title" tabindex="-1"[^>]*>Welt<\/h1>/)
@@ -256,8 +256,9 @@ describe('FeatureList mit Epics: geöffnetes Epic', () => {
     expect(html).toContain('braucht dich')
     expect(html).toContain('class="bar"')
     expect(html).toContain('placeholder="Features in diesem Epic suchen"')
-    // Nur seine Features, nach Dringlichkeit; keine Karten, keine Abschnitte.
-    expect(order(html)).toEqual(['feature:Wege', 'feature:Dorf', 'feature:Karte', 'feature:Wetter', 'feature:Hoehlen'])
+    // Nur seine Features, nach der Priorität (workflow-board/60): gelistete, dann alphabetisch; „Wege“ braucht dich
+    // und springt nicht nach oben. Keine Karten, keine Abschnitte.
+    expect(order(html)).toEqual(['feature:Karte', 'feature:Wetter', 'feature:Dorf', 'feature:Hoehlen', 'feature:Wege'])
     expect(html).not.toContain('epic-card')
     expect(html).not.toContain('needs-line')
   })
@@ -280,7 +281,7 @@ describe('FeatureList mit Epics: geöffnetes Epic', () => {
     expect(sunset).toContain('Alle Features dieses Epics sind eingestellt.')
     expect(sunset).toContain('Eingestellte zeigen (2)')
     const shown = await render({ features, tickets: gameTickets, epicId: 'werkzeuge', showSunset: true })
-    expect(order(shown)).toEqual(['feature:Editor', 'feature:Debug'])
+    expect(order(shown)).toEqual(['feature:Debug', 'feature:Editor'])
   })
 
   it('zeigt ein Epic ohne Eintrag unter seiner ID mit Hinweis', async () => {

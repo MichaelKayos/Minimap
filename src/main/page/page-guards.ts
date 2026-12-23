@@ -29,6 +29,12 @@ interface GuardedApp {
   on(event: 'web-contents-created', listener: (event: unknown, page: GuardedPage) => void): Disposable
 }
 
+/** Ein Gast irgendeines Hosts (Studio, Erweiterungen wie die Interaktionsseiten): Seine Policy setzt der Host (S9). */
+export const anyGuest =
+  <P>(...hosts: { isGuest(page: P): boolean }[]) =>
+  (page: P): boolean =>
+    hosts.some((host) => host.isGuest(page))
+
 /**
  * Schützt jede Seite, sobald sie entsteht. Ein Gast des Studios (`isGuest`) darf
  * navigieren: Seine Quellpolicy setzt der Browser-Host (S9, Ticket 11). Gefragt

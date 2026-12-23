@@ -1,0 +1,46 @@
+/**
+ * Die Teile der nativen Sessions auf dem echten System (`AppParts['native']`): Fernsteuerung, Bestandsaufnahme,
+ * Repository und Gedächtnis des Ordners (native-agent-sessions/57), Erweiterungen, Index, Besitz der Checkouts und
+ * die Anbieter Codex und Claude. Der Zusammenbau (`host-parts.ts`) reicht Plattform und GitHub herein.
+ */
+import { remoteHost } from './remote-host'
+import { nativeInventory } from '../adapters/node-files/native-inventory'
+import { nativeFolderFactsReader } from '../adapters/node-files/native-folder-facts'
+import { nativeExtensions } from '../adapters/extensions'
+import { codexProvider } from '../adapters/electron/codex-provider'
+import { checkoutOwners } from '../adapters/checkout-owners'
+import { electronShell } from '../adapters/electron/shell'
+import { nativeIndex } from '../adapters/git-cli/native-index'
+import { nodeGitFiles } from '../adapters/node-files/git-files'
+import { environmentFiles } from '../adapters/node-files/text-files'
+import { nativeClaudeOn } from './agent-api-host-parts'
+import { programFile } from './call-host-parts'
+import type { ReadBranches } from '../cli-calls'
+import type { HostPlatform } from '../ports/host-platform'
+import type { GitHubClient } from '../ports/github-client'
+import type { AppParts } from './app-parts'
+
+export function nativeHostParts(
+  platform: HostPlatform,
+  github: GitHubClient,
+  branches: ReadBranches
+): AppParts['native'] {
+  return {
+    remote: remoteHost,
+    inventory: nativeInventory(platform, environmentFiles),
+    folderFacts: nativeFolderFactsReader(platform, electronShell),
+    extensions: nativeExtensions(platform, environmentFiles),
+    index: nativeIndex(platform, github),
+    owners: (appFiles) => checkoutOwners(appFiles.file('checkout-writers'), nodeGitFiles),
+    codex: (appFiles, owners, environment, agentApi, locate, stored) =>
+      codexProvider(
+        { platform: platform.id, root: appFiles.file('codex'), version: appFiles.info().version },
+        programFile(locate, 'codex'),
+        owners,
+        environment,
+        agentApi,
+        stored
+      ),
+    claude: nativeClaudeOn(platform, environmentFiles, branches)
+  }
+}

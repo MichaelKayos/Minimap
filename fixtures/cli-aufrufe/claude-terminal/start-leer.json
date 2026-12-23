@@ -1,0 +1,8 @@
+[
+  {
+    "launcher": "terminal",
+    "args": [
+      "--bg"
+    ]
+  }
+]

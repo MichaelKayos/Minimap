@@ -19,7 +19,7 @@ import { useWorkContextSessionsStore } from '../../stores/work-context-sessions'
 import AppIcon from '../ui/AppIcon.vue'
 import WorkContextRowButton from './WorkContextRowButton.vue'
 
-const props = defineProps<{ id: string }>()
+const props = defineProps<{ id: string; heading?: string }>()
 
 const t = useMessages()
 const words = computed(() => t.value.workContextSessions)
@@ -58,7 +58,7 @@ const start = () => startFor(props.id)
 <template>
   <section class="work-context-sessions" :aria-label="words.heading">
     <header>
-      <h3>{{ words.heading }}</h3>
+      <h3>{{ heading ?? words.heading }}</h3>
       <button type="button" class="button small" @click="start"><AppIcon name="plus" /> {{ words.newSession }}</button>
     </header>
     <ul v-if="rows.length">

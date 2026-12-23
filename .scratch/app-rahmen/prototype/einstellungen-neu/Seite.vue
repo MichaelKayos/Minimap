@@ -23,12 +23,14 @@ import AbschnittAllgemein from './AbschnittAllgemein.vue'
 import AbschnittAnbieter from './AbschnittAnbieter.vue'
 import AbschnittAutopilot from './AbschnittAutopilot.vue'
 import AbschnittDokumente from './AbschnittDokumente.vue'
-import AbschnittInbox from './AbschnittInbox.vue'
 import AbschnittVerbindungen from './AbschnittVerbindungen.vue'
 import AbschnittWorkflow from './AbschnittWorkflow.vue'
 import Gliederung from './Gliederung.vue'
 import AbschnittVorlagen from './AbschnittVorlagen.vue'
 
+const AbschnittInbox = import.meta.glob<Component>('./AbschnittInbox.vue', { eager: true, import: 'default' })[
+  './AbschnittInbox.vue'
+]
 const w = computed(() => words())
 const draft = useSettingsDraft()
 const environment = useEnvironmentStore()
@@ -91,7 +93,12 @@ watch(
 </script>
 
 <template>
-  <div ref="page" class="settings-draft" :data-outline="outline ? 'shown' : 'hidden'" :data-section="draft.section.value">
+  <div
+    ref="page"
+    class="settings-draft"
+    :data-outline="outline ? 'shown' : 'hidden'"
+    :data-section="draft.section.value"
+  >
     <div class="settings-draft-inner">
       <Gliederung v-if="!outline" filter-only class="settings-draft-filter" />
       <select v-model="draft.section.value" class="settings-draft-pick" :aria-label="w.section">
@@ -112,7 +119,7 @@ watch(
         <span v-if="scope" class="scope">{{ scope }}</span>
       </header>
       <component :is="view" v-if="view" :key="draft.section.value" />
-      <AbschnittInbox v-else :key="`inbox-${draft.section.value}`" :section="draft.section.value" />
+      <AbschnittInbox v-else-if="AbschnittInbox" :key="`inbox-${draft.section.value}`" :section="draft.section.value" />
     </div>
   </div>
 </template>

@@ -1,0 +1,11 @@
+Rolle:
+Arbeite an der gestellten Frage.
+
+Erlaubte Empfänger: human:owner, agent:architekt, agent:tester, agent:pruefer
+
+Auftrag von human:owner:
+Prüfe die Anmeldung.
+
+Verlauf:
+human:owner
+Prüfe die Anmeldung.

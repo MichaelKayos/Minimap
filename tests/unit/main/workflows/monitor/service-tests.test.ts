@@ -1,12 +1,14 @@
+import { jsonWorkflows } from '@src/main/adapters/app-data/workflow-profile'
 import { afterEach, beforeEach, it, expect, vi } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { createAppData } from '@src/main/adapters/app-data'
-import { createRunMonitor } from '@src/main/workflows'
+import { createInterceptors, createRunMonitor, localInterceptor } from '@src/main/workflows'
 import { baseline } from '@src/main/workflows/triggers/events'
 import { absolutePath } from '@src/shared/brands'
 import type { WorkflowDefinition } from '@src/shared/workflows/model'
+import { recordingEvents } from '@tests/fakes/event-sink'
 
 let directory = ''
 beforeEach(() => {
@@ -40,10 +42,13 @@ const definition: WorkflowDefinition = {
   ],
   flows: ['s', 'a', 'b', 'c'].map((sourceId, i) => ({ sourceId, id: 'link' + i, targetId: ['a', 'b', 'c', 'e'][i]! }))
 }
-function harness() {
+function harness(interceptors = createInterceptors()) {
   const called = vi.fn()
+  const events = recordingEvents()
   const monitor = createRunMonitor({
-    data: createAppData((name) => join(directory, name)),
+    events,
+    interceptors,
+    data: jsonWorkflows(createAppData((name) => join(directory, name))),
     environment: absolutePath('/projekt'),
     library: {
       version: async () => ({ definition, file: 'plan', revision: 'x', metadata: { targetNamespace: 'test' } })
@@ -60,10 +65,10 @@ function harness() {
       }
     ]
   })
-  return { monitor, called }
+  return { monitor, called, events }
 }
 it('startet erst nach Bestätigung mit eingeschränkten Rechten und weder Vor- noch Folgeaufgaben', async () => {
-  const { monitor, called } = harness()
+  const { monitor, called, events } = harness()
   const ready = await monitor.preview({ id: 'project', version: '1', file: 'plan' })
   if ('reason' in ready) throw Error(ready.reason)
   const plan = ready.plan
@@ -95,6 +100,36 @@ it('startet erst nach Bestätigung mit eingeschränkten Rechten und weder Vor- n
   )
   expect(result?.completed).toEqual([])
   expect(called.mock.calls).toEqual([['b', { 'start.branch': 'main' }]])
-  expect(monitor.control({ kind: 'restart', runId: started.runId, sequence: 2 })).toHaveProperty('reason')
-  expect(monitor.control({ kind: 'fork', runId: started.runId, sequence: 1 })).toHaveProperty('reason')
+  expect(await monitor.control({ kind: 'restart', runId: started.runId, sequence: 2 })).toHaveProperty('reason')
+  expect(await monitor.control({ kind: 'fork', runId: started.runId, sequence: 1 })).toHaveProperty('reason')
+  // Ein Einzeltest meldet nichts, weder Lauf noch Aufgabe (architecture/128).
+  expect(events.names()).toEqual([])
+})
+
+it('ein Testlauf einer Aufgabe fragt keine Eingreifer, weder vor dem Lauf noch vor der Aufgabe (architecture/136)', async () => {
+  const interceptors = createInterceptors()
+  const asked = vi.fn(() => ({ reject: 'nein' }))
+  for (const level of ['run', 'task'] as const)
+    interceptors.add(localInterceptor({ id: `wache-${level}`, level, reasons: ['nein'] }, asked), 0)
+  const { monitor, called } = harness(interceptors)
+  const ready = await monitor.preview({ id: 'project', version: '1', file: 'plan' })
+  if ('reason' in ready) throw Error(ready.reason)
+  const plan = ready.plan
+  const keys = plan.permissions.filter((p) => p.nodeIds.includes('b')).map((p) => p.key)
+  const started = await monitor.testService({
+    nodeId: 'b',
+    confirmed: true,
+    run: { plan, keys, values: { 'start.branch': 'main' } }
+  })
+  if ('reason' in started) throw Error(started.reason)
+  const current = () => {
+    const list = monitor.list()
+    if ('reason' in list) throw Error(list.reason)
+    return list.items[0]!.run
+  }
+  await vi.waitFor(() => expect(current().checkpoints.at(-1)?.state.status).toBe('completed'))
+  const run = current()
+  expect(called).toHaveBeenCalledOnce()
+  expect(asked).not.toHaveBeenCalled()
+  expect(run.checkpoints.some((point) => point.kind === 'intercepted' || point.interventions)).toBe(false)
 })

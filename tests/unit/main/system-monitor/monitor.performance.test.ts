@@ -9,6 +9,7 @@
  * mit `tree()` (unter Unix dasselbe `ps`); ohne Abo keine.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createTraceStore } from '@src/main/diagnostics/trace-store'
 import { createConnectionScopes } from '@src/main/page/connection-scope'
 import { createSystemMonitor } from '@src/main/system-monitor'
 import { monitor } from '@src/shared/contract/monitor'
@@ -41,8 +42,17 @@ function setUp() {
     log,
     scopeOf: scopes.scopeOf
   })
-  const systemMonitor = createSystemMonitor({ metrics, system, terminals, registry, scopeOf: scopes.scopeOf, log })
-  return { metrics, system, systemMonitor, terminals, ptys }
+  const traces = createTraceStore()
+  const systemMonitor = createSystemMonitor({
+    access: traces.ports.openMonitor(),
+    metrics,
+    system,
+    terminals,
+    registry,
+    scopeOf: scopes.scopeOf,
+    log
+  })
+  return { metrics, system, systemMonitor, terminals, ptys, traces }
 }
 
 const TERMINALS = 5
@@ -70,6 +80,12 @@ describe('Leistungsvertrag: Messungen des Systemmonitors', () => {
     await vi.advanceTimersByTimeAsync(0)
     expect(metrics.measured).toBe(1)
     expect(page.send).toHaveBeenCalledWith(monitor.snapshot.channel, {
+      instance: 1,
+      observations: [
+        expect.objectContaining({ operation: 'measure', spanId: 1, outcome: 'ok' }),
+        expect.objectContaining({ operation: 'processTrees', parentSpanId: 1, outcome: 'ok' }),
+        expect.objectContaining({ operation: 'systemList', parentSpanId: 1, outcome: 'unavailable' })
+      ],
       app: metrics.processes,
       memory: metrics.memory,
       terminals: [],
@@ -78,6 +94,44 @@ describe('Leistungsvertrag: Messungen des Systemmonitors', () => {
     await vi.advanceTimersByTimeAsync(60_000)
     expect(metrics.measured).toBe(31)
     expect(page.send).toHaveBeenCalledTimes(31)
+  })
+
+  it('liefert bei Ausfall der Trace-ID den Stand ohne Diagnose und fragt jeden Port nur einmal ab', async () => {
+    const { metrics, system, terminals, systemMonitor } = setUp()
+    const trees = vi.spyOn(terminals, 'processTrees')
+    const page = fakePage(16)
+    const id = vi.spyOn(crypto, 'randomUUID').mockImplementationOnce(() => {
+      throw new Error('Kennung')
+    })
+    try {
+      systemMonitor.watch(page)
+      await vi.advanceTimersByTimeAsync(0)
+      expect(page.send).toHaveBeenCalledWith(monitor.snapshot.channel, {
+        instance: 1,
+        app: metrics.processes,
+        memory: metrics.memory,
+        terminals: [],
+        claudeCode: { state: 'unavailable' }
+      })
+      expect(metrics.measured).toBe(1)
+      expect(system.list).toHaveBeenCalledOnce()
+      expect(trees).toHaveBeenCalledOnce()
+    } finally {
+      id.mockRestore()
+    }
+  })
+
+  it('verwirft eine laufende Messung, wenn das Fenster inzwischen verborgen ist', async () => {
+    const { system, systemMonitor } = setUp()
+    const page = fakePage(15)
+    system.list.mockImplementationOnce(async () => {
+      hiddenPages.add(page.pageId)
+      return undefined
+    })
+    systemMonitor.watch(page)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(system.list).toHaveBeenCalledOnce()
+    expect(page.send).not.toHaveBeenCalled()
   })
 
   it('ein zweites Abo desselben Fensters misst nicht doppelt', async () => {
@@ -116,6 +170,27 @@ describe('Leistungsvertrag: Messungen des Systemmonitors', () => {
     expect(metrics.measured).toBe(2)
   })
 
+  it('hält die Instanz je Fenster stabil und misst nach Schließen nur im zweiten weiter', async () => {
+    const { metrics, systemMonitor } = setUp()
+    const first = fakePage(4)
+    const second = fakePage(5)
+    systemMonitor.watch(first)
+    systemMonitor.watch(second)
+    await vi.advanceTimersByTimeAsync(0)
+    scopes.endScopeOf(first)
+    await vi.advanceTimersByTimeAsync(2_000)
+    expect(first.send).toHaveBeenCalledOnce()
+    expect(second.send).toHaveBeenCalledTimes(2)
+    expect(metrics.measured).toBe(3)
+    const snapshot = (instance: number) =>
+      expect.objectContaining({
+        instance,
+        observations: expect.arrayContaining([expect.objectContaining({ operation: 'measure' })])
+      })
+    expect(first.send).toHaveBeenCalledWith(monitor.snapshot.channel, snapshot(1))
+    for (const tick of [1, 2]) expect(second.send).toHaveBeenNthCalledWith(tick, monitor.snapshot.channel, snapshot(2))
+  })
+
   it('mit dem Ende des Fensters keine Messung mehr', async () => {
     const { metrics, systemMonitor } = setUp()
     const page = fakePage(4)
@@ -124,6 +199,62 @@ describe('Leistungsvertrag: Messungen des Systemmonitors', () => {
     scopes.endScopeOf(page)
     await vi.advanceTimersByTimeAsync(60_000)
     expect(metrics.measured).toBe(1)
+  })
+
+  it.each(['Abmelden', 'Fensterende', 'Abschalten'])(
+    'beendet bei %s die laufende Spur sofort und nur einmal',
+    async (action) => {
+      const { system, systemMonitor, traces } = setUp()
+      const page = fakePage(12)
+      let release!: () => void
+      system.list.mockImplementationOnce(
+        () =>
+          new Promise<undefined>((resolve) => {
+            release = () => resolve(undefined)
+          })
+      )
+      systemMonitor.watch(page)
+      await vi.advanceTimersByTimeAsync(0)
+      if (action === 'Abmelden') systemMonitor.unwatch(page)
+      else if (action === 'Fensterende') scopes.endScopeOf(page)
+      else systemMonitor.dispose()
+      const { samples } = traces.read()
+      expect(samples.map((s) => [s.operation, s.outcome])).toEqual([
+        ['processTrees', 'ok'],
+        ['systemList', 'aborted'],
+        ['measure', 'aborted']
+      ])
+      release()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(page.send).not.toHaveBeenCalled()
+      expect(traces.read().samples).toEqual(samples)
+    }
+  )
+
+  it('gibt auch bei hängenden Abfragen Plätze frei und lässt die Messung des anderen Fensters laufen', async () => {
+    const { system, systemMonitor, traces } = setUp()
+    const page = fakePage(13)
+    const other = fakePage(14)
+    system.list.mockImplementation(() => new Promise<undefined>(() => {}))
+    let release!: () => void
+    system.list.mockImplementationOnce(
+      () =>
+        new Promise<undefined>((resolve) => {
+          release = () => resolve(undefined)
+        })
+    )
+    systemMonitor.watch(other)
+    await vi.advanceTimersByTimeAsync(0)
+    for (let i = 0; i < 32; i++) {
+      systemMonitor.watch(page)
+      await vi.advanceTimersByTimeAsync(0)
+      systemMonitor.unwatch(page)
+    }
+    release()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(traces.read().missing).toBe(0)
+    expect(traces.read().samples.at(-1)).toMatchObject({ operation: 'measure', outcome: 'ok' })
+    expect(other.send).toHaveBeenCalledOnce()
   })
 
   it('nach dem Abmelden misst ein neues Abo wieder', async () => {

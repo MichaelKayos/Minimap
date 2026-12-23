@@ -23,7 +23,7 @@ const id = '7d444840-9dc0-41e8-a0e4-6c3b2b4b6f12'
 vi.mock('@src/renderer/src/components/sessions/NativeExcerpts.vue', () => ({
   __esModule: true,
   default: defineComponent({
-    props: ['rows', 'texts', 'title'],
+    props: ['rows', 'title'],
     emits: ['handoff', 'close'],
     setup:
       (_props, { emit }) =>
@@ -52,7 +52,6 @@ it('öffnet „Arbeitsstand aus Chat“ und danach die Übergabe mit dem neuen S
       draft: newDraft(),
       title: 'Chat',
       rows: [{ kind: 'user', id: 'u1', text: 'Frage' }],
-      texts: new Map(),
       disabled: false,
       capabilities: undefined
     }

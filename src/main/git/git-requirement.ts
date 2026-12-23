@@ -3,7 +3,7 @@ import type { PathPlatform } from '../../shared/path-containment'
 import { locateGit } from '../../shared/git/git-location'
 import type { GitFiles } from '../ports/git-files'
 import type { GitCli } from '../ports/git-cli'
-import { pathRulesFor } from './path-rules'
+import { pathRulesFor } from '../platform'
 
 /** Ein leerer Ordner darf geöffnet werden. Keine Vertrauensregel setzen und
  * keine fremden Pfade oder Git-Fehlertexte an die Oberfläche weiterreichen. */

@@ -1,5 +1,6 @@
+import { jsonSettings } from '@src/main/adapters/app-data/settings'
 /**
- * Der Katalog eigener Ereignisse aus Lader, Aufsicht über den Host und dem Schalter `disabledPlugins`
+ * Der Katalog eigener Ereignisse aus Lader, Aufsicht über den Host und dem Schalter `pluginSwitches`
  * (erweiterungen/16): Ob eine Erweiterung für einen Absender läuft, entscheidet beim Host die Menge seiner Haupt-Teile,
  * beim Fenster die Instanz seines Ordners. Abgeschaltet, von der Aufsicht abgeschaltet oder im abgesicherten Start läuft
  * sie für niemanden; eine Verbindung ohne Fenster und ohne Host bekommt nie eins.
@@ -12,6 +13,7 @@ import { extensionEventsOf } from '@src/main/ipc/routes/extension-events'
 import type { OpenEnvironment } from '@src/main/ports/window-registry'
 import { createSettings } from '@src/main/settings'
 import { fakeAppData } from '@tests/fakes/app-data'
+import { switchesOff } from '@tests/support/switched-plugins'
 import { fakeConnection, fakePage } from '@tests/fakes/connection'
 
 function manifest(id: string): ExtensionManifest {
@@ -39,29 +41,34 @@ interface Setup {
 
 function setup({ disabled = [], failed = [], safeMode = false }: Setup = {}) {
   const manifestOf = vi.fn((id: string, environment?: string) =>
-    id === 'team' && environment === folder ? team : undefined
+    id === 'team' && environment === folder ? team : id === 'zaehler' ? zaehler : undefined
   )
   const settings = createSettings({
-    appData: fakeAppData(),
+    store: jsonSettings(fakeAppData()),
     broadcast: vi.fn(),
     log: { error: vi.fn(), info: vi.fn() }
   })
-  settings.set('disabledPlugins', disabled)
+  settings.set('pluginSwitches', switchesOff(disabled))
   const part: MainPart = { key: 'zaehler', id: 'zaehler', manifest: zaehler, code: '' }
+  const publishOwn = vi.fn(() => ({ id: eventIdOf('b', 1) }))
   const catalog = extensionEventsOf(
     {
-      userExtensions: { readyManifests: () => [zaehler, team], manifestOf },
+      userExtensions: {
+        keyOf: (id, env) => (id === 'zaehler' ? id : env === folder ? 'team.1' : undefined),
+        environmentOf: (key) => (key === 'team.1' ? folder : undefined),
+        manifestOf
+      },
       extensionHost: {
         parts: async () => [part],
         failures: () => new Map(failed.map((id) => [id, 'crashed' as const])),
         safeMode
       },
       settings,
-      ownEvents: { publishOwn: () => ({ id: eventIdOf('b', 1) }) }
+      ownEvents: { publishOwn }
     },
     { environmentOf: (page) => (page.id === window.id ? ({ path: folder } as OpenEnvironment) : null) }
   )
-  return { catalog, manifestOf }
+  return { catalog, manifestOf, publishOwn, settings }
 }
 
 const host = fakeConnection('extension-host-1', 'extension-host')
@@ -79,6 +86,21 @@ describe('Für wen eine Erweiterung läuft (erweiterungen/16)', () => {
     expect(await catalog.publish(window, send('team'))).toEqual({ id: eventIdOf('b', 1) })
     expect(manifestOf).toHaveBeenLastCalledWith('team', folder)
     expect(await catalog.publish(fakePage(2), send('team'))).toEqual({ reason: 'not-running' })
+  })
+
+  it('bindet Fensterereignisse an den Ordner und prüft Abschalten und Instanzfehler', async () => {
+    const { catalog, publishOwn, settings } = setup()
+    await catalog.publish(window, send('team'))
+    expect(publishOwn).toHaveBeenCalledWith('ext.team.gezaehlt', {}, { version: 1, environment: folder })
+    const event = { name: 'ext.team.gezaehlt', id: eventIdOf('b', 1), at: 1, payload: {} }
+    expect(catalog.accepts(event)).toBe(false)
+    const scoped = { ...event, origin: { version: 1 as const, environment: folder } }
+    expect(catalog.accepts(scoped)).toBe(true)
+    settings.set('pluginSwitches', switchesOff(['team']))
+    expect(catalog.accepts(scoped)).toBe(false)
+    expect(await setup({ failed: ['team.1'] }).catalog.publish(window, send('team'))).toEqual({ reason: 'not-running' })
+    await catalog.publish(host, send('zaehler'))
+    expect(publishOwn).toHaveBeenLastCalledWith('ext.zaehler.gezaehlt', {}, { version: 1, environment: null })
   })
 
   it('eine Verbindung ohne Fenster und ohne Host bekommt nie eins', async () => {

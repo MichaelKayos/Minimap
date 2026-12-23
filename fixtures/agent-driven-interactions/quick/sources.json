@@ -1,0 +1,46 @@
+{
+  "example": {
+    "requestKey": "belege-1",
+    "content": {
+      "type": "sources",
+      "options": [
+        { "id": "pilot", "label": "pilot.csv", "detail": "18 Rückmeldungen · Beispieldaten" },
+        { "id": "parser", "label": "parse.ts", "detail": "Zeilen 14–19 · Parser" },
+        { "id": "interview", "label": "interview.txt", "detail": "Auszug ab 00:42 · personenbezogen" }
+      ]
+    }
+  },
+  "answer": { "sourceIds": ["pilot", "parser"] },
+  "invalid": [
+    {
+      "name": "Quelle doppelt",
+      "content": { "type": "sources", "options": [{ "id": "pilot", "label": "A" }, { "id": "pilot", "label": "B" }] },
+      "path": "/content/options/1/id",
+      "rule": "unique_ids"
+    },
+    {
+      "name": "keine Quelle",
+      "content": { "type": "sources", "options": [] },
+      "path": "/content/options",
+      "rule": "too_few"
+    },
+    {
+      "name": "Quelle mit Pfad als fremdem Feld",
+      "content": { "type": "sources", "options": [{ "id": "pilot", "label": "pilot.csv", "path": "C:/daten/pilot.csv" }] },
+      "path": "/content/options/0/path",
+      "rule": "unknown_field"
+    },
+    {
+      "name": "Quelle ohne Anzeigename",
+      "content": { "type": "sources", "options": [{ "id": "pilot", "label": " " }] },
+      "path": "/content/options/0/label",
+      "rule": "not_empty"
+    },
+    {
+      "name": "Quellen-ID mit Schrägstrich",
+      "content": { "type": "sources", "options": [{ "id": "docs/pilot", "label": "pilot.csv" }] },
+      "path": "/content/options/0/id",
+      "rule": "pattern"
+    }
+  ]
+}

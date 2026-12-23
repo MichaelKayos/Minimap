@@ -1,3 +1,4 @@
+import { jsonWorktrees } from '@src/main/adapters/app-data/worktree-profile'
 import { describe, expect, it, vi } from 'vitest'
 import { createSetupApprovals } from '@src/main/git/setup-approval'
 import type { PathPlatform } from '@src/shared/path-containment'
@@ -7,7 +8,7 @@ function approvalsOf(read: () => unknown, platform: PathPlatform = 'posix') {
   const setKey = vi.fn()
   const log = { error: vi.fn() }
   const appData = fakeAppData({ read, setKey })
-  return { approvals: createSetupApprovals(appData, log, platform), setKey, log }
+  return { approvals: createSetupApprovals(jsonWorktrees(appData), log, platform), setKey, log }
 }
 
 describe('Zustimmung zu den Befehlen der Vorbereitung je Ordner (Q34)', () => {
@@ -65,6 +66,6 @@ describe('Erteilte Zustimmungen sehen und entziehen (worktree-management/19)', (
       throw new Error('voll')
     })
     expect(approvals.revoke('/repo')).toBe(false)
-    expect(log.error).toHaveBeenCalledWith('worktree-setup.write', expect.any(Error))
+    expect(log.error).toHaveBeenCalledWith('worktree-setup.write', 'io')
   })
 })

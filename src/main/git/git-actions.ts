@@ -20,7 +20,7 @@ import { panelCommit } from './panel-commit'
 import { intended, publishCommit } from './panel-push'
 import type { PanelRun, PanelQuestion } from './panel-run'
 import { actionResources, type Resources } from './action-resources'
-import { pathRulesFor } from './path-rules'
+import { pathRulesFor } from '../platform'
 import { gitMessageOf } from '../../shared/git/git-message'
 import {
   isVisibleAction,

@@ -4,11 +4,11 @@ import {
   appendHistory,
   cpuText,
   HISTORY_MS,
-  memoryText,
   monitorRows,
   resourceRows,
   sparkline
 } from '@src/renderer/src/system-monitor/monitor-rows'
+import { memoryText } from '@src/renderer/src/util/memory-text'
 import type { AppProcess, MonitorSnapshot } from '@src/shared/system-monitor/snapshot'
 
 const MB = 1024 * 1024

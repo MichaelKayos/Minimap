@@ -50,19 +50,30 @@ export function configuredNotice(
   return known.newer ? 'newer' : 'configured'
 }
 
-/** Ordner enden in der Liste mit einem Schrägstrich. */
-export const shownPath = (item: SetupPlanItem): string => (item.kind === 'folder' ? `${item.path}/` : item.path)
+/** Ordner (auch die des Standard-Skills) enden in der Liste mit einem Schrägstrich. */
+export const shownPath = (item: SetupPlanItem): string =>
+  item.kind === 'folder' || item.kind === 'skill' ? `${item.path}/` : item.path
+
+/** Was Planen und Einrichten mitbekommen; den Haken für den Standard-Skill nur, wenn er gesetzt ist (setup-onboarding/07). */
+interface SetupInput {
+  root?: string
+  language: Language
+  ticketsSkill?: true
+}
+
+const withSkill = (input: SetupInput, ticketsSkill: boolean): SetupInput =>
+  ticketsSkill ? { ...input, ticketsSkill: true } : input
 
 /**
  * Was Planen und Einrichten mitbekommen: die Sprache der Dateien immer, den Ticket-Ordner nur, wenn er nicht
  * festliegt (sonst gilt der aus `.minimap/workflow.json`).
  */
-export const runInput = (locked: boolean, root: string, language: Language): { root?: string; language: Language } =>
-  locked ? { language } : { root, language }
+export const runInput = (locked: boolean, root: string, language: Language, ticketsSkill = false): SetupInput =>
+  withSkill(locked ? { language } : { root, language }, ticketsSkill)
 
 /** Was die Prüfung des Plans mitbekommt: die Sprache immer, den Ordner nur, wenn einer gewünscht ist. */
-export const planInput = (wanted: string | undefined, language: Language): { root?: string; language: Language } =>
-  wanted === undefined ? { language } : { root: wanted, language }
+export const planInput = (wanted: string | undefined, language: Language, ticketsSkill = false): SetupInput =>
+  withSkill(wanted === undefined ? { language } : { root: wanted, language }, ticketsSkill)
 
 /**
  * Was ein angekommener Plan ändert (infrastructure/27, aus `use-setup-plan.ts`): Nur ein tauglicher
@@ -118,13 +129,24 @@ export const setupSessionStarts = (
   legacyBlock: Parameters<typeof providerAvailability>[2]
 ): boolean => wanted && !isProviderBlocked(providerAvailability(provider, state, legacyBlock))
 
-/** Der Satz zum Fehler: ein Grund des Datei-Ports übersetzt (reliability/09), sonst der Text des Fehlers; ohne Fehler leer. */
+/**
+ * Der Satz zum Fehler: ein Grund des Datei-Ports (reliability/09) oder der Skill-Ordner
+ * (setup-onboarding/07) übersetzt, sonst der Text des Fehlers; ohne Fehler leer.
+ */
 export function setupFailureText(
-  failure: Pick<FailedResult, 'path' | 'reason' | 'fileReason' | 'message'> | undefined,
-  texts: { dialog: Messages['setup']['dialog']; file: Messages['failures']['file'] }
+  failure: Pick<FailedResult, 'path' | 'reason' | 'fileReason' | 'skill' | 'message'> | undefined,
+  texts: {
+    dialog: Messages['setup']['dialog']
+    file: Messages['failures']['file']
+    skill: Messages['workflows']['skillDialog']['reasons']
+  }
 ): string {
   if (!failure) return ''
-  const detail = failure.fileReason ? fileReasonText(failure.fileReason, texts.file) : failure.message
+  const detail = failure.fileReason
+    ? fileReasonText(failure.fileReason, texts.file)
+    : failure.skill
+      ? texts.skill[failure.skill]
+      : failure.message
   return texts.dialog.failed(failure.path, failure.reason, detail)
 }
 

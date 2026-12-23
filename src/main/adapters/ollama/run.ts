@@ -1,5 +1,5 @@
 /**
- * Ein Lauf der eigenen Schleife (ADR 0029): Nachrichten und Werkzeuge an `/api/chat`, Text und Denken als
+ * Ein Lauf der eigenen Schleife (ADR 0029): Nachrichten und Werkzeuge an `/api/chat`, Text und Überlegung als
  * Ereignisse, Werkzeugaufrufe über das Register, Schreiben erst nach Freigabe, Ergebnisse als Nachricht `tool`
  * zurück, bis das Modell ohne Aufruf endet. Grenzen: 25 Werkzeugaufrufe je Lauf (G27), `num_ctx` (G7). Ein Absturz
  * des Servers wird nicht wiederholt (G18). Unterbrechen (G16): Der Stream endet, ein begonnenes Werkzeug läuft zu
@@ -8,6 +8,8 @@
 import { randomUUID } from 'node:crypto'
 import { toolReasonMessage, toolResultText } from '../../../shared/local-agent/tools'
 import type { AbsolutePath } from '../../../shared/brands'
+import type { PromptTextOf } from '../../../shared/prompts/text-of'
+import type { PromptTextId } from '../../../shared/prompts/texts/ids'
 import type { OllamaModel } from '../../../shared/sessions/ollama'
 import type { NativeEvent } from '../../../shared/sessions/native-session'
 import type { NativeReason } from '../../../shared/sessions/native-values'
@@ -33,6 +35,10 @@ export const STEP_LIMIT = 25
  */
 const WINDOW_FULL = 0.85
 
+/** Dieselbe Grenze wie bei Claude und Codex: so viel Überlegung je Lauf hält das Journal, der Rest fällt weg. */
+const REASONING_LIMIT = 256 * 1024
+const REASONING_CHUNK = 100000
+
 type RunEvent = Extract<NativeEvent, { runId: unknown }>
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never
 export type RunBody = DistributiveOmit<RunEvent, 'sessionId' | 'sequence' | 'runId'>
@@ -48,6 +54,8 @@ interface RunSetup {
   think: boolean
   contextLength: number
   system: string
+  /** Die Prompttexte des Laufs (cli-aufrufe/42): die Sätze der Werkzeugergebnisse in der Sprache der App. */
+  text: PromptTextOf
   cwd: AbsolutePath
   context: OllamaContext
   save(): Promise<boolean>
@@ -56,14 +64,6 @@ interface RunSetup {
   ask(request: Request): Promise<'approve' | 'deny'>
   signal: AbortSignal
 }
-
-const DECLINED = 'The user declined this change. Do not retry it unless asked.'
-const NOT_RUN = 'Not run: the step limit of this run was reached.'
-const INTERRUPTED = 'Not run: the user interrupted the run.'
-const BROKEN_OFF = 'Not run: the reply broke off before the run could call this tool.'
-const CONTEXT_FULL = 'Not run: the context is full.'
-const APPROVAL_INTERRUPTED = 'Not applied: the user interrupted the run before deciding. Ask before retrying it.'
-const NOT_APPROVABLE = 'Error: this call cannot be approved in this session.'
 
 // Der Server brach weg (G18): kein Wiederholen, das eigene Wort statt „Verbindung verloren“.
 const failures: Partial<Record<OllamaReason, NativeReason>> = {
@@ -85,32 +85,49 @@ function failureOf(reason: OllamaReason, setup: RunSetup, progress: Progress): N
   return failures[reason] ?? 'failed'
 }
 
-async function round(setup: RunSetup, tools: readonly OllamaTool[]) {
+async function round(setup: RunSetup, progress: Progress) {
   const { context, emit } = setup
   let text = ''
   let thinking = ''
   const calls: OllamaToolCall[] = []
+  // Eine Überlegung wie bei Claude und Codex (native-agent-sessions/56): leerer Text markiert Beginn und Ende.
+  let pondering = false
+  const ponder = (part: string) => emit({ kind: 'reasoning', text: part, observedAt: Date.now() })
+  const settle = () => {
+    if (pondering) ponder('')
+    pondering = false
+  }
   const messages: OllamaMessage[] = [{ role: 'system', content: setup.system }, ...context.messages]
   const reply = await setup.api.chat(
     {
       model: setup.model.name,
       messages,
-      ...(tools.length && { tools: [...tools] }),
+      ...(progress.tools.length && { tools: [...progress.tools] }),
       // Nur an Modelle mit `thinking`: Sonst lehnt Ollama mit 400 ab (Befund §4). Aus ist die Vorgabe (G20).
       ...(setup.model.thinking && { think: setup.think }),
       contextLength: setup.contextLength
     },
     setup.signal,
     (part) => {
+      if (part.kind === 'thinking') {
+        if (!part.text) return
+        thinking += part.text
+        if (!pondering) ponder('')
+        pondering = true
+        const kept = part.text.slice(0, Math.max(0, REASONING_LIMIT - progress.pondered))
+        progress.pondered += kept.length
+        for (let i = 0; i < kept.length; i += REASONING_CHUNK) ponder(kept.slice(i, i + REASONING_CHUNK))
+        return
+      }
+      settle()
       if (part.kind === 'text') {
         text += part.text
         emit({ kind: 'text-delta', text: part.text })
-      } else if (part.kind === 'thinking') {
-        thinking += part.text
-        emit({ kind: 'thinking-delta', text: part.text })
       } else calls.push({ id: part.id, name: part.name, arguments: part.arguments })
     }
   )
+  // Bricht die Antwort ab, bleibt die Überlegung offen: Das Ende des Laufs zeigt sie als abgebrochen.
+  if (!('reason' in reply)) settle()
   // Auch ein abgebrochener Text bleibt im Kontext: Das Modell sieht, was es schon sagte.
   if (text || thinking || calls.length)
     context.messages.push({
@@ -130,31 +147,32 @@ async function callTool(setup: RunSetup, registry: ToolRegistry, offered: Readon
   setup.emit({ kind: 'tool', tool: running })
   // Ein Aufruf eines nicht angebotenen Werkzeugs (etwa Schreiben im Profil „nur lesen“) läuft nie.
   if (!offered.has(call.name)) {
-    const text = toolReasonMessage('unknown-tool')
+    const text = toolReasonMessage('unknown-tool', setup.text)
     setup.emit({ kind: 'tool', tool: finishedTool(running, 'failed', text) })
     return text
   }
   // Ohne Abbruch: Ein begonnenes Werkzeug endet noch (G16).
-  const step = await registry.call(call.name, call.arguments, { folder: setup.cwd, callId: call.id })
+  const step = await registry.call(call.name, call.arguments, { folder: setup.cwd, callId: call.id, text: setup.text })
   if (step.kind === 'result') {
-    const text = toolResultText(step.result)
+    const text = toolResultText(step.result, setup.text)
     setup.emit({ kind: 'tool', tool: finishedTool(running, statusOf(step.result), text) })
     return text
   }
   const request = approvalRequest(call, step.preview, randomUUID(), step.serverEntry)
   if (!request || setup.readOnly) {
-    setup.emit({ kind: 'tool', tool: finishedTool(running, 'failed', NOT_APPROVABLE) })
-    return NOT_APPROVABLE
+    const text = setup.text('ollama.result.not-approvable')
+    setup.emit({ kind: 'tool', tool: finishedTool(running, 'failed', text) })
+    return text
   }
   setup.emit({ kind: 'requested', request })
   if ((await setup.ask(request)) === 'deny') {
     // Beim Unterbrechen gilt die Freigabe als abgelehnt (G16), das Modell erfährt aber die Unterbrechung.
-    const text = setup.signal.aborted ? APPROVAL_INTERRUPTED : DECLINED
+    const text = setup.text(setup.signal.aborted ? 'ollama.result.approval-interrupted' : 'ollama.result.declined')
     setup.emit({ kind: 'tool', tool: finishedTool(running, 'declined', text) })
     return text
   }
   const result = await step.apply()
-  const text = toolResultText(result)
+  const text = toolResultText(result, setup.text)
   setup.emit({ kind: 'tool', tool: finishedTool(running, statusOf(result), text, step.preview) })
   return text
 }
@@ -166,6 +184,8 @@ interface Progress {
   steps: number
   /** Ob der Server in diesem Lauf schon antwortete. */
   answered: boolean
+  /** Gemeldete Zeichen der Überlegung in diesem Lauf, über alle Runden (`REASONING_LIMIT`). */
+  pondered: number
 }
 
 /** Die Aufrufe einer Antwort. Jeder bekommt eine Antwort, auch ein nicht ausgeführter: So bleibt der Kontext für
@@ -174,10 +194,10 @@ async function callTools(setup: RunSetup, progress: Progress, calls: readonly Ol
   let skipped = false
   for (const call of calls) {
     let content: string
-    if (setup.signal.aborted) content = INTERRUPTED
+    if (setup.signal.aborted) content = setup.text('ollama.result.interrupted')
     else if (progress.steps >= STEP_LIMIT || !setup.registry) {
       skipped = true
-      content = NOT_RUN
+      content = setup.text('ollama.result.step-limit')
     } else {
       progress.steps++
       content = await callTool(setup, setup.registry, progress.offered, call)
@@ -214,7 +234,8 @@ function account(setup: RunSetup, progress: Progress, done: OllamaChatDone): boo
  * Brach die Antwort ab oder füllte sie den Kontext, nachdem schon Werkzeugaufrufe kamen, bekommt jeder eine Antwort
  * „nicht ausgeführt“: Sonst schickte die nächste Nachricht Aufrufe ohne Ergebnis.
  */
-function unanswered(setup: RunSetup, calls: readonly OllamaToolCall[], content: string) {
+function unanswered(setup: RunSetup, calls: readonly OllamaToolCall[], said: PromptTextId) {
+  const content = setup.text(said)
   for (const call of calls)
     setup.context.messages.push({ role: 'tool', content, toolCallId: call.id, toolName: call.name })
 }
@@ -227,19 +248,19 @@ function brokenOff(
   calls: readonly OllamaToolCall[]
 ): RunEnd {
   const canceled = reason === 'canceled'
-  unanswered(setup, calls, canceled ? INTERRUPTED : BROKEN_OFF)
+  unanswered(setup, calls, canceled ? 'ollama.result.interrupted' : 'ollama.result.broken-off')
   return canceled ? { kind: 'interrupted' } : { kind: 'failed', reason: failureOf(reason, setup, progress) }
 }
 
 /** Eine Runde: Antwort des Modells, Verbrauch, Werkzeuge. Ein Ende, oder `undefined` für die nächste Runde. */
 async function nextRound(setup: RunSetup, progress: Progress): Promise<RunEnd | undefined> {
   if (setup.signal.aborted) return { kind: 'interrupted' }
-  const { reply, calls } = await round(setup, progress.tools)
+  const { reply, calls } = await round(setup, progress)
   if ('reason' in reply) return brokenOff(setup, progress, reply.reason, calls)
   progress.answered = true
   // Ohne Verdichtung (G7): Voll ist voll, auch wenn die Antwort noch fertig wurde; ihre Aufrufe laufen nicht mehr.
   if (account(setup, progress, reply.value)) {
-    unanswered(setup, calls, CONTEXT_FULL)
+    unanswered(setup, calls, 'ollama.result.context-full')
     return { kind: 'failed', reason: 'context-full' }
   }
   if (!calls.length) return { kind: 'completed' }
@@ -258,7 +279,8 @@ export async function runLoop(setup: RunSetup, prompt: string): Promise<RunEnd> 
     offered: new Set(tools.map((tool) => tool.name)),
     usage: { input: 0, output: 0 },
     steps: 0,
-    answered: false
+    answered: false,
+    pondered: 0
   }
   setup.context.messages.push({ role: 'user', content: prompt })
   let end: RunEnd | undefined

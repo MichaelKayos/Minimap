@@ -1,13 +1,12 @@
+import { documentWords } from '@tests/support/studio-document'
 import * as v from 'valibot'
 import { describe, expect, it } from 'vitest'
-import { messages } from '@src/shared/i18n/current'
-import { messagesFor } from '@src/shared/i18n'
 import { designReferencePath, handoffText, type HandoffContent } from '@src/shared/studio/handoff'
 import { readHandoffBody } from '@src/shared/studio/handoff-result'
 import { appliesGuidance } from '@src/shared/studio/handoff-review'
 import { handoffRecordSchema } from '@src/shared/studio/handoff-schema'
 
-const words = () => messages().studio.handoff.document
+const words = () => documentWords()
 const designFile = '.minimap/studio/design-systems/ds-01m9ka00000000000a/DESIGN.md'
 
 const base: HandoffContent = {
@@ -55,7 +54,7 @@ describe('Verweiszeile auf die DESIGN.md (design-systems/09, D12)', () => {
   })
 
   it('kommt in der Sprache der Oberfläche', () => {
-    const en = messagesFor('en').studio.handoff.document
+    const en = documentWords('en')
     const text = handoffText({ ...base, designFile }, en)
     expect(text).toContain(`Design system: \`${designFile}\`, binding`)
     expect(text).toContain(en.designRule)
@@ -102,7 +101,7 @@ describe('Pfad der DESIGN.md je Session (D33)', () => {
 })
 
 describe('Ergebnis eines „Übernehmen“-Auftrags', () => {
-  const all = [messagesFor('de'), messagesFor('en')].map((one) => one.studio.handoff.document)
+  const all = [documentWords('de'), documentWords('en')]
   const body = (result: string) => `\n# Auftrag: Rechnungen\n\n## Ergebnis\n\n${result}\n`
 
   it('nur der Hinweis der App ist noch kein Ergebnis', () => {

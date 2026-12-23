@@ -240,12 +240,12 @@ describe('NewSessionCard: gemerkte Wahl (Feinschliff 16, U10)', () => {
       stubs: { TemplateSplitButton: true },
       api: {
         app: { claudeStatus: () => Promise.resolve({ state: 'ok' }) },
-        newSession: { choices: () => Promise.resolve({ folder: '', model: 'opus', permissionMode: 'plan' }) }
+        newSession: { choices: () => Promise.resolve({ folder: '', model: 'opus', profile: 'read-only' }) }
       }
     })
     useStartupStore().follow()
     await flushPromises()
-    expect(wrapper.get('button.new-session .quick-choices').text()).toBe('opus · plan')
+    expect(wrapper.get('button.new-session .quick-choices').text()).toBe('opus · read-only')
     // „Zurücksetzen“ im Dialog vergisst die Wahl; der Hauptprozess meldet den neuen Stand.
     api.emit('newSession.choicesChanged', { folder: '' })
     await flushPromises()

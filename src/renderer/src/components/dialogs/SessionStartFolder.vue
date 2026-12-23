@@ -10,6 +10,7 @@ defineProps<{
   environmentName: string
   info: WorktreeForm | undefined
   direct: boolean
+  directFolder?: string | undefined
   linked: boolean
   failed: boolean
 }>()
@@ -27,6 +28,7 @@ defineExpose({ settle: () => search.value?.settle() })
     <span class="caption">{{ t.sessionDialogs.newSession.folder }}</span>
     <FolderSearch ref="search" v-model="folder" :list="folders" :environment-name="environmentName" />
     <template v-if="direct">
+      <small v-if="directFolder">{{ directFolder }}</small>
       <small>{{ t.providerSettings.terminalLogin }}</small>
       <span v-if="linked" role="alert">{{ t.providerSettings.linkUnsupported }}</span>
       <span v-if="failed" role="alert">{{ t.providerSettings.directFailed }}</span>

@@ -1,0 +1,9 @@
+{
+  "args": [
+    "login",
+    "--status"
+  ],
+  "options": {
+    "timeoutMs": 10000
+  }
+}

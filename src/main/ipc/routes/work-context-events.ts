@@ -1,3 +1,4 @@
+import type { BoardConfig } from '../../ports/board-config'
 /**
  * Anfragen und Mithören der technischen Ereignisse (M15, Ticket 62). Die Route meldet die Erfassung
  * bei den nativen Sessions an: Jedes angenommene Ereignis und jeder Commit aus Minimaps Git-Aktion
@@ -10,7 +11,7 @@
  * (Tests, Teil-Zusammenbau) bleibt es bei den Ereignissen der Sessions und dem Commit an `HEAD`.
  */
 import type { AbsolutePath } from '../../../shared/brands'
-import type { AppData } from '../../ports/app-data'
+import type { ReviewProfile } from '../../ports/review-profile'
 import type { EnvironmentFiles } from '../../ports/environment-files'
 import { workflowConfigOf, type Board } from '../../workflow'
 import type { BoardFacts } from '../../work-contexts'
@@ -37,7 +38,8 @@ export interface BoardFeed {
 /** Das Board des Zusammenbaus als Quelle; die Konfiguration der Umgebung nennt den Basisordner. */
 export function boardFeed(parts: {
   board?: Pick<Board, 'read' | 'watch'> | undefined
-  appData: AppData
+  boardConfig: BoardConfig
+  reviewProfile: ReviewProfile
   files: EnvironmentFiles
 }): BoardFeed | undefined {
   const { board } = parts
@@ -67,14 +69,15 @@ export function routeWorkContextEvents(
   const boardOf = (environment: AbsolutePath) => board?.snapshot(environment).catch(() => undefined)
   const announcing = contexts.onFacts(({ id, revision }) => {
     for (const { page } of registry.environmentPages()) {
-      publish(page, entries.changed, { id })
+      publish(page, entries.changed, { id, at: Date.now() })
       if (revision) publish(page, workContexts.changed, { id, revision })
     }
   })
   /** Fortsetzen und Abschließen ändern den Zustand: Listen und Editoren lesen ihn neu. */
   function lifecycleChanged<T extends object>(id: string, reply: T) {
     if ('value' in reply)
-      for (const { page } of registry.environmentPages()) publish(page, workContexts.lifecycleChanged, { id })
+      for (const { page } of registry.environmentPages())
+        publish(page, workContexts.lifecycleChanged, { id, at: Date.now() })
     return reply
   }
   const route = router.area(entries, {

@@ -11,6 +11,7 @@ export const fileEvents = [
   coreEvent(
     'files.changed',
     'Content changed in a folder of an open environment; an empty folder means: read everything again.',
-    { environment, folder: entry }
+    { environment, folder: entry },
+    { environment: '/projects/demo', folder: 'src/components' }
   )
 ] as const

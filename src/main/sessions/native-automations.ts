@@ -6,16 +6,15 @@ import type {
   AutomationNotice,
   AutomationReport
 } from '../../shared/sessions/native-automation'
-import type { AppData } from '../ports/app-data'
 import type { NativeReply } from '../ports/native-agent-provider'
 import type { NativeSessions } from './native-sessions'
 import type { NativeConversation } from './native-conversation'
-import { automationStore, type StoredAutomation } from './automation-store'
+import type { AutomationStore, StoredAutomation } from '../ports/automation-store'
 import { authorized, permitted, progress, runCheck, type ReadyTickets } from './automation-run'
 
 type Parts = {
   sessions: NativeSessions
-  data: Pick<AppData, 'readChecked' | 'update'>
+  store: AutomationStore
   active(root: AbsolutePath): boolean
   ready: ReadyTickets
   notify(root: AbsolutePath, notice: AutomationNotice): void
@@ -72,7 +71,7 @@ function changed(row: StoredAutomation, patch: Partial<Automation>) {
 
 export function createNativeAutomations(parts: Parts) {
   const { sessions } = parts
-  const store = automationStore(parts.data)
+  const { store } = parts
   const running = new Set<string>()
   let disposed = false
   let scanning = false

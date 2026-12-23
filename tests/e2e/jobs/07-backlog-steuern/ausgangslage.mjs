@@ -1,12 +1,12 @@
 // Ausgangslage für Job 07 „Backlog steuern“ (job.md): Nordlicht und dazu das Feature Alpha unter `.scratch/`
 // mit drei Tickets im alten Format, frisch vor jeder Journey. Was eine Journey an Einstellungen, Konfiguration
 // oder Dateien außerhalb von `.scratch/` ändert, stellt `afterEach` zurück.
-import { mkdir, readFile, readdir, realpath, rm, writeFile } from 'node:fs/promises'
+import { cp, mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { projectName } from '../../fixtures/fixtures.mjs'
 import { byRole, e2eRoot, expect, find, inPage, keys, test, waitUntil } from '../../support/harness.mjs'
 import { host } from '../../support/driver.mjs'
-import { project, sidebarTab } from '../../support/shared.mjs'
+import { environmentReady, project, sidebarTab, pick, withDialogs, switchToNewWindow } from '../../support/shared.mjs'
 import { folderKey, gitPath } from '../../support/folders.mjs'
 import { restoreAgents, setSettings } from '../../support/start-state.mjs'
 
@@ -32,6 +32,7 @@ const settingKeys = [
   'workflowTicketSession',
   'workflowBugSession',
   'sidebarTabs',
+  'projectMapView',
   'requirementsImport'
 ]
 export const ticketTwo =
@@ -69,7 +70,7 @@ export function useStartState() {
     // Die Einstellungen gelten für alle Fenster; ein Fall davor kann Liste oder „Nur offene“ gewählt haben.
     settingsBefore = await inPage(() => window.minimap.settings.all())
     // Der Bereich der Seitenleiste gilt je Ordner und bleibt im Profil: jede Journey beginnt bei der Vorgabe.
-    await setSettings({ workflowOpenOnly: false, workflowLayout: 'board', sidebarTabs: {} })
+    await setSettings({ workflowOpenOnly: false, workflowLayout: 'board', sidebarTabs: {}, projectMapView: {} })
   })
   test.afterEach(async () => {
     await setSettings(Object.fromEntries(settingKeys.map((key) => [key, settingsBefore[key]])))
@@ -164,19 +165,28 @@ export const autopilotSession = '00000000-0000-4000-8000-000000000030'
 const head = 'd'.repeat(40)
 
 /** Ein Repo auf `main` ohne Worktrees; #02 ist nicht committet, darum kopiert Minimap es in den neuen Worktree. */
-const freshRepo = () => [
+const freshRepo = (root = project) => [
   { args: ['--version'], stdout: 'git version 2.48.1\n' },
-  { args: ['rev-parse', '--verify', '--quiet', 'HEAD'], cwd: project, stdout: `${head}\n` },
-  { args: ['symbolic-ref', '--quiet', '--short', 'HEAD'], cwd: project, stdout: 'main\n' },
-  { args: ['for-each-ref', '--format=%(refname)', 'refs/heads'], cwd: project, stdout: 'refs/heads/main\n' },
+  { args: ['rev-parse', '--verify', '--quiet', 'HEAD'], cwd: root, stdout: `${head}\n` },
+  { args: ['symbolic-ref', '--quiet', '--short', 'HEAD'], cwd: root, stdout: 'main\n' },
+  { args: ['for-each-ref', '--format=%(refname)', 'refs/heads'], cwd: root, stdout: 'refs/heads/main\n' },
+  {
+    args: [
+      'for-each-ref',
+      '--format=%(HEAD)%00%(refname)%00%(upstream:remotename)%00%(upstream:remoteref)',
+      'refs/heads'
+    ],
+    cwd: root,
+    stdout: '*\0refs/heads/main\0\0\n'
+  },
   {
     args: ['-c', 'core.longpaths=true', 'worktree', 'list', '--porcelain'],
-    cwd: project,
-    stdout: `worktree ${gitPath(project)}\nHEAD ${head}\nbranch refs/heads/main\n\n`
+    cwd: root,
+    stdout: `worktree ${gitPath(root)}\nHEAD ${head}\nbranch refs/heads/main\n\n`
   },
   {
     args: ['-c', 'core.longpaths=true', 'worktree', 'add', '--no-track', '--lock', '-b', '*', '--', '*', 'main'],
-    cwd: project,
+    cwd: root,
     stdout: '',
     addsWorktree: true
   },
@@ -184,7 +194,7 @@ const freshRepo = () => [
     args: ['--no-optional-locks', '--no-replace-objects', 'status', '--porcelain=v2', '--branch', '-z'],
     stdout: `# branch.oid ${head}\0# branch.head main\0? .scratch/alpha/issues/02-zwei.md\0`
   },
-  { args: ['rev-list', '--count', '*', '--'], cwd: project, stdout: '0\n' }
+  { args: ['rev-list', '--count', '*', '--'], cwd: root, stdout: '0\n' }
 ]
 
 /** Die App-Daten des Autopilots: Schalter je Ordner und Verlauf der Läufe. */
@@ -214,9 +224,9 @@ export async function autopilotOn() {
 }
 
 /** Die Läufe des Autopilots für Nordlicht, wie der Verlauf sie hält. */
-export async function autopilotRuns() {
+export async function autopilotRuns(root = project) {
   const text = await readFile((await autopilotFiles()).runs, 'utf8').catch(() => '{}')
-  return JSON.parse(text)[await projectKey()] ?? []
+  return JSON.parse(text)[folderKey(await realpath(root))] ?? []
 }
 
 /**
@@ -229,6 +239,11 @@ export async function autopilotRuns() {
 export function useAutopilot(startPage) {
   test.beforeEach(async () => {
     await startPage()
+    // Der Wächter holt nur Tickets markierter Features (always-on-agents/20): Alpha trägt `autopilot: true`.
+    await writeFile(
+      join(scratch, 'alpha', 'spec.md'),
+      '---\ndescription: "Erstes Feature."\nautopilot: true\n---\n# Alpha\n'
+    )
     await writeFile(answersFile, JSON.stringify(freshRepo()))
     await mkdir(join(minimapDir, 'templates'), { recursive: true })
     await writeFile(
@@ -249,4 +264,67 @@ export function useAutopilot(startPage) {
     // Ein Terminal, das eben noch im Worktree lief, hält den Ordner unter Windows kurz fest.
     await rm(worktreesDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })
   })
+}
+
+const packageData = async () => join(await host.paths.userData(), 'extension-data', 'pull-requests', 'data.json')
+
+/** Nordlicht bleibt ohne Git. Eine andere Projektidentität darf seinen Stand nie umhängen. */
+export function usePackageRepo(startPage) {
+  let directory
+  let target
+  test.beforeEach(async () => {
+    await startPage()
+    directory = await realpath(await mkdtemp(join(e2eRoot, 'paket-')))
+    target = join(directory, 'Lieferprojekt')
+    await mkdir(join(target, '.git'), { recursive: true })
+    await cp(scratch, join(target, '.scratch'), { recursive: true })
+    await writeFile(
+      answersFile,
+      JSON.stringify(freshRepo(target).map((one) => (one.addsWorktree ? { ...one, linkedCheckout: true } : one)))
+    )
+  })
+  test.afterEach(async () => {
+    await rm(answersFile, { force: true })
+    if (target) await inPage((path) => window.minimap.environments.forget(path), target)
+    if (directory) await rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })
+    await rm(await packageData(), { force: true })
+  })
+  return {
+    async open() {
+      const known = await startPage()
+      await withDialogs(async ({ choose }) => {
+        await pick(choose, target)
+        await byRole('button', /^Ordner öffnen/).click()
+        await switchToNewWindow([known], environmentReady)
+      })
+    },
+    draft: () => packageDraft(target + '.worktrees'),
+    runs: () => autopilotRuns(target)
+  }
+}
+/** Der erzeugte Draft liegt im einzigen Paket-Worktree und benennt dessen Branch. */
+async function packageDraft(folder) {
+  const names = (await readdir(folder)).filter((name) => name.startsWith('package-lieferung-'))
+  expect(names).toHaveLength(1)
+  if (!names[0]) throw new Error('Der Paket-Worktree fehlt.')
+  const checkout = join(folder, names[0])
+  const dir = join(checkout, '.minimap', 'pull-requests')
+  const files = await readdir(dir)
+  expect(files).toHaveLength(1)
+  if (!files[0]) throw new Error('Der lokale PR fehlt.')
+  for (const ticketName of ['02-zwei.md', '03-drei.md']) {
+    const copied = await readFile(join(checkout, '.scratch', 'alpha', 'issues', ticketName), 'utf8')
+    expect(copied).toBe(await readTicket(ticketName))
+  }
+  const text = await readFile(join(dir, files[0]), 'utf8')
+  expect(text).toContain('branch: minimap/' + names[0])
+  return text
+}
+
+export async function markedPackageTickets() {
+  const raw = await readFile(await packageData(), 'utf8').catch(() => '{}')
+  return Object.values(JSON.parse(raw))
+    .flatMap((projectState) => Object.values(projectState.selections ?? {}))
+    .flatMap((selection) => selection.paths)
+    .sort()
 }

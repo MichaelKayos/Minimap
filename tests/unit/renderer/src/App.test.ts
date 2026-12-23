@@ -177,6 +177,7 @@ describe('App', () => {
     await flushPromises()
     release(folder)
     await flushPromises()
+    await vi.dynamicImportSettled()
     expect(bar().get('.folder-switcher .name').text()).toBe('Nordlicht')
     loading.wrapper.unmount()
 

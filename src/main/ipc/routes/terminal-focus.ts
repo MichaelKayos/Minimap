@@ -6,6 +6,7 @@ import type { WindowConnection } from '../../ports/connection'
 import type { WindowRegistry } from '../../ports/window-registry'
 import type { Sessions } from '../../sessions'
 import type { Terminals } from '../../terminal'
+import { windowStillIn } from './window'
 
 interface FocusDependencies {
   scopes: Pick<ConnectionScopes, 'scopeOf'>
@@ -68,9 +69,8 @@ export function terminalWindowFocus({ scopes, sessions, registry, terminals }: F
     const targetScope = scopes.scopeOf(target.page)
     const targetPath = registry.environmentOf(target.page)?.path
     const currentTarget = (): Target | undefined => {
-      if (!sourceScope.alive || asking.isClosed() || registry.environmentOf(asking)?.path !== path) return undefined
-      if (!targetScope.alive || target.page.isClosed() || registry.environmentOf(target.page)?.path !== targetPath)
-        return undefined
+      if (!sourceScope.alive || !windowStillIn(registry, asking, path)) return undefined
+      if (!targetScope.alive || !windowStillIn(registry, target.page, targetPath)) return undefined
       const current = targetOf(sessionId, includeResuming)
       return current?.page === target.page ? current : undefined
     }

@@ -41,3 +41,10 @@ Dieser Baustein sagt, ob eine Änderung in Ordnung ist. Er umfasst die Tests all
 ## Wie man hier eine Verbesserungs-Session startet
 
 Lies die Karte und den Abschnitt „Richtung → Werkzeug“ in `docs/architecture.md`. Wähle ein Ticket unter `issues/` oder eines der bestehenden Tickets, die die Karte am Ende nennt. Eine Änderung an Leitplanken braucht einen Lint-Test unter `tests/lint/`, der die Regel rot und grün zeigt; vor dem Abhaken laufen `npm run check` und `npm run quality:change`, bei Änderungen an `tests/e2e/` zusätzlich die betroffenen E2E-Dateien (`node tests/e2e/run.mjs --affected`).
+
+## Integration von App, Kern und Erweiterungen
+
+[Gemeinsamer Implementierungsplan und Reihenfolge](../architecture/specs/plugin-app-core.md) · [Architekturreview](../architecture/research/plugin-app-core/README.md)
+
+- [94 · Modulgrenzen durch Architekturtests absichern](issues/94-modulgrenzen-absichern.md)
+- [95 · Zusammenspiel von Host, Ereignissen und Workflows absichern](issues/95-gemeinsamer-vertrag.md)

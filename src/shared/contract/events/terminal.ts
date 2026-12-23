@@ -14,9 +14,14 @@ const TERMINAL_KINDS = ['attach', 'start', 'direct', 'shell'] as const
 const TERMINAL_ENDS = ['exited', 'killed', 'open-failed', 'start-timeout', 'host-lost'] as const
 
 export const terminalEvents = [
-  coreEvent('terminal.ended', 'The process of a terminal has ended.', {
-    terminalId: terminalIdSchema,
-    kind: v.picklist(TERMINAL_KINDS),
-    end: v.picklist(TERMINAL_ENDS)
-  })
+  coreEvent(
+    'terminal.ended',
+    'The process of a terminal has ended.',
+    {
+      terminalId: terminalIdSchema,
+      kind: v.picklist(TERMINAL_KINDS),
+      end: v.picklist(TERMINAL_ENDS)
+    },
+    { terminalId: 'terminal-7', kind: 'shell', end: 'exited' }
+  )
 ] as const

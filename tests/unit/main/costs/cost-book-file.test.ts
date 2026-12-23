@@ -5,7 +5,7 @@ import { afterAll, describe, expect, it } from 'vitest'
 import usageLines from '@fixtures/claude-data/usage.json'
 import metricLines from '@fixtures/claude-data/metrics.json'
 import { usageTranscripts } from '@src/main/adapters/claude-data'
-import { costBookValue, readCostBookFile } from '@src/main/costs/cost-book-file'
+import { costBookValue, readCostBookFile } from '@src/main/adapters/app-data/cost-book-file'
 import { projectFolderName, type UsageScope } from '@src/shared/claude-data/usage-session'
 
 const ORIGIN = '00000000-0000-4000-8000-000000000001'

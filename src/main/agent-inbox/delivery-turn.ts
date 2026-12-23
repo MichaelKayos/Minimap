@@ -9,6 +9,7 @@ import type { DeliveryReason, DeliveryStatus } from '../../shared/agent-inbox/de
 import { efforts } from '../../shared/new-session'
 import { messages } from '../../shared/i18n/current'
 import { turnPrompt, type turnDeadline } from './delivery-policy'
+import type { PromptTextOf } from '../../shared/prompts/text-of'
 import type { DeliveryJournal, DeliveryRecord } from './delivery-journal'
 import type { AgentProvider, AgentTurns } from '../ports/agent-provider'
 
@@ -114,7 +115,17 @@ export function prepareTurnInput(
   row: DeliveryRecord & { sessionId: SessionId; runId: string },
   profile: AgentProfile,
   source: { thread: InboxSnapshot['threads'][number]; message: InboxMessage },
-  { kind, deadline, template }: { kind: TurnInput['session']['kind']; deadline: number; template?: string | undefined }
+  {
+    kind,
+    deadline,
+    template,
+    text
+  }: {
+    kind: TurnInput['session']['kind']
+    deadline: number
+    template?: string | undefined
+    text?: PromptTextOf | undefined
+  }
 ): TurnInput {
   return {
     cwd,
@@ -124,7 +135,7 @@ export function prepareTurnInput(
     runId: row.runId,
     session: { kind, id: row.sessionId },
     deadline,
-    prompt: turnPrompt(profile, source.thread, source.message, row.history, template),
+    prompt: turnPrompt(profile, source.thread, source.message, row.history, template, text),
     capabilityProfile: profile.capabilityProfile,
     model: profile.model === 'default' ? undefined : profile.model,
     effort: efforts.find((effort) => effort === profile.effort)
@@ -159,6 +170,8 @@ export interface DeliveryRuntime {
   ): Promise<boolean>
   sessionBusy?(id: SessionId): Promise<boolean>
   templateOf?(root: AbsolutePath, id: string): Promise<string | undefined>
+  /** Rahmen und Abschnitte des Prompts in der Sprache der App (cli-aufrufe/18); ohne gelten die englischen Vorgaben. */
+  promptText?: PromptTextOf
   now(): number
   uuid(): string
 }
@@ -272,7 +285,7 @@ async function requestApproval(
     { ...turn, row },
     {
       kind: 'request_human',
-      body: messages().inbox.permissionQuestion
+      body: messages().agentMessages.permissionQuestion
     }
   )
   return approvalState(saved)

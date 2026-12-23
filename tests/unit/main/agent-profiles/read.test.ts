@@ -52,6 +52,13 @@ describe('Agentenprofile im Kern', () => {
     expect(await readAgentProfile(environmentFiles, root, '../reviewer')).toEqual({ reason: 'invalid-fields' })
   })
 
+  it('liest den alten Profilnamen `edit` als `workspace`, in Version 1 und 2 (cli-aufrufe/28, Q10)', () => {
+    const old = reviewer.replace('capability_profile: read-only', 'capability_profile: edit')
+    expect(readProfile(old)).toMatchObject({ id: 'reviewer', capabilityProfile: 'workspace' })
+    const second = old.replace('schema_version: 1', 'schema_version: 2\nprovider: claude-code')
+    expect(readProfile(second)).toMatchObject({ id: 'reviewer', capabilityProfile: 'workspace' })
+  })
+
   it('Pfad, ID und Lesen des Formats kommen aus dem Kern', () => {
     expect(agentProfileFile('reviewer')).toBe('.minimap/agents/reviewer.md')
     expect(v.is(profileIdSchema, 'code-pruefer')).toBe(true)

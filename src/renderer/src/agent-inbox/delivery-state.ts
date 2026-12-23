@@ -42,6 +42,11 @@ export function deliveryActions({ status, reason, coordinated }: Delivery): read
   return legacyActions[status]
 }
 
+/** Ein koordinierter Auftrag ohne Ergebnis: Der Mensch schließt ihn ab oder beauftragt neu. */
+export function needsDecision({ status, coordinated }: Delivery): boolean {
+  return coordinated === true && (status === 'failed' || status === 'uncertain')
+}
+
 export function currentChainId(thread: InboxThread): string | undefined {
   const fromOwner = thread.messages.findLast(({ from }) => from === 'human:owner')
   return (fromOwner ?? thread.messages.at(-1))?.correlationId

@@ -1,0 +1,147 @@
+{
+  "example": {
+    "requestKey": "quiz-1",
+    "content": {
+      "type": "quiz",
+      "title": "Agentenwissen",
+      "items": [
+        {
+          "id": "count",
+          "question": "Wie viele offene Entscheidungen erzeugt ein reiner Bericht?",
+          "options": [
+            { "id": "none", "label": "Keine" },
+            { "id": "one", "label": "Eine" }
+          ],
+          "correct": ["none"],
+          "explanation": "Ein Bericht ohne Entscheidungsbedarf wird nicht gezählt."
+        }
+      ]
+    }
+  },
+  "full": {
+    "requestKey": "quiz-2",
+    "content": {
+      "type": "quiz",
+      "title": "Agentenwissen",
+      "quizId": "agentenwissen",
+      "version": 2,
+      "goal": "Zustellung, Datenschutz und Zähler sicher einordnen",
+      "passPercent": 75,
+      "items": [
+        {
+          "id": "delivery",
+          "question": "Ein MCP-Warteaufruf endet ohne Antwort. Was ist passiert?",
+          "options": [
+            { "id": "declined", "label": "Die Frage ist abgelehnt." },
+            { "id": "pending", "label": "Der Agent hat noch kein Ergebnis." }
+          ],
+          "correct": ["pending"],
+          "hint": "Frage und Transport haben unterschiedliche Fristen.",
+          "explanation": "Ein abgelaufener Warteaufruf lässt die Entscheidung offen.",
+          "evidence": "specs/vertrag.md, Kernwerkzeuge"
+        },
+        {
+          "id": "privacy",
+          "kind": "multiple",
+          "question": "Was bleibt ohne Live-Freigabe im lokalen Entwurf?",
+          "options": [
+            { "id": "pick", "label": "Eine Variante auswählen" },
+            { "id": "send", "label": "Antworten senden" },
+            { "id": "comment", "label": "Einen Kommentar tippen" }
+          ],
+          "correct": ["pick", "comment"]
+        },
+        { "id": "local", "kind": "true_false", "question": "Ein Quizversuch bleibt lokal.", "correct": true },
+        {
+          "id": "status",
+          "kind": "number",
+          "question": "Wie viele Fragen bleiben offen?",
+          "value": "2",
+          "units": ["Fragen"]
+        },
+        {
+          "id": "protocol",
+          "kind": "short_text",
+          "question": "Welches Protokoll verbindet Agent und Server?",
+          "accepted": ["MCP", "Model Context Protocol"],
+          "points": 2
+        },
+        { "id": "why", "kind": "free_text", "question": "Warum zählt ein Bericht nicht?" }
+      ]
+    }
+  },
+  "invalid": [
+    {
+      "name": "keine Aufgabe",
+      "content": { "type": "quiz", "title": "Leer", "items": [] },
+      "path": "/content/items",
+      "rule": "too_few"
+    },
+    {
+      "name": "doppelte Aufgaben-ID",
+      "content": {
+        "type": "quiz",
+        "title": "Doppelt",
+        "items": [
+          { "id": "a", "kind": "true_false", "question": "Eins?", "correct": true },
+          { "id": "a", "kind": "true_false", "question": "Zwei?", "correct": false }
+        ]
+      },
+      "path": "/content/items/1/id",
+      "rule": "unique_ids"
+    },
+    {
+      "name": "Lösung ohne angebotene Option",
+      "content": {
+        "type": "quiz",
+        "title": "Lösung",
+        "items": [
+          {
+            "id": "a",
+            "question": "Welche?",
+            "options": [
+              { "id": "x", "label": "X" },
+              { "id": "y", "label": "Y" }
+            ],
+            "correct": ["z"]
+          }
+        ]
+      },
+      "path": "/content/items/0/correct/0",
+      "rule": "known_option"
+    },
+    {
+      "name": "Feld einer anderen Aufgabenart",
+      "content": {
+        "type": "quiz",
+        "title": "Art",
+        "items": [{ "id": "a", "kind": "true_false", "question": "Wahr?", "correct": true, "units": ["s"] }]
+      },
+      "path": "/content/items/0/units",
+      "rule": "unknown_field"
+    },
+    {
+      "name": "Kurztext ohne akzeptierte Antwort",
+      "content": {
+        "type": "quiz",
+        "title": "Kurztext",
+        "items": [{ "id": "a", "kind": "short_text", "question": "Kürzel?" }]
+      },
+      "path": "/content/items/0/accepted",
+      "rule": "required"
+    },
+    {
+      "name": "Bedingungen im Kreis",
+      "content": {
+        "type": "quiz",
+        "title": "Kreis",
+        "items": [
+          { "id": "a", "kind": "true_false", "question": "A?", "correct": true, "when": { "step": "b", "equals": "true" } },
+          { "id": "b", "kind": "true_false", "question": "B?", "correct": true, "when": { "step": "a", "equals": "true" } }
+        ]
+      },
+      "path": "/content/items/1/when",
+      "rule": "invalid_value"
+    }
+  ]
+}

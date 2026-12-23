@@ -23,7 +23,7 @@ const newCount = computed(() => chosen.value.filter((target) => target.kind === 
       {{ row(target.sessionId)?.status === 'free' ? sessionStatusWord('free') : t.after }}</small
     >
     <details v-if="target.kind === 'new' && target.instructions">
-      <summary>{{ messages.inboxProfile.roleDetails }}</summary>
+      <summary>{{ messages.sessionDialogs.roleDetails }}</summary>
       {{ target.instructions }}
     </details>
   </div>

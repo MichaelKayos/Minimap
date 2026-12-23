@@ -15,6 +15,7 @@ defineProps<{
   expanded: boolean
   link?: string | undefined
   /** Die Datei steht schon in einem Feld (app-rahmen/39): mit dem Wort dazu, nicht ausgegraut, denn ein Klick macht ihr Feld aktiv. */
+  origin?: string | undefined
   inField?: boolean
   /** Der Eintrag wird gerade gelöscht: Kreis und Wort statt Hinweis auf das Feld. */
   deleting?: boolean
@@ -35,6 +36,7 @@ const t = useMessages()
     <span v-if="deleting" class="spinner small" aria-hidden="true"></span>
     <span v-if="deleting" class="in-field-label">{{ t.files.explorer.deleting }}</span>
     <span v-else-if="inField" class="in-field-label">· {{ t.files.explorer.inField }}</span>
+    <span v-if="origin" class="in-field-label" :title="origin">↳ {{ t.outsideImport.imported }}</span>
     <svg v-if="link" class="line-icon link" viewBox="0 0 20 20" :aria-label="t.files.explorer.link" role="img">
       <path d="M6 14 14 6M7 6h7v7" />
     </svg>

@@ -52,7 +52,7 @@ export function descendants(runId: string, all: WorkflowRun[]) {
   return all.filter((run) => run.runId !== runId && family.has(run.runId))
 }
 
-/** Nur auf der privaten Kopie von AppData.update: der gesamte Baum wird
+/** Nur auf der privaten Kopie des Journals: der gesamte Baum wird
  * zusammen geschrieben, bevor ein Abbruchsignal den ersten Dienst erreicht. */
 export function interruptChildren(root: WorkflowRun, all: WorkflowRun[]) {
   const point = root.checkpoints.at(-1)

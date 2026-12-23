@@ -3,7 +3,7 @@ import { hasRightDraft } from '../frame/right-draft'
 import { useDrawerStore } from '../stores/drawer'
 import { useNativeChatStore } from '../stores/native-chat'
 import { useRightSidebarStore } from '../stores/right-sidebar'
-import { useStudioNotesStore } from '../stores/studio-notes'
+import { usePluginSlotsStore } from '../stores/plugin-slots'
 
 /**
  * Meldet der Titelzeile, ob die rechte Leiste einen Entwurf hält (M15, D53): den Chat der
@@ -15,12 +15,12 @@ export function useRightDraft(): void {
   const drawer = useDrawerStore()
   const right = useRightSidebarStore()
   const chat = useNativeChatStore()
-  const notes = useStudioNotesStore()
+  const slots = usePluginSlotsStore()
   watchEffect(() => {
     const session = right.sessionId
     drawer.rightDraft = hasRightDraft({
       chat: session ? chat.existing(session) : undefined,
-      studio: notes.inSidebar ? notes.draft?.text : undefined
+      studio: slots.studioFrame?.draft()
     })
   })
 }

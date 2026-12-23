@@ -1,0 +1,3 @@
+Minimap · {"from":"Planung","actor":"human","request":"0b6f3c1e-6a43-4b8e-9d1b-1f2a3b4c5d6e"}
+
+Welche Risiken siehst du im Plan?

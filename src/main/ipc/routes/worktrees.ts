@@ -2,10 +2,10 @@
  * Anfragen des Bereichs Worktrees (erweiterungen/08), die Verwaltung der Worktrees mit den alten Kanälen: „Im
  * Explorer öffnen“ (worktree-management/09), die Ansicht eines Worktrees (16, 34) und die Rückfragen Aufräumen,
  * „Worktree entfernen …“, „Branch löschen …“ und „Eintrag entfernen …“ (11, 17, 18). Gehört zur Kern-Erweiterung
- * Worktrees; Anlegen, Vorbereiten und die Liste bleiben im Bereich Git (`routes/git.ts`).
+ * Worktrees; Anlegen, Vorbereiten und die Liste bleiben im Bereich Git (`plugins/git/routes/git.ts`).
  */
 import { worktrees as area } from '../../../shared/contract/worktrees'
-import type { Worktrees } from '../../git'
+import type { GitWorktrees } from '../../ports/git'
 import type { Disposable } from '../../ports/disposable'
 import type { ShellHost } from '../../ports/host-shell'
 import type { WindowRegistry } from '../../ports/window-registry'
@@ -14,7 +14,7 @@ import type { AppRouter } from '../sender'
 /** Was die Anfragen der Verwaltung brauchen. */
 export interface WorktreeManagementParts {
   worktrees: Pick<
-    Worktrees,
+    GitWorktrees,
     | 'rootsOf'
     | 'commitContent'
     | 'cleanUpPreview'
@@ -27,7 +27,7 @@ export interface WorktreeManagementParts {
   registry: Pick<WindowRegistry, 'environmentOf'>
   shell: Pick<ShellHost, 'openPath'>
   /** Was einen Worktree hält, mit einer laufenden Vorbereitung (`worktreeHolds`, worktree-management/18, 20). */
-  held: Parameters<Worktrees['cleanUp']>[2] & Parameters<Worktrees['removeWorktree']>[2]
+  held: Parameters<GitWorktrees['cleanUp']>[2] & Parameters<GitWorktrees['removeWorktree']>[2]
 }
 
 export function routeWorktrees(

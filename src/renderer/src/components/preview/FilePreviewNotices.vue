@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { PREVIEW_TEXT_BYTES } from '../../../../shared/explorer'
+import type { PaneBanner } from '../../frame/plugin-slots'
 import { megabytes } from '../../preview/file-view'
 import { useMessages } from '../../composables/use-i18n'
 defineProps<{
@@ -9,7 +10,8 @@ defineProps<{
   openFailure: string
   noticeText: string
   failure: string
-  canvasBanner: string | undefined
+  /** Der Hinweis der eigenen Ansicht, bei Nutzer-Erweiterungen mit seiner Sprache (erweiterungen/24). */
+  canvasBanner: PaneBanner | undefined
 }>()
 const emit = defineEmits<{ open: []; reload: []; keep: [] }>()
 const t = useMessages()
@@ -30,7 +32,7 @@ const t = useMessages()
   <p v-if="failure" class="banner notice-banner failure" role="alert">
     {{ t.files.editing.saveFailed(failure) }}
   </p>
-  <p v-if="canvasBanner" class="banner notice-banner">{{ canvasBanner }}</p>
+  <p v-if="canvasBanner" class="banner notice-banner" :lang="canvasBanner.lang">{{ canvasBanner.text }}</p>
 </template>
 <style scoped>
 .banner .button {

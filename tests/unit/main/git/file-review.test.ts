@@ -1,6 +1,7 @@
+import { fileReviews } from '@src/main/adapters/app-data/file-review'
 import { it, expect, vi } from 'vitest'
 import { fakeAppData, memoryAppData } from '@tests/fakes/app-data'
-import { acceptedFiles, fileReviews } from '@src/main/git/file-review'
+import { acceptedReview } from '@src/main/git/file-review'
 import { reviewPatch } from '@src/main/git/review-diff'
 it('trennt die lokale Dateiprüfung nach Umgebung, Ticket und Worktree', () => {
   const state = { accepted: [], position: null }
@@ -16,7 +17,7 @@ it('bindet auch ein fehlendes Zeilenende in die Version ein', () => {
   const patch = '@@ -1 +1 @@\n-x\n+y\n'
   expect(reviewPatch(patch)).not.toEqual(reviewPatch(patch + '\\ No newline at end of file\n'))
 })
-it('meldet eine nicht lesbare Datei oder einen kaputten Eintrag als nicht verfügbar statt als leer', () => {
+it('meldet eine nicht lesbare Datei oder einen kaputten Eintrag als nicht verfügbar statt als leer', async () => {
   const key = { ticket: 'a', worktree: '/wt' }
   const broken = fakeAppData({ readChecked: () => ({ ok: false, reason: 'io' }) })
   expect(fileReviews(broken).read('/one', key)).toEqual({ reason: 'unavailable' })
@@ -24,8 +25,8 @@ it('meldet eine nicht lesbare Datei oder einen kaputten Eintrag als nicht verfü
     'file-reviews.json': { [JSON.stringify(['/one', 'a', '/wt'])]: { accepted: 1 } }
   })
   expect(fileReviews(appData).read('/one', key)).toEqual({ reason: 'unavailable' })
-  expect(acceptedFiles(fileReviews(appData).read('/one', key))).toBeUndefined()
-  expect(acceptedFiles(null)).toEqual([])
+  expect(await acceptedReview(fileReviews(appData)).accepted('/one', key)).toEqual({ reason: 'unavailable' })
+  expect(await acceptedReview(fileReviews(memoryAppData().appData)).accepted('/one', key)).toEqual({ value: [] })
 })
 it('schreibt nicht über eine Datei, die sich nicht lesen lässt', () => {
   const setKey = vi.fn()

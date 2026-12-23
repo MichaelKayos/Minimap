@@ -130,6 +130,7 @@ export interface WorkContexts
   moveSection(environment: string, id: string, section: string, position: number): Access<SectionLayout[]>
   addSection(environment: string, id: string, name: string): Access<SectionLayout[]>
   /** Das Archiv, nur für sich durchsuchbar (Ticket 57); die übrigen liefert `list`. */
+  projectId(environment: string): Access<string>
   archive(environment: string): Access<WorkContextSummary[]>
   /** Wechselt den Zustand; nur der Nutzer, ohne neue Revision. */
   setState(environment: string, id: string, action: LifecycleAction): Access<WorkContext>
@@ -258,6 +259,7 @@ export function createWorkContexts(
       settledListeners.add(listener)
       return { dispose: () => void settledListeners.delete(listener) }
     },
+    projectId: inProject(async (projectId) => ({ value: projectId })),
     archive: inProject((projectId) => store.list(projectId, undefined, true)),
     setState: inProject((projectId, id: string, action: LifecycleAction) => store.setState(projectId, id, action)),
     access: inProject((projectId, id: string) => store.access(projectId, id)),

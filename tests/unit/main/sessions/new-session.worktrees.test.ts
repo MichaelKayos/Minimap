@@ -16,6 +16,7 @@ import {
   terminals
 } from './new-session-fakes'
 import { fakePage } from '@tests/fakes/connection'
+import { byArgs } from '@tests/fakes/cli-calls'
 
 describe('Start im Worktree (worktree-management/04)', () => {
   const runClaude = vi.fn(async () => ({ stdout: '', stderr: '', exitCode: 1 }))
@@ -48,7 +49,7 @@ describe('Start im Worktree (worktree-management/04)', () => {
         { folder: '', name: 'Im Worktree' },
         owner,
         (phase) => phases.push(phase),
-        viaTerminal,
+        byArgs(viaTerminal),
         request
       )
       expect(result).toEqual({ ok: true, sessionId: 'volle-id' })
@@ -93,7 +94,7 @@ describe('Start im Worktree (worktree-management/04)', () => {
       { folder: '' },
       owner,
       () => {},
-      viaTerminal,
+      byArgs(viaTerminal),
       { kind: 'new', base: 'nope', short: '7f3a' }
     )
     expect(result).toEqual({
@@ -134,7 +135,7 @@ describe('Start im Worktree (worktree-management/04)', () => {
       { folder: '' },
       owner,
       () => {},
-      viaTerminal,
+      byArgs(viaTerminal),
       { kind: 'new', base: 'main', short: '7f3a' }
     )
     expect(result).toEqual({
@@ -152,7 +153,7 @@ describe('Start im Worktree (worktree-management/04)', () => {
     const viaTerminal = vi.fn(started)
     const dependencies = withWorktrees(create, [path])
     try {
-      const result = await startNewSession(dependencies, folder, { folder: '' }, owner, () => {}, viaTerminal, {
+      const result = await startNewSession(dependencies, folder, { folder: '' }, owner, () => {}, byArgs(viaTerminal), {
         kind: 'existing',
         path
       })
@@ -178,7 +179,7 @@ describe('Start im Worktree (worktree-management/04)', () => {
     const viaTerminal = vi.fn(started)
     const deps = withWorktrees(vi.fn(), [path])
     deps.worktrees.reserveWorktreeShell = async () => undefined
-    const result = await startNewSession(deps, folder, { folder: '' }, owner, () => {}, viaTerminal, {
+    const result = await startNewSession(deps, folder, { folder: '' }, owner, () => {}, byArgs(viaTerminal), {
       kind: 'existing',
       path
     })
@@ -196,7 +197,7 @@ describe('Start im Worktree (worktree-management/04)', () => {
       { folder: '' },
       owner,
       () => {},
-      viaTerminal,
+      byArgs(viaTerminal),
       { kind: 'existing', path: tmpdir() }
     )
     expect(result).toMatchObject({ ok: false, failure: { kind: 'gone' } })
@@ -285,7 +286,7 @@ describe('Start im Worktree (worktree-management/04)', () => {
         { folder: '' },
         owner,
         () => {},
-        viaTerminal,
+        byArgs(viaTerminal),
         { kind: 'new', base: 'main', short: '7f3a' }
       )
       expect(result).toEqual({
@@ -320,7 +321,7 @@ describe('Vorbereitung nur nach Zustimmung (Spec Q34)', () => {
       { folder: '' },
       owner,
       () => {},
-      viaTerminal,
+      byArgs(viaTerminal),
       { kind: 'new', base: 'main', short: '7f3a' }
     )
     expect(result).toEqual({
@@ -347,7 +348,7 @@ describe('Vorbereitung nur nach Zustimmung (Spec Q34)', () => {
         { folder: '' },
         owner,
         () => {},
-        viaTerminal,
+        byArgs(viaTerminal),
         { kind: 'existing', path, setup: commands }
       )
       expect(result).toEqual({ ok: true, sessionId: 'volle-id' })

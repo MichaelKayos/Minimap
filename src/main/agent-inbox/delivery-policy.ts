@@ -1,5 +1,7 @@
 import { effectiveLimits, held, waiting } from './chain-controls'
 import { managedPrompt } from './managed-context'
+import { catalogueTexts, type PromptTextOf } from '../../shared/prompts/text-of'
+import { assignmentInput, legacyInboxPrompt } from '../../shared/prompts/inbox'
 import type {
   DeliveryChain,
   DeliverySnapshot,
@@ -135,36 +137,29 @@ export function chainLimit(
   return undefined
 }
 
+/** Der Prompt eines Turns; Wortlaut und Kürzen in `shared/prompts/inbox.ts`, die Texte in der Sprache der App. */
 export function turnPrompt(
   profile: AgentProfile,
   thread: Chat,
   message: InboxMessage,
   selected: DeliveryRecord['history'],
-  template?: string
+  template?: string,
+  text: PromptTextOf = catalogueTexts('en')
 ): string {
-  if (message.schemaVersion === 2) return managedPrompt(profile, thread, message, selected, template)
-  const maxBytes = 64 * 1024
-  const toBytes = (text: string) => Buffer.from(text, 'utf8')
+  if (message.schemaVersion === 2) return managedPrompt(profile, thread, message, selected, template, text)
   const fingerprints = new Map(selected.map(({ id, fingerprint }) => [id, fingerprint]))
-  const history = thread.messages
-    .filter(({ id, fingerprint }) => fingerprints.get(id) === fingerprint)
-    .map(({ from, body }) => from + '\n' + body)
-    .join('\n\n')
   // Die adressierte Nachricht hat Vorrang. Pfade werden für den Turn nicht gelesen.
-  const references = message.references.map((reference) => ('path' in reference ? reference.path : reference.id))
-  const details = references.length ? '\nReferences: ' + references.join(', ') : ''
-  const assignment = toBytes('Assignment from ' + message.from + ':\n' + message.body + details).subarray(
-    0,
-    maxBytes / 2
+  return legacyInboxPrompt(
+    {
+      role: profile.body,
+      template,
+      recipients: profile.allowedTargets,
+      from: message.from,
+      assignment: assignmentInput(message.body, message.references),
+      history: thread.messages.filter(({ id, fingerprint }) => fingerprints.get(id) === fingerprint)
+    },
+    text
   )
-  const role = toBytes(
-    [profile.body, template, 'Allowed recipients: ' + profile.allowedTargets.join(', ')].filter(Boolean).join('\n\n')
-  ).subarray(0, maxBytes / 4)
-  const prefix = 'Role:\n' + role.toString('utf8') + '\n\n' + assignment.toString('utf8') + '\n\n'
-  const historyBytes = toBytes(history)
-  const limit = maxBytes - toBytes(prefix).length - 100
-  const marker = historyBytes.length > limit ? 'History truncated:\n' : 'History:\n'
-  return prefix + marker + historyBytes.subarray(Math.max(0, historyBytes.length - limit)).toString('utf8')
 }
 
 function eligible(row: DeliveryRecord, active: DeliveryRecord[], paused: string[]): boolean {

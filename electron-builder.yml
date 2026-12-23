@@ -54,6 +54,8 @@ mac:
         to: licenses
       - from: artifacts/inbox/minimap-inbox
         to: bin/minimap-inbox
+      - from: artifacts/cli/minimap
+        to: bin/minimap
     files:
       - out/**
       - package.json
@@ -94,6 +96,8 @@ win:
         to: licenses
       - from: artifacts/inbox/minimap-inbox.exe
         to: bin/minimap-inbox.exe
+      - from: artifacts/cli/minimap.exe
+        to: bin/minimap.exe
       # Im CI ersetzt native:job-object den lokalen Prebuild vor dem Paketbau (terminal/58).
       # Der Helfer lädt ihn aus resources/job-object (`jobObjectAddon` in win32/pty.ts).
       - from: native/job-object/prebuilds/win32-x64/job_object.node
@@ -139,3 +143,5 @@ linux:
         to: licenses
       - from: artifacts/inbox/minimap-inbox
         to: bin/minimap-inbox
+      - from: artifacts/cli/minimap
+        to: bin/minimap

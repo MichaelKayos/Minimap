@@ -1,0 +1,14 @@
+[
+  {
+    "launcher": "terminal",
+    "args": [
+      "--bg",
+      "--model=opus",
+      "--effort=high",
+      "--permission-mode=plan",
+      "--name=Entwurf",
+      "--",
+      "Text "
+    ]
+  }
+]

@@ -79,7 +79,11 @@ export function createBranchWatch(checkouts: Pick<GitCheckoutWatch, 'refreshGitC
     )
   }
 
-  return { showGitBranch }
+  return {
+    showGitBranch,
+    /** Beendet die Wächter aller Fenster: mit dem Haupt-Teil der Erweiterung Git (architecture/130). */
+    dispose: () => branches.dispose()
+  }
 }
 
 export type BranchWatch = ReturnType<typeof createBranchWatch>

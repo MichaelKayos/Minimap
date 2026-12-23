@@ -2,6 +2,7 @@ import { lstat, open, realpath } from 'node:fs/promises'
 import { isAbsolute, join } from 'node:path'
 import * as v from 'valibot'
 import { parsedJson } from '../../../shared/workflow/repo-config'
+import { CLAUDE_RESPAWN_FLAGS } from '../../../shared/cli-calls/claude-runs'
 
 const maxJobBytes = 64 * 1024
 const jobSchema = v.object({
@@ -14,21 +15,9 @@ const jobSchema = v.object({
   providerEnv: v.optional(v.strictObject({ CLAUDE_BG_SESSION_CREDENTIAL: v.optional(v.unknown()) }))
 })
 const settingsSchema = v.strictObject({ disableAllHooks: v.literal(true) })
-const switches = ['--strict-mcp-config', '--disable-slash-commands', '--no-chrome', '--restricted', '--safe-mode']
-const options = [
-  '--setting-sources',
-  '--settings',
-  '--permission-mode',
-  '--permission-prompts',
-  '--model',
-  '--effort',
-  '--name',
-  '--system-prompt',
-  '--append-system-prompt',
-  '--tools',
-  '--disallowedTools',
-  '--disallowed-tools'
-]
+// Die erlaubten Flags stehen im Aufrufkatalog (cli-aufrufe/03); ein fremdes sperrt die Antwort.
+const switches: readonly string[] = CLAUDE_RESPAWN_FLAGS.switches
+const options: readonly string[] = CLAUDE_RESPAWN_FLAGS.options
 
 function parseFlags(args: readonly string[]): Map<string, string | true> | undefined {
   const values = new Map<string, string | true>()
@@ -46,7 +35,8 @@ function parseFlags(args: readonly string[]): Map<string, string | true> | undef
   return values
 }
 
-function verifiedFlags(args: readonly string[]): boolean {
+/** `modes`: die Modi des wirksamen Aufrufs (`respawnModes`); die Isolation bleibt fest, gleich welche Abweichung. */
+function verifiedFlags(args: readonly string[], modes: readonly string[]): boolean {
   const values = parseFlags(args)
   if (!values) return false
   const settings = values.get('--settings')
@@ -55,7 +45,8 @@ function verifiedFlags(args: readonly string[]): boolean {
   return (
     values.get('--setting-sources') === '' &&
     values.get('--strict-mcp-config') === true &&
-    (mode === 'dontAsk' || mode === 'plan') &&
+    typeof mode === 'string' &&
+    modes.includes(mode) &&
     (prompts === undefined || prompts === 'none') &&
     typeof settings === 'string' &&
     v.is(settingsSchema, parsedJson(settings))
@@ -81,12 +72,16 @@ async function readBackgroundJob(configDir: string, attachId: string) {
   }
 }
 
-/** Nur der lokale Datensatz dieses angehaltenen Jobs kann seine Startoptionen belegen. */
+/**
+ * Nur der lokale Datensatz dieses angehaltenen Jobs kann seine Startoptionen belegen. `modes`: die Modi, die der
+ * wirksame Aufruf erlaubt (`respawnModes`, cli-aufrufe/29, Q28).
+ */
 export async function savedBackgroundOptions(
   configDir: string,
   attachId: string,
   sessionId: string,
-  cwd: string
+  cwd: string,
+  modes: readonly string[]
 ): Promise<boolean> {
   if (!/^[\da-f]{8}$/i.test(attachId) || !isAbsolute(cwd)) return false
   try {
@@ -97,7 +92,7 @@ export async function savedBackgroundOptions(
       (job.resumeSessionId === undefined || job.resumeSessionId === sessionId) &&
       isAbsolute(job.cwd) &&
       (await realpath(job.cwd)) === (await realpath(cwd)) &&
-      verifiedFlags(job.respawnFlags)
+      verifiedFlags(job.respawnFlags, modes)
     )
   } catch {
     // Das Dateiformat der CLI ist nicht stabil. Fehlende oder unbekannte Daten sperren die Fortsetzung.

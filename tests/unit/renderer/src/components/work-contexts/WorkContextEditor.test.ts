@@ -65,7 +65,7 @@ async function editor(id: string | undefined, stored: Record<string, WorkContext
   return { wrapper, api }
 }
 type Wrapper = Awaited<ReturnType<typeof editor>>['wrapper']
-const textarea = (wrapper: Wrapper) => wrapper.get<HTMLTextAreaElement>('textarea')
+const textarea = (wrapper: Wrapper) => wrapper.get<HTMLTextAreaElement>('.panel textarea')
 /** Öffnet den Abschnitt „Notizen“ zum Bearbeiten (Stift im Kopf des Abschnitts). */
 const editNotes = (wrapper: Wrapper) => wrapper.get('button[aria-label="Notizen bearbeiten"]').trigger('click')
 
@@ -75,9 +75,10 @@ describe('Editor eines Arbeitsstands im Hauptbereich (M15, Ticket 53)', () => {
     expect(wrapper.get('h1').text()).toBe('A')
     expect(document.activeElement).toBe(wrapper.get('h1').element)
     expect(wrapper.get('.meta').text()).toBe('Aktiv · Bestätigt · Version 1')
-    // Über den Reitern keine Formulare; der Inhalt steht lesbar mit Stift da (Clickdummy).
+    // Der Auftragsentwurf über den Reitern ist vom Inhaltseditor unabhängig.
+    expect(wrapper.find('.pr-home textarea').exists()).toBe(true)
     expect(wrapper.findAll('h2').map((heading) => heading.text())).toEqual(['Notizen'])
-    expect(wrapper.find('textarea').exists()).toBe(false)
+    expect(wrapper.find('.panel textarea').exists()).toBe(false)
     expect(wrapper.get('.section .read').text()).toBe('Text A')
     expect(wrapper.find('.actions .button.primary').exists()).toBe(false)
     await editNotes(wrapper)
@@ -116,9 +117,9 @@ describe('Editor eines Arbeitsstands im Hauptbereich (M15, Ticket 53)', () => {
     const { wrapper } = await editor(a)
     await editNotes(wrapper)
     await wrapper.get('.section .button.add').trigger('click')
-    expect(wrapper.findAll('textarea')).toHaveLength(2)
+    expect(wrapper.findAll('.panel textarea')).toHaveLength(2)
     await wrapper.findAll('.entry .icon-button')[0]!.trigger('click')
-    expect(wrapper.findAll('textarea')).toHaveLength(1)
+    expect(wrapper.findAll('.panel textarea')).toHaveLength(1)
     // Der Name steht unter „Name und Verknüpfungen“, aufgeklappt aus dem Kopf.
     await wrapper.get('.refs button').trigger('click')
     await wrapper.get('.details input[type="text"]').setValue('Umbenannt')
@@ -127,14 +128,14 @@ describe('Editor eines Arbeitsstands im Hauptbereich (M15, Ticket 53)', () => {
     await wrapper.get('.actions .button:not(.primary)').trigger('click')
     await flushPromises()
     expect(wrapper.get('h1').text()).toBe('A')
-    expect(wrapper.findAll('textarea')).toHaveLength(1)
+    expect(wrapper.findAll('.panel textarea')).toHaveLength(1)
   })
 
   it('Text in einem neuen Eintrag geht mit dem Anlegen in den Entwurf und in die Bestätigung', async () => {
     const { wrapper, api } = await editor(a)
     await editNotes(wrapper)
     await wrapper.get('.section .button.add').trigger('click')
-    await wrapper.findAll('textarea')[1]!.setValue('Neuer Text')
+    await wrapper.findAll('.panel textarea')[1]!.setValue('Neuer Text')
     const added = useWorkContextDraftsStore().drafts[a]?.changes
     expect(added).toEqual([{ kind: 'add', entry: expect.objectContaining({ section: 'notes', text: 'Neuer Text' }) }])
     await wrapper.get('.actions .button.primary').trigger('click')

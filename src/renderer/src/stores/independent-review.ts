@@ -4,8 +4,20 @@ import type { IndependentState } from '../../../shared/workflow/independent-revi
 import type { Ticket } from '../../../shared/workflow/model'
 import { useWorkflowWritesStore } from './workflow-writes'
 import { api } from '../app/api'
+import { useEnvironmentStore } from './environment'
 
 export const useIndependentReviewStore = defineStore('independent-review', () => {
+  const environments = useEnvironmentStore()
+  /**
+   * Hört auf `ticket.review-changed` dieser Umgebung (architecture/135); `handler` bekommt das Ticket, leer heißt:
+   * jedes Ticket.
+   */
+  function onChanged(handler: (ticket: string) => void): () => void {
+    return api.events.on('ticket.review-changed', ({ payload }) => {
+      const own = environments.environment?.path
+      if (!own || payload.environment === own) handler(payload.ticket ?? '')
+    })
+  }
   const state = shallowRef<IndependentState>()
   const busy = ref(false)
   const failed = ref(false)
@@ -37,7 +49,7 @@ export const useIndependentReviewStore = defineStore('independent-review', () =>
       const next = await api.workflow.independentReview(path).catch(() => undefined)
       if (latest === request) state.value = next
     }
-    const stop = api.workflow.onIndependentReviewChanged((changed) => {
+    const stop = onChanged((changed) => {
       if (!changed || changed === path) void refresh()
     })
     void refresh()
@@ -60,5 +72,5 @@ export const useIndependentReviewStore = defineStore('independent-review', () =>
       busy.value = false
     }
   }
-  return { state, busy, failed, follow, toggle, adopt, adoptionFailed }
+  return { state, busy, failed, follow, toggle, adopt, adoptionFailed, onChanged }
 })

@@ -115,11 +115,12 @@ const submitIcon = computed<'bug' | 'plus'>(() => (props.bug ? 'bug' : 'plus'))
 function paste(event: ClipboardEvent): void {
   if (props.bug) imageField.value?.paste(event)
 }
-/** Für die Vorschau: das Ticket, wie es entstehen wird (Pfad, Typ, Triage). */
+/** Für die Vorschau: das Ticket, wie es entstehen wird (Pfad, Titel, Typ, Triage). */
 const subject = (): PromptSubject => ({
   kind: 'ticket',
   ticket: {
     path: result.value,
+    title: title.value.trim(),
     type: props.bug ? 'bug' : type.value,
     status: 'needs-triage',
     stage: '',

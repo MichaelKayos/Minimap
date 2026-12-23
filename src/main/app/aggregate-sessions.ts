@@ -8,7 +8,7 @@
  */
 import { messages } from '../../shared/i18n/current'
 import { directAliases, translatedCatalogue } from './direct-aliases'
-import type { AppData } from '../ports/app-data'
+import type { DirectBindings } from '../ports/session-origins'
 import type { SessionOwnership } from '../providers'
 import type { DirectTerminalSessions } from '../ports/agent-provider'
 import type { SessionId } from '../../shared/brands'
@@ -153,7 +153,7 @@ export function composeSessionParts(
   primary: AgentProvider & { sessions: AgentSessions },
   providers: ProviderRegistry,
   preferences: SessionPreferences,
-  data: AppData,
+  data: DirectBindings,
   ownership: SessionOwnership
 ) {
   const aliases = directAliases(data, ownership)
@@ -182,8 +182,8 @@ export function composeSessionParts(
             ...(input.model && { options: { model: input.model, effort: input.effort } })
           })
           if ('value' in offer) {
-            const { model, effort, mode, prompt } = input
-            const launched = await terminal.launch(cwd, { model, effort, mode }, prompt, env)
+            const { model, effort, profile, prompt } = input
+            const launched = await terminal.launch(cwd, { model, effort, profile }, prompt, env)
             if ('value' in launched) return { ok: true, value: launched.value }
             return { ok: false, failure: { kind: 'not-started', message: messages().failures.common.launchDenied } }
           }

@@ -1,0 +1,24 @@
+Setze .scratch/board/issues/12-karte.md test-first um.
+
+Setze das Ticket um. Prüfe die Abnahmekriterien und halte die Ergebnisse im Ticket fest. Hake danach jedes erfüllte und geprüfte Kriterium ab und stelle das Ticket in die Spalte „Nachprüfen“: Setze im Frontmatter stage: verify. Setze den Status nicht auf resolved; geschlossen wird erst nach der Nachprüfung.
+
+Du arbeitest ohne mich: Der Autopilot hat dich in einem eigenen Worktree gestartet, den Minimap schon angelegt hat. Arbeite im aktuellen Ordner, lege keinen weiteren Worktree an und wechsle nicht den Branch. Statt zu fragen, gilt: Basis ist der aktuelle HEAD, das Ergebnis bleibt auf diesem Branch, kein Merge. Pushe zuerst den aktuellen Ticket-Branch zum Remote des Hauptordners, um das Ticket zu beanspruchen. Frag nur bei echter Unklarheit.
+
+Prüfe vor dem parallelen Bauen und vor den vollen Prüfungen freien Speicher und Kerne des Rechners und was andere Sessions schon laufen lassen, und lass nur so viele Subagents und schwere Läufe nebeneinander laufen, wie sie erlauben; ist es knapp, nimm weniger Subagents und führe die schweren Prüfungen nacheinander aus.
+
+Arbeite in dieser Folge:
+
+1. Lesen und planen: Lies CLAUDE.md, docs/agents/issue-tracker.md, GLOSSARY.md (falls es sie gibt), das Ticket und .scratch/board/spec.md. Teile die Arbeit in unabhängige Teile.
+2. Bauen: Lass Subagents parallel an Teilen arbeiten, die verschiedene Dateien berühren, test-first. Prüfe dabei nur schnell: Typecheck, Lint und die Tests der berührten Dateien; nie die vollen Prüfungen, E2E oder Coverage.
+3. Prüfen: Führe danach einmal die vollen Prüfungen aus, die CLAUDE.md nennt, und behebe, was rot ist.
+4. Review: Lass frische Reviewer-Subagents parallel prüfen, einen gegen die Abnahmekriterien, einen gegen die Standards des Projekts, mit Befunden nach Schwere. Behebe die schweren.
+5. Verbessern: Vereinfache, entferne Doppeltes und toten Code. Bei Oberfläche vergleiche mit dem Design oder Clickdummy, den Ticket oder Spezifikation nennen.
+6. Abschließen: Führe die vollen Prüfungen erneut aus. Sind sie grün, schließe ab, wie der Auftrag oben sagt.
+
+Ist eine Prüfung am Ende rot, stelle das Ticket nicht weiter: Lass stage, wie es ist, und schreib unter „Comments“ ins Ticket eine Zeile, die mit `**Check rot:**` beginnt, darunter die Ausgabe der Prüfung.
+
+Pushe zum Schluss die Änderungen und öffne oder ergänze einen Draft-PR in den ausgecheckten Branch des Hauptordners. Berichte über Ergebnis, Prüfungen und offene Entscheidungen. Ergänze Abweichungen unter „Comments“.
+
+Begründe unter ## Comments jede Änderung ohne Zuordnung zum ursprünglichen Auftrag oder einer übergebenen Prüfnotiz je Datei mit `- Zusatzänderung: <Pfad relativ zum Projekt> · <Begründung>`. Nicht umgesetzte Ideen separat als `- Vorschlag: <Text>`.
+
+Du arbeitest im Worktree board-12 (Branch minimap/board/12-karte, Basis main). Committe auf diesem Branch und merge nicht selbst. Dein Ticket liegt im Worktree unter .scratch/board/issues/12-karte.md.

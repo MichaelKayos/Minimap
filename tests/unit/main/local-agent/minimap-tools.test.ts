@@ -35,6 +35,7 @@ describe('Minimaps eigene Werkzeuge im Register (G12)', () => {
       ['extension_status', 'extensions', 'none'],
       ['describe_api', 'extensions', 'none'],
       ['list_events', 'extensions', 'none'],
+      ['events_since', 'extensions', 'none'],
       ['report_result', 'studio', 'required'],
       ['minimap_sessions', 'mail', 'none'],
       ['minimap_status', 'mail', 'none'],

@@ -7,6 +7,12 @@ import RunMonitor from './monitor/RunMonitor.vue'
 import WorkflowEditor from './WorkflowEditor.vue'
 import WorkflowTransferDialog from './transfer/WorkflowTransferDialog.vue'
 import WorkflowActionDialog from './WorkflowActionDialog.vue'
+import WorkflowSkillDialog from './WorkflowSkillDialog.vue'
+import type { SkillMode } from '../../workflows/skill-dialog'
+import { useWorkflowSkillsStore } from '../../stores/workflow-skills'
+import { currentLanguage } from '../../composables/use-i18n'
+import { useDomEvent } from '../../composables/use-dom-event'
+import type { Language } from '../../../../shared/i18n'
 
 const props = defineProps<{ environmentPath: string }>()
 const emit = defineEmits<{ back: [] }>()
@@ -21,7 +27,23 @@ function imported(file: string) {
   transfer.value = undefined
   void go(file)
 }
-const editorActive = computed(() => !action.value && !transfer.value)
+/** Der Zustand der Skills für Zeilen und Menü, auch wenn eine Fassung direkt geöffnet ist (workflows/32). */
+const skills = useWorkflowSkillsStore()
+watch([() => store.listing.items, currentLanguage], ([items, language]) => void skills.refreshRows(items, language), {
+  immediate: true
+})
+/** Ein Skill kann sich draußen ändern (Sitzung, `git pull`): beim Zurückkehren ins Fenster neu lesen (S4). */
+useDomEvent('window', 'focus', () => void skills.reload())
+/** Der Dialog des Skills öffnet aus dem Menü einer veröffentlichten Fassung (workflows/32). */
+const skill = ref<{ mode: SkillMode; id: string; version: string; name: string; language: Language | undefined }>()
+function openSkill(mode: SkillMode) {
+  const definition = store.base?.definition
+  close()
+  if (!definition?.version) return
+  const { id, version, name } = definition
+  skill.value = { mode, id, version, name, language: skills.rows[id]?.language }
+}
+const editorActive = computed(() => !action.value && !transfer.value && !skill.value)
 const heading = useTemplateRef('pageHeader')
 function focus() {
   if (!action.value) heading.value?.focus()
@@ -66,10 +88,20 @@ function back() {
       :busy="busy"
       :error="error"
       @transfer="exportCurrent"
+      @skill="openSkill"
       @choose="show"
       @accept="accept"
       @submit="submit"
       @close="close"
+    />
+    <WorkflowSkillDialog
+      v-if="skill"
+      :mode="skill.mode"
+      :id="skill.id"
+      :version="skill.version"
+      :name="skill.name"
+      :initial-language="skill.language"
+      @close="skill = undefined"
     />
   </section>
 </template>

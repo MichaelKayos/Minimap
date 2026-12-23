@@ -69,7 +69,10 @@ describe('RightSidebarComposer', () => {
     expect(open).toHaveBeenCalledWith({ providerId: targets.claudeChat.instanceId, folder: 'root' })
     const chat = useNativeChatStore(pinia)
     expect(chat.draftFor(id).text).toBe('Erkläre die Architektur')
-    expect(chat.draftFor(id).references).toEqual([{ kind: 'quote', text: 'Was ich gerade sehe:\nAlle Sessions' }])
+    // Das Raster nennt die Zahl je Status (agenten-zugriff/05).
+    expect(chat.draftFor(id).references).toEqual([
+      { kind: 'quote', text: 'Was ich gerade sehe:\nAlle Sessions\n1 frei' }
+    ])
     expect(chat.takeSendOnOpen(id)).toBe(true)
     expect(useSidebarChatStore(pinia).draftId).not.toBe(before)
     expect(useRightSidebarStore(pinia).sessionId).toBe(id)

@@ -1,17 +1,16 @@
 import type { AbsolutePath, SessionId } from '../../shared/brands'
 import type { Session } from '../../shared/session'
-import type { AppData } from '../ports/app-data'
+import type { OriginStores } from '../ports/session-origins'
 import type { Logger } from '../ports/logger'
 import type { LocatedSession, TranscriptIndex, DesktopArchive } from '../ports/claude-data'
 import type { ActivityWatch } from './activity'
 import { sessionsOf, type EnvironmentFolders, type StartedFromSource } from './session-list'
-import { createStartedFromScanner, createStartedFromStore } from './started-from'
-import { createAutomaticSessionsStore } from './automatic-sessions'
+import { createStartedFromScanner } from './started-from'
 import { withAutomatic } from '../../shared/sessions/automatic'
 
 /** Herkunft und automatische Starts gemeinsam ergänzen, unabhängig vom Fenster. */
 export function sessionOrigins(
-  appData: AppData,
+  stores: OriginStores,
   log: Pick<Logger, 'error'>,
   schedulePush: () => void,
   visibleFoldersOf: (path: AbsolutePath) => Promise<EnvironmentFolders>
@@ -21,7 +20,7 @@ export function sessionOrigins(
   /** Merkt sich in `userData/started-from.json`, welche Session welche gestartet hat. */
   function startedFrom(): StartedFromSource {
     if (!startedFromSource) {
-      const store = createStartedFromStore(appData)
+      const store = stores.startedFrom
       const scanner = createStartedFromScanner(store, schedulePush, (error) =>
         log.error('Sessions gestartet aus', error)
       )
@@ -31,7 +30,7 @@ export function sessionOrigins(
   }
 
   /** Die Sessions, die der Autopilot gestartet hat (always-on-agents/06), in `userData/automatic-sessions.json`. */
-  const automatic = createAutomaticSessionsStore(appData)
+  const automatic = stores.automatic
 
   /**
    * Merkt die Session als „automatisch“ und meldet die Liste neu: Die Kachel
@@ -39,11 +38,9 @@ export function sessionOrigins(
    * steht das nur im Protokoll; die Session läuft trotzdem.
    */
   function markAutomatic(sessionId: SessionId): void {
-    try {
-      if (automatic.add(sessionId)) schedulePush()
-    } catch (error) {
-      log.error('Session als automatisch merken', error)
-    }
+    const result = automatic.add(sessionId)
+    if (typeof result !== 'boolean') log.error('Session als automatisch merken', result.reason)
+    else if (result) schedulePush()
   }
 
   /** Die Sessions einer Umgebung, wie sie ans Fenster gehen, mit dem Zeichen „automatisch“. */

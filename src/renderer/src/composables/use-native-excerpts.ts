@@ -14,13 +14,12 @@ import { useWorkContextsStore } from '../stores/work-contexts'
 
 export interface ExcerptProps {
   rows: NativeRow[]
-  texts: Map<string, string>
   title: string
 }
 
 export function useNativeExcerpts(props: ExcerptProps) {
   const contexts = useWorkContextsStore()
-  const excerpts = computed(() => excerptsOf(props.rows, props.texts))
+  const excerpts = computed(() => excerptsOf(props.rows))
   const chosen = ref<string[]>([])
   const step = ref<'choose' | 'draft' | 'created'>('choose')
   const name = ref(props.title.slice(0, WORK_CONTEXT_LIMITS.title))

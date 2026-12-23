@@ -4,6 +4,18 @@ import * as v from 'valibot'
 export const maxContextBytes = 16 * 1024 * 1024
 export const imageFile = /\.(?:png|jpe?g|webp)$/i
 export const officeFile = /\.(?:docx|xlsx)$/i
+
+/** Unter diesem Namen geht der Blick des eigenen Fensters (Verweis `glance`, agenten-zugriff/11) als PNG hinaus. */
+export const GLANCE_IMAGE_NAME = 'blick.png'
+
+/**
+ * Der Dateiname, unter dem ein Verweis als Bild hinausgeht: ein angehängtes Bild mit seinem Namen, der Blick als PNG;
+ * sonst `undefined`. Die Bilddaten löst der Hauptprozess beim Senden auf, nie die Oberfläche.
+ */
+export function imageNameOf(ref: { readonly kind: string; readonly name?: string }): string | undefined {
+  if (ref.kind === 'glance') return GLANCE_IMAGE_NAME
+  return ref.kind === 'attachment' && ref.name !== undefined && imageFile.test(ref.name) ? ref.name : undefined
+}
 // JSON Schema kennt kein i-Flag. Die festen Endungen gelten auch in gemischter Schreibweise.
 const extensions =
   'txt|md|log|csv|tsv|json|xml|html|css|js|ts|vue|py|rs|go|java|yaml|yml|toml|docx|xlsx|png|jpg|jpeg|webp'.replace(

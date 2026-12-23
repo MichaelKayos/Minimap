@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { computed, ref, shallowRef } from 'vue'
+import { computed, ref, shallowRef, watch } from 'vue'
 import {
   DEFAULT_VIEWPORT,
   MAX_BROWSER_TABS,
@@ -7,7 +7,6 @@ import {
   type BrowserReason,
   type CommentDraft,
   type GuestState,
-  type StoredBrowserTabs,
   type StoredTab,
   type TabSource,
   type Viewport
@@ -20,11 +19,15 @@ import {
   sameSource,
   showsOrigin,
   storedTab,
+  storedTabsOf,
   type BrowserTab
 } from '../browser/tabs'
 import { sameViewport, type GuestFrame } from '../browser/viewport'
+import { createDevHolds } from '../browser/dev-holds'
+import { pluginPageRuns } from '../frame/pages'
+import { STUDIO_PAGE } from '../frame/studio-layout'
+import { usePluginRegisterStore } from './plugin-register'
 import { createDraftPersistence } from '../composables/use-studio-draft'
-import { useInterviewsStore } from './interviews'
 import { useViewStore } from './view'
 import { followOnce } from '../composables/use-followers'
 
@@ -52,7 +55,7 @@ export const useBrowserTabsStore = defineStore('browser-tabs', () => {
   const draft = shallowRef<CommentDraft | null>(null)
   const { unsaved, persist, protectDraft, discardDraft, resetPersistence, followDraft } = createDraftPersistence(
     draft,
-    (value) => api.browser.save(stored(value))
+    (value) => api.browser.save(storedTabsOf(tabs.value, activeId.value, value))
   )
   /**
    * Der Rahmen der Seite je Tab, wie die Gastfläche ihn zuletzt gerechnet hat
@@ -84,19 +87,6 @@ export const useBrowserTabsStore = defineStore('browser-tabs', () => {
     tabs.value = tabs.value.map((tab) => (tab.id === id ? change(tab) : tab))
   }
 
-  /** Nur Tabs mit Quelle kommen zurück; ein leerer Tab ist nach dem Neustart nichts wert, ein Prüftab auch nicht. */
-  function stored(value: CommentDraft | null): StoredBrowserTabs {
-    const kept = tabs.value.filter((tab) => tab.source && !tab.check)
-    return {
-      tabs: kept.map((tab) => storedTab(tab)!),
-      active: Math.max(
-        kept.findIndex((tab) => tab.id === activeId.value),
-        0
-      ),
-      draft: value
-    }
-  }
-
   /** Das Ergebnis eines Ladens: ein Grund bleibt am Tab, bis ein neues Dokument kommt. */
   function settle(id: string, result: Opened, rejected?: string): Opened {
     patch(id, (tab) => {
@@ -123,14 +113,17 @@ export const useBrowserTabsStore = defineStore('browser-tabs', () => {
     return settle(id, result)
   }
 
-  /** Die Tabs der Umgebung aus den App-Daten, einmal je Fenster; erst der sichtbare Tab lädt. */
+  /**
+   * Die Tabs der Umgebung aus den App-Daten, einmal je Fenster (und wieder, nachdem das Studio aus war); erst der
+   * sichtbare Tab lädt. Chat-Tabs der Vorschau bleiben davor stehen.
+   */
   function restore(): Promise<void> {
     restoring ??= (async () => {
       const saved = await api.browser.restore()
-      if (tabs.value.length) return
+      if (tabs.value.some((tab) => !tab.chat)) return
       const restored = saved.tabs.map((tab) => ({ ...tab, id: newId(), opened: false }))
-      tabs.value = restored
-      activeId.value = restored[saved.active]?.id ?? restored[0]?.id
+      tabs.value = [...tabs.value, ...restored]
+      activeId.value = activeId.value ?? restored[saved.active]?.id ?? restored[0]?.id
       draft.value = saved.draft
     })()
     return restoring
@@ -152,13 +145,25 @@ export const useBrowserTabsStore = defineStore('browser-tabs', () => {
   }
 
   /**
+   * Was beim Öffnen eines Tabs das Studio zeigt (erweiterungen/30): Das Studio meldet sich an, die Gäste kennen es
+   * nicht. Ohne Anmeldung öffnet der Tab ohne Sprung.
+   */
+  const noStudio = async (): Promise<unknown> => undefined
+  let studioTab = noStudio
+  function onStudioTab(show: () => Promise<unknown>): () => void {
+    studioTab = show
+    return () => {
+      if (studioTab === show) studioTab = noStudio
+    }
+  }
+
+  /**
    * Öffnet eine Quelle im Studio: Zeigt ein Tab schon denselben Prototyp oder dieselbe
    * Quelle, wird er aktiv; sonst ein neuer Tab, höchstens `MAX_BROWSER_TABS`.
    */
   async function openTab(source: TabSource, options: OpenOptions = {}): Promise<Opened | undefined> {
     await restore()
-    useInterviewsStore().visible = false
-    await useViewStore().navigate([{ type: 'park' }, { type: 'page', kind: 'studio' }])
+    await studioTab()
     const existing = tabs.value.find((tab) => {
       if (options.resume) return showsOrigin(tab, options.resume)
       return (
@@ -376,14 +381,21 @@ export const useBrowserTabsStore = defineStore('browser-tabs', () => {
     if (fresh && !tab.check) void persist()
   }
 
+  // Prototypen mit Dev-Browser (agent-driven-interactions/63): laden nur nach Übernahme bzw. `dev_refresh`.
+  const { hold, sourceChanged, offerVersion, reloadViews } = createDevHolds({
+    tabs: () => tabs.value,
+    patch,
+    reload: async (tabId) => void settle(tabId, await api.browser.navigate({ tabId, action: { kind: 'reload' } }))
+  })
+
   /**
    * Die Datei des Tabs wurde gespeichert (gebündelt im Hauptprozess): neu laden,
    * außer ein Kommentar-Entwurf steht an diesem Tab oder er markiert gerade;
-   * dann „Neue Version verfügbar“ (BR-06).
+   * dann „Neue Version verfügbar“ (BR-06). Mit Dev-Browser lädt kein Tab des Prototyps von selbst (63).
    */
   function onSourceChanged(tabId: string): void {
     const tab = tabs.value.find((tab) => tab.id === tabId)
-    if (!tab?.opened) return
+    if (!tab?.opened || sourceChanged(tab)) return
     const busy =
       (draft.value && showsOrigin(tab, draft.value.tab)) || (tabId === activeId.value && mode.value !== 'browse')
     if (busy) return patch(tabId, (item) => ({ ...item, newVersion: true }))
@@ -393,6 +405,27 @@ export const useBrowserTabsStore = defineStore('browser-tabs', () => {
   function onClosed(tabId: string): void {
     patch(tabId, (tab) => ({ ...tab, opened: false }))
   }
+
+  /**
+   * Das Studio geht aus (erweiterungen/36): Seine Tabs fallen aus dem Fenster, ihre Gäste schließen; Chat-Tabs der
+   * Vorschau bleiben. Der gemerkte Stand bleibt auf der Platte (kein `persist`); kommt das Studio wieder, liest
+   * `restore` ihn neu.
+   */
+  function leaveStudio(): void {
+    const kept = tabs.value.filter((tab) => tab.chat)
+    if (kept.length === tabs.value.length) return
+    for (const tab of tabs.value) if (!tab.chat && tab.opened) void api.browser.closeTab({ tabId: tab.id })
+    tabs.value = kept
+    if (!kept.some((tab) => tab.id === activeId.value)) activeId.value = undefined
+    mode.value = 'browse'
+    restoring = undefined
+  }
+  watch(
+    () => pluginPageRuns(STUDIO_PAGE, usePluginRegisterStore().running),
+    (runs) => {
+      if (!runs) leaveStudio()
+    }
+  )
 
   /** Die Umgebung endet: ihre Gäste schließen, der Stand gilt für die nächste nicht. */
   function reset(): void {
@@ -409,7 +442,7 @@ export const useBrowserTabsStore = defineStore('browser-tabs', () => {
   }
 
   const follow = followOnce(() => [
-    ...followDraft(() => useViewStore().page === 'studio'),
+    ...followDraft(() => useViewStore().page === STUDIO_PAGE),
     api.browser.onSnapshotChanged((snapshot) => {
       if (snapshot.seq <= seq) return
       seq = snapshot.seq
@@ -437,7 +470,11 @@ export const useBrowserTabsStore = defineStore('browser-tabs', () => {
     restore,
     activate,
     openTab,
+    onStudioTab,
     openCheckTab,
+    hold,
+    offerVersion,
+    reloadViews,
     newTab,
     closeTab,
     load,

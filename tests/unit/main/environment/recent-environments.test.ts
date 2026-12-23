@@ -1,14 +1,12 @@
+import { jsonRecents } from '@src/main/adapters/app-data/recents'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
-  forgetEnvironment,
   isRecentEnvironment,
   listRecentEnvironments,
   markMissing,
-  rememberEnvironment,
-  restoreEnvironment,
   toEnvironment
 } from '@src/main/environment/recent-environments'
 import { createAppData } from '@src/main/adapters/app-data'
@@ -42,13 +40,13 @@ describe('toEnvironment', () => {
 
 describe('listRecentEnvironments', () => {
   it('ist ohne Datei leer', () => {
-    expect(listRecentEnvironments(data)).toEqual([])
+    expect(listRecentEnvironments(jsonRecents(data).environments)).toEqual([])
   })
 
   it('ist bei kaputtem Inhalt leer', () => {
     writeFileSync(file, '{ kein json')
 
-    expect(listRecentEnvironments(data)).toEqual([])
+    expect(listRecentEnvironments(jsonRecents(data).environments)).toEqual([])
   })
 
   it('übergeht Einträge ohne Pfad oder Zeit und nennt die neueste zuerst', () => {
@@ -64,7 +62,7 @@ describe('listRecentEnvironments', () => {
       ])
     )
 
-    expect(listRecentEnvironments(data)).toEqual([
+    expect(listRecentEnvironments(jsonRecents(data).environments)).toEqual([
       { path: '/c', name: 'c', openedAt: 3 },
       { path: '/a', name: 'a', openedAt: 1 }
     ])
@@ -75,13 +73,13 @@ describe('rememberEnvironment', () => {
   it('setzt eine Umgebung nach vorn und führt sie nur einmal', () => {
     vi.useFakeTimers()
     vi.setSystemTime(100)
-    rememberEnvironment(data, '/a')
+    jsonRecents(data).environments.remember('/a', Date.now())
     vi.setSystemTime(200)
-    rememberEnvironment(data, '/b')
+    jsonRecents(data).environments.remember('/b', Date.now())
     vi.setSystemTime(300)
-    rememberEnvironment(data, '/a')
+    jsonRecents(data).environments.remember('/a', Date.now())
 
-    expect(listRecentEnvironments(data)).toEqual([
+    expect(listRecentEnvironments(jsonRecents(data).environments)).toEqual([
       { path: '/a', name: 'a', openedAt: 300 },
       { path: '/b', name: 'b', openedAt: 200 }
     ])
@@ -90,7 +88,7 @@ describe('rememberEnvironment', () => {
   it('speichert je Eintrag nur Pfad und Zeit', () => {
     vi.useFakeTimers()
     vi.setSystemTime(100)
-    rememberEnvironment(data, '/a')
+    jsonRecents(data).environments.remember('/a', Date.now())
 
     expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({
       version: 1,
@@ -101,18 +99,18 @@ describe('rememberEnvironment', () => {
 
 describe('forgetEnvironment', () => {
   it('nimmt nur diesen Pfad aus der Liste', () => {
-    rememberEnvironment(data, '/a')
-    rememberEnvironment(data, '/b')
+    jsonRecents(data).environments.remember('/a', Date.now())
+    jsonRecents(data).environments.remember('/b', Date.now())
 
-    forgetEnvironment(data, '/a')
+    jsonRecents(data).environments.forget('/a')
 
-    expect(listRecentEnvironments(data).map(({ path }) => path)).toEqual(['/b'])
+    expect(listRecentEnvironments(jsonRecents(data).environments).map(({ path }) => path)).toEqual(['/b'])
   })
 
   it('lässt die Datei bei einem unbekannten Pfad unberührt', () => {
     writeFileSync(file, '[{"path":"/a","openedAt":1}, "fremd"]')
 
-    expect(forgetEnvironment(data, '/gibt-es-nicht')).toBeUndefined()
+    expect(jsonRecents(data).environments.forget('/gibt-es-nicht')).toEqual({ value: undefined })
 
     expect(readFileSync(file, 'utf8')).toBe('[{"path":"/a","openedAt":1}, "fremd"]')
   })
@@ -120,17 +118,17 @@ describe('forgetEnvironment', () => {
   it('gibt den entfernten Eintrag zurück, damit nur er sich zurückholen lässt', () => {
     writeFileSync(file, '[{"path":"/a","openedAt":7}]')
 
-    expect(forgetEnvironment(data, '/a')).toEqual({ path: '/a', openedAt: 7 })
+    expect(jsonRecents(data).environments.forget('/a')).toEqual({ value: { path: '/a', openedAt: 7 } })
   })
 })
 
 describe('isRecentEnvironment', () => {
   it('kennt nur Pfade aus der Liste', () => {
-    rememberEnvironment(data, '/a')
+    jsonRecents(data).environments.remember('/a', Date.now())
 
-    expect(isRecentEnvironment(data, '/a')).toBe(true)
-    expect(isRecentEnvironment(data, '/b')).toBe(false)
-    expect(isRecentEnvironment(data, '\\\\server\\freigabe')).toBe(false)
+    expect(isRecentEnvironment(jsonRecents(data).environments, '/a')).toBe(true)
+    expect(isRecentEnvironment(jsonRecents(data).environments, '/b')).toBe(false)
+    expect(isRecentEnvironment(jsonRecents(data).environments, '\\\\server\\freigabe')).toBe(false)
   })
 })
 
@@ -138,14 +136,14 @@ describe('restoreEnvironment (U19)', () => {
   it('stellt einen entfernten Eintrag mit seiner alten Zeit wieder her', () => {
     vi.useFakeTimers()
     vi.setSystemTime(100)
-    rememberEnvironment(data, '/a')
+    jsonRecents(data).environments.remember('/a', Date.now())
     vi.setSystemTime(200)
-    rememberEnvironment(data, '/b')
-    forgetEnvironment(data, '/a')
+    jsonRecents(data).environments.remember('/b', Date.now())
+    jsonRecents(data).environments.forget('/a')
 
-    restoreEnvironment(data, { path: absolutePath('/a'), openedAt: 100 })
+    jsonRecents(data).environments.restore({ path: absolutePath('/a'), openedAt: 100 })
 
-    expect(listRecentEnvironments(data)).toEqual([
+    expect(listRecentEnvironments(jsonRecents(data).environments)).toEqual([
       { path: '/b', name: 'b', openedAt: 200 },
       { path: '/a', name: 'a', openedAt: 100 }
     ])
@@ -154,11 +152,11 @@ describe('restoreEnvironment (U19)', () => {
   it('führt einen Eintrag, der inzwischen wieder da ist, nur einmal', () => {
     vi.useFakeTimers()
     vi.setSystemTime(300)
-    rememberEnvironment(data, '/a')
+    jsonRecents(data).environments.remember('/a', Date.now())
 
-    restoreEnvironment(data, { path: absolutePath('/a'), openedAt: 100 })
+    jsonRecents(data).environments.restore({ path: absolutePath('/a'), openedAt: 100 })
 
-    expect(listRecentEnvironments(data)).toEqual([{ path: '/a', name: 'a', openedAt: 300 }])
+    expect(listRecentEnvironments(jsonRecents(data).environments)).toEqual([{ path: '/a', name: 'a', openedAt: 300 }])
   })
 })
 

@@ -14,7 +14,7 @@ export type WorkflowAuthority = (input: {
 
 type Permission = EffectPlan['permissions'][number]
 type Refusal = { reason: 'profile' | 'target' | 'sensitive' | 'denied' | 'changed' }
-const rank = { 'read-only': 0, edit: 1, full: 2 }
+const rank = { 'read-only': 0, workspace: 1, full: 2 }
 
 function requirements(
   environment: AbsolutePath,

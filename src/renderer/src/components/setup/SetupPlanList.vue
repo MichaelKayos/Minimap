@@ -86,6 +86,12 @@ const keyOf = (row: SetupRow): string => (row.kind === 'item' ? rowKey(row.item)
   color: var(--text);
 }
 
+.plan :deep(.agent) {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: var(--text-s);
+}
+
 .plan :deep(.action) {
   color: var(--muted);
   font-size: var(--text-m);

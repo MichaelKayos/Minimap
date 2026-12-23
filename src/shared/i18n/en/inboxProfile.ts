@@ -1,3 +1,5 @@
+/** Die beiden Vorgaben der Rollenwahl liest die Inbox aus dem Kern (`agentDefaults`, erweiterungen/26). */
+import { agentDefaults } from './agentDefaults'
 export const inboxProfile = {
   reviewRoles: 'Review roles',
   waitingRoles: (count: number) => (count === 1 ? 'One role needs approval.' : count + ' roles need approval.'),
@@ -53,22 +55,9 @@ export const inboxProfile = {
     disabled: 'Disabled',
     mailbox: 'Mailbox only'
   },
-  defaultAgent: 'Agent role',
-  roleDetails: 'Full role instructions',
-  roleSummary: {
-    chiefOfStaff: 'Compares perspectives, prioritizes open questions and recommends the next step.',
-    orchestrator: 'Plans tasks and checks results. Assigning work to other sessions requires permission.'
-  },
-  noAgent: 'No preset role',
   presets: {
-    chiefOfStaff: [
-      'Chief of Staff',
-      'You are my Chief of Staff. Clarify my goal, prioritize pending decisions and account for work in progress. Seek independent perspectives when useful. Cite sources, flag disagreements and identify open questions. Recommend my next step. Delegate only through available, authorized channels.'
-    ],
-    orchestrator: [
-      'Orchestrator',
-      'You are my Orchestrator. Break the assignment into verifiable tasks, identify dependencies and assign each task only once. Delegate only through available, authorized channels. Prevent conflicting writes. Check results against the acceptance criteria and report what is complete, blocked or unverified.'
-    ],
+    chiefOfStaff: [agentDefaults.chiefOfStaff.title, agentDefaults.chiefOfStaff.instructions],
+    orchestrator: [agentDefaults.orchestrator.title, agentDefaults.orchestrator.instructions],
     architecture: ['Architecture', 'Design a solution and identify open decisions.'],
     review: ['Review', 'Review the changes and publish the result.'],
     test: ['Testing', 'Check the acceptance criteria and report reproducible errors.'],
@@ -96,7 +85,7 @@ export const inboxProfile = {
   targets: 'May write to',
   models: { default: 'Default', fable: 'Fable 5.2', opus: 'Opus 5.5', sonnet: 'Sonnet 5.5', haiku: 'Haiku 5.5' },
   efforts: { default: 'Default', low: 'Low', medium: 'Medium', high: 'High', xhigh: 'Very high', max: 'Maximum' },
-  capabilities: { 'read-only': 'read only', edit: 'edit', full: 'own settings' },
+  capabilities: { 'read-only': 'read only', workspace: 'edit', full: 'own settings' },
   edit: 'Edit',
   openFile: 'Open file',
   save: 'Save',

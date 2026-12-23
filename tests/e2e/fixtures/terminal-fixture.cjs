@@ -92,6 +92,15 @@ if (attachId.startsWith('scheitert')) {
   process.stdin.on('data', (data) => appendFileSync(file, data))
   process.stdout.write(`Hilfe: ${link('https://evil.example.net/x', 'docs.example.com/hilfe')}\r\n`)
   process.stdout.write(`Gleich: ${link('https://example.com/gleich', 'https://example.com/gleich')}\r\n`)
+} else if (attachId.startsWith('verweis')) {
+  // Verweise auf Interaktionen (agent-driven-interactions/34): einer als Link des Programms (OSC 8) mit dem Titel,
+  // einer als sichtbarer Text und einer auf die Frage einer anderen Session.
+  const link = (target, text) => `\x1b]8;;${target}\x1b\\${text}\x1b]8;;\x1b\\`
+  process.stdin.setRawMode(true)
+  process.stdin.on('data', (data) => appendFileSync(file, data))
+  process.stdout.write(`Bitte entscheiden: ${link('minimap://interaction/navigation', 'Navigation vergleichen')}\r\n`)
+  process.stdout.write('Danach das Quiz: minimap://interaction/quiz-1\r\n')
+  process.stdout.write(`Andere Session: ${link('minimap://interaction/fremd', 'Fremde Frage')}\r\n`)
 } else if (attachId.startsWith('datei')) {
   // Dateipfade wie in der Ausgabe von Claude Code (terminal/59): in Update(…), mit Zeile und Backslash, dazu einer, den es nicht gibt.
   process.stdin.setRawMode(true)

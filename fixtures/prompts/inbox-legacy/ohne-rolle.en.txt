@@ -1,0 +1,9 @@
+Role:
+Allowed recipients: human:owner, agent:architekt, agent:tester, agent:pruefer
+
+Assignment from human:owner:
+Prüfe die Anmeldung.
+
+History:
+human:owner
+Prüfe die Anmeldung.

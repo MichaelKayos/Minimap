@@ -38,7 +38,8 @@ export interface SessionListingOptions {
  * Einen Zug im Hintergrund anhalten und mit einer Antwort fortsetzen (Claude: `claude stop`, `--bg --resume`). Die
  * Inbox nutzt es für Antworten auf Fragen ihrer Agenten.
  */
-type BackgroundTurnFailure = 'unavailable' | 'failed' | 'unclear'
+/** `too-large`: Die Antwort an die Session ist über ihrer Grenze; gesendet wurde nichts (cli-aufrufe/20, Q25). */
+type BackgroundTurnFailure = 'unavailable' | 'failed' | 'unclear' | 'too-large'
 export type BackgroundTurnResult<T> = { value: T } | Refused<BackgroundTurnFailure>
 
 export interface BackgroundTurnControl {
@@ -79,7 +80,8 @@ export interface AgentSessions {
     cwd: string,
     env?: SessionEnv
   ): Promise<SessionResult<Backgrounded & { copy: boolean }>>
-  attach(attachId: AttachId): SessionResult<TerminalCommand>
+  /** `cwd`: der Ordner, in dem die PTY anhängt; Umgebung für Vorlagenvariablen in den Zusätzen (cli-aufrufe/35, Q26). */
+  attach(attachId: AttachId, cwd?: string): SessionResult<TerminalCommand>
   stop(attachId: AttachId): Promise<SessionResult<ShellResult>>
   remove(attachId: AttachId): Promise<SessionResult<ShellResult>>
   listSessions(): Promise<SessionResult<LocatedSession[]>>

@@ -1,0 +1,24 @@
+{
+  "example": {
+    "requestKey": "example-api-kinds-1",
+    "content": {
+      "type": "api",
+      "endpoint": "GET /imports/{id}",
+      "changes": [
+        { "id": "legacyId", "before": "legacyId · string", "after": "–", "clients": ["Dashboard"] },
+        { "id": "status", "before": "status · string", "after": "status · number", "clients": ["CLI"] },
+        { "id": "warnings", "before": "–", "after": "warnings? · string[]", "clients": [] }
+      ]
+    }
+  },
+  "kinds": {
+    "removed": "legacyId",
+    "typeChanged": "status",
+    "optionalAdded": "warnings"
+  },
+  "answer": {
+    "policy": "preserve",
+    "changeIds": ["legacyId", "status", "warnings"],
+    "note": ""
+  }
+}

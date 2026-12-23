@@ -1,3 +1,4 @@
+import { jsonWorktrees } from '@src/main/adapters/app-data/worktree-profile'
 import { describe, expect, it, vi } from 'vitest'
 import { sid } from '@tests/fakes/session-id'
 import { cleanUpPreview, cleanUpWorktree, removeEntries, removeEntriesPreview } from '@src/main/git/worktree-cleanup'
@@ -38,7 +39,7 @@ function memoryOf(
 ) {
   const setKey = vi.fn()
   const appData = fakeAppData({ read: () => ({ '/repo': worktrees }), setKey })
-  return createWorktreeMemory(appData, { error: vi.fn() }, 'posix')
+  return createWorktreeMemory(jsonWorktrees(appData), { error: vi.fn() }, 'posix')
 }
 
 const sourcesOf = (cli: ReturnType<typeof fakeGitCli>, files = folders('/repo', WORKTREE)) => ({

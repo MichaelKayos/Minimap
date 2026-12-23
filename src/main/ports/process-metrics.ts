@@ -13,6 +13,9 @@ import type { AppProcess, SystemMemory } from '../../shared/system-monitor/snaps
 export interface ProcessMetrics {
   /** Die Prozesse von Electron jetzt; scheitert nie, im schlimmsten Fall leer. */
   appProcesses(): AppProcess[]
-  /** Der Arbeitsspeicher des Rechners jetzt; `undefined`, wenn das System ihn nicht nennt. */
+  /**
+   * Der Arbeitsspeicher des Rechners jetzt, für die Seite und die Stufe der Last (architecture/127); `undefined`, wenn
+   * das System ihn nicht nennt.
+   */
   systemMemory(): SystemMemory | undefined
 }

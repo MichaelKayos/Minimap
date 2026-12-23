@@ -94,6 +94,12 @@ describe('Dialog: Sprache der Dateien', () => {
     expect(planInput(undefined, 'de')).toEqual({ language: 'de' })
     expect(planInput('tickets', 'en')).toEqual({ root: 'tickets', language: 'en' })
   })
+  it('schickt den Haken für den Standard-Skill nur mit, wenn er gesetzt ist (setup-onboarding/07)', () => {
+    expect(planInput(undefined, 'de', false)).toEqual({ language: 'de' })
+    expect(planInput(undefined, 'de', true)).toEqual({ language: 'de', ticketsSkill: true })
+    expect(runInput(true, 'tickets', 'de', true)).toEqual({ language: 'de', ticketsSkill: true })
+    expect(runInput(false, 'tickets', 'en', false)).toEqual({ root: 'tickets', language: 'en' })
+  })
   it('plant bei neuer Sprache keinen Ordner, der feststeht oder noch leer ist', () => {
     expect(rootToPlan(true, 'tickets')).toBeUndefined()
     expect(rootToPlan(false, '')).toBeUndefined()
@@ -234,11 +240,14 @@ describe('Einrichtungs-Session und Fehlertext (infrastructure/27)', () => {
     expect(setupSessionStarts(true, 'gemini', undefined, 'claudeUnavailable')).toBe(true)
   })
 
-  it('übersetzt einen Grund des Datei-Ports, sonst nimmt es den Text des Fehlers; ohne Fehler leer', () => {
-    const texts = { dialog: de.setup.dialog, file: de.failures.file }
+  it('übersetzt einen Grund des Datei-Ports oder des Skills, sonst nimmt es den Text des Fehlers; ohne Fehler leer', () => {
+    const texts = { dialog: de.setup.dialog, file: de.failures.file, skill: de.workflows.skillDialog.reasons }
     const failed = { path: 'AGENTS.md', reason: 'error' as const }
     expect(setupFailureText({ ...failed, fileReason: 'no-space' }, texts)).toBe(
       de.setup.dialog.failed('AGENTS.md', 'error', de.failures.file.noSpace)
+    )
+    expect(setupFailureText({ ...failed, skill: 'write-failed' }, texts)).toBe(
+      de.setup.dialog.failed('AGENTS.md', 'error', de.workflows.skillDialog.reasons['write-failed'])
     )
     expect(setupFailureText({ ...failed, message: 'kaputt' }, texts)).toBe(
       de.setup.dialog.failed('AGENTS.md', 'error', 'kaputt')

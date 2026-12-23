@@ -2,12 +2,23 @@
 import type { ClaudeCheckResult, ClaudeProblem } from '../../shared/claude-check'
 import { commandNames, isAgentList, isAttachHelp } from '../../shared/claude/claude-cli'
 import type { ClaudeCli, ShellResult } from '../ports/claude-cli'
+import type { FoundProgram } from '../ports/agent-cli'
 import type { Logger } from '../ports/logger'
 import type { HostPlatform } from '../ports/host-platform'
 import type { Messages } from '../../shared/i18n'
 import { messages } from '../../shared/i18n/current'
 
-type CheckPlatform = Pick<HostPlatform, 'findClaude' | 'claudeInstallCommand'>
+/** Wo Claude liegt, aus der einen Programmsuche (`ProgramLookup.locate('claude')`, cli-aufrufe/07). */
+type CheckPlatform = Pick<HostPlatform, 'claudeInstallCommand'> & {
+  locate(): Promise<FoundProgram | { reason: 'program-missing' | 'program-incompatible' }>
+}
+
+/** Ein gefundenes Programm besteht; ein Grund steht in den Einzelheiten. */
+async function located(platform: CheckPlatform): Promise<ShellResult> {
+  const found = await platform.locate()
+  if ('reason' in found) return { stdout: '', stderr: found.reason, exitCode: 1 }
+  return { stdout: found.shell ? `claude: ${found.shell}` : found.file, stderr: '', exitCode: 0 }
+}
 type CheckCli = Pick<ClaudeCli, 'probeList' | 'probeAttach' | 'version'>
 
 interface Step {
@@ -22,7 +33,7 @@ interface Step {
 const steps: Step[] = [
   {
     command: 'claude',
-    run: (platform) => platform.findClaude(),
+    run: located,
     passed: () => true,
     missing: (text) => text.notFound,
     fix: 'install'

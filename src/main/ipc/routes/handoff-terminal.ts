@@ -52,7 +52,7 @@ export function chatTerminal(parts: NewSessionDependencies, shell: ShellDependen
     const result = await startNewSession(
       { ...parts, terminalAllowed, canLaunch, literalPrompt: true, reserveManual: async () => takeWriter() },
       root,
-      { folder: '', name: input.name, permissionMode: 'manual', prompt },
+      { folder: '', name: input.name, profile: 'approval', prompt },
       page,
       (phase) => {
         if (phase === 'launching') launched = true

@@ -12,7 +12,7 @@ function start() {
   const kill = vi.fn()
   spawn.mockReturnValueOnce(Object.assign(new EventEmitter(), { stdin, stdout, kill }))
   const signal = new AbortController()
-  const answer = codexQuota('codex', signal.signal)
+  const answer = codexQuota('codex', signal.signal, 'linux')
   return { stdin, stdout, kill, answer, signal }
 }
 

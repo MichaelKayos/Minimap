@@ -135,10 +135,10 @@ describe('Gleichzeitigkeit (Q8)', () => {
     expect(started(w.start)).toEqual([path('01'), path('02')])
   })
 
-  it('gibt Modell, Effort, Modus und Vorlagen aus der Konfiguration an den Start', async () => {
+  it('gibt Modell, Effort, Profil und Vorlagen aus der Konfiguration an den Start', async () => {
     const w = world()
     w.board.tickets = [ticket('01')]
-    w.configure({ on: true, model: 'opus', effort: 'high', permissionMode: 'plan', templates: { 'auto-ticket': 'x' } })
+    w.configure({ on: true, model: 'opus', effort: 'high', profile: 'read-only', templates: { 'auto-ticket': 'x' } })
     w.open()
     await settled()
     expect(w.pending[0]!.settings).toEqual({
@@ -147,7 +147,7 @@ describe('Gleichzeitigkeit (Q8)', () => {
       trigger: 'ready',
       model: 'opus',
       effort: 'high',
-      permissionMode: 'plan'
+      profile: 'read-only'
     })
   })
 })
@@ -219,7 +219,7 @@ describe('Anhalten nach 3 Fehlstarts (Q14)', () => {
     expect(started(w.start)).toEqual([path('01')])
   })
 
-  it('merkt sich einen Fehlstart auch außerhalb der Auswahl und startet ihn nach erneuter Auswahl nicht (Q57)', async () => {
+  it('merkt sich einen Fehlstart auch ohne Markierung und startet ihn nach erneutem Markieren nicht (Q57, Q86)', async () => {
     const w = world()
     w.board.tickets = [ticket('01')]
     w.configure({ on: true })
@@ -229,18 +229,20 @@ describe('Anhalten nach 3 Fehlstarts (Q14)', () => {
     await settled()
     // Spätere Lesungen: Der Fehlstart ist älter als das, was die Warteschlange sieht.
     w.tick(10)
-    w.configure({ on: true, scope: { kind: 'picked', features: ['g'], epics: [] } })
+    w.board.autopilot = false
+    w.refresh()
     await settled()
     const stuck = (): unknown => w.published.at(-1)!.stuck.map(({ ticket: one, failed }) => [one, failed?.reason])
     expect(stuck()).toEqual([[path('01'), 'start-failed']])
     w.tick(10)
-    w.configure({ on: true })
+    w.board.autopilot = true
+    w.refresh()
     await settled()
     expect(started(w.start)).toEqual([path('01')])
     expect(stuck()).toEqual([[path('01'), 'start-failed']])
   })
 
-  it('„Erneut starten“ startet einen Fehlstart auch außerhalb der Auswahl (Q57)', async () => {
+  it('„Erneut starten“ startet einen Fehlstart auch ohne Markierung (Q57, Q86)', async () => {
     const w = world()
     w.board.tickets = [ticket('01')]
     w.configure({ on: true })
@@ -249,7 +251,8 @@ describe('Anhalten nach 3 Fehlstarts (Q14)', () => {
     w.fail('01')
     await settled()
     w.tick(10)
-    w.configure({ on: true, scope: { kind: 'picked', features: ['g'], epics: [] } })
+    w.board.autopilot = false
+    w.refresh()
     await settled()
     void w.autopilot.retry(ENV, path('01'))
     await settled()

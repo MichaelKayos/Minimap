@@ -9,7 +9,6 @@ import { useMessages } from '../../composables/use-i18n'
 import type { ExtraChange } from '../../../../shared/workflow/extra-changes'
 import ReviewCoverage from './ReviewCoverage.vue'
 import { useReviewOverview } from '../../composables/use-review-overview'
-import TicketChanges from '../git-bar/TicketChanges.vue'
 import QuickUndo from './QuickUndo.vue'
 import GuidedReview from './GuidedReview.vue'
 import RecheckPanel from './RecheckPanel.vue'
@@ -23,6 +22,7 @@ import ReviewTabs from './ReviewTabs.vue'
 import ReviewContextPanel from './ReviewContextPanel.vue'
 import ReviewFindings from './ReviewFindings.vue'
 import { useDecisionAvailable } from '../../composables/use-decision-available'
+import { trailingActions, type ReviewTab } from '../../workflow/review-pane'
 const props = defineProps<{
   ticket: Ticket
   options?: ReviewOptions
@@ -39,15 +39,14 @@ watch([() => props.ticket.path, () => props.ticket.hash], ([path], _, cleanup) =
 })
 const t = useMessages()
 const words = computed(() => t.value.workflow.review)
-const tab = ref<'overview' | 'changes' | 'notes' | 'runbook'>('overview')
+const tab = ref<ReviewTab>('overview')
 const state = useReviewOverview(props, () => tab.value === 'notes')
-const { changes, model, notes, extras, repeats, guide, recheck } = state
+const { changes, model, notes, extras, repeats, guide, recheck, changesView } = state
 function detail() {
   guide.leave()
   tab.value = 'overview'
   void nextTick(() => heading.value?.focus())
 }
-const showActions = computed(() => tab.value !== 'runbook' || !props.editingStep)
 // Ohne sichtbare Entscheidung (Ticket außerhalb der Prüfspalte) übernimmt der erste Befund die Hervorhebung (Q53).
 const decisionShown = useDecisionAvailable(() => props.ticket)
 const slots = useSlots()
@@ -227,25 +226,29 @@ function focusCriterion(index: number | undefined) {
         </ReviewCoverage>
       </div>
     </div>
-    <template v-else>
-      <div v-if="tab === 'changes'" class="diff-pane">
-        <button v-if="extraFile" type="button" class="button quiet" @click="tab = 'overview'">
-          {{ t.workflow.extraChanges.back }}
-        </button>
-        <TicketChanges :ticket="ticket" :changes="changes" :notes="notes" v-bind="selectedFile"
-          ><template #line="data"><slot name="line" v-bind="data" :notes="notes" /></template>
-          <template #unavailable>
-            <button type="button" class="button quiet inspect-criteria" @click="inspectCriterion()">
-              {{ words.showCriteria }}
-            </button>
-          </template>
-        </TicketChanges>
-      </div>
-      <div v-else class="body">
-        <div class="review-content"><slot :name="tab" v-bind="context" /></div>
-      </div>
-      <slot v-if="showActions" name="actions" v-bind="context" />
-    </template>
+    <div v-else-if="tab === 'changes'" class="diff-pane">
+      <button v-if="extraFile" type="button" class="button quiet" @click="tab = 'overview'">
+        {{ t.workflow.extraChanges.back }}
+      </button>
+      <component
+        :is="changesView"
+        v-if="changesView"
+        :ticket="ticket"
+        :changes="changes"
+        :notes="notes"
+        v-bind="selectedFile"
+        ><template #line="data"><slot name="line" v-bind="data" :notes="notes" /></template>
+        <template #unavailable>
+          <button type="button" class="button quiet inspect-criteria" @click="inspectCriterion()">
+            {{ words.showCriteria }}
+          </button>
+        </template>
+      </component>
+    </div>
+    <div v-else class="body">
+      <div class="review-content"><slot :name="tab" v-bind="context" /></div>
+    </div>
+    <slot v-if="trailingActions({ guided: guide.active, tab, editingStep })" name="actions" v-bind="context" />
   </section>
 </template>
 <style scoped src="./ticket-review.css"></style>

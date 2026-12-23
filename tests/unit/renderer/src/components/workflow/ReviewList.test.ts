@@ -1,3 +1,4 @@
+import { absolutePath } from '@src/shared/brands'
 import { git } from '@src/shared/contract/git'
 import { workflow } from '@src/shared/contract/workflow'
 import { sid } from '@tests/fakes/session-id'
@@ -135,7 +136,7 @@ it('zeigt den aktuellen Workflowbeleg und filtert bei einer unabhängigen Rückg
       verdict: { date: '2026-12-15', verdict: 'return', reason: 'Rot' }
     }
   }))
-  api.emit('workflow.independentReviewChanged', first.path)
+  api.emitEvent('ticket.review-changed', { environment: absolutePath('/demo'), ticket: first.path })
   await flushPromises()
   expect(preview()).toContain('Keine passenden Tickets')
 })

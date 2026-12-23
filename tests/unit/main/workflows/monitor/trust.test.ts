@@ -1,3 +1,4 @@
+import { jsonWorkflows } from '@src/main/adapters/app-data/workflow-profile'
 import { afterEach, beforeEach, it, expect, vi } from 'vitest'
 import { mkdtempSync, rmSync, readFileSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
@@ -60,7 +61,7 @@ function setup() {
   }))
   const fresh = (storage: WorkflowCipher = cipher) =>
     createRunMonitor({
-      data,
+      data: jsonWorkflows(data),
       environment: absolutePath('/projekt'),
       cipher: storage,
       library: {
@@ -150,7 +151,7 @@ it('erkennt einen eingebetteten Wert in einer Antwort einschließlich Sonderzeic
   const credential = 'Sonderzeichen-🍀-42'
   value(await monitor.saveSecret('key', credential))
   expect(
-    monitor.control({
+    await monitor.control({
       kind: 'answer',
       runId: 'demo',
       sequence: 1,

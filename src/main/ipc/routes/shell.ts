@@ -10,7 +10,7 @@ import type { WindowConnection } from '../../ports/connection'
 import type { WindowRegistry } from '../../ports/window-registry'
 import { WindowPart, type ScopeOf } from '../../page/connection-scope'
 import type { Terminals } from '../../terminal'
-import type { Worktrees } from '../../git'
+import type { GitWorktrees } from '../../ports/git'
 import type { AppRouter } from '../sender'
 import type { Disposable } from '../../ports/disposable'
 import { startDirect, type DirectParts } from './start-direct'
@@ -23,7 +23,7 @@ export interface ShellDependencies {
   files: Pick<EnvironmentFiles, 'resolve' | 'kind'>
   scopeOf: ScopeOf
   /** Die Worktrees der Umgebung, wie Git sie nennt („Im Terminal öffnen“, worktree-management/22). */
-  worktrees: Pick<Worktrees, 'rootsOf' | 'noteUsed' | 'reserveShellFolder' | 'reserveWorktreeShell'>
+  worktrees: Pick<GitWorktrees, 'rootsOf' | 'noteUsed' | 'reserveShellFolder' | 'reserveWorktreeShell'>
   /** Wie das System Pfade vergleicht: Derselbe Worktree in anderer Schreibweise ist derselbe. */
   pathPlatform: PathPlatform
 }

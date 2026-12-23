@@ -20,19 +20,19 @@
  * dessen Fuse `runAsNode` aus ist (security/03). Beim Entwickeln steht das
  * Hauptbündel vorne, das Electron laden soll.
  */
-import { randomUUID } from 'node:crypto'
-import { chmod, mkdir, mkdtemp, rename, rm, writeFile } from 'node:fs/promises'
-import { createServer, type Server, type Socket } from 'node:net'
-import { tmpdir } from 'node:os'
+import { chmod, mkdir, readdir, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { absolutePath, type AbsolutePath } from '../../../shared/brands'
 import { mcpServerArguments, type McpServerKind } from '../../../shared/mcp/server-switch'
 import type { StudioServerCommand } from '../../../shared/studio/studio-tool'
-import type { StudioPipeListener, StudioPipePeer, StudioToolHost } from '../../ports/studio-tool'
+import type { StudioPipeListener, StudioPipePeer, LocalToolHost } from '../../ports/studio-tool'
+import { listenForLines } from '../pipe-lines'
 
 /** Länger darf eine Zeile an der Pipe nicht werden; sonst endet die Verbindung. */
 const MAX_LINE = 1024 * 1024
 const KEY = /^[a-z0-9-]{1,64}$/
+/** Eine Datei dieses Ordners, auch eine halb geschriebene. */
+const CONFIG_FILE = /^[a-z0-9-]{1,64}\.json(\.part)?$/
 
 export interface HostOptions {
   /** Der Ordner der Konfigurationsdateien in den App-Daten. */
@@ -53,12 +53,20 @@ interface ServerOptions {
   /** Anfang des Namens der Pipe bzw. des Temp-Ordners, etwa `minimap-studio`. */
   prefix: string
   env?: Readonly<Record<string, string>>
+  /**
+   * Antworten in der Reihenfolge der Anfragen (Vorgabe: „studio“, „extensions“) oder nebeneinander
+   * (`false`: „interactions“ mit langen Warteaufrufen, agent-driven-interactions/02).
+   */
+  ordered?: boolean
 }
 
-/** Wie `claude` den MCP-Prozess startet: das Programm der App mit dem Startschalter, ein eigenes Profil im Ordner. */
-function serverCommand(
+/**
+ * Wie `claude` den MCP-Prozess startet: das Programm der App mit dem Startschalter, ein eigenes Profil im Ordner.
+ * Auch für den Server `minimap` der eigenen Sessions (agenten-zugriff/11), der keine Pipe braucht.
+ */
+export function serverCommand(
   { folder, packaged, system, execPath, entry }: HostOptions,
-  { kind, env }: ServerOptions
+  { kind, env }: Pick<ServerOptions, 'kind' | 'env'>
 ): StudioServerCommand {
   const args = mcpServerArguments({
     kind,
@@ -69,79 +77,31 @@ function serverCommand(
   return { command: execPath, args, env: { ...env } }
 }
 
-/** Liest Zeilen einer Verbindung, gibt sie nacheinander an `peer` und schreibt jede Antwort als Zeile zurück. */
-function serve(socket: Socket, peer: StudioPipePeer): void {
-  let buffer = ''
-  let queue = Promise.resolve()
-  socket.setEncoding('utf8')
-  socket.on('error', () => {})
-  socket.on('close', () => peer.closed())
-  socket.on('data', (chunk: string) => {
-    buffer += chunk
-    if (buffer.length > MAX_LINE) {
-      socket.destroy()
-      return
-    }
-    for (let at = buffer.indexOf('\n'); at >= 0; at = buffer.indexOf('\n')) {
-      const line = buffer.slice(0, at)
-      buffer = buffer.slice(at + 1)
-      let message: unknown
-      try {
-        message = JSON.parse(line)
-      } catch {
-        message = undefined
-      }
-      queue = queue
-        .then(() => peer.receive(message))
-        .then((reply) => {
-          if (!socket.destroyed) socket.write(`${JSON.stringify(reply)}\n`)
-        })
-        .catch(() => {
-          socket.destroy()
-        })
-    }
-  })
-}
-
-async function listenOn(server: Server, address: string): Promise<boolean> {
-  return new Promise((done) => {
-    server.once('error', () => done(false))
-    server.listen(address, () => done(true))
-  })
-}
-
-export function studioToolHost(options: HostOptions): StudioToolHost {
+export function studioToolHost(options: HostOptions): LocalToolHost {
   return pipeToolHost(options, { kind: 'studio', prefix: 'minimap-studio' })
 }
 
 /**
  * Pipe, Dateien und Befehl für einen MCP-Prozess der App: auch für den Werkzeugsatz „extensions“
- * (erweiterungen/17, `../extension-tools/host.ts`), mit eigener Art im Startschalter und eigener Pipe.
+ * (erweiterungen/17, `../extension-tools/host.ts`) und `minimap-interactions`
+ * (agent-driven-interactions/02, `../interactions-mcp/host.ts`), mit eigener Art im Startschalter und eigener Pipe.
  */
-export function pipeToolHost(options: HostOptions, spec: ServerOptions): StudioToolHost {
+export function pipeToolHost(options: HostOptions, spec: ServerOptions): LocalToolHost {
   const { folder, system } = options
+  const ordered = spec.ordered ?? true
   const configPath = (key: string): string => join(folder, `${key}.json`)
 
   async function listen(accept: () => StudioPipePeer): Promise<StudioPipeListener | { reason: 'failed' }> {
-    const sockets = new Set<Socket>()
-    const server = createServer((socket) => {
-      sockets.add(socket)
-      socket.on('close', () => sockets.delete(socket))
-      serve(socket, accept())
+    const listening = await listenForLines({
+      system,
+      pipeName: spec.prefix,
+      folderPrefix: spec.prefix,
+      socketName: 'gateway.sock',
+      maxLine: MAX_LINE,
+      ordered,
+      accept
     })
-    const own = system === 'win32' ? undefined : await mkdtemp(join(tmpdir(), `${spec.prefix}-`)).catch(() => undefined)
-    if (system !== 'win32' && !own) return { reason: 'failed' }
-    const address = own ? join(own, 'gateway.sock') : `\\\\.\\pipe\\${spec.prefix}-${randomUUID()}`
-    if (!(await listenOn(server, address))) return { reason: 'failed' }
-    if (own) await chmod(address, 0o600).catch(() => undefined)
-    return {
-      address,
-      dispose() {
-        for (const socket of sockets) socket.destroy()
-        server.close()
-        if (own) void rm(own, { recursive: true, force: true }).catch(() => undefined)
-      }
-    }
+    return listening ? { address: listening.address, dispose: listening.close } : { reason: 'failed' }
   }
 
   return {
@@ -163,6 +123,11 @@ export function pipeToolHost(options: HostOptions, spec: ServerOptions): StudioT
     },
     async removeConfig(key) {
       if (KEY.test(key)) await rm(configPath(key), { force: true }).catch(() => undefined)
+    },
+    async clearConfigs(prefix = '') {
+      const names = await readdir(folder).catch(() => [])
+      const stale = names.filter((name) => CONFIG_FILE.test(name) && name.startsWith(prefix))
+      await Promise.all(stale.map((name) => rm(join(folder, name), { force: true }).catch(() => undefined)))
     }
   }
 }

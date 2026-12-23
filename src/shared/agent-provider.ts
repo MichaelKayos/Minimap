@@ -1,3 +1,4 @@
+import { CLI_CALL_STOPS, stopReasonOf, type CliCallReason } from './cli-calls/types'
 import * as v from 'valibot'
 import { sessionIdSchema, type AbsolutePath } from './brands'
 
@@ -11,10 +12,6 @@ export function resolveProviderId(value: unknown): AgentProviderId {
   const parsed = v.safeParse(agentProviderIdSchema, value)
   return parsed.success ? parsed.output : DEFAULT_PROVIDER_ID
 }
-
-export const GEMINI_MODES = ['auto', 'accept-edits', 'plan'] as const
-export type GeminiMode = (typeof GEMINI_MODES)[number]
-export const geminiModeSchema = v.picklist(GEMINI_MODES)
 
 const providerCheckStateSchema = v.picklist(['checking', 'ready', 'signed-out', 'unavailable'])
 export type ProviderCheckState = v.InferOutput<typeof providerCheckStateSchema>
@@ -36,11 +33,21 @@ export type ProvidersCheckStatus = v.InferOutput<typeof providersCheckStatusSche
 
 export const efforts = ['low', 'medium', 'high', 'xhigh', 'max'] as const
 
-export const capabilityProfileSchema = v.picklist(['read-only', 'edit', 'full'])
+export const capabilityProfileSchema = v.picklist(['read-only', 'workspace', 'full'])
+/** Der alte Name `edit` heißt seit cli-aufrufe/28 `workspace` (Q10); Gespeichertes damit bleibt lesbar. */
+export const renamedCapability = (value: unknown): unknown => (value === 'edit' ? 'workspace' : value)
+/** Ein Profil aus gespeicherten Daten, auch mit dem alten Namen `edit`; gelesen ist es `workspace`. */
+export const storedCapabilityProfileSchema = v.pipe(
+  v.picklist([...capabilityProfileSchema.options, 'edit']),
+  v.transform((value) => (value === 'edit' ? 'workspace' : value))
+)
 export type CapabilityProfile = v.InferOutput<typeof capabilityProfileSchema>
 
 export const providerAuthStatusSchema = v.picklist(['signed-in', 'signed-out', 'unavailable', 'unknown'])
 export type ProviderAuthStatus = v.InferOutput<typeof providerAuthStatusSchema>
+
+/** Ein Grund des Startdiensts als Grund des Turns (`program-missing` ist `not-installed`), damit er als Wort am Lauf steht (cli-aufrufe/08). */
+export const callRefusalReason = (reason: CliCallReason): TurnFailureReason => stopReasonOf(reason)
 
 export const turnFailureReasonSchema = v.picklist([
   'not-installed',
@@ -51,6 +58,10 @@ export const turnFailureReasonSchema = v.picklist([
   'permission-required',
   'invalid-result',
   'invalid-input',
+  // Der Prompt ist mit der Entscheidung über der Grenze des Agenten-Turns; er wird nicht gekürzt (Entscheidung P6).
+  'too-large',
+  // Gründe des Startdiensts (cli-aufrufe/08): Der Aufruf ließ sich mit den Abweichungen des Nutzers nicht zusammensetzen.
+  ...CLI_CALL_STOPS,
   'timeout',
   'canceled',
   'failed',

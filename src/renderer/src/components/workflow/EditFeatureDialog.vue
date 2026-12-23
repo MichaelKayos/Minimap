@@ -3,7 +3,8 @@
  * „Feature bearbeiten“: Name und Beschreibung in spec.md. Der Ordner bleibt,
  * damit Tickets, Sessions und Verweise gültig bleiben
  * (.scratch/workflow-board/issues/18-feature-bearbeiten.md). Hier wird ein
- * Feature auch eingestellt und wiederbelebt.
+ * Feature auch eingestellt und wiederbelebt. Der Schalter „Autopilot“ setzt die
+ * Markierung in spec.md mit „Speichern“, wie die übrigen Felder (workflow-board/62).
  */
 import { computed, ref } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
@@ -54,7 +55,18 @@ function leave(): void {
   emit('close')
 }
 const epicDirty = computed(() => epicChanged(epic.value, board.feature?.epic ?? ''))
-const dirty = computed(() => editDirty(board.feature, title.value, description.value, epicDirty.value))
+/**
+ * Für den Autopilot markiert (always-on-agents/20); nur für ein aktives Feature.
+ * Beginnt mit dem Wert, den der Schalter zeigt (auch einem, der gerade geschrieben
+ * wird), und zählt als Änderung nur, wenn der Haken davon abweicht: Ein Stand,
+ * der nach dem Öffnen kommt, schreibt so keinen alten Wert zurück.
+ */
+const autopilotAtOpen = board.feature ? board.autopilotWork.isOn(board.feature) : false
+const autopilot = ref(autopilotAtOpen)
+const autopilotDirty = computed(() => !!board.feature && autopilot.value !== autopilotAtOpen)
+const dirty = computed(() =>
+  editDirty(board.feature, title.value, description.value, epicDirty.value || autopilotDirty.value)
+)
 /** Tickets, die beim Einstellen wontfix wurden und es noch sind. */
 const restorable = computed(() => (board.featureId ? board.restorableOf(board.featureId).length : 0))
 const restoreTickets = ref(true)
@@ -114,7 +126,13 @@ async function save(): Promise<void> {
     const epicId = chosen.id
     // Der Stand von jetzt: Nach einer Meldung „geändert“ gilt der neu gelesene.
     const result = await writes.saveFeature(
-      featureEditRequest(feature, title.value, description.value, { changed: epicDirty.value, id: epicId })
+      featureEditRequest(
+        feature,
+        title.value,
+        description.value,
+        { changed: epicDirty.value, id: epicId },
+        autopilotDirty.value ? autopilot.value : undefined
+      )
     )
     const effect = editEffect(result)
     if (effect.kind === 'saved') {
@@ -146,6 +164,10 @@ async function save(): Promise<void> {
       <textarea v-model="description" rows="4" maxlength="2000"></textarea>
     </label>
     <EpicField v-if="board.config" v-model="epic" :invalid="epicInvalid && !epicChoiceReady(epic)" />
+    <label v-if="board.feature && !board.feature.sunset" class="toggle" data-field="autopilot">
+      <input v-model="autopilot" type="checkbox" />
+      {{ t.autopilot.name }}
+    </label>
     <div class="field">
       <span class="caption">{{ t.workflow.editFeature.folder }}</span>
       <p class="path">{{ board.feature?.path }}/</p>

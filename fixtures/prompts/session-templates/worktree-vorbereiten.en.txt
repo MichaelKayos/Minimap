@@ -1,0 +1,7 @@
+@docs/notiz.md
+
+Prepare this folder for work. Read CLAUDE.md first and, if it exists, docs/agents/.
+
+Install the dependencies and check that the build and the tests run, with the commands the project provides for it. Report briefly what you did and what did not work.
+
+Do not implement anything after that; wait for my instructions.

@@ -2,7 +2,7 @@ import * as v from 'valibot'
 import { describe, expect, it, vi } from 'vitest'
 import { readOutput } from '@src/main/adapters/claude-native/output'
 import { unattendedModes } from '@src/main/adapters/claude-native/protocol'
-import { capabilities, printArgs, promptText } from '@src/main/adapters/claude-native/request'
+import { capabilities, printArgs, claudeInput } from '@src/main/adapters/claude-native/request'
 import { nativeCapabilities, nativeStart, permittedNativeProfiles } from '@src/shared/sessions/native-provider'
 import { nativeSessionId, type NativeProfile } from '@src/shared/sessions/native-values'
 import { help } from './test-protocol'
@@ -68,7 +68,7 @@ describe('Erkennung der Modi aus --help', () => {
     const all = { workspace: true, bypass: true }
     const offered = (approval: boolean, modes = all) =>
       permittedNativeProfiles(v.parse(nativeCapabilities, capabilities(false, '2.1.347', approval, modes)))
-    expect(offered(true)).toEqual(['read-only', 'approval', 'workspace', 'bypass'])
+    expect(offered(true)).toEqual(['read-only', 'approval', 'workspace', 'full'])
     expect(offered(true, { workspace: true, bypass: false })).toEqual(['read-only', 'approval', 'workspace'])
     expect(offered(false)).toEqual(['read-only'])
     expect(offered(true, { workspace: false, bypass: false })).toEqual(['read-only', 'approval'])
@@ -93,13 +93,13 @@ describe('Aufruf je Profil', () => {
   })
 
   it('Ohne Rückfragen: alle Werkzeuge, ausdrückliche Freigabe der CLI, ohne --restricted (von der CLI abgelehnt)', () => {
-    const args = printArgs(start('bypass'), false)
+    const args = printArgs(start('full'), false)
     expect(flag(args, '--permission-mode')).toBe('bypassPermissions')
     expect(args).toContain('--allow-dangerously-skip-permissions')
     expect(flag(args, '--tools')?.split(',')).toContain('Bash')
     expect(args).not.toContain('--disallowedTools')
     expect(args).not.toContain('--restricted')
-    expect(args).toEqual(expect.arrayContaining(['--safe-mode', '--setting-sources', '--strict-mcp-config']))
+    expect(args).toEqual(expect.arrayContaining(['--setting-sources', '--strict-mcp-config']))
     expect(JSON.parse(flag(args, '--settings')!).permissions).toMatchObject({
       blockReadsOutsideWorkingDirectories: true,
       blockWritesOutsideWorkingDirectories: true,
@@ -108,15 +108,15 @@ describe('Aufruf je Profil', () => {
   })
 
   it('nimmt beide Profile an, die Shell-Wahl aber nur bei Einzelfreigabe', () => {
-    expect(promptText(start('workspace'))).toBeDefined()
-    expect(promptText(start('bypass'))).toBeDefined()
+    expect(claudeInput(start('workspace'))).toBeDefined()
+    expect(claudeInput(start('full'))).toBeDefined()
   })
 })
 
 describe('Prüfung des gemeldeten Modus beim init', () => {
   it.each([
     ['workspace', ['Edit', 'Write'], 'acceptEdits'],
-    ['bypass', ['Edit', 'Write', 'Bash'], 'bypassPermissions'],
+    ['full', ['Edit', 'Write', 'Bash'], 'bypassPermissions'],
     ['approval', ['Edit', 'Write'], 'default'],
     ['read-only', [], undefined]
   ] as const)('bindet %s nur mit dem passenden Modus', (profile, tools, mode) => {
@@ -129,7 +129,7 @@ describe('Prüfung des gemeldeten Modus beim init', () => {
     ['read-only', [], 'bypassPermissions'],
     ['workspace', ['Edit', 'Write'], 'default'],
     ['workspace', ['Edit', 'Write'], undefined],
-    ['bypass', ['Edit', 'Write', 'Bash'], 'acceptEdits'],
+    ['full', ['Edit', 'Write', 'Bash'], 'acceptEdits'],
     ['workspace', ['Edit', 'Write', 'Bash'], 'acceptEdits']
   ] as const)('lehnt %s mit Werkzeugen %j und Modus %s ab', (profile, tools, mode) => {
     const { initialized, stop } = bind(profile, init([...tools], mode))

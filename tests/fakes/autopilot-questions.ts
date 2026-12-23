@@ -1,5 +1,6 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { writeJsonFile } from '../../src/main/adapters/app-data/json-file'
 import * as v from 'valibot'
 import { sessionIdSchema } from '../../src/shared/brands'
 import { attachIdFrom } from '../../src/shared/claude/claude-cli'
@@ -58,7 +59,8 @@ export function fakeAutopilotQuestionRuns(directory: string): AutopilotQuestionR
       const next = pending.then(async () => {
         const current = await fromDisk()
         if (!current || current.root !== root || JSON.stringify(current.run) !== JSON.stringify(expected)) return false
-        await writeFile(file, JSON.stringify({ root, run: { ...current.run, ...change } }))
+        // Die E2E-Prüfung liest gleichzeitig aus einem anderen Prozess.
+        writeJsonFile(file, { root, run: { ...current.run, ...change } }, { retryBusy: process.platform === 'win32' })
         return true
       })
       pending = next.catch(() => false)

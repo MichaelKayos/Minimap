@@ -5,7 +5,7 @@ import type { SubmitServices } from '@src/renderer/src/composables/use-new-sessi
 import { m } from '@src/renderer/src/composables/use-i18n'
 import type { DialogPreset } from '@src/renderer/src/sessions/dialog-preset'
 import { emptyNewSessionInput } from '@src/renderer/src/sessions/new-session-form'
-import type { ProviderTarget } from '@src/shared/sessions/provider-offer'
+import type { ProviderTarget } from '@src/shared/sessions/provider-target'
 
 const terminal = { instanceId: 'claude', kind: 'terminal' } as ProviderTarget
 const nativeTarget = { instanceId: 'claude', kind: 'native' } as ProviderTarget
@@ -69,7 +69,7 @@ describe('useNewSessionStart (ob und wie der Dialog startet)', () => {
     expect(start.startBlocked.value).toBe(true)
     start.confirmed.value = true
     expect(start.startBlocked.value).toBe(false)
-    input.mode = 'yolo' as never
+    input.profile = 'read-only'
     await nextTick()
     expect(start.confirmed.value).toBe(false)
   })
@@ -84,7 +84,7 @@ describe('useNewSessionStart (ob und wie der Dialog startet)', () => {
 
   it('kann das Studio nicht mit dem Ziel starten, sagt der Zustand das', () => {
     const { start } = setup({ prototype: 'p1' } as DialogPreset, nativeTarget)
-    expect(start.targetStatus.value).toBe(m().studio.reasons['unsupported-session'])
+    expect(start.targetStatus.value).toBe(m().sessionDialogs.newSession.unsupportedStudio)
     expect(start.chat.value).toBeUndefined()
   })
 
@@ -106,5 +106,27 @@ describe('useNewSessionStart (ob und wie der Dialog startet)', () => {
     expect(services.start).not.toHaveBeenCalled()
     start.keydown(press({}))
     expect(services.start).toHaveBeenCalledTimes(1)
+  })
+
+  it('ein Wechsel von Art, Anbieter oder Profil verwirft die offene Bestätigung von `full` (cli-aufrufe/41)', async () => {
+    const { start, input, state, services } = setup()
+    input.profile = 'full'
+    await nextTick()
+    for (const change of [
+      () => (input.profile = 'workspace'),
+      () => (input.providerId = 'gemini'),
+      () => (state.kind.value = 'anders')
+    ]) {
+      start.submit()
+      expect(start.fullPending.value).toBe(true)
+      change()
+      await nextTick()
+      expect(start.fullPending.value).toBe(false)
+      input.profile = 'full'
+      input.providerId = 'claude'
+      await nextTick()
+    }
+    start.confirmFull()
+    expect(services.start).not.toHaveBeenCalled()
   })
 })

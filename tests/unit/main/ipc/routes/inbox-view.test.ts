@@ -1,3 +1,4 @@
+import { jsonInbox } from '@src/main/adapters/app-data/inbox-profile'
 import { describe, it, expect } from 'vitest'
 import { absolutePath } from '@src/shared/brands'
 import { changeMemory, initialMemory } from '@src/shared/agent-inbox/view-memory'
@@ -26,7 +27,7 @@ describe('Lokaler Lesestand', () => {
     const registry = {
       environmentPages: () => pages.map((page) => ({ page, environment: { name: 'Beispiel', path: pathOf(page) } }))
     }
-    const session = () => inboxViewRoutes(pathOf, registry, data)
+    const session = () => inboxViewRoutes(pathOf, registry, jsonInbox(data))
     const routes = session()
     await routes.updateView({ kind: 'read', ids: [id], read: true }, first)
     expect(second.send).toHaveBeenCalledOnce()
@@ -51,7 +52,7 @@ describe('Lokaler Lesestand', () => {
     expect(changeMemory(current, { kind: 'pin', id, pinned: false }).pinned).toEqual([])
   })
   it('verweigert ohne aktive Umgebung das Speichern', async () => {
-    const routes = inboxViewRoutes(() => undefined, {}, fakeAppData())
+    const routes = inboxViewRoutes(() => undefined, {}, jsonInbox(fakeAppData()))
     expect(await routes.updateView({ kind: 'read', ids: [id], read: true }, fakePage(1))).toBe(false)
   })
 })

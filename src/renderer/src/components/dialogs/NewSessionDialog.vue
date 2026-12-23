@@ -30,6 +30,7 @@ import NewSessionWorkContexts from './NewSessionWorkContexts.vue'
 import NewSessionCaption from './NewSessionCaption.vue'
 import { blocksDirect, showsLinkField, ticketDefaults, ticketSubtitle } from '../../sessions/dialog-preset'
 import type { DialogPreset, SessionLink } from '../../sessions/dialog-preset'
+import { usePersonalTargetStore } from '../../stores/personal-target'
 import { useNewSessionWorktree } from '../../composables/use-new-session-worktree'
 import { useDesignSystemRequest } from '../../composables/use-design-system-request'
 import { NEW_WORKTREE, NO_WORKTREE } from '../../sessions/worktree-choice'
@@ -58,8 +59,7 @@ const {
   environmentName,
   ready,
   optionSummary,
-  pickedMode,
-  pickedGeminiMode,
+  pickedProfile,
   selectedProviderBlocked,
   bypass,
   reset,
@@ -83,21 +83,23 @@ const { ticket, ...defaults } = ticketDefaults(props.preset)
 const moveTicket = ref(defaults.moveTicket)
 const link = ref(defaults.link)
 const linkField = computed(() => showsLinkField(ticket, useWorkflowStateStore().features))
-const directLink = computed(() => blocksDirect(ticket, worktreeChoice.value, link.value))
+const personal = usePersonalTargetStore()
+const directFolder = computed(() => (direct.value && !input.folder ? personal.preferred : undefined))
+const directLink = computed(() =>
+  blocksDirect(ticket, worktreeChoice.value === personal.preferred ? NO_WORKTREE : worktreeChoice.value, link.value)
+)
 // Ein neues Designsystem (design-systems/06): Beschreibung und ein Startauftrag, der Name und Beschreibung folgt.
 const designSystem = useDesignSystemRequest(props.preset?.designSystem, input)
 /** Unter dem Titel: was die Session mit dem Ticket tut, sonst woraus das neue Designsystem entsteht. */
 const subtitle = computed(() => ticketSubtitle(ticket) ?? designSystem?.subtitle.value)
 /** Die Beschriftung des Auftrags: beim neuen Designsystem Pflicht, von Hand geändert „angepasst“; sonst „optional“. */
-const promptCaption = computed(() => {
-  if (!designSystem) return { text: t.value.sessionDialogs.newSession.prompt, optional: true }
-  const words = designSystem.words.value
-  return { text: words.request, edited: designSystem.edited.value ? words.requestEdited : undefined }
-})
+const promptCaption = computed(
+  () => designSystem?.caption.value ?? { text: t.value.sessionDialogs.newSession.prompt, optional: true }
+)
 const pending = ref(false)
-const preparing = computed(() => pending.value || securing.value)
 const requirement = props.preset?.agent
 const rows = props.preset ? 9 : 4
+const preparing = computed(() => pending.value || securing.value)
 const locked = computed(() => !!agent.value?.locked || directPending.value || preparing.value)
 const busy = computed(() => !loaded.value || locked.value)
 const {
@@ -113,6 +115,9 @@ const {
   directPending,
   directFailed,
   submit,
+  fullPending,
+  confirmFull,
+  cancelFull,
   keydown
 } = useNewSessionStart(
   {
@@ -247,12 +252,10 @@ function openProviderSettings() {
           v-show="optionsOpen"
           v-model:model="input.model"
           v-model:effort="input.effort"
-          v-model:permission-mode="input.permissionMode"
-          v-model:mode="input.mode"
+          v-model:profile="input.profile"
           :provider-id="input.providerId"
           :options="options"
-          :picked-mode="pickedMode"
-          :picked-gemini-mode="pickedGeminiMode"
+          :picked-profile="pickedProfile"
           :bypass="bypass"
         />
         <NewSessionWorkContexts v-model="input.workContexts" :provider-id="input.providerId" :disabled="locked" />
@@ -287,6 +290,7 @@ function openProviderSettings() {
         :folders="folders"
         :environment-name="environmentName"
         :direct="direct"
+        :direct-folder="directFolder"
         :linked="directLink"
         :failed="directFailed"
       />
@@ -299,6 +303,9 @@ function openProviderSettings() {
       :start-hint="startHint"
       :start-label="startLabel"
       :enter-shortcut="shortcut.label('Enter')"
+      :full-pending="fullPending"
+      @confirm-full="confirmFull"
+      @cancel-full="cancelFull"
       @reset="reset"
       @cancel="$emit('cancel')"
       @submit="submit"

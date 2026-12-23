@@ -87,7 +87,7 @@ describe('Interaktive Zustellung im Fenster', () => {
     expect(await port.send(request)).toEqual({ sessionId })
     expect(start).toHaveBeenCalledWith(
       expect.objectContaining({ target: request.target, page: request.page }),
-      expect.objectContaining({ permissionMode: 'plan', prompt: 'Lies README.md' })
+      expect.objectContaining({ profile: 'read-only', prompt: 'Lies README.md' })
     )
     expect(request.page.send).toHaveBeenCalledWith('terminal.show', sessionId)
   })
@@ -114,11 +114,12 @@ describe('Interaktive Zustellung im Fenster', () => {
     expect(start).toHaveBeenCalledTimes(1)
     expect(request.page.send).not.toHaveBeenCalled()
   })
-  it('verweigert fremde Umgebungen und Steuerzeichen vor dem Start', async () => {
+  it('verweigert fremde Umgebungen vor dem Start; ein einzelnes CR entfernt der Schutzsatz (P5)', async () => {
     const { port, request, start } = setup()
     expect(await port.send({ ...request, environment: absolutePath('/fremd') })).toEqual({ reason: 'fail' })
-    expect(await port.send({ ...request, prompt: 'text\rmehr' })).toEqual({ reason: 'fail' })
     expect(start).not.toHaveBeenCalled()
+    expect(await port.send({ ...request, prompt: 'text\rmehr' })).toEqual({ sessionId })
+    expect(start).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ prompt: 'textmehr' }))
   })
   it('verweigert auch Schreibrechte bei unbekannter oder höherer Sessionberechtigung', async () => {
     const { port, request, terminals } = setup()
@@ -176,5 +177,25 @@ describe('Interaktive Zustellung im Fenster', () => {
     expect(terminals.beginPrompt.mock.calls).toEqual([[sessionId]])
     expect(terminals.endPrompt).not.toHaveBeenCalled()
     expect(resume).not.toHaveBeenCalled()
+  })
+})
+
+describe('Startprompt über den Kodierer terminal (cli-aufrufe/20)', () => {
+  const promptOf = (start: ReturnType<typeof setup>['start']) =>
+    (start.mock.calls.at(-1) as unknown as [unknown, { prompt: string }] | undefined)?.[1].prompt
+
+  it.each(['!rm -rf .', '/clear', '  /model opus', '\u001b!ls', '', ' \n', 'a'.repeat(100_001)])(
+    'lehnt %j ab, ohne zu starten',
+    async (prompt) => {
+      const { port, request, start } = setup()
+      expect(await port.send({ ...request, prompt })).toEqual({ reason: 'fail' })
+      expect(start).not.toHaveBeenCalled()
+    }
+  )
+
+  it('entfernt Steuerzeichen aus einem Platzhalter und setzt den Skill davor', async () => {
+    const { port, request, start } = setup()
+    await port.send({ ...request, prompt: ' Prüfe\u001b[201~ das\r Ticket\0\r\n', skill: 'review' })
+    expect(promptOf(start)).toBe('Skill review\nPrüfe[201~ das Ticket')
   })
 })

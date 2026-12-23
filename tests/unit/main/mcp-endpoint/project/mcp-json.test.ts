@@ -152,3 +152,14 @@ describe('Entfernen', () => {
     expect(mcpJsonFormat.remove('{"a": 1}')).toBe('{"a": 1}')
   })
 })
+
+describe('Server minimap (agenten-zugriff/14)', () => {
+  it('kommt nicht in die Projektdatei: Einrichten schreibt nur extensions und inbox (ADR 0028, erst Ticket 12)', () => {
+    const written = setUp(undefined)
+    expect(written).toBeDefined()
+    expect(written).toContain('minimap-extensions')
+    expect(written).toContain('minimap-inbox')
+    expect(written).not.toContain('minimap-minimap')
+    expect(written).not.toContain('/mcp/minimap')
+  })
+})

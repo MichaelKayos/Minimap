@@ -314,14 +314,20 @@ describe('showCanvas', () => {
   })
 
   it('abgeschaltet sieht keine Canvas eines Fensters mehr nach, und neu entsteht keine (erweiterungen/07)', async () => {
-    const own = createCanvasWatch({ images, files: environmentFiles, scopeOf: scopes.scopeOf, log })
+    const notify = vi.fn()
+    const dispose = vi.fn()
+    const observeActivity = vi.fn(() => ({ notify, dispose }))
+    const own = createCanvasWatch({ images, files: environmentFiles, scopeOf: scopes.scopeOf, log, observeActivity })
     await writeFile(join(environment, 'a.canvas'), 'eins')
     const [first, second] = [page(), page()]
     own.showCanvas(environment, 'p1', entryPath('a.canvas'), first.contents)
     own.showCanvas(environment, 'p1', entryPath('a.canvas'), second.contents)
     await vi.waitFor(() => expect(first.send.mock.calls.length + second.send.mock.calls.length).toBe(2))
 
+    expect(observeActivity).toHaveBeenCalledWith(environment, { kind: 'polling', name: 'document', interval: 500 })
+    expect(notify).toHaveBeenCalledTimes(2)
     own.dispose()
+    expect(dispose).toHaveBeenCalledTimes(2)
     own.showCanvas(environment, 'p2', entryPath('a.canvas'), first.contents)
     await writeFile(join(environment, 'a.canvas'), 'zwei, länger')
     await new Promise((done) => setTimeout(done, 700))

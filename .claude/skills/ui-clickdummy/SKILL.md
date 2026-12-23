@@ -11,7 +11,8 @@ A clickdummy answers UI questions for a ticket before the app code is written. I
 
 1. Read `CLAUDE.md`, `PRODUCT.md`, `DESIGN.md` and `GLOSSARY.md`, then the area's `spec.md` and the tickets the screen belongs to. The decisions in the spec are the brief; the clickdummy shows them, it does not invent new ones.
 2. If the impeccable skill is available, load it and run its `context` step once. The surface is Operate mode: precision and restraint, patterns the app already has.
-3. Ask the user at most three things, with a recommended option first: which flows to show, which data (this repo's real areas under `.scratch/` or a made-up repo), and anything the spec leaves open that changes the layout.
+3. The clickdummy belongs to a pull request in the stage `design`: `start-pr "<title>" design` opens one if the work has none, `stage-pr design` moves it there from any other stage.
+4. Ask the user at most three things, with a recommended option first: which flows to show, which data (this repo's real areas under `.scratch/` or a made-up repo), and anything the spec leaves open that changes the layout.
 
 ## Build
 

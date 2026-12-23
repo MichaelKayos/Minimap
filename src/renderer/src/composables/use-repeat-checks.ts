@@ -15,6 +15,7 @@ import type { TicketChanges } from './use-ticket-changes'
 import { api } from '../app/api'
 import { useWorkflowRunsStore } from '../stores/workflow-runs'
 import { useBrowserTabsStore } from '../stores/browser-tabs'
+import { useCapabilitiesStore } from '../stores/capabilities'
 import { useViewStore } from '../stores/view'
 import { useVisualReviewStore } from '../stores/visual-review'
 
@@ -25,6 +26,7 @@ export function useRepeatChecks(
   const runs = useWorkflowRunsStore()
   const view = useViewStore()
   const tabs = useBrowserTabsStore()
+  const capabilities = useCapabilitiesStore()
   const localErrors = reactive(new Map<number, 'denied' | 'changed' | 'unavailable'>())
   const background = computed(() =>
     runs.background.filter((item) => item.path === props.ticket.path && item.hash === props.ticket.hash)
@@ -89,13 +91,15 @@ export function useRepeatChecks(
         )
     }
   }
+  /** Der Prüftab über `visual-check` (erweiterungen/36); ohne Anbieter (Studio aus) `unavailable`. */
   async function openStudio(index: number, request: number) {
-    const state = await api.studioCheck.show()
+    const check = capabilities.get('visual-check')
+    if (!check) return localErrors.set(index, 'unavailable')
+    const read = await check.approval()
     if (request !== generation) return
-    const tab = studioTarget(state, props.ticket.sessions, Date.now())
+    const tab = studioTarget('value' in read ? read.value : null, props.ticket.sessions, Date.now())
     if (!tab || !tabs.tabs.some((item) => item.check && item.id === tab)) return localErrors.set(index, 'denied')
-    await view.navigate([{ type: 'park' }, { type: 'page', kind: 'studio' }])
-    await tabs.activate(tab)
+    await check.activate(tab)
   }
   async function openWorkflow(index: number, request: number, ref: { id: string; version: string }) {
     const doc = await api.workflows.version({ id: ref.id, version: ref.version })

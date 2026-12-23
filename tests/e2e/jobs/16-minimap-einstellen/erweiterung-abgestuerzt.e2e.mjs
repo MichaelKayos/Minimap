@@ -32,9 +32,11 @@ async function openExtensions() {
 nordlicht(({ openProject }) => {
   test.describe('Minimap einstellen › Eine Erweiterung stürzt ab', () => {
     useStartState()
-    test.afterEach(() => rm(userExtensions, { recursive: true, force: true }))
+    test.afterEach(async () => {
+      await rm(userExtensions, { recursive: true, force: true })
+    })
 
-    // 1. Nordlicht öffnen, die Probe in die Nutzerdaten legen, „Einstellungen“, „Erweiterungen“ → der Host startet ihren Haupt-Teil, sie stürzt ab, der Host startet einmal neu, sie stürzt wieder ab.
+    // 1. Nordlicht öffnen, die Probe in die Nutzerdaten legen, „Einstellungen“, „Erweiterungen“ → der Host startet ihren Haupt-Teil gleich (sie wartet auf `environment.opened`, und Nordlicht ist schon offen, erweiterungen/19), sie stürzt ab, der Host startet einmal neu und sie gleich wieder (sie lief vorher), sie stürzt wieder ab.
     // 2. → ein leiser Hinweis „„Absturz-Probe“ ist abgestürzt und wurde abgeschaltet“ ohne Aktion; die Probe steht als „fehlgeschlagen · abgestürzt“.
     // 3. „Dokumente“ in der Gliederung → das Fenster ist bedienbar, die Überschrift „Dokumente“ hat den Fokus.
     // 4. Minimap mit --safe-mode neu starten, Nordlicht öffnen → in der Statusleiste „ohne Erweiterungen“, einmal der Hinweis „Gestartet ohne Erweiterungen von Nutzern“; „Hilfe › Ohne Erweiterungen neu starten“ steht im Menü.
@@ -49,7 +51,8 @@ nordlicht(({ openProject }) => {
       })
 
       await test.step('Zwei Abstürze: leiser Hinweis ohne Knopf, Zustand mit Grund', async () => {
-        // Zwei Starts des Hosts mit Absturz; unter Last dauert das.
+        // Zwei Starts des Hosts mit Absturz ohne weiteres Zutun: Nordlicht ist offen, und nach dem ersten lief sie
+        // schon (erweiterungen/19). Unter Last dauern zwei Starts des Hosts.
         await expect(notice(crashNotice)).toBeVisible({ timeout: 30_000 })
         // Ohne Aktion: nur „Schließen“ wie jeder Hinweis.
         await expect(notice(crashNotice).getByRole('button')).toHaveText(['Schließen'])

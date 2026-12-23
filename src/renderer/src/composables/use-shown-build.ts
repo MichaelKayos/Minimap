@@ -7,7 +7,8 @@ import { computed, watch } from 'vue'
 import type { SessionId } from '../../../shared/brands'
 import { unfinishedBuild } from '../frame/workspace-view'
 import { useTerminalsStore } from '../stores/terminals'
-import { announce, buildAnnouncement } from './use-announcer'
+import { buildAnnouncement } from '../sessions/build-announcement'
+import { announce } from './use-announcer'
 import { useMessages } from './use-i18n'
 
 export function useShownBuild(terminalId: () => SessionId | undefined) {

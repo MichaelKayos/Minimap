@@ -2,9 +2,11 @@
 import { computed } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
 import { useNativeHandoff, type HandoffProps } from '../../composables/use-native-handoff'
+import NativeHandoffChosen from './NativeHandoffChosen.vue'
 import NativeHandoffForm from './NativeHandoffForm.vue'
 import NativeHandoffLinks from './NativeHandoffLinks.vue'
 import ModalDialog from '../ui/ModalDialog.vue'
+import { scopeHeading, scopeSourceLine } from '../../sessions/native-handoff-scope'
 const props = defineProps<HandoffProps>()
 const emit = defineEmits<{ close: [] }>()
 const messages = useMessages()
@@ -29,6 +31,9 @@ const {
   label,
   prepare,
   confirm,
+  pinned,
+  changed,
+  words,
   context
 } = form
 const carried = computed(() => {
@@ -39,10 +44,22 @@ const carried = computed(() => {
 const links = computed(() => (created.value ? [created.value] : (info.value?.links ?? [])))
 const reviewing = computed(() => !!preview.value && !created.value)
 const paused = computed(() => props.snapshot.phase === 'active')
-const problem = computed(() => (stale.value ? t.value.changed : long.value ? t.value.tooLong : failure.value))
+const problem = computed(() => {
+  if (stale.value) return t.value.changed
+  if (changed.value) return t.value.scopeChanged
+  return long.value ? t.value.tooLong : failure.value
+})
 const name = computed(() => target.value && label(target.value))
 const description = computed(() => (terminal.value ? t.value.cli : t.value.mode))
 const action = computed(() => (terminal.value ? t.value.send : t.value.confirm))
+const chosen = computed(() =>
+  pinned.value.map((item) => ({
+    key: item.key,
+    heading: scopeHeading(item, words.value),
+    lines: item.sources.map((source) => ({ id: source.sourceId, text: scopeSourceLine(source, words.value) }))
+  }))
+)
+const confirmBlocked = computed(() => busy.value || blocked.value)
 </script>
 <template>
   <ModalDialog
@@ -58,10 +75,11 @@ const action = computed(() => (terminal.value ? t.value.send : t.value.confirm))
       <strong>{{ name }} · {{ t.ownAccount }}</strong>
       <code>{{ place?.path }}</code>
       <p>{{ description }}</p>
+      <NativeHandoffChosen v-if="chosen.length" :items="chosen" :label="t.chosen" />
       <pre>{{ content }}</pre>
       <p v-if="!terminal">{{ files.join(' · ') }}</p>
       <details v-if="carried" class="carried">
-        <summary>{{ t.version(carried.title, carried.revision) }} · {{ t.contextModes.attach }}</summary>
+        <summary>{{ t.contextVersion(carried.title, carried.revision) }} · {{ t.contextModes.attach }}</summary>
         <div class="context-text">{{ carried.text }}</div>
       </details>
       <p>{{ t.sensitive }}</p>
@@ -74,7 +92,7 @@ const action = computed(() => (terminal.value ? t.value.send : t.value.confirm))
       <button class="button quiet" type="button" :disabled="busy" @click="close">{{ t.dismiss }}</button>
       <template v-if="reviewing">
         <button class="button" type="button" :disabled="busy" @click="preview = undefined">{{ t.back }}</button>
-        <button class="button primary confirm" type="button" :disabled="busy || blocked" @click="confirm">
+        <button class="button primary confirm" type="button" :disabled="confirmBlocked" @click="confirm">
           {{ action }}
         </button>
       </template>

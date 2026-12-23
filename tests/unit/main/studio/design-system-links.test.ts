@@ -5,6 +5,7 @@ import {
   defaultLinkFor,
   findDesignSystemRecord
 } from '@src/main/studio/design-system-links'
+import { ideaGuidanceHash } from '@src/main/studio-assistants'
 import type { AbsolutePath } from '@src/shared/brands'
 import { designSystemPrototype } from '@src/shared/studio/design-system-link'
 import { prototypeText, type Prototype } from '@src/shared/studio/prototype-file'
@@ -65,7 +66,9 @@ describe('Verknüpfung einer Fassung der Ideation (design-systems/11, D19, D28)'
   const source = { kind: 'file' as const, path: '.minimap/studio/ideas/x/index.html' }
 
   it('mit der Wahl verknüpft, ohne Hash, auch wenn sie nicht der Standard ist', async () => {
-    expect(await chosenLinkFor(files, env, source, marketing)).toEqual({ link: { id: marketing, guidanceHash: null } })
+    expect(await chosenLinkFor(files, env, source, marketing, ideaGuidanceHash)).toEqual({
+      link: { id: marketing, guidanceHash: null }
+    })
   })
 
   it('eine Fassung, mit dem Designsystem erzeugt, trägt den Hash von damals und steht auf aktuell (D38)', async () => {
@@ -77,18 +80,20 @@ describe('Verknüpfung einer Fassung der Ideation (design-systems/11, D19, D28)'
       [path]: '<html></html>',
       [`.minimap/studio/ideas/${idea}/version.json`]: JSON.stringify({ version, digest: 'd', guidanceHash: 'h1' })
     })
-    const link = await chosenLinkFor(withIdea, env, { kind: 'file', path }, marketing)
+    const link = await chosenLinkFor(withIdea, env, { kind: 'file', path }, marketing, ideaGuidanceHash)
     expect(link).toEqual({ link: { id: marketing, guidanceHash: 'h1' } })
   })
 
   it('„Keins“ bleibt ohne Verknüpfung, nie still der Standard', async () => {
-    expect(await chosenLinkFor(files, env, source, null)).toEqual({})
+    expect(await chosenLinkFor(files, env, source, null, ideaGuidanceHash)).toEqual({})
   })
 
   it('ein gewähltes Designsystem, das es nicht gibt, ergibt missing; eine Dev-URL bleibt ohne', async () => {
-    expect(await chosenLinkFor(files, env, source, 'ds-01m9kz00000000000a')).toEqual({ reason: 'missing' })
+    expect(await chosenLinkFor(files, env, source, 'ds-01m9kz00000000000a', ideaGuidanceHash)).toEqual({
+      reason: 'missing'
+    })
     const url = { kind: 'url' as const, origin: 'http://localhost:5173', route: '/' }
-    expect(await chosenLinkFor(files, env, url, marketing)).toEqual({})
+    expect(await chosenLinkFor(files, env, url, marketing, ideaGuidanceHash)).toEqual({})
   })
 })
 

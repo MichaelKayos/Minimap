@@ -8,7 +8,7 @@ import { MAX_PROMPT } from '../../../shared/contract/values'
 import { api } from '../app/api'
 import { useNativeReviews } from '../stores/native-reviews'
 import { useMessages } from './use-i18n'
-import type { DefaultAgent } from '../../../shared/agent-inbox/profile-presets'
+import { useAgentDefaults } from './use-agent-defaults'
 
 type Inputs = {
   snapshot: NativeSnapshot
@@ -45,12 +45,14 @@ export function useNativeTeam(props: Inputs, notify: () => void, sending: (busy:
   const items = computed(() =>
     selected.value.flatMap((key) => evidence.value?.items.filter((item) => item.key === key) ?? [])
   )
-  const role = ref<DefaultAgent | ''>('')
+  /** Die gewählte Vorgabe der Rollenwahl (`agent-directory` oder der Kern, erweiterungen/26); `''` ohne Rolle. */
+  const role = ref('')
+  const agentDefaults = useAgentDefaults()
   const assignment = computed(() => {
     const task = goal.value.trim()
-    if (!role.value || props.review) return task
-    const [title, instructions] = words.value.inboxProfile.presets[role.value]
-    return title + ' · ' + task + '\n\n' + instructions
+    const chosen = agentDefaults.find(role.value)
+    if (!chosen || props.review) return task
+    return chosen.title + ' · ' + task + '\n\n' + chosen.instructions
   })
   const text = computed(() => teamPrompt(assignment.value, items.value))
   const tooLong = computed(

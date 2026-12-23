@@ -37,7 +37,7 @@ const all =
     reasons: T & ([ReasonOf<F>] extends [T[number]] ? unknown : { missing: Exclude<ReasonOf<F>, T[number]> })
   ): MethodSpec<F> => ({ signature, reasons })
 
-type Api<A extends Area, M extends keyof ExtensionApi[A]> = ExtensionApi[A][M]
+type Api<A extends Area, M extends keyof NonNullable<ExtensionApi[A]>> = NonNullable<ExtensionApi[A]>[M]
 
 const READ = ['not-open', 'missing', 'not-a-file', 'outside', 'too-large', 'not-text', 'failed'] as const
 const WRITE = ['expect-required', 'blocked', 'locked', 'changed', 'exists', 'denied', 'no-space', 'read-only'] as const
@@ -58,7 +58,7 @@ const TICKET = [
   'failed'
 ] as const
 
-export const API_SURFACE: { readonly [A in Area]: AreaSpec<ExtensionApi[A]> } = {
+export const API_SURFACE: { readonly [A in Area]: AreaSpec<NonNullable<ExtensionApi[A]>> } = {
   environment: {
     about: 'The active folder: of the window, in the extension host the one of the focused window.',
     methods: {
@@ -141,6 +141,13 @@ export const API_SURFACE: { readonly [A in Area]: AreaSpec<ExtensionApi[A]> } = 
       saveData: all<Api<'data', 'saveData'>>()('saveData(data) → { saved: true }, up to 1 MB', ['failed', 'too-large'])
     }
   },
+  diagnostics: {
+    about:
+      'Optional for a main part with named diagnostics in its manifest. The host supplies identity and timing. Never send text or paths.',
+    methods: {
+      start: all<Api<'diagnostics', 'start'>>()("start(operation) → finish('ok' | 'failed') or undefined", [])
+    }
+  },
   logger: {
     about: 'Lines in the app log with the extension id; no user content.',
     methods: {
@@ -153,7 +160,11 @@ export const API_SURFACE: { readonly [A in Area]: AreaSpec<ExtensionApi[A]> } = 
   events: {
     about: 'Read core events and own ext.<id>.* (and those of extensions in uses); see list_events.',
     methods: {
-      on: all<Api<'events', 'on'>>()('on(name, handler(event)) → unsubscribe', []),
+      on: all<Api<'events', 'on'>>()(
+        'on(name, handler(event), { where }) → unsubscribe; where: payload fields, a word or { prefix }',
+        []
+      ),
+      once: all<Api<'events', 'once'>>()('once(name, handler(event), { where }) → unsubscribe; first match only', []),
       since: all<Api<'events', 'since'>>()('since(cursor) → { events, more }', ['expired']),
       publish: all<Api<'events', 'publish'>>()('publish(name, payload) → { id }; only own ext.<id>.*', [
         'not-own',
@@ -163,10 +174,39 @@ export const API_SURFACE: { readonly [A in Area]: AreaSpec<ExtensionApi[A]> } = 
       ])
     }
   },
+  git: {
+    about:
+      'Read Git with named functions only, no writing and no free git command; the same ids and words as git.* events.',
+    methods: {
+      state: all<Api<'git', 'state'>>()(
+        "state(environment, checkout?) → { checkout, branch, head, status, upstream }; checkout '' is the main folder",
+        ['unknown-environment', 'no-git', 'not-a-repository', 'unknown-checkout', 'failed']
+      )
+    }
+  },
   ext: {
     about: 'The own contract ext.<id>.*: the renderer part calls the main part in the extension host.',
     methods: {
       call: all<Api<'ext', 'call'>>()('call(entry, input) → { output }', CALL_REASONS)
+    }
+  },
+  workflows: {
+    about:
+      'Intercept workflows before a run and before each task (main part only, levels from intercepts in the ' +
+      'manifest). Answer { allow: true }, { allow: true, change } or { reject: reason } within 5 s.',
+    methods: {
+      intercept: all<Api<'workflows', 'intercept'>>()('intercept(level, handler(step)) → unsubscribe', [
+        'not-declared',
+        'not-main'
+      ])
+    }
+  },
+  status: {
+    about:
+      'One word of the own catalog in the status bar of an environment (keys from contributes.status.words), at ' +
+      'most one per extension, no own colour; the last one set applies.',
+    methods: {
+      set: all<Api<'status', 'set'>>()('set(word | undefined) → { set: true }', ['unknown-word', 'not-running'])
     }
   }
 }

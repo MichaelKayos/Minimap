@@ -12,7 +12,8 @@ import {
   type MonitorSnapshot,
   type TerminalProcess
 } from '../../../shared/system-monitor/snapshot'
-import { cpuText, memoryText, type HistorySample, type MonitorHistory } from './monitor-rows'
+import { memoryText } from '../util/memory-text'
+import { cpuText, type HistorySample, type MonitorHistory } from './monitor-rows'
 
 /** Ein Prozess in einem Terminal, Werte und Art als Wort. */
 interface TerminalProcessRow {

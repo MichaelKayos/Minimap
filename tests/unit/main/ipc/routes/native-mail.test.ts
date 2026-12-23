@@ -6,6 +6,8 @@ import { expect, it, vi, afterEach } from 'vitest'
 import { native } from '@src/shared/contract/native'
 import type { MailCommand, MailTarget } from '@src/shared/sessions/native-mail'
 import type { MailToolHandler } from '@src/main/ports/native-agent-provider'
+import { catalogueTexts } from '@src/shared/prompts/text-of'
+import type { PromptTextId } from '@src/shared/prompts/texts/ids'
 import { fakeNativeProvider } from '@tests/fakes/native-agent-provider'
 import { setup } from './native-harness'
 
@@ -164,7 +166,11 @@ const child = {
   folder: 'root',
   name: 'QA'
 } as const
-async function scenario(mode: 'complete' | 'wait' | 'question' = 'complete', tools = false) {
+async function scenario(
+  mode: 'complete' | 'wait' | 'question' = 'complete',
+  tools = false,
+  promptText?: Parameters<typeof setup>[10]
+) {
   const provider = fakeNativeProvider(mode)
   let handler: MailToolHandler | undefined
   if (tools) {
@@ -178,7 +184,19 @@ async function scenario(mode: 'complete' | 'wait' | 'question' = 'complete', too
       }
     }
   }
-  const test = setup(mode, undefined, undefined, undefined, undefined, undefined, undefined, provider)
+  const test = setup(
+    mode,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    provider,
+    undefined,
+    undefined,
+    promptText
+  )
   const { a, open, call } = test
   const source = await open()
   const target = await open()
@@ -298,6 +316,17 @@ it('sichert den Zwischenstand und aktualisiert nach gezielter Wiederholung nur a
   expect((await state()).jobs[0]?.summaries.map((s) => s.included.length)).toEqual([1, 2])
   expect(start).toHaveBeenCalledTimes(3)
 })
+it('fasst mit dem Text aus dem Dienst der Prompttexte zusammen, nicht mit der Vorgabe', async () => {
+  const promptText = (id: PromptTextId) => (id === 'mail.summary' ? 'Fasse knapp zusammen.' : catalogueTexts('de')(id))
+  const { send, act, tick, sessionId, provider } = await scenario('complete', false, promptText)
+  const start = vi.spyOn(provider, 'start')
+  const input = send()
+  await act(input)
+  await tick()
+  await act({ kind: 'summarize', version: 0, sessionId, id: input.id })
+  await tick()
+  expect(start.mock.calls.at(-1)?.[0].prompt).toMatch(/^Fasse knapp zusammen\.\n\{"question":"Freitag\?"/)
+})
 it('reserviert das Budget vor dem Start, schützt Lauf und Aufrufkennung und widerruft wartende Aufträge', async () => {
   const { call, act, a, sessionId, source, target, tool, direct, tick, state } = await scenario('wait', true)
   const result = await call(native.start, source, a)
@@ -327,4 +356,16 @@ it('reserviert das Budget vor dem Start, schützt Lauf und Aufrufkennung und wid
   await act(grant)
   await vi.advanceTimersByTimeAsync(8 * 3600 * 1000)
   expect((await state()).grant).toBeUndefined()
+})
+
+it('schickt dem bedienenden Fenster den neuen Stand der Post, nicht nur „lies neu“ (architecture/135)', async () => {
+  const { send, act, tick, call, a, sessionId } = await scenario()
+  expect(await act(send())).toHaveProperty('value')
+  await tick()
+  const pushed = a.send.mock.calls
+    .filter(([channel]) => channel === native.mailChanged.channel)
+    .map(([, value]) => value)
+  expect(pushed.length).toBeGreaterThan(0)
+  // Derselbe Stand, den das Fenster mit `native.mail` läse.
+  expect(pushed.at(-1)).toEqual({ sessionId, mail: await call(native.mail, sessionId, a) })
 })

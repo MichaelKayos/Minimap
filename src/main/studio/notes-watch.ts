@@ -69,11 +69,16 @@ class NotesOfWindow implements Disposable {
     this.environment = environment
     this.watch?.close()
     const folder = join(environment, ...NOTES_FOLDER.split('/'))
-    this.watch = this.parts.watcher.watch(folder, { depth: 0 }, (event: WatchEvent) => {
-      if (event.kind === 'error') this.parts.log.error(`Beobachten von ${folder}`, event.message)
-      else if (event.kind === 'rescan' || (event.kind === 'touched' && countsForNotes(folder, event.path)))
-        this.snapshot.touch()
-    })
+    this.watch = this.parts.watcher.watch(
+      folder,
+      { depth: 0 },
+      (event: WatchEvent) => {
+        if (event.kind === 'error') this.parts.log.error(`Beobachten von ${folder}`, event.message)
+        else if (event.kind === 'rescan' || (event.kind === 'touched' && countsForNotes(folder, event.path)))
+          this.snapshot.touch()
+      },
+      { environment, owner: 'studio.notes' }
+    )
     void this.snapshot.refresh()
   }
 

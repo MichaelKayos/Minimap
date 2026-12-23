@@ -179,6 +179,15 @@ export const useEditingStore = defineStore('editing', () => {
     return decisions
   }
 
+  /**
+   * Neue Dateien, die es noch nicht gibt (native-agent-sessions/57, „Hinzufügen“): Ihr Feld zeigt einen leeren
+   * Editor statt „fehlt“; geschrieben wird erst beim Speichern, und nur, solange die Datei weiter fehlt.
+   */
+  const newFiles = shallowReactive(new Set<string>())
+  const startNewFile = (path: string) => void newFiles.add(path)
+  const isNewFile = (path: string) => newFiles.has(path)
+  const forgetNewFile = (path: string) => void newFiles.delete(path)
+
   /** Hört auf den Hauptprozess, solange das Fenster offen ist. */
   const follow = followOnce(() => [
     // Fenster schließen und App beenden: Der Hauptprozess wartet auf die Antwort.
@@ -277,6 +286,9 @@ export const useEditingStore = defineStore('editing', () => {
     exportDiagram,
     saveDocumentImage,
     savePreview,
+    startNewFile,
+    isNewFile,
+    forgetNewFile,
     history: (request: Parameters<typeof api.preview.markdownHistory>[0]) => api.preview.markdownHistory(request),
     writeDraft: (change: Parameters<typeof api.preview.writeMarkdownDraft>[0]) =>
       api.preview.writeMarkdownDraft(change),

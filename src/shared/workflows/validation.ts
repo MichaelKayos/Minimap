@@ -1,4 +1,5 @@
-import { triggerSchema, waitSchema } from './triggers'
+import { observedWaitSchema, triggerSchema, waitSchema } from './triggers'
+import { unwatchedPath } from './trigger-events'
 import * as v from 'valibot'
 import { parseCondition, templateReferences } from './bindings'
 import { readWorkflow, type WorkflowDefinition, type WorkflowNode, type WorkflowProblem } from './model'
@@ -24,6 +25,7 @@ type FindingCode =
   | 'missingCompletion'
   | 'invalidCondition'
   | 'typeMismatch'
+  | 'unwatchedPath'
 interface WorkflowFinding {
   elementId: string
   code: FindingCode
@@ -129,9 +131,17 @@ function allowedEvents(node: WorkflowNode, settings: TaskSettings) {
   )
 }
 
+/** Ein Pfad, den der Wächter der Umgebung nicht sieht, bekäme nie ein Ereignis (architecture/129). */
+function unwatched(settings: TaskSettings) {
+  return [v.safeParse(triggerSchema, settings['trigger']), v.safeParse(observedWaitSchema, settings['wait'])].some(
+    (parsed) => parsed.success && unwatchedPath(parsed.output)
+  )
+}
+
 function checkTask(node: WorkflowNode, settings: TaskSettings, report: Report) {
   const { completion, taskList } = settings
   if (!allowedEvents(node, settings)) report(node.id, 'invalidSettings')
+  else if (unwatched(settings)) report(node.id, 'unwatchedPath')
   if (['human', 'prompt', 'agent', 'service'].includes(node.kind) && !completion) report(node.id, 'missingCompletion')
   if (node.kind === 'agent' && !node.agentId) report(node.id, 'invalidReference')
   if (node.kind === 'call' && (!node.calledWorkflowId || !node.calledVersion)) report(node.id, 'invalidReference')

@@ -32,9 +32,10 @@ import type { Prototype } from '../../shared/studio/prototype-file'
 import { fileSourceRoot } from '../../shared/studio/source-root'
 import { placeTokenBlock } from '../../shared/studio/token-block'
 import { poll } from '../../shared/util/follow'
+import { createSerially } from '../../shared/util/serially'
 import type { EnvironmentFiles } from '../ports/environment-files'
 import type { Logger } from '../ports/logger'
-import type { StudioAssignments } from './assignments'
+import type { StudioAssignments } from '../ports/studio-profile'
 import { DESIGN_SYSTEMS_FOLDER, readDesignSystems } from './design-systems-read'
 import { readPrototypes } from './read'
 
@@ -154,7 +155,7 @@ export function createTokenBlocks(parts: TokenBlockParts) {
    * Aufrufe. Sonst stellte sich einer mit älteren Tokens, dessen Lesen der
    * Prototypen länger dauert, hinter einen späteren und schriebe den alten Block.
    */
-  const syncs = new Map<AbsolutePath, Promise<unknown>>()
+  const serially = createSerially()
   let poller: ReturnType<typeof poll> | undefined
   let disposed = false
 
@@ -329,15 +330,7 @@ export function createTokenBlocks(parts: TokenBlockParts) {
      * Umgebung laufen nacheinander, in der Reihenfolge der Aufrufe.
      */
     sync(environment: AbsolutePath, tokens: TokensById, worktreeTokens: TokensById = new Map()): Promise<string[]> {
-      const before = syncs.get(environment) ?? Promise.resolve()
-      const turn = before.catch(() => undefined).then(() => syncNow(environment, tokens, worktreeTokens))
-      syncs.set(environment, turn)
-      void turn
-        .catch(() => undefined)
-        .finally(() => {
-          if (syncs.get(environment) === turn) syncs.delete(environment)
-        })
-      return turn
+      return serially(environment, () => syncNow(environment, tokens, worktreeTokens))
     },
 
     /**

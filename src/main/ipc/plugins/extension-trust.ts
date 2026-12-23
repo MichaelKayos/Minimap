@@ -11,9 +11,9 @@
  * Was nicht lesbar ist, gilt als nicht vertraut; Scheitern beim Speichern ist ein Grund, kein Wurf.
  */
 import { childEntry, type AbsolutePath, type EntryPath } from '../../../shared/brands'
-import { contentText, trustedAfter, trustedIn, type TrustedHashes } from '../../../shared/extension-api/trust'
+import { contentText, trustedAfter, type TrustedHashes } from '../../../shared/extension-api/trust'
 import type { Refused } from '../../../shared/file-problem'
-import { APP_FILES, type AppData } from '../../ports/app-data'
+import type { ExtensionProfile } from '../../ports/extension-profile'
 import type { EnvironmentFiles } from '../../ports/environment-files'
 
 /** So viele Dateien darf eine Erweiterung im Ordner haben. */
@@ -60,7 +60,7 @@ export const digestOf = async (bytes: Uint8Array | string): Promise<string> =>
 
 interface Options {
   files: Pick<EnvironmentFiles, 'list' | 'readBytes'>
-  data: Pick<AppData, 'read' | 'setKey'>
+  data: ExtensionProfile
 }
 
 interface Found {
@@ -98,24 +98,8 @@ export function createExtensionTrust({ files, data }: Options): ExtensionTrust {
     return digest
   }
 
-  function save(environment: AbsolutePath, value: TrustedHashes | undefined): SaveResult {
-    try {
-      data.setKey(APP_FILES.extensionTrust, environment, value)
-      return { saved: true }
-    } catch {
-      return { reason: 'failed' }
-    }
-  }
-
-  function trusted(environment: AbsolutePath): TrustedHashes | undefined {
-    try {
-      return trustedIn(data.read(APP_FILES.extensionTrust), environment)
-    } catch {
-      // Nicht lesbar heißt nicht vertraut.
-      return undefined
-    }
-  }
-
+  const save = data.saveTrust
+  const trusted = data.trusted
   return {
     async contentOf(root, folder) {
       const found: Found[] = []

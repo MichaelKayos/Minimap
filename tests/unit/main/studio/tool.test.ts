@@ -1,3 +1,6 @@
+import { documentWords } from '@tests/support/studio-document'
+import { jsonStudio } from '@src/main/adapters/app-data/studio-profile'
+import { createHandoffJournal } from '@src/main/adapters/app-data/handoff-journal'
 /**
  * Das Studio-Werkzeug je Session (design-studio/24, S4, S8, S10): Datei für
  * `--mcp-config` je Session, neues Token vor jedem Wecken, `report_result`
@@ -8,19 +11,18 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { environmentFiles as files } from '@src/main/adapters/node-files/text-files'
-import { createHandoffJournal, createStudioTool } from '@src/main/studio'
+import { createStudioTool } from '@src/main/studio'
 import { APP_FILES, type AppData, type AppFile } from '@src/main/ports/app-data'
 import { absolutePath, type AbsolutePath } from '@src/shared/brands'
-import { messagesFor } from '@src/shared/i18n'
 import { pathPlatformFor } from '@src/shared/path-containment'
 import { handoffText, type HandoffRecord } from '@src/shared/studio/handoff'
 import { readHandoffBody } from '@src/shared/studio/handoff-result'
 import { splitHead } from '@src/shared/frontmatter'
 import { sid } from '@tests/fakes/session-id'
-import { fakeStudioToolHost, type FakeStudioToolHost } from '@tests/fakes/studio-tool-host'
+import { fakeLocalToolHost, type FakeLocalToolHost } from '@tests/fakes/local-tool-host'
 
-const de = messagesFor('de').studio.handoff.document
-const en = messagesFor('en').studio.handoff.document
+const de = documentWords('de')
+const en = documentWords('en')
 const session = sid('11111111-1111-4111-8111-111111111111')
 const stranger = sid('22222222-2222-4222-8222-222222222222')
 const task = 'ho-01m9j8wh4r6m9wcn36'
@@ -44,14 +46,14 @@ function memoryAppData(): AppData {
 let directory: string
 let env: AbsolutePath
 let appData: AppData
-let host: FakeStudioToolHost
+let host: FakeLocalToolHost
 let counter: number
 
-function toolWith(server = fakeStudioToolHost(), pid?: number) {
+function toolWith(server = fakeLocalToolHost(), pid?: number) {
   host = server
   return createStudioTool({
     host,
-    appData,
+    studioProfile: jsonStudio(appData),
     files,
     platform: pathPlatformFor(process.platform),
     pidOf: async () => pid,
@@ -142,7 +144,7 @@ describe('Start und Wecken (S4)', () => {
   })
 
   it('Schreiben je Datei nacheinander: Das Leeren nach dem Einlösen überholt nie das neue Token', async () => {
-    const server = fakeStudioToolHost()
+    const server = fakeLocalToolHost()
     const write = server.writeConfig.bind(server)
     let open = 0
     let most = 0
@@ -183,7 +185,7 @@ describe('Start und Wecken (S4)', () => {
     expect(toolWith(host).resultWay(session)).toEqual({ kind: 'file', reason: 'unavailable' })
     const fresh = createStudioTool({
       host,
-      appData,
+      studioProfile: jsonStudio(appData),
       files,
       platform: pathPlatformFor(process.platform),
       pidOf: async () => undefined,
@@ -204,16 +206,36 @@ describe('Start und Wecken (S4)', () => {
     expect(fresh.resultWay(session)).toEqual({ kind: 'file', reason: 'unavailable' })
   })
 
-  it('ein gescheiterter Start widerruft und entfernt die Datei', async () => {
+  it('nach dem Ende (Abschalten des Studios, erweiterungen/36): kein neuer Grant, der alte trägt nicht mehr', async () => {
+    const tool = toolWith()
+    const started = await tool.start(env, env)
+    const key = keyOf(started!.config)
+    started!.bind(session)
+    const first = await redeem('token-1')
+    await vi.waitFor(() => expect(host.tokenOf(key)).toBe(''))
+    tool.dispose()
+    await tool.wake(session)
+    expect(host.tokenOf(key)).toBe('')
+    expect(await tool.start(env, env)).toBeUndefined()
+    expect(tool.resultWay(session)).toEqual({ kind: 'file', reason: 'unavailable' })
+    expect(await tool.inProcess.report(session, {})).toEqual({ reason: 'not-bound' })
+    expect(await first.call({ task, feedback: note, change: 'x' })).toMatchObject({ id: 2, reason: expect.any(String) })
+    // Die Datei der Session bleibt: Wieder eingeschaltet weckt ein neues Werkzeug sie mit neuem Token.
+    expect(appData.read(APP_FILES.studioTool)).toEqual({ [session]: { key, environment: env, root: env } })
+  })
+
+  it('ein gescheiterter Start widerruft und lässt die Datei ohne Server stehen (eine unklar gestartete Session läuft)', async () => {
     const tool = toolWith()
     const started = await tool.start(env, env)
     started!.cancel()
-    expect(host.removed).toEqual([keyOf(started!.config)])
+    const key = keyOf(started!.config)
+    await vi.waitFor(() => expect(JSON.parse(host.configs.get(key) ?? 'null')).toEqual({ mcpServers: {} }))
+    expect(host.removed).toEqual([])
     expect((await redeem('token-1')).answer).toEqual({ id: 1, reason: 'revoked' })
   })
 
   it('ohne Befehl für den MCP-Prozess: kein Werkzeug, Dateiweg mit Grund', async () => {
-    const tool = toolWith(fakeStudioToolHost(null as never))
+    const tool = toolWith(fakeLocalToolHost(null as never))
     expect(await tool.start(env, env)).toBeUndefined()
     expect(tool.available()).toBe(false)
   })
@@ -290,6 +312,25 @@ describe('report_result schreibt über den Hauptprozess (S8)', () => {
     )
     expect(createHandoffJournal(appData).of(env)[0]?.checks).toEqual([evidence])
     expect(changed).toHaveBeenCalledWith(env)
+  })
+
+  it('ein Beleg trägt die Fassung nur, wenn der Auftrag demselben Prototyp gilt wie der Prüftab (A9)', async () => {
+    const tool = toolWith()
+    ;(await tool.start(env, env))!.bind(session)
+    await sentHandoff()
+    await redeem('token-1')
+    const grant = tool.grantOf(session, env)!
+    const bound = { id: grant, key: 'k', environment: env, root: env, session, expiresAt: 0, state: 'bound' as const }
+    const evidence = {
+      finding: { kind: 'route' as const, route: '/' },
+      passed: true,
+      origin: 'index.html',
+      at: new Date(1_000).toISOString(),
+      viewport: { width: 800, height: 600 }
+    }
+    tool.recordCheck(bound, task, evidence, { prototype: 'pr-01m9fht620fjwa6c2v', version: 2 })
+    tool.recordCheck(bound, task, evidence, { prototype: 'pr-01m9fh5nt0garhjtdh', version: 3 })
+    expect(createHandoffJournal(appData).of(env)[0]?.checks).toEqual([evidence, { ...evidence, version: 3 }])
   })
 
   it('Auftrag im Worktree der Session: dieselbe Datei, die die Warteschlange schrieb', async () => {

@@ -1,5 +1,6 @@
 ---
 stage: verify
+studio: "studio:assignTarget"
 ---
 
 # 19: Markierungen nach Änderungen wiederfinden

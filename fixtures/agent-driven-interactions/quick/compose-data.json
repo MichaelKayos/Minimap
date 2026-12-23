@@ -1,0 +1,113 @@
+{
+  "example": {
+    "requestKey": "latency-1",
+    "content": {
+      "type": "compose",
+      "title": "Langsame Endpunkte",
+      "children": [
+        {
+          "kind": "data",
+          "id": "latency",
+          "title": "Antwortzeit je Endpunkt",
+          "columns": [
+            { "key": "endpoint", "label": "Endpunkt", "kind": "text" },
+            { "key": "p95", "label": "p95", "unit": "ms", "kind": "number" }
+          ],
+          "rows": [
+            {
+              "rowId": "search",
+              "cells": ["/search", 420],
+              "evidence": { "sourceId": "bench", "revision": "r7", "location": "Zeile 12", "line": 12, "excerpt": "search p95=420ms" }
+            },
+            { "rowId": "login", "cells": ["/login", 95], "evidence": { "sourceId": "bench", "revision": "r6", "line": 4 } },
+            { "rowId": "export", "cells": ["/export", null], "evidence": { "sourceId": "trace" } },
+            { "rowId": "health", "cells": ["/health", 3] }
+          ],
+          "sources": [{ "sourceId": "bench", "label": "bench/latency.csv", "revision": "r7", "path": "bench/latency.csv" }],
+          "chart": { "label": "endpoint", "value": "p95" }
+        },
+        {
+          "kind": "choice",
+          "id": "next",
+          "label": "Was zuerst angehen?",
+          "options": [
+            { "id": "search", "label": "Suche" },
+            { "id": "login", "label": "Anmeldung" }
+          ]
+        }
+      ]
+    }
+  },
+  "answer": { "next": "search" },
+  "invalid": [
+    {
+      "name": "doppelte Zeilen-ID",
+      "rows": [
+        { "rowId": "a", "cells": ["/a", 1] },
+        { "rowId": "a", "cells": ["/b", 2] }
+      ],
+      "path": "/content/children/0/rows/1/rowId",
+      "rule": "unique_ids"
+    },
+    {
+      "name": "Zelle der falschen Art",
+      "rows": [{ "rowId": "a", "cells": ["/a", "viel"] }],
+      "path": "/content/children/0/rows/0/cells/1",
+      "rule": "wrong_type"
+    },
+    {
+      "name": "fehlende Zelle",
+      "rows": [{ "rowId": "a", "cells": ["/a"] }],
+      "path": "/content/children/0/rows/0/cells",
+      "rule": "too_few"
+    },
+    {
+      "name": "Anker länger als 200 Zeichen",
+      "rows": [{ "rowId": "a234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123", "cells": ["/a", 1] }],
+      "path": "/content/children/0/rows/0/rowId",
+      "rule": "too_long"
+    },
+    {
+      "name": "Datenknoten ohne Blatt",
+      "withoutLeaf": true,
+      "path": "/content/children",
+      "rule": "too_few"
+    },
+    {
+      "name": "Diagramm über eine Textspalte",
+      "chart": { "label": "p95", "value": "endpoint" },
+      "path": "/content/children/0/chart/value",
+      "rule": "known_option"
+    },
+    {
+      "name": "absoluter Pfad der Quelle",
+      "sourcePath": "/etc/passwd",
+      "path": "/content/children/0/sources/0/path",
+      "rule": "pattern"
+    },
+    {
+      "name": "Pfad der Quelle mit ..",
+      "sourcePath": "docs/../../geheim.txt",
+      "path": "/content/children/0/sources/0/path",
+      "rule": "pattern"
+    },
+    {
+      "name": "Laufwerk als Pfad der Quelle",
+      "sourcePath": "C:/Windows/win.ini",
+      "path": "/content/children/0/sources/0/path",
+      "rule": "pattern"
+    },
+    {
+      "name": "Steuerzeichen im Pfad der Quelle",
+      "sourcePath": "bench/a\u0007.csv",
+      "path": "/content/children/0/sources/0/path",
+      "rule": "invalid_value"
+    },
+    {
+      "name": "Adresse als Pfad der Quelle",
+      "sourcePath": "https://example.com/a.csv",
+      "path": "/content/children/0/sources/0/path",
+      "rule": "pattern"
+    }
+  ]
+}

@@ -6,11 +6,12 @@
  */
 import type { ViewWithChanges } from '../../shared/workflow/worktree-tickets'
 import type { Disposable } from '../ports/disposable'
+import { createStateSource } from '../page/state-source'
 
 export function createWorktreeViews<Owner>() {
   const shown = new Map<Owner, { environmentPath: string; views: ViewWithChanges[] }>()
   /** Wer erfährt, dass sich die gemeldeten Worktrees einer Umgebung geändert haben. */
-  const listeners = new Set<(environmentPath: string) => void>()
+  const listeners = createStateSource<[environmentPath: string]>()
 
   return {
     /**
@@ -35,13 +36,12 @@ export function createWorktreeViews<Owner>() {
     setViews(owner: Owner, environmentPath: string, views: ViewWithChanges[] | undefined): void {
       if (views) shown.set(owner, { environmentPath, views })
       else if (!shown.delete(owner)) return
-      for (const listener of listeners) listener(environmentPath)
+      listeners.emit(environmentPath)
     },
 
     /** Meldet jede Änderung der Worktrees einer Umgebung, auch wenn ihr letztes Fenster sie nicht mehr beobachtet. */
     onViewsChanged(listener: (environmentPath: string) => void): Disposable {
-      listeners.add(listener)
-      return { dispose: () => listeners.delete(listener) }
+      return listeners.on(listener)
     }
   }
 }

@@ -60,3 +60,34 @@ describe('FilePreviewCode: zur Zeile springen (terminal/60)', () => {
     expect(wrapper.vm.place({ line: 2 })).toBeUndefined()
   })
 })
+
+describe('FilePreviewCode: Zeile und Auswahl für die Ansicht (agenten-zugriff/05)', () => {
+  const text = 'eins\nzwei\ndrei\nvier'
+  const changed = () => document.dispatchEvent(new Event('selectionchange'))
+
+  it('meldet im Editor die Zeile der Schreibmarke und die markierten Zeilen', () => {
+    const { wrapper, area } = mountCode(text)
+    area().focus()
+    area().setSelectionRange(7, 7)
+    changed()
+    area().setSelectionRange(2, 12, 'backward')
+    changed()
+    expect(wrapper.emitted('cursor')).toEqual([[{ line: 2 }], [{ line: 1, selection: { from: 1, to: 3 } }]])
+  })
+
+  it('meldet ohne Editor die Auswahl im dargestellten Text, eine Auswahl anderswo nicht', () => {
+    const { wrapper } = mountCode(text, false)
+    const node = wrapper.get('pre.code').element.firstChild!
+    document.getSelection()!.setBaseAndExtent(node, 5, node, 14)
+    changed()
+    const before = wrapper.emitted('cursor')?.length
+    expect(wrapper.emitted('cursor')?.at(-1)).toEqual([{ line: 3, selection: { from: 2, to: 3 } }])
+    const outside = document.createElement('p')
+    outside.textContent = 'Composer'
+    document.body.append(outside)
+    document.getSelection()!.setBaseAndExtent(outside.firstChild!, 0, outside.firstChild!, 3)
+    changed()
+    outside.remove()
+    expect(wrapper.emitted('cursor')?.length).toBe(before)
+  })
+})

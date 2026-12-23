@@ -1,3 +1,4 @@
+import { jsonNativeHistory } from '@src/main/adapters/app-data/native-history'
 import { access, readFile, readdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -50,7 +51,7 @@ async function parts() {
   })
   const appData = nativeAppData()
   const sessions = createNativeSessions(
-    appData,
+    jsonNativeHistory(appData),
     ollama.instance.native!,
     fakeNativeFolders(),
     environmentFiles,

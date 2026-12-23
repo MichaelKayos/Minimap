@@ -1,3 +1,4 @@
+import { jsonWorkflows } from '@src/main/adapters/app-data/workflow-profile'
 import { afterEach, beforeEach, it, expect, vi } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -79,7 +80,7 @@ function setup(
     }
   })
   const monitor = createRunMonitor({
-    data: createAppData((name) => join(directory, name)),
+    data: jsonWorkflows(createAppData((name) => join(directory, name))),
     environment: absolutePath('/a'),
     library: {
       version: async ({ id }) => ({
@@ -113,7 +114,7 @@ function setup(
     if (!pending?.questionId) throw new Error('Fehlende Frage')
     const { questionId, invocationId } = pending
     const answer = JSON.stringify({ questionId, choice: 'accept', evidence: 'Prüfung', values: {} })
-    ok(monitor.control({ kind: 'answer', runId, sequence: point.sequence, questionId, invocationId, answer }))
+    ok(await monitor.control({ kind: 'answer', runId, sequence: point.sequence, questionId, invocationId, answer }))
     await vi.waitFor(() => expect(last(runId).state.status).toBe('completed'), { timeout: 5000 })
   }
   return { start, last, answer, all, monitor, files, shell, send }
@@ -135,7 +136,7 @@ it('hält bei belegter Arbeitskopie die gewählte Session zurück und stellt ers
   expect(point.blockedBy).toBe('checkout-busy')
   expect(send).toHaveBeenCalledOnce()
   ok(
-    monitor.control(
+    await monitor.control(
       { kind: 'retry', runId, sequence: point.sequence, invocationId: point.state.pending[0]!.invocationId },
       page
     )
@@ -187,39 +188,39 @@ it.each([
     const command = all().find((item) => item.source?.runId === root)?.runId ?? root
     expect(command !== root).toBe(nested)
     const ref = (runId: string) => ({ runId, sequence: last(runId).sequence })
-    const reconcile = (id: string) => {
+    const reconcile = async (id: string) => {
       const pending = last(id).state.pending[0]
       if (!pending) throw new Error('Auftrag fehlt')
-      return monitor.control(
+      return await monitor.control(
         { ...ref(id), kind: 'reconcile', invocationId: pending.invocationId, outcome: 'failed' },
         second
       )
     }
     const restart = () => monitor.control({ ...ref(root), kind: 'restart' }, second)
-    ok(monitor.control({ ...ref(root), kind }, first))
+    ok(await monitor.control({ ...ref(root), kind }, first))
     expect(shell.mock.calls[0]?.[1].signal?.aborted).toBe(true)
     try {
-      expect.soft(reconcile(command)).toEqual({ reason: 'effectPending' })
-      if (nested) expect.soft(reconcile(root)).toEqual({ reason: 'effectPending' })
-      expect.soft(restart()).toEqual({ reason: 'effectPending' })
+      expect.soft(await reconcile(command)).toEqual({ reason: 'effectPending' })
+      if (nested) expect.soft(await reconcile(root)).toEqual({ reason: 'effectPending' })
+      expect.soft(await restart()).toEqual({ reason: 'effectPending' })
       expect
-        .soft(monitor.control({ ...ref(root), kind: 'compensate', targetId: 'undo' }, second))
+        .soft(await monitor.control({ ...ref(root), kind: 'compensate', targetId: 'undo' }, second))
         .toEqual({ reason: 'effectPending' })
       await new Promise<void>((resolve) => setImmediate(resolve))
-      expect(restart()).toEqual({ reason: 'effectPending' })
+      expect(await restart()).toEqual({ reason: 'effectPending' })
       expect(shell).toHaveBeenCalledOnce()
     } finally {
       release()
     }
     await new Promise<void>((resolve) => setImmediate(resolve))
-    expect(restart()).toEqual({ reason: 'unsafeRestart' })
-    ok(reconcile(command))
-    if (nested) ok(reconcile(root))
-    const next = ok(restart()).runId
-    expect(monitor.control({ ...ref(root), kind: 'restart' }, first)).toEqual({ reason: 'duplicate' })
+    expect(await restart()).toEqual({ reason: 'unsafeRestart' })
+    ok(await reconcile(command))
+    if (nested) ok(await reconcile(root))
+    const next = ok(await restart()).runId
+    expect(await monitor.control({ ...ref(root), kind: 'restart' }, first)).toEqual({ reason: 'duplicate' })
     expect(next).not.toBe(root)
     await vi.waitFor(() => expect(last(next).state.status).toBe('completed'))
-    expect(monitor.control({ ...ref(root), kind: 'restart' }, first)).toEqual({ reason: 'duplicate' })
+    expect(await monitor.control({ ...ref(root), kind: 'restart' }, first)).toEqual({ reason: 'duplicate' })
     expect(shell).toHaveBeenCalledTimes(2)
     expect(last(root).kind).toBe('reconcile')
   },
@@ -236,15 +237,15 @@ it('wartet auch nach Zeitablauf auf das Ende, ohne einen unabhängigen Neustart 
     const runId = await start('child')
     await vi.advanceTimersByTimeAsync(60001)
     expect(shell.mock.calls[1]?.[1].signal?.aborted).toBe(true)
-    ok(monitor.control({ kind: 'stop', runId, sequence: last(runId).sequence }))
+    ok(await monitor.control({ kind: 'stop', runId, sequence: last(runId).sequence }))
     const restart = (id: string) => monitor.control({ kind: 'restart', runId: id, sequence: last(id).sequence })
-    expect(restart(runId)).toEqual({ reason: 'effectPending' })
-    const next = ok(restart(independent)).runId
+    expect(await restart(runId)).toEqual({ reason: 'effectPending' })
+    const next = ok(await restart(independent)).runId
     await vi.advanceTimersByTimeAsync(1)
     expect(last(next).state.status).toBe('completed')
     release()
     await vi.advanceTimersByTimeAsync(1)
-    expect(restart(runId)).toEqual({ reason: 'unsafeRestart' })
+    expect(await restart(runId)).toEqual({ reason: 'unsafeRestart' })
   } finally {
     release()
     vi.useRealTimers()
@@ -283,11 +284,11 @@ it('bricht den wartenden Teilprozess mit dem Elternlauf ab', async () => {
   const child = all().find((r) => r.source?.runId === parent)
   if (!child) throw new Error('Teilprozess fehlt')
   await vi.waitFor(() => expect(last(child.runId).state.status).toBe('waiting'))
-  ok(monitor.control({ kind: 'cancel', runId: parent, sequence: last(parent).sequence }))
+  ok(await monitor.control({ kind: 'cancel', runId: parent, sequence: last(parent).sequence }))
   await vi.waitFor(() => expect(last(child.runId).state.status).toBe('cancelled'))
-  expect(monitor.control({ kind: 'resume', runId: child.runId, sequence: last(child.runId).sequence })).toHaveProperty(
-    'reason'
-  )
+  expect(
+    await monitor.control({ kind: 'resume', runId: child.runId, sequence: last(child.runId).sequence })
+  ).toHaveProperty('reason')
 }, 10000)
 
 it('stoppt den Teilprozess auch bei Zeitablauf des Aufrufs', async () => {
@@ -347,17 +348,17 @@ it('fordert nach dem Abbruch zuerst Abgleich und danach die gesonderte Zustimmun
   const ref = () => ({ runId, sequence: last(runId).sequence })
   const pending = last(runId).state.pending[0]
   if (!pending) throw new Error('Frage fehlt')
-  ok(monitor.control({ kind: 'cancel', ...ref() }))
-  expect(monitor.control({ kind: 'compensate', targetId: 'undo', ...ref() })).toHaveProperty('reason')
-  ok(monitor.control({ kind: 'reconcile', invocationId: pending.invocationId, outcome: 'failed', ...ref() }))
-  expect(monitor.control({ kind: 'compensate', targetId: 'after', ...ref() })).toHaveProperty('reason')
-  ok(monitor.control({ kind: 'compensate', targetId: 'undo', ...ref() }))
+  ok(await monitor.control({ kind: 'cancel', ...ref() }))
+  expect(await monitor.control({ kind: 'compensate', targetId: 'undo', ...ref() })).toHaveProperty('reason')
+  ok(await monitor.control({ kind: 'reconcile', invocationId: pending.invocationId, outcome: 'failed', ...ref() }))
+  expect(await monitor.control({ kind: 'compensate', targetId: 'after', ...ref() })).toHaveProperty('reason')
+  ok(await monitor.control({ kind: 'compensate', targetId: 'undo', ...ref() }))
   await vi.waitFor(() => expect(last(runId).state.status).toBe('waiting'), { timeout: 5000 })
   expect(files.contents().has('two.txt')).toBe(false)
   const question = last(runId).state.pending[0]
   if (!question?.questionId) throw new Error('Freigabe fehlt')
   ok(
-    monitor.control({
+    await monitor.control({
       kind: 'answer',
       invocationId: question.invocationId,
       questionId: question.questionId,
@@ -368,7 +369,7 @@ it('fordert nach dem Abbruch zuerst Abgleich und danach die gesonderte Zustimmun
   await vi.waitFor(() => expect(last(runId).state.status).toBe('cancelled'), { timeout: 5000 })
   expect(files.contents().has('two.txt')).toBe(true)
   expect(files.contents().has('after.txt')).toBe(false)
-  expect(monitor.control({ kind: 'compensate', targetId: 'undo', ...ref() })).toHaveProperty('reason')
+  expect(await monitor.control({ kind: 'compensate', targetId: 'undo', ...ref() })).toHaveProperty('reason')
 }, 15000)
 
 it('startet eine konfigurierte Rücknahme bei entzogenem Recht nicht', async () => {
@@ -378,10 +379,10 @@ it('startet eine konfigurierte Rücknahme bei entzogenem Recht nicht', async () 
   const pending = last(runId).state.pending[0]
   if (!pending) throw new Error('Frage fehlt')
   const ref = () => ({ runId, sequence: last(runId).sequence })
-  ok(monitor.control({ kind: 'cancel', ...ref() }))
-  ok(monitor.control({ kind: 'reconcile', invocationId: pending.invocationId, outcome: 'failed', ...ref() }))
+  ok(await monitor.control({ kind: 'cancel', ...ref() }))
+  ok(await monitor.control({ kind: 'reconcile', invocationId: pending.invocationId, outcome: 'failed', ...ref() }))
   ok(monitor.revoke('child.published.bpmn'))
-  ok(monitor.control({ kind: 'compensate', targetId: 'undo', ...ref() }))
+  ok(await monitor.control({ kind: 'compensate', targetId: 'undo', ...ref() }))
   await vi.waitFor(() => expect(last(runId).blockedBy).toBe('denied'), { timeout: 5000 })
   expect(files.contents().has('two.txt')).toBe(false)
 }, 10000)
@@ -424,7 +425,7 @@ it('beendet nach einem unklaren Teilzweig auch die noch offene parallele Frage',
   await vi.waitFor(() => expect(last(linked.runId).state.pending.some((p) => p.status === 'waiting')).toBe(true), {
     timeout: 5000
   })
-  ok(monitor.control({ kind: 'cancel', runId: parent, sequence: last(parent).sequence }))
+  ok(await monitor.control({ kind: 'cancel', runId: parent, sequence: last(parent).sequence }))
   expect(last(linked.runId).state.status).toBe('cancelled')
   expect(last(independent).state.status).toBe('blocked')
 }, 20000)
@@ -449,7 +450,7 @@ it('stoppt während der Arbeitsordnerprüfung und lässt danach keine neue Wirku
   await vi.waitFor(() => expect(active).toBeDefined(), { timeout: 5000 })
   const child = all().find((r) => r.source?.runId === parent)
   if (!child) throw new Error('Aufruf fehlt')
-  ok(monitor.control({ kind: 'stop', runId: parent, sequence: last(parent).sequence }))
+  ok(await monitor.control({ kind: 'stop', runId: parent, sequence: last(parent).sequence }))
   release()
   await vi.waitFor(() => expect(checked).toHaveBeenCalledWith(false), { timeout: 5000 })
   expect(active?.aborted).toBe(true)

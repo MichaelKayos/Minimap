@@ -1,15 +1,19 @@
 import { flushPromises } from '@vue/test-utils'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { browser } from '@src/shared/contract/browser'
 import { emptyGuest, type StoredBrowserTabs } from '@src/shared/browser'
 import StudioView from '@src/renderer/src/components/browser/StudioView.vue'
 import { useBrowserMarkingStore } from '@src/renderer/src/stores/browser-marking'
 import { useBrowserTabsStore } from '@src/renderer/src/stores/browser-tabs'
-import { useResearchPoolStore } from '@src/renderer/src/stores/research-pool'
-import { useStudioIdeasStore } from '@src/renderer/src/stores/studio-ideas'
+import { useResearchPoolStore } from '@src/renderer/src/stores/studio-assistants/research-pool'
+import { useStudioIdeasStore } from '@src/renderer/src/stores/studio-assistants/studio-ideas'
 import { useStudioStore } from '@src/renderer/src/stores/studio'
 import { createFakeApi } from '@tests/unit/fake-api'
 import { mountWithApp } from '@tests/unit/mount'
+import { preloadStudioTabs } from '@tests/support/studio-tabs'
+
+// Die Reiter der Assistenten laden erst beim Zeigen (erweiterungen/31).
+beforeAll(preloadStudioTabs)
 
 const dev = { kind: 'url', origin: 'http://localhost:5173', route: '/kunden' } as const
 const file = { kind: 'file', path: 'docs/clickdummy.html' } as const

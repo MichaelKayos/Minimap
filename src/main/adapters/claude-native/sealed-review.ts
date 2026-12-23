@@ -4,17 +4,18 @@ import { join } from 'node:path'
 import * as v from 'valibot'
 import { nativeStart } from '../../../shared/sessions/native-provider'
 import type { NativeAgentProvider, NativeReply } from '../../ports/native-agent-provider'
-import { checkAccess, type Print } from './access'
+import { checkAccess } from './access'
 import { readOutput } from './output'
 import { inspectClaude } from './protocol'
-import { printArgs, promptText } from './request'
+import { claudeInput, printCall, startPrint } from './request'
+import type { CliCalls } from '../../ports/agent-cli'
 
 type Review = NonNullable<NativeAgentProvider['review']>
 type Input = Parameters<Review>[0]
 const denied = { reason: 'permission-required' } as const
 
 /** Der Prozess erhält keinen Projektpfad. Seine einzige Eingabe ist das freigegebene Material auf stdin. */
-async function run(print: Print, input: Input, cwd: string, signal: AbortSignal): Promise<NativeReply<string>> {
+async function run(calls: CliCalls, input: Input, cwd: string, signal: AbortSignal): Promise<NativeReply<string>> {
   const { sessionId, model, prompt, allowed } = input
   const draft = v.safeParse(nativeStart, {
     sessionId,
@@ -24,7 +25,7 @@ async function run(print: Print, input: Input, cwd: string, signal: AbortSignal)
     references: []
   })
   if (!draft.success) return { reason: 'invalid-input' }
-  const stdin = promptText(draft.output)
+  const stdin = claudeInput(draft.output)
   if (!stdin) return { reason: 'invalid-input' }
   const abort = new AbortController()
   let text = ''
@@ -38,11 +39,11 @@ async function run(print: Print, input: Input, cwd: string, signal: AbortSignal)
   )
   let submitted = false
   if (!allowed() || signal.aborted) return denied
-  const result = await print(
-    printArgs(draft.output, false, true),
+  const result = await startPrint(
+    calls,
+    printCall(draft.output, false, true, {}, stdin),
     {
       cwd,
-      stdin,
       signal: AbortSignal.any([signal, abort.signal]),
       deadline: Date.now() + 10 * 60 * 1000,
       beforeInput: async () => {
@@ -71,22 +72,23 @@ async function cleanUp(folder: string) {
 }
 
 export function sealedReview(
-  print: Print | undefined,
+  calls: CliCalls | undefined,
   available: () => Promise<boolean>,
   lifetime: AbortSignal
 ): Review {
+  if (!calls?.pipes) return async () => denied
   const execute: Review = async (input) => {
     const signal = AbortSignal.any([lifetime, input.signal])
-    if (!print || !input.allowed() || signal.aborted) return denied
-    const runtime = await inspectClaude(print, available, signal, true)
+    if (!input.allowed() || signal.aborted) return denied
+    const runtime = await inspectClaude(calls, available, signal, true)
     if (runtime.protocol === 'blocked') return { reason: runtime.reason ?? 'incompatible' }
     if (!input.allowed() || signal.aborted) return denied
-    const auth = await checkAccess(print, available, signal)
+    const auth = await checkAccess(calls, available, signal)
     if (auth.state !== 'ready') return { reason: auth.reason }
     if (!input.allowed() || signal.aborted) return denied
     const folder = await mkdtemp(join(tmpdir(), 'minimap-review-'))
     try {
-      return await run(print, input, folder, signal)
+      return await run(calls, input, folder, signal)
     } finally {
       await cleanUp(folder)
     }

@@ -1,9 +1,11 @@
+import { jsonProviderProfile } from '@src/main/adapters/app-data/provider-profile'
+import { memoryAppData } from '@tests/fakes/app-data'
 import { describe, it, expect, vi } from 'vitest'
 import { parse, safeParse } from 'valibot'
 import { providers } from '@src/shared/contract/providers'
-import { providerTarget } from '@src/shared/sessions/provider-offer'
+import { providerTarget } from '@src/shared/sessions/provider-target'
 import { createProviderPreferences } from '@src/main/providers'
-import { APP_FILES, type AppData } from '@src/main/ports/app-data'
+import { APP_FILES } from '@src/main/ports/app-data'
 import { absolutePath } from '@src/shared/brands'
 
 const root = absolutePath('/a')
@@ -13,30 +15,31 @@ const primary = parse(providerTarget, { instanceId: 'claude', kind: 'terminal' }
 const baseline = { primary, folder: null, policy: null, remember: false, direct: false, disabled: [] }
 const initial = { ...baseline, expected: baseline, confirm: false }
 function setup() {
-  const saved = new Map<string, Record<string, unknown>>()
-  const data: Pick<AppData, 'readChecked' | 'setKey'> = {
-    readChecked: (file) => ({ ok: true, value: saved.get(file) }),
-    setKey(file, key, value) {
-      saved.set(file, { ...saved.get(file), [key]: value })
-    }
+  const { appData, files: saved } = memoryAppData()
+  // Die Programmsuche im Speicher (cli-aufrufe/07): ein gewählter Pfad oder automatisch.
+  const chosen: string | undefined = undefined
+  const program = {
+    chosen: (): string | undefined => chosen,
+    locate: vi.fn(async (): Promise<{ file: string } | { reason: 'program-missing' }> => ({
+      file: chosen ?? '/auto/codex'
+    }))
   }
-  const resolve = vi.fn(async (file?: string) => ({ value: file ?? '/auto/codex' }))
   const preferences = createProviderPreferences(
-    data,
+    jsonProviderProfile(appData),
     () => primary,
     () => [primary, direct, chat, extra],
-    resolve
+    program
   )
-  return { preferences, saved, resolve }
+  return { preferences, saved, program }
 }
 const extra = parse(providerTarget, { instanceId: 'extra', kind: 'terminal' })
 describe('Lokale Anbietereinstellungen', () => {
   it.each(['io', 'corrupt', 'unsupported-version'] as const)(
     'sperrt bei %s den Zugriff und schreibt keine Ersatzwerte',
     (reason) => {
-      const setKey = vi.fn()
+      const update = vi.fn()
       const prefs = createProviderPreferences(
-        { readChecked: () => ({ ok: false, reason }), setKey },
+        jsonProviderProfile({ readChecked: () => ({ ok: false, reason }), update }),
         () => primary,
         () => [primary]
       )
@@ -44,7 +47,7 @@ describe('Lokale Anbietereinstellungen', () => {
       expect(prefs.active(primary.instanceId)).toBe(false)
       expect(prefs.enabled(primary)).toBe(false)
       expect(prefs.save(root, initial)).toEqual({ reason: 'storage' })
-      expect(setKey).not.toHaveBeenCalled()
+      expect(update).not.toHaveBeenCalled()
     }
   )
   it('lässt einen alten Entwurf im zweiten Fenster keine neuere Sperre überschreiben', () => {
@@ -80,41 +83,44 @@ describe('Lokale Anbietereinstellungen', () => {
     expect(preferences.save(root, { ...disable, confirm: true })).toHaveProperty('value')
     expect(preferences.enabled(chat)).toBe(false)
   })
-  it('erlaubt keine Programmdatei im Entwurf und übernimmt nur geprüfte lokale Wahlen für neue Starts', async () => {
-    const { preferences, resolve } = setup()
+  it('erlaubt keine Programmdatei im Entwurf und prüft nur: Wählen und Zurücksetzen gehen über cliCalls.program', async () => {
+    const { preferences, program } = setup()
     expect(safeParse(providers.savePreferences.input, { ...initial, file: '/tmp/other' }).success).toBe(false)
-    await preferences.executable(
-      'choose',
-      async () => '/local/codex',
-      () => true
-    )
-    const before = preferences.codexTerminal()
-    expect(before.file).toBe('/local/codex')
-    await preferences.executable(
-      'test',
-      async () => null,
-      () => true
-    )
-    expect(resolve).toHaveBeenLastCalledWith('/local/codex')
-    await preferences.executable(
-      'reset',
-      async () => null,
-      () => true
-    )
-    expect(preferences.codexTerminal().file).toBeUndefined()
-    expect(before.file).toBe('/local/codex')
+    // Die Route nimmt nur die Handlung „prüfen“, nie einen Pfad von der Seite (cli-aufrufe/07).
+    expect(safeParse(providers.executable.input, '/tmp/other').success).toBe(false)
+    expect(safeParse(providers.executable.input, 'choose').success).toBe(false)
+    expect(safeParse(providers.executable.input, 'reset').success).toBe(false)
+    expect(await preferences.executable()).toEqual({ value: '/auto/codex' })
+    program.chosen = () => '/local/codex'
+    expect(preferences.get(root)).toMatchObject({ value: { file: '/local/codex' } })
+    program.locate.mockResolvedValueOnce({ reason: 'program-missing' })
+    expect(await preferences.executable()).toEqual({ reason: 'not-installed' })
+    program.locate.mockResolvedValueOnce({ file: 'relativ/codex' })
+    expect(await preferences.executable()).toEqual({ reason: 'incompatible' })
   })
-  it('hält bei einem Ordnerwechsel die Auswahl zurück und verweigert beschädigte Vorgaben', async () => {
+  it('verweigert beschädigte Vorgaben', async () => {
     const { preferences, saved } = setup()
-    expect(
-      await preferences.executable(
-        'choose',
-        async () => '/x',
-        () => false
-      )
-    ).toEqual({ reason: 'canceled' })
     saved.set(APP_FILES.providerSettings, { defaults: { direct: true, command: 'other' } })
     expect(preferences.codexTerminal()).toEqual({ enabled: false })
     expect(preferences.get(root)).toEqual({ reason: 'storage' })
+    expect(await preferences.executable()).toEqual({ reason: 'storage' })
   })
+})
+
+it('meldet einen Abbruch zwischen Vorgaben und Ordnerregel und behält die frühere Sperre', () => {
+  const { appData } = memoryAppData({ [APP_FILES.providerPolicy]: { [root]: { trusted: false } } })
+  const store = jsonProviderProfile(appData)
+  const prefs = createProviderPreferences(
+    store,
+    () => primary,
+    () => [primary]
+  )
+  const write = appData.update
+  appData.update = (file, change, options) => {
+    if (file !== APP_FILES.providerPolicy) write(file, change, options)
+  }
+  expect(prefs.save(root, { ...initial, expected: { ...baseline, policy: { trusted: false } } })).toEqual({
+    reason: 'storage'
+  })
+  expect(prefs.get(root)).toMatchObject({ value: { policy: { trusted: false } } })
 })

@@ -61,12 +61,12 @@ it('verweigert inzwischen geänderte Projektanweisungen und hält gewöhnliche D
   expect(await prepare([{ ...ref, version: '1' }])).toHaveProperty('value.0.text', 'a\nb\nc')
   expect(await prepare([ref])).toHaveProperty('value.0.text', 'a\nb\nc')
 })
-function setup() {
+function setup(glance?: () => Promise<{ value: string } | { reason: 'unavailable' }>, images = true) {
   const provider = fakeNativeProvider()
   provider.capabilities = async () => ({
     value: {
       version: '1',
-      models: [{ id: 'm', images: true, efforts: [], defaultEffort: null }],
+      models: [{ id: 'm', images, efforts: [], defaultEffort: null }],
       profiles: ['read-only'],
       features: { references: 'confirmed', attachments: 'confirmed' }
     }
@@ -78,7 +78,8 @@ function setup() {
       cwd,
       { readText },
       parse(native.start.input, { ...draft, references, attachments }),
-      async () => false
+      async () => false,
+      glance
     )
   return { readText, prepare }
 }
@@ -140,4 +141,20 @@ it('lehnt zu große oder binäre Anhänge ab und lässt keine Systempfade zu', a
   for (const name of ['/etc/file.txt', 'bad\nname.txt', 'file.exe']) expect(() => prepare([{ ...ref, name }])).toThrow()
   const name = 'Protokoll.TxT'
   expect(await prepare([{ ...ref, name }], [{ name, text: 'Test' }])).toEqual({ value: [{ index: 0, text: 'Test' }] })
+})
+it('nimmt den Blick erst beim Senden auf und prüft ihn wie ein angehängtes Bild (agenten-zugriff/11)', async () => {
+  const text = 'data:image/png;base64,iVBORw0KGgo='
+  const glance = vi.fn(async () => ({ value: text }))
+  expect(await setup(glance).prepare([{ kind: 'glance' }])).toEqual({ value: [{ index: 0, text }] })
+  expect(glance).toHaveBeenCalledOnce()
+  expect(await setup(async () => ({ value: 'data:image/png;base64,QQ==' })).prepare([{ kind: 'glance' }])).toEqual({
+    reason: 'invalid'
+  })
+  expect(await setup(async () => ({ reason: 'unavailable' })).prepare([{ kind: 'glance' }])).toEqual({
+    reason: 'unavailable'
+  })
+  expect(await setup().prepare([{ kind: 'glance' }])).toEqual({ reason: 'unsupported' })
+  const blind = vi.fn(async () => ({ value: text }))
+  expect(await setup(blind, false).prepare([{ kind: 'glance' }])).toEqual({ reason: 'unsupported' })
+  expect(blind).not.toHaveBeenCalled()
 })

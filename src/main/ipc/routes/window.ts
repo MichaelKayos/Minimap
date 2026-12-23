@@ -18,6 +18,16 @@ export function environmentPathIn(
   }
 }
 
+/** Nach einem await muss das Fenster noch offen und derselben Umgebung zugeordnet sein.
+ * Auch ein Fenster ohne Umgebung kann seinen bisherigen Zustand behalten. */
+export function windowStillIn(
+  registry: Pick<WindowRegistry, 'environmentOf'>,
+  page: WindowConnection,
+  expected: AbsolutePath | undefined
+): boolean {
+  return !page.isClosed() && registry.environmentOf(page)?.path === expected
+}
+
 export function reportSessionProgress(window: WindowConnection, progress: SessionProgress): void {
   if (Number.isSafeInteger(progress.requestId)) publish(window, sessions.progress, progress)
 }

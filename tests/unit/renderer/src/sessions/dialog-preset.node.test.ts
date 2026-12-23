@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  applyProviderOverrides,
   blocksDirect,
   showsLinkField,
   ticketDefaults,
@@ -51,5 +52,22 @@ describe('Ticket und Verknüpfung im Dialog „Neue Session“ (infrastructure/2
   it('aus „Neue Session in diesem Epic“ mit Optionen steht das Epic schon da und bleibt bis zum Start (kosten/13)', () => {
     const epicLink: SessionLink = { epic: 'farm' }
     expect(ticketDefaults({ name: '', prompt: '', link: epicLink }).link).toBe(epicLink)
+  })
+})
+
+describe('Vorgaben des Anbieters über der gemerkten Wahl (cli-aufrufe/31)', () => {
+  it('behält ein Profil, das auch agy anbietet, und lässt eines fallen, das es nicht anbietet', () => {
+    expect(applyProviderOverrides({ folder: '', profile: 'workspace' }, { providerId: 'gemini' })).toEqual({
+      folder: '',
+      providerId: 'gemini',
+      profile: 'workspace'
+    })
+    expect(applyProviderOverrides({ folder: '', profile: 'approval' }, { providerId: 'gemini' })).toEqual({
+      folder: '',
+      providerId: 'gemini'
+    })
+    expect(applyProviderOverrides({ folder: '', profile: 'approval' }, { providerId: 'claude' })).toMatchObject({
+      profile: 'approval'
+    })
   })
 })

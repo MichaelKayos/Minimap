@@ -9,6 +9,7 @@ import { withOffBase } from '../../shared/git/worktree-cleanup'
 import type { WorktreeView } from '../../shared/git/worktrees'
 
 interface ViewExtras {
+  automaticBranch?: string | undefined
   /** Commits der Basis, die dem Branch fehlen. */
   behind: number | undefined
   /** Der Hauptordner mit seinem Branch. */
@@ -23,7 +24,11 @@ interface ViewExtras {
 }
 
 /** Die Sicht mit allem, was gilt; was nicht gilt, fehlt als Schlüssel. */
-export function withExtras(view: WorktreeView, { behind, main, head, folder, locked, own, prepared }: ViewExtras) {
+export function withExtras(
+  view: WorktreeView,
+  { automaticBranch, behind, main, head, folder, locked, own, prepared }: ViewExtras
+) {
+  if (automaticBranch) view.automaticBranch = automaticBranch
   if (behind) view.behind = behind
   withOffBase(view, main)
   // Mit dem Commit erfährt die Seite auch ein `commit --amend`: Die Ansicht des Worktrees liest dann neu.

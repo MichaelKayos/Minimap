@@ -1,3 +1,4 @@
+import { providePluginSlots } from '@src/renderer/src/plugins'
 import { flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -38,6 +39,7 @@ beforeEach(() => {
   api.browser.restore.mockResolvedValue({ tabs: [], active: 0, draft: null })
   api.browser.openTab.mockResolvedValue({ documentEpoch: 1 })
   setActivePinia(createPinia())
+  providePluginSlots()
   useStudioStore().snapshot = {
     ...emptyStudio(1),
     prototypes: [prototype('pr-a', 'a'), prototype('pr-b', 'b'), prototype('pr-c')]

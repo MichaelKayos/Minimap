@@ -13,6 +13,7 @@ import { useInboxViewStore } from '../../stores/inbox-view'
 import { useWorkflowTemplatesStore } from '../../stores/workflow-templates'
 import AppIcon from '../ui/AppIcon.vue'
 import ModalDialog from '../ui/ModalDialog.vue'
+import InboxProfileActions from './InboxProfileActions.vue'
 import InboxProfileFields from './InboxProfileFields.vue'
 import InboxProfileList from './InboxProfileList.vue'
 import InboxProfilePreset from './InboxProfilePreset.vue'
@@ -44,7 +45,7 @@ const editor = useInboxProfileEditor(
   }
 )
 const { requested, dialog, busy, error, fields, prep, preset, mark, preview, review, canContinue, id } = editor
-const { cancel, newProfile, editProfile, save } = editor
+const { cancel, newProfile, editProfile, save, fullPending, confirmFull } = editor
 onBeforeUnmount(editor.dispose)
 onMounted(() => {
   if (props.editId) void editProfile(props.editId)
@@ -150,15 +151,17 @@ function editFile(): void {
         </button>
         <button class="button" type="button" :disabled="busy" @click="emit('close')">{{ t.inboxProfile.close }}</button>
       </footer>
-      <footer v-else class="actions">
-        <button v-if="id && !review" class="button quiet left" type="button" :disabled="busy" @click="editFile">
-          <AppIcon name="file" />{{ t.inboxProfile.openFile }}
-        </button>
-        <button class="button" type="button" :disabled="busy" @click="cancel">{{ t.inboxProfile.cancel }}</button>
-        <button class="button primary" type="submit" :disabled="busy || !canContinue">
-          {{ submitLabel }}
-        </button>
-      </footer>
+      <InboxProfileActions
+        v-else
+        :busy="busy"
+        :can-open-file="!!id && !review"
+        :can-submit="canContinue"
+        :submit-label="submitLabel"
+        :full-pending="fullPending"
+        @open-file="editFile"
+        @cancel="cancel"
+        @confirm-full="confirmFull"
+      />
     </form>
   </ModalDialog>
 </template>

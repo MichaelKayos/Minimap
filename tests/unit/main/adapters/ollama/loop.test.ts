@@ -1,6 +1,8 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
+import { parse } from 'valibot'
+import { nativeStart } from '@src/shared/sessions/native-provider'
 import { STEP_LIMIT, windowFull } from '@src/main/adapters/ollama/run'
 import { chatLines } from '@tests/fakes/ollama-server'
 import {
@@ -116,9 +118,28 @@ describe('Die Schleife von Ollama', () => {
     expect(await made.native.start(input)).toEqual({ value: true })
     expect(await record.ended(input.runId)).toMatchObject({ kind: 'completed' })
     expect(chatBodies(fake.requests)[0]).toMatchObject({ think: true })
-    const thinking = record.events.filter((event) => event.kind === 'thinking-delta')
+    // Die Überlegung kommt wie bei Claude und Codex als `reasoning`, mit leerem Text an Beginn und Ende.
+    const thinking = record.events.filter((event) => event.kind === 'reasoning')
     expect(thinking.length).toBeGreaterThan(10)
-    expect(record.kinds().indexOf('thinking-delta')).toBeLessThan(record.kinds().indexOf('text-delta'))
+    expect(thinking[0]).toMatchObject({ text: '', observedAt: expect.any(Number) })
+    expect(thinking.at(-1)).toMatchObject({ text: '' })
+    expect(thinking.slice(1, -1).every((event) => event.kind === 'reasoning' && event.text !== '')).toBe(true)
+    const kinds = record.kinds()
+    expect(kinds.lastIndexOf('reasoning')).toBeLessThan(kinds.indexOf('text-delta'))
+    expect(kinds).not.toContain('thinking-delta')
+  })
+
+  it.each([
+    ['ein Skill', { kind: 'skill', id: 'pruefen' }, 'unsupported'],
+    ['ein angehängtes Bild', { kind: 'attachment', name: 'bild.PNG' }, 'unsupported'],
+    ['der Blick des Fensters', { kind: 'glance' }, 'unsupported'],
+    ['eine Datei ohne Inhalt', { kind: 'file', entry: 'README.md' }, 'invalid-input']
+  ] as const)('lehnt %s vor dem Senden ab (cli-aufrufe/21)', async (_, reference, reason) => {
+    const { fake, cwd, made, record, sessionId } = await opened()
+    const input = parse(nativeStart, { ...startInput(sessionId, cwd, 'Sieh dir das an'), references: [reference] })
+    expect(await made.native.start(input)).toEqual({ reason })
+    expect(chatBodies(fake.requests)).toEqual([])
+    expect(record.events).toEqual([])
   })
 
   it('bietet im Profil „nur lesen“ nur die lesenden Werkzeuge an', async () => {

@@ -8,6 +8,8 @@
 import { childEntry, ROOT_ENTRY } from '../brands'
 import type { FileReason } from '../file-problem'
 import type { Language } from '../i18n'
+// Direkt aus install, nicht aus dem Index: tests/web/ liest dieses Modell, und der Index zöge DOM-Typen in dessen Typprüfung.
+import type { SkillWriteReason } from '../workflows/skill/install'
 
 /** Das Kennzeichen der Einrichtung im Ordner. */
 export const SETUP_PATH = childEntry(ROOT_ENTRY, '.minimap', 'setup.json')
@@ -70,8 +72,11 @@ export interface SetupRecord {
  */
 export type SetupAction = 'create' | 'section' | 'skip' | 'done'
 
-/** Welche Art Eintrag: eine Inhaltsdatei, der Ticket-Ordner, die Workflow-Konfiguration, eine Startvorlage, `setup.json`. */
-type SetupItemKind = 'content' | 'folder' | 'workflow' | 'template' | 'record'
+/**
+ * Welche Art Eintrag: eine Inhaltsdatei, der Ticket-Ordner, die Workflow-Konfiguration, eine Startvorlage,
+ * `setup.json` oder ein Ordner des Standard-Skills `minimap-tickets` (setup-onboarding/07, nur mit Haken).
+ */
+type SetupItemKind = 'content' | 'folder' | 'workflow' | 'template' | 'record' | 'skill'
 
 export interface SetupPlanItem {
   path: string
@@ -107,8 +112,9 @@ export type SetupResult =
   | { kind: 'invalid'; problem: SetupRootProblem }
   /**
    * Ein Schritt schlug fehl. `created`: was schon angelegt ist. Es gibt keine
-   * `setup.json`. Bei `error` entweder `fileReason`, der Grund des Datei-Ports
-   * (die Oberfläche übersetzt ihn), oder `message`, der Text eines unerwarteten
+   * `setup.json`. Bei `error` entweder `fileReason`, der Grund des Datei-Ports,
+   * oder `skill`, der Grund der Skill-Ordner (setup-onboarding/07; beide
+   * übersetzt die Oberfläche), oder `message`, der Text eines unerwarteten
    * Fehlers (steht auch im Protokoll).
    */
   | {
@@ -116,6 +122,7 @@ export type SetupResult =
       path: string
       reason: SetupFailure
       fileReason?: FileReason | undefined
+      skill?: SkillWriteReason | undefined
       message?: string | undefined
       created: string[]
     }

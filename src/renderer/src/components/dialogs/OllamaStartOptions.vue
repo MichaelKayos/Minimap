@@ -7,7 +7,7 @@ import { ollamaContextOf, type OllamaModel, type OllamaStatus } from '../../../.
 import { currentLocale, useMessages } from '../../composables/use-i18n'
 import { ollamaPick, ollamaStartState } from '../../sessions/ollama-start'
 import { useSettingsStore } from '../../stores/settings'
-import { memoryText } from '../../system-monitor/monitor-rows'
+import { memoryText } from '../../util/memory-text'
 import OllamaStartState from './OllamaStartState.vue'
 
 const props = defineProps<{ status: OllamaStatus; preferred: string | null; locked: boolean }>()

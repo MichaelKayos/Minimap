@@ -47,9 +47,13 @@ describe('TitleBar (app-rahmen/28)', () => {
   })
   it('trägt kein Zahnrad für die Anbieter mehr; der Weg dorthin ist die Seite Einstellungen (app-rahmen/76)', () => {
     const { wrapper } = mountBar({ environment })
-    expect(wrapper.get('[data-ideate-global]').attributes('aria-label')).toBe('Idee ausarbeiten')
     expect(wrapper.find('button.provider-settings').exists()).toBe(false)
     expect(wrapper.find('button[aria-label="Anbieter"]').exists()).toBe(false)
+  })
+  it('trägt keinen Knopf „Interview“; ein Interview beginnt im Studio (erweiterungen/31, Entscheidung 5)', () => {
+    const { wrapper } = mountBar({ environment })
+    expect(wrapper.find('[data-ideate-global]').exists()).toBe(false)
+    expect(wrapper.find('button[aria-label="Idee ausarbeiten"]').exists()).toBe(false)
   })
   it('Startseite, Laden, Hinweis: nur ☰ und Ziehfläche, ohne die Teile einer Umgebung', () => {
     const { wrapper } = mountBar()
@@ -78,6 +82,7 @@ describe('TitleBar (app-rahmen/28)', () => {
     // Breites Fenster, nicht eingeklappt: Die Seitenleiste ist zu sehen.
     expect(toggle.attributes('aria-expanded')).toBe('true')
     // Der Umschalter des Ordners (29) hat `FolderSwitcher.test.ts`; Zurück und Vor (30) gibt es hier noch nicht.
+    await vi.dynamicImportSettled()
     const folder = wrapper.get('button.switch')
     expect(folder.attributes('title')).toBe('C:/projekte/Nordlicht')
     expect(folder.text()).toBe('Nordlicht')

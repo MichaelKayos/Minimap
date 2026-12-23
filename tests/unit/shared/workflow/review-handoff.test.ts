@@ -1,7 +1,7 @@
 import { it, expect } from 'vitest'
 import { handoffItems, chooseItem, prepareHandoff } from '@src/shared/workflow/review-handoff'
 import { ticket } from '@tests/unit/builders'
-import { uid } from '@tests/fakes/inbox-snapshot'
+import { uid } from '@tests/fakes/review-threads'
 import { bugMarkdown, reviewBugs } from '@src/shared/workflow/review-bug'
 const source = ticket()
 const file = {

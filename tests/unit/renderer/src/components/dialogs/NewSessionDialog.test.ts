@@ -25,32 +25,36 @@ describe('NewSessionDialog', () => {
     mounted.wrapper.unmount()
   })
 
-  it('zeigt die Berechtigung als Dropdown mit sieben Wahlen und der Erklärung darunter', async () => {
+  it('bietet die Profile von claude --bg statt der Wörter der CLI, full mit Warnung in Rot (cli-aufrufe/31)', async () => {
     const { wrapper } = await mountDialog()
     const select = wrapper.findAll('#new-session-options select')[2]!.element as HTMLSelectElement
-    expect(select.querySelectorAll('option')).toHaveLength(7)
+    expect([...select.options].map((option) => option.value)).toEqual([
+      '',
+      'read-only',
+      'approval',
+      'workspace',
+      'full'
+    ])
     expect(select.options[0]!.textContent).toContain('Standard')
+    expect(select.options[2]!.textContent).toBe('Mit Freigabe')
     expect(wrapper.find('#permission-mode-note').exists()).toBe(false)
-    await wrapper.findAll('#new-session-options select')[2]!.setValue('manual')
+    await wrapper.findAll('#new-session-options select')[2]!.setValue('approval')
+    expect(wrapper.find('#permission-mode-note').exists()).toBe(false)
+    await wrapper.findAll('#new-session-options select')[2]!.setValue('full')
     const note = wrapper.get('#permission-mode-note')
-    expect(note.text()).toContain('manual')
-    expect(note.text()).toContain('Fragt vor jeder Änderung')
-    expect(note.classes()).not.toContain('danger')
-    await wrapper.findAll('#new-session-options select')[2]!.setValue('bypassPermissions')
     expect(note.classes()).toContain('danger')
-    expect(note.text()).toContain('Tut alles ohne jede Rückfrage')
-    expect(note.text()).toContain('ohne jede Rückfrage.')
+    expect(note.text()).toBe('ohne jede Rückfrage')
     wrapper.unmount()
   })
 
   it('übernimmt die gemerkte Wahl und fragt die Claude-Einstellungen dazu', async () => {
     const { wrapper, api } = await mountDialog(undefined, {
       newSession: {
-        form: () => Promise.resolve({ choices: { folder: 'src', model: 'opus', permissionMode: 'plan' } })
+        form: () => Promise.resolve({ choices: { folder: 'src', model: 'opus', profile: 'read-only' } })
       } as never
     })
     expect((wrapper.findAll('#new-session-options select')[0]!.element as HTMLSelectElement).value).toBe('opus')
-    expect((wrapper.findAll('#new-session-options select')[2]!.element as HTMLSelectElement).value).toBe('plan')
+    expect((wrapper.findAll('#new-session-options select')[2]!.element as HTMLSelectElement).value).toBe('read-only')
     expect(api.newSession.claudeDefaults).toHaveBeenLastCalledWith({ folder: 'src', model: 'opus' })
     wrapper.unmount()
   })
@@ -104,7 +108,7 @@ describe('NewSessionDialog', () => {
           folder: '',
           model: undefined,
           effort: undefined,
-          permissionMode: undefined,
+          profile: undefined,
           name: 'Meine Session',
           prompt: 'Hallo'
         },
@@ -114,11 +118,11 @@ describe('NewSessionDialog', () => {
     wrapper.unmount()
   })
 
-  it('startet mit der gewählten Berechtigung', async () => {
+  it('startet mit dem gewählten Profil', async () => {
     const { wrapper } = await mountDialog()
-    await wrapper.findAll('#new-session-options select')[2]!.setValue('plan')
+    await wrapper.findAll('#new-session-options select')[2]!.setValue('read-only')
     await startButton(wrapper).trigger('click')
-    expect(wrapper.emitted('start')![0]![0]).toMatchObject({ permissionMode: 'plan' })
+    expect(wrapper.emitted('start')![0]![0]).toMatchObject({ profile: 'read-only' })
     wrapper.unmount()
   })
 
@@ -179,15 +183,15 @@ describe('NewSessionDialog', () => {
       wrapper.unmount()
     })
 
-    it('hebt „Alles erlauben“ eingeklappt rot hervor', async () => {
+    it('hebt full eingeklappt rot hervor', async () => {
       const { wrapper } = await mountDialog(ticketPreset, {
         newSession: {
-          form: () => Promise.resolve({ choices: { folder: '', permissionMode: 'bypassPermissions' } })
+          form: () => Promise.resolve({ choices: { folder: '', profile: 'full' } })
         } as never
       })
       const items = wrapper.findAll('.summary-item')
       expect(items.map((item) => item.classes().includes('danger'))).toEqual([false, false, false, true])
-      expect(items[3]?.get('.summary-value').text()).toBe('Alles erlauben')
+      expect(items[3]?.get('.summary-value').text()).toBe('Ohne Rückfragen')
       wrapper.unmount()
     })
 
@@ -234,7 +238,7 @@ describe('NewSessionDialog', () => {
       expect(startButton(wrapper).attributes('disabled')).toBeDefined()
       wrapper.unmount()
     })
-    it('wechselt zwischen Claude und Gemini, passt die Optionen an und übergibt providerId und mode', async () => {
+    it('wechselt zwischen Claude und Gemini, passt die Optionen an und übergibt providerId und Profil', async () => {
       const { wrapper } = await mountDialog()
       await wrapper.get('select.session-provider').setValue('gemini')
       await flushPromises()
@@ -243,14 +247,19 @@ describe('NewSessionDialog', () => {
       expect(selects).toHaveLength(3)
       await selects[0]!.setValue('gemini-4-neon-high')
       await selects[1]!.setValue('high')
-      await selects[2]!.setValue('accept-edits')
-      expect(wrapper.get('#gemini-mode-note').text()).toContain('accept-edits')
+      expect([...(selects[2]!.element as HTMLSelectElement).options].map((option) => option.value)).toEqual([
+        '',
+        'read-only',
+        'workspace',
+        'full'
+      ])
+      await selects[2]!.setValue('workspace')
       await startButton(wrapper).trigger('click')
       expect(wrapper.emitted('start')![0]![0]).toMatchObject({
         providerId: 'gemini',
         model: 'gemini-4-neon-high',
         effort: 'high',
-        mode: 'accept-edits'
+        profile: 'workspace'
       })
       wrapper.unmount()
     })
@@ -263,8 +272,8 @@ describe('NewSessionDialog', () => {
       expect(summary.findAll('.summary-item').map((item) => item.text())).toEqual([
         'Anbieter Gemini',
         'Modell Standard',
-        'Modus Standard',
-        'Aufwand Standard'
+        'Aufwand Standard',
+        'Rechte Standard'
       ])
       wrapper.unmount()
     })

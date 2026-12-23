@@ -1,3 +1,4 @@
+import { jsonExtensions } from '@src/main/adapters/app-data/extension-profile'
 /**
  * Rundlauf von `sessions` der Erweiterungs-API über den echten Router (session-ereignisse/07, Q18): `createExtensionApi`
  * auf dem echten `createApi` über Rahmen, ein `MessageChannel` von Node in der Form von Electron dazwischen, dahinter
@@ -67,8 +68,9 @@ async function connected() {
     },
     tickets: { read: vi.fn(async () => []), write: vi.fn(async () => ({ kind: 'changed' as const })) },
     templates: vi.fn(async () => []),
+    git: { state: vi.fn() },
     commands: { run: vi.fn() },
-    appData: memoryAppData().appData,
+    extensionProfile: jsonExtensions(memoryAppData().appData, { error: () => {} }),
     log: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() }
   }
   let accept: ((stream: OpenedStream) => void) | undefined

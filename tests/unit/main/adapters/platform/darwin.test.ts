@@ -19,7 +19,7 @@ describe('macOS: claude einmal auflösen, dann direkt starten', () => {
     const direct = vi.fn<DirectRun>(async () => ok('[]'))
     const platform = createMacPlatform(shell, direct)
 
-    expect(await platform.findClaude()).toEqual(ok('/Users/alice/.local/bin/claude'))
+    expect(await platform.locateClaude()).toEqual({ file: '/Users/alice/.local/bin/claude' })
     await platform.runClaude(['agents', '--json'])
     await platform.runClaude(['agents', '--json'], { cwd: '/Users/alice/code' })
 
@@ -41,7 +41,7 @@ describe('macOS: claude einmal auflösen, dann direkt starten', () => {
 
   it('startet das Terminal direkt, ohne Startdateien wegzuschneiden', async () => {
     const platform = createMacPlatform(loginShell('command'), vi.fn())
-    await platform.findClaude()
+    await platform.locateClaude()
 
     const terminal = platform.claudeTerminal(['attach', 'abc12345'])
 
@@ -52,7 +52,7 @@ describe('macOS: claude einmal auflösen, dann direkt starten', () => {
 
   it('reicht unter macOS jede Ausgabe unverändert durch, auch die Zwischentexte eines Kaltstarts', async () => {
     const platform = createMacPlatform(loginShell('command'), vi.fn())
-    await platform.findClaude()
+    await platform.locateClaude()
     const forwarded: string[] = []
     const filter = startFilter(platform.claudeTerminal(['attach', 'abc12345']).startMarker, (data) =>
       forwarded.push(data)
@@ -67,7 +67,7 @@ describe('macOS: claude einmal auflösen, dann direkt starten', () => {
     const direct = vi.fn<DirectRun>()
     const platform = createMacPlatform(shell, direct)
 
-    expect((await platform.findClaude()).exitCode).toBe(0)
+    expect(await platform.locateClaude()).toEqual({ file: 'claude', shell: kind })
     expect(await platform.runClaude(['agents', '--json'])).toEqual(ok('aus der Shell'))
     expect(shell).toHaveBeenLastCalledWith("claude 'agents' '--json'", undefined)
     expect(direct).not.toHaveBeenCalled()
@@ -81,10 +81,26 @@ describe('macOS: claude einmal auflösen, dann direkt starten', () => {
     )
     const platform = createMacPlatform(shell, vi.fn())
 
-    expect((await platform.findClaude()).exitCode).toBe(1)
+    expect(await platform.locateClaude()).toBeUndefined()
     kind = 'command'
-    expect(await platform.findClaude()).toEqual(ok('/usr/local/bin/claude'))
+    expect(await platform.locateClaude()).toEqual({ file: '/usr/local/bin/claude' })
     expect(shell).toHaveBeenCalledTimes(2)
+  })
+
+  it('startet einen gewählten Pfad mit den Variablen der Login-Shell, bis die Suche wieder automatisch ist (cli-aufrufe/07)', async () => {
+    const direct = vi.fn<DirectRun>(async () => ok('[]'))
+    const platform = createMacPlatform(loginShell('alias'), direct)
+
+    expect(await platform.locateClaude('/opt/claude/bin/claude')).toEqual({ file: '/opt/claude/bin/claude' })
+    await platform.runClaude(['agents', '--json'])
+    expect(direct).toHaveBeenLastCalledWith(
+      '/opt/claude/bin/claude',
+      ['agents', '--json'],
+      expect.objectContaining({ PATH: '/opt/homebrew/bin:/usr/bin' }),
+      undefined
+    )
+    expect(platform.claudeTerminal([])).toMatchObject({ file: '/opt/claude/bin/claude' })
+    expect(await platform.locateClaude()).toEqual({ file: 'claude', shell: 'alias' })
   })
 
   it('liest die Variablen für die Einstellungen aus derselben Auflösung', async () => {
@@ -103,7 +119,7 @@ describe('Variablen des Worktrees für claude (worktree-management/07)', () => {
   it('direkt gestartet: zu den Variablen der Login-Shell dazu', async () => {
     const direct = vi.fn<DirectRun>(async () => ok('backgrounded · e122b841'))
     const platform = createMacPlatform(loginShell('command'), direct)
-    await platform.findClaude()
+    await platform.locateClaude()
     await platform.runClaude(['--bg'], { cwd: '/w', env: worktree })
     expect(direct).toHaveBeenLastCalledWith(
       '/Users/alice/.local/bin/claude',
@@ -116,7 +132,7 @@ describe('Variablen des Worktrees für claude (worktree-management/07)', () => {
   it('über die Login-Shell: die Shell bekommt sie mit', async () => {
     const shell = loginShell('alias')
     const platform = createMacPlatform(shell, vi.fn())
-    await platform.findClaude()
+    await platform.locateClaude()
     await platform.runClaude(['--bg'], { cwd: '/w', env: worktree })
     expect(shell).toHaveBeenLastCalledWith("claude '--bg'", expect.objectContaining({ cwd: '/w', env: worktree }))
   })

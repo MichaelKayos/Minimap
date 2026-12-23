@@ -13,7 +13,7 @@ import { basename, dirname, join } from 'node:path'
 import { absolutePath, entryPath, type EntryPath } from '../../../shared/brands'
 import { containsPath } from '../../../shared/path-containment'
 import { entryNamesAllowed, relativePath } from '../../../shared/workflow/paths'
-import type { LinkTarget, Resolved } from '../../ports/environment-files'
+import type { PathLinkTarget, Resolved } from '../../ports/environment-files'
 import { pathPlatform } from '../platform'
 
 const codeOf = (error: unknown): string | undefined => (error as NodeJS.ErrnoException | undefined)?.code
@@ -71,7 +71,7 @@ export async function resolve(environmentPath: string, entry: unknown): Promise<
  * sie dasteht. Die Art des Ziels steht auch für eines draußen da: Der Baum
  * zeigt einen Verweis auf einen Ordner als Ordner.
  */
-export async function linkTarget(environmentPath: string, path: string): Promise<LinkTarget> {
+export async function linkTarget(environmentPath: string, path: string): Promise<PathLinkTarget> {
   try {
     const target = await realpath(path)
     const kind = (await stat(target)).isDirectory() ? 'folder' : 'file'

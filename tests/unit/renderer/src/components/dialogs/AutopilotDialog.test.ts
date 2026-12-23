@@ -66,6 +66,15 @@ async function mountDialog(state: AutopilotView, saved: AutopilotConfig = DEFAUL
 const squash = (text: string): string => text.replace(/\s+/g, ' ').trim()
 
 describe('Dialog „Autopilot“, Kopf und Fuß', () => {
+  it('sperrt das Einschalten nur während der Laufzeit ohne Fenster', async () => {
+    const { wrapper } = await mountDialog(view({ on: false, runningHeadless: true }))
+    expect(wrapper.get('.subtitle').text()).toBe('läuft ohne Fenster')
+    expect(wrapper.get('.switchOn').attributes('disabled')).toBeDefined()
+    useAutopilotStore().view = view({ on: false })
+    await flushPromises()
+    expect(wrapper.get('.switchOn').attributes('disabled')).toBeUndefined()
+  })
+
   it('Untertitel mit derselben Formel wie der Knopf', async () => {
     const { wrapper } = await mountDialog(view({ on: true, running: 1, pickable: [{ ticket: path('04') }] }))
     expect(squash(wrapper.get('.subtitle').text())).toBe('an · 1 von 1 läuft · 1 in Ready')

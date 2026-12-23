@@ -1,7 +1,8 @@
+import type { NativeHistory } from '../ports/native-history'
 import type { AbsolutePath } from '../../shared/brands'
 import { terminalOccupancy } from '../../shared/sessions/checkout-occupancy'
-import type { PathPlatform } from '../../shared/path-containment'
-import { createNativeFolders, type createWorktrees } from '../git'
+import { pathPlatformFor, type PathPlatform } from '../../shared/path-containment'
+import type { HostPlatform } from '../ports/host-platform'
 import type { WindowConnection } from '../ports/connection'
 import type { DialogHost } from '../ports/host-dialog'
 import { runningShells, type Quit } from '../quit'
@@ -10,18 +11,22 @@ import type { ClosePermission, WindowRegistry } from '../ports/window-registry'
 import { createNativeSessions, type SessionEventSource, type Sessions } from '../sessions'
 import type { SessionOwnership } from '../providers'
 import type { registeredChat } from './provider-registry'
-import type { AppData } from '../ports/app-data'
-import type { NativeFolders } from '../ports/native-folders'
+import type { WindowProfile } from '../ports/window-profile'
+import type { CheckoutWriter, NativeFolders } from '../ports/native-folders'
 import type { createTerminals } from '../terminal'
 import type { AppParts } from './app-parts'
-import { createChatPreview } from '../browser'
+import { createChatPreview } from '../chat-preview'
 import type { ScopeOf } from '../page/connection-scope'
 import type { Logger } from '../ports/logger'
 import type { PtyPort } from '../ports/pty'
+import type { Prompts } from '../prompts'
 
+/** Die Chat-Vorschau der nativen Sessions auf den Gästen des Kerns (erweiterungen/30), ohne Studio. */
 export function nativePreview(
-  parts: AppParts,
-  appData: AppData,
+  parts: Pick<AppParts, 'files' | 'watcher' | 'browserHost'> & {
+    platform: Parameters<typeof createChatPreview>[0]['platform']
+  },
+  tabStore: WindowProfile['tabs'],
   scopeOf: ScopeOf,
   log: Logger,
   pty: PtyPort,
@@ -32,7 +37,7 @@ export function nativePreview(
   return createChatPreview(
     {
       files,
-      appData,
+      tabStore,
       scopeOf,
       log,
       platform,
@@ -48,16 +53,20 @@ export function nativePreview(
 /** Das Register der nativen Sessions; Status und Ende melden sie über die Quelle `session.*` der Sessions. */
 export function nativeRegistry(
   chat: ReturnType<typeof registeredChat>,
-  appData: AppData,
+  history: NativeHistory,
   folders: NativeFolders,
   { files, native }: Pick<AppParts, 'files' | 'native'>,
   ownership: SessionOwnership,
-  sessions: Pick<SessionEventSource, 'watchNative'>
+  sessions: Pick<SessionEventSource, 'watchNative'>,
+  prompts?: Pick<Prompts, 'filled'>
 ) {
-  return createNativeSessions(appData, chat.provider, folders, files, chat.allows, ownership, chat.others, {
+  return createNativeSessions(history, chat.provider, folders, files, chat.allows, ownership, chat.others, {
     index: native.index,
     readInventory: native.inventory,
-    sessions
+    readFolderFacts: native.folderFacts,
+    sessions,
+    // Der Auftrag der unabhängigen Prüfung in der Sprache der App, mit Abweichungen (cli-aufrufe/16).
+    promptText: prompts && ((id) => prompts.filled(id))
   })
 }
 
@@ -179,32 +188,28 @@ export function nativeHistoryGuard(
   }
 }
 
-export function nativeFoldersFor(
-  platform: PathPlatform,
-  worktrees: Pick<ReturnType<typeof createWorktrees>, 'linkedFolders' | 'reserveShellFolder' | 'previousWriter'>,
-  gitFiles: Pick<AppParts['gitFiles'], 'realPath' | 'directoryId'>,
-  sessions: Pick<Sessions, 'environmentSessions'>,
+/** Wer in einem Ordner der Umgebung gerade arbeitet (ADR 0024), für die Gruppe `nativeFolders` des Ports `Git`. */
+export function nativeOccupancy(
+  host: Pick<HostPlatform, 'id'> | PathPlatform,
+  sessions: () => Pick<Sessions, 'environmentSessions'>,
   terminals: Pick<ReturnType<typeof createTerminals>, 'isStartingIn' | 'isResuming' | 'isStopping'>
 ) {
-  return createNativeFolders({
-    platform,
-    linked: worktrees.linkedFolders,
-    previousWriter: worktrees.previousWriter,
-    realPath: gitFiles.realPath,
-    directoryId: gitFiles.directoryId,
-    reserve: worktrees.reserveShellFolder,
-    async occupied(root) {
-      const active = await sessions.environmentSessions(root, { fresh: true })
-      return (path, owner) => {
-        // Der manuelle Terminalstart hat bereits beginStart durchlaufen.
-        const starting = (owner?.kind !== 'terminal' || !!owner.reuse) && terminals.isStartingIn(path)
-        const rows = active.map((item) => ({
-          ...item,
-          resuming: terminals.isResuming(item.id),
-          stopping: terminals.isStopping(item.id)
-        }))
-        return terminalOccupancy(platform, path, rows, starting, owner?.reuse)
-      }
+  const platform = typeof host === 'string' ? host : pathPlatformFor(host.id)
+  return async (root: AbsolutePath) => {
+    const active = await sessions().environmentSessions(root, { fresh: true })
+    return (path: string, owner?: CheckoutWriter) => {
+      // Der manuelle Terminalstart hat bereits beginStart durchlaufen.
+      const starting = (owner?.kind !== 'terminal' || !!owner.reuse) && terminals.isStartingIn(path)
+      const rows = active.map((item) => ({
+        ...item,
+        resuming: terminals.isResuming(item.id),
+        stopping: terminals.isStopping(item.id)
+      }))
+      return terminalOccupancy(platform, path, rows, starting, owner?.reuse)
     }
-  })
+  }
+}
+
+export function nativeTools({ native }: AppParts) {
+  return { extensions: native.extensions, remote: native.remote }
 }

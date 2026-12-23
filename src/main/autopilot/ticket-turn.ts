@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import { sessionIdFrom, type AbsolutePath, type SessionId } from '../../shared/brands'
-import type { TurnEvent } from '../../shared/agent-provider'
+import type { TurnEvent, TurnFailureReason } from '../../shared/agent-provider'
+import type { FailureKind } from '../../shared/failure'
+import { isCliCallStop, type CliCallStop } from '../../shared/cli-calls/types'
 import type { StartInput } from '../../shared/sessions/provider-io'
 import type { AgentTurns } from '../ports/agent-provider'
 import type { Disposable } from '../ports/disposable'
@@ -11,17 +13,29 @@ export interface TicketTurns {
   reserveTurn?(id: SessionId): Disposable | undefined
 }
 
-/** Kein Fenster muss eine PTY öffnen. Nur die vom Anbieter bestätigte ID darf ins Ticket. */
+type TicketTurnOutcome = { sessionId: SessionId } | { failure: FailureKind }
+const failedTurn: TicketTurnOutcome = { failure: 'cli-failed' }
+const outcomeOf = (sessionId: SessionId | undefined) => (sessionId ? { sessionId } : failedTurn)
+/** Was als Wort am Lauf stehen soll, behält seine Art: zu langer Prompt (P6) und Gründe des Startdiensts (cli-aufrufe/08). */
+const kept = (reason: TurnFailureReason): reason is 'too-large' | CliCallStop =>
+  reason === 'too-large' || isCliCallStop(reason)
+const failureOf = (reason: TurnFailureReason) => (kept(reason) ? { failure: reason } : failedTurn)
+
+/**
+ * Kein Fenster muss eine PTY öffnen. Nur die vom Anbieter bestätigte ID darf ins Ticket. Sonst die Art des Fehlers:
+ * `too-large`, wenn der Turn den Prompt als zu groß ablehnt (P6), ein Grund des Startdiensts wie `flag-unknown`
+ * (cli-aufrufe/08), jede andere als `cli-failed`.
+ */
 export async function ticketTurn(
   deps: TicketTurns,
   cwd: AbsolutePath,
   ticket: string,
   input: StartInput,
   permitted: () => Promise<boolean>
-) {
+): Promise<TicketTurnOutcome> {
   const agentId = input.providerId
   const turns = agentId && deps.turnsFor?.(agentId)
-  if (!turns || !input.prompt || !(await permitted())) return
+  if (!turns || !input.prompt || !(await permitted())) return failedTurn
   const runId = randomUUID()
   const abort = new AbortController()
   const signal = deps.turnSignal ? AbortSignal.any([abort.signal, deps.turnSignal]) : abort.signal
@@ -34,7 +48,7 @@ export async function ticketTurn(
       cwd,
       prompt: input.prompt,
       session: { kind: 'new', id: sessionIdFrom(runId)! },
-      capabilityProfile: 'edit',
+      capabilityProfile: 'workspace',
       model: input.model,
       effort: input.effort,
       deadline: Date.now() + 30 * 60_000
@@ -49,7 +63,7 @@ async function finishTurn(
   abort: AbortController,
   signal: AbortSignal,
   reserve?: TicketTurns['reserveTurn']
-) {
+): Promise<TicketTurnOutcome> {
   let bound: SessionId | undefined
   let lease: Disposable | undefined
   function bind(id: SessionId) {
@@ -62,11 +76,12 @@ async function finishTurn(
     for await (const event of events) {
       if (event.kind === 'session-bound') bind(event.sessionId)
       if (event.kind === 'permission-required') abort.abort()
-      if (event.kind === 'result' && !signal.aborted) return bound
-      if (event.kind === 'failure') return
+      if (event.kind === 'result' && !signal.aborted) return outcomeOf(bound)
+      if (event.kind === 'failure') return failureOf(event.reason)
     }
   } finally {
     abort.abort()
     lease?.dispose()
   }
+  return failedTurn
 }

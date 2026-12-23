@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef } from 'vue'
 import { currentLanguage, useMessages } from '../../composables/use-i18n'
+import { usePromptTextsStore } from '../../stores/prompt-texts'
+import type { PromptTextOf } from '../../../../shared/prompts/text-of'
 import type { SavedReview } from '../../../../shared/review-notes'
 import type { useDocumentReviews } from '../../composables/use-document-reviews'
 import {
@@ -15,16 +17,21 @@ import ModalDialog from '../ui/ModalDialog.vue'
 
 const props = defineProps<{ reviews: ReturnType<typeof useDocumentReviews>; selected: SavedReview[] }>()
 const emit = defineEmits<{ close: [] }>()
+const promptTexts = usePromptTextsStore()
 const t = useMessages()
-const labels = computed(() => t.value.reviewPrompt)
+const labels = computed(() => t.value.reviewRequest)
 const language = currentLanguage()
+// Die Texte des Katalogs der Prompts, einmal beim Öffnen geholt (cli-aufrufe/22).
+const texts = shallowRef<PromptTextOf>()
 const snapshot = shallowRef<ReviewPromptSnapshot>()
 const request = ref('')
 const extra = ref('')
 const context = ref('')
 const failed = ref(false)
 const { path, source } = props.reviews
-const prompt = computed(() => assemblePrompt({ request: request.value, context: context.value }, extra.value, language))
+const prompt = computed(() =>
+  texts.value ? assemblePrompt({ request: request.value, context: context.value }, extra.value, texts.value) : ''
+)
 const stale = computed(
   () =>
     !snapshot.value ||
@@ -35,15 +42,18 @@ const stale = computed(
 // Die einmal geöffnete Fassung bleibt bei Änderungen samt eigenen Eingaben sichtbar.
 async function prepare() {
   const initial = source.value
-  const result =
+  const [result, own] = await Promise.all([
     initial === undefined
       ? undefined
-      : await createPromptSnapshot(path.value, initial, props.selected).catch(() => undefined)
-  if (!result?.items.length) {
+      : createPromptSnapshot(path.value, initial, props.selected).catch(() => undefined),
+    promptTexts.textsReady(language)
+  ])
+  if (!result?.items.length || !own) {
     failed.value = true
     return
   }
-  const parts = reviewPromptParts(result, language)
+  const parts = reviewPromptParts(result, own)
+  texts.value = own
   request.value = parts.request
   context.value = parts.context
   snapshot.value = result

@@ -1,3 +1,4 @@
+import { jsonCosts } from '@src/main/adapters/app-data/cost-profile'
 import { describe, expect, it, vi } from 'vitest'
 import { costParts } from '@src/main/app/cost-parts'
 import type { UsageTranscripts } from '@src/main/ports/usage-transcripts'
@@ -9,7 +10,7 @@ describe('Kostenbuch im Zusammenbau', () => {
     const { book } = costParts(
       { usageTranscripts: { read }, platform: { id: 'win32' } },
       {
-        appData: memoryAppData().appData,
+        costProfile: jsonCosts(memoryAppData().appData, 'posix'),
         worktrees: { rootsOf: () => ['C:\\demo.worktrees\\a'], removedOf: () => ['C:\\demo.worktrees\\alt'] },
         log: { info: vi.fn(), warn: vi.fn() }
       }

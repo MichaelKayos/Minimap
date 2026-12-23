@@ -1,3 +1,4 @@
+import { jsonNativeHistory } from '@src/main/adapters/app-data/native-history'
 import { afterEach, expect, it, vi } from 'vitest'
 import { parse, is } from 'valibot'
 import { absolutePath } from '@src/shared/brands'
@@ -8,7 +9,7 @@ import { fakeNativeFolders } from '@tests/fakes/native-folders'
 import { fakeNativeProvider } from '@tests/fakes/native-agent-provider'
 import { createNativeSessions } from '@src/main/sessions/native-sessions'
 import { createNativeAutomations } from '@src/main/sessions/native-automations'
-import { automationStore } from '@src/main/sessions/automation-store'
+import { automationStore } from '@src/main/adapters/app-data/automation-store'
 const root = absolutePath('/project')
 const id = '0051bde4-dcd3-4146-8583-cc9eae13a58a'
 const tickets = { minutes: 15, instruction: 'Test', kind: 'tickets' } as const
@@ -26,7 +27,15 @@ async function setup(mode: 'complete' | 'question' | 'wait' = 'complete') {
   const second = fakeNativeProvider(mode, 'codex')
   const allowed = vi.fn(() => true)
   const folders = fakeNativeFolders()
-  const sessions = createNativeSessions(nativeAppData(), provider, folders, undefined, allowed, undefined, [second])
+  const sessions = createNativeSessions(
+    jsonNativeHistory(nativeAppData()),
+    provider,
+    folders,
+    undefined,
+    allowed,
+    undefined,
+    [second]
+  )
   const opened = await sessions.open(root)
   if ('reason' in opened) throw Error(opened.reason)
   const { sessionId, accountId } = opened.value.snapshot
@@ -37,7 +46,7 @@ async function setup(mode: 'complete' | 'question' | 'wait' = 'complete') {
   const notify = vi.fn()
   const active = vi.fn(() => true)
   const ready = vi.fn(async () => ({ value: { items: ['ticket.md · Fehler'], partial: false } }))
-  const parts = { sessions, data, notify, active, ready }
+  const parts = { sessions, store: automationStore(data), notify, active, ready }
   const jobs = createNativeAutomations(parts)
   const start = vi.spyOn(second, 'start')
   const agent = {

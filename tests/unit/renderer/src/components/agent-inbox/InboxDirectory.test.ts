@@ -112,7 +112,7 @@ describe('Agentenverzeichnis', () => {
           'chiefOfStaff',
           'orchestrator'
         ] as const
-      ).filter((key) => presetRights(key) === 'edit')
+      ).filter((key) => presetRights(key) === 'workspace')
     ).toEqual(['implementation', 'documentation'])
   })
   it('Strg+F fokussiert auf dem Reiter „Agenten“ das eigene Suchfeld, solange die Inbox vorn liegt (suche/07)', async () => {

@@ -24,6 +24,7 @@ import {
 import type { EnvironmentFiles, FileReason } from '../ports/environment-files'
 import { firstFeatureFiles, planItems, resolveTemplates, wantedRoot } from '../../shared/setup/decisions'
 import { userTemplateFile } from '../../shared/setup/templates'
+import type { PromptTextOf } from '../../shared/prompts/text-of'
 import { normalizeConfig } from '../../shared/workflow/config'
 import { relativePath } from '../../shared/workflow/paths'
 import { REPO_CONFIG_PATH, type WorkflowConfig } from '../../shared/workflow/model'
@@ -38,6 +39,7 @@ import {
 } from '../../shared/setup/plan'
 import { setupHash, stripBom } from '../../shared/text-shape'
 import { workflowDefaults, readRepoConfig, writeRepoConfig, checkRoot, checkReference } from '../workflow'
+import { ticketsSkillItems, writeTicketsSkill, type TicketsSkillChoice } from './tickets-skill'
 
 /**
  * Das Anlegen der Startvorlagen für Sessions (session-templates/04). `plan`
@@ -59,13 +61,15 @@ export interface SessionTemplateSeeder {
   >
 }
 
-export interface SetupContext {
+export interface SetupContext extends TicketsSkillChoice {
   /** Der volle Pfad einer Benutzervorlage (`setup-templates/<name>` im Benutzerdatenordner, `AppFiles.file`). */
   userTemplatePath: (name: string) => AbsolutePath
   appVersion: string
   language: Language
   /** Fehlt, solange es session-templates/04 nicht gibt: Dann entstehen keine Startvorlagen. */
   sessionTemplates?: SessionTemplateSeeder | undefined
+  /** Die wirksamen Prompttexte in `language` für Bausteine der Vorlagen (cli-aufrufe/23); fehlt: die Vorgaben. */
+  texts?: PromptTextOf | undefined
 }
 
 /** Größer ist keine Vorlage, die ein Mensch pflegt. */
@@ -136,7 +140,7 @@ async function readTemplates(
   )
   const user: Partial<Record<SetupTemplateId, string>> = {}
   for (const [id, text] of texts) if (text !== undefined) user[id] = text
-  return resolveTemplates(user, context.language, project, tickets)
+  return resolveTemplates(user, context.language, project, tickets, context.texts)
 }
 
 /** Das erste Feature: der Inhalt des Ticket-Ordners, wenn es ihn gibt, entscheidet `firstFeatureFiles`. */
@@ -256,7 +260,14 @@ export async function planSetup(
   if (state.configured) return { kind: 'configured', newer: state.newer }
   const plan = await fullPlan(files, environmentPath, root, context)
   if ('problem' in plan) return { kind: 'invalid', problem: plan.problem }
-  return { kind: 'ready', root: plan.root, rootLocked: plan.locked, agentFile: plan.agentFile, items: planItems(plan) }
+  const skill = await ticketsSkillItems(environmentPath, context, plan)
+  return {
+    kind: 'ready',
+    root: plan.root,
+    rootLocked: plan.locked,
+    agentFile: plan.agentFile,
+    items: [...planItems(plan), ...skill]
+  }
 }
 
 /** Legt eine Datei an, die es noch nicht gibt; nur im Ordner. `false`: Es gibt sie schon. */
@@ -326,6 +337,10 @@ export async function runSetup(
   try {
     await writeContent(run, plan.steps)
     await createRoot(run, plan)
+    // Vor `setup.json`: Scheitert der Skill, setzt ein neuer Lauf fort.
+    const skill = await writeTicketsSkill(environmentPath, context, plan)
+    run.created.push(...skill.created)
+    if (skill.failed) return { kind: 'failed', ...skill.failed, created: run.created }
     const failed = await writeConfig(run, plan, context)
     if (failed) return failed
     await writeRecord(run, plan, context)

@@ -27,13 +27,13 @@ function create(): void {
 <template>
   <div class="idea-step">
     <button type="button" class="button quiet back" @click="s.ideaOpen = false">
-      <AppIcon name="back" />{{ app.studio.ideas.close }}
+      <AppIcon name="back" />{{ app.studioAssistants.ideas.close }}
     </button>
-    <h3 class="side-section">{{ app.studio.ideas.heading }}</h3>
+    <h3 class="side-section">{{ app.studioAssistants.ideas.heading }}</h3>
     <form class="fields" @submit.prevent="create">
       <label class="field">
-        <span>{{ app.studio.ideas.idea }}</span>
-        <textarea v-model="idea" rows="5" :placeholder="app.studio.ideas.placeholder"></textarea>
+        <span>{{ app.studioAssistants.ideas.idea }}</span>
+        <textarea v-model="idea" rows="5" :placeholder="app.studioAssistants.ideas.placeholder"></textarea>
       </label>
       <label class="field">
         <span>{{ t.idea.designSystem }}</span>
@@ -45,7 +45,7 @@ function create(): void {
         </select>
       </label>
       <p v-if="tooLarge" class="problem" role="status">{{ t.idea.tooLarge(size, limit) }}</p>
-      <button type="submit" class="button primary" :disabled="!canCreate">{{ app.studio.ideas.create }}</button>
+      <button type="submit" class="button primary" :disabled="!canCreate">{{ app.studioAssistants.ideas.create }}</button>
     </form>
   </div>
 </template>

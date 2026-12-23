@@ -1,3 +1,4 @@
+import { jsonWorkflows } from '@src/main/adapters/app-data/workflow-profile'
 import { afterEach, beforeEach, it, expect, describe, vi } from 'vitest'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -29,7 +30,7 @@ function unwrap(result: object) {
 }
 function setup(settings: Record<string, unknown> = {}, protection: WorkflowCipher = cipher) {
   const data = createAppData((name) => join(folder, name))
-  const runs = createWorkflowRuns(data, environment)
+  const runs = createWorkflowRuns(jsonWorkflows(data), environment)
   const definition: WorkflowDefinition = {
     ...version,
     name: 'Test',
@@ -53,7 +54,7 @@ function setup(settings: Record<string, unknown> = {}, protection: WorkflowCiphe
   const library = { version: async () => document }
   const authority = { level: 'full' as const, fingerprint: 'one', connected: true, allowed: true, managed: true }
   const policy = createWorkflowPolicy({
-    data,
+    data: jsonWorkflows(data),
     runs,
     library,
     environment,
@@ -129,7 +130,7 @@ describe('Lokale Freigaben', () => {
     const { policy, approve, request, runs, data, library } = setup()
     await approve()
     const other = createWorkflowPolicy({
-      data,
+      data: jsonWorkflows(data),
       runs,
       library,
       environment: absolutePath('/b'),

@@ -49,7 +49,7 @@ const editable = computed(() => !props.matrix && !row.value.existing)
             >{{ words.capability }}
             <select v-model="row.fields.capabilityProfile">
               <option value="read-only">{{ words.capabilities['read-only'] }}</option>
-              <option value="edit">{{ words.capabilities.edit }}</option>
+              <option value="workspace">{{ words.capabilities.workspace }}</option>
             </select>
           </label>
         </template>

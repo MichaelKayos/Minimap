@@ -114,6 +114,33 @@ Was darunter liegt: Liste, Status als Wort de/en, Tastatur und Summenzeile (`tes
 3. „Abbrechen“ → die Inbox bleibt „an“.
 4. Die Inbox abhaken, „Inbox abschalten“ → „aus“.
 
+### Journey: Abschalten nimmt Bereich und Knöpfe des Studios ohne Neustart weg, Einschalten bringt sie zurück
+
+Datei: `studio-aus-und-an.e2e.mjs` (erweiterungen/36).
+
+1. Umgebung Nordlicht öffnen → „Studio“ im Ribbon.
+2. „Einstellungen“, „Erweiterungen“, das Design-Studio abhaken → „aus“; „Studio“ fehlt im Ribbon.
+3. Das Design-Studio anhaken → „an“; „Studio“ ist zurück.
+4. „Studio“ im Ribbon → die Liste „Prototypen“ und „Idee ausarbeiten“ (Assistenten, erweiterungen/31) in der Seitenleiste.
+
+### Journey: Wartet ein Auftrag, fragt das Abschalten vorher; „Abbrechen“ lässt das Studio an
+
+Datei: `studio-aus-und-an.e2e.mjs` (erweiterungen/36, Kriterium 3). Prototyp, Rückmeldung und Auftrag legt die Journey über die Kanäle des Studios an (der Weg über Gast und Notiz gehört zu Job 17) und löscht sie danach samt `studio-handoffs.json` im Profil. Dass die Pipe des MCP-Servers „studio“ mit dem Abschalten schließt, prüfen `tests/unit/main/ipc/plugins/design-studio.test.ts` und `tests/unit/main/studio/tool-server-run.test.ts`.
+
+1. Umgebung Nordlicht mit einem Prototyp öffnen, ein Auftrag an „Dateiliste überarbeiten“ → er wartet (die Session ist beschäftigt).
+2. „Einstellungen“, „Erweiterungen“, das Design-Studio abhaken → die Rückfrage „1 Auftrag des Studios wird nicht zugestellt. Design-Studio abschalten?“.
+3. „Abbrechen“ → das Design-Studio bleibt „an“, „Studio“ steht im Ribbon.
+4. Das Design-Studio abhaken, „Design-Studio abschalten“ → „aus“; „Studio“ fehlt im Ribbon.
+
+### Journey: Mit abgeschaltetem Design-Studio lädt die App-Vorschau eines Chats die lokale Seite
+
+Datei: `chat-vorschau-ohne-studio.e2e.mjs` (erweiterungen/36, Kriterium 2). Die App läuft mit dem Ersatz für Ollama (`MINIMAP_E2E_OLLAMA=1`) wie in Job 03, Use Case 11; die Seite kommt von einem HTTP-Server der Journey auf `127.0.0.1`. `afterEach` stellt `agents.json` und den Schalter zurück, startet ohne Ersatz neu und löscht die Ollama-Dateien im Profil und `notiz.md`.
+
+1. Das Design-Studio in den Einstellungen aus, App mit dem Ersatz für Ollama, Nordlicht öffnen → „Studio“ fehlt im Ribbon.
+2. „Mit Optionen“, Ollama, `qwen3:1.7b`, Erste Nachricht, „Starten“ → die Antwort des Modells im Chat (ohne Dateifreigabe; die Journey prüft die Vorschau, nicht das Schreiben).
+3. „Weitere Aktionen“, „App-Vorschau“ → der Dialog „App-Vorschau“ mit dem Feld „Lokale Adresse“.
+4. Die Adresse eines lokalen Servers, „Vorschau öffnen“ → ein Gast lädt die Seite, ihr Titel ist „Vorschau ohne Studio“.
+
 Rückfragen in allen Fenstern und die Felder der Canvas prüfen `tests/unit/main/ipc/plugins/switch-off.test.ts` und `tests/unit/renderer/src/plugins/leaving.node.test.ts`.
 
 ## 6. Erweiterungen eines Ordners vertrauen
@@ -146,7 +173,7 @@ Die Journey legt die Probe (`fixtures/erweiterungen/absturz-probe`) nach dem Öf
 
 ### Journey: Nach dem zweiten Absturz ist die Probe mit Grund abgeschaltet, das Fenster bleibt bedienbar, der abgesicherte Start lässt sie aus
 
-1. Nordlicht öffnen, die Probe in die Nutzerdaten legen, „Einstellungen“, „Erweiterungen“ → der Host startet ihren Haupt-Teil, sie stürzt ab, der Host startet einmal neu, sie stürzt wieder ab.
+1. Nordlicht öffnen, die Probe in die Nutzerdaten legen, „Einstellungen“, „Erweiterungen“ → der Host startet ihren Haupt-Teil gleich (sie wartet auf `environment.opened`, und Nordlicht ist schon offen, erweiterungen/19), sie stürzt ab, der Host startet einmal neu und sie gleich wieder (sie lief vorher), sie stürzt wieder ab.
 2. → ein leiser Hinweis „„Absturz-Probe“ ist abgestürzt und wurde abgeschaltet“ ohne Aktion; die Probe steht als „fehlgeschlagen · abgestürzt“.
 3. „Dokumente“ in der Gliederung → das Fenster ist bedienbar, die Überschrift „Dokumente“ hat den Fokus.
 4. Minimap mit --safe-mode neu starten, Nordlicht öffnen → in der Statusleiste „ohne Erweiterungen“, einmal der Hinweis „Gestartet ohne Erweiterungen von Nutzern“; „Hilfe › Ohne Erweiterungen neu starten“ steht im Menü.
@@ -201,3 +228,67 @@ Was darunter liegt: Treffer, Tasten und Esc, Unterpunkte der Gliederung (`tests/
 2. Strg+, → die Seite Einstellungen mit dem Abschnitt „Allgemein“, der Filter der Gliederung hat den Fokus.
 3. „Sprache“ tippen → statt der Gruppen steht der Treffer „Sprache“ mit seinem Abschnitt da.
 4. Enter → das Auswahlfeld „Sprache“ hat den Fokus, der Filter ist leer, die Gruppen stehen wieder da.
+
+## 11. Beiträge einer Nutzer-Erweiterung
+
+Datei: `nutzer-erweiterung-beitraege.e2e.mjs` (erweiterungen/28, 29)
+
+- **Auslöser:** Nordlicht öffnen, während in den Nutzerdaten eine Erweiterung mit Befehl im Menü, Ribbon-Bereich und Statuswort liegt; ihr Befehl im Menü; „Gehe zu“ zu ihrem Bereich; ihr Schalter in der Gruppe „Erweiterungen“.
+- **Ergebnis:** Der Befehl steht im Menü „Ansicht“, ihr Bereich im Ribbon und unter „Gehe zu“. Der Befehl lädt das Bündel und setzt das Statuswort in der Statusleiste; „Gehe zu“ wählt den Bereich, seine Liste aus dem Bündel steht in der Seitenleiste. Abgehakt steht sie als „aus“, und ohne Neustart fehlen Menüeinträge, Bereich und Statuswort.
+- **Grenzen:** Menü des Hauptprozesses, die Dateien in `userData/extensions/`, das Bündel über das Protokoll `minimap-extension:`, der Schalter über IPC.
+
+Die Journey legt die Erweiterung vor dem Fall in die Nutzerdaten und löscht danach `extensions/` im Profil. Was darunter liegt: Platz, Titel aus dem Katalog, Kürzel und Rückfall (`tests/unit/main/ipc/plugins/user-menu.test.ts`), Bereich, Liste und Zähler (`tests/unit/renderer/src/components/frame/user-plugin-area.test.ts`, `tests/unit/renderer/src/frame/user-areas.node.test.ts`), das Statuswort (`tests/unit/renderer/src/components/frame/EnvironmentStatusBar.status.test.ts`).
+
+### Journey: Menü, Ribbon und Statuswort einer Nutzer-Erweiterung stehen da und gehen mit ihrem Schalter ohne Neustart
+
+1. Nordlicht mit der Erweiterung „Notiz-Stapel“ in den Nutzerdaten öffnen, „Einstellungen“, „Erweiterungen“ → sie steht als „an“; „Ansicht › Notizen zeigen“ und „Gehe zu › Notizen“ stehen im Menü, „Notizen“ im Ribbon.
+2. „Ansicht › Notizen zeigen“ → das Bündel lädt, in der Statusleiste steht „gezeigt“.
+3. „Gehe zu › Notizen“ → der Bereich ist gewählt, seine Liste aus dem Bündel steht in der Seitenleiste.
+4. „Einstellungen“, „Erweiterungen“, Notiz-Stapel abhaken → „aus“; ohne Neustart fehlen beide Einträge im Menü, der Bereich im Ribbon und das Statuswort.
+
+## 12. Einen Prompttext anpassen
+
+Datei: `prompttext-anpassen.e2e.mjs` (cli-aufrufe/25)
+
+- **Auslöser:** Workflow › Vorlagen, Reiter „Prompt-Texte“: einen Text wählen, ändern, „Speichern“; später „Zurücksetzen“.
+- **Ergebnis:** Im Kopf der Seite steht „Dieser Rechner“. Der gespeicherte Text steht als „geändert“ da, und der nächste Turn, der ihn nimmt, bekommt ihn im stdin der CLI; „Zurücksetzen“ bringt die Vorgabe, auch für den Turn danach.
+- **Grenzen:** IPC (`prompts.override.set` und `prompts.override.reset`), `prompts.json` im Profil über den Hauptprozess, der Turn der Inbox bis zur Eingabe der Ersatz-CLI (`printTurn` in `tests/fakes/platform.ts` antwortet nur mit `INBOX_REPLY` im stdin). Profil, Chats, `.gitignore` und `agents.json` stellt `useInboxTurnState` zurück, den Text die Journey selbst über die App.
+
+Was darunter liegt: Liste, Entwurf, Gründe als Wort, Marken und `block.untrusted` (`tests/unit/renderer/src/components/workflow/PromptTextsTab.test.ts`, `tests/unit/renderer/src/workflow/prompt-texts.node.test.ts`), die Geltung je Reiter (`tests/unit/renderer/src/components/settings/SettingsTemplates.test.ts`), Lesen und Schreiben der Abweichungen (`tests/unit/main/prompts/`).
+
+### Journey: Der gespeicherte Text geht mit dem nächsten Turn an die CLI; „Zurücksetzen“ bringt die Vorgabe
+
+1. Umgebung Nordlicht öffnen, Inbox, Rolle „E2E Prompttext“ freigeben → kein „Rollen prüfen“ mehr.
+2. „Einstellungen“, Workflow › Vorlagen, Reiter „Prompt-Texte“ → im Kopf „Dieser Rechner“.
+3. `inbox.section.role` wählen → das Feld zeigt „Rolle:“, Zustand „Vorgabe“.
+4. „Rolle (INBOX_REPLY):“ eintippen, „Speichern“ → Zustand „geändert“.
+5. Inbox, „Neue Unterhaltung“ an „E2E Prompttext“ mit „Bitte bestätigen“ → die Antwort der Ersatz-CLI steht im Chat.
+6. Einstellungen, `inbox.section.role`, „Zurücksetzen“ → das Feld zeigt „Rolle:“, Zustand „Vorgabe“.
+7. Inbox, „Neue Unterhaltung“ mit „Noch einmal bestätigen“ → die Zustellung ist erledigt, ohne Antwort.
+
+## 13. Ein Profil beim Start abbilden
+
+Datei: `profil-beim-start.e2e.mjs` (cli-aufrufe/31, Q16)
+
+- **Auslöser:** Im Teil „Aufruf“ (Anbieter › Aufruf) auf dem Weg „Terminal“ von Claude Code den Modus eines Profils ändern; danach im Dialog „Neue Session“ dieses Profil wählen und starten.
+- **Ergebnis:** Der Dialog bietet die Profile statt der Wörter der CLI; der Start im Terminal nimmt den Modus der Abweichung, nicht die Vorgabe.
+- **Grenzen:** `cli-calls.json` über IPC und Hauptprozess, der Startdienst bis zum Prozess im Terminal (die Ersatz-CLI `fake-claude-bg.cjs` schreibt ihren Aufruf nach `start-args.json`; das Durchreichen des Aufrufs steht in `tests/fakes/platform.ts`). Über Pipes bleibt der Modus fest (Q28); der Start ohne erste Nachricht scheitert dort am Vertrauen und geht ins Terminal.
+
+Die Journey setzt Abweichungen und gemerkte Wahl über die App zurück, stellt `agents.json` wieder her und löscht `start-args.json`. Was darunter liegt: Profile, Namen, Warnung und Bestätigung im Dialog (`tests/unit/renderer/src/components/dialogs/NewSessionDialog.test.ts`, `NewSessionDialog.full.test.ts`), Abbildung, Abweichung und alte Wörter (`tests/unit/shared/cli-calls/start-profiles.test.ts`, `tests/unit/main/sessions/new-session-choices.test.ts`), der Hinweis zu `bypassPermissions` nach dem wirksamen Modus (`tests/unit/main/sessions/new-session-profile.test.ts`), `agy -i` (`tests/unit/main/cli-calls/profile-recording.test.ts`; im E2E gibt es keine Ersatz-CLI für `agy`).
+
+### Journey: Die Abweichung eines Profils aus „Aufruf“ steht im Aufruf der gestarteten Session
+
+1. Umgebung Nordlicht öffnen, „Einstellungen“, „Anbieter“ › „Aufruf“ → der Teil „Aufruf“ mit Claude Code.
+2. Weg „Terminal“ → der Block „Profile“ mit „Arbeitsordner freigeben“, Zustand „Vorgabe“.
+3. „Freigabemodus“ von „Arbeitsordner freigeben“ auf „Nicht fragen“ → Zustand „geändert · 1“.
+4. „Sessions“, „Mit Optionen“ → der Dialog „Neue Session“ bietet die Profile, nicht die Wörter der CLI.
+5. Profil „Arbeitsordner freigeben“, „Starten“ → Claude Code fragt im Terminal nach dem Vertrauen.
+6. → der Versuch über Pipes und das Terminal starteten `claude --bg --permission-mode=dontAsk` (Q44).
+7. „j“ → Claude Code hat die Session angelegt (agents.json).
+
+## 14. Erweiterung messen
+
+`erweiterung-messen.e2e.mjs` · Die Messung aus dem Haupt-Teil einer Nutzer-Erweiterung erreicht den Monitor über die echte Host-Verbindung.
+
+1. Messprobe im Prüfprofil installieren, neu starten und Nordlicht öffnen.
+2. Unter „Diagnose“ den Systemmonitor öffnen. „Messungen von Erweiterungen“ aufklappen. Die Zeile nennt messprobe, abgleich und Erfolgreich.

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef } from 'vue'
 import { currentLanguage, useMessages } from '../../composables/use-i18n'
+import { usePromptTextsStore } from '../../stores/prompt-texts'
 import type { DocumentSelection } from '../../preview/document-selection'
 import { createPromptSnapshot, questionContext, type ReviewPromptSnapshot } from '../../preview/review-prompt'
 import ModalDialog from '../ui/ModalDialog.vue'
@@ -8,15 +9,18 @@ import ReviewHandoff from './ReviewHandoff.vue'
 
 const props = defineProps<{ path: string; source: string; selection: DocumentSelection; stale?: boolean }>()
 const emit = defineEmits<{ close: [] }>()
+const promptTexts = usePromptTextsStore()
 const messages = useMessages()
 const labels = computed(() => messages.value.reviewHandoff)
 const request = ref('')
 const snapshot = shallowRef<ReviewPromptSnapshot>()
 const failed = ref(false)
-const context = questionContext(props.path, props.selection, currentLanguage())
-const prompt = computed(() => [request.value, context].join('\n\n'))
-void createPromptSnapshot(props.path, props.source, []).then(
-  (value) => {
+// Der Kontext braucht die Prompttexte aus dem Vertrag (cli-aufrufe/22); bis dahin gibt es nichts zu übergeben.
+const context = ref('')
+const prompt = computed(() => [request.value, context.value].join('\n\n'))
+void Promise.all([createPromptSnapshot(props.path, props.source, []), promptTexts.textsReady(currentLanguage())]).then(
+  ([value, texts]) => {
+    context.value = questionContext(props.path, props.selection, texts)
     snapshot.value = value
   },
   () => {
@@ -31,7 +35,7 @@ void createPromptSnapshot(props.path, props.source, []).then(
       <button type="button" class="button quiet" @click="emit('close')">{{ labels.close }}</button>
     </header>
     <label>{{ labels.question }}<textarea v-model="request" rows="3" autofocus></textarea></label>
-    <p v-if="stale" role="alert">{{ messages.reviewPrompt.stale }}</p>
+    <p v-if="stale" role="alert">{{ messages.reviewRequest.stale }}</p>
     <pre class="prompt-preview" tabindex="0">{{ prompt }}</pre>
     <ReviewHandoff
       v-if="snapshot"
@@ -40,7 +44,7 @@ void createPromptSnapshot(props.path, props.source, []).then(
       :stale="stale || !request.trim()"
       @close="emit('close')"
     />
-    <p v-else-if="failed" role="alert">{{ messages.reviewPrompt.failed }}</p>
+    <p v-else-if="failed" role="alert">{{ messages.reviewRequest.failed }}</p>
   </ModalDialog>
 </template>
 <style scoped>

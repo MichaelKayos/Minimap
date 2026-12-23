@@ -1,17 +1,17 @@
 import { flushPromises } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { contract } from '@src/shared/contract'
+import { interactionAccess } from '@src/shared/contract/interaction-access'
+import { native } from '@src/shared/contract/native'
 import { absolutePath } from '@src/shared/brands'
 import { messagesFor } from '@src/shared/i18n'
+import { cliCallMessages } from '@src/shared/i18n/cli-calls'
 import { targets } from '@src/shared/provider-settings'
 import { settingDefaults } from '@src/shared/settings'
 import { DEFAULT_AUTOPILOT } from '@src/shared/autopilot/config'
-import { defaultDeliverySettings } from '@src/shared/agent-inbox/delivery'
 import { settingEntries, shownEntries } from '@src/renderer/src/settings/setting-entries'
 import { sectionIds, type SectionId } from '@src/renderer/src/settings/settings-sections'
 import { useEnvironmentStore } from '@src/renderer/src/stores/environment'
-import { useInboxDelivery } from '@src/renderer/src/stores/inbox-delivery'
-import { useInboxViewStore } from '@src/renderer/src/stores/inbox-view'
 import { useSettingsPageStore } from '@src/renderer/src/stores/settings-page'
 import { useSettingsStore } from '@src/renderer/src/stores/settings'
 import SettingsPage from '@src/renderer/src/components/settings/SettingsPage.vue'
@@ -27,27 +27,41 @@ afterEach(() => {
   mounted = undefined
 })
 
-const de = messagesFor('de')
+const de = { ...messagesFor('de'), ...cliCallMessages.de }
 
 /** Die Seite mit einem Abschnitt; jede Zeile mit Bedingung (Direktmodus, Vertrauen der Inbox) erscheint. */
 async function page(section: SectionId) {
+  const inboxAnswers = {
+    inbox: {
+      background: () => Promise.resolve('off' as const),
+      reviewRoles: () => Promise.resolve({ value: [] }),
+      diagnose: () => Promise.resolve({ reason: 'unavailable' as const })
+    },
+    inboxAccess: { list: () => Promise.resolve({ value: { trust: 'approval' as const, grants: [] } }) }
+  }
   const api = createFakeApi({
     app: {
       trayAvailable: () => Promise.resolve(true),
       environment: () => Promise.resolve({ name: 'demo' } as never)
     },
     settings: { all: () => Promise.resolve(settingDefaults()) },
-    inbox: {
-      background: () => Promise.resolve('off'),
-      reviewRoles: () => Promise.resolve({ value: [] }),
-      diagnose: () => Promise.resolve({ reason: 'unavailable' })
-    },
-    inboxAccess: { list: () => Promise.resolve({ value: { trust: 'approval', grants: [] } }) },
+    ...inboxAnswers,
     git: { setupApproval: () => Promise.resolve({}) },
     workflow: { checkRoot: () => Promise.resolve(null) }
   })
   api.answer(contract.providers.targets, () => [targets.background, targets.chat, targets.direct])
   api.answer(contract.autopilot.config, () => DEFAULT_AUTOPILOT)
+  // Die Aktivierung der Entscheidungen erscheint erst mit Stand und Fähigkeit der CLI (agent-driven-interactions/10).
+  api.answer(interactionAccess.state, () => ({
+    choice: 'default' as const,
+    globalDefault: false,
+    active: false,
+    source: 'default' as const,
+    available: true
+  }))
+  api.answer(native.capabilities, () => ({
+    value: { version: '2.1.353', models: [], profiles: ['read-only' as const], features: { interactions: 'confirmed' } }
+  }))
   // Die Kontexte je Modell erscheinen nur mit einem installierten Modell (ollama-integration/09).
   api.answer(contract.ollama.status, () => ({
     availability: { state: 'ready' as const, version: '0.13.0' },
@@ -58,15 +72,6 @@ async function page(section: SectionId) {
   mounted = result.wrapper
   useEnvironmentStore().environment = { name: 'demo', path: absolutePath('/projekte/demo') }
   useSettingsStore().follow()
-  useInboxDelivery().snapshot = {
-    revision: 1,
-    deliveries: [],
-    settings: defaultDeliverySettings,
-    pausedThreads: [],
-    authStatus: 'signed-in',
-    journalAvailable: true
-  }
-  useInboxViewStore().ready = true
   useSettingsPageStore().open(section)
   await flushPromises()
   await vi.dynamicImportSettled()

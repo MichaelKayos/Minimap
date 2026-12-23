@@ -83,12 +83,23 @@ describe('Epic-Karten: Reihenfolge (Entscheidung 6)', () => {
   it('hat ohne Epics keine Karten, und die Features stehen lose', () => {
     const features = [feature({ id: 'a', title: 'A' }), feature({ id: 'b', title: 'B' })]
     expect(epicCards(input({ features, epics: [] }))).toEqual([])
-    expect(ids(looseFeatures(features, attentionOf))).toEqual(['a', 'b'])
+    expect(ids(looseFeatures(features, []))).toEqual(['a', 'b'])
   })
 
-  it('lässt die losen Features nach Dringlichkeit folgen, ohne Features in Epics', () => {
+  it('ordnet die losen Features nach looseFeatures, ohne Features in Epics; Dringlichkeit ändert nichts (workflow-board/60)', () => {
     const visible = gameFeatures.filter((one) => !one.sunset)
-    expect(ids(looseFeatures(visible, attentionOf))).toEqual(['ideen', 'notizen'])
+    // „Ideen“ braucht dich, steht aber nach der Liste hinter „Notizen“.
+    expect(ids(looseFeatures(visible, []))).toEqual(['ideen', 'notizen'])
+    expect(ids(looseFeatures(visible, ['notizen', 'wege']))).toEqual(['notizen', 'ideen'])
+  })
+
+  it('ordnet die Features einer Epic-Karte nach features des Epics, nicht nach Dringlichkeit (workflow-board/60)', () => {
+    const epics = gameEpics.map((one) => (one.id === 'welt' ? { ...one, features: ['wetter', 'hoehlen'] } : one))
+    const welt = epicCardOf(input({ epics }), 'welt')!
+    // „Wege“ braucht dich und bleibt trotzdem hinter den gelisteten, alphabetisch unter den übrigen.
+    expect(ids(welt.members)).toEqual(['wetter', 'hoehlen', 'dorf', 'karte', 'wege'])
+    expect(ids(welt.running)).toEqual(['wetter', 'dorf', 'karte'])
+    expect(ids(epicCards(input({ epics })).find(({ id }) => id === 'welt')!.members)).toEqual(ids(welt.members))
   })
 })
 
@@ -223,7 +234,7 @@ describe('Suche (Entscheidung 12)', () => {
     const welt = epicCardOf(input(), 'welt')!
     expect(ids(searchEpic(welt, 'wetter'))).toEqual(['wetter'])
     expect(ids(searchEpic(welt, 'welt'))).toEqual([])
-    expect(ids(searchEpic(welt, ''))).toEqual(['wege', 'dorf', 'karte', 'wetter', 'hoehlen'])
+    expect(ids(searchEpic(welt, ''))).toEqual(['dorf', 'hoehlen', 'karte', 'wege', 'wetter'])
   })
 })
 
@@ -242,7 +253,7 @@ describe('Repo nach dem Muster des Spiel-Repos', () => {
       'aussenwelt'
     ])
     expect(cards.filter(({ listed }) => listed)).toHaveLength(7)
-    const loose = looseFeatures(gameFeatures, attentionOf)
+    const loose = looseFeatures(gameFeatures, [])
     expect(ids(loose)).toEqual(['ideen', 'notizen'])
     // Kein Feature geht verloren: jedes steht in genau einer Karte oder lose.
     const inCards = cards.flatMap(({ members }) => ids(members))

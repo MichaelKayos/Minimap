@@ -72,6 +72,7 @@ export const dialogs = {
     notSaved: 'Die Liste der Ordner ließ sich nicht speichern.'
   },
   entryMenu: {
+    openInStudio: 'Im Studio öffnen',
     insert: 'In Session einfügen',
     /** Mit dem Namen der aktiven Session, in die eingefügt wird (app-rahmen/39). */
     insertInto: (title: string) => `In „${title}“ einfügen`,

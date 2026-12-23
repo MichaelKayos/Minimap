@@ -1,0 +1,238 @@
+[
+  {
+    "kind": "studio",
+    "system": "win32",
+    "entry": null,
+    "args": [
+      "--minimap-mcp-server=studio",
+      "--user-data-dir=/daten/server"
+    ]
+  },
+  {
+    "kind": "studio",
+    "system": "win32",
+    "entry": "/repo/out/main/index.js",
+    "args": [
+      "/repo/out/main/index.js",
+      "--minimap-mcp-server=studio",
+      "--user-data-dir=/daten/server"
+    ]
+  },
+  {
+    "kind": "studio",
+    "system": "darwin",
+    "entry": null,
+    "args": [
+      "--minimap-mcp-server=studio",
+      "--user-data-dir=/daten/server"
+    ]
+  },
+  {
+    "kind": "studio",
+    "system": "darwin",
+    "entry": "/repo/out/main/index.js",
+    "args": [
+      "/repo/out/main/index.js",
+      "--minimap-mcp-server=studio",
+      "--user-data-dir=/daten/server"
+    ]
+  },
+  {
+    "kind": "studio",
+    "system": "linux",
+    "entry": null,
+    "args": [
+      "--minimap-mcp-server=studio",
+      "--user-data-dir=/daten/server",
+      "--ozone-platform=headless"
+    ]
+  },
+  {
+    "kind": "studio",
+    "system": "linux",
+    "entry": "/repo/out/main/index.js",
+    "args": [
+      "/repo/out/main/index.js",
+      "--minimap-mcp-server=studio",
+      "--user-data-dir=/daten/server",
+      "--ozone-platform=headless"
+    ]
+  },
+  {
+    "kind": "extensions",
+    "system": "win32",
+    "entry": null,
+    "args": [
+      "--minimap-mcp-server=extensions",
+      "--user-data-dir=/daten/server"
+    ]
+  },
+  {
+    "kind": "extensions",
+    "system": "win32",
+    "entry": "/repo/out/main/index.js",
+    "args": [
+      "/repo/out/main/index.js",
+      "--minimap-mcp-server=extensions",
+      "--user-data-dir=/daten/server"
+    ]
+  },
+  {
+    "kind": "extensions",
+    "system": "darwin",
+    "entry": null,
+    "args": [
+      "--minimap-mcp-server=extensions",
+      "--user-data-dir=/daten/server"
+    ]
+  },
+  {
+    "kind": "extensions",
+    "system": "darwin",
+    "entry": "/repo/out/main/index.js",
+    "args": [
+      "/repo/out/main/index.js",
+      "--minimap-mcp-server=extensions",
+      "--user-data-dir=/daten/server"
+    ]
+  },
+  {
+    "kind": "extensions",
+    "system": "linux",
+    "entry": null,
+    "args": [
+      "--minimap-mcp-server=extensions",
+      "--user-data-dir=/daten/server",
+      "--ozone-platform=headless"
+    ]
+  },
+  {
+    "kind": "extensions",
+    "system": "linux",
+    "entry": "/repo/out/main/index.js",
+    "args": [
+      "/repo/out/main/index.js",
+      "--minimap-mcp-server=extensions",
+      "--user-data-dir=/daten/server",
+      "--ozone-platform=headless"
+    ]
+  },
+  {
+    "kind": "minimap",
+    "system": "win32",
+    "entry": null,
+    "args": [
+      "--minimap-mcp-server=minimap",
+      "--user-data-dir=/daten/server"
+    ]
+  },
+  {
+    "kind": "minimap",
+    "system": "win32",
+    "entry": "/repo/out/main/index.js",
+    "args": [
+      "/repo/out/main/index.js",
+      "--minimap-mcp-server=minimap",
+      "--user-data-dir=/daten/server"
+    ]
+  },
+  {
+    "kind": "minimap",
+    "system": "darwin",
+    "entry": null,
+    "args": [
+      "--minimap-mcp-server=minimap",
+      "--user-data-dir=/daten/server"
+    ]
+  },
+  {
+    "kind": "minimap",
+    "system": "darwin",
+    "entry": "/repo/out/main/index.js",
+    "args": [
+      "/repo/out/main/index.js",
+      "--minimap-mcp-server=minimap",
+      "--user-data-dir=/daten/server"
+    ]
+  },
+  {
+    "kind": "minimap",
+    "system": "linux",
+    "entry": null,
+    "args": [
+      "--minimap-mcp-server=minimap",
+      "--user-data-dir=/daten/server",
+      "--ozone-platform=headless"
+    ]
+  },
+  {
+    "kind": "minimap",
+    "system": "linux",
+    "entry": "/repo/out/main/index.js",
+    "args": [
+      "/repo/out/main/index.js",
+      "--minimap-mcp-server=minimap",
+      "--user-data-dir=/daten/server",
+      "--ozone-platform=headless"
+    ]
+  },
+  {
+    "kind": "work-contexts",
+    "system": "win32",
+    "entry": null,
+    "args": [
+      "--minimap-mcp-server=work-contexts",
+      "--user-data-dir=/daten/server"
+    ]
+  },
+  {
+    "kind": "work-contexts",
+    "system": "win32",
+    "entry": "/repo/out/main/index.js",
+    "args": [
+      "/repo/out/main/index.js",
+      "--minimap-mcp-server=work-contexts",
+      "--user-data-dir=/daten/server"
+    ]
+  },
+  {
+    "kind": "work-contexts",
+    "system": "darwin",
+    "entry": null,
+    "args": [
+      "--minimap-mcp-server=work-contexts",
+      "--user-data-dir=/daten/server"
+    ]
+  },
+  {
+    "kind": "work-contexts",
+    "system": "darwin",
+    "entry": "/repo/out/main/index.js",
+    "args": [
+      "/repo/out/main/index.js",
+      "--minimap-mcp-server=work-contexts",
+      "--user-data-dir=/daten/server"
+    ]
+  },
+  {
+    "kind": "work-contexts",
+    "system": "linux",
+    "entry": null,
+    "args": [
+      "--minimap-mcp-server=work-contexts",
+      "--user-data-dir=/daten/server",
+      "--ozone-platform=headless"
+    ]
+  },
+  {
+    "kind": "work-contexts",
+    "system": "linux",
+    "entry": "/repo/out/main/index.js",
+    "args": [
+      "/repo/out/main/index.js",
+      "--minimap-mcp-server=work-contexts",
+      "--user-data-dir=/daten/server",
+      "--ozone-platform=headless"
+    ]
+  }
+]

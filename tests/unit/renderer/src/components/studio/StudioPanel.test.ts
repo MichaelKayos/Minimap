@@ -1,8 +1,8 @@
-import { useInterviewsStore } from '@src/renderer/src/stores/interviews'
-import { begin } from '@src/renderer/src/studio/interview'
+import { useInterviewsStore } from '@src/renderer/src/stores/studio-assistants/interviews'
+import { begin } from '@src/renderer/src/studio-assistants/interview'
 import { contract } from '@src/shared/contract'
 import { flushPromises } from '@vue/test-utils'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 import StudioAssignDialog from '@src/renderer/src/components/studio/StudioAssignDialog.vue'
 import StudioPanel from '@src/renderer/src/components/studio/StudioPanel.vue'
 import { useNewSessionStore } from '@src/renderer/src/stores/new-session'
@@ -16,6 +16,10 @@ import type { StudioSnapshot } from '@src/shared/studio/model'
 import { session } from '@tests/unit/builders'
 import { mountWithApp } from '@tests/unit/mount'
 import { sid } from '@tests/fakes/session-id'
+import { preloadStudioTabs } from '@tests/support/studio-tabs'
+
+// Die Reiter der Assistenten laden erst beim Zeigen (erweiterungen/31).
+beforeAll(preloadStudioTabs)
 
 let mounted: { unmount(): void } | undefined
 afterEach(() => {

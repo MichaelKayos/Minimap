@@ -28,6 +28,18 @@ const FAILURE_KINDS = [
   'unclear-start',
   /** Die Eingabe passt nicht, etwa ein leerer Name. */
   'invalid-input',
+  /** Der Prompt ist über der Grenze des Agenten-Turns; er wird nicht gekürzt (cli-aufrufe, Entscheidung P6). */
+  'too-large',
+  /**
+   * Gründe des Startdiensts (cli-aufrufe/08): Ein Zusatzargument oder eine Abweichung trifft ein festes Flag, die CLI
+   * nennt ein Flag nicht in `--help`, ein Wert passt nicht, das gewählte Programm passt nicht oder den Weg gibt es hier
+   * nicht. Der Lauf hält an und nennt den Grund als Wort.
+   */
+  'flag-locked',
+  'flag-unknown',
+  'value-invalid',
+  'program-incompatible',
+  'path-unsupported',
   /**
    * Diese Art von Verbindung darf den Eintrag nicht rufen (architecture/113,
    * ADR 0024): Er nennt sie nicht in `clients`. Der Router weist ab, kein Handler läuft.

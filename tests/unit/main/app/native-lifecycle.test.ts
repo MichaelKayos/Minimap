@@ -1,6 +1,22 @@
+import { jsonWindowProfile } from '@src/main/adapters/app-data/window-profile'
 import { it, expect, vi } from 'vitest'
 import { absolutePath } from '@src/shared/brands'
-import { allowClose, confirmHistory, nativeHistoryGuard, nativeFoldersFor } from '@src/main/app/native-lifecycle'
+import { parse } from 'valibot'
+import {
+  allowClose,
+  confirmHistory,
+  nativeHistoryGuard,
+  nativeOccupancy,
+  nativePreview
+} from '@src/main/app/native-lifecycle'
+import { createGuests } from '@src/main/app/guest-parts'
+import { createConnectionScopes } from '@src/main/page/connection-scope'
+import { nativeSessionId } from '@src/shared/sessions/native-values'
+import { fakeBrowserHost } from '@tests/fakes/browser-host'
+import { fakeFileWatcher } from '@tests/fakes/file-watcher'
+import { fakePtyPort } from '@tests/fakes/pty'
+import { memoryFiles } from '@tests/fakes/memory-files'
+import { nativeFoldersOf } from '@src/main/ipc/plugins/git/service'
 import { session } from '../../builders'
 import type { WindowConnection as Page } from '@src/main/ports/connection'
 import { fakePage } from '@tests/fakes/connection'
@@ -18,12 +34,11 @@ it('prüft vor und nach der Zustimmung auch Terminal-Sessions im Unterordner', a
   const child = session({ cwd: '/repo/src', location: 'app', status: 'running' })
   const rows = [child]
   const terminals = { isStartingIn: vi.fn(() => false), isResuming: () => false, isStopping: vi.fn(() => false) }
-  const folders = nativeFoldersFor(
+  const folders = nativeFoldersOf(
     'posix',
     { linkedFolders: async () => ['/other'], reserveShellFolder: () => ({ dispose: vi.fn() }) },
     { realPath: async (path) => path, directoryId: async (path) => path },
-    { environmentSessions: async () => rows },
-    terminals
+    nativeOccupancy('posix', () => ({ environmentSessions: async () => rows }), terminals)
   )
   expect(await folders.list(root)).toMatchObject({ value: [{ busy: true }, { busy: false }] })
   terminals.isStopping.mockReturnValueOnce(true)
@@ -185,4 +200,48 @@ it('prüft vor dem Stopp erneut, ob inzwischen ein weiteres Fenster geöffnet wu
   ids.push(2)
   if (typeof permission === 'object') await permission.stop()
   expect(native.stop).not.toHaveBeenCalled()
+})
+
+it('zeigt die Chat-Vorschau auf den Gästen des Kerns ohne Anmeldung des Studios (erweiterungen/30)', async () => {
+  const root = environment.path
+  const sessionId = parse(nativeSessionId, '027b2e9a-bffc-4d8c-89e2-10665685212b')
+  const source = { kind: 'url', origin: 'http://localhost:5173', route: '/' } as const
+  const rect = { x: 0, y: 0, width: 500, height: 400 }
+  const host = fakeBrowserHost()
+  const appData = {
+    inspect: vi.fn(),
+    removeHistoryVersion: vi.fn(),
+    read: vi.fn(),
+    readChecked: vi.fn(),
+    setKey: vi.fn(),
+    update: vi.fn()
+  }
+  const log = { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() }
+  const { scopeOf } = createConnectionScopes(vi.fn())
+  const parts = {
+    files: memoryFiles({}),
+    platform: { id: 'linux' as const, shellTerminal: () => ({ file: 'sh', name: 'sh', args: [], env: {} }) },
+    watcher: fakeFileWatcher(),
+    browserHost: () => host
+  }
+  const tabStore = jsonWindowProfile(appData, log).tabs
+  const guests = createGuests({ parts, watcher: parts.watcher, log, tabStore, scopeOf })
+  const claim = vi.fn(async () => ({ value: { path: root, key: 'folder', dispose: vi.fn() } }))
+  const folders = { claim, list: vi.fn(), claimWriter: vi.fn() }
+  const preview = nativePreview(parts, tabStore, scopeOf, log, fakePtyPort().port, folders, guests)
+  const owner = page(1)
+  const run = (action: Parameters<typeof preview.request>[2]['action']) =>
+    preview.request(owner, { environment: root, cwd: root }, { sessionId, action }, () => true)
+  await run({ kind: 'allow', origin: source.origin })
+  const tab = { tabId: 't1', source, check: true, prototypeId: sessionId }
+  expect(await preview.studio.openTab(owner, tab)).toEqual({ documentEpoch: 1 })
+  preview.studio.place(owner, 't1', { generation: 1, rect })
+  const info = await preview.studio.capture(owner, root, { tabId: 't1', documentEpoch: 1, rect })
+  if ('reason' in info) throw Error(info.reason)
+  const image = await run({ kind: 'capture', captureId: info.captureId, epoch: 1, tabId: 't1' })
+  expect(image).toMatchObject({ value: { image: expect.any(Uint8Array) } })
+  // Ohne Studio bleiben Studio-Tabs zu.
+  expect(await preview.studio.openTab(owner, { tabId: 's1', source })).toEqual({ reason: 'blocked-origin' })
+  preview.dispose()
+  guests.dispose()
 })

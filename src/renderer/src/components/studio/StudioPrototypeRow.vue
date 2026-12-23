@@ -42,6 +42,7 @@ const { menuAt, menuFromButton, keydown } = rowMenuEvents(emit)
       <AppIcon name="more" />
     </button>
     <span class="line source" :title="row.source">{{ row.source }}</span>
+    <span v-if="row.origin" class="line origin" data-test="prototype-origin">{{ row.origin }}</span>
     <span class="line session" :class="statusClass(row.status)" :title="row.statusWord">
       <span v-if="row.hasSession" class="status-dot" aria-hidden="true"></span>
       <span class="session-title">{{ row.session }}</span>

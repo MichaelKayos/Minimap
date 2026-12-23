@@ -5,22 +5,25 @@
  * `isError` und dem Grund als Wort hinaus, nie als Fehler des Protokolls.
  */
 import { isRecord } from '../util/as-object'
+import { mcpContent, type McpImage, type McpToolAnnotations } from './tool-content'
 
 /** Die Fassung des Protokolls, wenn der Client keine nennt. */
 const PROTOCOL_VERSION = '2025-06-18'
 
-/** Ein Werkzeug in `tools/list`. */
+/** Ein Werkzeug in `tools/list`; `annotations` und `outputSchema` wahlweise (agenten-zugriff/06), wie angegeben. */
 export interface McpTool {
   readonly name: string
   readonly description: string
   readonly inputSchema: object
+  readonly outputSchema?: object
+  readonly annotations?: McpToolAnnotations
 }
 
-/** Die Antwort auf einen Aufruf: ein Wert oder ein Grund, wahlweise mit Daten dazu. */
+/** Die Antwort auf einen Aufruf: ein Wert, wahlweise mit Bildern nach dem Text, oder ein Grund mit Daten dazu. */
 type McpCall = (
   tool: string,
   input: unknown
-) => Promise<{ ok: true; result?: unknown } | { reason: string; detail?: unknown }>
+) => Promise<{ ok: true; result?: unknown; images?: readonly McpImage[] } | { reason: string; detail?: unknown }>
 
 /** Was den Server ausmacht: sein Name, seine Werkzeuge und wer die Aufrufe beantwortet. */
 interface McpServer {
@@ -43,7 +46,7 @@ async function callTool(id: Id, params: unknown, call: McpCall) {
   const answer = await call(name, input ?? {})
   if ('reason' in answer)
     return reply(id, { isError: true, content: [{ type: 'text', text: refusalText(answer.reason, answer.detail) }] })
-  return reply(id, { content: [{ type: 'text', text: JSON.stringify(answer.result ?? { accepted: true }) }] })
+  return reply(id, { content: mcpContent(JSON.stringify(answer.result ?? { accepted: true }), answer.images) })
 }
 
 interface Request {

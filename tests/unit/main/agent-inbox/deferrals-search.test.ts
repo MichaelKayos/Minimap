@@ -1,3 +1,4 @@
+import { jsonInbox } from '@src/main/adapters/app-data/inbox-profile'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { absolutePath } from '@src/shared/brands'
 import { fakeAppData } from '@tests/fakes/app-data'
@@ -35,13 +36,13 @@ describe('Wiedervorlage ohne Modellaufruf', () => {
   it('berücksichtigt Änderung und Neustart und meldet jede Fälligkeit einmal je Fenster', () => {
     vi.useFakeTimers()
     const data = stored()
-    const first = createDeferrals(data)
+    const first = createDeferrals(jsonInbox(data))
     const due = Date.now() + 1000
     expect(first.change(root, input, { ...action, until: due })).toBe(true)
     first.change(root, input, { ...action, until: due + 500 })
-    expect(readInboxDeferrals(data, root, Date.now())).toEqual({ [question.id]: due + 500 })
+    expect(readInboxDeferrals(jsonInbox(data), root, Date.now())).toEqual({ [question.id]: due + 500 })
     first.dispose()
-    const second = createDeferrals(data)
+    const second = createDeferrals(jsonInbox(data))
     const left = vi.fn(),
       right = vi.fn()
     const a = second.watch(root, left),
@@ -59,7 +60,7 @@ describe('Wiedervorlage ohne Modellaufruf', () => {
   })
   it('nimmt eine Vertagung zurück und entfernt eine anderweitig beantwortete Frage', () => {
     vi.useFakeTimers()
-    const reminders = createDeferrals(stored())
+    const reminders = createDeferrals(jsonInbox(stored()))
     const watcher = reminders.watch(root, vi.fn())
     const until = Date.now() + 60000
     reminders.change(root, input, { ...action, until })

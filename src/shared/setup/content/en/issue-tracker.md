@@ -15,6 +15,21 @@ The workflow board in Minimap reads and writes these files. Keep to the formats 
 
 ## File formats
 
+### Product ideas
+
+Keep one idea per file, for example `{{tickets}}/ideen/03-search.md`. Use a unique number of at least two digits. The `ideen/` folder never counts as a feature.
+
+```markdown
+---
+title: "Search the project"
+description: "Find a ticket by its wording."
+---
+
+**Status:** offen
+```
+
+In the frontmatter of each feature's `spec.md`, list its ideas once, for example `ideas: ["ideen/03", "ideen/12"]`. Keep the number when renaming the file. Do not list features in the idea. Unknown numbers remain references. Only write `offen` or `verworfen`. The map derives `verfolgt` when a feature refers to the idea and `umgesetzt` when all such features are closed. A manual `verworfen` takes precedence.
+
 ### Feature: `spec.md`
 
 Every feature folder has a `spec.md` that starts with frontmatter:
@@ -118,7 +133,7 @@ The board's columns, status mapping and base folder are shared with the team in 
 
 ### Session templates: `.minimap/templates/`
 
-A session template is the first message for a session started from the board, with the places where it is offered. Each template is one file `<id>.md` with frontmatter (`name`, `description`, `entries`, `default`, `target`) and the prompt below it. Shared templates live in `.minimap/templates/`; personal ones in `templates/` in Minimap's user data folder. A personal template with the same id replaces the shared one for that user. The id is the file name: lowercase letters and digits in groups joined by single `-` (`bug-diagnose`). `entries` says where the template is offered: `ticket`, `bug-ticket`, `new-ticket`, `new-bug`, `new-feature`, `feature-session`, `epic-session` (a session in an epic), `session` (a session without a feature), `worktree` ("Merge …" on a worktree), and `auto-ticket` and `auto-bug-ticket` (the Autopilot starts them without a click at a ticket of type `task` or `bug`). When the session starts in a worktree, Minimap fills in `{{worktree}}` (its name), `{{branch}}` and `{{base}}`; otherwise they stay empty. Skills are written into the prompt text (`/grilling …`).
+A session template is the first message for a session started from the board, with the places where it is offered. Each template is one file `<id>.md` with frontmatter (`name`, `description`, `entries`, `default`, `target`) and the prompt below it. Shared templates live in `.minimap/templates/`; personal ones in `templates/` in Minimap's user data folder. A personal template with the same id replaces the shared one for that user. The id is the file name: lowercase letters and digits in groups joined by single `-` (`bug-diagnose`). `entries` says where the template is offered: `ticket`, `bug-ticket`, `new-ticket`, `new-bug`, `new-feature`, `feature-session`, `epic-session` (a session in an epic), `session` (a session without a feature), `worktree` ("Merge …" on a worktree), and `auto-ticket` and `auto-bug-ticket` (the Autopilot starts them without a click at a ticket of type `task` or `bug`). Which variables a template can use (such as `{{file}}`, `{{branch}}`, `{{ticket-title}}`), where they apply and what they give in this folder is listed in Minimap under Settings › Workflow › Templates › Variables; a variable that does not apply somewhere stays there as text. Skills are written into the prompt text (`/grilling …`).
 
 ### Worktree preparation: `.worktreeinclude` and `.minimap/worktree.json`
 

@@ -1,0 +1,11 @@
+/diagnosing-bugs .scratch/anmeldung/issues/01-login.md
+
+Read CLAUDE.md and docs/agents/issue-tracker.md first. Use .scratch/anmeldung/spec.md.
+
+File references:
+- docs/login.md
+- src/login.ts
+
+Reproduce the bug with a failing test before you fix it.
+
+Fix the bug in the ticket. First reproduce it with the steps and write a test that fails because of it. Then fix the cause, check the acceptance criteria and record the cause and the result in the ticket. Then tick every criterion that is met and checked, and move the ticket to the column "Nachprüfen": set stage: verify in the frontmatter. Do not set the status to resolved; the ticket is closed only after the review.

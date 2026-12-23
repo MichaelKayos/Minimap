@@ -3,7 +3,7 @@ import { childEntry, ROOT_ENTRY, type AbsolutePath } from '../../shared/brands'
 import type { EnvironmentFiles } from '../ports/environment-files'
 import type { InboxConnection, InboxIdentity, InboxLease, InboxPeer, InboxResult } from '../ports/inbox-host'
 import type { InboxJournal, JournalRefusal, OpenInboxJournal } from '../ports/inbox-journal'
-import type { GitCli } from '../ports/git-cli'
+import type { GitInbox } from '../ports/git'
 import type { InboxThreadWriter } from './thread-writer'
 import type { PublicationRequest } from './publication'
 import { sameBranch, resolveInboxRoot, type RootDependencies, type InboxRoot } from './inbox-root'
@@ -14,7 +14,7 @@ type PendingPublicationBase = Omit<PendingPublication, 'origin'>
 interface Parts extends RootDependencies {
   files: EnvironmentFiles
   writer: InboxThreadWriter
-  trackedInbox?: GitCli['trackedInbox']
+  trackedInbox?: GitInbox['trackedInbox']
 }
 type Handler = (channel: InboxRoot & InboxPeer, request: unknown) => Promise<unknown>
 const busy = { reason: 'busy' } as const
@@ -29,8 +29,8 @@ async function tracked(parts: Parts, root: InboxRoot) {
   if (root.checkout === null) return new Set<string>()
   if (!parts.trackedInbox) return
   const run = await parts.trackedInbox(root.root)
-  if ('reason' in run || run.exitCode !== 0) return
-  return new Set(run.stdout.split('\0').filter(Boolean))
+  if ('reason' in run) return
+  return new Set(run.value.split('\0').filter(Boolean))
 }
 
 // Nur noch nicht gesendete Befehle dürfen nach der Besitzübergabe über

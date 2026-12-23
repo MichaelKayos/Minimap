@@ -3,8 +3,8 @@ import { messagesFor } from '../../shared/i18n'
 
 type Section = 'goal' | 'source' | 'decisions' | 'artifacts' | 'questions' | 'nextStep'
 
-const de = messagesFor('de').inbox.handoffHeadings
-const en = messagesFor('en').inbox.handoffHeadings
+const de = messagesFor('de').agentMessages.handoffHeadings
+const en = messagesFor('en').agentMessages.handoffHeadings
 const headings: Readonly<Record<string, Section>> = {
   [de.goal.toLowerCase()]: 'goal',
   [en.goal.toLowerCase()]: 'goal',

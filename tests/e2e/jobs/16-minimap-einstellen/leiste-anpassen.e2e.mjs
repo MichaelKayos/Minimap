@@ -7,7 +7,7 @@ import { ribbonArea } from '../../support/shared.mjs'
 import { nordlicht } from '../../support/nordlicht.mjs'
 import { group, settingsButton, useStartState } from './ausgangslage.mjs'
 
-/** Die Knöpfe im Ribbon in ihrer Reihenfolge, Einstellungen und Ausklappen am Ende. */
+/** Die Knöpfe im Ribbon in ihrer Reihenfolge, Import & Sync, Einstellungen und Ausklappen am Ende. */
 const buttons = () => byRole('navigation', 'Bereiche').getByRole('button')
 
 nordlicht(({ openProject }) => {
@@ -24,8 +24,11 @@ nordlicht(({ openProject }) => {
       await test.step('Umgebung Nordlicht öffnen', async () => {
         await openProject()
         await expect(buttons().first()).toHaveAccessibleName(/^Workspace/)
-        // Acht Bereiche (mit dem Systemmonitor, systemmonitor/04), Einstellungen und Ausklappen.
-        await expect(buttons()).toHaveCount(10)
+        // Zehn Bereiche einschließlich Projektkarte, dazu Import & Sync, Einstellungen und Ausklappen.
+        await expect(buttons()).toHaveCount(13)
+        await expect(ribbonArea('projectMap')).toHaveAccessibleName('Projektkarte')
+        await expect(ribbonArea('pull-requests')).toBeAttached()
+        await expect(buttons().nth(10)).toHaveAccessibleName('Import & Sync')
       })
 
       await test.step('„Studio“ vor „Workspace“ ziehen', async () => {

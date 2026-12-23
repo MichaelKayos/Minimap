@@ -84,7 +84,7 @@ describe('EnvironmentView', () => {
     expect(html).not.toContain('class="fullscreen')
     expect(html).toContain('</main> <div class="parking" inert> </div>')
     expect(html).toMatch(
-      /<footer class="statusbar"> <svg[^>]*>.*?<\/svg> <span title="C:\/arbeit\/projekt">C:\/arbeit\/projekt<\/span> <\/footer> <\/div>$/
+      /<footer class="statusbar"> <svg[^>]*>.*?<\/svg> <span class="path" title="C:\/arbeit\/projekt">C:\/arbeit\/projekt<\/span> <\/footer> <\/div>$/
     )
     expect(html).not.toContain('operation-stack')
   })

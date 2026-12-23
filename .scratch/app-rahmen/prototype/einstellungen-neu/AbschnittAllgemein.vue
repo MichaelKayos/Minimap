@@ -3,8 +3,7 @@
  * Abschnitt „Allgemein“ (app-rahmen/83): Sprache, Fenster schließen, Automatisch speichern, dazu das Ribbon mit
  * Sichtbarkeit und Reihenfolge je Bereich (Schalter und Nach oben/Nach unten). Alles gilt für alle Ordner und sofort.
  */
-import InboxExchange from '@src/renderer/src/components/agent-inbox/InboxExchange.vue'
-import '@src/renderer/src/components/agent-inbox/inbox-view.css'
+import { usePluginSlotsStore } from '@src/renderer/src/stores/plugin-slots'
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { followValue } from '@src/shared/contract/follow-value'
 import { CLOSE_BUTTONS, type CloseButton } from '@src/shared/settings'
@@ -20,6 +19,7 @@ import AppIcon from '@src/renderer/src/components/ui/AppIcon.vue'
 import SettingsRow from './SettingsRow.vue'
 import { words } from './texte'
 
+const plugins = usePluginSlotsStore()
 const t = useMessages()
 const w = computed(() => words())
 const settings = useSettingsStore()
@@ -63,7 +63,12 @@ const slotOf = (area: RibbonArea): number => visible.value.indexOf(area)
   <SettingsRow :label="w.closeButton" setting="close-button">
     <span v-if="!trayAvailable" class="state">{{ w.trayMissing }}</span>
     <select v-model="closeButton" name="close-button">
-      <option v-for="option in CLOSE_BUTTONS" :key="option" :value="option" :disabled="option === 'tray' && !trayAvailable">
+      <option
+        v-for="option in CLOSE_BUTTONS"
+        :key="option"
+        :value="option"
+        :disabled="option === 'tray' && !trayAvailable"
+      >
         {{ w.closeButtons[option] }}
       </option>
     </select>
@@ -102,8 +107,5 @@ const slotOf = (area: RibbonArea): number => visible.value.indexOf(area)
     />
   </SettingsRow>
 
-  <h2 class="with-action" data-setting="inbox-exchange">
-    {{ t.inboxExchange.heading }}<span class="scope">{{ w.allFolders }}</span>
-  </h2>
-  <div class="settings-exchange"><InboxExchange /></div>
+  <component v-if="plugins.panes.inboxExchange" :is="plugins.panes.inboxExchange" />
 </template>

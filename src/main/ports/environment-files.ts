@@ -163,7 +163,7 @@ export type EntryKind = 'file' | 'folder' | 'link' | 'other'
 export interface FolderEntry {
   name: string
   kind: EntryKind
-  link?: LinkTarget | undefined
+  link?: PathLinkTarget | undefined
   stamp?: string | undefined
 }
 
@@ -193,7 +193,7 @@ export type Resolved =
   | { kind: 'unreachable'; reason: 'missing' | 'failed' }
 
 /** Wohin ein Verweis zeigt: auf eine Datei oder einen Ordner drinnen oder draußen, oder ins Leere. */
-export type LinkTarget = { kind: 'file' | 'folder'; where: 'inside' | 'outside' } | 'broken'
+export type PathLinkTarget = { kind: 'file' | 'folder'; where: 'inside' | 'outside' } | 'broken'
 
 /** Bytes vom Anfang einer Datei. `size`: ihre Größe beim Öffnen; `version` nur, wenn `data` die ganze Datei ist. */
 export interface FileBytes {

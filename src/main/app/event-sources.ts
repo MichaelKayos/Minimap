@@ -7,7 +7,7 @@
 import type { AbsolutePath } from '../../shared/brands'
 import { createEnvironmentWatch } from '../environment'
 import { disposeAll } from '../lifecycle'
-import type { AppData } from '../ports/app-data'
+import type { BoardConfig } from '../ports/board-config'
 import type { Disposable } from '../ports/disposable'
 import type { EnvironmentFiles } from '../ports/environment-files'
 import type { EventSink } from '../ports/event-sink'
@@ -19,7 +19,7 @@ import { createTicketEventSource, workflowConfigOf, type Board } from '../workfl
 interface EventSourceParts {
   watcher: FileWatcher
   files: EnvironmentFiles
-  appData: AppData
+  boardConfig: BoardConfig
   events: Pick<EventSink, 'publish'>
   board: Pick<Board, 'watch'>
   log: Pick<Logger, 'error'>
@@ -27,11 +27,11 @@ interface EventSourceParts {
 
 /** `sessions` entsteht im Zusammenbau erst nach den Fenstern; gefragt wird es erst beim Öffnen. */
 export function environmentEventSources(parts: EventSourceParts, sessions: () => Pick<Sessions, 'watchStatus'>) {
-  const { watcher, files, appData, events, board, log } = parts
+  const { watcher, files, boardConfig, events, board, log } = parts
   const environments = createEnvironmentWatch({ watcher, events, log })
   const tickets = createTicketEventSource({
     events,
-    configOf: (environment) => workflowConfigOf({ appData, files }, environment),
+    configOf: (environment) => workflowConfigOf({ boardConfig, files }, environment),
     log
   })
   const snapshots = board.watch.onSnapshot(

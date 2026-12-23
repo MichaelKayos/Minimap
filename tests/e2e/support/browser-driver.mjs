@@ -130,10 +130,22 @@ export function browserDriver(main, windowIdOf) {
               contents.sendInputEvent({ type: 'mouseUp', x: 10, y: 10, button: 'left', clickCount: 1 })
               return ''
             case 'bounds': {
-              const view = electron.BaseWindow.getAllWindows()
-                .flatMap((window) => window.contentView.children)
-                .find((child) => child instanceof electron.WebContentsView && child.webContents.id === contents.id)
-              return view ? JSON.stringify(view.getBounds()) : ''
+              // Die View steht in einem Container, der sie auf den sichtbaren Teil zuschneidet (`clippedPlacement`):
+              // gesucht wird im Baum der Views, gemeldet ihr Rechteck im Fenster (Lage des Containers plus ihre).
+              const find = (parent, x, y) => {
+                for (const child of parent.children) {
+                  const box = child.getBounds()
+                  if (child instanceof electron.WebContentsView && child.webContents.id === contents.id)
+                    return { ...box, x: x + box.x, y: y + box.y }
+                  const inner = find(child, x + box.x, y + box.y)
+                  if (inner) return inner
+                }
+                return undefined
+              }
+              const found = electron.BaseWindow.getAllWindows()
+                .map((window) => find(window.contentView, 0, 0))
+                .find(Boolean)
+              return found ? JSON.stringify(found) : ''
             }
           }
           return 'unbekannt'

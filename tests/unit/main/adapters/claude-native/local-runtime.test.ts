@@ -11,6 +11,7 @@ import { environmentFiles } from '@src/main/adapters/node-files/text-files'
 import type { Print } from '@src/main/adapters/claude-native/access'
 import { nativeOpen, nativeStart, providerAnswer } from '@src/shared/sessions/native-provider'
 import type { NativeEvent } from '@src/shared/sessions/native-session'
+import { cliCallsOver } from '@tests/fakes/cli-calls'
 
 // Keine Anmeldedaten übernehmen. Nur der Test leitet die echte CLI an einen
 // lokalen Ersatz für die Messages-API und simuliert das angemeldete Konto.
@@ -153,7 +154,12 @@ function adapter(file: string) {
       shellVariables: async () => ({})
     },
     { available: async () => true, permissions: async () => ({}) },
-    environmentFiles
+    environmentFiles,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    cliCallsOver(print)
   )
 }
 

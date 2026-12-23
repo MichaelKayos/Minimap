@@ -1,0 +1,66 @@
+{
+  "example": {
+    "requestKey": "example-budget-1",
+    "content": {
+      "type": "budget",
+      "minutes": 90,
+      "tasks": [
+        { "id": "repro", "label": "Importfehler nachstellen", "minutes": 20 },
+        { "id": "fix", "label": "Parser korrigieren", "minutes": 45 },
+        { "id": "test", "label": "Regressionstest ergänzen", "minutes": 25 },
+        { "id": "docs", "label": "Dokumentation aktualisieren", "minutes": 15 }
+      ]
+    }
+  },
+  "answer": { "minutes": 90, "taskIds": ["fix", "repro", "test"] },
+  "invalid": [
+    {
+      "name": "doppelte Aufgaben-ID",
+      "content": {
+        "type": "budget",
+        "minutes": 90,
+        "tasks": [
+          { "id": "fix", "label": "Parser korrigieren", "minutes": 45 },
+          { "id": "fix", "label": "Test ergänzen", "minutes": 25 }
+        ]
+      },
+      "path": "/content/tasks/1/id",
+      "rule": "unique_ids"
+    },
+    {
+      "name": "keine Aufgabe",
+      "content": { "type": "budget", "minutes": 90, "tasks": [] },
+      "path": "/content/tasks",
+      "rule": "too_few"
+    },
+    {
+      "name": "Budget über einen Tag",
+      "content": { "type": "budget", "minutes": 1441, "tasks": [{ "id": "fix", "label": "Fix", "minutes": 45 }] },
+      "path": "/content/minutes",
+      "rule": "out_of_range"
+    },
+    {
+      "name": "Aufgabe ohne Dauer",
+      "content": { "type": "budget", "minutes": 90, "tasks": [{ "id": "fix", "label": "Fix" }] },
+      "path": "/content/tasks/0/minutes",
+      "rule": "required"
+    },
+    {
+      "name": "Dauer nicht ganzzahlig",
+      "content": { "type": "budget", "minutes": 90, "tasks": [{ "id": "fix", "label": "Fix", "minutes": 4.5 }] },
+      "path": "/content/tasks/0/minutes",
+      "rule": "whole_number"
+    },
+    {
+      "name": "fremdes Feld",
+      "content": {
+        "type": "budget",
+        "minutes": 90,
+        "tasks": [{ "id": "fix", "label": "Fix", "minutes": 45 }],
+        "start": true
+      },
+      "path": "/content/start",
+      "rule": "unknown_field"
+    }
+  ]
+}

@@ -32,12 +32,3 @@ export const designSystemApply = {
   /** Warum Wählen, Ignorieren oder Rückgängig nicht ging, als Wort. */
   reasons: { changed: 'Prototyp inzwischen geändert', gone: 'Nicht mehr da', other: 'Nicht gespeichert' }
 }
-
-/** Die Zeilen der Auftragsdatei dazu (D12, D21), Teil von `studio.handoff.document`. */
-export const designSystemHandoffWords = {
-  designSystem: (path: string) => `Designsystem: \`${path}\`, verbindlich`,
-  designRule: 'Nutze für Farben, Schrift, Abstände und Radien nur die `--ds-*`-Variablen des Designsystems.',
-  applyInstruction: (path: string) =>
-    `Übernimm die Leitlinien und Komponenten des Designsystems \`${path}\` in diesen Prototyp: Passe Aufbau, Komponenten und Zustände an die Leitlinien an. Nutze für Farben, Schrift, Abstände und Radien nur die \`--ds-*\`-Variablen aus dem Block \`<style data-design-system>\`; ändere diesen Block nicht, Minimap setzt ihn.`,
-  applyHint: 'Schreibe hier kurz, was du übernommen hast und was offen bleibt.'
-}

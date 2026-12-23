@@ -8,7 +8,6 @@ import { useInboxStore } from '@src/renderer/src/stores/inbox'
 import { ticket, openBoard } from './workflow-fixture'
 import ReviewPage from '@src/renderer/src/components/workflow/ReviewPage.vue'
 import { useWorkflowNavigationStore } from '@src/renderer/src/stores/workflow-navigation'
-import ReviewThreads from '@src/renderer/src/components/agent-inbox/ReviewThreads.vue'
 import ReviewChat from '@src/renderer/src/components/workflow/ReviewChat.vue'
 const path = '.scratch/a/issues/01-test.md'
 const reference = { ticket: path, threadId: uid(3), environment: uid(1) }
@@ -151,18 +150,6 @@ it('beendet nur die beantwortete Rückfrage und erhält den Bezug zur ursprüngl
   expect(store.thread(path)?.messages).toHaveLength(3)
 })
 
-it('meldet eine fehlgeschlagene Chatliste und zeigt nach erneutem Laden die Prüfchats', async () => {
-  const api = createFakeApi()
-  api.inbox.reviewThreads.mockResolvedValueOnce({ reason: 'unavailable' }).mockResolvedValueOnce({ threads: [thread] })
-  const { wrapper } = mountWithApp(ReviewThreads, { api })
-  close = () => wrapper.unmount()
-  await flushPromises()
-  expect(wrapper.get('[role="status"]').text()).toContain('Prüfchat nicht verfügbar')
-  await wrapper.get('button').trigger('click')
-  await flushPromises()
-  expect(wrapper.find('[role="status"]').exists()).toBe(false)
-  expect(wrapper.text()).toContain(path)
-})
 it('verwirft eine offen gebliebene Frage und behält ihren Text zum Ändern', async () => {
   const api = createFakeApi()
   const pending = { path, recipient: 'agent:tester', body: 'Hängt', requestId: uid(7) }

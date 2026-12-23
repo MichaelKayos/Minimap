@@ -188,5 +188,14 @@ export function chokidarFileWatcher({
   }
 }
 
-/** Der Wächter der App. */
+/** Der Wächter der App; ihn bekommt nur der Verteiler (`createWatchHubs`, architecture/137). */
 export const fileWatcher = chokidarFileWatcher()
+
+/** Der Pfad ohne Verweise für den Verteiler; `undefined`, wenn es ihn nicht gibt. */
+export async function realPathOf(path: string): Promise<string | undefined> {
+  try {
+    return await realpath(path)
+  } catch {
+    return undefined
+  }
+}

@@ -2,6 +2,8 @@
 import { computed, ref, shallowRef, watch } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
 import { useWorkflowsStore } from '../../stores/workflows'
+import { useWorkflowSkillsStore } from '../../stores/workflow-skills'
+import { newestPublished, skillMenu, type SkillMode } from '../../workflows/skill-dialog'
 import { libraryTemplates, workflowFile, type LibraryAction } from '../../workflows/library'
 import { validateWorkflow } from '../../../../shared/workflows/validation'
 import type { WorkflowDefinition } from '../../../../shared/workflows/model'
@@ -17,6 +19,7 @@ const emit = defineEmits<{
   choose: [action: LibraryAction]
   accept: []
   transfer: []
+  skill: [mode: SkillMode]
 }>()
 const store = useWorkflowsStore()
 const t = useMessages()
@@ -29,7 +32,20 @@ const title = computed(() => {
   if (props.action === 'archive' && archived.value) return l.value.unarchive
   return l.value[props.action]
 })
+/** Das Menü nennt die Fassung, wie der Dialog des Skills (workflows/32). */
+const subtitle = computed(() => {
+  if (props.action !== 'menu' || !doc.value) return undefined
+  if (archived.value) return l.value.archived
+  return doc.value.version ? l.value.published + ' · ' + doc.value.version : l.value.draft
+})
 const examples = computed(() => libraryTemplates(l.value))
+const skills = useWorkflowSkillsStore()
+/** Nur die neueste veröffentlichte Fassung bietet den Skill an (workflows/32, S3, S15). */
+const skillModes = computed(() => {
+  const id = doc.value?.id
+  if (!id || !doc.value?.version || store.conflict) return []
+  return newestPublished(store.listing.items, id)?.file === store.base?.file ? skillMenu(skills.rows[id]) : []
+})
 const example = ref(props.example ?? '')
 const versions = computed(() =>
   store.listing.items.filter((i) => i.id === doc.value?.id && i.file !== store.base?.file)
@@ -126,7 +142,10 @@ watch(
   >
     <form @submit.prevent="submit">
       <header class="dialog-heading">
-        <h1 id="workflow-action-title">{{ title }}</h1>
+        <div>
+          <h1 id="workflow-action-title">{{ title }}</h1>
+          <p v-if="subtitle" class="subtitle">{{ subtitle }}</p>
+        </div>
         <button
           class="button quiet close"
           type="button"
@@ -152,6 +171,17 @@ watch(
             @click="emit('choose', item.action)"
           >
             {{ item.text }}
+          </button>
+          <button
+            v-for="mode in skillModes"
+            :key="mode"
+            type="button"
+            class="button"
+            :data-action="'skill-' + mode"
+            :disabled="busy"
+            @click="emit('skill', mode)"
+          >
+            {{ t.workflows.skillDialog.menu[mode] }}
           </button>
         </div>
         <WorkflowVersionPicker

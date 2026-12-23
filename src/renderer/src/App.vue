@@ -7,7 +7,7 @@ import { useProjectStartStore } from './stores/project-start'
 import { useWindowStart } from './composables/use-window-start'
 import EnvironmentLoading from './components/frame/EnvironmentLoading.vue'
 import StartPage from './components/start/StartPage.vue'
-import TitleBar from './components/frame/TitleBar.vue'
+import TitleBarShell from './components/frame/TitleBarShell.vue'
 import { liveText } from './composables/use-announcer'
 import { followOnce, useFollowers } from './composables/use-followers'
 import { appView } from './frame/app-view'
@@ -27,6 +27,12 @@ import { questionMarkOpens } from './util/typing-target'
 // Die Umgebung lädt nach (performance/04): Sie bringt xterm.js mit, rund 1 MB. Die Startseite bleibt im Einstieg,
 // ein eigener Teil kostete beim Start rund 70 ms (performance/04, Nachmessung, Paket 6.18).
 const GitRequirement = defineAsyncComponent(() => import('./components/setup/GitRequirement.vue'))
+// Menü und Suche sind sofort da, der Projektteil mit Layout und Verlauf erst in einer Umgebung.
+const TitleBar = defineAsyncComponent({
+  loader: () => import('./components/frame/TitleBar.vue'),
+  loadingComponent: TitleBarShell,
+  delay: 0
+})
 const project = useProjectStartStore()
 const EnvironmentView = defineAsyncComponent({
   loader: () => {
@@ -94,7 +100,8 @@ const { rows, retry } = useWindowStart()
   <!-- Die Titelzeile über jeder Ansicht (app-rahmen/28); darunter rollt nur die Ansicht. -->
   <!-- `data-claude`: der Stand der Prüfung, für die E2E (app-rahmen/32). -->
   <div class="app-frame" :data-claude="startup.claude?.state">
-    <TitleBar :environment="view === 'environment' && environment ? environment : undefined" />
+    <TitleBar v-if="view === 'environment' && environment" :environment="environment" />
+    <TitleBarShell v-else />
     <GitRequirement v-if="view !== 'loading'" :key="environment?.path ?? 'start'" :project="!!environment" />
     <!-- `lined`: die eine Linie unter der Titelzeile, in jeder Ansicht über die ganze Breite (app-rahmen/67). -->
     <div class="app-view lined" :class="{ fixed: view === 'environment' }">

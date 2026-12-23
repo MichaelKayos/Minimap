@@ -6,5 +6,10 @@ export const nativeExecution = {
   copy: 'Copy output',
   elapsed: (seconds: string) => seconds + ' s',
   open: 'Open file',
-  awaiting: 'Waiting for output…'
+  awaiting: 'Waiting for output…',
+  /** Code history (native-agent-sessions/48): group, line, diff and jump into the review. */
+  changes: (count: number) => (count === 1 ? '1 file changed' : count + ' files changed'),
+  line: (line: number) => 'Line ' + line,
+  reviewLine: (line: number) => 'Review line ' + line,
+  copyDiff: 'Copy diff'
 }

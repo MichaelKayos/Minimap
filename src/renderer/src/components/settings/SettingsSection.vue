@@ -1,14 +1,16 @@
 <script setup lang="ts">
 /**
  * Welche Komponente einen Abschnitt der Seite Einstellungen zeigt (app-rahmen/84): je Abschnitt des Registers
- * (`settings/settings-sections.ts`) genau eine Zeile. Jede Komponente lädt erst, wenn ihr Abschnitt zu sehen ist.
+ * (`settings/settings-sections.ts`) genau eine Zeile, außer der Gruppe, die eine Kern-Erweiterung mitbringt
+ * (Behälter `settingsGroups`). Jede Komponente lädt erst, wenn ihr Abschnitt zu sehen ist.
  */
-import { defineAsyncComponent, type Component } from 'vue'
+import { computed, defineAsyncComponent, type Component } from 'vue'
 import type { SectionId } from '../../settings/settings-sections'
+import { usePluginSlotsStore } from '../../stores/plugin-slots'
 
 const lazy = defineAsyncComponent
 
-const SECTIONS: Record<SectionId, Component> = {
+const SECTIONS: Partial<Record<SectionId, Component>> = {
   // Allgemein (app-rahmen/85)
   general: lazy(() => import('./SettingsGeneralSection.vue')),
 
@@ -24,20 +26,11 @@ const SECTIONS: Record<SectionId, Component> = {
   // Anbieter › Verbindungen und Diagnose (app-rahmen/86)
   connections: lazy(() => import('./SettingsProviderChecks.vue')),
 
+  // Anbieter › Aufruf (cli-aufrufe/10)
+  calls: lazy(() => import('./ProviderCallSection.vue')),
+
   // Anbieter › Ollama (ollama-integration/09, G23)
   ollama: lazy(() => import('./ProviderOllama.vue')),
-
-  // Inbox › Nachrichten (app-rahmen/87)
-  'inbox-messages': lazy(() => import('./SettingsInboxMessages.vue')),
-
-  // Inbox › Ausführung (app-rahmen/87)
-  'inbox-execution': lazy(() => import('./SettingsInboxExecution.vue')),
-
-  // Inbox › Kommunikation (app-rahmen/87)
-  'inbox-communication': lazy(() => import('./SettingsInboxCommunication.vue')),
-
-  // Inbox › Verbindungen und Diagnose (app-rahmen/87)
-  'inbox-connections': lazy(() => import('./SettingsInboxConnections.vue')),
 
   // Autopilot (app-rahmen/89)
   autopilot: lazy(() => import('./SettingsAutopilot.vue')),
@@ -55,9 +48,17 @@ const SECTIONS: Record<SectionId, Component> = {
   'mcp-server': lazy(() => import('./SettingsMcpServerGroup.vue'))
 }
 
-defineProps<{ section: SectionId }>()
+const props = defineProps<{ section: SectionId }>()
+const slots = usePluginSlotsStore()
+/** Die Gruppe einer Kern-Erweiterung (Entscheidungen, agent-driven-interactions/10) bringt sie selbst mit. */
+const shown = computed(() => SECTIONS[props.section] ?? slots.settingsGroups[props.section])
 </script>
 
 <template>
-  <component :is="SECTIONS[section]" />
+  <component v-if="shown" :is="shown" />
+  <component
+    v-else-if="section.startsWith('inbox-') && slots.panes.inboxSettings"
+    :is="slots.panes.inboxSettings"
+    :section="section"
+  />
 </template>

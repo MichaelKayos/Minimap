@@ -1,3 +1,5 @@
+import { jsonCallFiles } from '@src/main/adapters/app-data/call-files'
+import { jsonNativeHistory } from '@src/main/adapters/app-data/native-history'
 import { it, expect, vi } from 'vitest'
 import { absolutePath, entryPath } from '@src/shared/brands'
 import { fakeNativeProvider } from '@tests/fakes/native-agent-provider'
@@ -8,17 +10,30 @@ import { createNativeSessions } from '@src/main/sessions/native-sessions'
 import * as v from 'valibot'
 import { nativeMessage } from '@src/shared/sessions/native-provider'
 import { useLanguage } from '@src/shared/i18n/current'
-import { independentMaterialBudget, independentReviewTasks } from '@src/shared/workflow/independent-review'
+import { independentMaterialBudget } from '@src/shared/workflow/independent-review'
+import { catalogueTexts, type PromptTextOf } from '@src/shared/prompts/text-of'
+import { createPrompts } from '@src/main/prompts'
+import { PROMPT_CATALOGUE } from '@src/shared/prompts/catalogue'
+import { fakeAppData } from '@tests/fakes/app-data'
 
 const root = absolutePath('/app')
 const entry = entryPath('feature.ts')
 const original = 'export const ready=true'
 const fixture = { [entry]: original, 'ticket.md': '- [ ] Offen', '.minimap/workflow.json': '{}' }
-function setup() {
+function setup(promptText?: PromptTextOf) {
   const files = memoryFiles(fixture)
   const provider = fakeNativeProvider()
   const permit = vi.fn(() => true)
-  const sessions = createNativeSessions(nativeAppData(), provider, fakeNativeFolders(), files, permit)
+  const sessions = createNativeSessions(
+    jsonNativeHistory(nativeAppData()),
+    provider,
+    fakeNativeFolders(),
+    files,
+    permit,
+    undefined,
+    [],
+    { promptText }
+  )
   const input = {
     providerId: provider.id,
     model: 'm',
@@ -115,9 +130,43 @@ it('nimmt den Auftrag je Sprache aus dem gemeinsamen Text', async () => {
     useLanguage('en')
     await run()
     const prompt = (send.mock.calls[0] as unknown as [{ prompt: string }])[0].prompt
-    expect(prompt.startsWith(independentReviewTasks.en + '\n')).toBe(true)
+    expect(prompt.startsWith(catalogueTexts('en')('review.independent') + '\n')).toBe(true)
     expect(prompt).toContain('abnehmen')
   } finally {
     useLanguage('de')
   }
+})
+
+// cli-aufrufe/16: Die Aufgabe kommt aus dem Dienst der Prompttexte, mit Abweichungen und in der Sprache der App.
+const base = PROMPT_CATALOGUE.texts.en['review.independent']
+const own = base.replace('Review independently.', 'Review strictly.')
+function prompts(text: string) {
+  const stored = { texts: { 'review.independent': { en: { text, base } } } }
+  return createPrompts({
+    file: jsonCallFiles(fakeAppData({ readChecked: () => ({ ok: true, value: stored }) })).prompts,
+    language: () => 'en',
+    log: { info: vi.fn(), warn: vi.fn() }
+  })
+}
+it('nimmt eine Abweichung des Auftrags aus dem Dienst und liest das Material nie nach Platzhaltern', async () => {
+  const service = prompts(own)
+  const { run, input, provider, reply } = setup((id) => service.filled(id))
+  const send = vi.fn(async (_: { prompt: string }) => ({ value: reply }))
+  provider.review = send
+  input.brief = 'Prüfe {{block.untrusted}} und {{revision}}'
+  expect(await run()).toHaveProperty('value')
+  const prompt = send.mock.calls[0]![0].prompt
+  expect(
+    prompt.startsWith(catalogueTexts('en')('review.independent').replace('independently', 'strictly') + '\n')
+  ).toBe(true)
+  expect(prompt).toContain('"brief":"Prüfe {{block.untrusted}} und {{revision}}"')
+})
+it('weist eine Abweichung ohne Urteilswörter ab; die Antwort wird weiter nach ihnen geparst', async () => {
+  const service = prompts(own)
+  expect(service.setOverride('review.independent', 'de', own.replace('Review: abnehmen — …', 'abnehmen'))).toEqual({
+    reason: 'locked-part'
+  })
+  const { run, provider, reply } = setup((id) => service.filled(id))
+  provider.review = async () => ({ value: reply.replace('Review: abnehmen', 'Review: passt') })
+  expect(await run()).toEqual({ reason: 'invalid-result' })
 })

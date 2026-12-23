@@ -1,0 +1,9 @@
+{
+  "args": [
+    "--mode",
+    "plan"
+  ],
+  "env": {
+    "PATH": "/usr/bin"
+  }
+}

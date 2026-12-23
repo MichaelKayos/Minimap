@@ -18,6 +18,8 @@ import { useMessages } from '../../composables/use-i18n'
 import { useWorkContextDraftsStore } from '../../stores/work-context-drafts'
 import { useWorkContextsStore } from '../../stores/work-contexts'
 import { editorView, type WorkContextView } from '../../work-contexts/editor'
+import { usePluginStates } from '../../composables/use-plugin-states'
+import WorkContextPullRequests from './WorkContextPullRequests.vue'
 import WorkContextConflicts from './WorkContextConflicts.vue'
 import WorkContextSuggestions from './WorkContextSuggestions.vue'
 import WorkContextEventPrompts from './WorkContextEventPrompts.vue'
@@ -33,6 +35,7 @@ import { useReviewReturnStore } from '../../stores/work-context-review-return'
 const props = defineProps<{ id: string }>()
 
 const t = useMessages()
+const { running } = usePluginStates()
 const contexts = useWorkContextsStore()
 const drafts = useWorkContextDraftsStore()
 const structure = useWorkContextStructureStore()
@@ -107,6 +110,11 @@ async function discard(): Promise<void> {
       @details="details = !details"
     />
     <div v-if="shown && context" class="body">
+      <WorkContextPullRequests
+        v-if="running.has('pull-requests') && view === 'content' && !details"
+        :id="id"
+        :locked="locked || context.state === 'paused'"
+      />
       <WorkContextDetails v-if="details" :id="detailsId" :context="context" :title="shown.title" :locked="locked" />
       <fieldset class="plain" :disabled="locked">
         <WorkContextConflicts :context="context" />

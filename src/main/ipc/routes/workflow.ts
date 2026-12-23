@@ -1,3 +1,4 @@
+import type { CostProfile } from '../../ports/cost-profile'
 /** Anfragen des Bereichs Workflow-Board. */
 import { join } from 'node:path'
 import type { AbsolutePath } from '../../../shared/brands'
@@ -6,7 +7,7 @@ import { processLanguage } from '../../../shared/i18n/current'
 import type { PathPlatform } from '../../../shared/path-containment'
 import { normalizeConfig } from '../../../shared/workflow/config'
 import type { Logger } from '../../ports/logger'
-import type { AppData } from '../../ports/app-data'
+import type { BoardConfig } from '../../ports/board-config'
 import type { WindowRegistry } from '../../ports/window-registry'
 import type { AppFiles } from '../../host'
 import type { EnvironmentFiles } from '../../ports/environment-files'
@@ -17,9 +18,7 @@ import type { TemplateFileOrigin } from '../../../shared/workflow/templates'
 import {
   saveConfigState,
   keepsConfigPrompts,
-  extraDecisions,
   createReviewNotes,
-  createEpicSessions,
   decideTicket,
   createSerially,
   storedWorkflowEntry,
@@ -69,6 +68,7 @@ import { environmentPathIn } from './window'
 import type { IndependentState, IndependentSwitch } from '../../../shared/workflow/independent-review'
 import { quickRoutes } from './quick-accept'
 import { reviewAssetRoutes } from './review-assets'
+import { featureAutopilotRoutes } from './feature-autopilot'
 import type { Connection } from '../../ports/connection'
 
 /** Was die Routen des Boards brauchen. Kommt aus dem Zusammenbau (`app/compose.ts`). */
@@ -83,7 +83,8 @@ export interface WorkflowParts extends ReviewParts {
   images: ImageResources
   /** Das Board: Gedächtnis des Lesens, Warteschlange und Wächter der Fenster (architecture/94). */
   board: Board
-  appData: AppData
+  costProfile: CostProfile
+  boardConfig: BoardConfig
   appFiles: Pick<AppFiles, 'file'>
   registry: Pick<WindowRegistry, 'environmentOf' | 'environmentPages'>
   /** „Datei öffnen“ eines Tickets aus einem Worktree (worktree-management/12). */
@@ -140,22 +141,26 @@ async function rootProblem(
 }
 
 export function routeWorkflow(router: AppRouter, parts: WorkflowParts): Disposable {
-  const { files, appData, registry } = parts
+  const { files, boardConfig, reviewProfile, registry } = parts
   const environmentPathOf = environmentPathIn(registry)
-  const notes = createReviewNotes(appData)
+  const notes = createReviewNotes(reviewProfile)
   const serial = createSerially()
+  /** Ohne Anbieter der Gespräche, oder wenn er dort keine führt, der Ordner des Fensters (erweiterungen/27). */
   async function notesRoot(sender: Connection) {
-    if (!parts.inboxCoordinator) return environmentPathOf(sender)
-    return (await reviewBinding(sender, registry, parts.inboxCoordinator))?.root
+    const threads = parts.reviewThreads?.()
+    if (!threads) return environmentPathOf(sender)
+    const binding = await reviewBinding(sender, registry, threads)
+    return binding === 'none' ? environmentPathOf(sender) : binding?.root
   }
-  const extras = extraDecisions(appData)
-  const epicSessions = createEpicSessions(appData, parts.pathPlatform)
+  const extras = reviewProfile.extras
+  const epicSessions = parts.costProfile.epics
   const history = parts.board?.state?.reviewHistory
   return router.area(workflow, {
     reviewHistory: (_, sender) => history?.read(environmentPathOf(sender)) ?? null,
     setReviewHistory: (enabled, sender) => history?.set(environmentPathOf(sender), enabled) ?? null,
     ...quickRoutes(parts, notes, serial, notesRoot, boardWriteOf),
     ...reviewAssetRoutes(parts, environmentPathOf, boardWriteOf),
+    ...featureAutopilotRoutes(parts, environmentPathOf, boardWriteOf),
     extraChoices: (scope, sender) => extras.read(environmentPathOf(sender), scope),
     chooseExtra: (input, sender) => {
       const root = environmentPathOf(sender)
@@ -252,7 +257,7 @@ export function routeWorkflow(router: AppRouter, parts: WorkflowParts): Disposab
       const environmentPath = environmentPathOf(sender)
       const before = await workflowState(parts, environmentPath)
       if (before.source === 'repo') return { kind: 'exists' as const, state: before }
-      const carried = before.source === 'local' ? storedWorkflowEntry(appData, environmentPath) : undefined
+      const carried = before.source === 'local' ? storedWorkflowEntry(boardConfig, environmentPath) : undefined
       const written = await writeRepoConfig(
         files,
         environmentPath,

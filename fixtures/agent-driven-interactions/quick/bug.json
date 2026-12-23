@@ -1,0 +1,46 @@
+{
+  "example": {
+    "requestKey": "fehler-1",
+    "content": {
+      "type": "bug",
+      "subject": "Ein Fehler beim Import",
+      "platforms": [
+        { "id": "windows", "label": "Windows" },
+        { "id": "mac", "label": "macOS" },
+        { "id": "linux", "label": "Linux" }
+      ]
+    }
+  },
+  "answer": {
+    "platformId": "windows",
+    "steps": "1. CSV öffnen\n2. Import starten\n3. <script>alert(1)</script> eingeben",
+    "expected": "Alle 18 Zeilen erscheinen",
+    "actual": "$(rm -rf ~) steht im Feld, 0 Zeilen"
+  },
+  "invalid": [
+    {
+      "name": "Plattform doppelt",
+      "content": { "type": "bug", "subject": "Import", "platforms": [{ "id": "win", "label": "A" }, { "id": "win", "label": "B" }] },
+      "path": "/content/platforms/1/id",
+      "rule": "unique_ids"
+    },
+    {
+      "name": "keine Plattform",
+      "content": { "type": "bug", "subject": "Import", "platforms": [] },
+      "path": "/content/platforms",
+      "rule": "too_few"
+    },
+    {
+      "name": "Betreff fehlt",
+      "content": { "type": "bug", "platforms": [{ "id": "win", "label": "A" }, { "id": "mac", "label": "B" }] },
+      "path": "/content/subject",
+      "rule": "required"
+    },
+    {
+      "name": "vorausgefüllte Schritte als fremdes Feld",
+      "content": { "type": "bug", "subject": "Import", "platforms": [{ "id": "win", "label": "A" }, { "id": "mac", "label": "B" }], "steps": "x" },
+      "path": "/content/steps",
+      "rule": "unknown_field"
+    }
+  ]
+}

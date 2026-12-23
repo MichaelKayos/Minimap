@@ -40,7 +40,7 @@ import type { TerminalScreen } from '../../shared/terminal'
 import { poll } from '../../shared/util/follow'
 import type { EnvironmentFiles } from '../ports/environment-files'
 import type { Logger } from '../ports/logger'
-import type { HandoffJournal } from './handoff-journal'
+import type { HandoffJournal } from '../ports/studio-profile'
 import { freezeHandoff, type HandoffRequest } from './handoff-write'
 
 /** Das `claude attach` einer Session in der App, genau das, was beim Fragen lief. */
@@ -413,6 +413,12 @@ export function createHandoffQueue(parts: HandoffQueueParts) {
       if (!record || state === 'sent' || state === 'discarded') return { reason: 'gone' }
       return answer(save(environment, record, 'discarded'))
     },
+
+    /**
+     * Wie viele Aufträge dieses Laufs angelegt werden, warten oder gerade getippt werden (N5, wie `pending`):
+     * Arbeit, nach der Beenden und Abschalten des Studios fragen (erweiterungen/36).
+     */
+    running: (): number => creating.size + live.size,
 
     /**
      * Ob für den Prototyp oder die Session in dieser Umgebung ein Auftrag

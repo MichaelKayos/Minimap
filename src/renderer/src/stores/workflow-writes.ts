@@ -8,7 +8,7 @@ import { defineStore } from 'pinia'
 import { ref, shallowRef } from 'vue'
 import type { PendingLink } from '../../../shared/contract/workflow'
 import { columnOf } from '../../../shared/workflow/board'
-import type { Feature, ManualStatus, Ticket, TicketChange } from '../../../shared/workflow/model'
+import type { Feature, ManualStatus, Ticket, BoardTicketChange } from '../../../shared/workflow/model'
 import { api } from '../app/api'
 import { m } from '../composables/use-i18n'
 import { errorText, fileProblemMessage } from '../errors/readable-error'
@@ -109,7 +109,7 @@ export const useWorkflowWritesStore = defineStore('workflow-writes', () => {
    * Anwenden stehen; ebenso nach einem Fehler beim Schreiben. `true`, wenn sie
    * geschrieben ist. `success`: der Hinweis danach, auf Wunsch mit Aktion.
    */
-  async function update(path: string, change: TicketChange, success?: string | WorkflowNotice): Promise<boolean> {
+  async function update(path: string, change: BoardTicketChange, success?: string | WorkflowNotice): Promise<boolean> {
     const current = findTicket(path)
     if (!current) return false
     if (saving.value.has(path)) {
@@ -209,13 +209,13 @@ export const useWorkflowWritesStore = defineStore('workflow-writes', () => {
 
   /** Session-ID ans Ticket, auf Wunsch neue Spalte; ändert sich die Datei gleichzeitig, einmal mit dem neuen Stand. */
   async function ticketLinkWritten(link: TicketLink & { sessionId: SessionId }): Promise<boolean> {
-    const change: TicketChange = { kind: 'linkSession', sessionId: link.sessionId, stage: link.stage }
+    const change: BoardTicketChange = { kind: 'linkSession', sessionId: link.sessionId, stage: link.stage }
     const first = await ticketLinkAttempt(link.path, change)
     return first === 'again' ? (await ticketLinkAttempt(link.path, change)) === 'saved' : first === 'saved'
   }
 
   /** Ein Versuch: `again`, wenn sich das Ticket inzwischen geändert hat und der neue Stand da ist. */
-  async function ticketLinkAttempt(path: string, change: TicketChange): Promise<'saved' | 'again' | 'failed'> {
+  async function ticketLinkAttempt(path: string, change: BoardTicketChange): Promise<'saved' | 'again' | 'failed'> {
     const current = findTicket(path)
     if (!current) return 'failed'
     const result = await api.workflow.update({ path, hash: current.hash, change }).catch(() => undefined)

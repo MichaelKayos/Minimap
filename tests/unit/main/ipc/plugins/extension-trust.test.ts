@@ -1,3 +1,4 @@
+import { jsonExtensions } from '@src/main/adapters/app-data/extension-profile'
 /**
  * Die Vertrauensfrage im Lader (erweiterungen/11, Q7): Erweiterungen aus `.minimap/extensions/` starten erst nach dem
  * Vertrauen für den Ordner, gebunden an den Hash über ihren Inhalt. Ändert sich eine Datei, liefert das Protokoll
@@ -14,6 +15,7 @@ import { environmentFiles } from '@src/main/adapters/node-files/text-files'
 import { APP_FILES } from '@src/main/ports/app-data'
 import { createUserExtensions } from '@src/main/ipc/plugins/user-extensions'
 import { failingAppData, memoryAppData } from '@tests/fakes/app-data'
+import { tryFileSymlink } from '@tests/file-symlink'
 
 let temp: string
 let first: AbsolutePath
@@ -48,7 +50,7 @@ function loader(appData = memoryAppData().appData) {
     userFolder: absolutePath(join(temp, 'nutzerdaten')),
     appVersion: '0.1.0',
     reserved: [],
-    data: appData
+    data: jsonExtensions(appData, { error: () => {} })
   })
 }
 
@@ -144,18 +146,16 @@ describe('Ändert sich der Inhalt, startet sie nicht, bis erneut vertraut wurde'
     expect((await extensions.respond(extensionUrl('team', 'dist/renderer.js', scope))).status).toBe(404)
   })
 
-  // Datei-Links legt Windows ohne Entwicklermodus nicht an (EPERM); dort prüft der Ordner-Verweis darunter.
-  it.skipIf(process.platform === 'win32')(
-    'Verweise im Ordner einer Erweiterung zählen nicht und werden nicht geliefert',
-    async () => {
-      const extensions = loader()
-      await writeFile(join(temp, 'draussen.js'), 'export default {}')
-      await symlink(join(temp, 'draussen.js'), join(first, '.minimap/extensions/team/dist/link.js'))
-      await extensions.trust(first, hashes(await extensions.list(first)))
-      const scope = (await extensions.list(first)).find(({ id }) => id === 'team')?.scope
-      expect((await extensions.respond(extensionUrl('team', 'dist/link.js', scope))).status).toBe(404)
-    }
-  )
+  it('Verweise im Ordner einer Erweiterung zählen nicht und werden nicht geliefert', async ({ skip }) => {
+    const extensions = loader()
+    await writeFile(join(temp, 'draussen.js'), 'export default {}')
+    // Datei-Links legt Windows ohne Entwicklermodus nicht an (EPERM); dort prüft der Ordner-Verweis darunter.
+    if (!(await tryFileSymlink(join(temp, 'draussen.js'), join(first, '.minimap/extensions/team/dist/link.js'))))
+      skip('Datei-Symlinks sind ohne zusätzliche Rechte nicht verfügbar.')
+    await extensions.trust(first, hashes(await extensions.list(first)))
+    const scope = (await extensions.list(first)).find(({ id }) => id === 'team')?.scope
+    expect((await extensions.respond(extensionUrl('team', 'dist/link.js', scope))).status).toBe(404)
+  })
 
   it('ein Ordner-Verweis wird nicht geliefert, ein echter Unterordner schon', async () => {
     const extensions = loader()

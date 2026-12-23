@@ -1,14 +1,19 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, shallowRef } from 'vue'
 import type { Delivery } from '../../../../shared/agent-inbox/delivery'
+import type { JobSummary } from '../../../../shared/agent-inbox/jobs'
 import type { SessionId } from '../../../../shared/brands'
 import type { InboxMessage } from '../../../../shared/agent-inbox/model'
 import { nameOf } from '../../agent-inbox/threads'
+import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'
+import { useInboxChatOpenStore } from '../../stores/inbox-chat-open'
 import { useInboxDelivery } from '../../stores/inbox-delivery'
 import { useInboxStore } from '../../stores/inbox'
+import InboxDeliveryActions from './InboxDeliveryActions.vue'
 import InboxDeliveryDialog from './InboxDeliveryDialog.vue'
 import InboxDeliveryStatus from './InboxDeliveryStatus.vue'
+import InboxJobDialog from './InboxJobDialog.vue'
 import InboxTranscriptDialog from './InboxTranscriptDialog.vue'
 
 const props = defineProps<{ message: InboxMessage }>()
@@ -16,7 +21,11 @@ const delivery = useInboxDelivery()
 const inbox = useInboxStore()
 const draft = ref(false)
 const transcript = ref<{ id: SessionId; name: string; attempt: number }>()
+const job = shallowRef<JobSummary>()
+const jobFailed = ref<string>()
+const chats = useInboxChatOpenStore()
 const t = useMessages()
+const thread = computed(() => inbox.snapshot.threads.find(({ id }) => id === props.message.threadId))
 const rows = computed(() => delivery.byMessage.get(props.message.id) ?? [])
 
 function recipient(id: string): string {
@@ -25,6 +34,23 @@ function recipient(id: string): string {
 
 function openTranscript(row: Delivery): void {
   if (row.sessionId) transcript.value = { id: row.sessionId, name: recipient(row.recipient), attempt: row.attempt }
+}
+
+async function openJob(id: string): Promise<void> {
+  jobFailed.value = undefined
+  const result = await api.inboxJobs.list().catch(() => ({ reason: 'unavailable' }))
+  job.value = 'value' in result ? result.value.find((item) => item.deliveryId === id) : undefined
+  if (!job.value) jobFailed.value = id
+}
+
+function closeJob(): void {
+  job.value = undefined
+  draft.value = false
+}
+
+function jump(threadId: string, messageId: string): void {
+  closeJob()
+  void chats.openChat(threadId, messageId)
 }
 
 function closeTranscript(): void {
@@ -43,13 +69,31 @@ function closeTranscript(): void {
       </button>
     </li>
   </ul>
-  <InboxDeliveryDialog v-if="draft && !transcript" :message="message" :deliveries="rows" @close="draft = false">
+  <InboxDeliveryDialog v-if="draft && !transcript && !job" :message="message" :deliveries="rows" @close="draft = false">
     <template #transcript="{ delivery: row }">
-      <button v-if="row.sessionId" class="button quiet" type="button" @click="openTranscript(row)">
-        {{ t.inbox.transcript.open }}
-      </button>
+      <InboxDeliveryActions
+        :delivery="row"
+        :failed="jobFailed === row.id"
+        @transcript="openTranscript(row)"
+        @decide="openJob(row.id)"
+        @open="jump"
+      />
     </template>
   </InboxDeliveryDialog>
+  <InboxJobDialog
+    v-if="job"
+    :key="job.deliveryId"
+    :job="job"
+    :message="message"
+    :title="thread?.title ?? ''"
+    :from="nameOf(message.from, inbox.profiles, t.inbox.owner)"
+    :to="nameOf(job.recipient, inbox.profiles, t.inbox.owner)"
+    :archived="thread?.lifecycle === 'archived'"
+    @changed="closeJob"
+    @open="jump"
+    @close="job = undefined"
+    @refresh="openJob(job.deliveryId)"
+  />
   <InboxTranscriptDialog
     v-if="transcript"
     :session-id="transcript.id"

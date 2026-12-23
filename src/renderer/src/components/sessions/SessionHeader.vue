@@ -16,6 +16,8 @@ import PaneMenu from '../frame/PaneMenu.vue'
 import PaneCloseButton from '../frame/PaneCloseButton.vue'
 import ResumeButton from './ResumeButton.vue'
 import SplitSessionButton from './SplitSessionButton.vue'
+import SessionPluginEntry from './SessionPluginEntry.vue'
+import { usePluginSlotsStore } from '../../stores/plugin-slots'
 import type { SessionId } from '../../../../shared/brands'
 
 /**
@@ -42,6 +44,7 @@ const inventory = useSessionsStore()
 
 const mainView = useViewStore()
 const notices = useNoticesStore()
+const slots = usePluginSlotsStore()
 const t = useMessages()
 const session = computed(() => sessionOf(props.sessions, props.sessionId))
 const handle = usePaneHandle(() => props.pane)
@@ -107,6 +110,12 @@ const active = computed(() => mainView.isSplit && props.pane !== undefined && ma
         ><span v-if="ending" class="spinner small" aria-hidden="true"></span>{{ statusText }}</span
       >
       <div class="actions">
+        <SessionPluginEntry v-if="sessionId && !reading" :session-id="sessionId" />
+        <component
+          v-if="sessionId && !reading && slots.panes.devBrowserEntry"
+          :is="slots.panes.devBrowserEntry"
+          :session-id="sessionId"
+        />
         <NativeTerminalLink :id="sessionId" />
         <button v-if="takeOver" type="button" class="button take-over" @click="$emit('take-over')">
           {{ t.environment.sessionHeader.takeOver }}

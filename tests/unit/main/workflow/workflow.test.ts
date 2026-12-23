@@ -411,6 +411,12 @@ describe('Schreiben', () => {
       kind: 'invalid',
       reason: 'name'
     })
+    expect(
+      await createFeature(write({ config: other }), { slug: 'ideen', title: 'Ideen', description: '', complete: true })
+    ).toEqual({
+      kind: 'invalid',
+      reason: 'name'
+    })
     expect(await createFeature(write({ config: other }), { slug: 'con', title: 'x', description: '' })).toEqual({
       kind: 'invalid',
       reason: 'reserved'

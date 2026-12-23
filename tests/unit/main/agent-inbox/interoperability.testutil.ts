@@ -1,3 +1,4 @@
+import { jsonInbox } from '@src/main/adapters/app-data/inbox-profile'
 import { randomUUID } from 'node:crypto'
 import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -72,7 +73,7 @@ async function setup(root: AbsolutePath) {
     listWorktrees: async () => ({ reason: 'missing' })
   })
   const claims = createInboxClaims(coordinator)
-  const data = createAppData(file)
+  const data = jsonInbox(createAppData(file))
   const access = createInboxAccess(data, coordinator)
   const binding = await coordinator.resolve(root)
   if ('reason' in binding) throw new Error(binding.reason)

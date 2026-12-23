@@ -4,6 +4,7 @@
  * Konfiguration, keiner holt vom Remote. Ein Commit geht nur als voller Hash an
  * `git`, eine Datei nur nach `--` und mit `--literal-pathspecs`.
  */
+import { isSafeRefName } from '../../../shared/git/ref-name'
 import { LOCAL_BRANCHES_FORMAT, REMOTE_BRANCHES_FORMAT } from '../../../shared/git/branches'
 import { MESSAGE_FORMAT } from '../../../shared/git/commit-details'
 import { HISTORY_FORMAT, isFullHash, MAX_HISTORY_COMMITS, MAX_MERGED_COMMITS } from '../../../shared/git/history'
@@ -104,13 +105,15 @@ export function gitBarCommands(inRepo: InRepo): GitBarCli {
         `--format=${LOCAL_BRANCHES_FORMAT}`,
         'refs/heads'
       ]),
-    remoteBranches: (repo) =>
-      inRepo(repo, [
-        ...READ,
-        'for-each-ref',
-        '--sort=-committerdate',
-        `--format=${REMOTE_BRANCHES_FORMAT}`,
-        'refs/remotes/origin'
-      ])
+    remoteBranches: (repo, remote = 'origin') =>
+      !isSafeRefName(remote)
+        ? Promise.resolve(REFUSED)
+        : inRepo(repo, [
+            ...READ,
+            'for-each-ref',
+            '--sort=-committerdate',
+            `--format=${REMOTE_BRANCHES_FORMAT}`,
+            'refs/remotes/' + remote
+          ])
   }
 }

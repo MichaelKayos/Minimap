@@ -12,6 +12,7 @@ import { fakePtyPort } from '../../../fakes/pty'
 import { createConnectionScopes } from '@src/main/page/connection-scope'
 import type { ClaudeProcess } from '@src/main/ports/claude-cli'
 import { fakeFileWatcher } from '../../../fakes/file-watcher'
+import { cliCallsOn } from '@tests/fakes/cli-calls'
 
 /** Der Ordner dieser Datei: eine Umgebung, die es gibt. */
 export const folder = absolutePath(import.meta.dirname)
@@ -90,7 +91,7 @@ export function dependencies(
   }
   return {
     platform: { id: host },
-    cli: claudeCli({ runClaude }),
+    cli: claudeCli(cliCallsOn({ runClaude })),
     data: claudeData(places, { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() }, fakeFileWatcher()),
     files: environmentFiles,
     sessionIdOf,

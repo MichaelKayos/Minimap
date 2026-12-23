@@ -1,5 +1,5 @@
 import * as v from 'valibot'
-import { instanceId } from './sessions/provider-offer'
+import { instanceId } from './sessions/provider-target'
 
 export const quotaWindow = v.object({
   group: v.optional(v.pipe(v.string(), v.nonEmpty(), v.maxLength(100))),

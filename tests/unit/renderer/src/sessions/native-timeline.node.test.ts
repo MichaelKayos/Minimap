@@ -1,8 +1,8 @@
 import { it, expect } from 'vitest'
 import { parse } from 'valibot'
-import { nativeEvent } from '@src/shared/sessions/native-session'
+import { storedNativeEvent } from '@src/shared/sessions/native-session'
 import { conversation } from '@src/shared/contract/native'
-import { createTimeline, grouped, type NativeRow } from '@src/renderer/src/sessions/native-timeline'
+import { createTimeline, grouped, groupSummary, type NativeRow } from '@src/renderer/src/sessions/native-timeline'
 
 const sessionId = '75cc9116-cc41-48df-a12e-8daf5cd164a1'
 const config = { cwd: '/repo', model: 'm', profile: 'read-only', effort: null }
@@ -11,7 +11,8 @@ function setup() {
   const timeline = createTimeline(rows)
   let sequence = 0
   function record(data: object) {
-    const event = parse(nativeEvent, { sessionId, runId: 'one', sequence: ++sequence, ...data })
+    // Gelesen wie aus dem Journal: so kommen auch Altformen (`thinking-delta`) durch.
+    const event = parse(storedNativeEvent, { sessionId, runId: 'one', sequence: ++sequence, ...data })
     timeline.activity(event)
     return event
   }
@@ -85,17 +86,64 @@ it('erhält kompakte Historien mit ausgesparten Zwischenständen', () => {
   expect(() => parseEvents([start, last, first])).toThrow()
 })
 
-it('fasst die Denkschritte eines Laufs in einer Zeile zusammen; Tokens bekommen keine (ollama-integration/08)', () => {
+it('gruppiert benachbarte Dateiänderungen, Befehle bleiben einzeln mit ihrem Befund', () => {
+  const { rows, record, report } = setup()
+  report({ action: 'file', actionId: 'f1', target: 'src/a.ts', status: 'completed' })
+  report({ action: 'file', actionId: 'f2', target: 'src/b.ts', status: 'failed' })
+  report({ actionId: 'c1', status: 'failed', exitCode: 1 })
+  report({ actionId: 'c2', status: 'failed', exitCode: 1 })
+  report({ action: 'file', actionId: 'f3', target: 'src/c.ts', status: 'completed' })
+  record({ kind: 'completed' })
+  expect(grouped(rows)).toMatchObject([
+    {
+      kind: 'changes',
+      items: [{ event: { tool: { target: 'src/a.ts' } } }, { event: { tool: { target: 'src/b.ts' } } }]
+    },
+    { kind: 'event', event: { tool: { actionId: 'c1' } } },
+    { kind: 'event', event: { tool: { actionId: 'c2' } } },
+    { kind: 'changes', items: [{ event: { tool: { target: 'src/c.ts' } } }] },
+    { kind: 'event', event: { kind: 'completed' } }
+  ])
+})
+it('bewahrt bei einer erneuten Prüfung den ersten Befund mit Exit-Code und Ausgabe', () => {
+  const { rows, record, report } = setup()
+  const output = { text: 'FAIL parse.test.ts:12', truncated: false }
+  report({ actionId: 'first', status: 'failed', exitCode: 1, output })
+  report({ actionId: 'first', status: 'completed', exitCode: 0 })
+  report({ actionId: 'again', status: 'completed', exitCode: 0 })
+  record({ kind: 'completed' })
+  expect(grouped(rows)).toMatchObject([
+    { kind: 'event', event: { tool: { actionId: 'first', status: 'failed', exitCode: 1, output } } },
+    { kind: 'event', event: { tool: { actionId: 'again', status: 'completed', exitCode: 0 } } },
+    { kind: 'event', event: { kind: 'completed' }, recovered: true }
+  ])
+})
+it('fasst eine Gruppe nie als erledigt zusammen, solange ein Fehler oder Unbekanntes darin steht', () => {
+  const { rows, report } = setup()
+  report({ action: 'file', actionId: 'f1', target: 'a.ts', status: 'completed' })
+  report({ action: 'file', actionId: 'f2', target: 'b.ts', status: 'failed' })
+  report({ action: 'file', actionId: 'f3', target: 'c.ts' })
+  const [group] = grouped(rows)
+  if (group?.kind !== 'changes') throw new Error('keine Gruppe')
+  expect(groupSummary(group.items)).toEqual({ total: 3, done: 2, state: 'failed', issues: ['b.ts'] })
+  expect(groupSummary(group.items.slice(0, 1))).toEqual({ total: 1, done: 1, state: 'completed', issues: [] })
+  expect(groupSummary([group.items[0]!, group.items[2]!])).toEqual({ total: 2, done: 1, state: 'running', issues: [] })
+})
+
+it('zeigt gespeicherte Denkschritte von Ollama (`thinking-delta`) als eine Überlegung; Tokens bekommen keine Zeile', () => {
   const { rows, record } = setup()
   record({ kind: 'thinking-delta', text: 'Hm, ' })
   record({ kind: 'thinking-delta', text: 'erst lesen.' })
   record({ kind: 'usage', inputTokens: 146, outputTokens: 21 })
-  expect(rows).toMatchObject([{ id: 'e2', kind: 'event', event: { kind: 'thinking-delta', text: 'Hm, erst lesen.' } }])
+  expect(rows).toEqual([
+    { id: 'r2', kind: 'reasoning', text: 'Hm, erst lesen.', redacted: false, state: 'running', durationMs: 0 }
+  ])
   record({ kind: 'failed', reason: 'step-limit', reusable: true })
   record({ kind: 'thinking-delta', text: 'Neu' })
-  expect(rows.map((row) => row.kind === 'event' && row.event.kind)).toEqual([
-    'thinking-delta',
+  expect(rows.map((row) => (row.kind === 'event' ? row.event.kind : row.kind))).toEqual([
+    'reasoning',
     'failed',
-    'thinking-delta'
+    'reasoning'
   ])
+  expect(rows[0]).toMatchObject({ state: 'interrupted' })
 })

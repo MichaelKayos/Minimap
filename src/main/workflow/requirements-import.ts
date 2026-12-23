@@ -178,6 +178,7 @@ const freshEpics = (plan: ImportPlan): WorkflowEpic[] =>
     .map(({ id, title, description }) => ({
       id,
       title,
+      features: [],
       description: description.replace(/\s+/g, ' ').trim().slice(0, MAX_EPIC_DESCRIPTION)
     }))
 

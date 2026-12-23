@@ -1,3 +1,4 @@
+import { jsonExtensions } from '@src/main/adapters/app-data/extension-profile'
 /**
  * Was der Lader dem Erweiterungs-Host-Prozess gibt (erweiterungen/12): die Haupt-Teile der bereiten Erweiterungen aus
  * den Nutzerdaten und aus vertrauten Ordnern, als geprüfter Code. Aus einem Ordner nur Bytes mit dem Hash der Lesung
@@ -12,6 +13,12 @@ import { absolutePath, type AbsolutePath } from '@src/shared/brands'
 import { extensionUrl } from '@src/shared/extension-api/hosting'
 import { environmentFiles } from '@src/main/adapters/node-files/text-files'
 import { createUserExtensions } from '@src/main/ipc/plugins/user-extensions'
+import { createExtensionHost } from '@src/main/ipc/plugins/extension-host'
+import { routeUserExtensions } from '@src/main/ipc/routes/user-extensions'
+import { userExtensions } from '@src/shared/contract/user-extensions'
+import type { WindowConnection as Page } from '@src/main/ports/connection'
+import { fakePage } from '@tests/fakes/connection'
+import { routeHarness } from '@tests/support/route-harness'
 import { memoryAppData } from '@tests/fakes/app-data'
 
 let temp: string
@@ -55,7 +62,7 @@ const loader = (safeMode = false, files: typeof environmentFiles = environmentFi
     userFolder: absolutePath(users),
     appVersion: '0.1.0',
     reserved: [],
-    data: memoryAppData().appData,
+    data: jsonExtensions(memoryAppData().appData, { error: () => {} }),
     safeMode
   })
 
@@ -181,6 +188,36 @@ describe('Erweiterungen geschlossener Ordner (erweiterungen/11, 12)', () => {
     extensions.release(folder)
     await trusted(extensions, third)
     expect(await keys(extensions)).toEqual(['zaehler', 'team.f2', 'team.f3'])
+  })
+})
+
+describe('Ein Name, der schon im Register steht (erweiterungen/19, Kriterium 8)', () => {
+  it('schaltet auch den Haupt-Teil ab: der Host startet ihn nicht, die Liste und extension.disabled nennen name-conflict', async () => {
+    // `canvas` ist eine Kern-Erweiterung: Dieselbe `id` aus den Nutzerdaten steht schon im Register.
+    await extension(users, 'canvas', 'export default {}')
+    const extensions = loader()
+    await extensions.list()
+    const notify = vi.fn()
+    const supervisor = createExtensionHost({
+      start: () => ({ dispose: vi.fn(), onExit: vi.fn() }),
+      parts: () => extensions.mainParts(),
+      disabled: () => [],
+      safeMode: false,
+      notify,
+      log: { error: vi.fn(), info: vi.fn() }
+    })
+    await supervisor.refresh()
+    expect((await supervisor.parts()).map(({ key }) => key)).toEqual(['zaehler'])
+    // `notify` sendet `user-extensions.disabled` und `extension.disabled` (`extension-host-parts.ts`).
+    expect(notify).toHaveBeenCalledWith('canvas', 'name-conflict')
+    const window = fakePage(1)
+    const harness = routeHarness<Page>((router) =>
+      routeUserExtensions(router, extensions, { environmentOf: () => null }, { ...supervisor, restart: vi.fn() })
+    )
+    const listed = await harness.call(userExtensions.list, undefined, window)
+    expect(listed.find(({ id }) => id === 'canvas')?.state).toEqual({ kind: 'failed', reason: 'name-conflict' })
+    expect(listed.find(({ id }) => id === 'zaehler')?.state).toEqual({ kind: 'ready' })
+    supervisor.dispose()
   })
 })
 

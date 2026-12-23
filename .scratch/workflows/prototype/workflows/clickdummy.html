@@ -954,7 +954,7 @@ svg{display:block;flex:none}small,.small{font-size:12px}small,.muted,label,summa
 .palette,.inspect,.drawer{overflow:auto;background:var(--sidebar);padding:14px;flex:none;min-height:0}
 .palette{width:159px;padding:14px 8px;border-right:1px solid var(--line)}.palette button{padding:9px 6px;font-size:13px;width:100%;border-radius:var(--radius-s)}.palette b{display:block;padding:3px 6px 10px}
 .inspect,.drawer{width:292px;border-left:1px solid var(--line);overflow-wrap:anywhere}.inspect h3,.drawer h3{margin:2px 0;font-size:16px}.inspect .button,.drawer .button,.strip .button{font-size:13px;padding:5px 8px;min-height:30px}
-.stage{position:relative;overflow:hidden;flex:1;min-width:0;touch-action:none;background-size:24px 24px;background-color:var(--base);cursor:grab}.stage>svg{width:100%;height:100%;user-select:none}.stage:active{cursor:grabbing}.node{cursor:pointer;outline:none}.node:hover .outline,.node:focus-visible .outline,.wire:hover{stroke:var(--accent);stroke-width:2.5}.floating{position:absolute;left:12px;bottom:12px;background:var(--surface);border:1px solid var(--line-strong);display:flex;align-items:center;padding:2px;gap:4px;border-radius:7px;font-size:12px}.floating button{color:var(--text)}
+.stage{position:relative;overflow:hidden;flex:1;min-width:0;touch-action:none;background-size:24px 24px;background-color:var(--base);cursor:grab}.stage>svg{width:100%;height:100%;user-select:none}.stage:active{cursor:grabbing}.node{cursor:pointer;outline:none}.node:hover .outline:not(.state),.node:focus-visible .outline:not(.state),.wire:hover{stroke:var(--accent);stroke-width:2.5}.node:hover .state~.ring:not(.on){stroke:var(--line-hover)}.floating{position:absolute;left:12px;bottom:12px;background:var(--surface);border:1px solid var(--line-strong);display:flex;align-items:center;padding:2px;gap:4px;border-radius:7px;font-size:12px}.floating button{color:var(--text)}
 .stage .message{position:absolute;top:10px;left:10px;right:10px;background:var(--surface);padding:8px 10px;border:1px solid var(--line-strong);border-radius:7px;font-size:13px}
 label{display:block;font-size:13px;margin:12px 0}label :is(input:not([type=checkbox]),textarea,select){width:100%;display:block;margin-top:5px}input,textarea,select{max-width:100%;color:var(--text)}textarea{resize:vertical;min-height:92px}input[type=checkbox]{accent-color:var(--accent)}details{border-top:1px solid var(--line);margin:14px 0;padding-top:12px}summary{cursor:pointer;font-weight:600}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.6 var(--mono);padding:12px;background:var(--inset);border:1px solid var(--line);border-radius:7px}
 dialog{background:var(--surface);color:var(--text);border:1px solid var(--line-strong);border-radius:12px;width:min(528px,94vw);max-height:88dvh;overflow:auto;padding:20px}dialog::backdrop{background:var(--backdrop)}dialog h2{margin:0;font-size:var(--text-l)}dialog .foot{margin-top:20px;justify-content:flex-end}.drawer{position:absolute;right:0;top:40px;bottom:0;z-index:5;width:min(340px,100%);border-color:var(--line-strong)}.pad{padding:24px;overflow:auto;min-width:0;flex:1}.empty{padding:40px;text-align:center;color:var(--muted)}.chip{background:var(--inset);border:1px solid var(--line);border-radius:4px;padding:2px 6px;color:var(--muted);font-size:12px}
@@ -994,6 +994,7 @@ button:focus-visible,summary:focus-visible,.node:focus-visible{outline-offset:-2
 .empty h3{margin:0;color:var(--text);font-size:16px}
 .strip>.cut{max-width:min(36vw,340px);font-size:14px;font-weight:650}
 .strip .button{min-height:32px}
+.strip .playbtn{min-width:8.4em}
 .editor .strip+.strip{padding-block:6px;gap:6px;background:var(--base)}
 .strip .seg button{min-height:28px}
 .strip button:focus-visible,.icon:focus-visible{outline-offset:-2px}
@@ -1124,16 +1125,45 @@ let w={i,name:labels[i],v:['1.2','2.1','1.4','1.0','1.0'][i],draft:false,nodes,e
 let prev=snapshot(w);prev.v=(+w.v-0.1).toFixed(1);prev.nodes[1].name='Plan';prev.nodes[1].agent=1;w.versions.push(prev,snapshot(w));return w
 }
 function snapshot(w){let {versions,...rest}=w;return copy(rest)}
+const SKILLS=['claim-pr','ui-clickdummy','implement-ticket','implement-feature','ready-for-orchestrator','product-review','integration-review','foundation-review','design-system-audit','live-check','feature-discovery-research','continuous-product-intelligence','testing','impeccable','simplify','research','security-review','grilling','code-review','tdd']
+// Projekt-Skills aus .claude/skills/ als Workflows, nach den fünf Beispielen angehängt (die README-Links zählen die Position).
+// Schritt: [Art, Name, Spalte, Zeile, Agent oder Befehl, Skill, Ausgabe, Anweisung]. Kante: [von, nach, Bedingung]. Der Ja-Weg steht zuerst, außer nach einer Prüfung ohne Mensch (dort der Weg der Simulation).
+const skillSpecs=[
+{skill:'ui-clickdummy',name:'UI clickdummy|UI-Clickdummy',v:'1.3',steps:[[0,'Start',0,1],[3,'Clarify questions|Fragen klären',1,1,null,null,null,'Answer the open UI questions for {{feature}}|Offene UI-Fragen zu {{feature}} beantworten'],[2,'Build draft|Entwurf bauen',2,1,2,'ui-clickdummy','draft','Build the clickdummy for {{feature}} from the real components|Clickdummy für {{feature}} aus den echten Komponenten bauen'],[6,'Split|Aufteilen',3,1],[2,'Design review|Design-Review',4,0,3,'impeccable','findings','Critique the draft against DESIGN.md|Entwurf gegen DESIGN.md prüfen'],[4,'Detector|Detektor',4,2,'impeccable detect --json'],[6,'Join|Sammeln',5,1],[3,'Acceptance|Abnahme',6,1,null,null,null,'Accept the clickdummy or name the changes|Clickdummy abnehmen oder Änderungen nennen'],[5,'Accepted?|Angenommen?',7,2],[7,'Implement feature|Feature umsetzen',7,3,2,'implement-feature',null,'Build all tickets of {{feature}}|Alle Tickets von {{feature}} umsetzen'],[8,'End|Ende',6,3]],edges:[[0,1],[1,2],[2,3],[3,4],[3,5],[4,6],[5,6],[6,7],[7,8],[8,9,'Yes|Ja'],[8,2,'No|Nein'],[9,10]]},
+{skill:'implement-ticket',name:'Implement ticket|Ticket umsetzen',v:'2.0',steps:[[0,'Start',0,1],[4,'Create worktree|Worktree anlegen',1,1,'git worktree add -b feature/{{ticket}}'],[2,'Explore code|Code erkunden',2,1,0,'implement-ticket','map','Map the code that {{ticket}} touches|Code kartieren, den {{ticket}} berührt'],[6,'Split|Aufteilen',3,1],[2,'Writer part A|Writer Teil A',4,0,2,'tdd','changes','Build the main-process part of {{ticket}} test-first|Main-Teil von {{ticket}} testgetrieben umsetzen'],[2,'Writer part B|Writer Teil B',4,2,2,'testing','changes','Build the renderer part of {{ticket}} with its tests|Renderer-Teil von {{ticket}} mit Tests umsetzen'],[6,'Join|Sammeln',5,1],[2,'Review',6,1,3,'code-review','review','Review the diff against the criteria of {{ticket}}|Diff gegen die Kriterien von {{ticket}} prüfen'],[5,'Findings open?|Befunde offen?',7,2],[2,'Polish|Polieren',7,3,2,'simplify','changes','Simplify the diff without changing behaviour|Diff vereinfachen, ohne Verhalten zu ändern'],[8,'End|Ende',6,3],[2,'Fix findings|Befunde beheben',6,0,2,'tdd','fixes','Fix each open finding with a test|Jeden offenen Befund mit einem Test beheben']],edges:[[0,1],[1,2],[2,3],[3,4],[3,5],[4,6],[5,6],[6,7],[7,8],[8,9,'No|Nein'],[8,11,'Yes|Ja'],[11,7],[9,10]]},
+{skill:'implement-feature',name:'Implement feature|Feature umsetzen',v:'1.1',steps:[[0,'Start',0,1],[3,'Agree waves|Wellen abstimmen',1,1,null,null,null,'Confirm the wave plan for {{feature}}|Wellenplan für {{feature}} bestätigen'],[7,'Build wave|Welle bauen',2,1,2,'implement-ticket',null,'Build each ticket of the wave in its own worktree|Jedes Ticket der Welle im eigenen Worktree umsetzen'],[4,'Merge and check|Mergen und prüfen',3,1,'npm run check:fast'],[5,'More waves?|Weitere Wellen?',4,2],[6,'Split|Aufteilen',5,2],[2,'Reviewer spec|Reviewer Spec',6,1,3,'code-review','review','Check the diff against the spec of {{feature}}|Diff gegen die Spezifikation von {{feature}} prüfen'],[2,'Reviewer integration|Reviewer Integration',6,2,3,'integration-review','review','Check how the tickets of {{feature}} fit together|Zusammenspiel der Tickets von {{feature}} prüfen'],[2,'Reviewer standards|Reviewer Standards',6,3,3,'code-review','review','Check the diff against AGENTS.md and the architecture|Diff gegen AGENTS.md und die Architektur prüfen'],[6,'Join|Sammeln',7,2],[8,'End|Ende',7,3]],edges:[[0,1],[1,2],[2,3],[3,4,''],[4,5,'No|Nein'],[4,2,'Yes|Ja'],[5,6],[5,7],[5,8],[6,9],[7,9],[8,9],[9,10]]},
+{skill:'ready-for-orchestrator',name:'Hand over to Autopilot|An Autopilot übergeben',v:'1.0',steps:[[0,'Start',0,1],[1,'Record session|Sitzung festhalten',1,1,1,'grilling','spec','Record the decisions of the session on {{feature}}|Entscheidungen der Sitzung zu {{feature}} festhalten'],[2,'Check tickets|Tickets prüfen',2,1,3,'ready-for-orchestrator','verdicts','Check each ticket of {{feature}} for unattended work|Jedes Ticket von {{feature}} auf unbeaufsichtigte Arbeit prüfen'],[3,'Confirm handover|Übergabe bestätigen',3,1,null,null,null,'Confirm which tickets go to the Autopilot|Bestätigen, welche Tickets an den Autopilot gehen'],[5,'Confirmed?|Bestätigt?',4,2],[1,'Set status|Status setzen',5,2,2,'ready-for-orchestrator','tickets','Move the ready tickets to the trigger column|Bereite Tickets in die Auslöserspalte setzen'],[4,'Commit',6,2,'git commit -m "{{feature}}: Übergabe an den Autopilot"'],[3,'Decide merge|Merge entscheiden',7,2,null,null,null,'Decide whether the handover is merged now|Entscheiden, ob die Übergabe jetzt gemergt wird'],[8,'End|Ende',7,3]],edges:[[0,1],[1,2],[2,3],[3,4],[4,5,'Yes|Ja'],[4,1,'No|Nein'],[5,6],[6,7],[7,8]]},
+{skill:'product-review',name:'Product review|Produktreview',v:'1.2',steps:[[0,'Start',0,1],[1,'Define subject|Gegenstand bestimmen',1,1,0,'product-review','subject','Name the users and entry points of {{feature}}|Nutzer und Einstiege von {{feature}} bestimmen'],[4,'Measure resources|Ressourcen messen',2,1,'Get-CimInstance Win32_OperatingSystem'],[6,'Split|Aufteilen',3,1],[2,'Product value|Produktnutzen',4,0,0,'product-review','findings','Judge what {{feature}} is worth to its users|Nutzen von {{feature}} für die Nutzer beurteilen'],[2,'UI and a11y|Oberfläche und A11y',4,1,3,'impeccable','findings','Critique layout, states and keyboard use|Layout, Zustände und Tastaturbedienung prüfen'],[2,'Reliability|Zuverlässigkeit',4,2,4,'testing','findings','Probe failure paths and missing tests|Fehlerwege und fehlende Tests prüfen'],[6,'Join|Sammeln',5,1],[3,'Prioritize|Priorisieren',6,1,null,null,null,'Choose the findings to fix now|Jetzt zu behebende Befunde wählen'],[5,'Fix now?|Jetzt beheben?',7,2],[2,'Fix and polish|Beheben und polieren',7,3,2,'simplify','changes','Fix the chosen findings and polish the flow|Gewählte Befunde beheben und den Ablauf polieren'],[4,'Verify|Nachprüfen',6,3,'npm run check:fast'],[8,'End|Ende',5,3],[8,'Report only|Nur Bericht',7,0]],edges:[[0,1],[1,2],[2,3],[3,4],[3,5],[3,6],[4,7],[5,7],[6,7],[7,8],[8,9],[9,10,'Yes|Ja'],[9,13,'No|Nein'],[10,11],[11,12]]},
+{skill:'integration-review',name:'Integration review|Integrationsreview',v:'1.0',steps:[[0,'Start',0,1],[1,'Record state|Stand festhalten',1,1,0,'integration-review','state','Record branch, commit and open tickets|Branch, Commit und offene Tickets festhalten'],[1,'Derive plan|Prüfplan ableiten',2,1,1,'integration-review','plan','Derive the review plan from the change range|Prüfplan aus dem Änderungsbereich ableiten'],[6,'Split|Aufteilen',3,1],[2,'Architecture|Architektur',4,0,1,'integration-review','findings','Check layers and boundaries of the change|Schichten und Grenzen der Änderung prüfen'],[2,'Security|Sicherheit',4,1,3,'security-review','findings','Check inputs, IPC and permissions|Eingaben, IPC und Rechte prüfen'],[2,'Performance|Leistung',4,2,4,'integration-review','findings','Measure start time, memory and hot paths|Startzeit, Speicher und heiße Pfade messen'],[6,'Join|Sammeln',5,1],[2,'Challenge findings|Befunde herausfordern',6,1,3,'grilling','findings','Challenge each finding against its evidence|Jeden Befund an seinen Belegen messen'],[1,'Write reports|Berichte schreiben',7,1,2,'integration-review','report','Write the report and the triage tickets|Bericht und Triage-Tickets schreiben'],[8,'End|Ende',7,2]],edges:[[0,1],[1,2],[2,3],[3,4],[3,5],[3,6],[4,7],[5,7],[6,7],[7,8],[8,9],[9,10]]},
+{skill:'foundation-review',name:'Foundation review|Fundament-Review',v:'1.1',steps:[[0,'Start',0,1],[3,'Agree scope|Umfang abstimmen',1,1,null,null,null,'Confirm the scope of the review|Umfang des Reviews bestätigen'],[4,'Baseline',2,1,'node .claude/skills/foundation-review/baseline.mjs'],[6,'Split|Aufteilen',3,1],[2,'Reviewer renderer|Reviewer Renderer',4,0,3,'foundation-review','findings','Review src/renderer for structure and debt|src/renderer auf Struktur und Schulden prüfen'],[2,'Reviewer main|Reviewer Main',4,1,3,'foundation-review','findings','Review src/main and src/shared for structure and debt|src/main und src/shared auf Struktur und Schulden prüfen'],[2,'Stack research|Stack-Recherche',4,2,0,'research','sources','Research current practice for the stack|Aktuelle Praxis für den Stack recherchieren'],[6,'Join|Sammeln',5,1],[1,'Write review and plan|Review und Plan schreiben',6,1,1,'foundation-review','plan','Write the dated review and the wave plan|Datiertes Review und Wellenplan schreiben'],[7,'Implement plan|Plan umsetzen',7,1,2,'implement-feature',null,'Build the wave plan|Wellenplan umsetzen'],[8,'End|Ende',7,2]],edges:[[0,1],[1,2],[2,3],[3,4],[3,5],[3,6],[4,7],[5,7],[6,7],[7,8],[8,9],[9,10]]},
+{skill:'design-system-audit',name:'Design system audit|Designsystem-Audit',v:'1.0',steps:[[0,'Start',0,1],[4,'Run audit|Audit laufen',1,1,'node .claude/skills/design-system-audit/audit.mjs report'],[3,'Choose groups|Gruppen wählen',2,1,null,null,null,'Choose the rule groups to move|Zu verschiebende Regelgruppen wählen'],[4,'Capture baseline|Baseline erfassen',3,1,'node .claude/skills/design-system-audit/snapshot.js base'],[2,'Move rules|Regeln verschieben',4,1,2,'design-system-audit','changes','Move the chosen rules into src/renderer/src/styles/|Gewählte Regeln nach src/renderer/src/styles/ verschieben'],[4,'Compare|Vergleichen',5,1,'node .claude/skills/design-system-audit/snapshot.js cmp'],[5,'Difference?|Abweichung?',6,2],[1,'Report|Bericht',7,2,0,'design-system-audit','report','Report the moved rules and what remains|Verschobene Regeln und den Rest berichten'],[8,'End|Ende',7,3]],edges:[[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[6,7,'No|Nein'],[6,4,'Yes|Ja'],[7,8]]},
+{skill:'live-check',name:'Live check|Live-Prüfung',v:'1.0',steps:[[0,'Start',0,1],[4,'Start app|App starten',1,1,'npm run live -- start'],[4,'Look first|Erst ansehen',2,1,'npm run live -- shot'],[2,'Reproduce|Nachstellen',3,1,4,'live-check','evidence','Reproduce the bug in the dev app|Fehler in der Dev-App nachstellen'],[2,'Diagnose and fix|Diagnose und Fix',4,1,2,'testing','changes','Find the cause and fix it with a test|Ursache finden und mit Test beheben'],[4,'Check again|Erneut prüfen',5,1,'npm run live -- shot'],[5,'Fixed?|Behoben?',6,2],[4,'Clean up|Aufräumen',7,2,'npm run live -- stop'],[8,'End|Ende',7,3]],edges:[[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[6,7,'Yes|Ja'],[6,3,'No|Nein'],[7,8]]},
+{skill:'feature-discovery-research',name:'Feature discovery|Feature-Discovery',v:'1.0',steps:[[0,'Start',0,1],[1,'Frame research|Forschung rahmen',1,1,0,'feature-discovery-research','questions','Frame the research questions for {{feature}}|Forschungsfragen zu {{feature}} rahmen'],[6,'Split|Aufteilen',2,1],[2,'Problem',3,0,0,'feature-discovery-research','evidence','Collect evidence for the problem behind {{feature}}|Belege für das Problem hinter {{feature}} sammeln'],[2,'Market|Markt',3,1,0,'research','evidence','Compare how other tools solve it|Vergleichen, wie andere Werkzeuge es lösen'],[2,'Feasibility|Machbarkeit',3,2,1,'feature-discovery-research','evidence','Check feasibility in the codebase|Machbarkeit in der Codebasis prüfen'],[6,'Join|Sammeln',4,1],[2,'Critical review|Kritisches Review',5,1,3,'grilling','dossier','Challenge the dossier before the recommendation|Dossier vor der Empfehlung herausfordern'],[3,'Recommendation|Empfehlung',6,1,null,null,null,'Decide go or park for {{feature}}|Über Go oder Parken für {{feature}} entscheiden'],[5,'Go?',7,2],[7,'Clickdummy',7,3,2,'ui-clickdummy',null,'Build the clickdummy for {{feature}}|Clickdummy für {{feature}} bauen'],[8,'End|Ende',6,3],[8,'Park|Parken',7,0]],edges:[[0,1],[1,2],[2,3],[2,4],[2,5],[3,6],[4,6],[5,6],[6,7],[7,8],[8,9],[9,10,'Go'],[9,12,'Park|Parken'],[10,11]]},
+{skill:'continuous-product-intelligence',name:'Product intelligence|Produkt-Intelligence',draft:true,steps:[[0,'Start',0,1],[5,'Mode?|Modus?',1,1],[1,'Load last run|Letzten Lauf laden',2,0,0,'continuous-product-intelligence','baseline','Load the knowledge base of the last run|Wissensbasis des letzten Laufs laden'],[1,'Capture baseline|Baseline erfassen',2,2,0,'continuous-product-intelligence','baseline','Capture product, market and users from scratch|Produkt, Markt und Nutzer neu erfassen'],[6,'Split|Aufteilen',3,1],[2,'Competitors|Wettbewerb',4,0,0,'research','evidence','Track what changed at competitors|Änderungen bei Wettbewerbern verfolgen'],[2,'Voice of customer|Kundenstimme',4,1,0,'continuous-product-intelligence','evidence','Collect user feedback since the last run|Nutzerstimmen seit dem letzten Lauf sammeln'],[2,'Capabilities|Fähigkeiten',4,2,1,'continuous-product-intelligence','evidence','Map our capabilities against the gaps|Eigene Fähigkeiten gegen die Lücken abgleichen'],[6,'Join|Sammeln',5,1],[2,'Critical review|Kritisches Review',6,1,3,'grilling','findings','Challenge findings without evidence|Befunde ohne Beleg herausfordern'],[4,'Validate|Validieren',7,1,'python scripts/validate-research.py'],[4,'HTML report|HTML-Bericht',7,2,'python scripts/build-html-report.py'],[8,'End|Ende',6,2]],edges:[[0,1],[1,2,'Incremental|Inkrementell'],[1,3,'Baseline'],[2,4],[3,4],[4,5],[4,6],[4,7],[5,8],[6,8],[7,8],[8,9],[9,10],[10,11],[11,12]]},
+{skill:'implement-ticket',name:'Idea to merged PR|Von der Idee zum gemergten PR',v:'1.0',steps:[[0,'Idea|Idee',0,1],[2,'Grilling',1,1,1,'grilling','spec','Grill the idea {{feature}} into decisions and tickets|Idee {{feature}} zu Entscheidungen und Tickets klären'],[5,'UI?|Oberfläche?',2,1],[7,'Clickdummy',3,0,2,'ui-clickdummy',null,'Prototype the screens of {{feature}}|Oberfläche von {{feature}} als Clickdummy bauen'],[7,'Hand to Autopilot|An Autopilot übergeben',4,1,1,'ready-for-orchestrator',null,'Hand the ready tickets of {{feature}} to the Autopilot|Bereite Tickets von {{feature}} an den Autopilot übergeben'],[7,'Build in worktree|Im Worktree bauen',5,1,2,'implement-ticket',null,'Build {{ticket}} in its own worktree|{{ticket}} im eigenen Worktree umsetzen'],[4,'Draft PR and CI|Draft-PR und CI',6,1,'gh pr checks --watch'],[5,'CI green?|CI grün?',7,2],[2,'Review session|Review-Session',7,3,3,'code-review','verdict','Give a verdict on the pull request of {{ticket}}|Urteil zum Pull Request von {{ticket}} abgeben'],[3,'Accept and merge|Abnehmen und mergen',6,3,null,null,null,'Accept {{ticket}} or return it|{{ticket}} abnehmen oder zurückgeben'],[5,'Accepted?|Abgenommen?',5,4],[4,'Merge PR|PR mergen',4,4,'gh pr merge --squash'],[8,'Merged|Gemergt',3,4]],edges:[[0,1],[1,2],[2,3,'Yes|Ja'],[2,4,'No|Nein'],[3,4],[4,5],[5,6],[6,7],[7,8,'Yes|Ja'],[7,5,'No|Nein'],[8,9],[9,10],[10,11,'Yes|Ja'],[10,5,'No|Nein'],[11,12]]},
+{skill:'claim-pr',name:'Claim and work on a PR|PR übernehmen und weiterarbeiten',v:'1.0',steps:[[0,'PR open|PR offen',0,1],[4,'Claim PR|PR beanspruchen',1,1,'gh pr edit {{pr}} --add-label claimed --add-label owner:{{owner}}'],[4,'Check out state|Stand auschecken',2,1,'gh pr checkout {{pr}}'],[2,'Continue work|Weiterarbeiten',3,1,2,'implement-ticket','commits','Read the handover note and continue {{pr}}|Übergabenotiz lesen und {{pr}} fortsetzen'],[4,'Push|Pushen',4,1,'git push'],[3,'Finish or hand over|Fertig oder abgeben',5,1,null,null,null,'Decide whether {{pr}} is finished or goes to a teammate|Entscheiden, ob {{pr}} fertig ist oder weitergegeben wird'],[5,'Finished?|Fertig?',6,1],[4,'Release and mark ready|Freigeben, bereit',7,1,'gh pr edit {{pr}} --remove-label claimed --remove-label owner:{{owner}} && gh pr ready {{pr}}'],[8,'Ready for review|Bereit zum Review',7,2],[2,'Handover note|Übergabenotiz',6,2,2,'implement-ticket','handover','Comment on {{pr}}: what is done, what is open, the next step|Auf {{pr}} festhalten: Erledigtes, Offenes, nächster Schritt'],[4,'Release claim|Anspruch freigeben',5,2,'gh pr edit {{pr}} --remove-label claimed --remove-label owner:{{owner}}'],[3,'Teammate claims|Übernahme durch Kollegin',1,2,null,null,null,'Another person claims {{pr}} on their machine|Eine andere Person übernimmt {{pr}} auf ihrem Rechner']],edges:[[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[6,7,'Yes|Ja'],[6,9,'No|Nein'],[7,8],[9,10],[10,11],[11,1]]}]
+function skillFlow(spec,i){
+let nodes=spec.steps.map(([k,name,col,row,who,skill,out,say],j)=>{
+let n=node(j,k,name,60+col*180,90+row*150)
+if(k==4)n.prompt=who
+else if([1,2,3,7].includes(k)){let [en,de=en]=name.split('|');n.prompt=say||en+' · {{feature}}|'+de+' · {{feature}}';n.agent=who??2;n.skill=skill??spec.skill}
+if(out)n.out=out
+return n})
+let w={i,name:spec.name,v:spec.draft?'0.1':spec.v,draft:!!spec.draft,nodes,edges:spec.edges.map(([a,b,label=''])=>({a,b,label})),versions:[],trigger:0}
+if(!spec.draft){if(+spec.v>1){let prev=snapshot(w),first=prev.nodes.find(n=>[1,2].includes(n.k));prev.v=(+spec.v-0.1).toFixed(1);if(first)first.prompt='Follow the skill|Dem Skill folgen';w.versions.push(prev)}w.versions.push(snapshot(w))}
+return w
+}
+function skillFlows(){return skillSpecs.map((s,j)=>skillFlow(s,labels.length+j))}
 const W=()=>S.items[S.active], N=()=>W()?.nodes.find(n=>n.id===S.sel), R=()=>S.run
 function log(s){S.logs.unshift(s)}
 function dataset(d){
-S.sim=null;S.mode=0;S.msg='';S.data=d;S.items=labels.map((_,i)=>example(i))
+S.sim=null;S.mode=0;S.msg='';S.data=d;S.items=labels.map((_,i)=>example(i)).concat(skillFlows())
 if(d=='stress')for(let j=0;j<26;j++){let w=example(j%5);w.name='Minimap / '+(j+1)+' · '+T(w.name)+' · API migration & integration checks';S.items.push(w)}
 if(d=='empty')S.items=[]
 if(d=='archive')S.items.forEach(w=>w.archived=true)
 if(d=='missing')S.items[0].nodes[1].agent=99
 S.filter=d=='archive'?'archive':'all';S.view='library';S.tab=0;S.q='';S.active=0;S.run=null;S.runs=[]
-if(S.items.length)for(let [id,wi,st,at] of [[42,0,2,3],[41,2,1,2],[40,1,3,3],[39,3,3,4],[38,4,3,5],[37,0,3,7],[36,2,3,6]]){
+if(S.items.length)for(let [id,wi,st,at] of [[42,0,2,3],[41,2,1,2],[40,1,3,3],[39,3,3,4],[38,4,3,5],[37,0,3,7],[36,2,3,6],[35,7,1,3],[34,10,3,10]]){
 let w=S.items[wi];S.runs.push({id,wi,w:snapshot(w),st,at,done:w.nodes.slice(0,st==3?undefined:at).map(n=>n.id),history:w.nodes.slice(0,st==3?undefined:at+1).map(n=>n.name),hit:st==2,scenario:st==2?1:0,speed:1,live:true,group:id==41?[3,4]:[],seen:[],count:0,auto:false})
 }
 }
@@ -1148,31 +1178,64 @@ function dims(n){return n.k==0||n.k==8?[21,21]:[5,6].includes(n.k)?[31,31]:[78,4
 function bounds(w){
 if(!w.nodes.length)return [0,0,500,300]
 let xx=w.nodes.map(n=>n.x),yy=w.nodes.map(n=>n.y),l=Math.min(...xx)-92,t=Math.min(...yy)-(w.i<2?86:66)
+for(let e of w.edges)for(let [,py] of route(w,e)?.pts||[])t=Math.min(t,py-24)
 return [l,t,Math.max(...xx)+92-l,Math.max(...yy)+77-t]
 }
 const canvasMeasure=document.createElement('canvas').getContext('2d')
-function diagramLabel(value,size,width,bold=false){
-canvasMeasure.font=`${bold?600:400} ${size}px "Segoe UI",system-ui,sans-serif`
+function textWidth(text,size,bold=false,mono=false){canvasMeasure.font=`${bold?600:400} ${size}px ${mono?'"Cascadia Mono",Consolas,monospace':'"Segoe UI",system-ui,sans-serif'}`;return canvasMeasure.measureText(text).width}
+function fitText(value,size,width,bold=false,mono=false){
 let text=String(value),chars=Array.from(text)
-if(canvasMeasure.measureText(text).width<=width)return esc(text)
-while(chars.length&&canvasMeasure.measureText(chars.join('')+'…').width>width)chars.pop()
-return esc(chars.join('')+'…')
+if(textWidth(text,size,bold,mono)<=width)return text
+while(chars.length&&textWidth(chars.join('')+'…',size,bold,mono)>width)chars.pop()
+return chars.join('')+'…'
 }
-function graphEdge(w,e,i,tag,z,mini){
+function diagramLabel(value,size,width,bold=false){return esc(fitText(value,size,width,bold))}
+// Zwei Zeilen, bevor gekürzt wird: Umbruch an Leerzeichen und Bindestrichen; ein zu langes erstes Wort wird getrennt.
+function wrapText(value,size,width,bold=false,loose=false){
+let text=String(value),fits=s=>textWidth(s.trim(),size,bold)<=width
+if(fits(text)||loose&&!/[ -]/.test(text.trim())&&textWidth(text,size,bold)<=width*1.5)return [text]
+let parts=text.split(/(?<=[ -])/),line=''
+while(parts.length&&fits(line+parts[0]))line+=parts.shift()
+if(!line){let chars=Array.from(parts[0]);while(chars.length>1&&fits(line+chars[0]+'-'))line+=chars.shift();while(chars.length<3&&line.length>4)chars.unshift(line.at(-1)),line=line.slice(0,-1);parts[0]=chars.join('');line+='-'}
+return [line.trim(),fitText(parts.join(''),size,width,bold)]
+}
+// Befehlskopf am Service-Knoten: bis zu drei Wörter, so viele passen, sonst nichts.
+function commandHead(command,size){
+let words=String(command).trim().split(/\s+/).filter(Boolean)
+return [3,2,1].map(c=>words.slice(0,c).join(' ')).find(s=>s&&textWidth(s,size,false,true)<=134)||''
+}
+function route(w,e){
 let a=w.nodes.find(n=>n.id==e.a),d=w.nodes.find(n=>n.id==e.b)
-if(!a||!d)return ''
+if(!a||!d)return null
 let [aw,ah]=dims(a),[dw,dh]=dims(d),dx=d.x-a.x,dy=d.y-a.y,vert=Math.abs(dy)>Math.abs(dx),u=Math.sign(dx),t=Math.sign(dy)
 let ax=a.x+(vert?0:u*aw),ay=a.y+(vert?t*ah:0),bx=d.x-(vert?0:u*dw),by=d.y-(vert?t*dh:0),mid=(ax+bx)/2,my=(ay+by)/2
-let p=vert?`M${ax} ${ay}V${my}H${bx}V${by}`:`M${ax} ${ay}H${mid}V${by}H${bx}`
+let pts=vert?[[ax,ay],[ax,my],[bx,my],[bx,by]]:[[ax,ay],[mid,ay],[mid,by],[bx,by]]
 let side=vert||Math.abs(dy)>42
-if(a.k==5&&dy<0&&dx<0){p=`M${a.x} ${a.y-31}V${d.y-68}H${d.x}V${d.y-dh}`;mid=a.x;my=a.y-73;side=true}
-if(a.k==5&&dy>0&&dx<0){p=`M${a.x} ${a.y+31}V${d.y}H${d.x+dw}`;mid=a.x;my=a.y+73;side=true}
-if(w.i==2&&a.k==6&&dy)p=`M${a.x} ${a.y+t*31}V${d.y}H${d.x-u*dw}`
-if(w.i==2&&d.k==6&&dy)p=`M${a.x+u*aw} ${a.y}H${d.x}V${d.y-t*31}`
+// In eine Entscheidung aus einer anderen Zeile: senkrecht nah an der Quelle, damit die Beschriftung der Entscheidung frei bleibt.
+if(!vert&&dy&&[5,6].includes(d.k)&&![5,6].includes(a.k)){mid=ax+u*14;pts=[[ax,ay],[mid,ay],[mid,by],[bx,by]]}
+// Rücksprung aus einer Entscheidung: seitlich ins Ziel, wenn der Weg frei ist, sonst über alle Knoten dazwischen, damit er keine Zweige kreuzt.
+if(a.k==5&&dy<0&&dx<0){
+let block=w.nodes.filter(n=>n!=a&&n.x>=d.x-80&&n.x<=a.x+80)
+if(!block.some(n=>n!=d&&(n.x>d.x&&n.x<a.x&&Math.abs(n.y-d.y)<60||Math.abs(n.x-a.x)<80&&n.y<a.y&&n.y>d.y-60))){pts=[[a.x,a.y-31],[a.x,d.y],[d.x+dw,d.y]];my=(a.y-31+d.y)/2}
+else{let top=Math.min(...block.map(n=>n.y-dims(n)[1]))-30;pts=[[a.x,a.y-31],[a.x,top],[d.x,top],[d.x,d.y-dh]];my=a.y-73}
+mid=a.x;side=true}
+if(a.k==5&&dy>0&&dx<0){pts=[[a.x,a.y+31],[a.x,d.y],[d.x+dw,d.y]];mid=a.x;my=a.y+73;side=true}
+if(w.i==2&&a.k==6&&dy)pts=[[a.x,a.y+t*31],[a.x,d.y],[d.x-u*dw,d.y]]
+if(w.i==2&&d.k==6&&dy)pts=[[a.x+u*aw,a.y],[d.x,a.y],[d.x,d.y-t*31]]
+return {a,d,pts,p:'M'+pts.map(q=>q.join(' ')).join('L'),mid,my,side,span:Math.abs(bx-ax)}
+}
+function edgeLabel(ro,e,z){
+let fs=Math.max(13,Math.ceil(12/z)),text=fitText(T(e.label),fs,ro.side?Math.max(110,80/z):Math.max(85,ro.span-10)),wid=textWidth(text,fs)
+let x=ro.mid+(ro.side?9:0),y=ro.my+(ro.side?fs/3:-10),x0=ro.side?x:x-wid/2
+return {fs,text,x,y,box:[x0,y-fs*.8,x0+wid,y+fs*.25]}
+}
+function graphEdge(w,e,i,tag,z,mini,ro=route(w,e)){
+if(!ro)return ''
+let {a,d,p}=ro
 let label=[T('Sequence flow|Sequenzfluss'),T(a.name)+' → '+T(d.name),T(e.label)].filter(Boolean).join(' · ')
 let edit=!mini&&!S.mode,link=edit?`data-a="edge:${i}" tabindex="0" role="button" aria-label="${esc(label)}" style="cursor:pointer"`:'pointer-events="none"'
-let fs=Math.max(13,Math.ceil(12/z))
-return `<g ${link}>${edit?'<title>'+esc(label)+'</title>':''}<path d="${p}" fill="none" stroke="var(--muted)" stroke-width="${mini?4:Math.max(1.6,Math.min(4,1.3/z))}" marker-end="url(#arr${tag})" class="wire"/>${edit?`<path d="${p}" fill="none" stroke="transparent" stroke-width="${Math.max(16,14/z)}"/>`:''}${e.label&&!mini&&z>=.55?`<text class="wire-label" x="${mid+(side?9:0)}" y="${my+(side?fs/3:-10)}" text-anchor="${side?'start':'middle'}" fill="var(--text)" font-size="${fs}">${diagramLabel(T(e.label),fs,side?81:Math.max(85,Math.abs(bx-ax)-10))}</text>`:''}</g>`
+let l=e.label&&!mini?edgeLabel(ro,e,z):null
+return `<g ${link}>${edit?'<title>'+esc(label)+'</title>':''}<path d="${p}" fill="none" stroke="var(--muted)" stroke-width="${mini?4:Math.max(1.6,Math.min(4,1.3/z))}" marker-end="url(#arr${tag})" class="wire"/>${edit?`<path d="${p}" fill="none" stroke="transparent" stroke-width="${Math.max(16,14/z)}"/>`:''}${l?`<text class="wire-label" x="${l.x}" y="${l.y}" text-anchor="${ro.side?'start':'middle'}" fill="var(--text)" font-size="${l.fs}">${esc(l.text)}</text>`:''}</g>`
 }
 document.addEventListener('wheel',e=>{if(e.target.closest('#graph foreignObject'))e.stopImmediatePropagation()},{passive:true})
 document.addEventListener('keydown',e=>{
@@ -1181,49 +1244,71 @@ if(e.target.matches('#graph [data-a^="edge:"]')){e.preventDefault();action(e.tar
 })
 function diagram(w,mini=false,tag='main'){
 let [x,y,b,h]=bounds(w),z=mini?1:S.z, v=mini?`${x} ${y} ${b} ${h}`:null
-let run=!mini&&S.mode?R():null,compact=!mini&&z<.72,tiny=mini||z<.46,groups=new Map()
-let svg=`<svg ${mini?`viewBox="${v}" aria-hidden="true"`:`id="graph" role="group" aria-label="Canvas"`} xmlns="http://www.w3.org/2000/svg"><defs><marker id="arr${tag}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="${mini?4:5}" markerHeight="${mini?4:5}" orient="auto-start-reverse"><path d="M0 0L10 5 0 10Z" fill="var(--muted)"/></marker></defs>${mini?'':'<style>#graph [data-a]:is(:focus-visible,:hover) .wire{stroke:var(--accent);stroke-width:3}#graph .node:focus-visible .outline{stroke:var(--text);stroke-width:4}</style>'}<g ${mini?'':`id="world" transform="translate(${S.x},${S.y}) scale(${z})"`}>`
+let run=!mini&&S.mode?R():null,compact=!mini&&z<.72,tiny=mini||z<.36,groups=new Map()
+let svg=`<svg ${mini?`viewBox="${v}" aria-hidden="true"`:`id="graph" role="group" aria-label="Canvas"`} xmlns="http://www.w3.org/2000/svg"><defs><marker id="arr${tag}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="${mini?4:5}" markerHeight="${mini?4:5}" orient="auto-start-reverse"><path d="M0 0L10 5 0 10Z" fill="var(--muted)"/></marker></defs>${mini?'':'<style>#graph [data-a]:is(:focus-visible,:hover) .wire{stroke:var(--accent);stroke-width:3}#graph .node:focus-visible .outline:not(.state){stroke:var(--text);stroke-width:4}#graph .node:focus-visible .ring{stroke:var(--text)}</style>'}<g ${mini?'':`id="world" transform="translate(${S.x},${S.y}) scale(${z})"`}>`
 if(w.lanes)for(let [i,l] of ['Agent','Human|Mensch'].entries())svg+=`<rect x="${x}" y="${y+i*h/2}" width="${b}" height="${h/2}" stroke="var(--line-strong)" fill="var(--surface)" fill-opacity=".4"/>${tiny?'':`<text x="${x+8}" y="${y+i*h/2+21}" font-size="${Math.max(13,12/z)}" fill="var(--muted)">${T(l)}</text>`}`
-for(let [i,e] of w.edges.entries())svg+=graphEdge(w,e,i,tag,z,mini)
+let routes=w.edges.map(e=>route(w,e))
+for(let [i,e] of w.edges.entries())svg+=graphEdge(w,e,i,tag,z,mini,routes[i])
+// Hindernisse für Beschriftungen unter Entscheidungen und Ereignissen: Linien, Bedingungen und andere Knoten.
+let segs=routes.filter(Boolean).flatMap(ro=>ro.pts.slice(1).map((q,j)=>[ro.pts[j],q]))
+let marksAt=mini?[]:w.edges.map((e,i)=>e.label&&routes[i]?edgeLabel(routes[i],e,z).box:null).filter(Boolean)
+// Wertung: eine gekreuzte Linie oder Bedingung wiegt schwerer als die Nähe zu einem Knoten.
+let hits=(x0,y0,x1,y1,self)=>2*segs.some(([[sx,sy],[tx,ty]])=>Math.max(sx,tx)>=x0&&Math.min(sx,tx)<=x1&&Math.max(sy,ty)>=y0&&Math.min(sy,ty)<=y1)+2*marksAt.some(([p0,q0,p1,q1])=>p1>=x0&&p0<=x1&&q1>=y0&&q0<=y1)+w.nodes.some(m=>{if(m==self)return false;let [mw,mh]=dims(m);return m.x+mw+5>=x0&&m.x-mw-5<=x1&&m.y+mh+5>=y0&&m.y-mh-5<=y1})
 for(let n of w.nodes){
 let [a,b]=dims(n),select=!mini&&n.id===S.sel,active=run&&run.st!=3&&activeIds(run).includes(n.id),redo=!active&&run?.redoIds?.includes(n.id)
 let st=active?run.st:!redo&&run?.done.includes(n.id)?3:null
 let delta=tag=='proposal'&&S.dialog!='aiNew'&&W()&&!W().nodes.some(m=>m.id==n.id)
 let k=n.k,missing=k==2&&!S.agents[n.agent],type=T(types[k]),str=T(n.name)||T('Untitled|Ohne Namen')
 let statusWord=T(redo?'Needs rework|Erneut erforderlich':st!=null?runStates[st]:missing?'Missing agent|Agent fehlt':'')
-let detail=statusWord||(k==2?T(S.agents[n.agent]):type)
+let small=Math.max(13,12/z),cmd=k==4&&!statusWord?commandHead(T(n.prompt),small):''
+let detail=statusWord||(k==2?T(S.agents[n.agent]):cmd||type)
 let ink=redo?'text':st!=null?colors[st]:missing?'red':'muted'
-let color=delta||select?'accent':mini?'muted':statusWord?ink:'line-hover',fill=delta||select?'selected':st==2?'amber-bg':st==1?'accent-bg':'surface'
+// Der Statusrahmen bleibt auch bei Auswahl; die Auswahl ist ein eigener Ring außen.
+let color=delta?'accent':mini?'muted':statusWord?ink:'line-hover',fill=delta?'selected':st==2?'amber-bg':st==1?'accent-bg':select?'selected':'surface'
 let shape=a==21?`circle r="21"`:a==31?`path d="M0 -31L31 0 0 31 -31 0Z"`:`rect x="-78" y="-40" width="156" height="80" rx="8"`
+let o=Math.max(6,4/z),ring=a==21?`circle r="${21+o}"`:a==31?`path d="M0 ${-31-o*1.4}L${31+o*1.4} 0 0 ${31+o*1.4} ${-31-o*1.4} 0Z"`:`rect x="${-78-o}" y="${-40-o}" width="${156+2*o}" height="${80+2*o}" rx="${8+o}"`
 let label=esc([...new Set([str,type,k==2?T(S.agents[n.agent]):'',statusWord,n.break?T('Breakpoint|Haltepunkt'):''].filter(Boolean))].join(' · '))
 if(compact&&(statusWord||n.break||select)){
 let word=statusWord||(n.break?T('Breakpoint|Haltepunkt'):detail)
 if(!groups.has(word))groups.set(word,{ink,names:[],priority:active?0:select?1:st==3?3:2})
 groups.get(word).names.push(str)
 }
-svg+=`<g transform="translate(${n.x} ${n.y})" ${mini?'':`class="node" data-node="${n.id}" tabindex="0" role="button" aria-pressed="${select}" aria-label="${label}"`}>${mini?'':`<title>${label}</title>`}<${shape} class="outline" stroke="var(--${color})" fill="var(--${fill})" stroke-width="${mini?k==8?9:5:(k==8?4:select||active?2.5:1.6)/Math.min(1,z)}"/>`
+svg+=`<g transform="translate(${n.x} ${n.y})" ${mini?'':`class="node" data-node="${n.id}" tabindex="0" role="button" aria-pressed="${select}" aria-label="${label}"`}>${mini?'':`<title>${label}</title>`}<${shape} class="outline${statusWord&&!mini?' state':''}" stroke="var(--${color})" fill="var(--${fill})" stroke-width="${mini?k==8?9:5:(k==8?4:active?2.5:1.6)/Math.min(1,z)}"/>${mini?'':`<${ring} class="ring${select?' on':''}" fill="none" stroke="${select?'var(--accent)':'none'}" stroke-width="${2/Math.min(1,z)}"/>`}`
 if(a==31)svg+=`<path d="M-10 0H10M0 -10V10" transform="rotate(${k==5?45:0})" stroke="var(--text)" stroke-width="${tiny?5:2}"/>`
 let fs=Math.max(14,Math.ceil(12/z))
 if(a==78){
+let m=Math.min(1,10/(24*z))
 if(tiny||!compact)svg+=`<g transform="${tiny?'translate(-23 -23) scale(1.95)':'translate(-65 -26) scale(.74)'}" stroke="var(--${tiny?'muted':'accent'})" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"><path d="${paths[marks[k]]}"/></g>`
-if(!tiny)svg+=`<text x="${compact?0:-41}" y="${compact?fs/3:-11}" text-anchor="${compact?'middle':'start'}" fill="var(--text)" font-weight="600" font-size="${fs}">${diagramLabel(str,fs,compact?138:111,true)}</text>`
+else svg+=`<g transform="translate(-74 -37) scale(${m})" stroke="var(--accent)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"><path d="${paths[marks[k]]}"/></g>`
+if(compact&&!tiny){
+// Typmarke oben links, der Name darunter auf bis zu zwei Zeilen über die volle Breite.
+let lines=wrapText(str,fs,138,true),lh=fs*1.1,y0=-(lines.length-1)*lh/2+fs*.35
+y0+=Math.max(0,Math.min(-35+24*m-(y0-fs*.72),35-y0-(lines.length-1)*lh))
+svg+=`<text text-anchor="middle" fill="var(--text)" font-weight="600" font-size="${fs}">${lines.map((l,j)=>`<tspan x="0" y="${y0+j*lh}">${esc(l)}</tspan>`).join('')}</text>`
+}
 if(!compact&&!mini){
-let small=Math.max(13,12/z)
-if(redo&&diagramLabel(detail,small,134)!=esc(detail))svg+=`<text x="-66" y="10" font-size="${small}" fill="var(--text)">${esc(detail.split(' ')[0])}<tspan x="-66" dy="1.1em">${esc(detail.split(' ').slice(1).join(' '))}</tspan></text>`
-else svg+=`<text x="-66" y="18" font-size="${small}" fill="var(--${ink})">${diagramLabel(detail,small,134)}</text>`
+let twoDetail=redo&&fitText(detail,small,134)!=detail,lines=twoDetail?[fitText(str,fs,111,true)]:wrapText(str,fs,111,true)
+svg+=`<text fill="var(--text)" font-weight="600" font-size="${fs}">${lines.map((l,j)=>`<tspan x="-41" y="${lines.length>1?-17+j*17:-11}">${esc(l)}</tspan>`).join('')}</text>`
+if(twoDetail)svg+=`<text x="-66" y="10" font-size="${small}" fill="var(--text)">${esc(detail.split(' ')[0])}<tspan x="-66" dy="1.1em">${esc(detail.split(' ').slice(1).join(' '))}</tspan></text>`
+else svg+=`<text x="-66" y="${lines.length>1?24:18}" font-size="${small}" fill="var(--${ink})" ${detail==cmd?'style="font-family:var(--mono)"':''}>${esc(fitText(detail,small,134,false,detail==cmd))}</text>`
 }
 }else if(!tiny){
-let left=a==31
-svg+=`<text class="caption" text-anchor="${left?'end':'middle'}" x="${left?-13:0}" y="${b+fs+6}" font-size="${fs}" fill="var(--${ink})">${diagramLabel(compact?str:statusWord||str,fs,left?144:151)}</text>`
+// Beschriftung dort, wo keine Linie, Bedingung oder anderer Knoten liegt: unten, sonst oben oder daneben.
+let lines=wrapText(compact?str:statusWord||str,fs,150,false,true),lh=fs*1.15,th=lines.length*lh,wid=Math.max(...lines.map(l=>textWidth(l,fs))),g=a==31?13:0
+let spots=a==31?[[-g,b+6,'end'],[g,b+6,'start'],[-g,-b-6-th,'end'],[g,-b-6-th,'start']]:[[0,b+6,'middle'],[0,-b-6-th,'middle'],[b+8,-th/2,'start'],[-b-8,-th/2,'end']]
+let box=([sx,sy,an])=>{let x0=n.x+sx-(an=='end'?wid:an=='middle'?wid/2:0);return [x0-2,n.y+sy+fs*.2,x0+wid+2,n.y+sy+th+2,n]}
+let [sx,sy,an]=spots.map(s=>[hits(...box(s)),s]).reduce((best,c)=>c[0]<best[0]?c:best)[1]
+svg+=`<text class="caption" text-anchor="${an}" font-size="${fs}" fill="var(--${ink})">${lines.map((l,j)=>`<tspan x="${sx}" y="${sy+fs*.95+j*lh}">${esc(l)}</tspan>`).join('')}</text>`
 }
 if(n.break&&!mini)svg+=`<g><title>${T('Breakpoint|Haltepunkt')}</title><circle cx="${a==31?15:a-8}" cy="${a==31?-16:-b}" r="${Math.max(6,4/z)}" stroke="var(--base)" stroke-width="2" fill="var(--red)"/></g>`
-if(select&&!S.mode)svg+=`<g data-a="next:${n.id}" style="cursor:pointer" transform="translate(${a+14} 0)"><title>${T('Add next step|Nächster Schritt')}</title><circle r="11" fill="var(--accent)"/><path stroke="var(--base)" stroke-width="2" d="M-5 0H5M0 -5V5"/></g>`
+if(select&&!S.mode)svg+=`<g data-a="next:${n.id}" style="cursor:pointer" transform="translate(${a+14+o} 0)"><title>${T('Add next step|Nächster Schritt')}</title><circle r="11" fill="var(--accent)"/><path stroke="var(--base)" stroke-width="2" d="M-5 0H5M0 -5V5"/></g>`
 svg+='</g>'
 }
 svg+='</g>'
 if(mini&&!w.nodes.length)svg+=`<text x="50%" y="50%" text-anchor="middle" fill="var(--muted)" font-size="14">${T(mini?'Empty|Leer':'Choose Start to begin|Zum Beginnen Start wählen')}</text>`
 if(groups.size&&!S.msg&&S.from==null){
-let rows=[...groups].sort((a,b)=>a[1].priority-b[1].priority).map(([word,g])=>`<span style="display:inline-block;margin-right:16px"><strong style="color:var(--${g.ink})">${esc(word)}</strong> · ${esc(g.names.join(', '))}</span>`)
+let done=T(runStates[3])
+let rows=[...groups].sort((a,b)=>a[1].priority-b[1].priority).map(([word,g])=>`<span style="display:inline-block;margin-right:16px"><strong style="color:var(--${g.ink})">${esc(word)}</strong> · ${esc(run&&word==done?g.names.length+' '+T('of|von')+' '+w.nodes.length:g.names.join(', '))}</span>`)
 svg+=`<foreignObject x="0" y="0" width="100%" height="64" pointer-events="none"><div xmlns="http://www.w3.org/1999/xhtml" style="font-size:13px;line-height:20px;padding:8px 12px;color:var(--text);background:var(--sidebar);border-bottom:1px solid var(--line);overflow:auto;max-height:64px;pointer-events:auto;overflow-wrap:anywhere">${rows.join('')}</div></foreignObject>`
 }
 return svg+'</svg>'
@@ -1258,7 +1343,8 @@ let menu=actionsFor(w,i,template)
 let count=w.nodes.filter(n=>[1,2,3,4,7].includes(n.k)).length
 let stage=w.archived?'Archived|Archiviert':w.draft?'Draft|Entwurf':'Published|Veröffentlicht'
 let meta=`${template?'':`v${esc(w.v)} · ${T(stage)} · `}${count} ${T(count==1?'task|Aufgabe':'tasks|Aufgaben')}`
-let live=w.nodes.some(n=>n.agent==99)?status('Missing agent|Agent fehlt','red'):r?`<button class="live" data-a="run:${r.id}" aria-label="${name(w)} #${r.id} · ${T(runStates[r.st])}">${state(r.st)}</button>`:template||w.draft||w.archived?'':status('Ready|Bereit','green')
+let last=!template&&!r&&S.runs.find(u=>u.wi==i)
+let live=w.nodes.some(n=>n.agent==99)?status('Missing agent|Agent fehlt','red'):r?`<button class="live" data-a="run:${r.id}" aria-label="${name(w)} #${r.id} · ${T(runStates[r.st])}">${state(r.st)}</button>`:last&&!w.archived?`<button class="live muted" data-a="run:${last.id}" aria-label="${name(w)} #${last.id} · ${T(runStates[last.st])}">#${last.id} · ${T(runStates[last.st])}</button>`:''
 let title=`<button class="open-title cut" data-a="${a}" title="${name(w)}">${name(w)}</button>`
 return S.list?`<div class="line list-item"><div class="grow">${title}<small>${meta}</small></div>${live}${menu}</div>`:`<article class="card"><button class="preview" data-a="${a}" aria-label="${T(template?'Use template|Vorlage verwenden':'Open|Öffnen')} · ${name(w)}" tabindex="-1">${diagram(w,true,'lib'+i)}</button><div class="cardfoot">${title}${menu}</div><div class="meta"><span>${meta}</span>${live}</div></article>`
 }).join('')
@@ -1278,10 +1364,10 @@ function inspect(){
 let n=visible().nodes.find(n=>n.id===S.sel),r=R()
 let head=`<div class="ins-title"><h3 class="grow">${T(S.mode?'Run details|Laufdetails':'Properties|Eigenschaften')}</h3>${I('ins','close','Close|Schließen')}</div>`
 if(S.mode&&r)return runInfo(r,n,head)
-if(!n)return head+field('Name','wname',W().name)+field('Start event|Startereignis','trigger',W().trigger,['Manual|Manuell','Ticket ready|Ticket bereit','Schedule|Zeitplan','Inbox'])+`<div class="row">${B('versions','Versions|Versionen')}${B('validate','Validate|Prüfen')}${B('publish','Publish|Veröffentlichen')}${B('lanes','Lanes|Bahnen',W().lanes?'emphasised':'')}${B('export','Export')}</div>`
+if(!n)return head+field('Name','wname',W().name)+field('Start event|Startereignis','trigger',W().trigger,['Manual|Manuell','Ticket ready|Ticket bereit','Schedule|Zeitplan','Inbox'])+`<div class="row">${B('versions','Versions|Versionen')}${B('lanes','Lanes|Bahnen',W().lanes?'emphasised':'')}${B('export','Export')}</div>`
 let task=[1,2,3,4,7].includes(n.k)
-return head+field('Name','n_name',n.name)+field('Type|Typ','n_k',n.k,types)+([1,2].includes(n.k)?field('Agent','n_agent',n.agent==99?5:n.agent,n.agent==99?agentList().concat('Missing agent|Agent fehlt'):agentList())+field('Skill','n_skill',n.skill).replace('<input','<input list="skills"')+'<datalist id="skills">'+['feature-discovery-research','grilling','implement-ticket','code-review','tdd'].map(v=>'<option>'+v+'</option>').join('')+'</datalist>':'')+(task?field(n.k==4?'Command|Befehl':'Instructions|Anweisungen','n_prompt',n.prompt,'area')+`<div class="inspector-keys">${B('variable','Variable','','plus')}${B('expand','Edit|Bearbeiten')}${B('preview','Preview|Vorschau')}${B('test','Test')}</div>
-<details data-sec="cfg" ${S.details.cfg?'open':''}><summary>${T('Configuration|Konfiguration')}</summary>${field('Output|Ausgabe','n_out',n.out)}${field('Completion|Abschluss','n_complete',n.complete,['Result|Ergebnis','Confirmation|Bestätigung','File|Datei','Exit code'])}${field('Model|Modell','n_model',n.model,['Default|Vorgabe','Sonnet','Opus'])}${B('agents','Agents|Agenten')}</details>
+return head+field('Name','n_name',n.name)+field('Type|Typ','n_k',n.k,types)+([1,2].includes(n.k)?field('Agent','n_agent',n.agent==99?5:n.agent,n.agent==99?agentList().concat('Missing agent|Agent fehlt'):agentList())+field('Skill','n_skill',n.skill).replace('<input','<input list="skills"')+'<datalist id="skills">'+SKILLS.map(v=>'<option>'+v+'</option>').join('')+'</datalist>':'')+(task?field(n.k==4?'Command|Befehl':'Instructions|Anweisungen','n_prompt',n.prompt,'area')+`<div class="inspector-keys">${B('variable','Variable','','plus')}${B('expand','Edit|Bearbeiten')}${B('preview','Preview|Vorschau')}${B('test','Test')}</div>
+<details data-sec="cfg" ${S.details.cfg?'open':''}><summary>${T('Configuration|Konfiguration')}</summary>${field('Output|Ausgabe','n_out',n.out)}${field('Completion|Abschluss','n_complete',n.complete,['Result|Ergebnis','Confirmation|Bestätigung','File|Datei','Exit code'])}${n.k==4?'':field('Model|Modell','n_model',n.model,['Default|Vorgabe','Sonnet','Opus'])+B('agents','Agents|Agenten')}</details>
 <details data-sec="adv" ${S.details.adv?'open':''}><summary>${T('Advanced|Erweitert')}</summary>${field('Timeout (min)','n_limit',n.limit,'number')}${field('Retries|Wiederholungen','n_tries',n.tries,'number')}${field('Isolation','n_iso',n.iso||0,['Inherit|Erben','Worktree','Workspace|Arbeitsbereich'])}${field('Compensation|Kompensation','n_comp',n.comp||'')}</details>`:'')+`<div class="row">${W().edges.map((e,i)=>e.a==n.id?B('edge:'+i,'→ '+T(W().nodes.find(q=>q.id==e.b)?.name),'quiet'):'').join('')}</div><div class="line">${B('connect','Connect|Verbinden','','link')}${B('break','Breakpoint|Haltepunkt',n.break?'emphasised':'')}${B('delete','Delete|Löschen','quiet')}</div>`
 }
 function editor(){
@@ -1318,7 +1404,7 @@ let details=n?`<details data-sec="selected" ${S.details.selected===false?'':'ope
 ${[1,2,3,4,7].includes(n.k)?`<pre>${esc(resolve(n,r.input||T(r.w.name)))}</pre>`:''}
 <div class="row">${[1,2].includes(n.k)?B('session','Open session|Session öffnen'):''}${terminal?'':B('break',n.break?'Remove breakpoint|Haltepunkt entfernen':'Breakpoint|Haltepunkt',n.break?'emphasised':'')}${r.done.includes(n.id)||r.at==n.id?B('fork','Fork here|Ab hier abzweigen'):''}</div></details>`:''
 return `<div class="runhead">${head}<div class="row"><small class="grow">#${r.id} · v${esc(r.w.v)}</small>${state(r.st)}</div><h3>${title}</h3>
-${r.decision?`<p>${esc(T(r.decision.response)+' → '+T(r.decision.destination))}</p>`:''}${r.st==0?`<small>${T(r.hold||'Step through or resume|Schrittweise oder weiter')}</small>`:''}
+${r.decision?`<p>${esc(T(r.decision.response)+' → '+T(r.decision.destination))}</p>`:''}${r.st==0&&r.hold?`<small>${T(r.hold)}</small>`:''}
 <div class="row">${primary}${!terminal&&active&&n!==active?B('select:'+active.id,'Locate|Zeigen','quiet','fit'):''}</div></div>
 ${details}
 <details data-sec="evidence" ${S.details.evidence?'open':''}><summary>${T('Run data|Laufdaten')}</summary><div class="inspector-keys">${B('timeline','Timeline|Zeitverlauf')}${B('vars','Variables|Variablen')}${B('artifacts','Artifacts|Artefakte')}${B('logs','Logs|Protokoll')}${B('report','Report|Bericht')}</div></details>
@@ -1327,9 +1413,9 @@ ${details}
 ${terminal?'':`<div class="row runfoot">${B('stop','Stop|Stoppen')}${B('cancelrun','Cancel run|Lauf abbrechen')}</div>`}`
 }
 function runTools(r){
-let t=!r.live,go=r.st==1&&r.auto
+let t=!r.live,go=r.st==1
 return `${t?`<select id="scenario" aria-label="${T('Scenario|Szenario')}">${opt(scenarios,S.scenario)}</select><select id="speed" aria-label="Tempo">${opt(['0.5×','1×','2×','4×'],S.speed)}</select>`:''}
-${[0,1].includes(r.st)?B('play',go?'Pause':r.count||r.live?'Resume|Fortsetzen':'Start','',go?'pause':'play')+B('step','Step|Schritt','',null,r.st!==0):''}
+${[0,1].includes(r.st)?B('play',go?'Pause':r.count||r.live?'Resume|Fortsetzen':'Start','playbtn',go?'pause':'play')+B('step','Step|Schritt','',null,r.st!==0):''}
 ${t?B('restart','Reset|Zurücksetzen'):B('newrun','Restart|Neustart')}
 <span class="grow"></span>${state(r.st)}<small>${r.done.length}/${r.w.nodes.length}</small>${I('timeline','clock','Timeline|Zeitverlauf')}${I('report','list','Report|Bericht')}`
 }
@@ -1463,7 +1549,7 @@ let commands=w.nodes.filter(n=>n.k==4).map(n=>T(n.prompt)||T(n.name))
 let sessions=w.nodes.some(n=>n.k==1||n.k==2)
 let grants=['Read project files|Projektdateien lesen',...(sessions?['Start sessions|Sessions starten']:[]),...(w.nodes.some(n=>n.k==2&&n.agent==2)?['Edit files in the worktree|Dateien im Worktree bearbeiten']:[]),...(commands.length?['Run listed commands|Aufgeführte Befehle ausführen']:[])]
 let summary=facts([['Workflow',T(w.name)+' · '+(pub&&w.versions.length?'v'+w.v+' → ':'')+'v'+(pub?nextVersion(w):w.v)],['Trigger|Auslöser',pub?['Manual|Manuell','Ticket ready|Ticket bereit','Schedule|Zeitplan','Inbox'][w.trigger]:'Manual|Manuell'],['Agents|Agenten',agents.join(', ')||'—']])
-let settings=pub?'':field(f,'feature',T(w.name))+(draft?'<input id="policy" type="hidden" value="3">':field('Mode|Modus','policy',0,['Guided|Geführt','Automatic|Automatisch','Unattended|Unbeaufsichtigt','Simulation']))+field('Scenario|Szenario','scenarioStart',S.scenario,scenarios)
+let settings=pub?'':field(f,'feature',T(w.name))+(draft?'<input id="policy" type="hidden" value="3">':field('Mode|Modus','policy',0,['Guided|Geführt','Automatic|Automatisch','Unattended|Unbeaufsichtigt','Simulation']))+`<div id="scenarioWrap" ${draft?'':'hidden'}>${field('Scenario|Szenario','scenarioStart',S.scenario,scenarios)}</div>`
 let details=commands.length?heading('Commands|Befehle')+'<pre>'+esc(commands.join('\n'))+'</pre>':''
 let info=pub?hint('Saves an immutable version. Starting a run requires separate permissions.|Speichert eine unveränderliche Version. Berechtigungen werden beim Start separat geprüft.'):hint('Prototype only. No sessions start and no files change.|Nur im Prototyp. Es starten keine Sessions und Dateien bleiben unverändert.')
 let permissions=pub?heading('Required for a run|Für einen Lauf erforderlich')+hint(grants.map(T).join(' · ')):draft?'':`<section id="runGrants"><div class="row"><h3 class="grow">${T('Permissions for this run|Rechte für diesen Lauf')}</h3>${B('allowAll','Allow all|Alle erlauben','quiet')}</div>${grants.map(l=>`<label class="mCheck"><input class="grant" data-kind="${l.startsWith('Run ')?'command':l.startsWith('Edit ')?'write':l.startsWith('Start ')?'session':'read'}" type="checkbox"> ${T(l)}</label>`).join('')}<p class="red" id="err"></p></section>`
@@ -1471,7 +1557,7 @@ show(a,pub?'Publish version|Version veröffentlichen':draft?'Simulate draft|Entw
 if(!pub&&!draft)$('#runGrants').onchange=()=>{$('#err').textContent=''}
 if(!pub&&!draft)$('#policy').onchange=()=>{
 $('#err').textContent='';let sim=val('policy')=='3'
-$('#runGrants').hidden=sim
+$('#runGrants').hidden=sim;$('#scenarioWrap').hidden=!sim
 $('#runGrants').querySelectorAll('input').forEach(el=>el.classList.toggle('grant',!sim))
 modal.querySelector('.foot .primary').textContent=T(sim?'Simulate|Simulieren':'Start|Starten')
 }
@@ -1484,12 +1570,12 @@ case 'respond':{
 let task=r.w.nodes.find(o=>o.id==r.at)
 let context=facts([['Workflow',T(r.w.name)+' · #'+r.id],['Task|Aufgabe',task?T(task.name):'—'],['Input|Eingabe',r.input||T(r.w.name)]])
 let body={
-2:()=>heading('Accept the proposed result?|Vorgeschlagenes Ergebnis übernehmen?')+hint('Your answer selects the next step. The run stays paused.|Deine Antwort legt das Ziel fest. Der Lauf bleibt pausiert.')+'<label>'+T('Decision|Entscheidung')+'<select id="answer"><option value="">'+T('Choose…|Auswählen…')+'</option>'+opt(['Approve|Freigeben','Request changes|Überarbeiten'],-1)+'</select></label>'+field('Comment (optional)|Kommentar (optional)','comment','','area'),
-4:()=>'<pre>npm test · exit 1</pre>'+hint('Retry this task in the current run. Previous results are preserved.|Wiederholt diese Aufgabe im aktuellen Lauf. Bisherige Ergebnisse bleiben erhalten.'),
-5:()=>hint('The assigned agent is unavailable. Choose a replacement for this run.|Der zugewiesene Agent ist nicht verfügbar. Wähle einen Ersatz für diesen Lauf.')+field('Replacement agent|Ersatzagent','reassign',task?.agent==3?0:3,agentList()),
-6:()=>hint('Write access was revoked. Allow this task to edit files in the run’s worktree, or leave it blocked.|Der Schreibzugriff wurde entzogen. Erlaube dieser Aufgabe Änderungen im Worktree des Laufs oder lass sie gesperrt.'),
-7:()=>hint('The previous start is uncertain. Check the session and result before continuing. This task will not restart automatically.|Der letzte Start ist unklar. Prüfe Session und Ergebnis vor dem Fortsetzen. Die Aufgabe startet nicht automatisch erneut.')+'<label class="mCheck"><input id="verified" type="checkbox">'+T('I verified that the task completed successfully.|Ich habe den erfolgreichen Abschluss geprüft.')+'</label>',
-8:()=>hint('Increase the time limit for this task from 30 to 60 minutes. This may increase usage.|Erhöht das Zeitlimit der Aufgabe von 30 auf 60 Minuten. Der Verbrauch kann steigen.')
+2:()=>heading('Accept the proposed result?|Vorgeschlagenes Ergebnis übernehmen?')+'<label>'+T('Decision|Entscheidung')+'<select id="answer"><option value="">'+T('Choose…|Auswählen…')+'</option>'+opt(['Approve|Freigeben','Request changes|Überarbeiten'],-1)+'</select></label>'+field('Comment (optional)|Kommentar (optional)','comment','','area'),
+4:()=>'<pre>npm test · exit 1</pre>',
+5:()=>facts([['Assigned agent|Zugewiesener Agent',S.agents[task?.agent]??'—']])+field('Replacement agent|Ersatzagent','reassign',task?.agent==3?0:3,agentList()),
+6:()=>facts([['Write access|Schreibzugriff','Revoked|Entzogen'],['Scope|Umfang','Worktree workflow-'+r.id]]),
+7:()=>'<label class="mCheck"><input id="verified" type="checkbox">'+T('I verified that the task completed successfully.|Ich habe den erfolgreichen Abschluss geprüft.')+'</label>',
+8:()=>facts([['Time limit|Zeitlimit','30 → 60 min']])
 }
 if(!body[r.st])break
 show(a,runStates[r.st],context+(r.st==2?promptEvidence(r,task):r.st==7?facts([['Last checkpoint|Letzter Prüfpunkt',r.done.length?runNode(r,r.done.at(-1)).name:'Start'],['Session','workflow-'+r.id+' · '+T('Ended|Beendet')],['Result|Ergebnis',task.out+' · '+T('Saved before interruption|Vor Unterbrechung gespeichert')]]):'')+body[r.st](),'resolve',({2:'Send decision|Entscheidung senden',4:'Retry task|Aufgabe wiederholen',5:'Reassign|Neu zuweisen',6:'Allow writing|Schreiben erlauben',7:'Confirm result|Ergebnis bestätigen',8:'Raise limit|Limit erhöhen'})[r.st])
@@ -1609,13 +1695,13 @@ if(n.k==2&&!S.agents[n.agent])errs.push(['Agent unavailable|Agent fehlt',n.id])
 if(!T(n.name).trim())errs.push(['Missing name|Name fehlt',n.id])
 if(n.tries<0||n.limit<=0)errs.push(['Check timeout and retries|Zeitlimit und Versuche prüfen',n.id])
 let keys=[...T(n.prompt).matchAll(/\{\{([^{}]+)\}\}/g)].map(m=>m[1])
-if(keys.some(k=>!['feature','branch','ticket',...w.nodes.filter(o=>o.id!=n.id).map(o=>T(o.out))].includes(k)))errs.push(['Unknown variable|Unbekannte Variable',n.id])
+if(keys.some(k=>!['feature','branch','ticket','pr','owner',...w.nodes.filter(o=>o.id!=n.id).map(o=>T(o.out))].includes(k)))errs.push(['Unknown variable|Unbekannte Variable',n.id])
 }
 return errs
 }
 
 function problems(arr){
-show('validate','Validation|Prüfung',arr.length?arr.map(([msg,id])=>choice(id==null?'close':'select:'+id,msg,W().nodes.find(n=>n.id==id)?.name||'','gate')).join(''):`<p>${status('Valid|Gültig','green')}</p>`)
+show('validate','Validation|Prüfung',arr.length?arr.map(([msg,id])=>choice(id==null?'close':'select:'+id,msg,W().nodes.find(n=>n.id==id)?.name||'','gate')).join(''):`<p class="row">${icon('check')}${T('Valid|Gültig')}</p>`)
 }
 function checkpoint(){S.sim=null;S.msg='';S.undo.push(snapshot(W()));S.redo=[];W().draft=true;refreshDraft()}
 function loadUndo(back){
@@ -1625,6 +1711,7 @@ to.push(snapshot(W()));Object.assign(W(),from.pop());S.sel=null;S.sim=null
 }
 function openEditor(i){
 S.scenario=0;S.active=i;S.view='editor';S.mode=0;S.sel=null;S.from=null;S.run=null;S.session=false;S.msg='';S.side=false;S.ins=innerWidth>580;S.undo=[];S.redo=[];S.edge=null;S.details={};render(true)
+if(S.ins&&S.z<.6){S.ins=false;render(true)}
 }
 function create(w){w.archived=false;w.draft=true;w.versions=[];w.v='0.1';S.sim=null;S.items.unshift(w);S.runs.forEach(r=>r.wi++);openEditor(0)}
 function add(k,point,after){
@@ -1643,7 +1730,7 @@ w.nodes.forEach((n,j)=>{let r=Math.floor(j/4);n.x=100+(r%2?3-j%4:j%4)*205;n.y=10
 }
 function choose(id){
 if(S.from!=null&&S.from!=id){if(W().edges.some(e=>e.a==S.from&&e.b==id)){S.msg='Already connected|Bereits verbunden';S.from=null;render();return}checkpoint();W().edges.push({a:S.from,b:id,label:''});S.from=null}
-S.sel=id;S.ins=true;render()
+let refit=!S.ins;S.sel=id;S.ins=true;render(refit)
 }
 function parseImport(){
 let doc=new DOMParser().parseFromString(val('xml'),'application/xml'),els=[...doc.getElementsByTagNameNS('*','process')]
@@ -1731,7 +1818,7 @@ if(++r.count>100)return pauseAt(r,runStates[8],8)
 if(!override&&[1,2,3,4,7].includes(n.k)&&!r.seen.includes(n.id)){
 r.seen.push(n.id)
 let st=!r.hit&&i!=3&&i!=0?[0,2,4,0,5,6,7,8,2][i]:n.k==3||n.k==1||n.complete==1?2:null
-if(st){r.hit=true;pauseAt(r,runStates[st],st);if(i==8)r.history.push('Cancel to compensate|Abbrechen zur Kompensation');return}
+if(st){let [en,de=en]=String(n.name).split('|');r.hit=true;pauseAt(r,st==2?'Question for you · '+en+'|Frage an dich · '+de:runStates[st],st);if(i==8)r.history.push('Cancel to compensate|Abbrechen zur Kompensation');return}
 }
 let out=r.w.edges.filter(e=>e.a==n.id)
 let next=out[0]?.b
@@ -1818,7 +1905,7 @@ case 'newrun':return restartDialog(r)
 case 'confirmRestart':if(!$('#restartConsent').checked)return modalError('restartConsent','Confirm the source version first.|Bitte erst die Fassung bestätigen.');close();{let restart=restartSnapshot(r);S.runs.unshift(restart);return resumeRun(restart)}
 case 'close':return close()
 case 'side':S.forced=innerWidth<=850?!S.forced:false;S.side=innerWidth<=850?S.forced:!S.side;break
-case 'panel':case 'ins':case 'palette':case 'session':S[a]=!S[a];break
+case 'panel':case 'ins':case 'palette':case 'session':S[a]=!S[a];auto=a=='ins';break
 case 'clear':S.msg='';S.from=null;break
 case 'lang':S.lang=S.lang=='en'?'de':'en';break
 case 'reset':try{localStorage.removeItem('wf-list')}catch{}location.hash='';location.reload();return
@@ -1852,7 +1939,7 @@ case 'tested':$('#result').innerHTML=`<p>${status('Completed|Abgeschlossen','gre
 case 'save':S.msg='Saved in prototype|Im Prototyp gespeichert';log('.minimap/workflows/'+T(w.name)+'.bpmn');break
 case 'pubok':case 'begin':{
 if(modal.querySelector('.grant:not(:checked)')){$('#err').textContent=T('Missing permission|Berechtigung fehlt');return}
-if(a=='begin'){let input=val('feature'),policy=+val('policy');S.scenario=+val('scenarioStart');close();start(!w.draft&&policy!=3,input,policy);if(R()){R().auto=true;R().st=policy==0?0:1;render(true)}return}
+if(a=='begin'){let input=val('feature'),policy=+val('policy');S.scenario=policy==3?+val('scenarioStart'):0;close();start(!w.draft&&policy!=3,input,policy);if(R()){R().auto=true;R().st=policy==0?0:1;render(true)}return}
 close();w.draft=false;w.v=nextVersion(w);S.undo=[];S.redo=[];w.versions.push(snapshot(w));S.msg='Published|Veröffentlicht';log('.minimap/workflows/'+T(w.name)+'.bpmn · v'+w.v);break}
 case 'restore':close();checkpoint();Object.assign(w,copy(w.versions[j]),{draft:true,v:w.v});auto=true;break
 case 'validate':return problems(validate(w))
@@ -1866,7 +1953,7 @@ if(S.sim?.wi==S.active){S.mode=1;S.run=S.sim;S.sel=R().at;S.scenario=R().scenari
 {let prev=S.sel;start();if(prev!=null&&R().w.nodes.some(n=>n.id==prev))S.sel=prev;break}
 case 'run':case 'answer':case 'split':close();resumeRun(S.runs.find(u=>u.id==j));if(a=='answer')return dialog('respond');if(a=='split'){S.session=true;auto=true}break
 case 'step':step(r);S.sel=r.at;break
-case 'play':if(r.st==3){start();R().st=1;R().auto=true;render(true);return}r.st=r.st==1&&r.auto?0:1;r.auto=true;r.hold=r.st===0?runStates[0]:'';break
+case 'play':if(r.st==3){start();R().st=1;R().auto=true;render(true);return}if(r.st==1){r.st=0;r.auto=false;r.hold=runStates[0]}else{r.st=1;r.auto=true;r.hold=''}break
 case 'restart':if(!r.live){let reset=freshRun(snapshot(r.w),r.wi,false,r.input,r.policy,r.scenario);return resumeRun(reset)}return restartDialog(r)
 case 'break':{let m=visible().nodes.find(o=>o.id==S.sel);if(m)m.break=!m.break;break}
 case 'fork':{let id=S.sel,old=copy(r);old.at=id;old.st=0;old.live=false;old.done=old.done.slice(0,old.done.includes(id)?old.done.indexOf(id):old.done.length);Object.assign(old,{decision:null,redoIds:[],seen:[],count:0,hold:"Checkpoint",auto:false,vars:{},history:["Checkpoint"]});old.id='SIM';old.group=[];resumeRun(old);return}

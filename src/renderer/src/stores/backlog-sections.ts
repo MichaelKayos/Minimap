@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
-import { toggled, type BacklogSection } from '../../../shared/workflow/backlog'
+import { toggled } from '../../../shared/workflow/backlog'
+import type { BacklogSection } from '../../../shared/workflow/backlog-sections'
 import { useSettingsStore } from './settings'
 
 /**

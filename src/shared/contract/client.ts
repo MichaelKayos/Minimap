@@ -14,6 +14,7 @@ import { byKey } from './by-key'
 import { nameOf, type ApiOf, type Entry } from './define'
 import { contract, contractEntries, type ContractApi, type MinimapApi } from './index'
 import { leaveListener } from './leave'
+import type { Listen } from './listen'
 import { eventsApi } from './events/subscribe'
 
 /**
@@ -49,9 +50,6 @@ export interface Transport {
   /** Was beim Laden des Fensters schon feststeht. */
   readonly boot: { readonly host: HostInfo; readonly language: Language }
 }
-
-/** Meldet einen Abonnenten für einen Ereigniskanal an und gibt das Abmelden zurück. */
-export type Listen = (channel: string, listener: (value: unknown) => void) => () => void
 
 /** Der Weg, den die API nimmt: Anfragen und Nachrichten erst, wenn alle Anmeldungen gelten. */
 interface Connection extends Pick<Transport, 'invoke' | 'send'> {

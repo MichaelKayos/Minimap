@@ -4,7 +4,7 @@
  * `window-state-store.ts`.
  */
 import * as v from 'valibot'
-import { orUndefined } from '../../shared/util/lenient'
+import { savedSchema } from '../ports/window-bounds'
 import type { Rectangle, WindowState } from '../ports/app-windows'
 
 /** Darunter bricht die Kopfzeile um. */
@@ -20,16 +20,6 @@ function overlap(a: Rectangle, b: Rectangle): { width: number; height: number } 
     height: Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y)
   }
 }
-
-const finite = v.pipe(v.number(), v.finite())
-/** Größe ist Pflicht; Lage und „maximiert“ gelten nur, wenn sie taugen. */
-const savedSchema = v.object({
-  x: orUndefined(finite),
-  y: orUndefined(finite),
-  width: finite,
-  height: finite,
-  maximized: v.optional(v.unknown())
-})
 
 /**
  * Was vom Gemerkten beim Öffnen gilt. Unlesbares ergibt die Standardgröße.

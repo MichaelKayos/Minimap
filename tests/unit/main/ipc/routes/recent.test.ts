@@ -1,3 +1,4 @@
+import { jsonRecents } from '@src/main/adapters/app-data/recents'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -25,7 +26,7 @@ function route() {
     kind: async (_root: AbsolutePath, entry: EntryPath): Promise<EntryKind> => (existing.has(entry) ? 'file' : 'other')
   }
   const registry = { environmentOf: (page: Page) => (page === inFolder ? { path: root, name: 'minimap' } : null) }
-  return routeHarness<Page>((router) => routeRecent(router, data, files, registry, log))
+  return routeHarness<Page>((router) => routeRecent(router, jsonRecents(data).items, files, registry, log))
 }
 
 beforeEach(() => {

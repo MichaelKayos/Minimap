@@ -28,6 +28,7 @@ import { dropClass, ribbonGroups } from '../../frame/ribbon-entries'
 import { isFullscreen } from '../../frame/workspace-view'
 import { useDocumentFocusStore } from '../../stores/document-focus'
 import { useDrawerStore } from '../../stores/drawer'
+import { usePluginRegisterStore } from '../../stores/plugin-register'
 import { useSidebarStore } from '../../stores/sidebar'
 import { useViewStore } from '../../stores/view'
 import ContextMenu from '../ui/ContextMenu.vue'
@@ -39,12 +40,15 @@ const props = defineProps<{
   choose: (area: RibbonArea) => Promise<void>
 }>()
 
+import { useImportStore } from '../../stores/outside-import'
+const imports = useImportStore()
 const t = useMessages()
 const sidebar = useSidebarStore()
 const mainView = useViewStore()
 const documentFocus = useDocumentFocusStore()
 const drawer = useDrawerStore()
 const actions = useSidebarActions()
+const register = usePluginRegisterStore()
 const { counts, badges } = useRibbonCounts()
 const nav = useTemplateRef('nav')
 const layout = useRibbonLayout()
@@ -72,14 +76,22 @@ const groups = computed(() =>
       host: api.host,
       current: current.value,
       visible: visible.value,
+      alertImports: imports.attention,
+      onImports: mainView.page === 'imports',
       onSettings: mainView.page === 'settings',
       expanded: expanded.value,
       narrow: drawer.narrow,
       counts: counts.value,
       badges: badges.value,
-      focused: focused.value
+      focused: focused.value,
+      users: register.userAreas
     },
-    { pick, settings: () => actions.settings(), setExpanded: (open) => sidebar.setRibbonExpanded(open) }
+    {
+      pick,
+      imports: () => mainView.navigate({ type: 'page', kind: 'imports' }),
+      settings: () => actions.settings(),
+      setExpanded: (open) => sidebar.setRibbonExpanded(open)
+    }
   )
 )
 
@@ -102,15 +114,18 @@ async function pick(area: RibbonArea): Promise<void> {
 
 // Öffnet der Hauptbereich die Seite eines anderen Bereichs (Gehe zu, Suche, Zurück), folgt der gewählte.
 const shownArea = computed(() =>
-  areaOfPage({
-    kind: mainView.view.kind,
-    page: mainView.page,
-    workflowView: mainView.workflowView,
-    fullscreen: isFullscreen(mainView)
-  })
+  areaOfPage(
+    {
+      kind: mainView.view.kind,
+      page: mainView.page,
+      workflowView: mainView.workflowView,
+      fullscreen: isFullscreen(mainView)
+    },
+    register.userAreas
+  )
 )
 watch(shownArea, (shown) => {
-  const next = followedArea(current.value, shown)
+  const next = followedArea(current.value, shown, register.userAreas)
   if (next) sidebar.setArea(props.environmentPath, next)
 })
 </script>
@@ -141,6 +156,7 @@ watch(shownArea, (shown) => {
           :id="entry.id"
           :icon="entry.icon"
           :name="entry.name"
+          :name-lang="entry.lang"
           :open="expanded"
           :word="entry.word"
           :badge="entry.badge"

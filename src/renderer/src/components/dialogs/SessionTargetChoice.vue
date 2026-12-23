@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
 import { providerName } from '../../sessions/session-identity'
-import type { ProviderTarget } from '../../../../shared/sessions/provider-offer'
+import type { ProviderTarget } from '../../../../shared/sessions/provider-target'
 import AppIcon from '../ui/AppIcon.vue'
 const props = defineProps<{
   choices: ProviderTarget[]

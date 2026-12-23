@@ -1,0 +1,15 @@
+{
+  "claude": "{\"mcpServers\":{\"minimap\":{\"type\":\"stdio\",\"command\":\"/opt/Minimap/minimap\",\"args\":[\"--minimap-mcp-server=minimap\",\"--user-data-dir=/daten/agent-api/server/server\",\"--ozone-platform=headless\"],\"env\":{\"MINIMAP_AGENT_TOKEN\":\"${MINIMAP_AGENT_TOKEN:-}\",\"MINIMAP_AGENT_DOOR\":\"${MINIMAP_AGENT_DOOR:-}\"}}}}",
+  "codex": {
+    "mcp_servers.minimap.command": "/opt/Minimap/minimap",
+    "mcp_servers.minimap.args": [
+      "--minimap-mcp-server=minimap",
+      "--user-data-dir=/daten/agent-api/server/server",
+      "--ozone-platform=headless"
+    ],
+    "mcp_servers.minimap.env_vars": [
+      "MINIMAP_AGENT_TOKEN",
+      "MINIMAP_AGENT_DOOR"
+    ]
+  }
+}

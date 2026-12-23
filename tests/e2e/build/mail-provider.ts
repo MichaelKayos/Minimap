@@ -41,6 +41,17 @@ export const mailProvider: AppParts['native']['codex'] = () => {
   })
   return {
     ...provider,
+    // Mit `MINIMAP_E2E_INTERACTIONS=1` (Job 03 Use Case 12) nennt der Ersatz den Server `minimap-interactions` und
+    // nimmt Dateiverweise an: Erst dann öffnet das Plus seine Auswahl mit „Interaktiv darstellen …“. Einen Server
+    // bindet er nicht; die Bitte kommt als gewöhnliche Nachricht an. Job 09 bleibt ohne beides.
+    async capabilities(...args) {
+      const read = await provider.capabilities(...args)
+      if ('value' in read && process.env['MINIMAP_E2E_INTERACTIONS'] === '1') {
+        read.value.features.interactions = 'unconfirmed'
+        read.value.features.references = 'confirmed'
+      }
+      return read
+    },
     supportsMail: () => true,
     bindMail(fn) {
       handler = fn

@@ -3,10 +3,12 @@ import { describe, expect, it, vi } from 'vitest'
 import { request } from '@src/shared/contract/define'
 import { definePlugin } from '@src/shared/plugins/define'
 import { createPluginContributions } from '@src/main/ipc/plugins/contributions'
-import { defineMainPlugin, startMainPlugins } from '@src/main/ipc/plugins/define'
+import type { CoreContext } from '@src/main/ipc/plugins/core-context'
+import { defineMainPlugin } from '@src/main/ipc/plugins/define'
 import type { WindowConnection as Page } from '@src/main/ports/connection'
 import { fakePage } from '@tests/fakes/connection'
 import { routeHarness } from '@tests/support/route-harness'
+import { startSwitched } from '@tests/support/switched-plugins'
 
 // Probe-Erweiterungen: `store` bietet einen Dienst, `reader` nutzt ihn (erweiterungen/05, Q22).
 const count = request('reader.count', { in: v.string(), out: v.number() })
@@ -18,24 +20,25 @@ const reader = definePlugin({ ...plugin('reader', ['store']), contract: { reader
 const started = vi.fn<(id: string) => void>()
 const ended = vi.fn<(id: string) => void>()
 const storeMain = defineMainPlugin(store, {
-  provides: (parts: { initial: number }, _used, scope) => {
+  fields: { initial: true },
+  provides: ({ core, own }: CoreContext<{ initial: number }>) => {
     started('store')
-    scope.own({ dispose: () => ended('store') })
-    const words = new Map<string, number>([['start', parts.initial]])
+    own({ dispose: () => ended('store') })
+    const words = new Map<string, number>([['start', core.initial]])
     return { lengthOf: (word: string) => words.get(word) ?? word.length }
   },
   routes: () => ({})
 })
 const readerMain = defineMainPlugin(reader, {
   uses: { store: storeMain },
-  provides: (_parts: unknown, used) => {
+  provides: ({ used }) => {
     started('reader')
     return { running: () => used.store.lengthOf('abc') }
   },
-  routes: (router, _parts, { used }) => ({
+  routes: (router, _context, { used }) => ({
     reader: router.area(reader.contract.reader, { count: (word) => used.store.lengthOf(word) })
   }),
-  contributes: ({ provided }) => ({ running: provided.running, keepsAlive: () => true })
+  contributes: { running: ({ provided }) => provided.running(), keepsAlive: () => true }
 })
 
 const log = { error: vi.fn() }
@@ -46,10 +49,12 @@ describe('Dienste zwischen Erweiterungen im Hauptprozess (erweiterungen/05)', ()
     started.mockClear()
     const route = routeHarness<Page>((router) => {
       // Der Nutzer steht vorn in der Liste; er startet trotzdem nach dem, was er nutzt.
-      startMainPlugins([readerMain, storeMain], router, { initial: 7 }, log)
+      startSwitched([readerMain, storeMain], router, { initial: 7 }, log)
     })
-    expect(started.mock.calls.map(([id]) => id)).toEqual(['store', 'reader'])
+    // Vor dem ersten Gebrauch startet keiner (erweiterungen/19); der erste Aufruf startet erst, was er nutzt.
+    expect(started).not.toHaveBeenCalled()
     expect(await route.call(count, 'start', window)).toBe(7)
+    expect(started.mock.calls.map(([id]) => id)).toEqual(['store', 'reader'])
     expect(await route.call(count, 'word', window)).toBe(4)
   })
 
@@ -57,20 +62,23 @@ describe('Dienste zwischen Erweiterungen im Hauptprozess (erweiterungen/05)', ()
     started.mockClear()
     let scopes: ReadonlyMap<string, unknown> = new Map()
     const route = routeHarness<Page>((router) => {
-      scopes = startMainPlugins([readerMain], router, { initial: 7 }, log)
+      scopes = startSwitched([readerMain], router, { initial: 7 }, log)
     })
     expect([...scopes.keys()]).toEqual([])
     expect(started).not.toHaveBeenCalled()
     await expect(route.call(count, 'a', window)).rejects.toThrow('Kein Handler für reader.count.')
   })
 
-  it('Beiträge gehen in den Behälter und enden mit dem Bereich der Erweiterung, ebenso ihre Dienste', () => {
+  it('Beiträge gehen in den Behälter und enden mit dem Bereich der Erweiterung, ebenso ihre Dienste', async () => {
     ended.mockClear()
     const contributions = createPluginContributions(log)
     let scopes: ReadonlyMap<string, { dispose(): void }> = new Map()
-    routeHarness<Page>((router) => {
-      scopes = startMainPlugins([storeMain, readerMain], router, { initial: 7 }, log, { contributions })
+    const route = routeHarness<Page>((router) => {
+      scopes = startSwitched([storeMain, readerMain], router, { initial: 7 }, log, { contributions })
     })
+    // Vor dem ersten Gebrauch neutral (erweiterungen/19); der erste Aufruf startet beide.
+    expect(contributions.running()).toBe(0)
+    await route.call(count, 'start', window)
     expect(contributions.running()).toBe(3)
     expect(contributions.keepsAlive()).toBe(true)
     scopes.get('reader')?.dispose()
@@ -83,7 +91,7 @@ describe('Dienste zwischen Erweiterungen im Hauptprozess (erweiterungen/05)', ()
   it('die Typprüfung verlangt den genutzten Teil und kennt seinen Dienst', () => {
     defineMainPlugin(reader, {
       uses: { store: storeMain },
-      routes: (router, _parts: unknown, { used }) => ({
+      routes: (router, _context, { used }) => ({
         // @ts-expect-error Der Dienst von `store` kennt kein `size`.
         reader: router.area(reader.contract.reader, { count: () => used.store.size })
       })

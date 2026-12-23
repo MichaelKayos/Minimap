@@ -1,3 +1,4 @@
+import { jsonInbox } from '@src/main/adapters/app-data/inbox-profile'
 import { describe, expect, it, vi } from 'vitest'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -44,7 +45,7 @@ function setup() {
   // Der Platz der Inbox im Tray der App (app-rahmen/78): Einträge zuliefern statt eines eigenen Symbols.
   const tray = { available: vi.fn(() => true), inbox: vi.fn<InboxTraySlot['inbox']>() }
   const shown = () => tray.inbox.mock.calls.at(-1)?.[0]
-  const parts = { delivery, data, tray }
+  const parts = { delivery, data: jsonInbox(data), tray }
   const background = createInboxBackground(parts)
   return {
     background,
@@ -109,7 +110,7 @@ describe('Ausführung ohne Umgebungsfenster', () => {
     const unavailable = createInboxBackground({ ...parts, tray: { ...parts.tray, available: () => false } })
     expect(unavailable.apply(root, id, true)).toBe('unavailable')
     expect(parts.tray.inbox).not.toHaveBeenCalled()
-    parts.data.setKey = vi.fn()
+    parts.data.setBackground = () => false
     const refused = createInboxBackground(parts)
     expect(refused.apply(root, id, true)).toBe('unavailable')
     expect(refused.active()).toBe(false)

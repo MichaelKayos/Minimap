@@ -9,6 +9,8 @@ import { isArchived, isClosed, openBlockers } from '../../../../shared/workflow/
 import type { Ticket } from '../../../../shared/workflow/model'
 import { useWorkflowStateStore } from '../../stores/workflow-state'
 import { useWorkflowSessionsStore } from '../../stores/workflow-sessions'
+import RemoteClaim from '../autopilot/RemoteClaim.vue'
+import { useAutopilotStore } from '../../stores/autopilot'
 import BoardDescription from './BoardDescription.vue'
 import BoardHints from './BoardHints.vue'
 import BoardTicketNumber from './BoardTicketNumber.vue'
@@ -20,6 +22,8 @@ import TicketState from './TicketState.vue'
 const props = defineProps<{ ticket: Ticket; dragging: boolean }>()
 const emit = defineEmits<{ keyMove: [event: KeyboardEvent] }>()
 const board = useWorkflowStateStore()
+const autopilot = useAutopilotStore()
+const remote = computed(() => autopilot.view?.remote?.find((entry) => entry.ticket === props.ticket.path))
 const boardSessions = useWorkflowSessionsStore()
 
 const workable = computed(() => canWorkOn(props.ticket, board.feature))
@@ -55,6 +59,7 @@ const blockers = computed(() => openBlockers(props.ticket, board.tickets, board.
       <BoardTicketTitle :ticket="ticket" @keydown="emit('keyMove', $event)" />
     </h3>
     <BoardDescription v-if="ticket.description" :text="ticket.description" :title="ticket.description" />
+    <RemoteClaim v-if="remote" :claim="remote" label />
     <div class="card-footer">
       <TicketState :ticket="ticket" :blockers="blockers" />
     </div>

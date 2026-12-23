@@ -12,7 +12,7 @@ import {
   type EffectPlan,
   type WorkflowUsage
 } from '../../../shared/workflows/effects'
-import type { AppData } from '../../ports/app-data'
+import type { WorkflowProfile } from '../../ports/workflow-profile'
 import type { WorkflowCipher } from '../../ports/workflow-cipher'
 import type { createWorkflowLibrary } from '../library'
 import type { createWorkflowRuns } from '../runs'
@@ -21,7 +21,7 @@ import { createLedger, permitted, ciphertext, conflict } from './ledger'
 import { buildPlan, type WorkflowAuthority } from './plan'
 
 interface Services {
-  data: AppData
+  data: WorkflowProfile
   environment: AbsolutePath
   library: Pick<ReturnType<typeof createWorkflowLibrary>, 'version'>
   runs: Pick<ReturnType<typeof createWorkflowRuns>, 'get'>

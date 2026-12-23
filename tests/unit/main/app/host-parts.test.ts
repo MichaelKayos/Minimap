@@ -46,14 +46,14 @@ vi.mock('@src/main/adapters/node-pty/win32/pty', () => ({
 }))
 vi.mock('@src/main/adapters/codex/terminal', () => ({
   codexTerminal: fake.codexTerminal,
-  resolveCodex: vi.fn()
+  terminalProgram: (locate: unknown) => ({ locate })
 }))
 
 vi.mock('@src/main/adapters/ollama', () => ({ ollamaOn: fake.ollamaOn }))
 vi.mock('@src/main/adapters/mcp-client', () => ({ mcpClients: fake.mcpClients }))
 
-const { directTerminalOn, localAgentEnd, mcpClientsOn, ollamaParts, ptyOn, systemProcessesOn, trayOn } =
-  await import('@src/main/app/host-parts')
+const { directTerminalOn, ptyOn, systemProcessesOn, trayOn } = await import('@src/main/app/host-parts')
+const { localAgentEnd, mcpClientsOn, ollamaParts } = await import('@src/main/app/ollama-host-parts')
 const { noSystemProcesses } = await import('@src/main/adapters/node-pty/process-list')
 
 const log = {} as Logger
@@ -63,14 +63,15 @@ const platformOf = (id: HostPlatform['id']) =>
 
 describe('Bausteine je Plattform', () => {
   it('Codex im Terminal gibt es nur unter Windows x64', () => {
-    const executable = vi.fn()
-    expect(directTerminalOn(platformOf('win32'), executable, 'arm64')).toEqual({})
-    expect(directTerminalOn(platformOf('linux'), executable, 'x64')).toEqual({})
-    const parts = directTerminalOn(platformOf('win32'), executable, 'x64')
+    const locate = vi.fn()
+    expect(directTerminalOn(platformOf('win32'), 'arm64')).toEqual({})
+    expect(directTerminalOn(platformOf('linux'), 'x64')).toEqual({})
+    const parts = directTerminalOn(platformOf('win32'), 'x64')
     const settings = () => ({ enabled: true })
-    expect(parts.directTerminal?.(settings)).toEqual({ kind: 'codex' })
+    expect(parts.directTerminal?.(settings, locate)).toEqual({ kind: 'codex' })
     const env = fake.codexTerminal.mock.calls[0]?.[2] as () => unknown
-    expect(fake.codexTerminal.mock.calls[0]?.slice(0, 2)).toEqual([settings, executable])
+    // Das Programm kommt aus der einen Programmsuche (cli-aufrufe/07).
+    expect(fake.codexTerminal.mock.calls[0]?.slice(0, 2)).toEqual([settings, { locate }])
     expect(env()).toEqual({ PATH: '/bin' })
   })
 
@@ -121,6 +122,15 @@ describe('Bausteine je Plattform', () => {
 
     ollamaParts('darwin', undefined, undefined, undefined, noForeign)
     expect(fake.ollamaOn).toHaveBeenLastCalledWith('darwin', undefined, undefined)
+  })
+
+  it('Ollama bekommt die Prompttexte der App für den Systemprompt (cli-aufrufe/21)', () => {
+    const noForeign = { tools: async () => [], end: async () => {}, dispose: async () => {} } as never
+    const folder = { file: (...parts: string[]) => `/daten/${parts.join('/')}` }
+    const promptText = () => 'Text'
+    ollamaParts('linux', folder, undefined, undefined, noForeign, promptText)
+    const [, , chat] = fake.ollamaOn.mock.calls.at(-1) as [string, unknown, { promptText: unknown }]
+    expect(chat.promptText).toBe(promptText)
   })
 
   it('eigene MCP-Server bekommen unter macOS und Linux je Start den PATH der Login-Shell, unter Windows nicht', async () => {

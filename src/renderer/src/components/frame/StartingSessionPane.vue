@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, watch } from 'vue'
 import type { Session } from '../../../../shared/session'
-import { announce, buildAnnouncement } from '../../composables/use-announcer'
+import { buildAnnouncement } from '../../sessions/build-announcement'
+import { announce } from '../../composables/use-announcer'
 import { useMessages } from '../../composables/use-i18n'
 import { startsInTerminal as startsInAppTerminal, unfinishedBuild } from '../../frame/workspace-view'
 import { useNewSessionStore } from '../../stores/new-session'

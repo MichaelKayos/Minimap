@@ -10,11 +10,11 @@ import { updateTicket } from './write-ticket'
 import { randomUUID } from 'node:crypto'
 import type { ReturnSnapshot, ReviewSelection } from '../../shared/workflow/return-history'
 import type { Ticket } from '../../shared/workflow/model'
-import type { AppData } from '../ports/app-data'
+import type { ReviewProfile } from '../ports/review-profile'
 import { currentTicket, returnArchive, returnMarker } from './return-history'
 import { isReviewArtifact } from '../../shared/git/review-artifacts'
 interface Capture {
-  data: AppData
+  data: ReviewProfile
   codeOf: (item: Ticket, selection: ReviewSelection) => Promise<ReturnSnapshot['code']>
   sources: (
     ticket: Ticket,
@@ -62,7 +62,7 @@ function chatReady(link: Parameters<typeof linkedChatMatches>[0], chat: ReturnSn
   return !!chat?.messages && !chat.pending && linkedChatMatches(link, { ...chat, messages: chat.messages })
 }
 
-function localProofs(board: BoardWrite, data: AppData, path: EntryPath, missing: ReturnSnapshot['missing']) {
+function localProofs(board: BoardWrite, data: ReviewProfile, path: EntryPath, missing: ReturnSnapshot['missing']) {
   const saved = createPointEvidence(data, board.files, board.state, board.environmentPath, board.config.root).read(path)
   if ('entries' in saved) return saved.entries
   missing.push('evidence')

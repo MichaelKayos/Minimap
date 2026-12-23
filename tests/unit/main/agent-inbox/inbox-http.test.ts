@@ -102,6 +102,8 @@ describe('Inbox über HTTP und stdio zugleich', { timeout: 60000 }, () => {
     const overStdio = inboxMcpTools.map((tool) => ({ ...tool, inputSchema: { ...tool.inputSchema, type: 'object' } }))
     expect(listed.tools).toHaveLength(14)
     expect(listed.tools).toEqual(overStdio)
+    // Ohne Hinweise (agenten-zugriff/06): Nur Werkzeuge, die sie angeben, bekommen `annotations`.
+    expect(listed.tools.filter((tool) => 'annotations' in tool || 'outputSchema' in tool)).toEqual([])
   })
 
   it('ein Schreiber: parallele Veröffentlichung von HTTP und stdio, gleiche Schlüssel ergeben dieselben IDs', async () => {

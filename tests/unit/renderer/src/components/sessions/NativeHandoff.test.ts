@@ -72,9 +72,8 @@ async function setup(pending?: boolean, offline = false) {
       disabled: false,
       rows: [
         { kind: 'user', id: 'u1', text: 'Frage' },
-        { kind: 'assistant', id: 'a2' }
-      ],
-      texts: new Map([['a2', 'Antwort']])
+        { kind: 'assistant', id: 'a2', text: 'Antwort', state: 'done' }
+      ]
     },
     api: {
       providers: {

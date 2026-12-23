@@ -1,6 +1,7 @@
 // Job 14 „Abläufe für Agenten entwerfen“, Use Case 2 (job.md).
-import { readFile } from 'node:fs/promises'
-import { expect, byRole, test } from '../../support/harness.mjs'
+import { join } from 'node:path'
+import { mkdir, rm, writeFile, readFile } from 'node:fs/promises'
+import { expect, byRole, test, e2eRoot, restartApp } from '../../support/harness.mjs'
 import { nordlicht } from '../../support/nordlicht.mjs'
 import {
   inspector,
@@ -32,6 +33,31 @@ async function lastRun() {
 nordlicht(({ openProject }) => {
   test.describe('Abläufe für Agenten entwerfen › Ablauf freigeben und ausführen', () => {
     const { placeApproval } = useStartState()
+    const guard = join(e2eRoot, 'profile', 'extensions', 'laufwache')
+    test.beforeEach(async () => {
+      await mkdir(join(guard, 'dist'), { recursive: true })
+      await writeFile(
+        join(guard, 'extension.json'),
+        JSON.stringify({
+          id: 'laufwache',
+          name: 'Laufwache',
+          version: '1.0.0',
+          minAppVersion: '0.1.0',
+          main: 'dist/main.js',
+          intercepts: { run: { reasons: [] } },
+          messages: { en: {} }
+        })
+      )
+      await writeFile(
+        join(guard, 'dist', 'main.js'),
+        "export default {activate({api}) { api.workflows.intercept('run', () => ({allow:true})) }}"
+      )
+      await restartApp()
+    })
+    test.afterEach(async () => {
+      await rm(guard, { recursive: true, force: true })
+      await restartApp()
+    })
 
     test('Die veröffentlichte Fassung liegt im Projekt, und der Lauf schließt nach der Bestätigung im Monitor ab', async () => {
       await test.step('„E2E Review“ von außen anlegen, Umgebung Nordlicht öffnen, Workflows im Ribbon', async () => {
@@ -71,6 +97,12 @@ nordlicht(({ openProject }) => {
       await test.step('Das Recht für den Menschen freigeben und starten', async () => {
         await byRole('checkbox', /^Mensch · /, startDialog()).check()
         await byRole('button', 'Freigeben und starten', startDialog()).click()
+        await expect(byRole('button', 'laufwache für diesen Lauf freigeben')).toBeVisible()
+        await expect.poll(lastRun).toMatchObject({ status: 'blocked' })
+      })
+
+      await test.step('Nur für diesen Lauf die Prüfung freigeben', async () => {
+        await byRole('button', 'laufwache für diesen Lauf freigeben').click()
         await expect(runStatus()).toHaveText('Wartet')
       })
 

@@ -136,7 +136,7 @@ function restart(): void {
       @revoke-trust="revoke"
       @restart="restart"
       @choose-folder="record({ channel: 'extension-development.choose-folder', payload: {} })"
-      @new-extension="(id) => record({ channel: 'new-session (Vorlage „Neue Erweiterung“)', payload: { id } })"
+      @new-extension="(id: string) => record({ channel: 'new-session (Vorlage „Neue Erweiterung“)', payload: { id } })"
     />
   </Teleport>
   <ExtensionTrustDialog v-if="asking && waiting.length" :folder="folder" :entries="waiting" @answer="answer" />

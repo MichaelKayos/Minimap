@@ -39,6 +39,7 @@ const refused = v.object({
     'auth',
     'unavailable',
     'invalid',
+    'too-large',
     'sensitive',
     'cancelled',
     'failed',
@@ -53,6 +54,15 @@ export type IdeaRequest = v.InferOutput<typeof start>
 export type IdeaVersion = v.InferOutput<typeof ideaVersion>
 export type IdeaFailure = v.InferOutput<typeof refused>
 export const ideation = {
+  proposals: request('ideation.proposals', {
+    in: v.strictObject({
+      environment: v.pipe(v.string(), v.nonEmpty(), v.maxLength(4096)),
+      idea: text,
+      revision: v.pipe(v.number(), v.safeInteger(), v.minValue(0)),
+      types: v.pipe(v.array(v.pipe(text, v.maxLength(160))), v.maxLength(32))
+    }),
+    out: v.union([v.object({ body: v.pipe(v.string(), v.maxLength(64000)) }), refused])
+  }),
   start: request('ideation.start', { in: start, out: v.union([job, refused]) }),
   generate: request('ideation.generate', { in: job, out: v.union([ideaVersion, refused]) }),
   research: request('ideation.research', { in: job, out: v.union([v.object({ insights: v.array(text) }), refused]) }),

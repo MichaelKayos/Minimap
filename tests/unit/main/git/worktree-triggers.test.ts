@@ -1,3 +1,4 @@
+import { jsonWorktrees } from '@src/main/adapters/app-data/worktree-profile'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { watchWorktrees } from '@src/main/git/worktree-watch'
 import { createWorktreeMemory } from '@src/main/git/worktree-memory'
@@ -10,7 +11,7 @@ import { CLEAN, commands, folders, HEAD, listing, settle, VERSION } from './work
 
 const memory = () =>
   createWorktreeMemory(
-    { read: () => undefined, setKey: vi.fn(), update: vi.fn() } as unknown as AppData,
+    jsonWorktrees({ read: () => undefined, setKey: vi.fn(), update: vi.fn() } as unknown as AppData),
     { error: vi.fn() },
     'posix'
   )

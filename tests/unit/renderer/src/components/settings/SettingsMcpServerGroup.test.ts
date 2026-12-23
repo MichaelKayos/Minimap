@@ -66,7 +66,8 @@ describe('Einstellungen › MCP-Server (mcp-server/07)', () => {
       clients: [{ id: 1, server: 'inbox', name: 'claude-code', version: null, since: 0, calls: 1 }],
       servers: {
         extensions: { mounted: true, tools: [], callCount: 0, calls: [] },
-        inbox: { mounted: true, tools: [], callCount: 1, calls: [] }
+        inbox: { mounted: true, tools: [], callCount: 1, calls: [] },
+        minimap: { mounted: true, tools: [], callCount: 0, calls: [] }
       }
     })
     await flushPromises()
@@ -109,7 +110,8 @@ describe('Einstellungen › MCP-Server (mcp-server/07)', () => {
       clients: [{ id: 4, server: 'extensions', name: null, version: null, since: 0, calls: 0 }],
       servers: {
         extensions: { mounted: true, tools: [], callCount: 0, calls: [] },
-        inbox: { mounted: true, tools: [], callCount: 0, calls: [] }
+        inbox: { mounted: true, tools: [], callCount: 0, calls: [] },
+        minimap: { mounted: true, tools: [], callCount: 0, calls: [] }
       }
     })
     await flushPromises()
@@ -133,7 +135,9 @@ describe('Einstellungen › MCP-Server: Ohne laufende App (stdio) (mcp-server/09
 
   it('zeigt die Beiträge der Erweiterungen zuletzt, zugeklappt; geht die Erweiterung aus, fehlt der Abschnitt', async () => {
     const { wrapper } = await group()
-    usePluginSlotsStore().parts = [{ id: 'inbox', slots: { ...mergeSlots([]), stdioSettings: [Probe] } }]
+    usePluginSlotsStore().parts = [
+      { id: 'inbox', slots: { ...mergeSlots([]), stdioSettings: [Probe] }, capabilities: {} }
+    ]
     await flushPromises()
     const section = wrapper.get('[data-section="stdio"]')
     expect(wrapper.findAll('section').at(-1)?.attributes('data-section')).toBe('stdio')
@@ -144,5 +148,23 @@ describe('Einstellungen › MCP-Server: Ohne laufende App (stdio) (mcp-server/09
     usePluginStates().setEnabled('inbox', false)
     await flushPromises()
     expect(wrapper.find('[data-section="stdio"]').exists()).toBe(false)
+  })
+})
+
+describe('Einstellungen › MCP-Server: lokale Tür (agenten-zugriff/16)', () => {
+  it('zeigt unter dem Endpunkt, dass die Tür zu ist, mit Grund, und folgt dem Wechsel', async () => {
+    const api = createFakeApi({ host: { id: 'win32' } })
+    api.answer(contract.mcpEndpoint.token, () => ({ token: TOKEN }))
+    api.answer(contract.agentDoor.state, () => ({ state: 'closed', reason: 'access-list-failed' }))
+    const { wrapper } = mountWithApp(SettingsMcpServerGroup, { api, attach: true })
+    useSettingsStore().follow()
+    await flushPromises()
+    const door = () => wrapper.get('[data-section="endpoint"] [data-setting="agent-door"]')
+    expect(door().text()).toBe('Lokale Türgeschlossen · Zugriffsliste')
+    // Den einen Status des Abschnitts behält der Endpunkt (E2E sucht ihn per Rolle).
+    expect(wrapper.findAll('[data-section="endpoint"] [role="status"]')).toHaveLength(1)
+    api.emit('agentDoor.stateChanged', { state: 'open' })
+    await flushPromises()
+    expect(door().get('.door').text()).toBe('offen')
   })
 })

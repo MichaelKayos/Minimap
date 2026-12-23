@@ -1,3 +1,4 @@
+import { jsonDirectBindings } from '@src/main/adapters/app-data/direct-bindings'
 import { describe, expect, it, vi } from 'vitest'
 import { absolutePath, type SessionId } from '@src/shared/brands'
 import { Failed } from '@src/shared/failure'
@@ -220,7 +221,8 @@ it('verwendet dasselbe registrierte Modul für Start, Verlauf und Fortsetzung', 
     reason: 'invalid-options'
   })
   const { appData } = memoryAppData()
-  const open = () => composeSessionParts(primary, registry, fakeClaudeData().data, appData, createSessionOwnership())
+  const open = () =>
+    composeSessionParts(primary, registry, fakeClaudeData().data, jsonDirectBindings(appData), createSessionOwnership())
   const first = open()
   const direct = first.directTerminalFor('gemini')!
   expect((await direct.startCommand({ folder: '', model: 'other' }, root)).ok).toBe(false)

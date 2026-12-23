@@ -3,6 +3,7 @@ import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { gitUsable, readCheckout, watchCheckout } from '@src/main/git/checkout-watch'
 import type { GitFiles } from '@src/main/ports/git-files'
+import type { CheckoutFacts } from '@src/shared/git/checkout-facts'
 import type { CheckoutStatus } from '@src/shared/git/checkout-status'
 import { fakeGitCli, gitOutput } from '../../../fakes/git-cli'
 
@@ -106,6 +107,52 @@ describe('watchCheckout', () => {
     await vi.waitFor(() => expect(seen).toEqual([null]))
     await new Promise((done) => setTimeout(done, 40))
     expect(cli.statusCalls).toEqual([])
+  })
+
+  it('meldet jedem Beobachter, was ein Blick fand, auch einen neuen Commit auf sauberem Stand (architecture/131)', async () => {
+    let status = CLEAN
+    const shown: (CheckoutStatus | null)[] = []
+    const facts: (CheckoutFacts | null)[] = []
+    const watch = watchCheckout(
+      absolutePath('/repo'),
+      (now) => shown.push(now),
+      { cli: fakeGitCli({ version: VERSION, status: () => status }), files: repo },
+      10,
+      undefined,
+      (seen) => facts.push(seen)
+    )
+    close = watch.close
+    await vi.waitFor(() => expect(facts.length).toBeGreaterThan(0))
+    expect(facts[0]).toEqual({
+      checkout: '',
+      branch: 'main',
+      head: '180c31ae806f740d874772cc803cb442599ba5f0',
+      status: 'clean',
+      upstream: 'none'
+    })
+    status = gitOutput(`# branch.oid ${'d'.repeat(40)}\0# branch.head main\0`)
+    watch.now()
+    await vi.waitFor(() => expect(facts.at(-1)?.head).toBe('d'.repeat(40)))
+    // Die Statusleiste zeigt nur Änderungen ihres Zustands: der neue Commit ändert ihn nicht.
+    expect(shown).toHaveLength(1)
+  })
+
+  it('hält ein anderes git die Sperre des Index, sieht der Beobachter keinen Zwischenstand', async () => {
+    const facts: (CheckoutFacts | null)[] = []
+    const shown: (CheckoutStatus | null)[] = []
+    close = watchCheckout(
+      absolutePath('/repo'),
+      (now) => shown.push(now),
+      {
+        cli: fakeGitCli({ version: VERSION, status: CLEAN }),
+        files: filesWith(['/repo/.git'], ['/repo/.git/index.lock'])
+      },
+      10,
+      undefined,
+      (seen) => facts.push(seen)
+    ).close
+    await vi.waitFor(() => expect(shown).toHaveLength(1))
+    expect(facts[0]).toBeNull()
   })
 
   it('nach dem Beenden kommt nichts mehr', async () => {

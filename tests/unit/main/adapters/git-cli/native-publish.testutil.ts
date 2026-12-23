@@ -1,3 +1,4 @@
+import { createGitHubClient } from '@src/main/adapters/github-cli'
 import { vi } from 'vitest'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
@@ -40,7 +41,10 @@ export async function repository() {
       return { reason: 'failed' } as const
     }
   }
-  const port = nativePublish({ runGit }, async () => undefined)
+  const port = nativePublish(
+    { runGit },
+    createGitHubClient(async () => undefined)
+  )
   const status = async () => {
     const state = await port.status(cwd, 'main')
     if ('reason' in state) throw Error(state.reason)

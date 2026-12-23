@@ -1,7 +1,7 @@
 import { computed, ref, toValue, watch, type MaybeRefOrGetter } from 'vue'
 import type { NewSessionRequest } from '../../../shared/new-session'
 import type { Session } from '../../../shared/session'
-import type { ProviderTarget } from '../../../shared/sessions/provider-offer'
+import type { ProviderTarget } from '../../../shared/sessions/provider-target'
 import { supportsStudioStart } from '../../../shared/studio/session-target'
 import type { DialogPreset, SessionLink } from '../sessions/dialog-preset'
 import { isStartBlocked, isStartShortcut, type NewSessionInput } from '../sessions/new-session-form'
@@ -60,7 +60,8 @@ interface StartInputs {
  * Ob und wie der Dialog „Neue Session“ startet (infrastructure/24). Passt das Ziel nicht zur Vorlage
  * oder kann das Studio nicht damit starten, gibt es weder Chat noch Start. Verlangt die Vorlage
  * einen Agenten, muss der Haken ihn bestätigen; ein Wechsel von Art, Anbieter, Modus oder Profil
- * nimmt die Bestätigung zurück. Den Start selbst übernimmt `useNewSessionSubmit`.
+ * nimmt die Bestätigung zurück, ebenso eine offene Bestätigung von `full` (cli-aufrufe/41). Den Start selbst übernimmt
+ * `useNewSessionSubmit`.
  */
 export function useNewSessionStart(inputs: StartInputs, services: SubmitServices) {
   const t = useMessages()
@@ -71,14 +72,11 @@ export function useNewSessionStart(inputs: StartInputs, services: SubmitServices
   const selected = () => toValue(inputs.target.selected)
   const confirmed = ref(false)
   watch(
-    [
-      () => toValue(inputs.target.kind),
-      () => input.providerId,
-      () => input.mode,
-      () => input.permissionMode,
-      () => inputs.agent()?.profile
-    ],
-    () => (confirmed.value = false)
+    [() => toValue(inputs.target.kind), () => input.providerId, () => input.profile, () => inputs.agent()?.profile],
+    () => {
+      confirmed.value = false
+      cancelFull()
+    }
   )
 
   const studioBlocked = computed(() => !!preset?.prototype && !!selected() && !supportsStudioStart(selected()!))
@@ -111,7 +109,7 @@ export function useNewSessionStart(inputs: StartInputs, services: SubmitServices
             status: toValue(inputs.target.status)
           },
           {
-            unsupported: t.value.studio.reasons['unsupported-session'],
+            unsupported: t.value.sessionDialogs.newSession.unsupportedStudio,
             alternative: t.value.sessionDialogs.newSession.native.alternative
           }
         )
@@ -131,24 +129,25 @@ export function useNewSessionStart(inputs: StartInputs, services: SubmitServices
       terminalBlocked: terminalBlocked()
     })
   )
-  const { directPending, directFailed, submit, securing, assignmentFailed } = useNewSessionSubmit(
-    {
-      preset,
-      input,
-      native,
-      direct,
-      selected,
-      startBlocked: () => startBlocked.value,
-      terminalReady: () => toValue(inputs.ready) && !toValue(inputs.selectedProviderBlocked),
-      moveTicket: () => toValue(inputs.moveTicket),
-      link: () => toValue(inputs.link),
-      agent: inputs.agent,
-      settleFolder: inputs.settleFolder,
-      settleLink: inputs.settleLink,
-      requestedWorktree: inputs.requestedWorktree
-    },
-    services
-  )
+  const { directPending, directFailed, submit, securing, assignmentFailed, fullPending, confirmFull, cancelFull } =
+    useNewSessionSubmit(
+      {
+        preset,
+        input,
+        native,
+        direct,
+        selected,
+        startBlocked: () => startBlocked.value,
+        terminalReady: () => toValue(inputs.ready) && !toValue(inputs.selectedProviderBlocked),
+        moveTicket: () => toValue(inputs.moveTicket),
+        link: () => toValue(inputs.link),
+        agent: inputs.agent,
+        settleFolder: inputs.settleFolder,
+        settleLink: inputs.settleLink,
+        requestedWorktree: inputs.requestedWorktree
+      },
+      services
+    )
 
   /** Strg+Enter (auf dem Mac Cmd+Enter) startet wie der Knopf. */
   function keydown(event: KeyboardEvent): void {
@@ -171,6 +170,9 @@ export function useNewSessionStart(inputs: StartInputs, services: SubmitServices
     securing,
     directFailed,
     submit,
+    fullPending,
+    confirmFull,
+    cancelFull,
     keydown
   }
 }

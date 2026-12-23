@@ -1,0 +1,11 @@
+Ein Mini-Projekt für die Probe „Entfernen“ (erweiterungen/22, tests/unit/scripts/plugin-removal.test.ts).
+
+Drei Probe-Erweiterungen mit je drei Teilen wie die Kern-Erweiterungen:
+- probe: ohne Abhängigkeit; ein fremder Test (tests/unit/inbox-fake.test.ts) liest ihre Daten und ist in ihrer
+  Liste bis zu einem Folgeticket geduldet (`except` mit `followUp`).
+- verflochten: eine fremde Datei (src/renderer/src/fremd.ts) importiert ihre Daten; die Probe für sie scheitert
+  unter tsconfig.web.json. Eine Datei in ihrem Ordner bleibt beim Kern (`except` ohne `followUp`).
+- nutzer: nutzt probe über `uses` und liest ihre Daten typisiert; die Probe für probe nimmt sie mit heraus.
+
+Die drei Listen stehen in beiden Formen: `corePlugins` in einem Aufruf (`checkedPlugins([...])`), `mainPlugins` als
+Array, `rendererPlugins` als Objekt-Literal nach `id`. Die tsconfigs brauchen keine Pakete (`"types": []`).

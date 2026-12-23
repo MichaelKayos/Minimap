@@ -11,11 +11,11 @@ interface Excerpt {
   text: string
 }
 
-/** Die wählbaren Nachrichten; eine gestreamte Antwort liest ihren Text aus `texts`. */
-export function excerptsOf(rows: readonly NativeRow[], texts: ReadonlyMap<string, string>): Excerpt[] {
+/** Die wählbaren Nachrichten; auch eine Antwort trägt ihren Text in der Zeile (ADR 0044). */
+export function excerptsOf(rows: readonly NativeRow[]): Excerpt[] {
   return rows.flatMap((row) => {
     if (row.kind !== 'user' && row.kind !== 'assistant') return []
-    const text = (row.text ?? texts.get(row.id) ?? '').trim()
+    const text = row.text.trim()
     return text ? [{ id: row.id, kind: row.kind, text }] : []
   })
 }

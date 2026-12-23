@@ -25,7 +25,7 @@ export interface TransportUnderTest {
 export const area = {
   ask: request('t.ask', { in: v.optional(v.number()), out: v.string() }),
   note: message('t.note', { in: v.number() }),
-  changed: event('t.changed', v.number())
+  changed: event('t.changed', v.number(), { role: 'state' })
 }
 
 /** `create` darf asynchron sein: Ein Transport über Rahmen steht erst nach dem `welcome` (architecture/114). */

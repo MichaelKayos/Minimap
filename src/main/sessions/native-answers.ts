@@ -50,7 +50,7 @@ export function nativeAnswers({ current, approvalAllowed, claimFolder, before, p
     return reason ? { reason } : { value: true }
   }
 
-  async function answer(input: NativeAnswer): Promise<NativeReply<true>> {
+  async function answer(input: NativeAnswer, stillAllowed: () => boolean = () => true): Promise<NativeReply<true>> {
     const checked = checkedAnswer(current(), input)
     if ('reason' in checked) return checked
     if (answering.has(input.requestId)) return { reason: 'busy' }
@@ -62,6 +62,10 @@ export function nativeAnswers({ current, approvalAllowed, claimFolder, before, p
         answering.delete(input.requestId)
         return approved
       }
+    }
+    if (!stillAllowed()) {
+      answering.delete(input.requestId)
+      return { reason: 'permission-required' }
     }
     // Vor dem Versand vormerken: Das bestätigte Ende kann vor der Antwort des Aufrufs eintreffen.
     if (input.decision === 'approve-session') forSession.add(input.requestId)

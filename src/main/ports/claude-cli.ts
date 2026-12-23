@@ -3,6 +3,7 @@
  * von der Plattform braucht. Umgesetzt in `adapters/claude-cli/`.
  */
 import type { AttachId, ListedAgent, ShellResult } from '../../shared/claude/claude-cli'
+import type { SessionId } from '../../shared/brands'
 import type { Refused } from '../../shared/file-problem'
 import type { AgentSessions, SessionListingOptions, TerminalCommand } from './agent-provider'
 
@@ -27,6 +28,8 @@ export interface ClaudePrintOptions {
   /** Kommt nach dem Filter zu den Variablen, mit denen die Plattform `claude -p` startet (mcp-server/03, Q9). */
   env?: Readonly<Record<string, string>> | undefined
   cwd?: string | undefined
+  /** Die Session dieses Turns (Claude nativ): Daran bindet der Zusammenbau ihr Token je Session (agenten-zugriff/15). */
+  agentSession?: SessionId | undefined
   stdin: string
   /** Hält stdin nach der ersten Eingabe offen. Eine Zeile enthält ihr Zeilenende, null schließt.
    * true heißt zur Übertragung angenommen, nicht von der CLI bestätigt. */

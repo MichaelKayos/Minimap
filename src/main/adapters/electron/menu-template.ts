@@ -12,6 +12,7 @@ import type { BaseWindow, MenuItemConstructorOptions } from 'electron'
 import { LANGUAGES, languageNames } from '../../../shared/i18n'
 import {
   appMenuCommands,
+  menuOrder,
   type AppMenuCommand,
   type AppMenuCommandId,
   type AppMenuState,
@@ -20,7 +21,7 @@ import {
   type WindowCommandId
 } from '../../../shared/app-menu-commands'
 import { acceleratorOf } from '../../../shared/command-keys'
-import type { MenuActions, MenuState } from '../../ports/menu-host'
+import type { MenuActions, MenuState, UserMenuEntry } from '../../ports/menu-host'
 import type { WindowConnection } from '../../ports/connection'
 import type { PlatformId } from '../../ports/host-platform'
 
@@ -45,7 +46,7 @@ const joined = (sections: readonly Section[]): MenuItemConstructorOptions[] =>
 export function menuTemplate(
   host: PlatformId,
   actions: MenuActions,
-  { messages, language, recording, inEnvironment, packaged, autoSave, sidebarCollapsed }: MenuState,
+  { messages, language, recording, inEnvironment, packaged, autoSave, sidebarCollapsed, user = [] }: MenuState,
   pageOf: PageOf
 ): MenuItemConstructorOptions[] {
   const mac = host === 'darwin'
@@ -90,15 +91,37 @@ export function menuTemplate(
       ...extras[id]
     }
   }
-  /** Die Abschnitte eines Untermenüs aus dem Register; ausgeblendete Einträge fallen weg. */
+  /**
+   * Ein Befehl einer Nutzer-Erweiterung (erweiterungen/28): Das Fenster fängt seine Taste ab, das Menü zeigt sie nur
+   * (`registerAccelerator: false`, wie `new-terminal`); auf der Startseite aus.
+   */
+  const userItem = (entry: UserMenuEntry): MenuItemConstructorOptions => ({
+    id: entry.id,
+    label: entry.label,
+    ...(entry.accelerator !== undefined && { accelerator: entry.accelerator, registerAccelerator: false }),
+    enabled: inEnvironment,
+    click: (_item, window) => actions.toUser?.({ page: pageOf(window), checked: false }, entry.id)
+  })
+  /** Ein Eintrag des Untermenüs mit seinem Abschnitt: aus dem Register oder von einer Nutzer-Erweiterung. */
+  const placed = (one: AppMenuCommandId | UserMenuEntry) =>
+    typeof one === 'string'
+      ? { section: commandOf(one).section, item: item(one) }
+      : { section: one.section, item: userItem(one) }
+  /** Die Abschnitte eines Untermenüs aus dem Register und von Nutzern; ausgeblendete Einträge fallen weg. */
   const sectionsOf = (menu: AppSubmenu): Section[] => {
-    const sections: Section[] = []
-    for (const id of appMenuIds) {
+    const shown = appMenuIds.filter((id) => {
       const entry = commandOf(id)
-      if (entry.menu !== menu || (entry.visible && !entry.visible(state))) continue
+      return entry.menu === menu && (!entry.visible || entry.visible(state))
+    })
+    const sections: Section[] = []
+    for (const one of menuOrder(
+      shown,
+      user.filter((entry) => entry.menu === menu)
+    )) {
+      const { section, item: made } = placed(one as AppMenuCommandId | UserMenuEntry)
       const last = sections.at(-1)
-      if (last?.name === entry.section) last.items.push(item(id))
-      else sections.push({ name: entry.section, items: [item(id)] })
+      if (last?.name === section) last.items.push(made)
+      else sections.push({ name: section, items: [made] })
     }
     return sections
   }

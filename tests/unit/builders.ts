@@ -95,6 +95,7 @@ export function feature({ path = '.scratch/alpha', sessions = [], ...fields }: F
     sunsetReason: '',
     epic: '',
     specHash: '',
+    autopilot: false,
     ...fields
   }
 }

@@ -5,6 +5,8 @@ import { terminal } from '@src/shared/contract/terminal'
 import { createConnectionScopes } from '@src/main/page/connection-scope'
 import { COLLECTED_LIMIT, runInStartTerminal } from '@src/main/terminal/start-terminal'
 import { createTerminals } from '@src/main/terminal/terminals'
+import { terminalCall } from '@src/shared/claude/claude-cli'
+import { cliCallsOn } from '@tests/fakes/cli-calls'
 import { fakePtyPort } from '../../../fakes/pty'
 import { SHOW_ALL_AFTER_MS } from '@src/shared/terminal/terminal-lifecycle'
 import type { TerminalSize } from '@src/shared/terminal'
@@ -28,6 +30,11 @@ function window() {
   })
   return { owner: owner as unknown as Page & EventEmitter, sent }
 }
+
+/** `claude --bg` über den Weg `claude.terminal` (cli-aufrufe/03). */
+const call = terminalCall({ folder: '' })
+if ('reason' in call) throw new Error('Start ohne Prompt abgelehnt')
+const bg = call
 
 /** Ein Port, dessen PTYs beim Beenden mit Code 1 enden. Ausgabe und Ende bestimmt der Test. */
 const fakePorts = () => fakePtyPort({ onKill: (pty) => pty.exit({ code: 1 }) })
@@ -80,8 +87,8 @@ describe('claude --bg im Terminal des Fensters', () => {
     const ptys = fakePorts()
     const env = { MINIMAP_WORKTREE: '07-x', MINIMAP_PORT_BASE: '41020' }
     const run = runInStartTerminal(
-      platform,
-      ['--bg'],
+      cliCallsOn(platform),
+      bg,
       'C:\\w',
       screen,
       owner,
@@ -98,11 +105,31 @@ describe('claude --bg im Terminal des Fensters', () => {
     await run
   })
 
+  it('startet nichts, wenn sich der Aufruf nicht zusammensetzen lässt, und nennt den Grund als Wort (cli-aufrufe/03, 08)', async () => {
+    const { owner } = window()
+    const ptys = fakePorts()
+    const spawn = vi.spyOn(ptys.port, 'spawn')
+    const broken = { values: { background: 'present' }, input: { kind: 'argument', value: 'a\0b' } } as const
+    const result = await runInStartTerminal(
+      cliCallsOn(platform),
+      broken,
+      '/tmp',
+      screen,
+      owner,
+      9,
+      ptys.port,
+      log,
+      terminals
+    )
+    expect(result).toMatchObject({ exitCode: 1, failure: { kind: 'value-invalid', message: 'Wert ungültig' } })
+    expect(spawn).not.toHaveBeenCalled()
+  })
+
   it('zeigt die Ausgabe nur diesem Fenster und liefert sie am Ende zurück', async () => {
     const { owner, sent } = window()
     const other = window()
     const ptys = fakePorts()
-    const run = runInStartTerminal(platform, ['--bg'], 'C:\\projekt', screen, owner, 7, ptys.port, log, terminals)
+    const run = runInStartTerminal(cliCallsOn(platform), bg, 'C:\\projekt', screen, owner, 7, ptys.port, log, terminals)
     const pty = ptys.last()
     // Nur die Nachkommen enden mit ihm, nie der Hintergrunddienst, den `claude --bg` startet (entschieden 2026-12-10).
     expect(pty.request).toEqual({
@@ -137,7 +164,17 @@ describe('claude --bg im Terminal des Fensters', () => {
     try {
       const { owner, sent } = window()
       const ptys = fakePorts()
-      const run = runInStartTerminal(platform, ['--bg'], 'C:\\projekt', screen, owner, 8, ptys.port, log, terminals)
+      const run = runInStartTerminal(
+        cliCallsOn(platform),
+        bg,
+        'C:\\projekt',
+        screen,
+        owner,
+        8,
+        ptys.port,
+        log,
+        terminals
+      )
       const pty = ptys.last()
       pty.output('\x1b[?25lTrust?')
       vi.advanceTimersByTime(100)
@@ -154,7 +191,7 @@ describe('claude --bg im Terminal des Fensters', () => {
     const { owner } = window()
     const same = { ...fakePage(owner.pageId), isClosed: () => false } as Page
     const ptys = fakePorts()
-    const run = runInStartTerminal(platform, ['--bg'], 'C:\\projekt', screen, owner, 3, ptys.port, log, terminals)
+    const run = runInStartTerminal(cliCallsOn(platform), bg, 'C:\\projekt', screen, owner, 3, ptys.port, log, terminals)
     writeStartTerminal(same, 3, '\r')
     resizeStartTerminal(same, 3, { cols: 120, rows: 40 })
     expect(ptys.last().written).toEqual(['\r'])
@@ -167,7 +204,7 @@ describe('claude --bg im Terminal des Fensters', () => {
   it('bricht ab, wenn das Fenster die Bestätigung verlässt', async () => {
     const { owner } = window()
     const ptys = fakePorts()
-    const run = runInStartTerminal(platform, ['--bg'], 'C:\\projekt', screen, owner, 1, ptys.port, log, terminals)
+    const run = runInStartTerminal(cliCallsOn(platform), bg, 'C:\\projekt', screen, owner, 1, ptys.port, log, terminals)
     closeStartTerminal(owner, 1)
     expect(ptys.last().kills).toEqual(['terminate'])
     await expect(run).resolves.toMatchObject({ exitCode: 1 })
@@ -176,7 +213,7 @@ describe('claude --bg im Terminal des Fensters', () => {
   it('bricht ab, wenn der Bereich des Fensters endet (Schließen, Absturz, Neuladen)', async () => {
     const { owner } = window()
     const ptys = fakePorts()
-    const run = runInStartTerminal(platform, ['--bg'], 'C:\\projekt', screen, owner, 1, ptys.port, log, terminals)
+    const run = runInStartTerminal(cliCallsOn(platform), bg, 'C:\\projekt', screen, owner, 1, ptys.port, log, terminals)
     scopes.endScopeOf(owner)
     expect(ptys.last().kills).toEqual(['terminate'])
     await expect(run).resolves.toMatchObject({ exitCode: 1 })
@@ -185,7 +222,7 @@ describe('claude --bg im Terminal des Fensters', () => {
   it('hebt nur das Ende der Ausgabe auf (A14)', async () => {
     const { owner } = window()
     const ptys = fakePorts()
-    const run = runInStartTerminal(platform, ['--bg'], 'C:\\projekt', screen, owner, 2, ptys.port, log, terminals)
+    const run = runInStartTerminal(cliCallsOn(platform), bg, 'C:\\projekt', screen, owner, 2, ptys.port, log, terminals)
     const pty = ptys.last()
     for (let i = 0; i < 40; i++) pty.output('x'.repeat(10_000))
     pty.output('backgrounded · abc')
@@ -198,10 +235,10 @@ describe('claude --bg im Terminal des Fensters', () => {
   it('meldet ein Signal wie die Shell und eine verlorene Verbindung mit 1', async () => {
     const { owner } = window()
     const ptys = fakePorts()
-    const signalled = runInStartTerminal(platform, ['--bg'], '/tmp', screen, owner, 3, ptys.port, log, terminals)
+    const signalled = runInStartTerminal(cliCallsOn(platform), bg, '/tmp', screen, owner, 3, ptys.port, log, terminals)
     ptys.last().exit({ code: 0, signal: 15 })
     await expect(signalled).resolves.toMatchObject({ exitCode: 143, failure: { kind: 'unclear-start' } })
-    const lost = runInStartTerminal(platform, ['--bg'], '/tmp', screen, owner, 4, ptys.port, log, terminals)
+    const lost = runInStartTerminal(cliCallsOn(platform), bg, '/tmp', screen, owner, 4, ptys.port, log, terminals)
     ptys.last().exit({ kind: 'host-lost' })
     await expect(lost).resolves.toMatchObject({ exitCode: 1, failure: { kind: 'unclear-start' } })
   })
@@ -209,7 +246,7 @@ describe('claude --bg im Terminal des Fensters', () => {
   it('meldet das Ende dem Fenster als Tatsache; den Hinweis schreibt das Fenster', async () => {
     const { owner, sent } = window()
     const ptys = fakePorts()
-    const run = runInStartTerminal(platform, ['--bg'], '/tmp', screen, owner, 5, ptys.port, log, terminals)
+    const run = runInStartTerminal(cliCallsOn(platform), bg, '/tmp', screen, owner, 5, ptys.port, log, terminals)
     ptys.last().exit({ kind: 'open-failed', error: 'Error: EINVAL' })
     await expect(run).resolves.toEqual({
       stdout: '',
@@ -231,7 +268,7 @@ describe('Start-Terminal über die Login-Shell: Startmarke', () => {
   it('verwirft die Startdateien bis zur Marke', async () => {
     const { owner, sent } = window()
     const ptys = fakePorts()
-    const run = runInStartTerminal(shell, ['--bg'], '/tmp', screen, owner, 8, ptys.port, log, terminals)
+    const run = runInStartTerminal(cliCallsOn(shell), bg, '/tmp', screen, owner, 8, ptys.port, log, terminals)
     ptys.last().output('Gruß aus .zshrc\r\nMARKE')
     ptys.last().output('Trust this folder?')
     ptys.last().exit({ code: 0 })
@@ -244,7 +281,7 @@ describe('Start-Terminal über die Login-Shell: Startmarke', () => {
     try {
       const { owner, sent } = window()
       const ptys = fakePorts()
-      const run = runInStartTerminal(shell, ['--bg'], '/tmp', screen, owner, 9, ptys.port, log, terminals)
+      const run = runInStartTerminal(cliCallsOn(shell), bg, '/tmp', screen, owner, 9, ptys.port, log, terminals)
       ptys.last().output('zsh: Rückfrage der Shell? ')
       await vi.advanceTimersByTimeAsync(SHOW_ALL_AFTER_MS - 1)
       expect(data(sent)).toEqual([])
@@ -267,8 +304,8 @@ describe('Start-Terminal: die App beendet den Prozess selbst', () => {
     const ptys = fakePorts()
     const stop = new AbortController()
     const run = runInStartTerminal(
-      platform,
-      ['--dangerously-skip-permissions'],
+      cliCallsOn(platform),
+      terminalCall('bypass-disclaimer'),
       '/tmp',
       screen,
       owner,
@@ -293,7 +330,7 @@ describe('Start-Terminal: endet der Prozess auf die Bitte nicht (architecture/70
       const { owner } = window()
       // Ein Prozess, der `terminate` überhört und erst auf `force` endet.
       const ptys = fakePtyPort({ onKill: (pty, mode) => mode === 'force' && pty.exit({ code: 137 }) })
-      const run = runInStartTerminal(platform, ['--bg'], '/tmp', screen, owner, 1, ptys.port, log, terminals)
+      const run = runInStartTerminal(cliCallsOn(platform), bg, '/tmp', screen, owner, 1, ptys.port, log, terminals)
       await vi.advanceTimersByTimeAsync(0)
       closeStartTerminal(owner, 1)
       expect(ptys.last().kills).toEqual(['terminate'])
@@ -316,7 +353,7 @@ describe('Start-Terminal: überlebt der Prozess das harte Beenden (terminal/29)'
       const { owner, sent } = window()
       // Ein Prozess, der jede Bitte und auch `force` überhört.
       const ptys = fakePtyPort({ startedAtOnce: true })
-      const run = runInStartTerminal(platform, ['--bg'], '/tmp', screen, owner, 1, ptys.port, log, terminals)
+      const run = runInStartTerminal(cliCallsOn(platform), bg, '/tmp', screen, owner, 1, ptys.port, log, terminals)
       ptys.last().output('Trust this folder?')
       await vi.advanceTimersByTimeAsync(0)
       closeStartTerminal(owner, 1)

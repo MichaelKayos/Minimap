@@ -1,0 +1,102 @@
+/*
+ * Der C4-Editor und seine Formulare (agent-driven-interactions/51): Felder untereinander, Paare nebeneinander, solange
+ * Platz ist, die Schrittliste eines Ablaufs und die Zeilen für Grund, betroffene Sichten und Ausgang.
+ * Geladen von `C4Editor.vue`.
+ */
+.c4-editor {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  container-type: inline-size;
+}
+.c4-editor-head h4 {
+  margin: 0;
+  font-size: var(--text-m);
+}
+.c4-editor .spacer {
+  flex: 1;
+}
+.c4-status {
+  font-weight: 600;
+}
+.c4-muted {
+  color: var(--muted);
+  font-size: var(--text-s);
+}
+.c4-form {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.c4-form label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.c4-form input,
+.c4-form select,
+.c4-form textarea {
+  width: 100%;
+  min-width: 0;
+}
+.c4-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+@container (width < 420px) {
+  .c4-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.c4-members,
+.c4-steps {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  margin: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+}
+.c4-members {
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+}
+.c4-form .c4-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.c4-check input {
+  width: auto;
+}
+.c4-steps ol {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.c4-step-text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.c4-json {
+  font-family: var(--mono);
+  font-size: var(--text-s);
+}
+.c4-refusal,
+.c4-outcome {
+  margin: 0;
+}
+.c4-refusal {
+  color: var(--red);
+}
+.c4-affected ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}

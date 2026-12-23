@@ -10,7 +10,9 @@
 //
 // Ausnahmen stehen in `allowed` mit Begründung: Logs und Diagnose bleiben
 // deutsch, Text für oder von `claude` wird nie übersetzt (.scratch/app-rahmen/specs/i18n.md,
-// Abschnitt 3).
+// Abschnitt 3). Was an ein Modell geht, steht im Katalog der Prompttexte in
+// src/shared/prompts/texts (docs/adr/0046); er ist wie der Katalog der Oberfläche
+// ganz ausgenommen.
 import { matchesGlob } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { sources as allSources } from './quellen'
@@ -32,6 +34,14 @@ const allowed: { file: string; text: string; why: string }[] = [
   { file: '**/studio-handoffs.ts', text: 'Auftrag zurückhalten', why: 'Log: Name der Anfrage im Protokoll' },
   { file: '**/studio-notes.ts', text: 'Löschen', why: 'Log: Name der Anfrage im Protokoll' },
   { file: '**/stores/studio.ts', text: 'Prototyp öffnen', why: 'Log: Name der Anfrage im Protokoll' },
+  { file: '**/delivery-resume.ts', text: 'Lauf für eine Antwort starten', why: 'Log: Name des Schritts im Protokoll' },
+  { file: '**/use-interaction-handover.ts', text: 'Empfänger', why: 'Log: Name der Anfrage im Protokoll' },
+  { file: '**/use-interaction-handover.ts', text: 'Bestätigung', why: 'Log: Name der Anfrage im Protokoll' },
+  {
+    file: 'src/shared/interactions/c4/findings.ts',
+    text: 'ruft auf',
+    why: 'Daten: vage Aktion, die der Hinweis im Modell des Agenten erkennt, kein Oberflächentext'
+  },
   { file: '**/studio-design-system-apply.ts', text: 'Übernehmen-Auftrag', why: 'Log: Name der Anfrage im Protokoll' },
   { file: '**/studio-design-system-apply.ts', text: 'Hash zurücksetzen', why: 'Log: Name der Anfrage im Protokoll' },
   { file: '**/studio-design-system-apply.ts', text: 'Verknüpfung ändern', why: 'Log: Name der Anfrage im Protokoll' },
@@ -41,6 +51,16 @@ const allowed: { file: string; text: string; why: string }[] = [
     why: 'Node-Kennung für Distinguished Encoding Rules (PKCS#8 und SPKI), kein deutscher Artikel und kein Oberflächentext'
   },
   { file: '**/terminal.ts', text: 'Keine kurze ID', why: 'Log, erste Zeile des Satzes' },
+  {
+    file: '**/event-sink.ts',
+    text: 'not-kernel:',
+    why: 'Log: Grund als Wort mit dem Namen des Ereignisses, geht nur ins Protokoll (architecture/135)'
+  },
+  {
+    file: '**/local-events.ts',
+    text: 'im Hauptprozess',
+    why: 'Log: Name des Vorgangs im Protokoll, wenn ein Zuhörer im Hauptprozess wirft (architecture/135)'
+  },
   {
     file: '**/unix.ts',
     text: 'Variablen der Login-Shell',
@@ -77,43 +97,42 @@ const allowed: { file: string; text: string; why: string }[] = [
     why: 'Unter Windows dieselbe Meldung wie die des Systems (ELOOP) unter macOS und Linux'
   },
   // Die erste Nachricht einer Session aus einem Ticket geht an `claude`; ihre Vorgabe gibt es deutsch und englisch.
+  ...['Bearbeite {{datei}}', 'Ich teste das Feature', 'Wir beginnen das Feature'].map((text) => ({
+    file: '**/prompt.ts',
+    text,
+    why: 'Text für claude: Vorgabe der ersten Nachricht'
+  })),
+  // Den Auftrag der ersten Nachricht (`{{auftrag}}`) nach Phase und Typ setzt session-tasks.ts ein (cli-aufrufe/34).
   ...[
-    'Bearbeite {{datei}}',
     'Kläre die offene Frage',
     'Recherchiere die Frage',
     'Baue einen Clickdummy',
     'Prüfe Commit',
     'Setze das Ticket um',
     'Triagiere das Ticket',
-    'Wir arbeiten am Feature',
-    'Ich teste das Feature',
     'Dem Ticket fehlen',
     'Das Ticket ist für',
-    'die Dokumentation zum Feature',
-    'Wir beginnen das Feature',
     'Prüfe nach, was umgesetzt wurde',
     'Review: zurückgeben',
     'Prüfung: <Art>'
   ].map((text) => ({
-    file: '**/prompt.ts',
+    file: '**/session-tasks.ts',
     text,
-    why: 'Text für claude: Vorgabe der ersten Nachricht'
+    why: 'Text für claude: Auftrag der ersten Nachricht'
   })),
   // Die Texte der Startvorlagen gehen als erste Nachricht an `claude`; Namen und Beschreibungen stehen im Katalog.
-  ...[
-    'Wir arbeiten am Feature',
-    'Kläre die offene Frage',
-    'Lies zuerst CLAUDE.md',
-    'Prüfe die Arbeit zu',
-    'Setze {{datei}} um'
-  ].map((text) => ({
+  ...['Kläre die offene Frage', 'Lies zuerst CLAUDE.md', 'Prüfe die Arbeit zu', 'Setze {{datei}} um'].map((text) => ({
     file: '**/builtin-templates.ts',
     text,
     why: 'Text für claude: Startvorlage, deutsche Fassung'
   })),
+  {
+    file: '**/builtin-templates.ts',
+    text: '{{baustein:',
+    why: 'Text für claude: Startvorlage mit Bausteinen aus dem Katalog der Prompttexte (cli-aufrufe/23, ADR 0046)'
+  },
   // Die Vorlagen des Autopiloten (always-on-agents/05) gehen ebenso an `claude`.
   ...[
-    'Du arbeitest ohne mich',
     'Prüfe vor dem parallelen Bauen',
     '1. Lesen und planen',
     '2. Bauen',
@@ -123,7 +142,6 @@ const allowed: { file: string; text: string; why: string }[] = [
     '6. Abschließen',
     'Ist eine Prüfung am Ende rot',
     'beginnt, darunter die Ausgabe der Prüfung',
-    'Berichte über Ergebnis',
     'Behebe den Bug in'
   ].map((text) => ({
     file: '**/builtin-templates.ts',
@@ -149,7 +167,7 @@ const allowed: { file: string; text: string; why: string }[] = [
     why: 'Vermerk in der Ticket-Datei beim Wiederbeleben eines Features, nicht der Oberfläche'
   },
   {
-    file: '**/prompt.ts',
+    file: '**/session-tasks.ts',
     text: 'Behebe den Fehler im Ticket',
     why: 'Auftrag eines Bug-Tickets an claude, nicht der Oberfläche'
   },
@@ -169,7 +187,7 @@ const allowed: { file: string; text: string; why: string }[] = [
     why: 'Kriterium in der Datei eines Bug-Tickets, nicht der Oberfläche'
   },
   {
-    file: '**/prompt.ts',
+    file: '**/session-tasks.ts',
     text: 'Hake danach jedes erfüllte',
     why: 'Text für claude: Bau-Auftrag endet in „Nachprüfen“ (workflow-board/40)'
   },
@@ -186,16 +204,12 @@ const allowed: { file: string; text: string; why: string }[] = [
     text: 'ß',
     why: 'Kein Text: ß wird im Namen eines Branches zu ss'
   },
-  {
-    file: '**/prompt.ts',
-    text: 'noch keine Features',
-    why: 'Text für claude: Epic ohne Features in der ersten Nachricht (workflow-board/57)'
-  },
-  {
-    file: 'src/shared/workflow/independent-review.ts',
-    text: 'Prüfe unabhängig.',
-    why: 'Text für claude: Auftrag der unabhängigen Review je Sprache, wie reviewTasks (verified-delivery/09)'
-  },
+  // Wörter in Werten der Vorlagenvariablen; sie gehen mit der Vorlage an `claude` (cli-aufrufe/34).
+  ...['die Dokumentation zum Feature', 'noch keine Features'].map((text) => ({
+    file: 'src/shared/template-variables/labels.ts',
+    text,
+    why: 'Text für claude: Wert einer Vorlagenvariablen, nicht der Oberfläche'
+  })),
   {
     file: '**/event-journal/index.ts',
     text: 'Journal der Ereignisse schreiben',
@@ -207,11 +221,16 @@ const allowed: { file: string; text: string; why: string }[] = [
     'Daten einer Erweiterung lesen',
     'Daten einer Erweiterung speichern'
   ].map((text) => ({
-    file: '**/extension-api-store.ts',
+    file: 'src/main/adapters/app-data/extension-profile.ts',
     text,
     why: 'Log: Name des Vorgangs im Protokoll, wenn das Lesen oder Schreiben scheitert'
   })),
   { file: '**/stores/extension-trust.ts', text: 'Vertrauen zurücknehmen', why: 'Log: Name der Anfrage im Protokoll' },
+  ...['Teile aus dem Manifest fehlen im Bündel', 'Zähler ${area} gescheitert'].map((text) => ({
+    file: '**/extension-api/lazy.ts',
+    text,
+    why: 'Log der Erweiterung (`api.logger.error`) für ihren Autor, nicht der Oberfläche (erweiterungen/29)'
+  })),
   {
     file: '**/extension-api/client.ts',
     text: 'steht nicht in uses',
@@ -226,6 +245,21 @@ const allowed: { file: string; text: string; why: string }[] = [
     file: '**/contract/manifest.ts',
     text: 'Manifest für',
     why: 'Diagnose: Ein Eintrag des Vertrags lässt sich nicht als JSON Schema beschreiben (Programmierfehler)'
+  },
+  ...['Kanal außerhalb des Vertrags', 'serve gehört nicht in eine Erweiterung'].map((text) => ({
+    file: 'src/main/ipc/plugins/core-activation.ts',
+    text,
+    why: 'Programmierfehler beim Start einer Kern-Erweiterung (erweiterungen/19); der Start fängt ihn und protokolliert'
+  })),
+  {
+    file: 'src/main/ipc/plugins/core-context.ts',
+    text: 'keine Verbindung des Kerns',
+    why: 'Programmierfehler: `context.api` ohne Client im Zusammenbau (erweiterungen/19); nie an der Oberfläche'
+  },
+  {
+    file: 'src/main/ipc/plugins/define.ts',
+    text: 'läuft nicht',
+    why: 'Start einer Kern-Erweiterung ohne ihre `uses`; `activate` fängt ihn, protokolliert und meldet `load-failed`'
   }
 ]
 
@@ -233,6 +267,7 @@ const sources = allSources.filter(
   ({ file }) =>
     /^src\/(main|preload|renderer\/src|shared)\//.test(file) &&
     !file.startsWith('src/shared/i18n/') &&
+    !file.startsWith('src/shared/prompts/texts/') &&
     /\.(ts|vue)$/.test(file) &&
     !file.endsWith('.test.ts')
 )

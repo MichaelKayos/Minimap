@@ -1,5 +1,6 @@
 import * as v from 'valibot'
 import { sessionIdSchema } from '../brands'
+import { renameStored } from '../util/rename-stored'
 
 export const identifier = v.pipe(v.string(), v.nonEmpty(), v.maxLength(200))
 export const nativeSessionId = v.pipe(sessionIdSchema, v.uuid())
@@ -12,11 +13,16 @@ export const accountId = v.pipe(identifier, v.brand('NativeAccountId'))
 export const threadId = v.pipe(identifier, v.brand('NativeThreadId'))
 export const subject = v.pipe(v.string(), v.nonEmpty(), v.maxLength(4096))
 export const cwd = v.pipe(subject, v.regex(/^(?:[A-Za-z]:[\\/]|\/|\\\\)/), v.brand('AbsolutePath'))
-export const profile = v.picklist(['read-only', 'approval', 'workspace', 'bypass'])
+export const profile = v.picklist(['read-only', 'approval', 'workspace', 'full'])
 export type NativeProfile = v.InferOutput<typeof profile>
+/**
+ * Gespeicherte Sessions von vor cli-aufrufe/28 nennen `full` noch `bypass` (Q10): benennt jedes `profile` mit dem
+ * alten Namen um, in jeder Tiefe; alles andere bleibt, wie es ist.
+ */
+export const renameStoredProfiles = (value: unknown): unknown => renameStored(value, 'profile', 'bypass', 'full')
 /** Ändert ohne Einzelfreigabe: gilt nur für den gewählten Auftrag, nie für gespeicherte oder wartende Entwürfe. */
-export function isUnattended(item: NativeProfile): item is 'workspace' | 'bypass' {
-  return item === 'workspace' || item === 'bypass'
+export function isUnattended(item: NativeProfile): item is 'workspace' | 'full' {
+  return item === 'workspace' || item === 'full'
 }
 // Die Shell bleibt eine eigene Wahl innerhalb der Einzelfreigabe.
 export const options = v.strictObject({

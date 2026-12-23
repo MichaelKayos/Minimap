@@ -12,7 +12,13 @@ import { useNativeReviews } from '../../stores/native-reviews'
 import { reviewBasis, reviewHints, selectedLine } from '../../sessions/native-review-view'
 import FilePreviewCode from '../preview/FilePreviewCode.vue'
 
-const props = defineProps<{ sessionId: SessionId; sequence: number; referenceFull?: boolean }>()
+const props = defineProps<{
+  sessionId: SessionId
+  sequence: number
+  referenceFull?: boolean
+  /** Die Zeile eines Belegsprungs aus dem Verlauf (native-agent-sessions/48); sonst die erste. */
+  line?: number | undefined
+}>()
 const emit = defineEmits<{
   close: []
   reference: [input: Extract<NativeDraft['references'][number], { kind: 'review-line' }>]
@@ -21,7 +27,7 @@ const messages = useMessages()
 const t = computed(() => messages.value.nativeChat.review)
 const review = shallowRef<NativeReview>()
 const side = ref<'source' | 'diff' | 'patch'>('source')
-const line = ref(1)
+const line = ref(props.line ?? 1)
 const loading = ref(false)
 const failed = ref(false)
 const store = useNativeReviews()
@@ -114,9 +120,13 @@ watch(side, async () => {
   await nextTick()
   scroll.value?.scrollTo(0, 0)
 })
-onMounted(() => {
+onMounted(async () => {
   back.value?.focus()
-  void refresh()
+  await refresh()
+  // Ein Belegsprung zeigt seine Zeile, sobald der Inhalt steht.
+  if (props.line === undefined) return
+  await nextTick()
+  select()
 })
 // Auch in WebKit muss Escape nach einem Klick noch die Prüfung erreichen.
 function focusReviewButton(event: MouseEvent) {

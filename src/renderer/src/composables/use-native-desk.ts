@@ -17,7 +17,12 @@ export interface DeskProps {
     | { plan: NativePlan; draft: Draft; locked: boolean; capabilities: NativeCapabilities | undefined }
     | undefined
 }
-export type Companion = 'preview' | 'changes' | 'team' | 'plan'
+/**
+ * Die Reiter der Begleitfläche in ihrer Reihenfolge; `plan` nur, solange es einen Plan gibt. Die gespeicherte Wahl
+ * (`nativeCompanions` in `settings.ts`) kennt dieselben: `choose` und `save` prüfen beide Richtungen beim Typecheck.
+ */
+export const COMPANIONS = ['preview', 'changes', 'team', 'environment', 'plan'] as const
+export type Companion = (typeof COMPANIONS)[number]
 export const deskKey: InjectionKey<{ show: (id: Companion | 'terminal', trigger?: HTMLElement | null) => void }> =
   Symbol()
 export function useNativeDesk(id: SessionId, cwd: () => string | undefined, hasPlan: () => boolean) {

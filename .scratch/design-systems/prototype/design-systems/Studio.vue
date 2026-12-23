@@ -68,7 +68,8 @@ function row(p: FakePrototype): StudioRow {
     openNotes: p.openNotes ? app.value.studio.openNotes(p.openNotes) : '',
     designWord: '',
     readOnly: false,
-    hasSession: !!p.session
+    hasSession: !!p.session,
+    fileSource: false
   }
 }
 
@@ -134,10 +135,10 @@ watch(bench.state, apply, { immediate: true })
       <div v-else class="scroller">
         <!-- Was StudioPanel darüber zeigt, in echter Höhe (F32); ohne Funktion im Clickdummy. -->
         <div class="panel-top">
-          <button type="button" class="button quiet"><AppIcon name="chat" />{{ app.studio.interview.open }}</button>
+          <button type="button" class="button quiet"><AppIcon name="chat" />{{ app.studioAssistants.interview.open }}</button>
           <div class="entries">
-            <button type="button" class="button" data-idea-open @click="s.ideaOpen = true">{{ app.studio.ideas.heading }}</button>
-            <button type="button" class="button">{{ app.studio.pool.entry }}</button>
+            <button type="button" class="button" data-idea-open @click="s.ideaOpen = true">{{ app.studioAssistants.ideas.heading }}</button>
+            <button type="button" class="button">{{ app.studioAssistants.pool.entry }}</button>
           </div>
         </div>
         <DesignSystemSection />

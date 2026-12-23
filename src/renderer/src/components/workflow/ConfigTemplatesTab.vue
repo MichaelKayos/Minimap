@@ -23,6 +23,10 @@ import TemplateSeedSection from './TemplateSeedSection.vue'
 import TemplateTargetField from './TemplateTargetField.vue'
 import TemplateAgentField from './TemplateAgentField.vue'
 import TemplateProviderFields from './TemplateProviderFields.vue'
+import TemplatePromptVariables from './TemplatePromptVariables.vue'
+
+/** `reveal`: ein Verweis unter dem Prompt auf den Eintrag einer Variable im Reiter „Variablen“ (cli-aufrufe/38). */
+const emit = defineEmits<{ reveal: [id: string] }>()
 
 const nameInput = useTemplateRef('nameInput')
 /** Der Zustand des Reiters; `reactive`, damit die Vorlage seine Werte ohne `.value` liest und setzt. */
@@ -178,6 +182,11 @@ const autosave = reactive(useTemplateAutosave(raw))
               :aria-invalid="drafts.problem === 'prompt'"
               @input="drafts.edit({ ...drafts.draft, prompt: ($event.target as HTMLTextAreaElement).value })"
             ></textarea>
+            <TemplatePromptVariables
+              :prompt="drafts.draft.prompt"
+              :entries="drafts.draft.entries"
+              @reveal="emit('reveal', $event)"
+            />
           </div>
 
           <TemplateFileRow

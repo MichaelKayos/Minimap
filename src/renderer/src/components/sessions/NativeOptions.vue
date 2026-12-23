@@ -4,6 +4,7 @@ import { ShieldCheck } from '@lucide/vue'
 import type { Draft } from '../../sessions/native-queue'
 import type { NativeDraft } from '../../../../shared/contract/native'
 import type { NativeCapabilities } from '../../../../shared/sessions/native-provider'
+import type { SessionId } from '../../../../shared/brands'
 import type { OptionsState } from '../../sessions/native-options'
 import { useNativeOptions, type OptionKind } from '../../composables/use-native-options'
 import { useMessages } from '../../composables/use-i18n'
@@ -11,12 +12,21 @@ import { menuToggleKey } from '../../menus/menu-keyboard'
 import { providerName } from '../../sessions/session-identity'
 import NativeProviderMark from './NativeProviderMark.vue'
 import NativeOptionMenu from './NativeOptionMenu.vue'
-const props = defineProps<{ capabilities: NativeCapabilities; snapshot: OptionsState; draft: Draft; busy: boolean }>()
+const props = defineProps<{
+  sessionId: SessionId
+  capabilities: NativeCapabilities
+  snapshot: OptionsState
+  draft: Draft
+  busy: boolean
+}>()
 const emit = defineEmits<{ opening: [] }>()
 const options = defineModel<NativeDraft['options']>({ required: true })
 const messages = useMessages()
 const t = computed(() => messages.value.nativeOptions)
-const { effortLabel, profileLabel, hasEffort, choose, menu } = useNativeOptions(props, options)
+const { effortLabel, profileLabel, hasEffort, choose, menu, pending, confirmFull, cancelFull } = useNativeOptions(
+  props,
+  options
+)
 const modelName = computed(() => [options.value.model, effortLabel.value].filter(Boolean).join(' · '))
 // Der Anzeigename des Anbieters, nicht seine Kennung („Ollama“ statt „ollama“).
 const selectionTitle = computed(() =>
@@ -34,6 +44,8 @@ function trigger(kind: Exclude<OptionKind, 'effort'>) {
     if (event instanceof KeyboardEvent && !menuToggleKey(event.key)) return
     event.preventDefault()
     emit('opening')
+    // Jedes Öffnen oder Schließen am Knopf verwirft eine offene Bestätigung (cli-aufrufe/40).
+    cancelFull()
     opened.value = expanded
       ? undefined
       : { kind, anchor, last: event instanceof KeyboardEvent && event.key === 'ArrowUp' }
@@ -46,8 +58,18 @@ function trigger(kind: Exclude<OptionKind, 'effort'>) {
     onKeydown: toggle
   }
 }
+// Wartet die Wahl auf ihre Bestätigung, bleibt das Menü offen; Schließen bricht sie ab (cli-aufrufe/40).
 function select(kind: OptionKind, key: string) {
   choose(kind, key)
+  if (!pending.value) opened.value = undefined
+}
+function confirm() {
+  confirmFull()
+  opened.value?.anchor.focus({ preventScroll: true })
+  opened.value = undefined
+}
+function dismiss() {
+  cancelFull()
   opened.value = undefined
 }
 </script>
@@ -87,7 +109,9 @@ function select(kind: OptionKind, key: string) {
       :wide="opened.kind === 'access'"
       :groups="opened.kind === 'selection' && hasEffort ? [menu('selection'), menu('effort')] : [menu(opened.kind)]"
       @select="select"
-      @dismiss="opened = undefined"
+      @confirm="confirm"
+      @cancel="cancelFull"
+      @dismiss="dismiss"
       ><NativeProviderMark :provider="snapshot.providerId"
     /></NativeOptionMenu>
   </div>

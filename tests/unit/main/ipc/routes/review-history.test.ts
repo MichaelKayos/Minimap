@@ -1,3 +1,4 @@
+import { workflowStores } from '@tests/fakes/workflow-profile'
 import { it, expect, vi } from 'vitest'
 import { absolutePath, entryPath } from '@src/shared/brands'
 import { workflow } from '@src/shared/contract/workflow'
@@ -6,7 +7,7 @@ import { fakePage } from '@tests/fakes/connection'
 import { routeHarness } from '@tests/support/route-harness'
 import { routeWorkflow, type WorkflowParts } from '@src/main/ipc/routes/workflow'
 import { createWorkflowReader } from '@src/main/workflow/read'
-import { createReviewHistory } from '@src/main/workflow/review-history'
+import { createReviewHistory } from '@src/main/adapters/app-data/review-history'
 import { memoryFiles } from '@tests/fakes/memory-files'
 import type { WindowConnection as Page } from '@src/main/ports/connection'
 
@@ -21,7 +22,7 @@ it('unterscheidet Wiederöffnen und Rückgabe und zählt keinen Schreibkonflikt'
   const reviewHistory = createReviewHistory(appData, () => at)
   const parts = {
     files,
-    appData,
+    ...workflowStores(appData),
     registry: { environmentOf: () => ({ path: root, name: 'Test' }) },
     board: { state: { reviewHistory, readWorkflow: createWorkflowReader() }, watch: { refreshWorkflow: vi.fn() } }
   } as unknown as WorkflowParts

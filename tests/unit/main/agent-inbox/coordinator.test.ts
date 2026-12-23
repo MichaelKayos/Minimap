@@ -22,11 +22,9 @@ describe('Ein Schreiber pro bestätigter Inbox', () => {
   function start(desktop: boolean, failReceipt = () => false) {
     const host = inboxHost((...names) => absolutePath(join(base, 'userdata', ...names)))
     const listWorktrees = async () => ({
-      stdout: [root, ...worktrees]
+      value: [root, ...worktrees]
         .map((path) => `worktree ${path}\nHEAD ${head}\nbranch refs/heads/${branch}\n\n`)
-        .join(''),
-      stderr: '',
-      exitCode: 0
+        .join('')
     })
     const service = createInboxCoordinator({
       host: {
@@ -50,7 +48,7 @@ describe('Ein Schreiber pro bestätigter Inbox', () => {
       desktop,
       gitFiles,
       listWorktrees,
-      trackedInbox: async () => ({ stdout: tracked, stderr: '', exitCode: 0 }),
+      trackedInbox: async () => ({ value: tracked }),
       writer: createInboxThreadWriter(files),
       files
     })

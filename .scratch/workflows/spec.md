@@ -5,7 +5,7 @@ description: "Projektabläufe im Canvas als BPMN modellieren, mit Menschen und A
 
 # Workflows
 
-[Lieferplan und Tickets](specs/umsetzung.md) · [Bedienung](../../docs/workflows.md)
+[Lieferplan und Tickets](specs/umsetzung.md) · [Bedienung](../../docs/workflows.md) · [Workflows als Skills](specs/workflows-als-skills.md) · [Wertstrom](specs/wertstrom.md)
 
 Stand 13.12.2026 · Clickdummy geprüft und freigegeben. Die lokale Recherche unter `docs/research/feature-research/workflows/dossier.md` hält den früheren Kenntnisstand fest.
 
@@ -115,3 +115,11 @@ Entwurfsstand aus der Übergabe der Agent-Inbox-Session vom 12.12.2026. Grundlag
 - **Q92** Alle 22 ausführbaren Tickets auf `codex/workflows` umsetzen und dort zur Prüfung belassen. Kein Merge in einen anderen Zweig. [Prüfprotokoll und Zuordnung](specs/pruefung.md)
 
 [Rundgang und Grenzen](prototype/workflows/README.md) · [Produktprüfung](prototype/workflows/review.md)
+
+## Integration von App, Kern und Erweiterungen
+
+[Gemeinsamer Implementierungsplan und Reihenfolge](../architecture/specs/plugin-app-core.md) · [Architekturreview](../architecture/research/plugin-app-core/README.md)
+
+- [59 · Workflow-Ereignisse auf ihre Herkunft begrenzen](issues/59-ereignisherkunft.md)
+- [60 · Laufkennungen nach Ereignistyp auswerten](issues/60-laufkennung-nach-schema.md)
+- [61 · Live-Auswahl und Journal am Wartepunkt angleichen](issues/61-wartepunkt-journal.md)

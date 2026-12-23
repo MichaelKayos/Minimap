@@ -2,6 +2,8 @@
 // gibt die Typen des Hosts aus `src/shared/` weiter (eine Quelle). Das Gerüst einer Erweiterung bekommt das Paket
 // als Kopie unter `vendor/extension-api/` (`scaffold_extension`); dort gibt es kein `src/`. Darum erzeugt diese Datei
 // aus denselben Quellen die Deklarationen, die die API erreicht, als `packages/extension-api/types/shared/…`.
+// Geschrieben wird nur, was `index.d.ts` über relative Importe erreicht; was nicht zur API v1 gehört, holt eine Datei
+// der API nicht herein (erweiterungen/34, Erlaubnisliste in `tests/lint/typenpaket.test.ts`).
 // Erzeugt werden sie im Test `tests/lint/typenpaket.test.ts` (mit `MINIMAP_API_TYPES=write` geschrieben), nicht beim
 // Bauen der App: Die App bringt die fertigen Dateien mit.
 import { dirname, join, relative, resolve, sep } from 'node:path'
@@ -11,20 +13,6 @@ import ts from 'typescript'
 const ENTRIES = ['extension-api/api.ts', 'contract/events/index.ts', 'extension-api/guards.ts']
 
 const HEADER = '// Erzeugt aus src/shared/ (scripts/lib/extension-api-types.mjs); nicht von Hand ändern.\n'
-
-/**
- * Der Katalog der Oberfläche gehört nicht zur API v1; Helfer des Hosts nennen ihn nur in ihren Parametern. Er steht
- * darum als loser Typ da, damit sich das Paket nicht mit jedem Text der Oberfläche ändert.
- */
-const CATALOG = 'shared/i18n/de/index.d.ts'
-const CATALOG_STUB = [
-  '/** Der Katalog der Oberfläche gehört nicht zur API v1 (scripts/lib/extension-api-types.mjs). */',
-  'export interface Messages {',
-  '    readonly [key: string]: Messages;',
-  '}',
-  'export declare const de: Messages;',
-  ''
-].join('\n')
 
 /**
  * Was der Compiler nicht als Deklaration ausgibt (Module mit Fehlern beim Erzeugen, etwa zu große abgeleitete Typen):
@@ -102,7 +90,7 @@ export function extensionApiTypes(root) {
   const types = new Map()
   for (const [file, text] of [...reached, ...stubs].sort(([a], [b]) => a.localeCompare(b))) {
     const path = relative(join(out, 'src'), `${file}.d.ts`).split(sep).join('/')
-    types.set(path, HEADER + (path === CATALOG ? CATALOG_STUB : text))
+    types.set(path, HEADER + text)
   }
   return types
 }

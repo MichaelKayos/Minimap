@@ -5,6 +5,7 @@
  */
 import { type AbsolutePath, childEntry, type EntryPath } from '../../shared/brands'
 import { featureInfo, ISSUE_FILE, readTicket } from '../../shared/workflow/markdown'
+import { readIdea, type ProjectIdea } from '../../shared/workflow/project-ideas'
 import type { Feature, RootProblem, Ticket, WorkflowSnapshot } from '../../shared/workflow/model'
 import { relativePath } from '../../shared/workflow/paths'
 import { featureShape, visibleEntries } from '../../shared/workflow/write-plan'
@@ -250,7 +251,7 @@ export function createWorkflowReader(): ReadWorkflow {
     const worktree = options.worktree ? environmentPath : undefined
     const key = `${environmentPath}\0${checked.root}${worktree === undefined ? '' : '\0worktree'}`
     const memo: Remembering = { before: remembered.get(key) ?? newMemo(), after: newMemo(), worktree }
-    for (const id of entries.folders.slice(0, MAX_FEATURES)) {
+    for (const id of entries.folders.filter((name) => name !== 'ideen').slice(0, MAX_FEATURES)) {
       await readFeature(files, environmentPath, checked.root, id, snapshot, memo)
     }
     // Das jüngste Lesen gilt; der Schlüssel rückt ans Ende der Reihenfolge.
@@ -260,4 +261,29 @@ export function createWorkflowReader(): ReadWorkflow {
       remembered.delete(old)
     return { ...snapshot, root: checked.root }
   }
+}
+
+/** Die Projektkarte folgt files.changed des Umgebungswächters. Je Nummer gewinnt
+ * die erste lesbare Datei in stabiler Reihenfolge, unabhängig vom Lesetempo. */
+export async function readProjectIdeas(files: EnvironmentFiles, environment: AbsolutePath, base = '.scratch') {
+  const root = relativePath(base)
+  const folder = root === undefined ? undefined : childEntry(root, 'ideen')
+  const entries = folder && (await entriesOf(files, environment, folder))
+  if (!folder || !entries) return { ideas: [] }
+  const names = entries.files
+    .filter((file) => /^\d{2,}-[^/\\]+\.md$/i.test(file))
+    .sort()
+    .slice(0, MAX_TICKETS)
+  const found = new Map<string, ProjectIdea>()
+  for (let offset = 0; offset < names.length; offset += PARALLEL_READS) {
+    const batch = await Promise.all(
+      names.slice(offset, offset + PARALLEL_READS).map(async (file) => {
+        const path = childEntry(folder, file)
+        const source = path && (await readEntryText(files, environment, path))
+        return source ? readIdea('ideen/' + file.slice(0, file.indexOf('-')), source.text) : undefined
+      })
+    )
+    for (const entry of batch) if (entry && !found.has(entry.id)) found.set(entry.id, entry)
+  }
+  return { ideas: [...found.values()] }
 }

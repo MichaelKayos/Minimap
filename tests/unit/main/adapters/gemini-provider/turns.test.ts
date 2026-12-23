@@ -8,6 +8,7 @@ import {
 import type { ProviderAuthStatus, TurnEvent, TurnInput } from '@src/shared/agent-provider'
 import { absolutePath } from '@src/shared/brands'
 import { sid } from '@tests/fakes/session-id'
+import { launchCliCalls } from '@tests/fakes/cli-calls'
 
 const cwd = absolutePath('/Users/dev/Projekte/App')
 const requestedSession = sid('11111111-1111-4111-8111-111111111111')
@@ -75,6 +76,7 @@ function createHarness(
   }
 
   const turns = geminiTurns({
+    launch: launchCliCalls,
     findBinary: async () => ('binary' in options ? options.binary : '/opt/homebrew/bin/agy'),
     authStatus: async () => options.authStatus ?? 'signed-in',
     print: options.print ?? defaultPrint,
@@ -161,7 +163,7 @@ describe('geminiTurns', () => {
   it('bildet capabilityProfile read-only, edit und full auf die passenden agy-Modus-Flags ab', async () => {
     for (const [profile, expected] of [
       ['read-only', ['--mode', 'plan']],
-      ['edit', ['--mode', 'accept-edits']],
+      ['workspace', ['--mode', 'accept-edits']],
       ['full', ['--mode', 'auto']]
     ] as const) {
       const { turns, captured } = createHarness()
@@ -296,6 +298,16 @@ describe('geminiTurns', () => {
     const noResultEvents = await collect(noResult.turns.startTurn(turnInput(), new AbortController().signal))
     expect(noResultEvents.at(-1)).toEqual({ kind: 'failure', reason: 'invalid-result' })
     expect(terminalEvents(noResultEvents)).toHaveLength(1)
+  })
+
+  it('lehnt einen Prompt über der Grenze des Turns mit too-large ab, ohne agy zu starten (P6)', async () => {
+    const print = vi.fn<GeminiPrintRunner>()
+    const { turns } = createHarness({ print })
+    const events = await collect(
+      turns.startTurn(turnInput({ prompt: 'x'.repeat(64 * 1024) }), new AbortController().signal)
+    )
+    expect(events).toEqual([{ kind: 'failure', reason: 'too-large' }])
+    expect(print).not.toHaveBeenCalled()
   })
 
   it('meldet genau ein failure-Event bei ungültiger Eingabe oder unerwartetem Laufzeitfehler', async () => {

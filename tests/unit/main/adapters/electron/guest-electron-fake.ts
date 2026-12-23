@@ -75,16 +75,31 @@ export class FakeView {
   }
 }
 
+/** Der Container um die View eines Gastes: schneidet sie auf den sichtbaren Teil zu. */
+export class FakeBox {
+  readonly setBounds = vi.fn()
+  readonly children: FakeView[] = []
+  readonly addChildView = vi.fn((child: FakeView) => this.children.push(child))
+  constructor() {
+    electron.boxes.push(this)
+  }
+}
+
+/** Der Container, in dem eine View steht. */
+export const boxOf = (view: FakeView): FakeBox => electron.boxes.find((box) => box.children.includes(view))!
+
 type Factory = (typeof import('@src/main/adapters/electron/browser-host'))['electronBrowserHost']
 
 /** Was die nachgebaute Electron-Welt angelegt hat; `beforeEach` leert es. */
 export const electron = {
   views: [] as FakeView[],
+  boxes: [] as FakeBox[],
   sessions: new Map<string, { clearStorageData: ReturnType<typeof vi.fn>; name: string }>()
 }
 
 /** Das Modul `electron` für `vi.mock`: Views, Partitionen und sonst nichts. */
 export const electronModule = {
+  View: FakeBox,
   WebContentsView: class {
     constructor(options: { webPreferences: Record<string, unknown> }) {
       return new FakeView(options)

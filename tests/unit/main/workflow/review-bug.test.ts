@@ -1,3 +1,4 @@
+import { jsonReviews } from '@src/main/adapters/app-data/review-profile'
 import { readFile, readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { it, expect } from 'vitest'
@@ -29,13 +30,13 @@ async function setup() {
 }
 it('hält die Herkunft über das erneute Einlesen und verwendet vorhandene Belege auch beim Doppelklick nur einmal', async () => {
   const { board, appData, input } = await setup()
-  const evidence = createPointEvidence(appData, board.files, board.state, environment, '.scratch')
+  const evidence = createPointEvidence(jsonReviews(appData), board.files, board.state, environment, '.scratch')
   await evidence.change({
     ...scope,
     target: 'point',
     change: { kind: 'add', name: 'log.txt', data: new Uint8Array([42]) }
   })
-  const report = () => reportReviewBug(board, appData, input)
+  const report = () => reportReviewBug(board, jsonReviews(appData), input)
   const [first, second] = await Promise.all([report(), report()])
   expect(first).toEqual(second)
   expect(first).toHaveProperty('path')
@@ -66,8 +67,8 @@ it('hält die Herkunft über das erneute Einlesen und verwendet vorhandene Beleg
 it('legt nach einem Schreibkonflikt oder bei ungültigen Eingaben keinen Bug an', async () => {
   const { board, appData, input } = await setup()
   for (const field of ['title', 'actual'])
-    expect(await reportReviewBug(board, appData, { ...input, [field]: '   ' })).toHaveProperty('reason')
+    expect(await reportReviewBug(board, jsonReviews(appData), { ...input, [field]: '   ' })).toHaveProperty('reason')
   await put(path, '# Neu')
-  expect(await reportReviewBug(board, appData, input)).toEqual({ reason: 'changed' })
+  expect(await reportReviewBug(board, jsonReviews(appData), input)).toEqual({ reason: 'changed' })
   expect(await readdir(join(environment, '.scratch/a/issues'))).toEqual(['01-a.md'])
 })

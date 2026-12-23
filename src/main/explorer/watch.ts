@@ -102,23 +102,28 @@ class FolderView {
    */
   private attach(): void {
     const target = join(this.environmentPath, this.folder)
-    this.watcher = this.fileWatcher.watch(target, { depth: 0 }, (event) => {
-      switch (event.kind) {
-        case 'touched':
-          if (dirname(event.path) === target) this.entryTouched(this.folder, basename(event.path))
-          this.schedule()
-          break
-        // Was sich bis hierher geändert hat, hat der Wächter nicht gemeldet.
-        case 'ready':
-        case 'rescan':
-          this.schedule()
-          break
-        // Der Wächter hängt danach selbst neu an und meldet `rescan`.
-        case 'error':
-          this.log.error(`Beobachten von ${target}`, event.message)
-          break
-      }
-    })
+    this.watcher = this.fileWatcher.watch(
+      target,
+      { depth: 0 },
+      (event) => {
+        switch (event.kind) {
+          case 'touched':
+            if (dirname(event.path) === target) this.entryTouched(this.folder, basename(event.path))
+            this.schedule()
+            break
+          // Was sich bis hierher geändert hat, hat der Wächter nicht gemeldet.
+          case 'ready':
+          case 'rescan':
+            this.schedule()
+            break
+          // Der Wächter hängt danach selbst neu an und meldet `rescan`.
+          case 'error':
+            this.log.error(`Beobachten von ${target}`, event.message)
+            break
+        }
+      },
+      { environment: this.environmentPath, owner: 'explorer' }
+    )
   }
 
   schedule(): void {

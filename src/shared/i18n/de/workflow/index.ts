@@ -19,6 +19,7 @@ import { ticket } from './ticket'
 import { dialogs } from './dialogs'
 import { settings } from './settings'
 import { session } from './session'
+import { promptTexts } from './prompt-texts'
 
 export const workflow = {
   handoff,
@@ -36,6 +37,7 @@ export const workflow = {
   reviewBug,
   quickAccept,
   requirementsImport,
+  promptTexts,
   ...board,
   ...ticket,
   ...dialogs,

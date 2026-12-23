@@ -16,8 +16,17 @@ compose(
     browserHost: observableBrowserHost(parts.browserHost),
     // Kein Ollama, wie ohne `MINIMAP_E2E_OLLAMA` in main.ts (G24): Die echten Teile fänden je nach Rechner ein
     // echtes Ollama an `127.0.0.1:11434`. Ohne Probe gilt es als „nicht installiert“.
-    logged: (log, environment, appFiles) => {
-      const { ollama: _probe, ...services } = parts.logged(log, environment, appFiles)
+    // Die Programmsuche (cli-aufrufe/07) geht durch: Gemini findet `agy` wie in der App.
+    logged: (log, environment, appFiles, _settings, _localTools, _prompts, locate) => {
+      const { ollama: _probe, ...services } = parts.logged(
+        log,
+        environment,
+        appFiles,
+        undefined,
+        undefined,
+        undefined,
+        locate
+      )
       const additionalProviders = (services.additionalProviders ?? []).filter((item) => item.instanceId !== 'ollama')
       return { ...services, additionalProviders, ...replaceableSystemHost(log) }
     },

@@ -1,0 +1,8 @@
+[
+  { "written": "offen", "closed": [], "status": "offen" },
+  { "written": "offen", "closed": [true, false], "status": "verfolgt" },
+  { "written": "offen", "closed": [true, true], "status": "umgesetzt" },
+  { "written": "verworfen", "closed": [true], "status": "verworfen" },
+  { "written": "verworfen", "closed": [false], "status": "verworfen" },
+  { "written": "umgesetzt", "closed": [], "status": "offen" }
+]

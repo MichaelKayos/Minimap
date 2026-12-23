@@ -16,6 +16,23 @@ The workflow board in Minimap reads and writes these files (`.scratch/workflow-b
 
 ## File formats
 
+### Product ideas
+
+Keep one idea per file, for example `.scratch/ideen/03-search.md`. Use a unique number of at least two digits. The `ideen/` folder never counts as a feature.
+
+```markdown
+---
+title: "Search the project"
+description: "Find a ticket by its wording."
+---
+
+**Status:** offen
+```
+
+In the frontmatter of each feature's `spec.md`, list its ideas once, for example `ideas: ["ideen/03", "ideen/12"]`. Keep the number when renaming the file. Do not list features in the idea. Unknown numbers remain references. Only write `offen` or `verworfen`. The map derives `verfolgt` when a feature refers to the idea and `umgesetzt` when all such features are closed. A manual `verworfen` takes precedence.
+
+An optional `studio: "studio:assignTarget"` in the frontmatter of a feature or ticket opens that exact definition in the current project's product model. Use the identifier shown under technical details. Multiple references point to one definition. Opening an unlinked item never creates a draft.
+
 ### Feature: `spec.md`
 
 Every feature folder has a `spec.md` that starts with frontmatter:
@@ -35,9 +52,10 @@ epic: "launch"
 - `title` is the feature's name. Keep it equal to the first `# ` heading: the board changes the heading together with the name only while the two match.
 - `description` is one sentence, without Markdown, at most about 160 characters. It is read **only** from the frontmatter; the board does not fall back to the first paragraph, so a spec without it shows no description. Do not repeat it as a paragraph in the body.
 - Write both as double-quoted strings.
-- `epic: "<id>"` is optional and puts the feature into an epic of `.minimap/workflow.json` (see `epics` there). It is the only place of the assignment: `workflow.json` holds no list of features per epic. The line moves with the `spec.md`, so renaming or moving the folder keeps the epic. A feature belongs to at most one epic, and tickets never hang on an epic, only features do. An epic is a view on the board, not a folder.
+- `epic: "<id>"` is optional and puts the feature into an epic of `.minimap/workflow.json` (see `epics` there). It is the only place of the assignment: the lists of feature IDs in `workflow.json` (`features` per epic and `looseFeatures`) only set the order, never the epic. The line moves with the `spec.md`, so renaming or moving the folder keeps the epic. A feature belongs to at most one epic, and tickets never hang on an epic, only features do. An epic is a view on the board, not a folder.
 - `sessions: ["<id>", …]` lists Claude Code sessions linked to the feature itself rather than to one of its tickets (sessions/54). The board writes it when a session starts from "New session" on the feature's board or with the feature picked under "Link to" in the "New session" dialog (sessions/60), from the "Link …" dialog or by dragging in the session tree; leave it as it is.
 - A feature that is no longer pursued gets `Status: sunset` and an optional `Sunset reason:` line (see `triage-labels.md`). Do not add any other status line to a spec.
+- `autopilot: true` flags the feature for the Autopilot (always-on-agents/20): the watcher only picks up tickets of flagged features, and with no flagged feature it picks up nothing. Write it bare, without quotes; a missing line, `false` or any other value (`"true"`, `yes`) means off. It lives next to `epic:` and travels with `git push`, so every machine sees the same flags. The board sets and removes it with the "Autopilot" switch on the feature and on the epic ("all features of the epic"), changing no other key; leave it as it is unless asked.
 
 ### Ticket: `issues/<NN>-<slug>.md`
 
@@ -76,6 +94,7 @@ Tickets use tracker lines in the body, not frontmatter, for their own data. This
 The board adds these to a ticket's frontmatter. Leave them as they are, and keep them when you edit the file:
 
 - `stage`: the board column, when it differs from the column of the status. Two statuses take precedence over `stage` (`columnOf` in `src/shared/workflow/board.ts`): `resolved` always stands in the closed column, so a `stage` left over from review does no harm and stays; `needs-triage` or `needs-info` stands in the column its status is mapped to, whatever `stage` says, and the board neither moves it by `stage` nor writes one for it. Every other status follows `stage` when the column exists. Setting the status by hand in the board's ticket details (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`) changes only the status word, keeps a comment after it and removes `stage`, so the card follows the new status.
+  A ticket without frontmatter gets one for `stage` when an agent moves it: `---`, `stage: <column id>`, `---` above the `#` title. Its `**Status:**` line stays where it is.
 - `references`: linked files, as paths relative to the repo root
 - `sessions`: IDs of Claude Code sessions started from the ticket
 - `archived_from`: the status line before archiving; restoring brings it back
@@ -149,8 +168,14 @@ The board's columns, status mapping, base folder and session templates are store
   "ticketSession": true,
   "featureSession": true,
   "epics": [
-    { "id": "launch", "title": "Launch 1.0", "description": "Everything needed for the first release." }
+    {
+      "id": "launch",
+      "title": "Launch 1.0",
+      "description": "Everything needed for the first release.",
+      "features": ["sign-in", "billing"]
+    }
   ],
+  "looseFeatures": ["ideas"],
   "prompt": "…",
   "featurePrompt": "…",
   "boardPrompt": "…",
@@ -164,6 +189,7 @@ The board's columns, status mapping, base folder and session templates are store
 - `columns`: 2 to 12 columns in board order. `id` is lowercase letters, digits, `-` and `_` (at most 40) and is what `stage` holds; `title` is at most 40 characters; `color` is one of `slate`, `violet`, `teal`, `orchid`, `moss`, `stone` (the former `blue`, `amber`, `green` are converted).
 - `mapping`: the column of each status; `resolved` names the closed column. `fallback`: the column for a missing or unknown status. `sessionTarget`: the column a ticket moves to when a build session starts (`""` keeps it); the columns right of it, before the closed one, are the review columns ("Nachprüfen"; _Prüfspalte_, see **Spalte** in `GLOSSARY.md`). A column's `id` stays when its title changes.
 - `epics`: the epics, a group of features shown as a card on the feature overview (_Epic_, see `GLOSSARY.md`). Each entry has `id`, `title` and an optional `description` (one sentence, without Markdown). The order of the list is the order on the board. `id` is lowercase letters, digits, `-` and `_` (at most 40) and is what `epic:` in a feature's `spec.md` holds; it stays fixed after creation, only `title` and `description` change. `title` is at most 80 characters and `description` at most 1000; a longer description is cut. Invalid entries are ignored when reading and dropped when Minimap next writes the file. The file holds no assignment of features; that is `epic:` in the `spec.md`.
+- `epics[].features`, `looseFeatures` (workflow-board/60): the priority, the order of the features as lists of feature IDs (folder names): `features` per epic for its features, `looseFeatures` for the features without an epic; the order of `epics` itself is the order of the epics. The Feature Backlog, sidebar and Autopilot follow this order. A feature in no list comes after the listed ones, alphabetically by title. The lists only order: a feature belongs to the epic its `epic:` names, so an ID in the list of another epic (or in `looseFeatures`) does not count, and a feature that changed its epic stands at the end of its new epic until it is placed. Invalid and duplicate IDs are ignored; an empty list is left out when Minimap writes the file. Without `.minimap/workflow.json` the lists are stored with the local configuration and do not travel with the repository. Dragging a card in the Feature Backlog, Alt+↑/↓ on the focused card or „Nach oben“/„Nach unten“ in its context menu reorders exactly one of these lists (workflow-board/61); epics known only through `epic:` have no entry and keep their place. Such a move keeps IDs of features not present locally (another branch or machine) where they are, and drops stale IDs only of features known locally: in the written list those of another epic, in the other lists those of the written list's features, so a feature that returns to an earlier epic stands at its end.
 - `ticketSession`, `featureSession`: whether "Neues Ticket" and "Neues Feature" start a session by default. `prompt`, `featurePrompt`, `boardPrompt`: the former single session prompts. As long as no template file (in `.minimap/templates/` or locally) offers any of the entries `ticket`, `new-ticket`, `new-feature` or `feature-session`, they fill the built-in templates "Ticket bearbeiten", "Feature klären" and "Feature testen"; the settings no longer edit them, the section "Workflow › Vorlagen" edits the template files instead. This is decided for all three together, not per prompt: once a template file offers one of these four entries, none of the three is the source of the built-in set any more and the board no longer writes them to this file. Template files for other entries only (`epic-session`, `session`, `worktree`, `auto-ticket`, `auto-bug-ticket`) change nothing here. The offer in the section "Workflow › Vorlagen" to store the built-in templates as files, and the question on saving the first template, still only appear while no template file exists at all.
 - `worktreeDefault`, `worktreeLocation` (worktree-management/05): whether new sessions start in a new worktree by default when neither ticket nor feature has one (default `false`), and where worktrees live, absolute or relative to the folder (empty: next to the folder under `<folder name>.worktrees`).
 - Missing or invalid values fall back to the defaults, the same way as for the local configuration. The board writes the known keys in this order, indented by two spaces, with a newline at the end. Keys it does not know, at the top level and inside `epics` entries, are kept after the known ones when it writes the file.
@@ -315,7 +341,7 @@ Implementing a ticket, including via `/implement`, ends in review, not in closin
 When implementing:
 
 - Before ticking any criterion, run locally the fast loop: `npm run check:fast`, the E2E specs your diff touches (`npm run build:e2e`, then `node tests/e2e/run.mjs --affected`; without hits it runs the core) and `npm run quality:change` (`fallow audit` against the merge base with `main`; pass `-- --base <ref>` if the work builds on another branch): a change adds no new finding. Then push the commit to its pull request (a draft is enough) and tick only after its CI run is green (`CI grün` in `checks.yml`: format, types, lint, unit tests with coverage, fallow, build and the Linux E2E of the affected specs; testarchitektur/65, ADR 0023). A green draft does not cover the E2E stages `real`, `sprache` and `englisch`, the package, macOS and Windows: the Linux stages and the package run when the pull request is ready, the E2E on macOS and Windows and the browser smoke test only nightly or with the label `alle-systeme` (ADR 0023). A criterion that needs them waits for that run. Without a CI run (no remote, no pull request) or on request run `npm run check` locally instead. A failed run goes under `## Comments` with its output (for CI: the link to the run, the failing job and its error lines), and the criteria it affects stay unticked. This is a rule, not a hook (decision in `.scratch/quality/spec.md`, "Nutzer"; user decision in testarchitektur/65).
-- Tick each acceptance criterion (`- [x]`) that is implemented and was checked. Leave every other one unticked.
+- Tick each acceptance criterion (`- [x]`) that is implemented and was checked, and put its `Beleg:` line under it (format above); without one `npm run wertstrom:spur` counts it as unproven. Leave every other one unticked.
 - All criteria ticked: move the ticket to the review column by setting `stage` in its frontmatter to that column's ID (`verify`, "Nachprüfen", in the board's default configuration; see `.minimap/workflow.json` or the board's configuration). Keep the status; do not set `resolved`.
 - Otherwise keep the current status and column, and add a note under `## Comments` saying what is missing and why.
 - Record deviations, known limits and anything not verified (for example only tested against a fake `claude`) under `## Comments`. Ticking a criterion does not hide them.

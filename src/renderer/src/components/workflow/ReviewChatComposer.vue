@@ -1,23 +1,20 @@
 <script setup lang="ts">
 import { computed, ref, watch, useTemplateRef } from 'vue'
 import { useReviewChatStore } from '../../stores/review-chat'
-import { useInboxStore } from '../../stores/inbox'
+import { useCapabilitiesStore } from '../../stores/capabilities'
 import { useMessages } from '../../composables/use-i18n'
 const store = useReviewChatStore()
-const inbox = useInboxStore()
+const capabilities = useCapabilitiesStore()
 const t = useMessages()
 const words = computed(() => t.value.workflow.reviewChat)
-const compose = computed(() => t.value.inbox.chatWrites)
 const area = useTemplateRef('area')
 const props = defineProps<{ path: string; unavailable: boolean }>()
 const thread = computed(() => store.thread(props.path))
-const recipients = computed(() =>
-  inbox.recipients.filter(
-    (profile) =>
-      (profile.activation !== 'disabled' || profile.provider === 'mailbox') &&
-      (!thread.value?.participants || thread.value.participants.includes('agent:' + profile.id))
-  )
-)
+/** Die Agenten, die eine Rückfrage bekommen können (Fähigkeit `review-threads`); ohne Anbieter keine. */
+const recipients = computed(() => {
+  const read = capabilities.get('review-threads')?.recipients({ participants: thread.value?.participants })
+  return read && 'value' in read ? read.value : []
+})
 const failed = ref(false)
 const draft = computed(() => store.drafts.get(props.path) ?? thread.value?.pending ?? { body: '', recipient: '' })
 const body = computed({
@@ -59,14 +56,14 @@ defineExpose({ focus: () => area.value?.focus() })
 <template>
   <form @submit.prevent="send">
     <label
-      >{{ compose.recipient
+      >{{ words.recipient
       }}<select v-model="recipient" :disabled="busy">
         <option value="">—</option>
         <option v-for="item in recipients" :key="item.id" :value="'agent:' + item.id">{{ item.name }}</option>
       </select></label
     >
     <label
-      >{{ words.ask }} <span v-if="body">{{ compose.draft }}</span
+      >{{ words.ask }} <span v-if="body">{{ words.draft }}</span
       ><textarea ref="area" v-model="body" :disabled="busy" maxlength="65536" rows="3" />
     </label>
     <p v-if="sendFailed" role="alert">{{ words.failed }}</p>
@@ -74,7 +71,7 @@ defineExpose({ focus: () => area.value?.focus() })
       <button v-if="thread?.pending" type="button" class="button" :disabled="busy" @click="discard">
         {{ words.discard }}
       </button>
-      <button type="submit" class="button primary" :disabled="!canSend">{{ compose.send }}</button>
+      <button type="submit" class="button primary" :disabled="!canSend">{{ words.send }}</button>
     </div>
   </form>
 </template>

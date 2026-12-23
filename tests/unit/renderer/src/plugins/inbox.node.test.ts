@@ -4,7 +4,7 @@ import { inboxRenderer } from '@src/renderer/src/plugins/inbox'
 
 describe('Renderer-Teil der Inbox (erweiterungen/08)', () => {
   it('steht in der Liste, ihre Seite lädt erst beim Öffnen', () => {
-    expect(rendererPlugins).toContain(inboxRenderer)
+    expect(Object.values(rendererPlugins)).toContain(inboxRenderer)
     const page = pluginPages.find(([kind]) => kind === 'inbox')?.[1]
     expect(page).toBe(inboxRenderer.pages.inbox)
     expect(page && 'load' in page).toBe(true)
@@ -18,7 +18,7 @@ describe('Renderer-Teil der Inbox (erweiterungen/08)', () => {
     expect(inboxRenderer.statusItems).toHaveLength(1)
     expect(inboxRenderer.stdioSettings).toHaveLength(1)
     expect(inboxRenderer.sessionOverviewItems).toHaveLength(1)
-    expect(inboxRenderer.agentProfiles).toBeTypeOf('function')
-    expect(inboxRenderer.commands).toEqual({})
+    expect(inboxRenderer.capabilities?.['agent-directory']?.profiles).toBeTypeOf('function')
+    expect('commands' in inboxRenderer).toBe(false)
   })
 })

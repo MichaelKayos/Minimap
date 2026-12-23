@@ -6,6 +6,24 @@ export const pageContext: Messages['sidebar']['pageContext'] = {
   exclude: 'Do not send page',
   quickActions: 'Quick actions',
   heading: 'What I am looking at:',
+  facts: {
+    line: (line: number): string => `Line ${line}`,
+    selection: (from: number, to: number): string =>
+      from === to ? `Selection in line ${from}` : `Selection lines ${from}–${to}`,
+    status: (word: string): string => `Status: ${word}`,
+    unknownStatus: 'unknown',
+    ticket: (ticket: string): string => `Ticket: ${ticket}`,
+    filter: (filter: string): string => `Filter: ${filter}`,
+    beside: (label: string): string => `Beside: ${label}`,
+    base: {
+      head: 'against HEAD',
+      index: 'in the index',
+      worktree: 'in the working folder',
+      commit: 'of a commit',
+      stash: 'of a stash',
+      branch: 'against the branch'
+    }
+  },
   pages: {
     grid: 'All sessions',
     file: 'File',

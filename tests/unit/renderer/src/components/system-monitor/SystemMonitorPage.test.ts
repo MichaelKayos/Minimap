@@ -1,5 +1,5 @@
 import { flushPromises } from '@vue/test-utils'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import SystemMonitorPage from '@src/renderer/src/components/system-monitor/SystemMonitorPage.vue'
 import { mountWithApp } from '@tests/unit/mount'
 import { sampleAppProcesses } from '@tests/fakes/process-metrics'
@@ -39,6 +39,99 @@ const cellsOf = (row: { findAll(selector: string): { text(): string }[] }) =>
   row.findAll('th, td').map((cell) => cell.text())
 
 describe('Seite „Systemmonitor“ (systemmonitor/01)', () => {
+  it('zeigt die Diagnose nur mit Beobachtungen und anfangs eingeklappt', async () => {
+    const { wrapper, api } = mountPage()
+    const base = { app: [], terminals: [], claudeCode: none }
+    api.emit('monitor.snapshot', base)
+    await flushPromises()
+    expect(wrapper.find('details').exists()).toBe(false)
+    const timestamp = new Date(2026, 1, 1, 14, 23, 56).getTime()
+    const traceId = '801dfa32-9122-48cb-a255-5ada8c402517'
+    api.emit('monitor.snapshot', {
+      ...base,
+      observations: [
+        {
+          source: 'system-monitor',
+          operation: 'measure',
+          spanId: 1,
+          traceId,
+          timestamp,
+          durationMs: 12,
+          outcome: 'ok',
+          level: 'info'
+        },
+        {
+          source: 'system-monitor',
+          operation: 'systemList',
+          spanId: 2,
+          parentSpanId: 1,
+          traceId,
+          timestamp,
+          durationMs: 8,
+          outcome: 'unavailable',
+          level: 'warn'
+        }
+      ]
+    })
+    await flushPromises()
+    const details = wrapper.get('details')
+    expect(details.attributes('open')).toBeUndefined()
+    for (const label of [traceId, '14:23:56', 'Systemprozesse', '8 ms', 'nicht verfügbar', 'Warnung'])
+      expect(details.text()).toContain(label)
+    expect(details.find('button').exists()).toBe(false)
+  })
+
+  it.each(['de', 'en'] as const)(
+    'behält Quelle und Ablauf beim Filtern und nach Verschwinden (%s)',
+    async (language) => {
+      const { wrapper, api } = mountPage({}, language)
+      const first = '801dfa32-9122-48cb-a255-5ada8c402517'
+      const next = '801dfa32-9122-48cb-a255-5ada8c402518'
+      async function send(instance: number, traceId: string) {
+        const base = {
+          source: 'system-monitor',
+          traceId,
+          timestamp: 1000,
+          durationMs: 0,
+          level: 'info',
+          outcome: 'ok'
+        } as const
+        api.emit('monitor.snapshot', {
+          instance,
+          app: [],
+          terminals: [],
+          claudeCode: none,
+          observations: [
+            { ...base, operation: 'measure', spanId: 1 },
+            { ...base, operation: 'systemList', spanId: 2, parentSpanId: 1, level: 'warn', outcome: 'unavailable' }
+          ]
+        })
+        await flushPromises()
+      }
+      api.emit('monitor.snapshot', { instance: 1, app: [], terminals: [], claudeCode: none })
+      await flushPromises()
+      await send(1, first)
+      await vi.waitFor(() => expect(wrapper.find('details.trace-history').exists()).toBe(true))
+      const history = wrapper.get('details.trace-history')
+      await history.get('select[name=source]').setValue('1')
+      expect(cellsOf(history.get('tbody tr')).slice(1)).toEqual(['2', '0', '1', '1', '0 ms'])
+      await history.get('select[name=period]').setValue('10')
+      await history.get('select[name=result]').setValue('unavailable')
+      await history.get('select[name=trace]').setValue(first)
+      await send(2, next)
+      expect(history.get('article').text()).toContain(first)
+      expect(history.text()).toContain(language === 'de' ? 'Vorgänger' : 'Parent')
+      expect(history.text()).toContain(language === 'de' ? 'Folgeschritte' : 'Child steps')
+      expect(history.text()).toContain(language === 'de' ? 'nicht mehr aktiv' : 'no longer active')
+      await history.get('select[name=source]').setValue('0')
+      await history.get('select[name=result]').setValue('ok')
+      expect(history.get('article').text()).toContain(first)
+      await history.get('select[name=source]').setValue('2')
+      expect(history.find('article').exists()).toBe(false)
+      expect(history.text()).toContain(language === 'de' ? 'außerhalb' : 'outside')
+    }
+  )
+
   it('misst erst nach dem Abo und zeigt bis zum ersten Stand „Messe …“', async () => {
     const { wrapper, api } = mountPage()
     await flushPromises()

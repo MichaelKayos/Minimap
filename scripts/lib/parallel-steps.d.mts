@@ -1,5 +1,7 @@
 // Typen für tests/unit/scripts/parallel-steps.test.ts (tsc liest .mjs ohne allowJs nicht).
 export type Step = { name: string; file: string; args: string[] }
+export type ProjectCheck = Step & { project: string }
+export declare function projectChecks(node: string, root: string, options: { incremental: boolean }): ProjectCheck[]
 export declare function typecheckSteps(node: string, root: string): Step[]
 export declare function checkFastSteps(node: string, root: string, changed: string[]): Step[]
 export declare function runSteps(

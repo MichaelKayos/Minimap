@@ -11,6 +11,7 @@ import { useSessionsStore } from './sessions'
 import { useViewStore } from './view'
 import type { SessionId } from '../../../shared/brands'
 import type { PaneId } from '../../../shared/pane'
+import { useImportStore } from './outside-import'
 import type { EntryPaneAction } from '../../../shared/entry-menu-commands'
 
 /**
@@ -21,6 +22,8 @@ import type { EntryPaneAction } from '../../../shared/entry-menu-commands'
 const MAX_MENU_TITLE = 40
 
 export const useEntryMenuStore = defineStore('entryMenu', () => {
+  const imports = useImportStore()
+  const originOption = (path: string) => (imports.origins.has(path) ? { imported: true } : {})
   const view = useViewStore()
   const dialogs = useDialogsStore()
   const sessions = useSessionsStore()
@@ -128,6 +131,7 @@ export const useEntryMenuStore = defineStore('entryMenu', () => {
     const canInsert = mention !== undefined && target !== undefined
     const paneLayout = movePane && filePaneLayout(path, pane)
     api.explorer.showMenu({
+      ...originOption(path),
       path,
       canInsert,
       ...(canInsert && target !== undefined ? { insertTitle: insertTitle(target) } : {}),
@@ -222,6 +226,16 @@ export const useEntryMenuStore = defineStore('entryMenu', () => {
 
   /** Hört auf die Wahl im Menü, solange das Fenster offen ist. */
   const follow = followOnce(() => [
+    api.explorer.onImportChosen((path) => {
+      imports.options.target = path
+      imports.history = false
+      void view.navigate({ type: 'page', kind: 'imports' })
+    }),
+    api.explorer.onOriginChosen((path) => {
+      imports.focusRun = imports.origins.get(path)?.id
+      imports.history = true
+      void view.navigate({ type: 'page', kind: 'imports' })
+    }),
     api.explorer.onInsertChosen(entryInsertChosen),
     api.explorer.onBesideChosen(entryBesideChosen),
     api.explorer.onActivateChosen(entryActivateChosen),

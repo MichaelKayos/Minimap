@@ -25,7 +25,7 @@ import type { GitBarCli, GitCli, GitRun } from '../ports/git-cli'
 import type { GitFiles } from '../ports/git-files'
 import { displayedPush, firstPublication } from './panel-push'
 import { commitReviewOf } from './commit-review'
-import { pathRulesFor } from './path-rules'
+import { pathRulesFor } from '../platform'
 
 /** Was die Leiste von außen braucht. */
 export interface GitBarSources {

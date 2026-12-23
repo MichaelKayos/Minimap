@@ -234,6 +234,16 @@ describe('Verlauf der Läufe: Ergebnis aus dem Beobachteten', () => {
     expect(observedRuns([running('01', { title: 'T01' })], look(verify))[0]?.result).toBe('in-review')
   })
 
+  it('beendet nur bei einer neuen Frage unter Comments den Lauf als Frage offen', () => {
+    const sessions = [live('01', 'running')]
+    const observe = (comments: string) => look({ tickets: [ticket('01', { comments })], sessions })
+    const old = '**Frage:** erste Frage'
+    const seen = observedRuns([running('01')], observe(old))
+    expect(observedRuns(seen, observe(old))).toBe(seen)
+    const result = observedRuns(seen, observe(old + '\n  **Frage:** noch eine Frage'))
+    expect(result[0]).toMatchObject({ result: 'question-open', end: 2000 })
+  })
+
   it('zählt eine Zeile **Check rot:** aus einem früheren Lauf nicht mit, etwa nach „Erneut starten“ (Q41)', () => {
     const old = '**Check rot:** erster Lauf'
     const sessions = [live('01', 'running')]

@@ -4,7 +4,8 @@ import { join } from 'node:path'
 import { afterAll, describe, expect, it, vi } from 'vitest'
 import { createAppData } from '@src/main/adapters/app-data'
 import type { TranscriptIndex } from '@src/main/ports/claude-data'
-import { createStartedFromScanner, createStartedFromStore, pairsFrom } from '@src/main/sessions/started-from'
+import { createStartedFromScanner } from '@src/main/sessions/started-from'
+import { createStartedFromStore, pairsFrom } from '@src/main/adapters/app-data/started-from'
 import { fakeTranscriptIndex } from '@tests/fakes/claude-data'
 import { sid } from '@tests/fakes/session-id'
 
@@ -90,7 +91,7 @@ describe('Speicher der Paare', () => {
     // das Lesen fehl (ENOTDIR statt ENOENT), und add schriebe gar nicht erst.
     expect(store.pairs()).toEqual({})
     writeFileSync(blocker, '')
-    expect(() => store.add({ a: sid('p') })).toThrow()
+    expect(store.add({ a: sid('p') })).toEqual({ reason: 'storage' })
     expect(store.pairs()).toEqual({})
     rmSync(blocker)
     expect(store.add({ a: sid('p') })).toBe(true)

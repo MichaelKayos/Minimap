@@ -15,7 +15,7 @@ import { tokensCss } from '../../shared/studio/design-tokens'
 import { isStudioId } from '../../shared/studio/ids'
 import type { EnvironmentFiles } from '../ports/environment-files'
 import { readDesignText } from './design-system-text'
-import { STUDIO_FOLDER } from './read'
+import { STUDIO_FOLDER } from '../../shared/studio/folder'
 
 /** Der Ordner der Designsysteme, relativ zur Umgebung. */
 export const DESIGN_SYSTEMS_FOLDER = childEntry(STUDIO_FOLDER, 'design-systems')

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createRunsStore } from '@src/main/autopilot/runs-store'
+import { createRunsStore } from '@src/main/adapters/app-data/runs-store'
 import { MAX_RUNS, type AutopilotRun } from '@src/shared/autopilot/runs'
 import { failingAppData, memoryAppData } from '@tests/fakes/app-data'
 import { sid } from '@tests/fakes/session-id'
