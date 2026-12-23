@@ -25,3 +25,5 @@ Bis auf die Coverage rechnet jeder Aufruf den Verlauf neu aus den Quellen. Woche
 Nicht gemessen werden **Uptime** (Desktop-App ohne Dienst) und die **Fehlerrate im Betrieb** (keine Telemetrie).
 
 Die Zahlen beschreiben den Ablauf des Projekts, nicht die Leistung Einzelner; der Bericht nennt darum keine Personen.
+
+<!-- Probe testarchitektur/99, wird nicht gemergt. -->
