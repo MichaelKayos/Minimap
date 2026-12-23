@@ -1,9 +1,8 @@
 ---
-schema_version: 2
+schema_version: 3
 id: "pr-feature-workflows-skill-agenten-a6b0d39"
 title: "workflows: Skill meldet sich über die Agenten-API, wenn Minimap läuft"
 stage: "ideation"
-owner: "Luis85"
 claim:
   status: "claimed"
   since: "2026-12-21T10:04:24.740Z"
@@ -22,7 +21,7 @@ branch: "feature/workflows-skill-agenten-api"
 base: "main"
 worktree: ".claude/worktrees/feature-workflows-skill-agenten-api"
 created_at: "2026-12-21T10:04:24.740Z"
-updated_at: "2026-12-21T10:05:21.947Z"
+updated_at: "2026-12-23T09:13:31.567Z"
 github:
   number: 297
   url: "https://github.com/MichaelKayos/Minimap/pull/297"
@@ -30,41 +29,41 @@ github:
   state: "open"
   draft: true
   author: "Luis85"
-  assignees: []
+  assignees:
+    - "Luis85"
   labels:
     - "claimed"
-    - "owner:Luis85"
     - "stage:ideation"
     - "blocked"
   milestone: null
-  head_sha: "960b68e958ff3576e4181d52ec96001ae1508298"
+  head_sha: "04da3cdd6fcf0d50589f10e24d321f2d473d9374"
   head_repository: "MichaelKayos/Minimap"
   cross_repository: false
   maintainer_can_modify: false
   mergeable: "mergeable"
-  merge_state: "unstable"
+  merge_state: "clean"
   auto_merge: false
   review_decision: null
   review_requests: []
   reviews: []
   checks:
-    passing: 1
+    passing: 11
     failing: 0
-    pending: 1
-    skipped: 30
+    pending: 0
+    skipped: 12
     failing_names: []
-  additions: 27
+  additions: 99
   deletions: 0
   changed_files: 1
-  commits: 1
+  commits: 2
   comments: 1
   closing_issues: []
   created_at: "2026-12-21T10:04:49Z"
-  updated_at: "2026-12-21T10:05:15Z"
+  updated_at: "2026-12-23T09:13:17Z"
   closed_at: null
   merged_at: null
   merged_by: null
-  synced_at: "2026-12-21T10:05:21.947Z"
+  synced_at: "2026-12-23T09:13:31.567Z"
 ---
 
 # workflows: Skill meldet sich über die Agenten-API, wenn Minimap läuft
