@@ -8,6 +8,7 @@
  */
 import type { LoginAction, LoginMethod } from '../accounts/login'
 import { managedInboxTools, type TurnInput } from '../agent-provider'
+import { claudeSessionServerConfig, SESSION_SERVER_TOOLS } from '../agent-api/session-server'
 import type { Refused } from '../file-problem'
 import { terminalArgument } from '../prompts/encode/terminal'
 import type { PromptReason } from '../prompts/reasons'
@@ -74,7 +75,7 @@ const safeMode = flag('--safe-mode', policy('safe-mode', false, 'absent'))
 
 /**
  * Der Agenten-Turn: nie die MCP-Server des Nutzers (`--strict-mcp-config`); mit `--mcp-config` nur das
- * Studio-Werkzeug und die verwalteten Inbox-Werkzeuge, sonst gar kein MCP-Werkzeug. Kein `--safe-mode`.
+ * Studio-Werkzeug, die verwalteten Inbox-Werkzeuge und der Server `minimap` eines Gedankens, sonst gar kein MCP-Werkzeug. Kein `--safe-mode`.
  */
 const turnEntries: CallEntry[] = [
   isolatedTurn,
@@ -103,7 +104,10 @@ const turnEntries: CallEntry[] = [
   ...endpoint,
   // Nur der verifizierte Turn liefert diese einmalige Zuordnung, kein geerbter Client; geheim wie in `env-catalog.ts`
   // und im Weg `minimap.inbox` (cli-aufrufe/20).
-  variable('inbox-turn', 'MINIMAP_INBOX_TURN', true)
+  variable('inbox-turn', 'MINIMAP_INBOX_TURN', true),
+  // Nur der Gedanke des mitgelieferten Agenten bekommt sie (`TurnInput.agentApi`), mit dem Server `minimap`.
+  variable('agent-token', 'MINIMAP_AGENT_TOKEN', true),
+  variable('agent-door', 'MINIMAP_AGENT_DOOR')
 ]
 
 /**
@@ -349,6 +353,10 @@ export function claudeTurnCall(
     configs.push(input.studioMcpConfig)
     allowed.push(REPORT_RESULT_TOOL)
   }
+  if (input.agentApi) {
+    configs.push(claudeSessionServerConfig(input.agentApi.server))
+    allowed.push(SESSION_SERVER_TOOLS)
+  }
   if (inbox) {
     const server = {
       command: inbox.command,
@@ -373,7 +381,8 @@ export function claudeTurnCall(
     id: profile,
     ...(profile === 'full' && { userRules: JSON.stringify(permissions) })
   }
-  return { values, profile: chosen, env: handle ? { MINIMAP_INBOX_TURN: handle } : undefined }
+  const env = { ...input.agentApi?.variables, ...(handle && { MINIMAP_INBOX_TURN: handle }) }
+  return { values, profile: chosen, env: Object.keys(env).length ? env : undefined }
 }
 
 /** Ein Nullzeichen passt in keinen Befehl. */

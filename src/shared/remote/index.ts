@@ -59,6 +59,8 @@ export const remoteSettings = v.strictObject({
   inspect: v.optional(v.boolean()),
   forget: v.optional(v.boolean()),
   invite: v.optional(v.boolean()),
+  /** Schreibt den Entzug, der noch nicht gespeichert ist, und ändert sonst nichts; geht auch ohne laufende Freigabe. */
+  save: v.optional(v.boolean()),
   /** Ohne `control` und `start` entfernt es das Gerät, sonst ändert es nur das genannte Recht. */
   device: v.optional(uuid),
   control: v.optional(v.boolean()),
@@ -73,13 +75,28 @@ const remoteDetails = v.strictObject({
   checked: v.boolean()
 })
 export type RemoteDetails = v.InferOutput<typeof remoteDetails>
+
+/**
+ * Ein Entzug, der gilt, sich aber nicht speichern ließ: Nach einem Neustart gälte wieder, was in der Datei steht.
+ * `removal-unsaved`: Das Gerät oder alle Geräte sind getrennt. `right-unsaved`: Nur ein Recht ist weg.
+ */
+const withdrawal = v.picklist(['removal-unsaved', 'right-unsaved'])
+/**
+ * In jeder Antwort der Freigabe: der Entzug, der noch nicht in der Datei steht, auch ein früherer und auch ohne laufende
+ * Freigabe. Fehlt er, ist alles gespeichert.
+ */
+export const remotePending = { unsaved: v.optional(withdrawal) }
 export const remoteInfo = v.strictObject({
+  ...remotePending,
   url: v.string(),
   code: v.string(),
   remembered: v.boolean(),
   details: v.optional(remoteDetails)
 })
 export type RemoteInfo = v.InferOutput<typeof remoteInfo>
+/** Die Antwort auf einen Entzug, der gilt, aber nicht gespeichert ist. */
+export const remoteUnsaved = v.strictObject({ ...remotePending, reason: withdrawal })
+export type RemoteUnsaved = v.InferOutput<typeof remoteUnsaved>
 const target = { id: uuid, sequence: v.pipe(v.number(), v.safeInteger(), v.minValue(0)) }
 const text = v.pipe(v.string(), v.trim(), v.nonEmpty(), v.maxLength(4000))
 export const remoteCommand = v.strictObject({ ...target, prompt: text })
@@ -110,10 +127,11 @@ export type RemoteAction = v.InferOutput<typeof remoteAction>
 /**
  * Warum eine Nachricht oder Aktion nicht ankam. `gone`: Session, Recht oder Verbindung ist weg. `closed`: Ihr Projekt
  * hat kein Fenster mehr. `changed`: Der Stand, auf den sie sich bezog, gilt nicht mehr. `busy`: Dort gibt gerade
- * jemand anderes etwas ein. `unsuited`: So etwas nimmt die Session gerade nicht an. `failed`: Beim Übergeben scheiterte es.
+ * jemand anderes etwas ein. `unsuited`: So etwas nimmt die Session gerade nicht an. `command`: So, wie der
+ * Auftrag beginnt, läse der Anbieter ihn als Befehl. `failed`: Beim Übergeben scheiterte es.
  */
 export const remoteRefused = v.object({
-  reason: v.picklist(['gone', 'closed', 'changed', 'busy', 'unsuited', 'failed'])
+  reason: v.picklist(['gone', 'closed', 'changed', 'busy', 'unsuited', 'command', 'failed'])
 })
 export type RemoteInputRefusal = v.InferOutput<typeof remoteRefused>['reason']
 export type RemoteReceipt = { value: true } | { reason: RemoteInputRefusal }

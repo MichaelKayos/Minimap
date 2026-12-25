@@ -53,7 +53,12 @@ export function createInboxDispatch(
     if ('reason' in pending) return pending
     const { id, root, verifiedCheckout, trust, found } = pending.value
     const rows: Candidate[] = []
+    // Vom mitgelieferten Agenten Beantwortetes bekommt keinen neuen Anspruch; einen, den es schon gibt, führt der Abgleich weiter.
+    const known = found.some(({ answered }) => answered) ? await claims.list(root) : { value: [] }
+    if ('reason' in known) return known
+    const claimed = new Set(known.value.map(({ messageId, recipient }) => `${recipient}/${messageId}`))
     for (const item of found) {
+      if (item.answered && !claimed.has(`agent:${item.profile.id}/${item.message.id}`)) continue
       const { thread, message, profile } = item
       const offer = await claims.offer(
         root,

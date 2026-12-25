@@ -10,7 +10,7 @@
  */
 import { computed, ref } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
-import type { StripAction } from '../../studio/handoffs'
+import { problemText, type StripAction } from '../../studio/handoffs'
 import { useStudioHandoffsStore } from '../../stores/studio-handoffs'
 import StudioCheckLine from './StudioCheckLine.vue'
 import StudioHandoffDetail from './StudioHandoffDetail.vue'
@@ -41,6 +41,12 @@ const labels = computed<Record<StripAction, string>>(() => ({
   deliver: words.value.send,
   resume: words.value.resumeAndSend
 }))
+
+/** Warum die letzte Aktion an diesem Auftrag nicht ging; an ihm steht auch, was nicht ging. */
+const reason = computed(() => {
+  if (!store.problem || store.problemOf !== strip.value?.id || store.preview?.id === store.problemOf) return undefined
+  return problemText(store.problem, t.value.studio, t.value.studio.reasons.other)
+})
 
 function run(action: StripAction, id: string): void {
   if (action === 'hold') void store.hold(id)
@@ -75,6 +81,7 @@ function run(action: StripAction, id: string): void {
     >
       {{ labels[action] }}
     </button>
+    <span v-if="reason" class="reason" role="alert" data-handoff-problem>{{ reason }}</span>
     <StudioCheckLine v-if="strip.word === 'sent'" />
     <StudioHandoffDetail v-if="detail" :way="way" />
   </div>
@@ -112,6 +119,14 @@ function run(action: StripAction, id: string): void {
 
 .word.strong {
   color: var(--text);
+  font-weight: 600;
+}
+
+/* Ein Satz: eine eigene Zeile unter den Knöpfen. */
+.reason {
+  flex-basis: 100%;
+  color: var(--red);
+  font-size: var(--text-s);
   font-weight: 600;
 }
 

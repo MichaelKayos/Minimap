@@ -3,57 +3,114 @@
  * API v1 Teile des Kerns, die die API nicht deckt (Q21: PTY, Provider-Port, rohes Git, Fenster des Kerns). Damit das
  * nicht unbemerkt wächst, hält `ALLOWED` (`core-glieder-erlaubt.ts`) je Kern-Erweiterung fest, welche Glieder sie nutzen darf, jedes mit Grund.
  *
- * Gelesen werden je Haupt-Teil (`src/main/ipc/plugins/<id>/index.ts`) die Zugriffe auf `core`: `core.<glied>`, unter
- * `ports` je Port (`core.ports.<port>`), auch zerlegt (`const { glied } = core`, `({ core: { glied } })`). Geht
- * `core` als Ganzes weiter (Spread, Argument), zählt jedes Glied der Schnittstelle, die der Teil mit
- * `CoreContext<Name>` erklärt. Ein neues Glied gibt es nur mit Eintrag und Grund hier; 30, 31, 32 und 36 pflegen ihre
- * Einträge, 38 hebt Glieder in die API und baut Einträge ab.
+ * Zwei Prüfungen, und nur die erste ist die Grenze:
+ *
+ * 1. `fields` des Haupt-Teils, zur Laufzeit gelesen, nennt genau die Glieder der Liste, unter `ports` je Port. Mehr
+ *    bekommt der Teil nicht: `coreFields` baut `core` allein daraus. Darum hält sie auch dort, wo sich im Quelltext
+ *    ein Typ nicht auflösen lässt oder `core` als Ganzes weitergeht (erweiterungen/63).
+ * 2. Die Zugriffe im Quelltext (`src/main/ipc/plugins/<id>/index.ts`) zeigen, ob jedes Glied noch gebraucht wird:
+ *    `core.<glied>`, `core.ports.<port>`, auch zerlegt (`const { glied } = core`, `({ core: { glied } })`). Geht `core`
+ *    als Ganzes weiter (Spread, Argument), zählt jedes Glied der Schnittstelle, die der Teil mit `CoreContext<Name>`
+ *    erklärt, auch aus einer importierten Datei. Das Lesen ist eine Näherung: Nicht jeder Typ, der sich nicht auflösen
+ *    lässt, fällt hier auf.
+ *
+ * Ein neues Glied gibt es nur mit Eintrag und Grund in der Liste; 30, 31, 32 und 36 pflegen ihre Einträge, 38 hebt
+ * Glieder in die API und baut Einträge ab.
  */
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { existsSync, readFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
 import ts from 'typescript'
 import { describe, expect, it } from 'vitest'
 
+import { createTraceStore } from '@src/main/diagnostics/trace-store'
+import { mainPlugins } from '@src/main/ipc/plugins'
+import { testGitMain } from '../unit/main/ipc/plugins/test-git-main'
 import { ALLOWED } from './core-glieder-erlaubt'
 
-/** Steht für `core` als Ganzes ohne Schnittstelle hinter `CoreContext<Name>` in derselben Datei. */
+/** Steht für `core` als Ganzes ohne Schnittstelle hinter `CoreContext<Name>`, die sich lesen lässt. */
 const WHOLE = 'core als Ganzes ohne erklärte Schnittstelle'
 
-/**
- * Die Glieder einer Schnittstelle, auch aus `extends` derselben Datei; unter `ports` je Port, auch über eine
- * Schnittstelle derselben Datei.
- */
-function membersOf(
-  declaration: ts.InterfaceDeclaration,
-  interfaces: ReadonlyMap<string, ts.InterfaceDeclaration>
-): readonly string[] {
-  const nameOf = (member: ts.TypeElement) => (member.name && ts.isIdentifier(member.name) ? member.name.text : '')
-  const nested = (type: ts.TypeNode | undefined): readonly ts.TypeElement[] => {
-    if (type && ts.isTypeLiteralNode(type)) return type.members
-    if (type && ts.isTypeReferenceNode(type) && ts.isIdentifier(type.typeName))
-      return interfaces.get(type.typeName.text)?.members ?? []
-    return []
+/** Liest eine Quelldatei; ohne Datei `undefined`. Proben geben eigene Dateien. */
+type ReadSource = (path: string) => string | undefined
+
+/** Eine Schnittstelle mit der Suche in ihrer Datei: Namen in ihr gelten dort, nicht im Haupt-Teil. */
+interface Found {
+  readonly declaration: ts.InterfaceDeclaration
+  readonly lookup: Lookup
+}
+type Lookup = (name: string) => Found | undefined
+
+const fromDisk: ReadSource = (path) => (existsSync(path) ? readFileSync(path, 'utf8') : undefined)
+
+type Named = ts.ImportSpecifier | ts.ExportSpecifier
+
+/** Die Namen in den Klammern eines Imports oder weitergereichten Exports; sonst keine. */
+function namedElements(statement: ts.ImportDeclaration | ts.ExportDeclaration): readonly Named[] {
+  const named = ts.isImportDeclaration(statement) ? statement.importClause?.namedBindings : statement.exportClause
+  return named && (ts.isNamedImports(named) || ts.isNamedExports(named)) ? [...named.elements] : []
+}
+
+/** Unter welchem Namen und aus welchem Modul `name` nach `file` kommt, als Import oder weitergereichter Export. */
+function originOf(file: ts.SourceFile, name: string): { name: string; module: string } | undefined {
+  for (const statement of file.statements) {
+    if (!ts.isImportDeclaration(statement) && !ts.isExportDeclaration(statement)) continue
+    const module = statement.moduleSpecifier
+    if (!module || !ts.isStringLiteral(module)) continue
+    const element = namedElements(statement).find((one) => one.name.text === name)
+    if (element) return { name: (element.propertyName ?? element.name).text, module: module.text }
   }
+  return undefined
+}
+
+/** Sucht Schnittstellen in `file` und, über relative Importe, in den Dateien, aus denen sie kommen. */
+function lookupIn(file: ts.SourceFile, readSource: ReadSource): Lookup {
+  const lookup: Lookup = (name) => {
+    const declaration = file.statements.filter(ts.isInterfaceDeclaration).find((one) => one.name.text === name)
+    if (declaration) return { declaration, lookup }
+    const origin = originOf(file, name)
+    if (!origin?.module.startsWith('.')) return undefined
+    const base = resolve(dirname(file.fileName), origin.module)
+    for (const path of [`${base}.ts`, resolve(base, 'index.ts')]) {
+      const source = readSource(path)
+      if (source !== undefined) return lookupIn(parse(path, source), readSource)(origin.name)
+    }
+    return undefined
+  }
+  return lookup
+}
+
+const parse = (path: string, source: string) => ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true)
+
+const nameOf = (member: ts.TypeElement) => (member.name && ts.isIdentifier(member.name) ? member.name.text : '')
+
+/** Die Ports hinter dem Typ von `ports`; ist er nicht zu lesen, gilt `ports` als Ganzes ohne Grenze. */
+function portsOf(type: ts.TypeNode | undefined, lookup: Lookup): readonly string[] {
+  if (type && ts.isTypeLiteralNode(type)) return type.members.map(nameOf)
+  const found =
+    type && ts.isTypeReferenceNode(type) && ts.isIdentifier(type.typeName) ? lookup(type.typeName.text) : undefined
+  return found ? membersOf(found) : [WHOLE]
+}
+
+/** Die Glieder einer Schnittstelle, auch aus `extends`; unter `ports` je Port. Beides auch aus einer importierten Datei. */
+function membersOf({ declaration, lookup }: Found): readonly string[] {
   const inherited = (declaration.heritageClauses ?? []).flatMap((clause) =>
     clause.types.flatMap((type) => {
-      const base = ts.isIdentifier(type.expression) ? interfaces.get(type.expression.text) : undefined
-      // Aus einer anderen Datei nicht zu lesen: Dann gilt `core` als Ganzes ohne Grenze.
-      return base ? membersOf(base, interfaces) : [WHOLE]
+      const base = ts.isIdentifier(type.expression) ? lookup(type.expression.text) : undefined
+      // Nicht zu lesen: Dann gilt `core` als Ganzes ohne Grenze.
+      return base ? membersOf(base) : [WHOLE]
     })
   )
   const own = declaration.members.flatMap((member) => {
     const name = nameOf(member)
     if (name !== 'ports' || !ts.isPropertySignature(member)) return [name]
-    return nested(member.type).map((port) => `ports.${nameOf(port)}`)
+    return portsOf(member.type, lookup).map((port) => `ports.${port}`)
   })
   return [...new Set([...inherited, ...own])]
 }
 
 /** Die Glieder der Schnittstelle, die der Teil mit `CoreContext<Name>` erklärt; für `core` als Ganzes. */
-function declaredMembers(file: ts.SourceFile): readonly string[] {
-  const interfaces = new Map(
-    file.statements.filter(ts.isInterfaceDeclaration).map((declaration) => [declaration.name.text, declaration])
-  )
+function declaredMembers(file: ts.SourceFile, readSource: ReadSource): readonly string[] {
+  const lookup = lookupIn(file, readSource)
   const names: string[] = []
   const visit = (node: ts.Node): void => {
     if (ts.isTypeReferenceNode(node) && ts.isIdentifier(node.typeName) && node.typeName.text === 'CoreContext') {
@@ -64,8 +121,8 @@ function declaredMembers(file: ts.SourceFile): readonly string[] {
   }
   visit(file)
   return names.flatMap((name) => {
-    const declaration = interfaces.get(name)
-    return declaration ? membersOf(declaration, interfaces) : []
+    const found = lookup(name)
+    return found ? membersOf(found) : []
   })
 }
 
@@ -165,13 +222,16 @@ function readCore(node: ts.Node, names: ReadonlySet<string>, all: () => readonly
   return []
 }
 
-/** Die Glieder von `core`, die der Haupt-Teil in `source` nutzt. */
-function coreMembers(source: string): readonly string[] {
-  const file = ts.createSourceFile('index.ts', source, ts.ScriptTarget.Latest, true)
+/** Der Haupt-Teil einer Erweiterung; von hier gelten seine relativen Importe. */
+const mainPart = (id: string) => resolve(`src/main/ipc/plugins/${id}/index.ts`)
+
+/** Die Glieder von `core`, die der Haupt-Teil in `source` nutzt; `path` ist sein Ort für die Importe. */
+function coreMembers(source: string, path = mainPart('probe'), readSource = fromDisk): readonly string[] {
+  const file = parse(path, source)
   const names = coreNames(file)
   // Ohne erklärte Schnittstelle ist `core` als Ganzes nicht zu begrenzen: ein Glied, das nie erlaubt ist.
   const all = () => {
-    const declared = declaredMembers(file)
+    const declared = declaredMembers(file, readSource)
     return declared.length > 0 ? declared : [WHOLE]
   }
   const used: string[] = []
@@ -186,6 +246,15 @@ function coreMembers(source: string): readonly string[] {
   return [...new Set(used)]
 }
 
+/** Die Glieder, die `fields` eines Haupt-Teils auswählt; `ports` je Port, als Ganzes (`ports: true`) nie erlaubt. */
+function selectedMembers(fields: object = {}): readonly string[] {
+  return Object.entries(fields).flatMap(([name, selection]: [string, unknown]) =>
+    name === 'ports' && typeof selection === 'object' && selection
+      ? Object.keys(selection).map((port) => `ports.${port}`)
+      : [name]
+  )
+}
+
 /** Was in `members` nicht erlaubt ist, und was erlaubt, aber nicht genutzt ist. */
 function check(id: string, members: readonly string[]) {
   const allowed = ALLOWED[id] ?? []
@@ -196,15 +265,28 @@ function check(id: string, members: readonly string[]) {
 }
 
 const ids = Object.keys(ALLOWED)
-const read = (id: string) => readFileSync(resolve(`src/main/ipc/plugins/${id}/index.ts`), 'utf8')
+const read = (id: string) => coreMembers(readFileSync(mainPart(id), 'utf8'), mainPart(id))
 
 describe('Glieder von core je Kern-Erweiterung (erweiterungen/19)', () => {
   it.each(ids)('%s nutzt nur erlaubte Glieder, und jedes erlaubte wird genutzt', (id) => {
-    const members = coreMembers(read(id))
+    const members = read(id)
     // Eine reine Ansicht erhält keine Dienste. Auch dort muss jeder Zugriff auffallen.
     if (ALLOWED[id]?.length) expect(members.length).toBeGreaterThan(0)
     else expect(members).toEqual([])
     expect(check(id, members)).toEqual({ forbidden: [], unused: [] })
+  })
+
+  it.each(ids)('%s bekommt über fields genau die erlaubten Glieder', (id) => {
+    const part = mainPlugins(createTraceStore().ports, testGitMain()).find(({ plugin }) => plugin.id === id)
+    expect(part).toBeDefined()
+    expect(check(id, selectedMembers(part?.fields))).toEqual({ forbidden: [], unused: [] })
+  })
+
+  it('ein Glied oder Port in fields ohne Eintrag scheitert, auch ports als Ganzes (Probe)', () => {
+    const given = { registry: { environmentOf: true }, shell: true, ports: { processMetrics: true, pty: true } }
+    expect(check('system-monitor', selectedMembers(given)).forbidden).toEqual(['shell', 'ports.pty'])
+    expect(check('system-monitor', selectedMembers({ ports: true })).forbidden).toEqual(['ports'])
+    expect(selectedMembers()).toEqual([])
   })
 
   it('jeder Eintrag hat einen Grund', () => {
@@ -292,6 +374,51 @@ describe('Glieder von core je Kern-Erweiterung (erweiterungen/19)', () => {
       })
     `
     expect(check('system-monitor', coreMembers(foreign)).forbidden).toEqual([WHOLE])
+  })
+
+  it('eine importierte Schnittstelle zählt wie eine eigene; ein Glied daraus ohne Eintrag scheitert (Probe)', () => {
+    const files: Record<string, string> = {
+      [resolve('src/main/ipc/plugins/probe/parts.ts')]: `
+        export type { ProbePorts as Ports } from '../../../ports/probe'
+        interface Basis { registry: unknown }
+        export interface Fremd extends Basis { log: unknown }
+      `,
+      [resolve('src/main/ports/probe/index.ts')]:
+        'export interface ProbePorts { processMetrics: unknown; pty?(): unknown }'
+    }
+    const members = (module: string) =>
+      coreMembers(
+        `
+          import type { Fremd, Ports as ProbePorts } from '${module}'
+          interface ProbeCore extends Fremd { ports: ProbePorts }
+          export const probe = defineMainPlugin(plugin, {
+            provides: (context: CoreContext<ProbeCore>) => build(context.core)
+          })
+        `,
+        undefined,
+        (path) => files[path]
+      )
+    expect(members('./parts')).toEqual(['registry', 'log', 'ports.processMetrics', 'ports.pty'])
+    // Gut: `registry`, `log` und `processMetrics` stehen in der Liste. Schlecht: `pty` nicht.
+    expect(check('system-monitor', members('./parts')).forbidden).toEqual(['ports.pty'])
+    // Nicht zu finden heißt ohne Grenze, nicht ohne Glieder.
+    expect(check('system-monitor', members('./fehlt')).forbidden).toEqual([WHOLE, `ports.${WHOLE}`])
+  })
+
+  it('der Typ hinter CoreContext darf selbst importiert sein (Probe)', () => {
+    const source = `
+      import type { ProbeCore } from './parts'
+      export const probe = defineMainPlugin(plugin, {
+        provides: (context: CoreContext<ProbeCore>) => build(context.core)
+      })
+    `
+    const parts = 'export interface ProbeCore { ports: { processMetrics: unknown }; shell: unknown }'
+    expect(
+      check(
+        'system-monitor',
+        coreMembers(source, undefined, () => parts)
+      ).forbidden
+    ).toEqual(['shell'])
   })
 
   it('jede Kern-Erweiterung mit Haupt-Teil steht in der Liste', () => {

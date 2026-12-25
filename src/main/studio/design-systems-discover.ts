@@ -9,8 +9,7 @@ import { childEntry, ROOT_ENTRY, type AbsolutePath, type EntryPath } from '../..
 import { DESIGN_FILE } from '../../shared/studio/design-system'
 import type { UnsetDesignFile } from '../../shared/studio/design-systems-model'
 import type { EnvironmentFiles } from '../ports/environment-files'
-import { readDesignText } from './design-system-text'
-import { MAX_DESIGN_BYTES } from './design-systems-read'
+import { MAX_DESIGN_BYTES, readDesignText } from './design-system-text'
 
 /** So tief sucht sie: 0 ist der Wurzelordner. */
 const DISCOVER_DEPTH = 2

@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "root": "arbeit",
+  "columns": [
+    { "id": "offen", "title": "Offen", "color": "slate" },
+    { "id": "bau", "title": "Im Bau", "color": "teal" },
+    { "id": "fertig", "title": "Fertig", "color": "stone" }
+  ],
+  "mapping": {
+    "needs-triage": "offen",
+    "needs-info": "offen",
+    "ready-for-agent": "offen",
+    "ready-for-human": "offen",
+    "wontfix": "offen",
+    "claimed": "bau",
+    "resolved": "fertig"
+  },
+  "fallback": "offen",
+  "sessionTarget": "bau"
+}

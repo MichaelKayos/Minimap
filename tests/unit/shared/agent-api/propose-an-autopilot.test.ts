@@ -9,7 +9,7 @@ it('hat genau diese Operationen, Stufen und Eingaben', () => {
   // Bewusst wörtlich: Eine Operation zum Einschalten, Ausschalten oder Veröffentlichen darf hier nie dazukommen.
   expect(operations.map(({ id, access, effect, input }) => [id, access, effect, Object.keys(input.entries)])).toEqual([
     ['autopilots.events', 'view', 'read', []],
-    ['autopilots.list', 'view', 'read', []],
+    ['autopilots.list', 'see', 'read', []],
     [
       'autopilots.propose',
       'control',

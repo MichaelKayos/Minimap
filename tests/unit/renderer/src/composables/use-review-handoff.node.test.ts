@@ -138,6 +138,17 @@ describe('useReviewHandoff: Weitergabe der Review-Fragen (infrastructure/24)', (
     expect(started.services.close).not.toHaveBeenCalled()
   })
 
+  it('meldet notEmpty ohne Prüfpunkt, wenn die Eingabe der Session nicht leer ist', async () => {
+    const { handoff, services } = setup()
+    services.insertPrompt.mockReturnValueOnce('notEmpty')
+    handoff.target.value = 'session:' + sid('ziel')
+    await handoff.submit()
+    expect(handoff.status.value).toBe('notEmpty')
+    expect(handoff.locked.value).toBe(false)
+    handoff.remember()
+    expect(services.history).not.toHaveBeenCalledWith(expect.objectContaining({ action: 'checkpoint' }))
+  })
+
   it('startet eine neue Session, schließt und legt den Prüfpunkt nach dem Start an', async () => {
     const { handoff, services } = setup()
     handoff.target.value = 'new'

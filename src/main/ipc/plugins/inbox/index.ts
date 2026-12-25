@@ -21,6 +21,7 @@ import {
   type InboxTraySlot
 } from '../../../agent-inbox'
 import { createAppInbox } from './parts'
+import { inboxAgentChats } from './agent-chats'
 import { inboxHandover } from './handover'
 import { serveInboxOverHttp } from './http'
 import type { McpEndpoint } from '../../../mcp-endpoint'
@@ -240,13 +241,16 @@ function provideInbox(core: InboxCore, scope: PluginScope<typeof inboxWithContra
     )
     // Ticketläufe der Umgebung, die auf eine benannte Entscheidung warten (agent-driven-interactions/22).
     const decisions = services.autopilotDecisions?.follow(root)
-    if (inboxCoordinator) void inboxBackground.change(inboxCoordinator, root, () => active)
+    const background =
+      inboxCoordinator &&
+      inboxDelivery.follow(inboxCoordinator, root, (found) => inboxBackground.opened(found, () => active))
     return {
       dispose() {
         active = false
         activity?.dispose()
         attention.dispose()
         decisions?.dispose()
+        background?.dispose()
       }
     }
   }
@@ -264,6 +268,10 @@ function provideInbox(core: InboxCore, scope: PluginScope<typeof inboxWithContra
       deliveries: (root) => inboxDelivery.read(root),
       ...(inboxCoordinator && { writable: (context: AbsolutePath) => inboxCoordinator.writable(context) }),
       writer: services.inboxWriter
+    }),
+    // Der mitgelieferte Agent antwortet in den Chats der Inbox (agents-actors-and-personas/71).
+    ...(inboxCoordinator && {
+      agentChats: inboxAgentChats({ coordinator: inboxCoordinator, files: core.files, delivery: inboxDelivery })
     }),
     // Die blockierende Frage eines Autopilot-Laufs meldet den Lauf an (agent-driven-interactions/22, Q94).
     ...(services.autopilotDecisions && {
@@ -363,6 +371,7 @@ export const inboxMain = defineMainPlugin(inboxWithContract, {
     tray: ({ provided }) => provided.contributions.tray(),
     trayArrived: ({ provided }) => provided.contributions.trayArrived(),
     handoverInbox: ({ provided }) => provided.contributions.handoverInbox,
+    agentChats: ({ provided }) => provided.contributions.agentChats,
     decisionWaits: ({ provided }, wait) => provided.contributions.decisionWaits?.(wait),
     askAutopilotQuestion: async ({ provided }, root, ask) =>
       (await provided.contributions.askAutopilotQuestion?.(root, ask)) ?? 'unavailable'

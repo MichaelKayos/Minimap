@@ -33,7 +33,9 @@ npm run wertstrom:spur -- .scratch/<area>/specs/<plan>.md --streng   # exit code
 npm run wertstrom:spur -- .scratch/<area>/specs/<plan>.md --belegt   # for G8: also on a criterion without evidence
 ```
 
-Done when: you have the table and the list of gaps.
+Exit code 1 also comes without a flag and without a gap when a board file cannot be read, in any area: stderr names it, and the report is incomplete until it is readable.
+
+Done when: you have the table and the list of gaps, and stderr is empty.
 
 ## 2. Look where the script cannot
 

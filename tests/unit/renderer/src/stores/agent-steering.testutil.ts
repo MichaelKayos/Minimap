@@ -10,6 +10,7 @@ import { agentAccess } from '@src/shared/contract/agent-access'
 import type { SteerAction, SteerAnswer } from '@src/shared/agent-api/steering'
 import type { WindowRequest } from '@src/shared/agent-api/access-overview'
 import OperationStack from '@src/renderer/src/components/frame/OperationStack.vue'
+import { useFollowers } from '@src/renderer/src/composables/use-followers'
 import { useViewHistory } from '@src/renderer/src/composables/use-view-history'
 import { useAgentAccessStore } from '@src/renderer/src/stores/agent-access'
 import { useAgentSteeringStore } from '@src/renderer/src/stores/agent-steering'
@@ -29,8 +30,8 @@ let mounted: { unmount(): void } | undefined
 const Host = defineComponent({
   setup() {
     useViewHistory()
-    useAgentSteeringStore().follow()
-    useAgentAccessStore().follow()
+    // Wie in der App (`useEnvironmentFollowers`): Das Folgen beginnt erst nach dem Einhängen.
+    useFollowers([useAgentSteeringStore(), useAgentAccessStore()])
     return () => [
       h('textarea', { id: 'feld' }),
       h('button', { id: 'knopf' }),

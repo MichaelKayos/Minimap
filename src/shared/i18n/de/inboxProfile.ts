@@ -1,3 +1,4 @@
+import type { AgentHalt, AgentPredicate, AgentStatus } from '../../contract/minimap-agents'
 /** Die beiden Vorgaben der Rollenwahl liest die Inbox aus dem Kern (`agentDefaults`, erweiterungen/26). */
 import { agentDefaults } from './agentDefaults'
 import { inboxProfileLink } from './inbox-profile-link'
@@ -56,6 +57,44 @@ export const inboxProfile = {
     disabled: 'Deaktiviert',
     mailbox: 'Nur Postfach'
   },
+  /**
+   * Ein Minimap-Agent (agents-actors-and-personas/71): sein Status und „Warum?“ zum letzten Beschluss.
+   * Die Oberfläche nennt den Anbieter, nie das Big-Brain (E253).
+   */
+  minimapAgent: {
+    /** Wofür der mitgelieferte Agent da ist; sein Profil im Kern hat keinen Text (REL-8). */
+    description: 'Beantwortet Fragen zu dem, was du gerade siehst.',
+    connect: 'Claude Code anmelden',
+    why: 'Warum?',
+    status: {
+      waiting: 'Wartet',
+      thinking: 'Denkt',
+      'brain-failed': 'Claude Code ausgefallen',
+      'delivery-failed': 'Antwort nicht zugestellt',
+      'behavior-invalid': 'Verhalten fehlerhaft',
+      inactive: 'Nicht aktiviert',
+      halted: 'Angehalten',
+      'journal-unavailable': 'Journal nicht verfügbar'
+    } satisfies Record<AgentStatus, string>,
+    /** Warum die Inbox ihn anhält und was dagegen hilft (AGENT-25, AGENT-35): nach dem Status und unter der Nachricht. */
+    halts: {
+      'delivery-journal-unavailable':
+        'Das Journal der Zustellung ist nicht verfügbar. Starte Minimap neu. Bleibt es dabei, steht der Zustand des Journals in den Einstellungen unter „Verbindungen und Diagnose“.',
+      'delivery-waiting':
+        'Der Ordner ist gerade gesperrt, etwa während eines Commits. Minimap versucht es von selbst erneut.'
+    } satisfies Record<AgentHalt, string>,
+    step: (what: string, outcome: string) => `${what}: ${outcome}`,
+    holds: { yes: 'ja', no: 'nein' },
+    facts: {
+      'message-received': 'Nachricht eingegangen',
+      'message-unanswered': 'Nachricht unbeantwortet',
+      'brain-connected': 'Claude Code verfügbar',
+      'thought-ended': 'Gedanke beendet',
+      'thought-succeeded': 'Gedanke mit Antwort'
+    } satisfies Record<AgentPredicate, string>,
+    actions: { read: 'Ansicht lesen', reply: 'Antworten', think: 'Denken', wait: 'Warten' },
+    outcomes: { success: 'erledigt', failure: 'nicht möglich', running: 'läuft' }
+  },
   presets: {
     chiefOfStaff: [agentDefaults.chiefOfStaff.title, agentDefaults.chiefOfStaff.instructions],
     orchestrator: [agentDefaults.orchestrator.title, agentDefaults.orchestrator.instructions],
@@ -83,6 +122,8 @@ export const inboxProfile = {
   activation: 'Aktivierung',
   capability: 'Rechte',
   targets: 'Darf schreiben an',
+  /** Der Nutzer als Ziel in „Darf schreiben an“. */
+  you: 'dich',
   models: { default: 'Standard', fable: 'Fable 5.2', opus: 'Opus 5.5', sonnet: 'Sonnet 5.5', haiku: 'Haiku 5.5' },
   efforts: { default: 'Standard', low: 'Niedrig', medium: 'Mittel', high: 'Hoch', xhigh: 'Sehr hoch', max: 'Maximal' },
   capabilities: { 'read-only': 'nur lesen', workspace: 'bearbeiten', full: 'eigene Einstellungen' },

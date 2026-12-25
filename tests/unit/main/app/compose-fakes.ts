@@ -321,6 +321,7 @@ export function parts(id: PlatformId = 'linux', given: Partial<HostPlatform> = {
     mcpEndpoint: () => ({ http: fakeMcpHttpHost(), tokenFile: memoryTokenFile() }),
     clientTokenFile: () => memoryClientTokenFile(),
     agentDoorHost: () => memoryAgentDoor().host,
+    agentJournalKey: () => memoryTokenFile(),
     windowCapture: fakeWindowCapture().capture,
     browserHost: () => fakeBrowserHost(),
     native: { codex: () => ({ ...fakeNativeProvider(), dispose: vi.fn() }) },

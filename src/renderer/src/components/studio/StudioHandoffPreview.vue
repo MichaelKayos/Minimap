@@ -12,6 +12,7 @@ import { useMessages } from '../../composables/use-i18n'
 import { sessionStatusWord, titleOf } from '../../sessions/status'
 import { useStudioDesignSystemsStore } from '../../stores/studio-design-systems'
 import { useStudioHandoffsStore } from '../../stores/studio-handoffs'
+import { problemText } from '../../studio/handoffs'
 import { handoffDesignFile } from '../../studio/design-system-tab'
 import AppIcon from '../ui/AppIcon.vue'
 import './studio-sheet.css'
@@ -27,10 +28,9 @@ const label = computed(
   () => ({ send: words.value.send, enqueue: words.value.enqueue, resume: words.value.resumeAndSend })[store.action]
 )
 const reason = computed(() => {
-  const why = store.problem
-  if (!why) return undefined
-  const reasons = words.value.reasons
-  return why === 'queued' || why === 'changed' || why === 'gone' ? reasons[why] : reasons.other
+  // Scheiterte der Auftrag in der Zeile darüber, steht der Grund dort.
+  if (!store.problem || (store.problemOf && store.problemOf !== open.value?.id)) return undefined
+  return problemText(store.problem, t.value.studio, words.value.reasons.other)
 })
 /** Die Verweiszeile eines verknüpften Prototyps (D12), hier relativ zum Ordner des Fensters. */
 const designFile = computed(() => handoffDesignFile(store.prototype, designSystems.systems))

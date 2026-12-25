@@ -117,6 +117,17 @@ describe('Design-Studio am Schalter (erweiterungen/36)', () => {
   })
 })
 
+describe('Produktmodell für ecs.* (studio-ecs/33)', () => {
+  it('das Studio bietet es an und startet erst mit der Frage danach; abgeschaltet fehlt es', async () => {
+    const { contributions, guests, switchTo } = started({})
+    expect(guests.register).not.toHaveBeenCalled()
+    await expect(contributions.ecsModel()?.read(environment)).resolves.toMatchObject({ expected: null, active: null })
+    expect(guests.register).toHaveBeenCalledTimes(1)
+    switchTo('off')
+    expect(contributions.ecsModel()).toBeUndefined()
+  })
+})
+
 describe('Laufende Aufträge des Studios (erweiterungen/36, Kriterium 3)', () => {
   it('vor dem Start und ohne wartenden Auftrag keine laufende Arbeit; der Start bleibt dabei aus', async () => {
     const { contributions, guests, capabilities } = started({})

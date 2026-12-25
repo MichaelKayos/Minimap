@@ -14,7 +14,7 @@ import {
 import { accountPlatform } from '../adapters/claude-account'
 import { nativeClaudeProvider } from '../adapters/claude-native'
 import { nodeClientTokenFile } from '../adapters/app-data/client-token-file'
-import { serverCommand, toolConfigFiles } from '../adapters/studio-tool/host'
+import { serverStart, toolConfigFiles } from '../adapters/studio-tool/host'
 import { agentDoorHost, agentDoorOptions } from '../adapters/agent-api-door/host'
 import { electronWindowCapture } from '../adapters/electron/window-capture'
 import { AGENT_DOOR_FILE } from '../../shared/agent-api/door-frames'
@@ -59,7 +59,7 @@ export function agentApiHostParts(
     windowCapture: electronWindowCapture(),
     // Der Server `minimap` für eigene Sessions (agenten-zugriff/11): das Programm der App über stdio, eigenes Profil.
     agentApiServer: (appFiles) =>
-      serverCommand(
+      serverStart(
         {
           folder: appFiles.file('agent-api', 'server'),
           packaged: appFiles.info().packaged,
@@ -67,7 +67,7 @@ export function agentApiHostParts(
           execPath: process.execPath,
           entry: mainEntry
         },
-        { kind: 'minimap' }
+        'minimap'
       ),
     // Der Ordner heißt wie bei `minimap-interactions`: Deren Sessions nennen Pfade darin (agenten-zugriff/28).
     sessionServerFiles: (appFiles) => toolConfigFiles(appFiles.file('interactions-tool'))

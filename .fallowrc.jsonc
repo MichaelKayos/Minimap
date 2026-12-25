@@ -15,6 +15,7 @@
     // Skripte laufen direkt mit node, von Hand oder aus package.json.
     // Nur die Ordner nach Aufgabe, nicht scripts/lib: Dessen Dateien erreichen die Skripte über Importe.
     "scripts/package/*.mjs",
+    "scripts/package/project-kit-entry.ts",
     "scripts/measure/*.mjs",
     "scripts/quality/*.mjs",
     "scripts/install/*.mjs",
@@ -41,6 +42,9 @@
     "tests/e2e/build/main*.ts",
     "tests/e2e/fixtures/*.cjs",
     "tests/fake-claude/claude.cjs",
+    // Der Lauf `kern` (agenten-zugriff/37): start.mjs gibt diese Datei dem Kindprozess mit --import; sie lädt den Ersatz.
+    "tests/node-core/register.mjs",
+    "tests/node-core/electron-stub.mjs",
     // Eigener Electron-Einstieg und das Programm für Prozessbäume mit echtem ConPTY.
     "tests/pty/windows-main.ts",
     "tests/pty/windows-tree.cjs",
@@ -161,6 +165,10 @@
         "patterns": ["src/shared/plugins/index.ts", "src/shared/plugins/contracts.ts", "src/shared/plugins/messages.ts"]
       },
       { "name": "core-plugin-shared", "patterns": ["src/shared/plugins/*/**"], "autoDiscover": ["src/shared/plugins"] },
+      // Die Minimap-Agenten (agents-actors-and-personas/71, E27): ein Modul mit eigener Zone. Kein anderer Bereich
+      // importiert es, auch der übrige Kern nicht; nur der Zusammenbau (`app`) schließt es an. Was andere davon brauchen,
+      // steht im Vertrag (`src/shared/contract/minimap-agents.ts`) und in den Ports `minimap-agents.ts`, `agent-chats.ts`.
+      { "name": "agents-shared", "patterns": ["src/shared/agents/**"] },
       { "name": "shared", "patterns": ["src/shared/**"] },
       // Ein Weg zu Git (architecture/134, Plan E6): Die rohen Ports `GitCli` (mit `GitBarCli`) und `GitWriteCommands`
       // kennen nur `src/main/git`, die Adapter, andere Ports und die Erweiterung Git. Jeder andere Verbraucher nimmt
@@ -190,6 +198,7 @@
       { "name": "app", "patterns": ["src/main/app/**", "src/main/index.ts"] },
       // Die Logik von Git (architecture/108, 134): Innenleben der Erweiterung Git.
       { "name": "main-git", "patterns": ["src/main/git/**"] },
+      { "name": "agents-main", "patterns": ["src/main/agents/**"] },
       // Funktionen und der übrige Hauptprozess importieren nichts aus src/main/ipc: Was sie von einer Seite
       // wissen, steht in src/main/page (architecture/74).
       { "name": "main", "patterns": ["src/main/**"] },
@@ -238,6 +247,8 @@
       // weiter; die Vorlage sieht nur das Paket.
       { "name": "extension-package", "patterns": ["packages/**"] },
       // Die Spiegel unter tests/unit/ (testing/18).
+      { "name": "test-agents-shared", "patterns": ["tests/unit/shared/agents/**"] },
+      { "name": "test-agents-main", "patterns": ["tests/unit/main/agents/**"] },
       { "name": "test-shared", "patterns": ["tests/unit/shared/**"] },
       { "name": "test-ports", "patterns": ["tests/unit/main/ports/**"] },
       { "name": "test-adapters", "patterns": ["tests/unit/main/adapters/**"] },
@@ -254,6 +265,9 @@
       { "from": "shared", "allow": ["shared-plugin-list"] },
       { "from": "shared-plugin-list", "allow": ["core-plugin-shared", "shared"] },
       { "from": "core-plugin-shared", "allow": ["shared"] },
+      { "from": "agents-shared", "allow": ["shared"] },
+      // Nur Ports: Autopilot, Inbox, Tor und Anbieter erreicht die Laufzeit nie direkt.
+      { "from": "agents-main", "allow": ["agents-shared", "ports", "shared"] },
       { "from": "git-ports", "allow": ["shared"] },
       { "from": "ports", "allow": ["git-ports", "shared"] },
       { "from": "adapters", "allow": ["ports", "git-ports", "shared"] },
@@ -297,7 +311,18 @@
       // Der Zusammenbau baut den Port `Git` am Eingang der Erweiterung Git (`assembleGit`).
       {
         "from": "app",
-        "allow": ["plugin-host-main", "git-entry", "main", "ipc", "ports", "adapters", "shared", "shared-plugin-list"]
+        "allow": [
+          "plugin-host-main",
+          "git-entry",
+          "agents-main",
+          "agents-shared",
+          "main",
+          "ipc",
+          "ports",
+          "adapters",
+          "shared",
+          "shared-plugin-list"
+        ]
       },
       { "from": "main-git", "allow": ["main", "ports", "git-ports", "adapters", "shared", "shared-plugin-list"] },
       { "from": "main", "allow": ["ports", "adapters", "shared", "shared-plugin-list"] },
@@ -419,6 +444,11 @@
       { "from": "renderer", "allow": ["renderer-app", "renderer-language", "shared", "shared-plugin-list"] },
       // Tests: was ihr Ordner darf, dazu die Tests derselben Zonen und die Testhilfen.
       { "from": "test-shared", "allow": ["shared", "shared-plugin-list", "core-plugin-shared", "tests"] },
+      { "from": "test-agents-shared", "allow": ["agents-shared", "shared", "test-shared", "tests"] },
+      {
+        "from": "test-agents-main",
+        "allow": ["agents-main", "agents-shared", "ports", "shared", "test-shared", "tests"]
+      },
       { "from": "test-ports", "allow": ["ports", "git-ports", "shared", "test-shared", "tests"] },
       {
         "from": "test-adapters",
@@ -452,6 +482,8 @@
       {
         "from": "test-app",
         "allow": [
+          "agents-main",
+          "agents-shared",
           "main-git",
           "git-ports",
           "git-service",

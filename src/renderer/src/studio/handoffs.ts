@@ -3,6 +3,8 @@
  * N2, N5, Clickdummy C07, C12): welcher Knopf die Vorschau abschließt und was
  * die Zeile über der Liste zum letzten Auftrag des Prototyps sagt. Ohne Vue.
  */
+import type { HandoffReason } from '../../../shared/contract/studio-handoffs'
+import type { Messages } from '../../../shared/i18n'
 import type { Session } from '../../../shared/session'
 import type { HandoffRecord, HandoffState, ResultWay } from '../../../shared/studio/handoff'
 import type { StudioRefusal } from '../../../shared/studio/studio-refusal'
@@ -119,4 +121,10 @@ export function newlyReviewed(before: readonly HandoffRecord[], after: readonly 
       .filter(({ id, reviewed = [] }) => reviewed.some((note) => !seen.has(`${id}:${note}`)))
       .map(({ prototype }) => prototype)
   )
+}
+
+/** Warum ein Auftrag nicht hinausging, als Wort; `other`, wo der Grund dem Nutzer nichts sagt. */
+export function problemText(reason: HandoffReason, { handoff, reasons }: Messages['studio'], other: string): string {
+  if (reason === 'unsupported-session') return reasons[reason]
+  return reason === 'queued' || reason === 'changed' || reason === 'gone' ? handoff.reasons[reason] : other
 }

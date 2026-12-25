@@ -218,6 +218,8 @@ export const workflowMonitor = {
     budget: 'Budget fehlt oder ist überschritten.',
     duplicate: 'Der Auftrag wurde bereits übernommen.',
     uncertain: 'Die Wirkung muss geprüft werden.',
+    'unsupported-session':
+      'Nichts gesendet: Minimap erkennt die Eingabe dieses Anbieters im Terminal nicht. Wähle im Workflow eine Session von Claude Code oder eine neue Session.',
     invalidDefinition: 'Die Definition ist nicht ausführbar.',
     invalidState: 'Ungültiger Laufstand.',
     unsafeRestart: 'Zuerst offene Wirkungen im Lauf und seinen Teilprozessen klären.',

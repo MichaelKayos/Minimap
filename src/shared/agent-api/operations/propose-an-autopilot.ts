@@ -5,7 +5,9 @@
  *
  * Ein Vorschlag wirkt nicht: Einschalten kann nur ein Mensch im Dialog. Darum nimmt keine Eingabe eine Definition,
  * einen Zustand oder Rechte an, und keine Operation schaltet ein, aus oder veröffentlicht. Vorschlagen und Zurückziehen
- * verlangen die Stufe Steuern, weil sie etwas ins Fenster des Menschen legen. Rein, ohne den Ereigniskatalog.
+ * verlangen die Stufe Steuern, weil sie etwas ins Fenster des Menschen legen. Die Liste verlangt Sehen wie andere
+ * Projektinhalte, die Ereignisse nur Ansicht: Sie nennen den öffentlichen Katalog (Zielarchitektur, E259). Rein, ohne
+ * den Ereigniskatalog.
  */
 import * as v from 'valibot'
 import {
@@ -93,7 +95,7 @@ export const autopilotEvents = defineOperation({
 export const autopilotList = defineOperation({
   id: 'autopilots.list',
   useCase,
-  access: 'view',
+  access: 'see',
   effect: 'read',
   needsApp: true,
   input: v.object({}),

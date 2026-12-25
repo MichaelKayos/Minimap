@@ -13,6 +13,7 @@ export type ErrorExpectation = {
   message?: TextPattern
   optional?: boolean
   reason?: string
+  beforeCase?: boolean
 }
 export type ErrorVerdict = { unexpected: LoggedError[]; missing: ErrorExpectation[] }
 export declare function parseMainLine(type: string, text: string): { level: string; error?: LoggedError }

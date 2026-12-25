@@ -31,7 +31,7 @@ export function nativeHostParts(
   const claudeDir = (id: string) => (isFurtherAccount(id) ? (accounts.folderOf(id) ?? '') : platform.claudeDir())
   const files = { ...platform, claudeDir }
   return {
-    remote: (chat) => remoteHost(chat),
+    remote: (chat, log) => remoteHost(chat, log),
     inventory: nativeInventory(files, environmentFiles),
     folderFacts: nativeFolderFactsReader(files, electronShell),
     extensions: nativeExtensions(files, environmentFiles),

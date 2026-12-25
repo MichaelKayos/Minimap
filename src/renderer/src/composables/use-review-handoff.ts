@@ -2,6 +2,7 @@ import { computed, ref, watch } from 'vue'
 import type { SessionId } from '../../../shared/brands'
 import { handoffLocked, handoffTarget, handoffWords, promptUnsafe, type HandoffStatus } from '../preview/review-handoff'
 import type { ReviewPromptSnapshot } from '../preview/review-prompt'
+import type { PromptInsertion } from '../stores/entry-menu'
 import type { useEditingStore } from '../stores/editing'
 import type { useMarkdownHandoffStore } from '../stores/markdown-handoff'
 import { useMessages } from './use-i18n'
@@ -15,7 +16,7 @@ export interface HandoffServices {
   writeText: (text: string) => Promise<{ ok: boolean } | undefined>
   stage: ReturnType<typeof useMarkdownHandoffStore>['stage']
   startHandoff: (prompt: string, started: () => void) => boolean
-  insertPrompt: (id: SessionId, prompt: string) => boolean
+  insertPrompt: (id: SessionId, prompt: string) => PromptInsertion
   notice: (text: string) => void
   close: () => void
 }
@@ -145,8 +146,9 @@ export function useReviewHandoff(inputs: HandoffInputs, services: HandoffService
 
   function insert(snapshot: ReviewPromptSnapshot, prompt: string, save: (() => Promise<void>) | undefined): void {
     const selected = chosen.value.session
-    if (!selected || !services.insertPrompt(selected.id, prompt)) {
-      status.value = 'blocked'
+    const inserted = !!selected && services.insertPrompt(selected.id, prompt)
+    if (inserted !== true) {
+      status.value = inserted || 'blocked'
       return
     }
     status.value = save ? 'inserted' : 'pasted'

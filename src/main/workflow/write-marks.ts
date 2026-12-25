@@ -9,7 +9,7 @@
 import { childEntry } from '../../shared/brands'
 import { epicFeatureIds, markedSpec } from '../../shared/workflow/feature-marks'
 import type { Feature, FeatureEditResult, FeatureMark, FeatureMarkWrite } from '../../shared/workflow/model'
-import { isFolderName } from '../../shared/workflow/write-plan'
+import { isFolderName } from '../../shared/workflow/board-folders'
 import type { BoardWrite } from './board'
 import { writeOutcome } from './entries'
 import { featureOutcome } from './write-spec'

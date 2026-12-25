@@ -27,6 +27,7 @@ const INVENTORY: Record<string, readonly string[]> = {
   'Unabhängige Prüfung': ['independent-review'],
   'Dokument-Prüfprompt': ['review-prompt'],
   'Rat / Mail': ['mail-summary'],
+  'Gedanke eines Minimap-Agenten': ['agent-thought'],
   'PTY-Übergabe': ['pty-delivery'],
   'Workflow-Auftrag': ['workflow'],
   'Übernahme aus einer Session': ['handover'],

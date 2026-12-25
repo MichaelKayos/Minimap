@@ -1,10 +1,11 @@
 /** Ein Agent schlägt einen Autopiloten vor (workflows/78): Der Vorschlag wirkt nicht, und jeder Grund ist behebbar. */
 import { describe, expect, it } from 'vitest'
+import { holderOf } from '@src/shared/agent-api/caller'
 import { autopilotProposals as contract } from '@src/shared/contract/autopilot-proposals'
 import { buildDefinition } from '@src/shared/workflows/autopilots/form'
 import { MOST_PROPOSALS } from '@src/shared/workflows/autopilots/limits'
 import { done, workflow } from '@tests/support/autopilot-world'
-import { codex, elsewhere, gemini, onMoved, ours, proposalHarness, template } from './harness'
+import { codex, elsewhere, gemini, HERE, onMoved, ours, proposalHarness, template } from './harness'
 
 const own = { name: 'Abnahme', template: 'pruefen' }
 const moved = { ticket: 'a.md', from: 'todo', to: 'done' }
@@ -34,6 +35,26 @@ describe('Lesen', () => {
       workflows: [{ id: 'bau', name: 'Bau' }],
       proposals: [{ name: 'Abnahme', proposer: 'Codex', own: false, template: 'pruefen', trigger: onMoved.trigger }]
     })
+  })
+
+  it('verlangt für die Liste „Sehen“, für die Ereignisse nur „Ansicht“ (architecture, E259)', async () => {
+    const all = proposalHarness({ names: {} })
+    all.access.grant(holderOf(codex), HERE, 'view')
+    // Eine Session von Minimap hat „Ansicht“ ohne Erteilung.
+    for (const caller of [codex, ours]) {
+      expect(await all.answer('autopilots.events', {}, caller)).toMatchObject({ ok: true })
+      expect(await all.answer('autopilots.list', {}, caller)).toMatchObject(refusal('access-pending'))
+      expect(all.access.overview(HERE).requests).toMatchObject([{ holder: holderOf(caller), level: 'see' }])
+      all.access.grant(holderOf(caller), HERE, 'see')
+      expect(await all.answer('autopilots.list', {}, caller)).toMatchObject({ ok: true })
+    }
+  })
+
+  it('liest die Liste mit „Steuern“, das Vorschlagen verlangt', async () => {
+    const all = proposalHarness({ names: {} })
+    all.access.grant(holderOf(codex), HERE, 'control')
+    expect(await all.answer('autopilots.list')).toMatchObject({ ok: true })
+    expect(await all.propose(own)).toMatchObject({ ok: true })
   })
 })
 

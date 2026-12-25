@@ -1,12 +1,16 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue'
 import { isIncoming, type InboxRow } from '../agent-inbox/threads'
 import { awayFromEnd } from '../sessions/reading'
+import { useInboxAgents } from '../stores/inbox-agents'
+import { useInboxDelivery } from '../stores/inbox-delivery'
 import { useInboxViewStore } from '../stores/inbox-view'
 import { observeInboxMessages } from './use-inbox-visibility'
 
 /** Beim Zurücklesen verschieben neue Nachrichten weder Leseposition noch Fokus. */
 export function useInboxTimeline(timeline: Ref<HTMLElement | null>, row: () => InboxRow) {
   const memory = useInboxViewStore()
+  const agents = useInboxAgents()
+  const delivery = useInboxDelivery()
   const away = ref(false)
   const tail = ref<string>()
   const thread = computed(() => row().thread)
@@ -84,6 +88,15 @@ export function useInboxTimeline(timeline: Ref<HTMLElement | null>, row: () => I
       initial()
     } else if (follow) end()
     observe()
+  })
+  // Der Stand unter den Nachrichten macht den Verlauf höher, ohne dass eine Nachricht kommt. Gemessen wird vor dem
+  // Zeichnen: Wer eben erst hochgescrollt hat, dessen Ereignis steht vielleicht noch aus.
+  watch([() => agents.agents, () => delivery.snapshot], async () => {
+    const box = timeline.value
+    if (!box?.clientHeight || away.value || awayFromEnd(box)) return
+    const height = box.scrollHeight
+    await nextTick()
+    if (box.scrollHeight > height) end()
   })
   let resize: ResizeObserver | undefined
   onMounted(() => {

@@ -149,14 +149,9 @@ function world({ startedAtOnce = true } = {}) {
       checkouts,
       {
         reviewProfile: jsonReviews(fakeAppData()),
-        // Vorbereiten kommt hier nicht vor.
-        worktrees: { ...worktrees, prepare: vi.fn() },
-        platform: 'posix',
+        worktrees,
         shell: { openPath: async () => null },
-        sessions: { environmentSessions: async () => [] },
-        terminals,
-        // Ohne Sessions im Worktree beendet Aufräumen keine.
-        stop: {} as StopDependencies,
+        holds,
         approvals: { commandsOf: () => undefined, revoke: () => false },
         previews: { showPreview: () => {}, begin: () => () => true }
       }

@@ -1,11 +1,13 @@
 /**
  * Die Spur eines Plans (docs/wertstrom/artefakte.md): Anforderungen und Gates aus dem Plan, `**Anforderungen:**` und
  * Belege aus den Tickets. Gelesen von der Projektkarte (projektkarte/09) und von `npm run wertstrom:spur`
- * (scripts/lib/wertstrom.mjs). Ohne Importe, weil Node diese Datei für das Skript direkt lädt.
+ * (scripts/dev/wertstrom-command.ts); die Lücken dazu findet `plan-gaps.ts`. Status, Kriterien und Belege kommen vom
+ * Board (`markdown.ts`), hier stehen nur die Angaben, die das Board nicht liest: Plan und Anforderungen eines Tickets.
  */
+import type { Ticket } from './model'
+
 export const PRIORITIES = ['muss', 'soll', 'kann'] as const
 export type Priority = (typeof PRIORITIES)[number]
-const EVIDENCE = ['test', 'befehl', 'screenshot', 'commit', 'manuell']
 const SKIPPED = 'übersprungen'
 /** `offen` und `nicht erfüllt` halten auf; G11 trägt das Urteil über die Wirkung. */
 const DECIDED = ['erfüllt', SKIPPED, 'erreicht', 'teilweise', 'verfehlt', 'unbekannt']
@@ -28,7 +30,7 @@ export interface PlanGate {
   evidence: string
 }
 
-interface Plan {
+export interface Plan {
   title: string
   missing: string[]
   requirements: PlanRequirement[]
@@ -40,13 +42,24 @@ interface Plan {
 interface TraceCriterion {
   text: string
   done: boolean
+  /** Zahl der Belege, ohne die mit einem stehen gebliebenen Platzhalter. */
   evidence: number
 }
 
-interface TraceTicket {
+/** Eine Stelle unter `**Anforderungen:**`, wie sie dasteht: eine Kennung oder ein Bereich mit allen seinen Kennungen. */
+interface RequirementMention {
+  subject: string
+  ids: string[]
+}
+
+export interface TraceTicket {
   file: string
   plans: string[]
+  /** Jede genannte Kennung einmal, Bereiche aufgezählt. */
   requirements: string[]
+  mentions: RequirementMention[]
+  /** Bereiche, die sich nicht aufzählen lassen (zu groß oder rückwärts), wie sie dastehen; `requirements` und `mentions` zählen sie nicht. */
+  unreadRanges: string[]
   status: string
   criteria: TraceCriterion[]
 }
@@ -58,12 +71,21 @@ export const isBlank = (text: string): boolean =>
 export const isDecided = (gate: Pick<PlanGate, 'verdict'>): boolean => DECIDED.includes(gate.verdict)
 export const isSkipped = (gate: Pick<PlanGate, 'verdict'>): boolean => gate.verdict === SKIPPED
 
+/**
+ * Teilt hinter dem letzten `end`. Ein Ausdruck, dessen Treffer auf `end` schließen, sucht nur im ersten Teil: Hinter dem
+ * letzten `end` liefe er sonst von jeder Öffnung bis ans Ende des Textes, bei vielen Öffnungen quadratisch.
+ */
+function splitAfterLast(text: string, end: string): [closed: string, rest: string] {
+  const last = text.lastIndexOf(end)
+  const at = last < 0 ? 0 : last + end.length
+  return [text.slice(0, at), text.slice(at)]
+}
+
 /** Ohne Codeblöcke und Kommentare: Beispiele zählen nicht. */
-const prose = (text: string): string =>
-  text
-    .replaceAll('\r\n', '\n')
-    .replace(/^(```|~~~)[\s\S]*?^\1/gmu, '')
-    .replace(/<!--[\s\S]*?-->/gu, '')
+function prose(text: string): string {
+  const [closed, rest] = splitAfterLast(text.replaceAll('\r\n', '\n').replace(/^(```|~~~)[\s\S]*?^\1/gmu, ''), '-->')
+  return closed.replace(/<!--[\s\S]*?-->/gu, '') + rest
+}
 
 /** Der Text unter `## <Name>` bis zur nächsten Überschrift derselben Ebene. */
 function section(text: string, name: string): string {
@@ -125,25 +147,6 @@ export function readPlan(text: string): Plan {
   }
 }
 
-/** Dieselbe Regel wie `readEvidence` in evidence.ts, ohne die Prüfung der Bildpfade. */
-function isEvidence(value: string): boolean {
-  const [kind = '', text = '', commit, ...extra] = value.split('·').map((part) => part.trim())
-  if (!EVIDENCE.includes(kind) || isBlank(text) || extra.length) return false
-  return commit === undefined ? kind === 'manuell' : /^[0-9a-f]{4,64}$/iu.test(commit)
-}
-
-function criteriaOf(body: string): TraceCriterion[] {
-  const found: TraceCriterion[] = []
-  for (const line of body.split('\n')) {
-    const box = /^\s*[-*]\s+\[([ xX])\]\s+(.+)$/u.exec(line)
-    if (box) found.push({ text: (box[2] ?? '').trim(), done: box[1] !== ' ', evidence: 0 })
-    const given = /^\s+[-*]\s+Beleg:(.*)$/u.exec(line)?.[1]
-    const last = found.at(-1)
-    if (last && given !== undefined && isEvidence(given)) last.evidence++
-  }
-  return found
-}
-
 /** Der Link `target` aus der Datei `file`, relativ zur Wurzel und mit `/`. */
 function linkTarget(file: string, target: string): string {
   const path = file.split('/').slice(0, -1)
@@ -156,28 +159,55 @@ function linkTarget(file: string, target: string): string {
 
 function linkedPlans(body: string, file: string): string[] {
   const line = /^(?:[-*]\s+)?\**Plan:\**\s*(.+)$/mu.exec(body)?.[1] ?? ''
-  return [...line.matchAll(/\]\(<?([^)>#\s]+)[^)]*\)/gu)].map((m) => linkTarget(file, m[1] ?? ''))
+  const [closed] = splitAfterLast(line, ')')
+  return [...closed.matchAll(/\]\(<?([^)>#\s]+)[^)]*\)/gu)].map((m) => linkTarget(file, m[1] ?? ''))
 }
 
-/** „A1, A3“, „A1–A3“ und „A1 bis A3“. */
-function idsOf(text: string): string[] {
-  const spread = text.replace(/\bA(\d+)\s*(?:–|-|bis)\s*A(\d+)\b/gu, (_, from: string, to: string) =>
-    Array.from({ length: Math.max(0, Number(to) - Number(from) + 1) }, (_x, i) => 'A' + (Number(from) + i)).join(' ')
-  )
-  return [...new Set(spread.match(/\bA\d+\b/gu) ?? [])]
+/** Höchstens so viele Kennungen ergeben alle Bereiche eines Tickets zusammen; eine kurze Zeile bleibt so eine kurze Liste. */
+const MAX_RANGE_IDS = 1000
+
+/** „A1, A3“, „A1–A3“ und „A1 bis A3“. Ein Bereich über der Grenze oder rückwärts kommt nach `unreadRanges`. */
+function idsOf(text: string): Pick<TraceTicket, 'requirements' | 'mentions' | 'unreadRanges'> {
+  const mentions: RequirementMention[] = []
+  const unreadRanges: string[] = []
+  let left = MAX_RANGE_IDS
+  for (const [subject, from, to] of text.matchAll(/\bA(\d+)\s*(?:–|-|bis)\s*A(\d+)\b|\bA\d+\b/gu)) {
+    if (to === undefined) {
+      mentions.push({ subject, ids: [subject] })
+      continue
+    }
+    const first = Number(from)
+    const length = Number(to) - first + 1
+    // Über den sicheren ganzen Zahlen zählt `Number` nicht mehr genau.
+    if (!Number.isSafeInteger(Number(to)) || length < 1 || length > left) {
+      unreadRanges.push(subject)
+      continue
+    }
+    left -= length
+    mentions.push({ subject, ids: Array.from({ length }, (_, i) => `A${first + i}`) })
+  }
+  return { requirements: [...new Set(mentions.flatMap(({ ids }) => ids))], mentions, unreadRanges }
 }
 
-/** Nur was vor `## Comments` steht, gehört zum Ticket. */
-export function readTicket(text: string, file: string): TraceTicket {
-  const body = prose(text).split(/^## (?:Comments|Kommentare)\s*$/mu)[0] ?? ''
+/** Ein Ticket des Boards mit seinem Bezug zum Plan; den nennt nur, was vor `## Comments` steht. */
+export function traceTicket({
+  path,
+  status,
+  criteria,
+  markdown
+}: Pick<Ticket, 'path' | 'status' | 'criteria' | 'markdown'>): TraceTicket {
+  const body = prose(markdown).split(/^## (?:Comments|Kommentare)\s*$/mu)[0] ?? ''
   const named = /^\*\*Anforderungen:\*\*\s*(.+)$/mu.exec(body)?.[1] ?? ''
   return {
-    file,
-    plans: linkedPlans(body, file),
-    requirements: idsOf(named),
-    // Wie auf dem Board gewinnt der Kopf der Datei.
-    status: (/^---\n[\s\S]*?^status:\s*([\w-]+)/mu.exec(body) ?? /^\**Status:\**\s*([\w-]+)/mu.exec(body))?.[1] ?? '',
-    criteria: criteriaOf(body)
+    file: path,
+    plans: linkedPlans(body, path),
+    ...idsOf(named),
+    status,
+    criteria: criteria.map(({ label, checked, evidence = [] }) => ({
+      text: label,
+      done: checked,
+      evidence: evidence.filter(({ text }) => !isBlank(text)).length
+    }))
   }
 }
 
@@ -189,10 +219,12 @@ export const ticketsOfPlan = (planFile: string, tickets: readonly TraceTicket[])
 
 /** Je Anforderung die Tickets, die sie nennen, mit ihren Kriterien und den belegten davon. */
 export function linkRequirements(plan: Pick<Plan, 'requirements'>, own: readonly TraceTicket[]) {
+  const linked = own.map(({ file, requirements, criteria }) => ({
+    named: new Set(requirements),
+    ticket: { file, criteria: criteria.length, proven: criteria.filter(isProven).length }
+  }))
   return plan.requirements.map((r) => ({
     ...r,
-    tickets: own
-      .filter((t) => t.requirements.includes(r.id))
-      .map((t) => ({ file: t.file, criteria: t.criteria.length, proven: t.criteria.filter(isProven).length }))
+    tickets: linked.filter(({ named }) => named.has(r.id)).map(({ ticket }) => ({ ...ticket }))
   }))
 }

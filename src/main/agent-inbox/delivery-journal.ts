@@ -14,7 +14,7 @@ import { profileIdSchema } from '../../shared/agent-profiles/model'
 import type { AbsolutePath, SessionId } from '../../shared/brands'
 import { instanceId } from '../../shared/sessions/provider-target'
 import { parsedJson } from '../../shared/workflow/repo-config'
-import type { InboxJournal, JournalRefusal, OpenInboxJournal } from '../ports/inbox-journal'
+import type { InboxJournal, JournalRefusal, OpenDeliveryJournal } from '../ports/inbox-journal'
 
 const clock = v.pipe(v.number(), v.safeInteger(), v.minValue(0))
 const checkout = v.nullable(v.string())
@@ -231,10 +231,10 @@ export class DeliveryJournal {
 }
 
 export async function loadDeliveryJournal(
-  open: OpenInboxJournal,
+  open: OpenDeliveryJournal,
   root: AbsolutePath,
   remember: (id: SessionId) => void = () => {}
-): Promise<DeliveryJournal | JournalRefusal> {
+): Promise<DeliveryJournal | JournalRefusal | { reason: 'busy' }> {
   const file = await open(root)
   if ('reason' in file) return file
   const journal = new DeliveryJournal(file, remember)

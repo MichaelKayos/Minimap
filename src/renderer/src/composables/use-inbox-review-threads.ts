@@ -6,6 +6,7 @@
  * geholt; ein Kanal, der wirft (Inbox aus), antwortet `unavailable`.
  */
 import type { ImplOf } from '../../../shared/capabilities'
+import { SHIPPED_AGENT_ID } from '../../../shared/agent-profiles/shipped-agent'
 import { nameOf } from '../agent-inbox/threads'
 import { api } from '../app/api'
 import { useInboxStore } from '../stores/inbox'
@@ -22,7 +23,9 @@ export const inboxReviewThreads: Omit<ImplOf<'review-threads', 'renderer'>, 'del
   },
   recipients({ participants }) {
     const allowed = useInboxStore().recipients.filter(
+      // Der mitgelieferte Agent kennt keine Prüfung: Seine Gedanken bekommen den Bezug zum Ticket nicht.
       (profile) =>
+        profile.id !== SHIPPED_AGENT_ID &&
         (profile.activation !== 'disabled' || profile.provider === 'mailbox') &&
         (!participants || participants.includes('agent:' + profile.id))
     )

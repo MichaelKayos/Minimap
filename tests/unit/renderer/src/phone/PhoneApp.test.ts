@@ -179,6 +179,7 @@ describe('Chat', () => {
     ['busy', 'Gerade belegt.'],
     ['closed', 'Projekt nicht geöffnet.'],
     ['unsuited', 'Das nimmt die Session gerade nicht an.'],
+    ['command', 'Das erste Zeichen gilt in dieser Session als Befehl. Beginne den Auftrag mit einem Wort.'],
     ['failed', 'Versand unbestätigt. Vor erneutem Senden den Chat prüfen.']
   ] as const)('sagt, warum der Rechner ablehnt: %s', async (reason, words) => {
     computer.add({ id: ID }, { writable: true })

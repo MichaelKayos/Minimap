@@ -1,6 +1,6 @@
 /** Was die Autopiloten von der Bibliothek der Workflows brauchen: ihre Einträge und den Dateinamen zu einem Titel. */
 import type { WorkflowListing } from '../../contract/workflows'
-import { isFolderName } from '../../workflow/write-plan'
+import { isFolderName } from '../../workflow/board-folders'
 import { newestPublished } from '../newest-version'
 
 export type Entry = WorkflowListing['items'][number]

@@ -30,12 +30,14 @@ const invalid = { reason: 'invalid' } as const
 function read(input: v.InferOutput<typeof inspect>) {
   const supplied = input.source
   if (input.id === 'studio:candidate') {
-    if (supplied || !candidateDefinition) return invalid
-    return { ok: true, result: { ...base, id: input.id, definition: structuredClone(candidateDefinition) } } as const
+    if (supplied || candidateDefinition?.kind !== 'component') return invalid
+    const definition = { ...structuredClone(candidateDefinition), kind: candidateDefinition.kind }
+    return { ok: true, result: { ...base, id: input.id, definition } } as const
   }
   const draft = readMarkingDraft(supplied?.draft ?? copyMarkingDraft(markingTable.parameters.gap))
-  if (!draft) return invalid
-  return { ok: true, result: { ...base, revision: supplied?.revision ?? 0, table: draft.table } } as const
+  if (draft?.table.id !== base.id) return invalid
+  const table = { ...draft.table, id: base.id }
+  return { ok: true, result: { ...base, revision: supplied?.revision ?? 0, table } } as const
 }
 
 function revise(input: v.InferOutput<typeof edit>) {
@@ -64,8 +66,9 @@ function evaluate(input: v.InferOutput<typeof probe>) {
 function define<
   const Name extends string,
   I extends v.GenericSchema,
+  O extends v.GenericSchema,
   R extends { ok: true; result: unknown } | { reason: 'invalid' | 'mismatch' | 'conflict' }
->(cli: Name, description: string, input: I, output: v.GenericSchema, handler: (value: v.InferOutput<I>) => R) {
+>(cli: Name, description: string, input: I, output: O, handler: (value: v.InferOutput<I>) => R) {
   return {
     id: `ecs.${cli}`,
     cli,
@@ -92,9 +95,14 @@ const ids = v.strictObject({
   version: v.object({ major: v.number(), minor: v.number() })
 })
 const publicList = v.strictObject({ ...meta, definitions: v.array(ids) })
+// `looseObject`: Das Tor der Agenten-API gibt den gelesenen Wert weiter; Tabelle und Definition bleiben ganz.
 const inspection = v.union([
-  v.strictObject({ ...meta, revision, table: v.object({ id: v.literal(markingTable.id) }) }),
-  v.strictObject({ ...meta, id: v.literal('studio:candidate'), definition: v.object({ kind: v.literal('component') }) })
+  v.strictObject({ ...meta, revision, table: v.looseObject({ id: v.literal(markingTable.id) }) }),
+  v.strictObject({
+    ...meta,
+    id: v.literal('studio:candidate'),
+    definition: v.looseObject({ kind: v.literal('component') })
+  })
 ])
 const recorded = v.strictObject({
   ...meta,
@@ -102,50 +110,75 @@ const recorded = v.strictObject({
   gap: markingGapSchema,
   facts: v.strictObject({ top: score, second: v.nullable(score), keyed: v.boolean() })
 })
+
+// Diese fünf nimmt der Katalog der Agenten-API auf (`agent-api/operations/ecs.ts`, `ecs-decision.ts`), mit demselben
+// Handler. `draft` gibt es nur am Server `studio`: `ecs.edit` im Katalog speichert, diese gibt nur eine Kopie zurück.
+export const ecsList = define(
+  'list',
+  'List the public Studio marking definitions.',
+  list,
+  publicList,
+  () =>
+    ({
+      ok: true,
+      result: {
+        ...base,
+        definitions: [candidateDefinition, markingDefinition].flatMap((item) =>
+          item ? [{ id: item.owner + ':' + item.name, kind: item.kind, version: { ...item.version } }] : []
+        )
+      }
+    }) as const
+)
+export const ecsInspect = define(
+  'inspect',
+  'Inspect a public definition or a supplied draft.',
+  inspect,
+  inspection,
+  read
+)
+export const ecsSimulate = define(
+  'simulate',
+  'Simulate a marking decision on explicit scores.',
+  probe,
+  explained,
+  evaluate
+)
+
+export const markingExplain = define(
+  'explain',
+  'Explain a marking decision with the matching row and ordered checks.',
+  probe,
+  explained,
+  evaluate
+)
+export const markingReplay = define(
+  'replay',
+  'Verify a recorded decision using only its saved inputs.',
+  replay,
+  recorded,
+  (input) => {
+    const result = replayMarking(input.record)
+    if (result.reason !== undefined) return { reason: result.reason } as const
+    return { ok: true, result: { ...base, ...result.value } } as const
+  }
+)
+
 export const ecsOperations = [
+  ecsList,
+  ecsInspect,
   define(
-    'list',
-    'List the public Studio marking definitions.',
-    list,
-    publicList,
-    () =>
-      ({
-        ok: true,
-        result: {
-          ...base,
-          definitions: [candidateDefinition, markingDefinition].flatMap((item) =>
-            item ? [{ id: item.owner + ':' + item.name, kind: item.kind, version: { ...item.version } }] : []
-          )
-        }
-      }) as const
-  ),
-  define('inspect', 'Inspect a public definition or a supplied draft.', inspect, inspection, read),
-  define(
-    'edit',
+    'draft',
     'Return a revised draft with a new minimum gap. Does not write or activate it.',
     edit,
     v.strictObject({ ...meta, source: snapshot }),
     revise
   ),
-  define('simulate', 'Simulate a marking decision on explicit scores.', probe, explained, evaluate),
-  define('explain', 'Explain a marking decision with the matching row and ordered checks.', probe, explained, evaluate),
-  define('replay', 'Verify a recorded decision using only its saved inputs.', replay, recorded, (input) => {
-    const result = replayMarking(input.record)
-    if (result.reason !== undefined) return { reason: result.reason } as const
-    return { ok: true, result: { ...base, ...result.value } } as const
-  })
+  ecsSimulate,
+  markingExplain,
+  markingReplay
 ] as const
 
 export function callEcs(id: string, input: unknown) {
   const entry = ecsOperations.find((item) => item.id === id)
   return entry ? entry.call(input) : ({ reason: 'unknown-operation' } as const)
-}
-
-/** Die CLI wählt ausschließlich das Verb. Es gibt keinen Dateizugriff über Argumente. */
-export function ecsCli(args: readonly string[]) {
-  const entry = ecsOperations.find((item) => item.cli === args[0])
-  if (!entry) return { reason: 'unknown-operation' } as const
-  if (args.length > 2) return invalid
-  const input = v.safeParse(v.pipe(v.string(), v.maxLength(160000), v.parseJson()), args[1] ?? '{}')
-  return input.success ? callEcs(entry.id, input.output) : invalid
 }

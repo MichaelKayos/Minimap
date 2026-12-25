@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { newerVersion, parseRecord } from '../../../scripts/lib/pr-record.mjs'
+import { newerVersion, parseRecordFile } from '../../../scripts/lib/pr-record.mjs'
 
 vi.setConfig({ testTimeout: 60_000 })
 const script = join(process.cwd(), '.claude/skills/claim-pr/pr-record.mjs')
@@ -51,7 +51,7 @@ it.each([
 })
 it('liest ihn nicht, statt ihn zurückzustufen', () => {
   expect(newerVersion(paired)).toBe(4)
-  expect(parseRecord(paired)).toBeNull()
+  expect(parseRecordFile(paired)).toBeNull()
   expect(newerVersion(paired.replace('schema_version: 4', 'schema_version: 3'))).toBeNull()
   expect(newerVersion('# Ohne Kopf')).toBeNull()
 })

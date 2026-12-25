@@ -14,6 +14,7 @@ import { inboxRequest, inboxWriteRefusals } from '../agent-inbox/ipc'
 import { followValue } from '../../../shared/contract/follow-value'
 import { useInboxDeferrals } from './inbox-deferrals'
 import { useInboxQuestionFailures } from './inbox-question-failures'
+import { useInboxAgents } from './inbox-agents'
 import { useInboxAccess } from './inbox-access'
 import { useInboxViewStore } from './inbox-view'
 import { inboxRows } from '../agent-inbox/threads'
@@ -30,6 +31,7 @@ export const useInboxStore = defineStore('inbox', () => {
   const questionFailures = useInboxQuestionFailures()
   const profiles = computed(() => snapshot.value.profiles)
   const access = useInboxAccess()
+  const agents = useInboxAgents()
   const recipients = computed(() => {
     const known = new Map(profiles.value.map((p) => [p.id, p]))
     for (const grant of access.snapshot?.grants ?? []) {
@@ -52,6 +54,8 @@ export const useInboxStore = defineStore('inbox', () => {
       }
       known.set(id, mailbox)
     }
+    // Ein Profil des Projekts mit derselben Kennung gilt vor dem mitgelieferten Agenten.
+    for (const profile of agents.profiles) if (!known.has(profile.id)) known.set(profile.id, profile)
     return [...known.values()]
   })
   const rows = computed(() => inboxRows(snapshot.value, memory.seen))
@@ -63,6 +67,7 @@ export const useInboxStore = defineStore('inbox', () => {
     memory.follow()
     reminders.follow()
     questionFailures.follow()
+    agents.follow()
     unavailable.value = false
     loaded.value = false
     return [

@@ -1,5 +1,7 @@
 import { compareAttention, type InboxAttentionItem } from '../../../shared/agent-inbox/questions'
 import type { Delivery } from '../../../shared/agent-inbox/delivery'
+import type { AgentOverview } from '../../../shared/contract/minimap-agents'
+import { agentWorkLines } from './agent-work'
 import { matchesFilter, type InboxRow, type InboxFilter } from './threads'
 
 type Group = 'pinned' | 'needs' | 'running' | 'others'
@@ -39,7 +41,13 @@ function actionsByThread(items: InboxAttentionItem[]) {
 
   return actions
 }
-function classify(deliveries: Delivery[], paused: string[]) {
+type ThreadWork = Pick<Delivery, 'threadId' | 'status'>
+
+/** Der Stand der Minimap-Agenten in den Wörtern einer Zustellung, wie ihn der geöffnete Chat zeigt. */
+const agentStates = (rows: InboxRow[], agents: readonly AgentOverview[]): ThreadWork[] =>
+  rows.flatMap(({ thread }) => agentWorkLines(thread, agents).map(({ status }) => ({ threadId: thread.id, status })))
+
+function classify(deliveries: ThreadWork[], paused: string[]) {
   const active = new Set<string>()
   const failed = new Set<string>()
   const halted = new Set(paused)
@@ -73,7 +81,8 @@ export function inboxLists(
   deliveries: Delivery[],
   paused: string[],
   pinned: Set<string>,
-  deferred: InboxAttentionItem[] = []
+  deferred: InboxAttentionItem[] = [],
+  agents: readonly AgentOverview[] = []
 ) {
   const actions = actionsByThread(items)
   const lists: Record<InboxFilter, ListRow[]> = {
@@ -86,7 +95,7 @@ export function inboxLists(
     halted: [],
     later: []
   }
-  const { active, failed, halted } = classify(deliveries, paused)
+  const { active, failed, halted } = classify([...deliveries, ...agentStates(rows, agents)], paused)
   for (const source of rows) {
     const key = source.thread.id
     const pending = actions.get(key) ?? []

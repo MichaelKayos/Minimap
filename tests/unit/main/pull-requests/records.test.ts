@@ -1,7 +1,8 @@
 import { jsonPullRequests } from '@src/main/adapters/app-data/pull-request-profile'
 import { readFileSync } from 'node:fs'
 import { describe, it, expect } from 'vitest'
-import { parseRecord, writeRecord, newRecord } from '@src/main/pull-requests/records'
+import { writeRecord, newRecord } from '@src/main/pull-requests/records'
+import { parseRecord } from '@src/shared/pull-request-record'
 import { combine, loadState, remember, reorder } from '@src/main/pull-requests/state'
 
 import { memoryAppData } from '@tests/fakes/app-data'

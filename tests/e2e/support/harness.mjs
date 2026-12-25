@@ -14,7 +14,7 @@ import { forwardLogs } from './forward-logs.mjs'
 import { definedEnvironment, hasEnded, killHard, killTree } from './app-process.mjs'
 import { reportIntervention, runningCase } from './interventions.mjs'
 import { explainLaunchFailure, profileOwners } from './profile-holder.mjs'
-import { beginCaseErrors, drainLogs, errorsOnlyWarn, finishCaseErrors } from './logged-errors.mjs'
+import * as caseErrors from './logged-errors.mjs'
 import { caseErrorOutcome } from '../../../scripts/lib/e2e-log-errors.mjs'
 import { resetProfile } from '../../../scripts/lib/e2e-profile.mjs'
 import { freeProfile, launchWithin, startWithRetry, withExtraTime } from '../../../scripts/lib/e2e-start.mjs'
@@ -639,6 +639,9 @@ export function atTestEnd(release) {
 const journey = /[\\/]e2e[\\/]jobs[\\/]/
 const journeyTimeout = 120_000
 
+/** Besteht die Ausgangslage „claude fehlt“ (tests/e2e/fixtures/fixtures.mjs)? */
+const claudeMissing = () => existsSync(join(e2eRoot, 'claude-fehlt'))
+
 export const test = base.extend(
   /** @type {*} */ ({
     minimapApp: [
@@ -646,6 +649,7 @@ export const test = base.extend(
       async ({}, use, workerInfo) => {
         try {
           await launchForWorker(workerInfo.workerIndex > 0)
+          caseErrors.noteClaudeBetweenCases({ claudeMissing: claudeMissing() })
           await use(session)
         } finally {
           await shutdown()
@@ -663,7 +667,8 @@ export const test = base.extend(
         if (process.env.MINIMAP_E2E_SEEN) await watchTexts(session.app).catch(() => {})
         await impactTestStarted(testInfo.file)
         await beginCaseTrace(session.app, testInfo)
-        beginCaseErrors({ claudeMissing: existsSync(join(e2eRoot, 'claude-fehlt')) })
+        await caseErrors.awaitFirstPoll(session, claudeMissing(), waitUntil)
+        caseErrors.beginCaseErrors({ claudeMissing: claudeMissing() })
         try {
           await use()
         } finally {
@@ -672,16 +677,16 @@ export const test = base.extend(
             await release().catch((error) => console.warn(`Freigabe am Ende des Falls: ${error?.message ?? error}`))
         }
         if (process.env.MINIMAP_E2E_SEEN) await saveTexts(session.app, stage, testInfo.title).catch(() => {})
-        await drainLogs(session.app)
+        await caseErrors.drainLogs(session.app)
         // Ein übersprungener Fall (`test.fixme` zur Laufzeit) meldet seine Fehler nur (scripts/lib/e2e-log-errors.mjs).
         const skipped = testInfo.status === 'skipped'
-        const errors = finishCaseErrors({ skipped })
+        const errors = caseErrors.finishCaseErrors({ skipped, claudeMissing: claudeMissing() })
         const failedBefore = testInfo.status !== testInfo.expectedStatus
         const outcome = caseErrorOutcome({
           hasErrors: errors.length > 0,
           failedBefore,
           skipped,
-          onlyWarn: errorsOnlyWarn
+          onlyWarn: caseErrors.errorsOnlyWarn
         })
         if (outcome === 'warn') console.warn(errors.join('\n'))
         // Unerwartete Fehler im Protokoll lassen einen sonst grünen Fall scheitern (testarchitektur/75), mit Trace und Bild.

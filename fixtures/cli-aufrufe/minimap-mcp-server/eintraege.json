@@ -34,6 +34,7 @@
       }
     }
   },
+  "claudeGedanke": "{\"mcpServers\":{\"minimap\":{\"type\":\"stdio\",\"command\":\"/opt/Minimap/minimap\",\"args\":[\"--minimap-mcp-server=minimap\",\"--user-data-dir=/daten/agent-api/server/server\",\"--ozone-platform=headless\"],\"env\":{\"MINIMAP_AGENT_TOKEN\":\"${MINIMAP_AGENT_TOKEN:-}\",\"MINIMAP_AGENT_DOOR\":\"${MINIMAP_AGENT_DOOR:-}\"}}}}",
   "codexThread": {
     "mcp_servers": {
       "minimap": {

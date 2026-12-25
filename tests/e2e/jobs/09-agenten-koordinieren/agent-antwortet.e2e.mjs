@@ -1,6 +1,6 @@
 // Job 09 „Agenten koordinieren“, Use Case 6 (job.md). Den Turn des Agenten spielt die Ersatz-CLI
 // (`printInboxTurn` in tests/fakes/platform.ts): INBOX_REPLY antwortet, INBOX_WAIT läuft bis zum Stopp,
-// INBOX_FAIL scheitert.
+// INBOX_FAIL scheitert, INBOX_MCP antwortet mit den MCP-Servern aus dem Aufruf.
 // Jede Journey hat ihren eigenen Agenten: Die Freigabe einer Rolle bleibt im Profil der App.
 import { randomUUID } from 'node:crypto'
 import { readFile, writeFile } from 'node:fs/promises'
@@ -78,6 +78,32 @@ nordlicht(({ openProject }) => {
         const [created] = await newChats(state.chats)
         const text = await chatText(created ?? '')
         expect(text.includes('Antwort der Ersatz-CLI') && /^from: agent:e2e-zusteller$/m.test(text)).toBe(true)
+      })
+    })
+
+    // Andere Grenze: der Gedanke des mitgelieferten Agenten, mit dem Server `minimap` der App in `--mcp-config`
+    // (`mcpServerMinimap` ist ab Werk an). Er hat kein Profil im Projekt, also auch keine Rolle zum Prüfen.
+    test('Der mitgelieferte Agent „Minimap“ antwortet mit angemeldetem Claude und den Werkzeugen der App', async () => {
+      await test.step('Umgebung Nordlicht öffnen, Inbox: Die Einstellung „mcpServerMinimap“ ist an', async () => {
+        await openProject()
+        await openInbox()
+        await expect(newChatButton()).toBeVisible()
+        expect(await inPage(async () => (await window.minimap.settings.all()).mcpServerMinimap)).toBe(true)
+      })
+
+      await test.step('„Neue Unterhaltung“ an „Minimap“, „INBOX_MCP“, „Senden“', async () => {
+        await send('Minimap', 'INBOX_MCP')
+        await expect(byRole('heading', 'INBOX_MCP', conversation('INBOX_MCP'))).toBeVisible()
+      })
+
+      await test.step('Die Antwort steht im Chat; der Turn bekam den Server „minimap“', async () => {
+        await expect(conversation('INBOX_MCP')).toContainText('Antwort der Ersatz-CLI mit MCP: minimap')
+      })
+
+      await test.step('Im Chat-Ordner liegt die Antwort von agent:assistant', async () => {
+        const [created] = await newChats(state.chats)
+        const text = await chatText(created ?? '')
+        expect(text.includes('Antwort der Ersatz-CLI') && /^from: agent:assistant$/m.test(text)).toBe(true)
       })
     })
 

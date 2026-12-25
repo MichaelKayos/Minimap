@@ -43,6 +43,21 @@ export const parentPortOwners = [extensionHostEntry, 'src/main/adapters/node-pty
 export const envReaders = ['src/main/index.ts', 'src/main/app/host-parts.ts']
 /** Das Einzelprogramm `inbox` nimmt seine Übergaben (`MINIMAP_INBOX_*`) selbst ab und löscht sie vor `git`. */
 export const envHandoffReaders = ['src/main/adapters/inbox-stdio/launch.ts']
+/**
+ * Die Dateien, die `electron` außerhalb von `src/main/adapters/electron/` noch importieren (agenten-zugriff/37, E15). Die
+ * Liste hält den Weg zu einem Kern unter reinem Node offen: Eine Datei fällt weg, sobald ihr Teil hinter einem Port
+ * steht; eine neue kommt nur mit Begründung im Pull Request dazu. Ein Eintrag ohne Import scheitert in
+ * tests/lint/grenzen.test.ts.
+ */
+export const electronExceptions = [
+  'src/main/app/autopilot-cache.ts',
+  'src/main/app/host-parts.ts',
+  'src/main/app/mcp-server-mode.ts',
+  'src/main/app/remote-host.ts',
+  'src/main/app/test-remote-control.ts',
+  // Der PTY-Helfer unter Windows ist ein `utilityProcess` (architecture/93).
+  'src/main/adapters/node-pty/win32/pty.ts'
+]
 /** Tasten am Fenster nur über `useWindowKey` (user-interface/03): Es fragt den Stapel der Overlays, Esc schließt das oberste. */
 export const windowKeyFile = 'src/renderer/src/composables/use-window-key.ts'
 /** Andere Zuhörer an `window` und `document` und `setInterval` nur über `useDomEvent`/`useInterval` (architecture/100). */
@@ -85,8 +100,9 @@ const nodeSystem = {
  * die Zeile (sonst gilt sie für src/**), `messageIn` ändert die Meldung für einen Glob. Tests sind frei, außer bei
  * `tests: true` (auch Tests) und `tests: 'only'` (nur Tests, mit `patterns` auch Testhilfen, tests/lint und E2E).
  * `paths` und `patterns` gehen an `no-restricted-imports`, die obere Zeile gewinnt bei gleichem Namen.
- * `source` meldet dieselbe Quelle in `import('…')` und `type X = import('…').Y`, die `no-restricted-imports` nicht
- * besucht: ein regulärer Ausdruck ohne Schrägstrich (esquery kennt dort keinen), `[^\w-]` steht für ihn.
+ * `source` meldet dieselbe Quelle in `import('…')`, `type X = import('…').Y` und über `createRequire`, die
+ * `no-restricted-imports` nicht besucht: ein regulärer Ausdruck ohne Schrägstrich (esquery kennt dort keinen),
+ * `[^\w-]` steht für ihn.
  */
 export const allowedModules = {
   sdk: {
@@ -116,15 +132,15 @@ export const allowedModules = {
     tests: true,
     message: 'Das Plattform-Objekt kommt aus dem Zusammenbau (src/main/app/compose.ts), nicht per Import.'
   },
-  // Auch als Typ (architecture/31). Fenster, Menüs und Aufzeichnung sind Ports (architecture/93); die einzige Ausnahme, der
-  // PTY-Helfer unter Windows (`utilityProcess`), steht in eslint-suppressions.json.
+  // Auch als Typ (architecture/31). Fenster, Menüs und Aufzeichnung sind Ports (architecture/93); die Ausnahmen, auch im
+  // Zusammenbau, nennt `electronExceptions`.
   electron: {
     paths: ['electron'],
     patterns: ['electron/*'],
     source: '^electron([^\\w-].*)?$',
-    allowed: ['src/main/app/**', 'src/main/adapters/electron/**', 'src/preload/**'],
+    allowed: ['src/main/adapters/electron/**', 'src/preload/**', ...electronExceptions],
     message:
-      'electron steht im Hauptprozess nur in src/main/app und src/main/adapters/electron. Sonst gilt ein Port aus src/main/ports, etwa Page statt WebContents.',
+      'electron steht im Hauptprozess nur in src/main/adapters/electron und in den Dateien aus electronExceptions (eslint.config.js). Sonst gilt ein Port aus src/main/ports, etwa Page statt WebContents.',
     messageIn: {
       'src/renderer/**': 'Die Oberfläche importiert electron nicht: Zugang über api.* (Vertrag in src/shared/contract).'
     }
@@ -229,17 +245,18 @@ export const allowedModules = {
     message:
       'Den Stand des Hauptbereichs lesen und ändern die Stores view, viewTabs, viewPanes und viewOpen (stores/view*.ts), nicht viewFrame.'
   },
-  // Tests importieren über @src, @tests und @fixtures (tsconfig.base.json), nicht über vier oder mehr ../ (quality/35).
+  // Tests importieren über @src, @tests, @fixtures und @scripts (tsconfig.base.json), nicht über vier oder mehr ../ (quality/35).
   deepRelative: {
     patterns: { regex: String.raw`^(\.\./){4}` },
     tests: 'only',
-    message: 'Kein Import mit vier oder mehr ../ in Tests: @src/…, @tests/… oder @fixtures/…'
+    message: 'Kein Import mit vier oder mehr ../ in Tests: @src/…, @tests/…, @fixtures/… oder @scripts/…'
   },
   // Die Aliase kennen nur Vitest und die Test-tsconfigs; electron-vite baut src/ ohne sie (quality/35).
   testAliases: {
-    patterns: { regex: '^@(src|tests|fixtures)/' },
-    source: '^@(src|tests|fixtures)[^\\w-]',
-    message: 'Die Aliase @src, @tests und @fixtures gelten nur in Tests: Der Quelltext importiert relativ.'
+    patterns: { regex: '^@(src|tests|fixtures|scripts)/' },
+    source: '^@(src|tests|fixtures|scripts)[^\\w-]',
+    message:
+      'Die Aliase @src, @tests und @fixtures gelten nur in Tests: Der Quelltext importiert relativ. Ebenso @scripts.'
   },
   // Die Clickdummy-Werkbank (user-interface/14) ist kein Teil der App, auch nicht über ihren Alias @clickdummy. Eine Zeile
   // hier statt einer Zone in fallow, weil fallow .scratch/ nicht liest (ignorePatterns in .fallowrc.jsonc).
@@ -333,6 +350,18 @@ const allowedCalls = {
     selectors: ['Literal[value=/^(claude|claude-code|codex)$/i]'],
     in: ['src/main/providers/**', 'src/main/sessions/**', 'src/shared/sessions/**'],
     message: 'Der gemeinsame Zugriff entscheidet über Fähigkeiten. Anbieternamen gehören in den Zusammenbau.'
+  },
+  // Das Mini-Brain ist rein (agents-actors-and-personas/71): Uhr und Zufall kommen als Eingabe, sonst ergäbe das
+  // Nachspielen des Journals ein anderes Weltbild. Wen das Modul importiert, prüft fallow (Zone `agents-shared`).
+  agentsPure: {
+    selectors: [
+      "CallExpression[callee.object.name='Date'][callee.property.name='now']",
+      "NewExpression[callee.name='Date'][arguments.length=0]",
+      "CallExpression[callee.object.name='Math'][callee.property.name='random']",
+      "CallExpression[callee.object.name='crypto']"
+    ],
+    in: ['src/shared/agents/**'],
+    message: 'src/shared/agents ist rein: Zeit und Kennungen gibt die Laufzeit (src/main/agents) hinein.'
   },
   // Nur der Zusammenbau, die IPC-Schicht und die Hülle der App nehmen Anfragen der Oberfläche an.
   ipcMain: {
@@ -597,8 +626,28 @@ const forbiddenAt = (place, forTests) =>
 const messageAt = (row, place) =>
   Object.entries(row.messageIn).find(([glob]) => covers([glob], place))?.[1] ?? row.message
 const patternOf = ({ patterns }) => (Array.isArray(patterns) ? { group: patterns } : patterns)
+/** Das Attribut `field` ist die Quelle, als Text oder mit Backticks ohne Ausdruck. */
+const sourceIn = (field, source) => [
+  `[${field}.value=/${source}/]`,
+  `[${field}.expressions.length=0][${field}.quasis.0.value.cooked=/${source}/]`
+]
+/**
+ * Was `createRequire` liefert, kann jeden Namen tragen (`require`, `load`): In einer Datei, die es nennt, zählt darum
+ * jeder Aufruf eines Namens oder eines Aufrufs (`createRequire(…)('…')`), auch mit `as` oder `!`, mit der Quelle als
+ * erstem Argument. Methoden wie `map.get('…')` laden nichts; ein Lader als Eigenschaft (`m.load('…')`) bleibt darum
+ * unerkannt. `require` ohne `createRequire` meldet `no-require-imports`.
+ */
 const sourcesOf = ({ source }) =>
-  source ? [`ImportExpression[source.value=/${source}/]`, `TSImportType[source.value=/${source}/]`] : []
+  source
+    ? [
+        ...sourceIn('source', source).map((value) => `ImportExpression${value}`),
+        `TSImportType[source.value=/${source}/]`,
+        ...sourceIn('arguments.0', source).map(
+          (value) =>
+            `Program:has(Identifier[name='createRequire']) CallExpression[callee.type=/^(Identifier|CallExpression|TSAsExpression|TSNonNullExpression)$/]${value}`
+        )
+      ]
+    : []
 function rulesAt(place, forTests) {
   const here = forbiddenAt(place, forTests).map((row) => ({ row, message: messageAt(row, place) }))
   const paths = here

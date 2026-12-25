@@ -1,8 +1,9 @@
 <script setup lang="ts">
+import RemoteChoices from './RemoteChoices.vue'
 import RemotePanel from './RemotePanel.vue'
-import { computed, onMounted, ref, useTemplateRef } from 'vue'
+import { computed, nextTick, onMounted, ref, useTemplateRef } from 'vue'
 import { useInterval } from '../../composables/use-dom-event'
-import type { RemoteInfo, RemoteSettings } from '../../../../shared/remote'
+import type { RemoteInfo, RemoteSettings, RemoteUnsaved } from '../../../../shared/remote'
 import { Smartphone } from '@lucide/vue'
 import { useDomEvent } from '../../composables/use-dom-event'
 import { remoteText } from '../../../../shared/i18n/remote'
@@ -14,16 +15,25 @@ defineProps<{ inert?: boolean }>()
 const store = useNativeChatStore()
 const t = computed(() => remoteText(currentLanguage()))
 const button = useTemplateRef('button')
+const panel = useTemplateRef('panel')
 const open = ref(false)
 const pending = ref(false)
 const share = ref<RemoteInfo>()
 const error = ref('')
+/** Der Entzug, der gilt, aber nicht gespeichert ist: immer aus der letzten Antwort des Rechners, nie selbst gemerkt. */
+const unsaved = ref<RemoteUnsaved['reason']>()
+type Reply = Awaited<ReturnType<typeof store.remote>>
+function show(reply: Reply) {
+  unsaved.value = reply.unsaved
+  if ('url' in reply) share.value = reply
+  else if (reply.reason === 'off') share.value = undefined
+}
 async function inspect() {
   if (pending.value) return
   const before = share.value
   try {
     const reply = await store.remote({ enabled: true, inspect: true })
-    if (before === share.value && !pending.value) share.value = 'url' in reply ? reply : undefined
+    if (before === share.value && !pending.value) show(reply)
   } catch {
     if (open.value) error.value = t.value.unavailable
   }
@@ -35,23 +45,36 @@ function toggle() {
   open.value = !open.value
   if (open.value) void inspect()
 }
+function close() {
+  open.value = false
+  button.value?.focus({ preventScroll: true })
+}
+const isUnsaved = (reply: object): reply is RemoteUnsaved =>
+  'reason' in reply && (reply.reason === 'removal-unsaved' || reply.reason === 'right-unsaved')
 async function change(enabled: boolean, options: Omit<RemoteSettings, 'enabled'> = {}) {
+  if (pending.value) return
   pending.value = true
   error.value = ''
+  let withdrawn = false
   try {
-    const reply = await store.remote({
-      enabled,
-      ...options
-    })
-    if ('reason' in reply) {
-      if (reply.reason === 'off') share.value = undefined
-      else error.value = t.value[reply.reason]
-    } else share.value = reply
+    const reply = await store.remote({ enabled, ...options })
+    show(reply)
+    if (isUnsaved(reply)) withdrawn = true
+    else if ('reason' in reply && reply.reason !== 'off') error.value = t.value[reply.reason]
   } catch {
     error.value = t.value.unavailable
   } finally {
     pending.value = false
   }
+  // Der Entzug gilt schon: Der Dialog zeigt den Stand ohne das Gerät oder das Recht.
+  if (withdrawn) await inspect()
+  await keepFocus()
+}
+/** Verschwand der fokussierte Knopf mit der Antwort, bekommt der Dialog den Fokus: Esc schließt ihn weiter. */
+async function keepFocus() {
+  await nextTick()
+  const element: unknown = panel.value?.$el
+  if (element instanceof HTMLElement && document.activeElement === document.body) element.focus({ preventScroll: true })
 }
 </script>
 <template>
@@ -69,11 +92,13 @@ async function change(enabled: boolean, options: Omit<RemoteSettings, 'enabled'>
   </button>
   <NativePopover
     v-if="open && button"
+    ref="panel"
     :anchor="button"
     :width="360"
     right
     class="remote"
     role="region"
+    tabindex="-1"
     :aria-label="t.title"
     @dismiss="open = false"
   >
@@ -82,10 +107,8 @@ async function change(enabled: boolean, options: Omit<RemoteSettings, 'enabled'>
     <p v-else>{{ t.intro }}</p>
     <p v-if="pending && !share" role="status">{{ t.pairing }}</p>
     <p v-if="error" role="alert">{{ error }}</p>
-    <button class="button" type="button" :disabled="pending" @click="change(!share)">
-      {{ share ? t.stop : t.start }}
-    </button>
-    <button class="button quiet" type="button" @click="open = false">{{ t.close }}</button>
+    <p v-if="unsaved" role="alert">{{ t[unsaved] }}</p>
+    <RemoteChoices :shared="!!share" :pending="pending" :unsaved="!!unsaved" @change="change" @close="close" />
   </NativePopover>
 </template>
 <style scoped>

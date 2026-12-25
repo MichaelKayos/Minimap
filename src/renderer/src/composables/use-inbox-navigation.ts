@@ -6,6 +6,7 @@ import { useInboxDeferrals, useInboxSearch } from '../stores/inbox-deferrals'
 import { useInboxStore } from '../stores/inbox'
 import { useInboxViewStore } from '../stores/inbox-view'
 import { useInboxAttentionStore } from '../stores/inbox-attention'
+import { useInboxAgents } from '../stores/inbox-agents'
 import { useInboxDelivery } from '../stores/inbox-delivery'
 import type { InboxPreferences } from '../../../shared/agent-inbox/view-memory'
 
@@ -20,6 +21,7 @@ export function useInboxNavigation(root: Ref<HTMLElement | null>, conversation: 
   const memory = useInboxViewStore()
   const attention = useInboxAttentionStore()
   const delivery = useInboxDelivery()
+  const agents = useInboxAgents()
   const search = useInboxSearch()
   const reminders = useInboxDeferrals()
   const ready = computed(() => inbox.loaded && memory.ready && reminders.ready)
@@ -31,7 +33,8 @@ export function useInboxNavigation(root: Ref<HTMLElement | null>, conversation: 
       delivery.snapshot.deliveries,
       delivery.snapshot.pausedThreads,
       memory.pinned,
-      attention.deferred
+      attention.deferred,
+      agents.agents
     )
   )
   const filter = computed<InboxFilter>(() => state.value.filter ?? (lists.value.needs.length ? 'needs' : 'all'))

@@ -1,95 +1,46 @@
-// Liest die Spur eines Plans aus den Dateien, die es ohnehin gibt: Anforderungen und Gates im Plan,
-// `**Anforderungen:**` und Belege in den Tickets (docs/wertstrom/artefakte.md). Schreibt nichts.
-// Gelesen wird mit demselben Modul wie auf der Projektkarte; hier stehen die Lücken und der Bericht.
-import {
-  isBlank,
-  isDecided,
-  isProven,
-  isSkipped,
-  linkRequirements,
-  readPlan,
-  readTicket,
-  ticketsOfPlan
-} from '../../src/shared/workflow/plan-trace.ts'
+// Der Bericht zur Spur eines Plans: gibt jeder Lücke ihre Wörter und schreibt alles für das Terminal. Gelesen und geprüft
+// wird mit den Modulen der App (`plan-trace.ts` und `plan-gaps.ts` in src/shared/workflow/). Schreibt nichts.
 
-export { readPlan, readTicket }
+/** Eine einzelne Kennung; sonst ist `subject` ein Bereich, wie er im Ticket steht, und trifft vielleicht nur zum Teil zu. */
+const isSingleId = (subject) => /^A\d+$/u.test(subject)
 
-function requirementGaps(row) {
-  if (row.dropped)
-    return row.tickets.map((t) => ({ kind: 'gestrichen', where: t, text: `nennt die gestrichene ${row.id}` }))
-  const gaps = []
-  if (!row.sourced) gaps.push({ kind: 'quelle', where: row.id, text: 'hat keine Quelle' })
-  if (!row.priority) gaps.push({ kind: 'rang', where: row.id, text: 'hat keinen Rang (muss, soll, kann)' })
-  if (row.priority !== 'kann' && row.priority !== 'soll' && !row.tickets.length)
-    gaps.push({ kind: 'ticket', where: row.id, text: 'hat kein Ticket' })
-  return gaps
+/** Je Art einer Lücke, was dem Ort fehlt. */
+const words = {
+  abschnitt: ({ subject }) => `${subject} ${subject === 'Anforderungen' ? 'fehlen' : 'fehlt'}`,
+  doppelt: () => 'kommt mehrfach vor',
+  gestrichen: ({ subject }) =>
+    isSingleId(subject) ? `nennt die gestrichene ${subject}` : `nennt im Bereich ${subject} gestrichene Kennungen`,
+  quelle: () => 'hat keine Quelle',
+  rang: () => 'hat keinen Rang (muss, soll, kann)',
+  ticket: () => 'hat kein Ticket',
+  unbekannt: ({ subject }) =>
+    isSingleId(subject)
+      ? `nennt ${subject}, die der Plan nicht kennt`
+      : `nennt im Bereich ${subject} Kennungen, die der Plan nicht kennt`,
+  bereich: ({ subject }) => `nennt den Bereich ${subject}, der sich nicht aufzählen lässt (zu groß oder rückwärts)`,
+  ohneBezug: () => 'nennt keine Anforderung',
+  kriterien: () => 'hat keine Abnahmekriterien',
+  beleg: ({ subject }) => `ohne Beleg: ${subject}`,
+  gate: ({ problem, verdict }) => gateWords[problem] ?? verdict
+}
+const gateWords = {
+  'no-verdict': 'ohne Urteil',
+  'no-evidence': 'ohne Beleg',
+  'no-reason': 'übersprungen ohne Grund'
 }
 
-/** Offen darf ein Kriterium nur sein, solange weder Häkchen noch Status etwas anderes behaupten. */
-function evidenceGaps({ file, criteria, status }) {
-  return criteria
-    .filter((c) => !isProven(c) && (c.done || status === 'resolved'))
-    .map((c) => ({ kind: 'beleg', where: file, text: `ohne Beleg: ${c.text}` }))
-}
+/** Die Spur mit einem Text je Lücke, so wie `--json` sie ausgibt. */
+export const withTexts = (result) => ({
+  ...result,
+  gaps: result.gaps.map((gap) => ({ kind: gap.kind, where: gap.where, text: words[gap.kind](gap) }))
+})
 
-function ticketGaps(ticket, known) {
-  const gaps = []
-  for (const id of ticket.requirements)
-    if (!known.has(id))
-      gaps.push({ kind: 'unbekannt', where: ticket.file, text: `nennt ${id}, die der Plan nicht kennt` })
-  if (known.size && !ticket.requirements.length)
-    gaps.push({ kind: 'ohneBezug', where: ticket.file, text: 'nennt keine Anforderung' })
-  if (!ticket.criteria.length) gaps.push({ kind: 'kriterien', where: ticket.file, text: 'hat keine Abnahmekriterien' })
-  return [...gaps, ...evidenceGaps(ticket)]
-}
-
-function gateGaps(gates) {
-  const gap = (g, text) => ({ kind: 'gate', where: g.id, text })
-  return gates.flatMap((g) => {
-    if (!isDecided(g)) return [gap(g, isBlank(g.verdict) ? 'ohne Urteil' : g.verdict)]
-    if (!isBlank(g.evidence)) return []
-    return [gap(g, isSkipped(g) ? 'übersprungen ohne Grund' : 'ohne Beleg')]
-  })
-}
-
-/** Verbindet Plan und Tickets. `tickets` darf fremde enthalten; es zählen nur die mit Link auf den Plan. */
-export function trace(plan, planFile, tickets) {
-  const own = ticketsOfPlan(planFile, tickets)
-  const sum = (list, key) => list.reduce((total, t) => total + t[key], 0)
-  const rows = linkRequirements(plan, own).map((r) => ({
-    ...r,
-    tickets: r.tickets.map((t) => t.file),
-    criteria: sum(r.tickets, 'criteria'),
-    proven: sum(r.tickets, 'proven')
-  }))
-  const active = rows.filter((r) => !r.dropped)
-  const criteria = own.flatMap((t) => t.criteria)
-  const known = new Set(rows.map((r) => r.id))
-  const absent = plan.missing.map((name) => ({ kind: 'abschnitt', where: 'Plan', text: `${name} fehlt` }))
-  for (const id of new Set(rows.map((r) => r.id).filter((name, i, all) => all.indexOf(name) !== i)))
-    absent.push({ kind: 'doppelt', where: id, text: 'kommt mehrfach vor' })
-  if (!rows.length) absent.push({ kind: 'abschnitt', where: 'Plan', text: 'Anforderungen fehlen' })
-  return {
-    title: plan.title,
-    requirements: rows,
-    gates: plan.gates,
-    outcome: plan.outcome,
-    coverage: {
-      requirements: { total: active.length, withTicket: active.filter((r) => r.tickets.length).length },
-      criteria: { total: criteria.length, proven: criteria.filter(isProven).length }
-    },
-    gaps: [
-      ...absent,
-      ...rows.flatMap(requirementGaps),
-      ...own.flatMap((t) => ticketGaps(t, known)),
-      ...gateGaps(plan.gates)
-    ]
-  }
-}
+/** Zahl und Wort, bei genau einem in der Einzahl. */
+const counted = (count, one, many) => `${count} ${count === 1 ? one : many}`
 
 const open = ({ criteria }) =>
   criteria.proven < criteria.total
-    ? `Noch ohne Beleg: ${criteria.total - criteria.proven} Kriterien.`
+    ? `Noch ohne Beleg: ${counted(criteria.total - criteria.proven, 'Kriterium', 'Kriterien')}.`
     : 'Alle Kriterien belegt.'
 
 /** Die Ausgabe für das Terminal, als Markdown lesbar. */
@@ -115,7 +66,7 @@ export function report(result) {
     `Gates: ${gates.map((g) => `${g.id} ${g.verdict}`).join(', ') || 'keine eingetragen'}`,
     `Wirkung: ${result.outcome ? 'eingetragen' : 'offen'}`,
     '',
-    gaps.length ? `## ${gaps.length} Lücken` : `Keine Lücke in der Struktur. ${open(coverage)}`,
+    gaps.length ? `## ${counted(gaps.length, 'Lücke', 'Lücken')}` : `Keine Lücke in der Struktur. ${open(coverage)}`,
     ...(gaps.length
       ? ['', ...gaps.map((g) => `- ${g.where.startsWith('.scratch/') ? short(g.where) : g.where}: ${g.text}`)]
       : []),

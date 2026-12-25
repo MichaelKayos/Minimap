@@ -2,12 +2,13 @@ import { claimProof } from './claim-proof'
 import { childEntry, ROOT_ENTRY, type AbsolutePath } from '../../shared/brands'
 import type { EnvironmentFiles } from '../ports/environment-files'
 import type { InboxConnection, InboxIdentity, InboxLease, InboxPeer, InboxResult } from '../ports/inbox-host'
-import type { InboxJournal, JournalRefusal, OpenInboxJournal } from '../ports/inbox-journal'
+import type { InboxJournal, JournalRefusal, OpenDeliveryJournal, OpenInboxJournal } from '../ports/inbox-journal'
 import type { GitInbox } from '../ports/git'
 import type { InboxThreadWriter } from './thread-writer'
-import type { PublicationRequest } from './publication'
+import { publishedUnder, type PublicationRequest } from './publication'
 import { sameBranch, resolveInboxRoot, type RootDependencies, type InboxRoot } from './inbox-root'
 import { createInboxScanner, hasDeliveryRequests, type InboxScan } from './scan'
+import { messageEnvironments, needsEnvironment } from './message-environments'
 import { appendReceipt, previousCheckpoint, reconcile, saveCheckpoint, type PendingPublication } from './checkpoint'
 
 type PendingPublicationBase = Omit<PendingPublication, 'origin'>
@@ -81,6 +82,7 @@ export function createInboxCoordinator(parts: Parts) {
   const deliveries = parts.host.journal('delivery')
   const publications = parts.host.journal('publication')
   const checkpoints = parts.host.journal('checkpoint')
+  const environments = messageEnvironments(parts.host.journal('environment'))
 
   function election(root: InboxRoot) {
     const pending = leases.get(root.id)
@@ -129,9 +131,20 @@ export function createInboxCoordinator(parts: Parts) {
     const found = await acquire(context)
     return 'reason' in found ? found : { value: found.value }
   }
-  async function writable(context: AbsolutePath) {
+  /** Der Stamm mit seiner Kennung, wenn dieser Prozess dort schreibt; sonst, warum nicht. */
+  async function holding(context: AbsolutePath): Promise<InboxResult<InboxRoot>> {
     const found = await acquire(context)
-    return 'value' in found && found.lease.owner ? found.value.root : undefined
+    if ('reason' in found) return found
+    return found.lease.owner ? { value: found.value } : busy
+  }
+  /** Wie `holding`, nur der Ordner. */
+  async function owned(context: AbsolutePath): Promise<InboxResult<AbsolutePath>> {
+    const found = await holding(context)
+    return 'value' in found ? { value: found.value.root } : found
+  }
+  async function writable(context: AbsolutePath) {
+    const found = await owned(context)
+    return 'value' in found ? found.value : undefined
   }
 
   async function connect(context: AbsolutePath, identity?: InboxIdentity): Promise<InboxResult<InboxConnection>> {
@@ -156,10 +169,11 @@ export function createInboxCoordinator(parts: Parts) {
     }
   }
 
-  const openDelivery: OpenInboxJournal = async (context) => {
-    const found = await acquire(context)
-    if ('reason' in found || !parts.desktop || !found.lease.owner) return unavailable
-    return deliveries(found.value.root)
+  const openDelivery: OpenDeliveryJournal & Pick<OpenInboxJournal, 'inspect'> = async (context) => {
+    if (!parts.desktop) return unavailable
+    const found = await holding(context)
+    if ('value' in found) return deliveries(found.value.root)
+    return found.reason === 'unavailable' || found.reason === 'busy' ? busy : unavailable
   }
   if (deliveries.inspect) openDelivery.inspect = deliveries.inspect
 
@@ -278,6 +292,8 @@ export function createInboxCoordinator(parts: Parts) {
           const result = await parts.writer.publish(root.root, log, command, active, {
             witness,
             before: async ({ messageId: id, threadId, fingerprint }) => {
+              // Zuerst: Steht die Nachricht im Chat, steht auch fest, aus welchem Fenster sie kam.
+              if (needsEnvironment(command) && !(await environments.remember(root.root, id, context))) return false
               const event = await appendReceipt(
                 journal,
                 root,
@@ -316,6 +332,20 @@ export function createInboxCoordinator(parts: Parts) {
     )
   }
 
+  /** Welche Nachrichten dieser Rechner für `actor` unter diesen Schlüsseln veröffentlichte oder zu schreiben begann. */
+  function published(root: InboxRoot, actor: string, keys: readonly string[]) {
+    return run(root.root, async () => {
+      const log = await publications(root.root)
+      if ('reason' in log) return log
+      try {
+        const requests = keys.map((idempotencyKey) => ({ inboxId: root.id, actor, idempotencyKey }))
+        return publishedUnder(log, parts.files.hash.sha256OfText, requests)
+      } finally {
+        await log.close()
+      }
+    })
+  }
+
   async function dispose() {
     closed = true
     await Promise.all(tails.values())
@@ -333,6 +363,8 @@ export function createInboxCoordinator(parts: Parts) {
     resolve,
     // Nur die registrierte Zuordnung. Kein Besitzerwechsel und keine Zustellung für lokale Prüfnotizen.
     reviewRoot: (context: AbsolutePath) => resolveInboxRoot(parts, context),
+    holding,
+    owned,
     writable,
     journal,
     openDelivery,
@@ -340,6 +372,9 @@ export function createInboxCoordinator(parts: Parts) {
     scan,
     inspectCurrent: (root: InboxRoot) => inspect(root.root, undefined, root.checkout, root.id),
     publish,
+    published,
+    /** Aus welcher Umgebung der Mensch dem mitgelieferten Agenten schrieb, je Nachricht. */
+    environmentsOf: (root: InboxRoot) => run(root.root, () => environments.read(root.root)),
     acknowledge,
     onCommand(receive: Handler) {
       handler = receive

@@ -8,7 +8,7 @@ import type { Session } from '../../shared/session'
 import type { OpenEnvironment } from '../ports/window-registry'
 import { deliverPrompt } from '../terminal'
 import { bracketedPaste } from '../../shared/prompts/encode/terminal'
-import { showsEmptyPrompt } from '../../shared/rename/prompt-screen'
+import { promptReaderOf } from '../../shared/rename/prompt-screen'
 import type { RemoteSources } from './sources'
 
 const keys = {
@@ -24,12 +24,6 @@ const keys = {
 }
 const frame = (identity: string | undefined, screen: TerminalScreen) =>
   JSON.stringify([identity, screen.cursorRow, screen.cursorColumn, screen.rows])
-function acceptsInput(
-  listed: import('../../shared/sessions/listed-activity').ListedNow | undefined,
-  screen: TerminalScreen
-) {
-  return listed?.location === 'background' && listed.status === 'free' && showsEmptyPrompt(screen, listed.name)
-}
 /**
  * Was das Handy zuletzt sah. `run`: das Terminal und ob die Session darin arbeitet; `since`: die erste Nummer, seit der
  * beides gilt. Strg+C meint den Lauf, alles andere genau diesen Bildschirm.
@@ -55,6 +49,7 @@ export function terminalAccess(
   const tickets = new Map<string, Ticket>()
   return (session: Session, environment: OpenEnvironment, live: () => boolean) => {
     const { id } = session
+    const reader = promptReaderOf(session.providerId)
     const root = environment.path
     const key = JSON.stringify([root, id])
     const inWindow = () => {
@@ -84,7 +79,7 @@ export function terminalAccess(
         // Das Lesen dauert: Inzwischen kann die Freigabe enden oder das Projekt zugehen.
         return live() ? view : undefined
       }
-      const writable = acceptsInput(listed, screen)
+      const writable = !!reader?.isFree(listed) && reader.showsEmptyPrompt(screen, listed.name)
       return rendered(screen, connection.identity, writable, status)
     }
     function rendered(
@@ -159,9 +154,10 @@ export function terminalAccess(
         const connection = target.value
         tickets.delete(key)
         if ('keys' in input) return written(connection.write(input.keys))
-        if (!ticket.writable) return { reason: 'unsuited' }
+        if (!reader || !ticket.writable) return { reason: 'unsuited' }
         const delivered = await deliverPrompt(
           {
+            input: reader,
             current,
             stillAllowed: async () => current(),
             verifyTarget: () => list.sessionInEnvironment(root, id),
@@ -180,7 +176,9 @@ export function terminalAccess(
       return { reason: 'unsuited' }
     }
     async function send(prompt: string, version: number): Promise<RemoteReceipt> {
-      if (/^[!/#]|[\p{Cc}]/u.test(prompt.replaceAll('\n', ' '))) return { reason: 'unsuited' }
+      if (!reader) return { reason: 'unsuited' }
+      if (reader.readsAsCommand(prompt)) return { reason: 'command' }
+      if (/\p{Cc}/u.test(prompt.replaceAll('\n', ' '))) return { reason: 'unsuited' }
       return apply(version, { prompt })
     }
     return { read, send, act }

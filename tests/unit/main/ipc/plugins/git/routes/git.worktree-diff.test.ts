@@ -42,7 +42,8 @@ function setup(environment: string | undefined) {
       {
         reviewProfile: workflowStores().reviewProfile,
         worktrees: { diff, commitContent, announceNextLook },
-        platform: 'posix'
+        // Vorbereiten und Verwerfen kommen hier nicht vor.
+        holds: {}
       } as unknown as RouteGit[7]
     )
   })

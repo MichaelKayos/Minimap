@@ -15,7 +15,7 @@ function open(id: SessionId) {
 }
 </script>
 <template>
-  <span v-if="!entry.confirmed" class="hint">{{ l.noEvidence }}</span>
+  <span v-if="!entry.confirmed" class="hint">{{ entry.notSent ? l.notSent : l.noEvidence }}</span>
   <button
     v-if="entry.session"
     class="button quiet"

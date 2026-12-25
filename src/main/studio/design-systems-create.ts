@@ -14,8 +14,8 @@ import { linkText } from '../../shared/studio/design-system-files'
 import { designSystemPrototype } from '../../shared/studio/design-system-link'
 import type { StudioWriteReason } from '../../shared/studio/model'
 import type { EnvironmentFiles } from '../ports/environment-files'
-import { readDesignText, renameDesignText } from './design-system-text'
-import { DESIGN_SYSTEMS_FOLDER, MAX_DESIGN_BYTES, designSource } from './design-systems-read'
+import { MAX_DESIGN_BYTES, readDesignText, renameDesignText } from './design-system-text'
+import { DESIGN_SYSTEMS_FOLDER, designSource } from './design-systems-read'
 import { createPrototype } from './write'
 
 /** So groß darf eine Musterseite beim Duplizieren werden (wie ein Prototyp mit Token-Block). */

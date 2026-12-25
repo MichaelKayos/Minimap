@@ -121,6 +121,24 @@ describe('Abhängigkeiten aus dem Repo', () => {
   })
 })
 
+describe('Große Dateien', () => {
+  // Je unter 1 MB, der Grenze je Datei; mit quadratischem Aufwand dauert jede davon viele Sekunden.
+  const size = 100_000
+  it.each([
+    ['offene Klammern', `**Blocked by:** ${'('.repeat(size)}`],
+    ['offene Klammern hinter Links', `**Blocked by:** ${'('.repeat(size)}[02](a)`],
+    ['offene Links', `**Blocked by:** ${'[1]('.repeat(size)}`],
+    ['Codezäune', '```\n'.repeat(size)],
+    ['Abschnitte „Comments“', '## Comments\n'.repeat(size / 4)],
+    ['Rauten in einer Überschrift', `## a${'#'.repeat(size)}b`],
+    ['Leerzeichen in einem Abschnitt', `## a\n${' '.repeat(size)}b`]
+  ])('%s: lesbar in linearer Zeit', (_name, text) => {
+    const start = performance.now()
+    expect(readTicket(entryPath('b/x/issues/01-a.md'), text, '')).toBeDefined()
+    expect(performance.now() - start).toBeLessThan(3000)
+  })
+})
+
 describe('Tickets ändern', () => {
   it('legt Frontmatter an und lässt den Text gleich', () => {
     const changed = setField(legacy, 'stage', 'build')
@@ -314,6 +332,23 @@ describe('Feature bearbeiten', () => {
     expect(editFeatureSpec(before, { title: 'Alpha' }, { title: 'Alpha', description: '' })).toBe(
       featureMarkdown('Alpha', '', 'Tickets')
     )
+  })
+})
+
+describe('Überschriften mit Rauten und Leerraum', () => {
+  it.each([
+    ['## Titel ##  ', 'Titel'],
+    ['##\t # Titel # x #', '# Titel # x'],
+    ['## ##', '#'],
+    ['##  ', '']
+  ])('%j heißt %j', (line, heading) => {
+    expect(readTicket(entryPath('b/x/issues/01-a.md'), `${line}\nText`, '')?.sections).toEqual([
+      { heading, body: 'Text' }
+    ])
+  })
+
+  it.each(['## ', '##Titel', '####### Titel', '## a\u2028b'])('%j ist keine Überschrift der Ebene 2', (line) => {
+    expect(readTicket(entryPath('b/x/issues/01-a.md'), `${line}\nText`, '')?.sections).toEqual([])
   })
 })
 

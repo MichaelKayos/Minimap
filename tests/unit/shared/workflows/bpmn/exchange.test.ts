@@ -56,6 +56,32 @@ describe('BPMN-Austausch', () => {
     expect(xml).toContain('mm:settings')
     expect(readBpmn(xml)).toMatchObject({ definition: graph })
   })
+  it.each([
+    ['U+2028', '\u2028', '&#8232;'],
+    ['U+0085', '\u0085', '&#133;'],
+    ['einen Wagenrücklauf', '\r', '&#13;'],
+    ['Wagenrücklauf und U+0085', '\r\u0085', '&#13;&#133;'],
+    ['einen Zeilenumbruch', '\n', '&#10;'],
+    ['einen Tabulator', '\t', '&#9;']
+  ])('erhält %s in Namen, Einstellungen und Bedingungen', (_, char, written) => {
+    const text = `a${char}b`
+    const [flow] = graph.flows
+    if (!flow) throw new Error('Verbindung fehlt')
+    const definition = {
+      ...graph,
+      name: text,
+      settings: { note: text },
+      nodes: graph.nodes.map((node) => ({ ...node, name: text, settings: { note: text } })),
+      flows: [{ ...flow, name: text, condition: text }]
+    }
+    const xml = write(definition)
+    expect(xml).toContain(`name="a${written}b"`)
+    expect(readBpmn(xml)).toMatchObject({ definition })
+  })
+  it('schreibt Text ohne Zeilenzeichen zeichengleich, damit Prüfsummen veröffentlichter Fassungen gelten', () => {
+    const name = "Ä ß – „x“ \u00a0\u2029\u{1f600} 'y'"
+    expect(write({ ...graph, name })).toContain(` name="${name}" mm:version="v2"`)
+  })
   it('liest ein fremdes Modell, verschiebt eine Aufgabe und öffnet es erneut', () => {
     const imported = readBpmn(foreign)
     if ('reason' in imported) throw new Error(imported.reason)
@@ -111,7 +137,7 @@ describe('BPMN-Austausch', () => {
   })
   it('verwirft fremde Einstellungen und unbekannte Aufgabentypen', () => {
     const text = write(graph)
-    expect(readBpmn(text.replace('mm:settings="', 'mm:settings="!'))).toEqual({ reason: 'xml' })
+    expect(readBpmn(text.replace('mm:settings="', 'mm:settings="!'))).toEqual({ reason: 'unsupported' })
     expect(readBpmn(text.replace('mm:kind="agent"', 'mm:kind="other"'))).toEqual({ reason: 'unsupported' })
     expect(readBpmn(text.replace('>Human</bpmn:flowNodeRef>', '>Missing</bpmn:flowNodeRef>'))).toEqual({
       reason: 'unsupported'
@@ -122,8 +148,37 @@ describe('BPMN-Austausch', () => {
       )
     ).toEqual({ reason: 'unsupported' })
   })
+  it.each(['process', 'serviceTask'])('nennt kaputtes JSON in den Einstellungen nicht unlesbares XML (%s)', (tag) => {
+    const [before = '', after = ''] = write(graph).split(new RegExp(`(?<=<bpmn:${tag} [^>]*mm:settings=")`))
+    expect(after).not.toBe('')
+    expect(readBpmn(before + '!' + after)).toEqual({ reason: 'unsupported' })
+  })
   it('verhindert das Schreiben von ungültigen XML-Zeichen und nicht serialisierbaren Einstellungen', () => {
     expect(writeBpmn({ ...graph, name: 'a\0b' })).toEqual({ reason: 'xml' })
     expect(writeBpmn({ ...graph, settings: { bad: 1n } })).toEqual({ reason: 'xml' })
+  })
+})
+
+describe('Tief verschachtelte Teilabläufe', () => {
+  const nested = (depth: number): WorkflowDefinition => ({
+    id: 'Tief',
+    name: 'Tief',
+    settings: {},
+    nodes: Array.from({ length: depth }, (_, i) => ({
+      ...box,
+      id: `N${i}`,
+      name: `N${i}`,
+      settings: {},
+      kind: 'subprocess' as const,
+      ...(i ? { parentId: `N${i - 1}` } : {})
+    })),
+    lanes: [],
+    flows: []
+  })
+
+  it('schreibt nur, was sich wieder lesen lässt', () => {
+    const shallow = writeBpmn(nested(400))
+    expect('text' in shallow && 'definition' in readBpmn(shallow.text)).toBe(true)
+    expect(writeBpmn(nested(500))).toEqual({ reason: 'xml' })
   })
 })

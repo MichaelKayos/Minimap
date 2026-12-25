@@ -2,6 +2,8 @@
 
 Stand: 24. Dezember 2026, auf `origin/main` `72fe200df`, Windows 11, Node 24.20.0, Electron 45.7.0. Frage aus E2 des [Plans Zielarchitektur](../../../specs/zielarchitektur.md): Startet der Kern unter reinem Node, und läuft das Programm der App ohne Anzeige?
 
+**Der Lauf `kern` liegt seit agenten-zugriff/37 als Prüfung in [tests/node-core](../../../../../tests/node-core/run.mjs)** (`npm run build && npm run test:kern`). Er nimmt den unveränderten Build und den Befehl `minimap autopilot` statt eines eigenen Einstiegs. Die Dateien hier bleiben für die übrigen Läufe des Spikes.
+
 ## Ergebnis
 
 1. **Der Kern ohne Fenster läuft unter reinem Node**, ohne eine Zeile im Quelltext zu ändern. Der unveränderte Build des Hauptprozesses, mit `node` gestartet, baut `composeHeadless` auf, meldet die Abos für Sessions, Worktrees, Board und Autopilot ohne Fehler an, meldet „bereit“ und baut sich geordnet ab (Exit 0, kein Fehler im Protokoll).

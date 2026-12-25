@@ -226,6 +226,11 @@ Eine Zeichenfläche über der ganzen App unter der Titelzeile, mit Laserpointer,
 _Avoid_: Canvas (eine Datei und ihre Ansicht), Board, Overlay
 _English_: Whiteboard
 
+**Whiteboard-Bibliothek**:
+Die Übersicht der Whiteboards mit Vorschau, Gruppen, Anheftungen, eigener Reihenfolge und Vorlagen, erreichbar über „Whiteboards“ im Ribbon. Sie hat zwei Speicherbereiche der Whiteboards (nicht der Speicherbereich eines _Anbieters_, der den Datenbestand eines Gesprächs bestimmt). „Projekt“ zeigt die `.canvas`-Dateien der Umgebung ohne Vorlagen, `node_modules` und verborgene Ordner außer `.minimap`, bis zu einer Grenze der Suche; neue liegen am Speicherort, Gruppen, Archiv und Vorlagen unter `.minimap/whiteboards/`, über Git teilbar. „Persönlich“ liegt im Profil und ist in jeder Umgebung dasselbe; das liest und ändert nur der Nutzer im Fenster, kein Agent und nicht die CLI. Anheftungen und Reihenfolge stehen in beiden Bereichen nur im Profil. Eine Gruppe ist kein Ordner: Ein Board gehört zu höchstens einer, seine Datei bleibt, wo sie ist. Eine Vorlage ist hier das Layout eines Boards, keine _Session-Vorlage_. Gehört zur Kern-Erweiterung `canvas`; das schnelle Zeichnen über der App läuft auch ohne sie. Im Code `src/shared/contract/whiteboard-library.ts` und `src/main/ipc/plugins/canvas/library/`.
+_Avoid_: Galerie, Boardliste, Sammlung
+_English_: Whiteboard library
+
 **Zusammenführen**:
 Was geschieht, wenn sich eine Canvas von außen ändert, während eigene Änderungen noch nicht geschrieben sind. Verglichen wird pro Knoten und Kante an der `id`: Eine Änderung nur auf einer Seite gilt; ändern beide Seiten verschiedene Felder, bleiben beide; dasselbe Feld ändert die Gegenseite (Claude), dann gewinnt die Änderung von außen, mit Hinweis und Rückgängig; gelöscht gegen geändert: die Änderung gewinnt. Regeln in der [Spec](docs/superpowers/specs/2026-12-04-canvas-design.md), Abschnitt „Zusammenführen pro `id`“.
 _Avoid_: Abgleichen, Überschreiben
@@ -365,6 +370,22 @@ Die Session, die der *Wächter* an einem Ticket startet und die es mit Subagents
 _Avoid_: Agent (allein), Worker
 _English_: Orchestrator (Code)
 
+**Factory**:
+Eine Arbeitsweise der Entwicklung für große Vorhaben (Skill `factory`): Der *Art-Director* startet je *Fachbereich* eine Cloud-Sitzung, alle arbeiten nebeneinander. Kein Teil der App; Minimap zeigt nur, was sie in Tickets, Plänen und Akten schreibt.
+_Avoid_: Fabrik, Schwarm
+
+**Art-Director**:
+Die Sitzung, die den Skill `factory` ausführt. Sie schneidet das Vorhaben, verteilt es, entscheidet, was der Plan hergibt, und berichtet dem Nutzer; sie baut und mergt nicht. Nur in Skills und Doku.
+_Avoid_: Haupt-Orchestrator
+
+**Leitstand**:
+Die Seite, auf der der Nutzer eine *Factory* überblickt und steuert: Kurzfassung, Fortschritt des ganzen Vorhabens, was hakt, was er entscheiden muss, und Knöpfe für Antwort und Tempo. Ein privates Artefakt außerhalb der App, das `npm run leitstand` aus den Laufdateien baut; als PDF hängt es an Berichten.
+_Avoid_: Statusseite, Dashboard
+
+**Fachbereich**:
+Eine Cloud-Sitzung der *Factory* mit einer Aufgabe, etwa Bau, Merge, Review, Improvement oder Release Readiness. Sie leitet ihre Unteragenten selbst; hier heißt sie auch Orchestrator, anders als der *Orchestrator* des Autopilots.
+_Avoid_: Rolle, *Bereich* (der ordnet Tickets)
+
 **Auslöserspalte**:
 Die Spalte, aus der der *Autopilot* Tickets abholt, ab Werk „Bereit“ (`ready`); nie die Zielspalte und keine Spalte der Triage. Beim Abholen rückt das Ticket in die Zielspalte; mit Worktree und außerhalb der Auslöserspalte gilt es als beansprucht.
 _Avoid_: Trigger-Spalte, Eingangsspalte
@@ -401,7 +422,7 @@ _Avoid_: Sperre, Reservierung, Zuweisung (die gehört dem Konto)
 _English_: Claim
 
 **Fastlane**:
-Der Vorrang eines Features oder Pull Requests vor den übrigen, von einem Menschen oder auf seinen Wunsch von einem Agenten gesetzt: am Feature `fastlane: true` in der `spec.md`, am Pull Request das Label `fastlane` auf GitHub. Kein Rang: Etwas trägt sie oder nicht. Epics tragen sie nicht. Arbeitet ein *Autopilot* daran, ruhen die Läufe der übrigen auf diesem Rechner, auch die des *Ticket-Autopiloten*, bis sie abgenommen ist oder auf einen Menschen wartet; Sessions des Nutzers ruhen nie.
+Der Vorrang eines Features oder Pull Requests vor den übrigen: am Feature `fastlane: true` in der `spec.md`, am Pull Request das Label `fastlane` auf GitHub. Den Vorrang vergibt nur der Mensch. Ein Agent trägt ihn höchstens ein, wenn der Mensch es ihm für genau dieses Stück aufgetragen hat; keine Operation für Agenten setzt ihn (E258, E264). Kein Rang: Etwas trägt sie oder nicht. Epics tragen sie nicht. Arbeitet ein *Autopilot* daran, ruhen die Läufe der übrigen auf diesem Rechner, auch die des *Ticket-Autopiloten*, bis sie abgenommen ist oder auf einen Menschen wartet; Sessions des Nutzers ruhen nie.
 _Avoid_: Eilig, Express, Priorität (das ist die Reihenfolge im Feature Backlog)
 _English_: Fastlane
 
@@ -528,7 +549,7 @@ Die öffentliche, versionierte Schnittstelle, über die Agenten mit Minimap arbe
 _English_: agent API
 
 **Aufrufer** (Agenten-API):
-Wer eine Operation der **Agenten-API** ruft, so wie Minimap ihn erkennt: ein **Minimap-Agent** (mit oder ohne Session) oder ein fremder Client mit benanntem Client-Token. Der Token des Rechners öffnet nur die Tür.
+Wer eine Operation der **Agenten-API** ruft, so wie Minimap ihn erkennt: ein **Minimap-Agent** (mit oder ohne Session) oder ein fremder Client mit benanntem Client-Token. Der Token des Rechners öffnet nur den **MCP-Endpunkt**; wer ruft, sagt er nicht.
 _English_: caller
 
 **Ansicht** (Agenten-API):
@@ -540,17 +561,47 @@ Ein Bild des Fensters, so wie der Nutzer es sieht (`view.capture`). Minimap spei
 _English_: glance
 
 **Steuern** (Agenten-API):
-Einem Nutzer etwas zeigen, mit der gleichnamigen Stufe des **Zugriffs**: eine Ansicht, Datei, Session oder ein Ticket öffnen, zurückgehen, eine Stelle markieren. Nie tippen, senden, anhängen, fortsetzen oder freigeben.
+Dem Nutzer etwas zeigen oder in seiner Umgebung etwas ändern, mit der gleichnamigen, höchsten Stufe des **Zugriffs**. Zeigen: eine Ansicht, Datei, Session oder ein Ticket öffnen, zurückgehen, eine Stelle markieren. Ändern: einen Autopiloten vorschlagen (`autopilots.propose`) oder das Produktmodell des Studios speichern (`ecs.edit`). Keine Operation tippt, sendet, hängt an, setzt fort oder gibt frei. Die Interaktionsseiten brauchen die Stufe nicht, sie sind je Ordner eingeschaltet (ADR 0047).
 _English_: control
 
 **Vorschlag** (Agenten-API):
-Was statt eines Wechsels der Ansicht erscheint, wenn ein **Aufrufer** steuert, während der Nutzer arbeitet: eine leise Zeile mit „Öffnen“, höchstens eine je Fenster.
+Was ein **Aufrufer** möchte und erst mit einem Klick des Nutzers geschieht. Beim Zeigen, während der Nutzer arbeitet: statt eines Wechsels der Ansicht eine leise Zeile mit „Öffnen“, höchstens eine je Fenster. Beim *Autopiloten*: ein Eintrag „Vorschlag von …“ oben in der Liste, der erst mit „Einschalten“ wirkt (`autopilots.propose`).
 _English_: suggestion
 
 **Zugriff** (Agenten-API):
 Die Stufe, die ein **Aufrufer** für eine Umgebung hat: Aus, Ansicht, Sehen oder Steuern. Erteilt vom Nutzer, mit Frist für Sehen und Steuern, jederzeit widerrufbar.
 _Avoid_: Freigabe (die einer Session für Befehle und Dateien)
 _English_: access
+
+**Erteilung** (Agenten-API):
+Die Handlung des Nutzers, die einem **Aufrufer** einen **Zugriff** gibt, und ihr Eintrag im Register: Stufe, Umgebung und Frist. Sie endet mit der Frist, dem Widerruf oder dem Kern; das **Client-Token** überdauert sie. Ohne Frist stehen Erteilungen nur in den Einstellungen.
+_Avoid_: Freigabe
+_English_: grant
+
+**Client-Token** (Agenten-API):
+Der benannte Ausweis eines fremden **Aufrufers** für einen Ordner, angelegt und widerrufen im Fenster oder am Terminal mit `minimap token`. Es sagt, wer ruft, und trägt selbst keine Stufe. Minimap speichert nur den Hash.
+_Avoid_: Token (allein; das ist auch der Token des Rechners und das Token je Session), API-Schlüssel
+_English_: client token
+
+**Operationskatalog** (Agenten-API):
+Die eine Liste aller Operationen der **Agenten-API**, je mit Kennung, Schemas, Gründen, Stufe und Wirkung (`src/shared/agent-api/catalog.ts`). MCP-Werkzeuge und Befehle der CLI entstehen daraus. In der Agenten-API kurz „Katalog“.
+_Avoid_: Aufrufkatalog (das sind die Aufrufe, mit denen Minimap Agenten-CLIs startet)
+_English_: operation catalog
+
+**Tor** (Agenten-API):
+Die eine Stelle im Kern, die vor jeder Operation Aufrufer, Eingabe, Ziel und **Zugriff** prüft, gleich, ob der Aufruf über die CLI oder MCP kommt (`src/main/agent-api/gate.ts`).
+_Avoid_: Tür (die ist der Weg zum Tor), Router (der gehört zum Vertrag), Gate
+_English_: gate
+
+**Lokale Tür** (Agenten-API):
+Der Weg, auf dem die CLI `minimap` und der MCP-Server über stdio den laufenden Kern erreichen: eine Pipe oder ein Socket nur für den Nutzer dieses Rechners. Sie gibt selbst keinen **Zugriff**; den prüft das **Tor**. ADR 0024, ADR 0059.
+_Avoid_: Endpunkt (das ist der MCP-Endpunkt über HTTP), Socket (allein)
+_English_: local door
+
+**Kern ohne Fenster**:
+Minimap, mit `minimap serve` im Terminal gestartet: dasselbe Programm und derselbe Hauptprozess, ohne offenes Fenster, erreichbar über die **lokale Tür**. Je Profil läuft höchstens ein Kern; startet der Nutzer die App dazu, öffnet er das Fenster. Er läuft im Vordergrund, bis `minimap stop` oder Strg+C ihn beendet oder das Terminal zugeht; läuft eine Session oder ist ein Fenster offen, beendet ihn erst ein zweites Strg+C binnen fünf Sekunden. `minimap autopilot` ist ein eigener Prozess ohne Tür. ADR 0059.
+_Avoid_: Daemon, Dienst, Server, Headless-Modus
+_English_: windowless core
 
 **Agentenauftrag** (Agents):
 Eine abgegrenzte Aufgabe für einen Agenten in einem Projektordner. Der Auftrag kann auf eine Rückfrage oder Freigabe warten und umfasst gegebenenfalls mehrere Ausführungsversuche.
@@ -712,7 +763,7 @@ Die Seite im Hauptbereich hinter **Einstellungen** unten im Ribbon und „Gehe z
 _Avoid_: Präferenzen, Optionen, Einstellungsdialog
 
 **MCP-Endpunkt** (_English_: MCP endpoint):
-Der lokale HTTP-Zugang zu Minimaps eigenen MCP-Servern für Clients von außen (Claude Code im eigenen Terminal, Codex, Gemini CLI): ein Port auf `127.0.0.1` (Vorgabe 47615), ein Pfad je Server (`/mcp/extensions`, `/mcp/inbox`), nur mit dem Token des Rechners. Ab Werk aus, gestartet in der Gruppe „MCP-Server“ der Seite Einstellungen, endet immer mit der App. Sein Zustand als Wort: *aus*, *startet*, *läuft auf Port n*, *Port belegt*, *gestoppt*. Sessions, die Minimap startet, bekommen ihre Server weiter über stdio, nicht über den Endpunkt. Plan in `.scratch/mcp-server/spec.md`.
+Der lokale HTTP-Zugang zu Minimaps eigenen MCP-Servern für Clients von außen (Claude Code im eigenen Terminal, Codex, Gemini CLI): ein Port auf `127.0.0.1` und `::1` (Vorgabe 47615), ein Pfad je Server (`/mcp/extensions`, `/mcp/inbox`), nur mit dem Token des Rechners. Ab Werk aus, gestartet in der Gruppe „MCP-Server“ der Seite Einstellungen, endet immer mit der App. Sein Zustand als Wort: *aus*, *startet*, *läuft auf Port n*, *Port belegt*, *gestoppt*. Sessions, die Minimap startet, bekommen ihre Server weiter über stdio, nicht über den Endpunkt. Plan in `.scratch/mcp-server/spec.md`.
 _Avoid_: MCP-Dienst, Daemon, Gateway, Server (allein, für den Endpunkt)
 
 **Projekteintrag** (_English_: project entry):

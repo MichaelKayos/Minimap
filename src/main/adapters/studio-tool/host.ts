@@ -23,6 +23,7 @@
 import { chmod, mkdir, readdir, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { absolutePath, type AbsolutePath } from '../../../shared/brands'
+import type { SessionServerCommand } from '../../../shared/agent-api/session-server'
 import { mcpServerArguments, type McpServerKind } from '../../../shared/mcp/server-switch'
 import type { StudioServerCommand } from '../../../shared/studio/studio-tool'
 import type { StudioPipeListener, StudioPipePeer, LocalToolHost, ToolConfigFiles } from '../../ports/studio-tool'
@@ -57,20 +58,29 @@ interface ServerOptions {
 }
 
 /**
- * Wie `claude` den MCP-Prozess startet: das Programm der App mit dem Startschalter, ein eigenes Profil im Ordner.
- * Auch für den Server `minimap` der eigenen Sessions (agenten-zugriff/11), der keine Pipe braucht.
+ * Programm und Argumente eines MCP-Prozesses: das Programm der App mit dem Startschalter, ein eigenes Profil im Ordner.
+ * So auch der Server `minimap` der eigenen Sessions (agenten-zugriff/11): Er braucht keine Pipe, und seine Variablen
+ * gibt der Turn in die Umgebung, nie der Befehl.
  */
-export function serverCommand(
+export function serverStart(
   { folder, packaged, system, execPath, entry }: HostOptions,
-  { kind, env }: Pick<ServerOptions, 'kind' | 'env'>
-): StudioServerCommand {
+  kind: McpServerKind
+): SessionServerCommand & { args: string[] } {
   const args = mcpServerArguments({
     kind,
     ...(packaged ? {} : { entry }),
     profile: join(folder, 'server'),
     system
   })
-  return { command: execPath, args, env: { ...env } }
+  return { command: execPath, args }
+}
+
+/** Der Start eines MCP-Prozesses mit eigenen Variablen, etwa für Studio, Erweiterungen und die Ordnerwerkzeuge von Codex. */
+export function serverCommand(
+  options: HostOptions,
+  { kind, env }: Pick<ServerOptions, 'kind' | 'env'>
+): StudioServerCommand {
+  return { ...serverStart(options, kind), env: { ...env } }
 }
 
 export function studioToolHost(options: HostOptions): LocalToolHost {

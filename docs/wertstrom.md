@@ -99,11 +99,11 @@ Ein ausgelassenes Gate steht mit „übersprungen“ und Grund unter `## Gates`.
 | Qualitätssicherung | `testing`, `review-plan`, `integration-review`, `product-review`, `prove-pr-done` | Mensch: G7, G8, G9 |
 | Sicherheit | `review-quality-attributes` | Mensch, zusammen mit G5, G9, G10 |
 | DevOps | `release-readiness`, `monitor-release`, `analyze-incident` | Mensch: G10, Hotfix |
-| Delivery Management | `run-value-stream`, PR-Skills, `ready-for-orchestrator`, `improve-value-stream` | Mensch: Phase, Abbruch |
+| Delivery Management | `run-value-stream`, `factory`, PR-Skills, `ready-for-orchestrator`, `improve-value-stream` | Mensch: Phase, Abbruch |
 
 Eine Person kann mehrere Rollen haben. Fest sind diese Regeln:
 
-- **Orchestrator:** der Workflow oder `run-value-stream`. Er verantwortet das Gesamtergebnis und prüft Berichte an der Quelle.
+- **Orchestrator:** der Workflow oder `run-value-stream`, bei großen Vorhaben der Art-Director der `factory` mit einem Orchestrator je Fachbereich. Er verantwortet das Gesamtergebnis und prüft Berichte an der Quelle.
 - **Unabhängig:** Wer etwas erarbeitet hat, prüft es nicht. Prüfungen laufen in einer neuen Session oder einem neuen Subagenten, nur lesend, und bekommen Gegenstand und Commit, nicht die Meinung des Autors.
 - **Übergabe:** immer der Pfad des Gegenstands und der Commit, nie eine Nacherzählung.
 - **Parallel:** nur, was unabhängig ist und nicht dieselben Dateien schreibt. Umfang nach dem Ressourcenbudget in `AGENTS.md`.

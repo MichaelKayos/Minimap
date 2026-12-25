@@ -4,10 +4,10 @@
  * unbeachtet. Rein, ohne Dateizugriff.
  */
 import * as v from 'valibot'
-import { parseDocument } from 'yaml'
 import { splitHead } from '../frontmatter'
 import { isRecord } from '../util/as-object'
 import { relativePath } from '../workflow/paths'
+import { readYamlHead } from '../yaml-head'
 import {
   DOC_KEYS,
   ENVIRONMENT_VERSION,
@@ -37,22 +37,20 @@ type Read =
   | { kind: 'ok'; fields: EnvironmentFields; invalid: FieldKey[]; data: Record<string, unknown> }
   | { kind: 'problem'; problem: EnvironmentProblem }
 
-/** Die Daten der Frontmatter als Objekt, oder warum nicht. Aliase gelten als unlesbar. */
+/**
+ * Die Daten der Frontmatter als Objekt, oder warum nicht. Aliase und verschachtelte Sammlungen als Schlüssel gelten als
+ * unlesbar, eine flache wie in `{{path}}` nicht.
+ */
 function headData(source: string): { data: Record<string, unknown> } | { problem: EnvironmentProblem } {
   const head = splitHead(source)
   if (!head) return { problem: 'no-head' }
   if (head.yaml.length > LIMITS.head) return { problem: 'too-large' }
   if (!head.yaml.trim()) return { data: {} }
-  try {
-    const document = parseDocument(head.yaml, { uniqueKeys: true })
-    if (document.errors.length) return { problem: 'unreadable' }
-    const data: unknown = document.toJS({ maxAliasCount: 0 })
-    // Nur Kommentare ergeben `null`: eine leere Frontmatter, wie beim Schreiben.
-    if (data === null || data === undefined) return { data: {} }
-    return isRecord(data) ? { data } : { problem: 'unreadable' }
-  } catch {
-    return { problem: 'unreadable' }
-  }
+  const read = readYamlHead(head.yaml, { ignore: 'warnings' })
+  if (!read) return { problem: 'unreadable' }
+  // Nur Kommentare ergeben `null`: eine leere Frontmatter, wie beim Schreiben.
+  const data = read.data ?? {}
+  return isRecord(data) ? { data } : { problem: 'unreadable' }
 }
 
 function docsOf(value: unknown): { docs: EnvironmentFields['docs']; ok: boolean } {

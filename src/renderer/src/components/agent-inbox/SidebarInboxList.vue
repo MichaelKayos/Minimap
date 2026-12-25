@@ -36,7 +36,7 @@ const groups = computed(() =>
     {
       needs: t.value.inbox.view.groups.needs,
       others: t.value.inbox.view.groups.others,
-      sender: (participant) => nameOf(participant, inbox.profiles, t.value.inbox.owner),
+      sender: (participant) => nameOf(participant, inbox.recipients, t.value.inbox.owner),
       time: (timestamp) => shortTime(timestamp, currentLocale())
     }
   )

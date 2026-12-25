@@ -23,7 +23,7 @@ import { entryInside, type PathPlatform } from '../../shared/path-containment'
 import type { AbsolutePath, SessionId } from '../../shared/brands'
 import type { Refused } from '../../shared/file-problem'
 import type { HandoffResult } from '../../shared/contract/studio-handoffs'
-import { holdsCommand, showsEmptyPrompt } from '../../shared/rename/prompt-screen'
+import { promptReaderOf, type PromptReader } from '../../shared/rename/prompt-screen'
 import { sessionByAnyId, type Session } from '../../shared/session'
 import type { ListedNow } from '../../shared/sessions/listed-activity'
 import {
@@ -163,17 +163,17 @@ export function createHandoffQueue(parts: HandoffQueueParts) {
     environment: AbsolutePath,
     record: HandoffRecord,
     sessionId: SessionId,
-    terminal: HandoffTerminal
+    { terminal, input }: { terminal: HandoffTerminal; input: PromptReader }
   ): Promise<Typed> {
     const listed = await parts.listedAfresh(sessionId)
-    if (listed?.status !== 'free' || parts.isChanging(sessionId)) return 'wait'
+    if (!input.isFree(listed) || parts.isChanging(sessionId)) return 'wait'
     const before = await terminal.screen()
-    if (!before || !showsEmptyPrompt(before, listed.name)) return 'wait'
+    if (!before || !input.showsEmptyPrompt(before, listed.name)) return 'wait'
     // „Zurückhalten“ während des Nachsehens bricht ab.
     if (!live.has(record.id) || recordOf(environment, record.id)?.state !== 'waiting') return 'wait'
     const prompt = parts.words().prompt(record.path)
     if (!terminal.write(prompt)) return 'wait'
-    const typed = await appears(terminal, (screen) => holdsCommand(screen, prompt, listed.name))
+    const typed = await appears(terminal, (screen) => input.holdsCommand(screen, prompt, listed.name))
     // Zurückgehalten, während der Verweis erschien: Er bleibt ungesendet in der Eingabe.
     if (!typed || !live.has(record.id) || !terminal.write('\r')) return 'stuck'
     return 'sent'
@@ -188,13 +188,15 @@ export function createHandoffQueue(parts: HandoffQueueParts) {
       live.delete(id)
       return true
     }
-    const session = (await sessionNow(environment, record.session))?.id ?? record.session
+    const known = await sessionNow(environment, record.session)
+    const session = known?.id ?? record.session
+    const input = promptReaderOf(known?.providerId)
     const terminal = parts.terminalOf(session)
     const facts = { listed: await parts.listedNow(session), attached: !!terminal, changing: parts.isChanging(session) }
-    if (deliveryStep(facts) !== 'type' || !terminal || !parts.beginTyping(session)) return false
+    if (deliveryStep(facts) !== 'type' || !terminal || !input || !parts.beginTyping(session)) return false
     let typed: Typed
     try {
-      typed = await typeReference(environment, record, session, terminal)
+      typed = await typeReference(environment, record, session, { terminal, input })
     } finally {
       parts.endTyping(session)
     }
@@ -386,6 +388,11 @@ export function createHandoffQueue(parts: HandoffQueueParts) {
      * Er wartet wieder und geht hinaus, sobald die Session *frei* ist.
      */
     async deliver(environment: AbsolutePath, id: string): Promise<HandoffResult> {
+      const receiver = recordOf(environment, id)?.session
+      const session = receiver && (await sessionNow(environment, receiver).catch(() => undefined))
+      // Ohne Muster ihres Anbieters wartete der Auftrag für immer.
+      if (session && !promptReaderOf(session.providerId)) return { reason: 'unsupported-session' }
+      // Erst jetzt gelesen: Zwischen Stand und Speichern liegt kein `await`, sonst tippten zwei Klicks zweimal.
       const record = recordOf(environment, id)
       const state = record && shown(record).state
       if (!record || state === 'sent' || state === 'discarded') return { reason: 'gone' }

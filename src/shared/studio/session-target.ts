@@ -1,4 +1,4 @@
-import { isClaudeInstance } from '../accounts/instance'
+import { promptReaderOf } from '../rename/prompt-screen'
 import type { Session } from '../session'
 import { sameTarget, targets } from '../provider-settings'
 import type { ProviderTarget } from '../sessions/provider-target'
@@ -9,14 +9,14 @@ export function supportsStudioStart(target: ProviderTarget): boolean {
   return sameTarget(target, targets.background)
 }
 
-/** Vorhandene Terminals dürfen auch ohne Werkzeug über die Ergebnisdatei antworten. */
+/**
+ * Vorhandene Terminals dürfen auch ohne Werkzeug über die Ergebnisdatei antworten. Den Verweis tippt Minimap, darum
+ * muss es die Eingabe des Anbieters erkennen (sessions/94).
+ */
 export function receivesStudioFeedback(
   session: Partial<Pick<Session, 'kind' | 'providerId' | 'worktreeRemoved' | 'archived'>>
 ): boolean {
   return (
-    session.kind !== 'native' &&
-    (!session.providerId || isClaudeInstance(session.providerId)) &&
-    !session.archived &&
-    !session.worktreeRemoved
+    session.kind !== 'native' && !!promptReaderOf(session.providerId) && !session.archived && !session.worktreeRemoved
   )
 }

@@ -13,6 +13,8 @@ export const xterm = {
     init: ITerminalOptions
     linkProviders: ILinkProvider[]
     lines: string[]
+    /** Die Schreibmarke, ab 0. */
+    cursor: { x: number; y: number }
     pasted: string[]
     focus: ReturnType<typeof vi.fn>
     keyHandler?: (event: KeyboardEvent) => boolean
@@ -30,6 +32,7 @@ vi.mock('@xterm/xterm', () => ({
     written: string[] = []
     linkProviders: ILinkProvider[] = []
     lines: string[] = []
+    cursor = { x: 0, y: 0 }
     pasted: string[] = []
     focus = vi.fn()
     element: HTMLElement | undefined
@@ -39,12 +42,15 @@ vi.mock('@xterm/xterm', () => ({
       const lineOf = (text: string) => ({
         isWrapped: false,
         length: text.length,
-        getCell: (x: number) => ({ getChars: () => text[x] ?? '', getWidth: () => 1 }),
+        getCell: (x: number) => ({ getChars: () => text[x] ?? '', getWidth: () => 1, isDim: () => 0 }),
         translateToString: (_trim?: boolean, start = 0, end?: number) => text.slice(start, end)
       })
       return {
         active: {
           length: lines.length,
+          baseY: 0,
+          cursorX: this.cursor.x,
+          cursorY: this.cursor.y,
           getLine: (y: number) => (lines[y] === undefined ? undefined : lineOf(lines[y]))
         }
       }

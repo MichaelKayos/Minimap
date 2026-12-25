@@ -12,8 +12,8 @@ import {
   type ProfileOpenResult
 } from '../../shared/agent-profiles/files'
 import { profileIdSchema, type AgentProfile } from '../../shared/agent-profiles/model'
+import { readProfile } from '../../shared/agent-profiles/read'
 import type { EnvironmentFiles, Refused } from '../ports/environment-files'
-import { readProfile } from './markdown'
 
 type ProfileFiles = Pick<EnvironmentFiles, 'kind' | 'makeFolder' | 'readText'>
 const limits = { maxBytes: 65_536 }

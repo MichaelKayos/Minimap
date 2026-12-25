@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { fakeAppData } from '@tests/fakes/app-data'
 import { absolutePath } from '@src/shared/brands'
 import { postFromInbox } from '@src/main/agent-inbox/human-post'
+import { SHIPPED_AGENT_ADDRESS, shippedAgentProfile } from '@src/shared/agent-profiles/shipped-agent'
 import { message, snapshot, uid } from './delivery-fixture'
 
 const context = absolutePath('/worktree')
@@ -72,6 +73,12 @@ describe('Veröffentlichung aus dem Desktop', () => {
     )
     expect(await post({ threadId, replyTo: uid(9) })).toEqual({ reason: 'invalid-fields' })
     expect(coordinator.publish).toHaveBeenCalledTimes(1)
+  })
+  it('lässt den mitgelieferten Agenten zu; ein Profil des Projekts mit seiner Kennung gilt vor ihm', async () => {
+    const { post, data } = fixture()
+    expect(await post({ to: [SHIPPED_AGENT_ADDRESS] })).toEqual({ ok: true, id: threadId })
+    data.profiles.push({ ...shippedAgentProfile, activation: 'disabled' })
+    expect(await post({ to: [SHIPPED_AGENT_ADDRESS] })).toEqual({ reason: 'invalid-recipients' })
   })
   it('lässt Postfächer zu und stoppt bei Fensterwechsel ohne Rückfall auf V1', async () => {
     const { post, coordinator, writer, live, data } = fixture()

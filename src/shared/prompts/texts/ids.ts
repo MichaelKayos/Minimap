@@ -58,6 +58,11 @@ export const PROMPT_TEXT_SPECS = {
   'inbox.section.requirements': { placeholders: [] },
   'inbox.section.parent': { placeholders: ['id'] },
   'inbox.section.recent-history': { placeholders: [] },
+  /** Der Gedanke des mitgelieferten Agenten (agents-actors-and-personas/71); Ansicht, Verlauf und Nachricht setzt der Code dahinter. */
+  'agent.frame': { placeholders: [], locked: [schema('view_show')] },
+  'agent.section.view': { placeholders: [] },
+  'agent.section.history': { placeholders: [] },
+  'agent.section.message': { placeholders: [] },
   /** Die Aufträge der Prüfung eines Pull Requests (PrReview): Prüfen, Befunde bearbeiten, Beschreibung entwerfen. */
   'review.pull-request': { placeholders: [] },
   'review.pull-request-fix': { placeholders: [] },

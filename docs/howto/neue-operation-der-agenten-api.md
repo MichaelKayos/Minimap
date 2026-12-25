@@ -18,6 +18,7 @@ Beispiel: `view.show` (agenten-zugriff/08), Stufe Ansicht, Wirkung `read`, eigen
      output: viewSnapshotSchema,
      reasons: { 'no-window': 'absent', 'window-hidden': 'absent' }, // nur die eigenen, je mit Klasse; die allgemeinen kommen von selbst
      description: 'What the human sees in Minimap right now: …' // englisch, für das Modell
+     // example: { … } // freiwillig: gültige Eingabe, die `minimap <bereich> <verb> --help` als Aufruf zeigt
    })
    ```
    Dann der Eintrag in `KERNEL_OPERATIONS` (`src/shared/agent-api/kernel-operations.ts`); seine Stelle ist die in `tools/list`. Eine Operation einer Kern-Erweiterung steht dort nicht, siehe unten. Eine neue Operation erhöht die Nebennummer von `AGENT_API_VERSION`; Entfernen oder Umbenennen die Hauptnummer, mit ADR.

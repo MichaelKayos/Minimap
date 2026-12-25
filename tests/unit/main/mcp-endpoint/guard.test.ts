@@ -57,6 +57,17 @@ describe('Prüfung einer Anfrage', () => {
     expect(admit({ authorization: 'Bearer ' })).toEqual({ reason: 'unauthorized' })
   })
 
+  it.each([`127.0.0.1:${PORT}`, `[::1]:${PORT}`, `localhost:${PORT}`])(
+    'prüft über %s Origin, Token und Pfad gleich',
+    (host) => {
+      expect(admit({ host })).toEqual({ server: 'inbox', handler: inbox })
+      expect(admit({ host, origin: `http://${host}` })).toEqual({ reason: 'forbidden-origin' })
+      expect(admit({ host, authorization: undefined })).toEqual({ reason: 'unauthorized' })
+      expect(admit({ host, path: '/mcp/studio' })).toEqual({ reason: 'unknown-server' })
+      expect(admit({ host, path: '/mcp/extensions' })).toEqual({ reason: 'server-disabled' })
+    }
+  )
+
   it('verlangt das Token vor dem Pfad: Ohne Token bleibt ein unbekannter Pfad 401', () => {
     expect(admit({ path: '/geheim', authorization: undefined })).toEqual({ reason: 'unauthorized' })
   })

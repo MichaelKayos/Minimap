@@ -3,14 +3,14 @@
  * steht. `claude agents --json` sagt das nicht: Auch mit angefangenem Text,
  * in der Agent-Ansicht oder nach einem Wechsel zu einer anderen Session meldet
  * es die Session als `idle`. Das Aussehen ist nicht dokumentiert (2.1.326).
- * Passt es nicht, ist die Antwort nein.
+ * Passt es nicht, ist die Antwort nein. Wie die Eingabe eines Anbieters aussieht,
+ * steht als Daten in `prompt-patterns.ts`.
  */
+import { providerOfInstance } from '../accounts/instance'
+import { DEFAULT_PROVIDER_ID } from '../agent-provider'
+import type { ListedNow } from '../sessions/listed-activity'
 import type { TerminalScreen } from '../terminal'
-
-/** Die Linien über und unter der Eingabe. Sie sind nicht schwach gedruckt. */
-const BOTTOM_LINE = /^─{10,}$/
-/** Rechts in der oberen Linie steht der Name der Session, wenn sie einen hat. */
-const TOP_LINE = /^(?:─*)(?: (.+) ─+)?$/
+import { claudePrompt, promptPatterns, type PromptPattern, type PromptPatterns } from './prompt-patterns'
 
 /** Zeichen, deren Breite xterm und claude verschieden messen können. */
 // oxlint-disable-next-line no-misleading-character-class -- Die Klasse trifft ZWJ und Variantenwähler einzeln.
@@ -36,13 +36,12 @@ function matches(shown: string, expected: string): boolean {
 }
 
 /** Ob die Linie über der Eingabe zur Session mit diesem Namen gehört. */
-function isTopLineOf(line: string, name: string | undefined): boolean {
-  if (!line.endsWith('─')) return false
-  const match = TOP_LINE.exec(line)
-  if (!match) return false
-  const label = match[1]?.trim()
+function isLineOf({ above, session }: PromptPattern, line: string, name: string | undefined): boolean {
+  if (!above.test(line)) return false
+  if (!session) return true
+  const label = session.named.exec(line)?.[1]?.trim()
   if (name === undefined || label === undefined) {
-    return name === undefined && label === undefined && BOTTOM_LINE.test(line)
+    return name === undefined && label === undefined && session.unnamed.test(line)
   }
   if (!label.endsWith('…')) return matches(label, name)
   const start = squash(label.slice(0, -1))
@@ -53,43 +52,76 @@ function isTopLineOf(line: string, name: string | undefined): boolean {
  * Die Zeilen im Rahmen um die Schreibmarke, ohne das Zeichen davor. `undefined`:
  * Dort ist keine Eingabe, oder `isTopLine` lehnt die Linie darüber ab.
  */
-function inputLines(screen: TerminalScreen, isTopLine: (line: string) => boolean): string[] | undefined {
+function inputLines(
+  { marker, below }: PromptPattern,
+  screen: TerminalScreen,
+  isTopLine: (line: string) => boolean
+): string[] | undefined {
   const textOf = (index: number): string => screen.rows[index]?.solid.trimEnd() ?? ''
-  const isBottom = (index: number): boolean => BOTTOM_LINE.test(textOf(index))
+  const isBottom = (index: number): boolean => index < screen.rows.length && below.test(textOf(index))
   let first = screen.cursorRow
-  while (first > 0 && !screen.rows[first]?.text.startsWith('❯')) first -= 1
+  while (first > 0 && !screen.rows[first]?.text.startsWith(marker)) first -= 1
   let end = screen.cursorRow + 1
   while (end < screen.rows.length && !isBottom(end)) end += 1
   const prompt = screen.rows[first]?.text
-  if (!prompt?.startsWith('❯') || !isBottom(end)) return undefined
-  if (!isTopLine(textOf(first - 1))) return undefined
-  return screen.rows.slice(first, end).map(({ text }, index) => (index ? text : text.slice(1)))
+  if (!prompt?.startsWith(marker) || !isBottom(end)) return undefined
+  if (first === 0 || !isTopLine(textOf(first - 1))) return undefined
+  return screen.rows.slice(first, end).map(({ text }, index) => (index ? text : text.slice(marker.length)))
 }
 
 /** Eine leere Zeile. Ein schwach gedruckter Vorschlag zählt nicht. */
-function isEmpty(screen: TerminalScreen, lines: string[] | undefined): boolean {
-  if (lines?.length !== 1 || screen.cursorColumn !== 2) return false
-  return !screen.rows[screen.cursorRow]?.solid.slice(1).trim()
+function isEmpty({ marker, emptyColumn }: PromptPattern, screen: TerminalScreen, lines: string[] | undefined): boolean {
+  if (lines?.length !== 1 || screen.cursorColumn !== emptyColumn) return false
+  return !screen.rows[screen.cursorRow]?.solid.slice(marker.length).trim()
 }
 
-/** Die Eingabe der Session mit diesem Namen ist leer. */
-export function showsEmptyPrompt(screen: TerminalScreen, name: string | undefined): boolean {
-  return isEmpty(
-    screen,
-    inputLines(screen, (line) => isTopLineOf(line, name))
-  )
+/** Liest die Eingabe eines Anbieters nach seinem Muster. */
+function promptReader(pattern: PromptPattern) {
+  const linesOf = (screen: TerminalScreen, name: string | undefined) =>
+    inputLines(pattern, screen, (line) => isLineOf(pattern, line, name))
+  const startsWith = (text: string, starts: readonly string[]): boolean =>
+    starts.some((start) => text.trimStart().startsWith(start))
+  return {
+    /** Die Eingabe der Session mit diesem Namen ist leer. */
+    showsEmptyPrompt: (screen: TerminalScreen, name: string | undefined): boolean =>
+      isEmpty(pattern, screen, linesOf(screen, name)),
+    /** Eine leere Eingabe, gleich unter welchem Namen. */
+    showsEmptyInput: (screen: TerminalScreen): boolean =>
+      isEmpty(
+        pattern,
+        screen,
+        inputLines(pattern, screen, (line) => pattern.above.test(line))
+      ),
+    /** In der Eingabe steht genau dieser Befehl. */
+    holdsCommand(screen: TerminalScreen, command: string, name: string | undefined): boolean {
+      const lines = linesOf(screen, name)
+      return !!lines && matches(lines.join(''), command)
+    },
+    /** Der Anbieter läse diesen Text als Befehl statt als Auftrag. */
+    readsAsCommand: (text: string): boolean => startsWith(text, pattern.commandStarts),
+    /** Wie `readsAsCommand`, für den Auftrag eines Workflows (`workflowStarts`). */
+    refusesWorkflow: (text: string): boolean =>
+      startsWith(text, pattern.commandStarts) && !startsWith(text, pattern.workflowStarts ?? []),
+    /** Die Session hängt im Terminal der App und ist frei. */
+    isFree: (listed: ListedNow | undefined): listed is ListedNow =>
+      listed?.status === 'free' && listed.location === pattern.listedAs
+  }
 }
+export type PromptReader = ReturnType<typeof promptReader>
 
-/** Eine leere Eingabe, gleich unter welchem Namen. */
-export function showsEmptyInput(screen: TerminalScreen): boolean {
-  return isEmpty(
-    screen,
-    inputLines(screen, (line) => line.endsWith('─'))
-  )
-}
+/** Die Eingabe von Claude Code. */
+const claudeReader = promptReader(claudePrompt)
+export const { showsEmptyPrompt, showsEmptyInput, holdsCommand } = claudeReader
 
-/** In der Eingabe steht genau dieser Befehl. */
-export function holdsCommand(screen: TerminalScreen, command: string, name: string | undefined): boolean {
-  const lines = inputLines(screen, (line) => isTopLineOf(line, name))
-  return !!lines && matches(lines.join(''), command)
+/**
+ * Die Eingabe des Anbieters einer Session, nach der Kennung ihres Anbieters oder Kontos; ohne Kennung ist sie von
+ * Claude Code, wie in `Session`. `undefined`: Ihre Eingabe erkennt Minimap nicht und tippt dort keinen Auftrag.
+ */
+export function promptReaderOf(
+  instance: string = DEFAULT_PROVIDER_ID,
+  patterns: PromptPatterns = promptPatterns
+): PromptReader | undefined {
+  const provider = providerOfInstance(instance)
+  const pattern = Object.hasOwn(patterns, provider) ? patterns[provider] : undefined
+  return pattern && promptReader(pattern)
 }

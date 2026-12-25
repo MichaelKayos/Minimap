@@ -4,11 +4,11 @@ import { effectScope, getCurrentInstance, onMounted, onScopeDispose, watch } fro
 type KeyEvent = 'keydown' | 'keyup' | 'keypress'
 
 /**
- * Meldet an, sofort oder in einer Komponente beim Einhängen (Reihenfolge des Dokuments, wie `useWindowKey`).
+ * Meldet an, sofort oder in einer Komponente beim Einhängen (Reihenfolge des Dokuments), auch für `useWindowKey`.
  * Ist die Komponente schon eingehängt (Aufruf aus ihrem `onMounted`, etwa über `useFollowers`), käme ein neues
  * `onMounted` nie mehr: dann sofort.
  */
-function whenMounted(add: () => void): void {
+export function whenMounted(add: () => void): void {
   const instance = getCurrentInstance()
   if (instance && !instance.isMounted) onMounted(add)
   else add()

@@ -65,7 +65,7 @@ function filesOf(hash: string): string[][] {
     ['studio-captures', hash],
     ['agent-inbox', `${hash}.jsonl`],
     // Journal und Kennzeichen gehen zusammen: Eines ohne das andere gilt als beschädigt.
-    ...['claims', 'publication', 'checkpoint'].flatMap((kind) => [
+    ...['claims', 'publication', 'checkpoint', 'environment'].flatMap((kind) => [
       [`inbox-${kind}`, 'agent-inbox', `${hash}.jsonl`],
       ['inbox-identities', `${kind}-${hash}`]
     ]),

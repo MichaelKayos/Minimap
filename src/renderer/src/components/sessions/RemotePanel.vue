@@ -49,7 +49,7 @@ const shownCode = computed(() => props.share.code.replace(/^(\d{3})(\d{3})$/, '$
     v-if="share.remembered"
     type="button"
     class="button quiet"
-    :disabled="pending"
+    :aria-disabled="pending || undefined"
     @click="emit('change', false, { forget: true })"
   >
     {{ t.forget }}

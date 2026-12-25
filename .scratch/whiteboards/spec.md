@@ -42,6 +42,8 @@ epic: "whiteboards"
 - [09 · Persönliche Ansicht anpassen](issues/09-ansicht.md)
 - [10 · Schnellaktionen und Kontextmenü](issues/10-kachelaktionen.md)
 - [11 · Feature und Fokusboards verbinden](issues/11-feature-boards.md)
+- [12 · Bibliothek lesen und beobachten](issues/12-bibliothek-lesen-und-beobachten.md) (Umbau der [Zielarchitektur](../architecture/specs/zielarchitektur.md), Schritt 9)
+- [13 · Bibliothek schreiben](issues/13-bibliothek-schreiben.md) (Umbau, Schritt 9)
 
 [Abgleich mit dem Produktstudio](../whiteboard-canvas/specs/produktstudio.md)
 

@@ -1,4 +1,4 @@
-import { remoteInfo, remoteSettings } from '../remote'
+import { remoteInfo, remotePending, remoteSettings, remoteUnsaved } from '../remote'
 import { verificationRequest, verificationOutcome } from '../sessions/native-verification'
 import * as v from 'valibot'
 import {
@@ -121,7 +121,12 @@ export const native = {
     in: remoteSettings,
     out: v.union([
       remoteInfo,
-      v.strictObject({ reason: v.picklist(['certificate', 'network', 'unbuilt', 'unavailable', 'off']) })
+      remoteUnsaved,
+      /** `right-not-granted`: Ein Recht ließ sich nicht speichern und gilt nicht; die Freigabe läuft weiter. */
+      v.strictObject({
+        ...remotePending,
+        reason: v.picklist(['certificate', 'network', 'unbuilt', 'unavailable', 'off', 'right-not-granted'])
+      })
     ])
   }),
 

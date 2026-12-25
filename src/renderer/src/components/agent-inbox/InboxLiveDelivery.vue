@@ -2,9 +2,11 @@
 import { computed } from 'vue'
 import { isChainLimit } from '../../../../shared/agent-inbox/delivery'
 import { currentChainId } from '../../agent-inbox/delivery-state'
+import { agentWorkLines } from '../../agent-inbox/agent-work'
 import { nameOf, type InboxThread } from '../../agent-inbox/threads'
 import { useMessages } from '../../composables/use-i18n'
 import { useInboxDelivery } from '../../stores/inbox-delivery'
+import { useInboxAgents } from '../../stores/inbox-agents'
 import { useInboxStore } from '../../stores/inbox'
 import InboxDeliveryStatus from './InboxDeliveryStatus.vue'
 
@@ -12,8 +14,19 @@ const props = defineProps<{ thread: InboxThread }>()
 const t = useMessages()
 const delivery = useInboxDelivery()
 const inbox = useInboxStore()
+const agents = useInboxAgents()
 const rows = computed(() => delivery.byThread.get(props.thread.id) ?? [])
-const running = computed(() => rows.value.filter(({ status }) => status === 'running'))
+/** Wer gerade antwortet: Profile des Projekts aus der Zustellung, Minimap-Agenten aus ihrer Laufzeit. */
+const running = computed(() =>
+  [
+    ...rows.value.map(({ id, recipient, status }) => ({
+      key: id,
+      name: nameOf('agent:' + recipient, inbox.recipients, t.value.inbox.owner),
+      status
+    })),
+    ...agentWorkLines(props.thread, agents.agents)
+  ].filter(({ status }) => status === 'running')
+)
 const halted = computed(() => {
   const id = currentChainId(props.thread)
   return rows.value.find(
@@ -30,9 +43,9 @@ const chain = computed(() =>
 
 <template>
   <div>
-    <article v-for="row in running" :key="row.id" class="live-answer">
+    <article v-for="row in running" :key="row.key" class="live-answer">
       <header class="message-byline live-heading">
-        <strong class="live-author">{{ nameOf('agent:' + row.recipient, inbox.profiles, t.inbox.owner) }}</strong>
+        <strong class="live-author">{{ row.name }}</strong>
         <span class="live-kind">{{ t.inbox.kinds.response }}</span>
         <InboxDeliveryStatus status="running" />
       </header>

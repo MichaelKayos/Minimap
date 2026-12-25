@@ -54,6 +54,7 @@ export async function pairedDevice(
   if (rights) await devices.manage(id, rights)
   return {
     folder,
+    url,
     devices,
     grant: (next: Partial<RemoteRights>) => devices.manage(id, next),
     call: (path: string, body?: object) => call(path, token, body),

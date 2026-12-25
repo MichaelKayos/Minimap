@@ -17,6 +17,7 @@ import { de } from '@src/shared/i18n/de'
 import { MCP_REPLY_MAX_BYTES } from '@src/shared/mcp/tool-content'
 import { noProposals } from '@tests/fakes/autopilot-proposals'
 import { agentId } from '@tests/support/agent-api-example'
+import { noEcsModel } from '@tests/fakes/ecs-model'
 import { recordingEvents } from '@tests/fakes/event-sink'
 import { fakeViewWindows, noShow } from '@tests/fakes/views'
 import { fakeWindowCapture, solidBitmap, type FakeWindow } from '@tests/fakes/window-capture'
@@ -45,6 +46,7 @@ function setup(windows: Record<number, FakeWindow> = { 1: hiDpi }) {
     views: view.views,
     autopilots: noProposals,
     capture: shots.capture,
+    ecsModel: noEcsModel,
     words: () => words,
     now: () => new Date('2026-12-20T10:12:04Z')
   })

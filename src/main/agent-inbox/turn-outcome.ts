@@ -1,8 +1,8 @@
-/** Der Ereignisstrom eines Turns: von den Ereignissen des Anbieters zum einen Ausgang, den die Zustellung kennt. */
-import * as v from 'valibot'
+/** Vom Ende eines Turns (`readTurn`) zum einen Ausgang, den die Zustellung kennt, samt dem neuen Anlauf. */
 import type { DeliveryReason } from '../../shared/agent-inbox/delivery'
-import { turnEventSchema, type TurnDecision, type TurnEvent, type TurnInput } from '../../shared/agent-provider'
+import type { TurnDecision, TurnInput } from '../../shared/agent-provider'
 import type { SessionId } from '../../shared/brands'
+import { readTurn } from '../../shared/turn-reader'
 import type { AgentTurns } from '../ports/agent-provider'
 
 /** `sessionEnded`: Der Anbieter hat die Session nach dem Turn verworfen (agent-inbox/61). */
@@ -18,35 +18,14 @@ export async function collectTurn(
   onText: (chunk: string) => void,
   onSessionBound?: (sessionId: SessionId) => void
 ): Promise<TurnOutcome> {
-  try {
-    let permissionRequired = false
-    for await (const candidate of turns.startTurn(input, signal)) {
-      const decoded = v.safeParse(turnEventSchema, candidate)
-      if (!decoded.success) return { reason: 'invalid-result' }
-      const event = decoded.output
-      if (event.kind === 'text-delta' && !signal.aborted) onText(event.text)
-      if (event.kind === 'permission-required') permissionRequired = true
-      if (event.kind === 'session-bound' && input.session.kind === 'new') {
-        onSessionBound?.(event.sessionId)
-        continue
-      }
-      const ended = terminalOutcome(event, input.session.id, permissionRequired)
-      if (ended) return ended
-    }
-  } catch {
-    // Der Prozess könnte bereits begonnen haben. Denselben Auftrag nicht von selbst wiederholen.
-  }
-  return { reason: 'unclear' }
-}
-
-function terminalOutcome(event: TurnEvent, id: SessionId, permissionRequired: boolean): TurnOutcome | undefined {
-  if (event.kind === 'session-bound' && event.sessionId !== id) return { reason: 'unclear' }
-  if (event.kind === 'result') {
-    const { decision, sessionEnded } = event
-    return { ...(permissionRequired ? { reason: 'permission-required' } : { decision }), sessionEnded }
-  }
-  if (event.kind === 'failure') return { reason: event.reason, sessionEnded: event.sessionEnded }
-  return undefined
+  const read = await readTurn(() => turns.startTurn(input, signal), input.session, {
+    // Nach dem Abbruch zeigt niemand mehr Text.
+    onText: (chunk) => {
+      if (!signal.aborted) onText(chunk)
+    },
+    onSessionBound
+  })
+  return 'reason' in read ? read : { ...read.end, sessionEnded: read.sessionEnded }
 }
 
 /** Der neue Anlauf ohne die verlorene Session, mit dem Anbieter seines Kontos. */

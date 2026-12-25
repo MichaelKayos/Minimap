@@ -109,11 +109,7 @@ function routeWith(
     reviewProfile: jsonReviews(memoryAppData().appData),
     worktrees,
     ...(setupAllowed ? { setupAllowed } : {}),
-    platform: 'posix',
     shell,
-    sessions,
-    terminals,
-    stop,
     holds,
     approvals,
     previews

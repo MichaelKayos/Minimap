@@ -2,7 +2,8 @@
  * Die Entscheidungen beim Schreiben des Boards, ohne Dateisystem: Fakten
  * hinein (Namen in einem Ordner, Texte), Entscheidung heraus (Zielname, neuer
  * Text, Eingabe des nächsten Schritts). Der Hauptprozess liest, ruft diese
- * Funktionen und schreibt (`src/main/workflow/write-*.ts`, `read.ts`).
+ * Funktionen und schreibt (`src/main/workflow/write-*.ts`). Der Ordnergang beim
+ * Lesen steht in `board-folders.ts`.
  */
 import { childEntry, type EntryPath, type SessionId } from '../brands'
 import type { Language } from '../i18n'
@@ -11,24 +12,12 @@ import { nextNumber } from './board'
 import { featureSpecMarkdown, setSpecEpic } from './epics'
 import { markedSpec } from './feature-marks'
 import { sniffImageType, TICKET_ASSETS, ticketImageName } from './images'
-import { editFeatureSpec, featureInfo, ISSUE_FILE, removeField, setField, ticketLocation } from './markdown'
+import { editFeatureSpec, featureInfo, ISSUE_FILE, removeField, setField } from './markdown'
 import { FEATURE_MARKS, MAX_TICKET_IMAGE_BYTES, MAX_TICKET_IMAGES, type FeatureMark, type TicketImage } from './model'
-import { relativePath } from './paths'
 import { fileHeadings, firstTickets, sunsetNotes } from './prompt'
 
 /** Die Markierungen, die ein Schreiben ändert; was fehlt, bleibt, wie es ist. */
 export type FeatureMarkChanges = { [mark in FeatureMark]?: boolean | undefined }
-
-/** Ein Ticket im Basisordner, relativ zur Umgebung; `undefined`, wenn `path` keines ist. */
-export function ticketTarget(root: string, path: string): EntryPath | undefined {
-  const relative = relativePath(path)
-  if (!relative || !relative.startsWith(`${root}/`) || !ticketLocation(relative)) return undefined
-  if (relative.split('/').length !== root.split('/').length + 3) return undefined
-  return relative
-}
-
-/** Ist `name` ein einzelner Ordnername, wie er im Basisordner liegt (kein Pfad)? */
-export const isFolderName = (name: string): boolean => relativePath(name) === name && !name.includes('/')
 
 /** Taugen die Bilder? Nur an einem Bug, höchstens `MAX_TICKET_IMAGES`, und der Inhalt trägt den genannten Typ. */
 export function imagesValid(input: Pick<NewTicket, 'bug' | 'images'>): boolean {
@@ -159,35 +148,6 @@ export function assignedEpicSpec(
         ticketsHeading: fileHeadings[language].tickets
       })
     : undefined
-}
-
-/** Unterordner und Dateien eines Ordners, ohne versteckte Einträge; Verweise zählen zu beiden (der Port prüft sie beim Lesen). */
-export function visibleEntries(entries: readonly { name: string; kind: string }[]): {
-  folders: string[]
-  files: string[]
-} {
-  const visible = entries.filter(({ name }) => !name.startsWith('.'))
-  return {
-    folders: visible
-      .filter(({ kind }) => kind === 'folder' || kind === 'link')
-      .map(({ name }) => name)
-      .sort(),
-    files: visible
-      .filter(({ kind }) => kind === 'file' || kind === 'link')
-      .map(({ name }) => name)
-      .sort()
-  }
-}
-
-/** Was im Feature-Ordner liegt; `undefined`, wenn er kein Feature ist (ohne `spec.md`, `map.md` und `issues/`). */
-export function featureShape(
-  entries: { folders: readonly string[]; files: readonly string[] },
-  issueEntries: { files: string[] } | undefined
-): { hasSpec: boolean; hasMap: boolean; issueEntries: { files: string[] } | undefined } | undefined {
-  const hasSpec = entries.files.includes('spec.md')
-  const hasMap = entries.files.includes('map.md')
-  if (!hasSpec && !hasMap && !issueEntries) return undefined
-  return { hasSpec, hasMap, issueEntries }
 }
 
 /**

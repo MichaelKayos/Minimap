@@ -148,6 +148,7 @@ function setup() {
     current,
     subscribe,
     status,
+    delivery,
     coordinator,
     writer,
     publish,
@@ -221,6 +222,23 @@ describe('Inbox-Routen am bestätigten Stamm', () => {
     expect(await search('is:deferred')).toEqual([uid(7)])
     expect(await search('is:unbekannt')).toEqual([])
     expect(current).toHaveBeenCalledWith(root)
+  })
+
+  it('meldet einem Fenster den Stand der Zustellung von selbst, wenn der Ordner erst gesperrt war (AGENT-35)', async () => {
+    const { routes, sender, coordinator, delivery, status } = fx
+    const locked = vi.spyOn(coordinator, 'holding').mockResolvedValue(unavailable)
+    vi.spyOn(coordinator, 'writable').mockResolvedValueOnce(undefined)
+    const follow = vi.spyOn(delivery, 'subscribe')
+    const send = vi.spyOn(sender, 'send')
+    expect(await routes.call(inbox.deliveries, undefined, sender)).toEqual(emptyDeliverySnapshot)
+    expect(follow).not.toHaveBeenCalled()
+    locked.mockRestore()
+    const opened = { ...emptyDeliverySnapshot, revision: 7, journalAvailable: true }
+    status.mockResolvedValue(opened)
+    await vi.waitFor(() => expect(follow).toHaveBeenCalledExactlyOnceWith(root, expect.any(Function)), {
+      timeout: 4_000
+    })
+    await vi.waitFor(() => expect(send).toHaveBeenCalledWith(inbox.deliveriesChanged.channel, opened))
   })
 
   it('verwirft Suchergebnisse nach einem Fensterwechsel', async () => {

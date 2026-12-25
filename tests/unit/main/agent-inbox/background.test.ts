@@ -120,6 +120,26 @@ describe('Ausführung ohne Umgebungsfenster', () => {
     await parts.delivery.shutdown()
   })
 
+  it('kommt das Symbol erst nach dem Öffnen, gilt der dabei gefundene Stamm, ohne erneut zu fragen (AGENT-35)', async () => {
+    const { parts, values } = setup()
+    values[id] = true
+    let available = false
+    const background = createInboxBackground({ ...parts, tray: { ...parts.tray, available: () => available } })
+    const run = vi.fn(async () => ({ reason: 'unavailable' }))
+    const locked = { run } as unknown as Parameters<typeof background.change>[0]
+    background.opened({ context: root, root, id }, () => true)
+    // Auch die Einstellungen fragen; ihre Anfrage träfe auf die Sperre und darf die vorgemerkte nicht ersetzen.
+    expect(await background.change(locked, root, () => true)).toBe('unavailable')
+    available = true
+    background.trayArrived()
+    expect(background.active()).toBe(true)
+    background.dispose()
+    const closed = createInboxBackground(parts)
+    closed.opened({ context: root, root, id }, () => false)
+    expect(closed.active()).toBe(false)
+    await parts.delivery.shutdown()
+  })
+
   it('kommt das Symbol erst später (Linux, DBus), stellt sie die frühe Anfrage danach erneut (app-rahmen/81)', async () => {
     const { parts, values, shown } = setup()
     values[id] = true

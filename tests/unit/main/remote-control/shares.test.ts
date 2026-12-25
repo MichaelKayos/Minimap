@@ -111,3 +111,42 @@ it('beobachtet die Sessions von der Freigabe bis zu ihrem Ende, auch wenn sie ni
   expect(keepWatching).toHaveBeenCalledTimes(2)
   expect(ended).toHaveBeenCalledTimes(2)
 })
+
+it('nennt einen Entzug, der gilt, aber nicht gespeichert ist, und lässt die Freigabe laufen', async () => {
+  const { shares, server } = await shared()
+  const device = crypto.randomUUID()
+  server.manage.mockResolvedValueOnce({ reason: 'removal-unsaved' })
+  expect(await shares.change({ enabled: true, device })).toEqual({ reason: 'removal-unsaved' })
+  server.manage.mockResolvedValueOnce({ reason: 'right-unsaved' })
+  expect(await shares.change({ enabled: true, device, control: false })).toEqual({ reason: 'right-unsaved' })
+  expect(await shares.change({ enabled: true, inspect: true })).toHaveProperty('url')
+  expect(await shares.change({ enabled: true, device })).toHaveProperty('url')
+  // Ein gescheitertes Erteilen gilt nicht und heißt nicht so.
+  server.manage.mockRejectedValueOnce(Error('Datenträger voll'))
+  expect(await shares.change({ enabled: true, device, control: true })).toEqual({ reason: 'right-not-granted' })
+  server.manage.mockRejectedValueOnce(Error('Fehler im Programm'))
+  await expect(shares.change({ enabled: true, device })).rejects.toThrow('Fehler im Programm')
+})
+
+it('versucht „Alle Geräte entfernen“ auch nach dem Ende der Freigabe noch einmal, bis es gespeichert ist', async () => {
+  const { shares, server } = await shared()
+  const steps: string[] = []
+  server.dispose.mockImplementation(() => void steps.push('dispose'))
+  server.forget.mockImplementation(async () => {
+    steps.push('forget')
+    server.unsaved.mockReturnValue('removal-unsaved')
+    return { reason: 'removal-unsaved' }
+  })
+  const forget = { enabled: false, forget: true }
+  const unsaved = 'removal-unsaved'
+  expect(await shares.change(forget)).toEqual({ reason: 'removal-unsaved', unsaved })
+  expect(await shares.change({ enabled: true, inspect: true })).toEqual({ reason: 'off', unsaved })
+  // Die Einladung endet durch das Entfernen, nicht erst durch das Ausschalten.
+  expect(steps).toEqual(['forget', 'dispose'])
+  expect(await shares.change(forget)).toEqual({ reason: 'removal-unsaved', unsaved })
+  server.forget.mockImplementation(async () => void server.unsaved.mockReturnValue(undefined))
+  expect(await shares.change(forget)).toEqual({ reason: 'off' })
+  expect(server.forget).toHaveBeenCalledTimes(3)
+  await shares.change(forget)
+  expect(server.forget).toHaveBeenCalledTimes(3)
+})

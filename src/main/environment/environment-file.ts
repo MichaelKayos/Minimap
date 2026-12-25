@@ -93,7 +93,8 @@ function nextText(current: string | undefined, change: Change, title: string): W
   const read = readEnvironmentText(current)
   if (read.kind === 'problem') return { reason: 'invalid-head' }
   const text = withFields(current, change.fields, untouched(read.invalid, change.fields))
-  return text === undefined ? { reason: 'invalid-head' } : { text }
+  // Auch der eigene Text muss sich wieder lesen lassen, etwa wenn der Kopf über die Grenze wächst.
+  return text === undefined || readEnvironmentText(text).kind === 'problem' ? { reason: 'invalid-head' } : { text }
 }
 
 const WRITE_REASONS: Partial<Record<string, EnvironmentWriteReason>> = {

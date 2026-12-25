@@ -10,9 +10,10 @@
  * Ein gesammelter Fehler. `operation`: die Operation des Loggers (nur Hauptprozess); `url`: woher eine Meldung der
  * Oberfläche stammt; `beforeCase`: kam zwischen zwei Fällen an (Start der App, `beforeAll`) und zählt zum nächsten.
  * @typedef {string | RegExp} TextPattern Teiltext oder regulärer Ausdruck.
- * @typedef {{ source: ErrorSource, operation?: TextPattern, message?: TextPattern, optional?: boolean, reason?: string }} ErrorExpectation
+ * @typedef {{ source: ErrorSource, operation?: TextPattern, message?: TextPattern, optional?: boolean, reason?: string, beforeCase?: boolean }} ErrorExpectation
  * Eine Erwartung des Falls. Ohne `optional` muss mindestens ein Fehler auf sie passen; mit `optional` darf einer
- * auftreten (etwa ein Fehler, der nur manchmal oder nur auf einem System kommt), `reason` sagt, warum.
+ * auftreten (etwa ein Fehler, der nur manchmal oder nur auf einem System kommt), `reason` sagt, warum. Mit
+ * `beforeCase` deckt sie nur Fehler, die vor dem Fall ankamen.
  * @typedef {{ unexpected: LoggedError[], missing: ErrorExpectation[] }} ErrorVerdict
  */
 
@@ -77,7 +78,7 @@ function fits(pattern, text) {
 
 /** @param {ErrorExpectation} expectation @param {LoggedError} error */
 function covers(expectation, error) {
-  if (expectation.source !== error.source) return false
+  if (expectation.source !== error.source || (expectation.beforeCase && !error.beforeCase)) return false
   const text = error.url ? `${error.message} (${error.url})` : error.message
   return fits(expectation.operation, error.operation) && fits(expectation.message, text)
 }

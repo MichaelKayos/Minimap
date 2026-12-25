@@ -7,13 +7,14 @@ import {
   linkRequirements,
   OUTCOME_GATE,
   readPlan,
-  readTicket,
   ticketsOfPlan,
-  type PlanGate
+  traceTicket,
+  type PlanGate,
+  type TraceTicket
 } from '../../shared/workflow/plan-trace'
 import type { EnvironmentFiles, Refused } from '../ports/environment-files'
 
-type BoardTicket = Pick<Ticket, 'path' | 'number' | 'title' | 'markdown'>
+type BoardTicket = Pick<Ticket, 'path' | 'number' | 'title' | 'status' | 'criteria' | 'markdown'>
 type Files = Pick<EnvironmentFiles, 'list' | 'readText'>
 
 const gateRow = ({ id, verdict, evidence }: PlanGate) => ({
@@ -22,14 +23,16 @@ const gateRow = ({ id, verdict, evidence }: PlanGate) => ({
   evidenced: !isBlank(evidence)
 })
 
-/** Ein Plan ohne Kennungen zählt nicht. */
-function featurePlan(path: string, text: string, tickets: readonly BoardTicket[]): FeaturePlan | undefined {
+/** Ein Plan ohne Kennungen zählt nicht. `traced`: dieselben Tickets mit ihrem Bezug zum Plan. */
+function featurePlan(
+  path: string,
+  text: string,
+  tickets: readonly BoardTicket[],
+  traced: readonly TraceTicket[]
+): FeaturePlan | undefined {
   const plan = readPlan(text)
   if (!plan.requirements.length) return undefined
-  const own = ticketsOfPlan(
-    path,
-    tickets.map((ticket) => readTicket(ticket.markdown, ticket.path))
-  )
+  const own = ticketsOfPlan(path, traced)
   const byPath = new Map<string, BoardTicket>(tickets.map((ticket) => [ticket.path, ticket]))
   const rows = plan.gates.map(gateRow)
   return {
@@ -59,13 +62,15 @@ export async function readFeaturePlans(
   if (!Array.isArray(entries)) return entries.reason === 'missing' ? { plans: [] } : { reason: 'unavailable' }
   const plans: FeaturePlan[] = []
   const names = entries.filter(({ kind, name }) => kind === 'file' && name.endsWith('.md')).map(({ name }) => name)
+  // Einmal für alle Pläne: Jedes Ticket wird dafür ganz gelesen.
+  const traced = names.length ? tickets.map(traceTicket) : []
   for (const name of names.sort()) {
     const path = childEntry(folder, name)
     const read = path && (await files.readText(environment, path))
     // Zwischen Auflisten und Lesen gelöscht: kein Plan mehr.
     if (!read || ('reason' in read && read.reason === 'missing')) continue
     if ('reason' in read) return { reason: 'unavailable' }
-    const plan = featurePlan(path, read.text, tickets)
+    const plan = featurePlan(path, read.text, tickets, traced)
     if (plan) plans.push(plan)
   }
   return { plans }

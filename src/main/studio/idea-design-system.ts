@@ -11,8 +11,8 @@ import { IDEA_DESIGN_LIMIT_BYTES } from '../../shared/studio/design-system'
 import { tokensCss } from '../../shared/studio/design-tokens'
 import type { IdeaDesignSystem } from '../../shared/studio/idea-design'
 import type { EnvironmentFiles } from '../ports/environment-files'
-import { DESIGN_SYSTEMS_FOLDER, MAX_DESIGN_BYTES, designSource } from './design-systems-read'
-import { readDesignText } from './design-system-text'
+import { DESIGN_SYSTEMS_FOLDER, designSource } from './design-systems-read'
+import { MAX_DESIGN_BYTES, readDesignText } from './design-system-text'
 
 const invalid = { reason: 'design-system-invalid' } as const
 

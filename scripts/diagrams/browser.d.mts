@@ -8,3 +8,4 @@ export function writePng(
   picture: { svg: string; width: number; height: number },
   out: string
 ): Promise<boolean>
+export function writePdf(browser: string, html: string, out: string): Promise<boolean>

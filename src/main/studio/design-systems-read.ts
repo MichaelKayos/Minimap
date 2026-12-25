@@ -14,7 +14,7 @@ import type { DesignSystemEntry, DesignSystemReason } from '../../shared/studio/
 import { tokensCss } from '../../shared/studio/design-tokens'
 import { isStudioId } from '../../shared/studio/ids'
 import type { EnvironmentFiles } from '../ports/environment-files'
-import { readDesignText } from './design-system-text'
+import { MAX_DESIGN_BYTES, readDesignText } from './design-system-text'
 import { STUDIO_FOLDER } from '../../shared/studio/folder'
 
 /** Der Ordner der Designsysteme, relativ zur Umgebung. */
@@ -22,8 +22,6 @@ export const DESIGN_SYSTEMS_FOLDER = childEntry(STUDIO_FOLDER, 'design-systems')
 
 /** So viele Designsysteme liest das Studio höchstens. */
 const MAX_SYSTEMS = 200
-/** So groß darf eine `DESIGN.md` werden. */
-export const MAX_DESIGN_BYTES = 512_000
 
 /**
  * Der Arbeitsordner der Session eines Designsystems, wenn sie in einem

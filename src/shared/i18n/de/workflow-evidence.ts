@@ -6,6 +6,7 @@ export const workflowEvidence = {
   unknown: 'Session im Projekt nicht gefunden',
   unconfirmed: 'Zuordnung nicht bestätigt',
   noEvidence: 'Keine bestätigte Session. Ausgang offen, kein automatischer Neustart.',
+  notSent: 'Keine Session, der Schritt ist gescheitert. Nichts gesendet.',
   evidence: 'Sessions und Dateien',
   open: 'Leseansicht öffnen',
   recovery: 'Abgleich erforderlich',

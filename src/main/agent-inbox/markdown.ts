@@ -1,8 +1,8 @@
 import * as v from 'valibot'
 import { messageSchema, threadSchema, type InboxDiagnostic } from '../../shared/agent-inbox/model'
 import { inboxProtocolV2 } from '../../shared/agent-inbox/protocol'
+import { readFrontmatter, readProfileDocument } from '../../shared/agent-profiles/read'
 import { relativePath } from '../../shared/workflow/paths'
-import { readFrontmatter, readProfileDocument } from '../agent-profiles'
 import { completeHandoff } from './handoff'
 
 type ReadProblem = { reason: InboxDiagnostic['reason'] }
@@ -20,7 +20,7 @@ function validVersion(kind: 'thread' | 'message', data: Record<string, unknown>)
   } else if (!v.is(inboxProtocolV2.thread, data)) return { reason: 'invalid-fields' }
 }
 
-/** Den Kopf eines Profils liest der Kern (`agent-profiles`), Gespräche und Nachrichten die Inbox. */
+/** Den Kopf eines Profils liest der Kern (`src/shared/agent-profiles/read.ts`), Gespräche und Nachrichten die Inbox. */
 export function readDocument(
   kind: DocumentKind,
   source: string

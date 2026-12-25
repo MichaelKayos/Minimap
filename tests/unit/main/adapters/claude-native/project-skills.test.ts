@@ -57,6 +57,14 @@ it('nimmt eine einzeilige Beschreibung mit Doppelpunkt an, ohne Hooks oder Sperr
   expect(result).toMatchObject({ value: ['lang', 'windows'], unreadable: ['doppelt'] })
 })
 
+it('lässt einen Skill mit einem Platzhalter ohne Anführungszeichen wählbar', async ({ onTestFinished }) => {
+  const { write, catalog } = await setup(onTestFinished)
+  await write('vorlage', '---\nname: vorlage\ndescription: Baut\nargument-hint: {{path}}\n---\nBaue.')
+  const result = await catalog.list()
+  expect(result).toMatchObject({ value: ['vorlage'] })
+  expect(result).not.toHaveProperty('unreadable')
+})
+
 it('liest jeden Skill dieses Projekts wie der native Chat', async () => {
   const root = absolutePath(await realpath(process.cwd()))
   const result = await projectSkills(root, environmentFiles).list()

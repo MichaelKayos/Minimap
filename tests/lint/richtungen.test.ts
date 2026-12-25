@@ -44,7 +44,16 @@ const forbidden: [string, string, string][] = [
   ['Komponente → tests/', probe.vue, probe.testHelper],
   ['Hauptprozess → tests/', probe.main, probe.testHelper],
   ['Test einer Funktion → ipc', probe.unitTest, probe.ipc],
-  ['Test von shared → main', probe.sharedTest, probe.main]
+  ['Test von shared → main', probe.sharedTest, probe.main],
+  // Das Agenten-Modul (agents-actors-and-personas/71): Nur der Zusammenbau kennt es, und es kennt nur Ports.
+  ['Funktion → Agenten', probe.main, probe.agents],
+  ['ipc → Agenten', probe.ipcRoute, probe.agents],
+  ['shared → Mini-Brain', probe.shared, probe.agentsShared],
+  ['Funktion → Mini-Brain', probe.main, probe.agentsShared],
+  ['Oberfläche → Mini-Brain', probe.renderer, probe.agentsShared],
+  ['Agenten → Funktion', probe.agents, probe.main],
+  ['Agenten → adapters', probe.agents, probe.filesAdapter],
+  ['Mini-Brain → main', probe.agentsShared, probe.main]
 ]
 
 const allowed: [string, string][] = [
@@ -68,7 +77,11 @@ const allowed: [string, string][] = [
   [probe.unitTest, probe.testHelper],
   [probe.unitTest, probe.main],
   [probe.rendererUnitTest, probe.store],
-  [probe.testHelper, entry]
+  [probe.testHelper, entry],
+  [probe.app, probe.agents],
+  [probe.agents, probe.agentsShared],
+  [probe.agents, probe.ports],
+  [probe.agentsShared, probe.shared]
 ]
 
 describe('Richtungen zwischen den Zonen (fallow)', { timeout: 30_000 }, () => {

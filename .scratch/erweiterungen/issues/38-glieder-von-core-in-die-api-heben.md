@@ -9,7 +9,7 @@ stage: backlog
 
 **Blocked by:** 31
 
-**Status:** ready-for-agent
+**Status:** wontfix — ersetzt durch die Tickets des Schritts 10 der Zielarchitektur (ab erweiterungen/57)
 
 Plan: [spec.md](../spec.md) (Q1, Q8, Q21, Nachtrag „Entscheidungen nach dem Review der Pläne“), [Architektur](../specs/architektur.md) §3 und §5, Kontextobjekt `{ api, own, closes, used, core }` aus [19](19-kern-erweiterungen-auf-api-v1-und-start-beim-ersten-gebrauch.md), Erlaubnisliste `tests/lint/core-glieder.test.ts` (`ALLOWED`, Kriterium in 19, gepflegt in 31, 32, 36).
 
@@ -36,3 +36,5 @@ Nicht Teil des Laufs der Stufen 8 bis 11 (Stufe 12).
 2026-12-18: Angelegt nach dem Review der Pläne 19 und 22–35 (Entscheidung 1 des Nutzers). Plan folgt, wenn 31 umgesetzt ist und `ALLOWED` seinen Stand hat.
 
 2026-12-21, Abgleich auf fa5c27469 (PR #289): nicht umgesetzt, nichts abgehakt, `stage` unverändert. Der PR hat keinen Commit für 38. Es gibt keine Tabelle Glied × Erweiterung × Grund in §3 und keine Tabelle Behälter × Herkunft in §5 von `specs/architektur.md`. Die Entscheidung des Nutzers zu Entscheidung 3 fehlt; `docs/erweiterungs-api.md` nennt 38 nur als offene Frage. Auch der Eintrag „erweiterungen/38“ in `docs/breaking-changes.md` fehlt. Alle sieben Kriterien bleiben offen.
+
+2026-12-24 (Zielarchitektur): Ersetzt durch die Tickets des Schritts 10 im Plan [Zielarchitektur](../../architecture/specs/zielarchitektur.md) (Entscheidung E166 des Nutzers). Die Tabelle „Behälter × Herkunft“ wandert in das Ticket der Einzweck-Plätze (erweiterungen/86); die Entscheidung vom 18. Dezember bleibt: Nur Kern-Erweiterungen erklären Fähigkeiten im eigenen Namensraum.

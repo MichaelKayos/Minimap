@@ -4,10 +4,10 @@
  */
 import { childEntry, type EntryPath, type SessionId } from '../../shared/brands'
 import { type EpicAssignment, type Feature, type FeatureEditResult, type Ticket } from '../../shared/workflow/model'
+import { isFolderName } from '../../shared/workflow/board-folders'
 import {
   assignedEpicSpec,
   editedFeatureSpec,
-  isFolderName,
   linkedSessionSpec,
   unlinkedSessionSpec,
   type FeatureMarkChanges

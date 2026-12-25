@@ -47,7 +47,7 @@ import {
   type SessionTemplate,
   type TemplateLists
 } from '../../shared/workflow/templates'
-import { ticketTarget } from '../../shared/workflow/write-plan'
+import { ticketTarget } from '../../shared/workflow/board-folders'
 import type { EnvironmentFiles } from '../ports/environment-files'
 import type { Disposable } from '../ports/disposable'
 import type { Connection } from '../ports/connection'

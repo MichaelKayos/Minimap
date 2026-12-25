@@ -8,7 +8,7 @@ import { environmentFiles as files } from '@src/main/adapters/node-files/text-fi
 import { createAppData } from '@src/main/adapters/app-data'
 import { projectSetup } from '@src/main/agent-inbox/project-setup'
 import { readMessage, readThread } from '@src/main/agent-inbox/markdown'
-import { readProfile } from '@src/main/agent-profiles'
+import { readProfile } from '@src/shared/agent-profiles/read'
 import type { InboxSetupCommand } from '@src/shared/agent-inbox/project-setup'
 
 describe('Optionale Inbox-Einrichtung', { timeout: 30000 }, () => {

@@ -14,6 +14,8 @@ import {
 } from '../../../shared/remote'
 import { checkLocal, firewall } from './diagnostics'
 import { manifest, worker } from './install'
+import type { RemoteLog } from './pairing-log'
+import { limitPerSender } from './sender-limit'
 import { stream } from './stream'
 import { addresses, identity, pairing, privateAddress } from './identity'
 import { createServer } from 'node:https'
@@ -115,9 +117,9 @@ function assets(url: string, devices: Devices, finish: Finish, { page, icons }: 
   return true
 }
 
-async function pair({ headers }: IncomingMessage, { chat, devices, token, finish }: RequestScope) {
+async function pair({ headers, socket }: IncomingMessage, { chat, devices, token, finish }: RequestScope) {
   const name = headers['user-agent']?.match(/iPhone|iPad|Android|Windows|Macintosh|Linux/i)?.[0] ?? ''
-  const credential = await devices.exchange(token, name)
+  const credential = await devices.exchange(token, name, socket.remoteAddress)
   if (!credential || !chat.current()) return finish(401)
   finish(200, credential)
 }
@@ -318,9 +320,11 @@ export async function serveRemote(
   chat: RemoteChat,
   icons: Icons,
   platform: PlatformId,
-  place: Partial<RemotePlace> = {}
+  place: Partial<RemotePlace> = {},
+  log?: RemoteLog
 ): ReturnType<RemoteControl> {
   const { pageRoot = PAGE_ROOT, folder = join(homedir(), '.minimap-remote'), port = PORT } = place
+  let devices: Devices | undefined
   try {
     const page = await pageFiles(pageRoot)
     if (!page) return { reason: 'unbuilt' }
@@ -328,8 +332,11 @@ export async function serveRemote(
     if (!ips.length) return { reason: 'network' }
     const credentials = await identity(folder, ips)
     if (!credentials) return { reason: 'certificate' }
-    return await listen(chat, credentials, await pairing(folder, chat.id), { icons, page }, port, platform)
+    devices = await pairing(folder, chat.id, log)
+    return await listen(chat, credentials, devices, { icons, page }, port, platform)
   } catch {
+    // Wirft schon das Anlegen des Servers, gab es kein `dispose`; die Einladung liefe ohne Freigabe weiter.
+    devices?.close()
     return { reason: 'certificate' }
   }
 }
@@ -349,8 +356,10 @@ export function listen(
     }
   )
   server.maxConnections = 64
+  limitPerSender(server)
   server.setTimeout(15000)
   function dispose() {
+    devices.close()
     server.close()
     server.closeAllConnections()
   }
@@ -388,6 +397,8 @@ export function listen(
             },
             remembered: devices.remembered,
             forget: devices.forget,
+            unsaved: devices.unsaved,
+            save: devices.save,
             dispose
           })
         },

@@ -34,7 +34,7 @@ const thread = computed(() => inbox.snapshot.threads.find(({ id }) => id === pro
 const rows = computed(() => delivery.byMessage.get(props.message.id) ?? [])
 
 function recipient(id: string): string {
-  return nameOf('agent:' + id, inbox.profiles, t.value.inbox.owner)
+  return nameOf('agent:' + id, inbox.recipients, t.value.inbox.owner)
 }
 
 function openTranscript(row: Delivery): void {
@@ -98,8 +98,8 @@ function closeTranscript(): void {
     :job="job"
     :message="message"
     :title="thread?.title ?? ''"
-    :from="nameOf(message.from, inbox.profiles, t.inbox.owner)"
-    :to="nameOf(job.recipient, inbox.profiles, t.inbox.owner)"
+    :from="nameOf(message.from, inbox.recipients, t.inbox.owner)"
+    :to="nameOf(job.recipient, inbox.recipients, t.inbox.owner)"
     :archived="thread?.lifecycle === 'archived'"
     @changed="closeJob"
     @open="jump"

@@ -4,6 +4,8 @@ import type { RemoteDetails } from '@src/shared/remote'
 
 /** Eine laufende Freigabe ohne Server; ihre Aufrufe zählt der Test. */
 export const fakeRemoteShare = () => ({
+  unsaved: vi.fn<RemoteShare['unsaved']>(),
+  save: vi.fn<RemoteShare['save']>(async () => {}),
   url: 'https://example.test',
   code: 'test',
   remembered: () => false,

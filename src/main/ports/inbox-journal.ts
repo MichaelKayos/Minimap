@@ -10,6 +10,12 @@ export interface InboxJournal {
   close(): Promise<void>
 }
 
+/**
+ * `busy`: Das Journal der Zustellung ist nur gerade nicht zu öffnen, etwa während eines Commits; bald erneut versuchen.
+ * Jeder andere Grund bleibt bis zum Neustart (AGENT-35).
+ */
+export type OpenDeliveryJournal = (root: AbsolutePath) => Promise<InboxJournal | JournalRefusal | { reason: 'busy' }>
+
 export type OpenInboxJournal = ((root: AbsolutePath) => Promise<InboxJournal | JournalRefusal>) & {
   /** Vollständige Zeilen aus allen inzwischen geschriebenen Journalen, ohne etwas zu reparieren. */
   inspect?(): AsyncIterable<string>

@@ -7,13 +7,10 @@
  */
 import { AGENT_TOKEN_VARIABLE } from './caller-tokens'
 import { AGENT_API_SERVER, AGENT_DOOR_VARIABLE } from './server-identity'
+import type { SessionServerCommand } from './session-server-command'
 import type { SessionId } from '../brands'
 
-/** Wie der Client den Prozess startet: das Programm der App mit dem Startschalter (`mcpServerArguments`). */
-export interface SessionServerCommand {
-  readonly command: string
-  readonly args: readonly string[]
-}
+export type { SessionServerCommand } from './session-server-command'
 
 /**
  * Was ein Anbieter für seine Sessions braucht: der Befehl, und ob eine Session in diesem Ordner den Server bekommt
@@ -72,6 +69,21 @@ export function claudeSessionServerFile(
 ): string {
   const entry = { type: 'stdio', command: server.command, args: [...server.args], env: { ...variables } }
   return `${JSON.stringify({ mcpServers: { [SERVER]: entry } }, null, 2)}\n`
+}
+
+/** Die Variablen, die der Prozess aus der Umgebung des Turns braucht. */
+const PASSED_VARIABLES = [AGENT_TOKEN_VARIABLE, AGENT_DOOR_VARIABLE] as const
+
+/**
+ * Der Inhalt für `--mcp-config` eines Gedankens des mitgelieferten Agenten (`TurnInput.agentApi`): nur dieser Server,
+ * nie ein Wert. Claude Code erweitert die Namen beim Laden; fehlt eine Variable, bleibt sie leer (`:-`), und das Tor
+ * antwortet `no-caller`. Der Agenten-Turn läuft ohne `--safe-mode`, darum genügt ihm die Befehlszeile.
+ */
+export function claudeSessionServerConfig(server: SessionServerCommand): string {
+  const env = Object.fromEntries(PASSED_VARIABLES.map((name) => [name, `\${${name}:-}`]))
+  return JSON.stringify({
+    mcpServers: { [SERVER]: { type: 'stdio', command: server.command, args: [...server.args], env } }
+  })
 }
 
 /** Der Anfang der Werkzeugnamen der Interaktionsseiten (`interactions.create` → `interactions_create`). */

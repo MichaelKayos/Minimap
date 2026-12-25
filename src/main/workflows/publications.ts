@@ -1,11 +1,8 @@
 import { workflowCall } from '../../shared/workflows/service'
+import { archived } from '../../shared/workflows/file'
 import type { WorkflowDocument } from '../../shared/contract/workflows'
 import type { WorkflowDefinition } from '../../shared/workflows/model'
 import { validateWorkflow } from '../../shared/workflows/validation'
-
-export const frozenName = (file: string) => file.toLowerCase().endsWith('.published.bpmn')
-export const archived = (doc: WorkflowDefinition) => doc.settings?.['archived'] === true
-export const publicationFile = (digest: string) => digest + '.published.bpmn'
 
 /** Eine mehrdeutige Kombination aus Kennung und Fassung darf keinen Aufruf entscheiden. */
 export function uniqueVersion(docs: WorkflowDocument[], id: string, version: string) {

@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { Document } from 'yaml'
 import {
   fieldValue,
   firstText,
@@ -31,6 +32,24 @@ describe('Quelldateien lesen', () => {
         body: 'Text'
       })
     }
+  })
+
+  it('verschachtelte Schlüssel gelten sofort als ungültig und halten den Import nicht auf', () => {
+    const yaml = `x: ${'{'.repeat(20)}a${'}'.repeat(20)}`
+    const toJS = vi.spyOn(Document.prototype, 'toJS')
+    const entry = readImportEntry({ path: 'a.md', text: `---\n${yaml}\n---\nText` })
+    const converted = toJS.mock.calls.length
+    toJS.mockRestore()
+    expect(entry).toMatchObject({ data: {}, invalid: true, body: 'Text' })
+    // Die Zeit steckt im Umwandeln: 400 Ebenen brauchten Sekunden, 700 über 20. Geprüft ist, dass es ausbleibt.
+    expect(converted).toBe(0)
+  })
+
+  it('leere Frontmatter ist gültig, ein unbekannter Tag auch; der Wert bleibt Text', () => {
+    expect(readImportEntry({ path: 'a.md', text: '---\n\n---\nText' })).not.toHaveProperty('invalid')
+    const entry = readImportEntry({ path: 'a.md', text: '---\na: !x 007\nb: true\nc: null\nd:\n---\n' })
+    expect(entry).not.toHaveProperty('invalid')
+    expect(entry.data).toStrictEqual({ a: '007', b: 'true', c: 'null', d: '' })
   })
 
   it('der erste Text eines Werts: auch aus Listen und `[[Name]]` ohne Anführungszeichen', () => {

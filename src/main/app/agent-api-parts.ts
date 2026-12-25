@@ -35,6 +35,8 @@ interface AgentApiWiring {
   views: AgentApiHandlerParts['views']
   /** Die Aufnahme des Fensters für den Blick (`AppParts.windowCapture`, agenten-zugriff/09). */
   capture: AgentApiHandlerParts['capture']
+  /** Das Produktmodell für `ecs.*`, solange das Design-Studio an ist (studio-ecs/33). */
+  ecsModel: AgentApiHandlerParts['ecsModel']
   /** Für Anwendungsfall 2 (agenten-zugriff/10): der Weg zu einem Fenster, die Dateien, die Namen der Aufrufer. */
   show: Pick<AgentApiHandlerParts, 'steering' | 'files' | 'nameOf'>
   /** Vorschläge für Autopiloten und die Namen der Agenten (workflows/78). */
@@ -93,6 +95,7 @@ export function composeAgentApi(parts: AgentApiWiring): { gate: AgentApiGate } &
     handlers: agentApiHandlers({
       views: parts.views,
       capture: parts.capture,
+      ecsModel: parts.ecsModel,
       autopilots: parts.autopilots,
       ...parts.show
     }),

@@ -45,6 +45,7 @@ export const promptTexts = {
     workflow: 'Workflow-Auftrag',
     autopilot: 'Autopiloten',
     handover: 'Übernahme aus einer Session',
+    agent: 'Minimap-Agent',
     mail: 'Mail',
     ollama: 'Ollama',
     'ollama-result': 'Ollama: Werkzeugergebnisse',

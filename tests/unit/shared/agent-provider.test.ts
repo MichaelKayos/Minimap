@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, expectTypeOf, it } from 'vitest'
 import * as v from 'valibot'
 import {
   AGENT_PROVIDER_IDS,
@@ -17,6 +17,8 @@ import {
   type TurnDecision,
   type TurnFailureReason
 } from '@src/shared/agent-provider'
+import type { SessionServerCommand } from '@src/shared/agent-api/session-server'
+import type { StudioServerCommand } from '@src/shared/studio/studio-tool'
 
 const input = {
   cwd: '/repo',
@@ -38,6 +40,20 @@ describe('Schemas für Agent-Turns', () => {
   it('verwirft unbekannte Rechteprofile und relative Arbeitsordner', () => {
     expect(v.safeParse(turnInputSchema, { ...input, capabilityProfile: 'unbekannt' }).success).toBe(false)
     expect(v.safeParse(turnInputSchema, { ...input, cwd: '../repo', capabilityProfile: 'edit' }).success).toBe(false)
+  })
+
+  it('nimmt den Befehl des Servers `minimap` nur ohne `env` an, und der Typ sagt dasselbe', () => {
+    const server = { command: '/opt/minimap', args: ['--minimap-mcp-server=minimap'] }
+    const turn = (command: object) =>
+      v.safeParse(turnInputSchema, {
+        ...input,
+        capabilityProfile: 'read-only',
+        agentApi: { server: command, variables: {} }
+      }).success
+    expect(turn(server)).toBe(true)
+    expect(turn({ ...server, env: {} })).toBe(false)
+    expectTypeOf(server).toExtend<SessionServerCommand>()
+    expectTypeOf<StudioServerCommand>().not.toExtend<SessionServerCommand>()
   })
 
   it.each([

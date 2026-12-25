@@ -20,6 +20,7 @@ import {
   AGENT_API_REASONS,
   AGENT_API_VERSION,
   defineOperation,
+  toolNameOf,
   type AgentOperation
 } from '@src/shared/agent-api/define-operation'
 import { refusedReply } from '@src/shared/agent-api/door-frames'
@@ -123,6 +124,22 @@ describe('parseCli', () => {
     }
   })
 
+  it('ein JSON-Objekt als Argument ist die ganze Eingabe, mit denselben Regeln wie die Flags', () => {
+    const run = (...rest: string[]) => parseCli(CATALOG, ['view', 'show-more', ...rest])
+    expect(run('{"windowId":"w1","full":true}', '--json', '--folder', 'sub')).toEqual(
+      run('--window-id', 'w1', '--full', '--json', '--folder', 'sub')
+    )
+    expect(run('--json', '{}')).toMatchObject({ kind: 'run', input: {}, json: true })
+    for (const rest of [['{'], ['{"fremd":1}'], ['{"side":"oben"}'], ['{"full":true}', '--window-id', 'w1']]) {
+      expect(run(...rest), rest.join(' ')).toMatchObject({ kind: 'refused', reason: 'invalid-input' })
+    }
+    // Leerraum davor gehört zum JSON; eine Liste ist JSON, aber keine Eingabe.
+    expect(run(' {}')).toEqual(run('{}'))
+    expect(run('\n\t{"full":true}')).toEqual(run('{"full":true}'))
+    for (const list of ['[]', ' [{}]']) expect(run(list)).toMatchObject({ kind: 'refused', reason: 'invalid-input' })
+    expect(run('{}', '{}')).toMatchObject({ reason: 'unknown-operation' })
+  })
+
   it('ein unbekannter Befehl ist unknown-operation, eine falsche Eingabe invalid-input', () => {
     expect(parseCli(CATALOG, ['demo', 'weg', '--json'])).toEqual({
       kind: 'refused',
@@ -142,6 +159,16 @@ describe('parseCli', () => {
       ['view', 'show-more', '--side', 'oben']
     ]) {
       expect(parseCli(CATALOG, argv), argv.join(' ')).toMatchObject({ kind: 'refused', reason: 'invalid-input' })
+    }
+  })
+
+  it('ein fehlendes, fremdes oder überzähliges Wort unter ecs antwortet wie unter view (REL-50)', () => {
+    for (const rest of [[], ['foo'], ['list', 'extra']]) {
+      expect(parseCli(AGENT_OPERATIONS, ['ecs', ...rest]), rest.join(' ')).toEqual({
+        kind: 'refused',
+        reason: 'unknown-operation',
+        json: false
+      })
     }
   })
 
@@ -180,7 +207,7 @@ describe('Ausgabe', () => {
       {
         "exitCode": 0,
         "stderr": "",
-        "stdout": "{"apiVersion":"1.5","ok":true,"result":{"said":"hi"}}
+        "stdout": "{"apiVersion":"1.6","ok":true,"result":{"said":"hi"}}
       ",
       }
     `)
@@ -188,7 +215,7 @@ describe('Ausgabe', () => {
       {
         "exitCode": 4,
         "stderr": "",
-        "stdout": "{"apiVersion":"1.5","ok":false,"reason":"window-hidden"}
+        "stdout": "{"apiVersion":"1.6","ok":false,"reason":"window-hidden"}
       ",
       }
     `)
@@ -260,7 +287,46 @@ describe('Ausgabe', () => {
   })
 })
 
+describe('Felder einer falschen Eingabe (REL-51)', () => {
+  const fieldsOf = (line: string, body: string[] = [], catalog: readonly AgentOperation[] = REAL) => {
+    const request = parseCli(catalog, [...line.split(' '), ...body])
+    return 'fields' in request ? request.fields : request
+  }
+
+  it('nennt Flags, die fehlen oder nicht passen, bei JSON das Feld', () => {
+    expect(fieldsOf('ecs edit --gap 500')).toEqual(['--expected', '--gap'])
+    expect(fieldsOf('ecs edit --expected kein-json --gap 5')).toEqual(['--expected'])
+    expect(fieldsOf('ecs edit', ['{"expected":{"revision":0,"version":"a"},"gap":5}'])).toEqual(['expected'])
+    expect(fieldsOf('ecs simulate --top 95 --second null')).toEqual(['--keyed'])
+    expect(fieldsOf('view capture')).toEqual(['--out'])
+    expect(fieldsOf('view show --folder --json=ja')).toEqual(['--json', '--folder'])
+    expect(fieldsOf('view show-more --window-id', [], CATALOG)).toEqual(['--window-id'])
+  })
+
+  it('nimmt weder Werte noch fremde Namen aus der Kommandozeile auf', () => {
+    expect(fieldsOf('ecs edit --geheim abc')).toEqual([])
+    expect(fieldsOf('ecs edit', ['{"geheim":"abc"}'])).toEqual([])
+    expect(fieldsOf('ecs edit --expected {"geheim":1} --gap 5')).toEqual(['--expected'])
+    expect(fieldsOf('ecs edit --expected null --gap geheim')).toEqual(['--gap'])
+  })
+
+  it('stehen nur ohne --json hinter dem Wort; Hülle und Exitcode bleiben', () => {
+    const refused = refusedReply('invalid-input')
+    expect(cliOutput(refused, false, de, ['--gap', '--keyed'])).toEqual({
+      stdout: '',
+      stderr: 'Eingabe ungültig: --gap, --keyed (invalid-input)\n',
+      exitCode: 2
+    })
+    expect(cliOutput(refused, true, de, ['--gap'])).toEqual(cliOutput(refused, true, de))
+  })
+})
+
 describe('Hilfe', () => {
+  const helpOf = (words: string) => {
+    const command = cliCommands(REAL).find((candidate) => candidate.words.join(' ') === words)
+    return cliHelp(REAL, de, command)
+  }
+
   it('nennt jeden Befehl mit seiner Beschreibung', () => {
     expect(cliHelp(EXAMPLE_OPERATIONS, en)).toMatchInlineSnapshot(`
       "Usage: minimap <area> <verb> [--json] [--folder <path>]
@@ -290,6 +356,65 @@ describe('Hilfe', () => {
     expect(help.split('\n')[0]).toBe('Usage: minimap demo snap --out <file|->')
     expect(help).toContain('  --out <file|->   Image to this file, - for stdout\n')
     expect(cliHelp(EXAMPLE_OPERATIONS, en, cliCommands(EXAMPLE_OPERATIONS)[0])).not.toContain('--out')
+  })
+
+  it('nennt für einen Befehl mit Feldern die Eingabe als JSON-Objekt, ohne Felder nicht (REL-50)', () => {
+    const line = '  <json>           Ganze Eingabe als ein JSON-Objekt statt der Flags\n'
+    for (const words of ['ecs explain', 'ecs replay', 'view show']) expect(helpOf(words), words).toContain(line)
+    expect(helpOf('view windows')).not.toContain('<json>')
+  })
+
+  it('nennt Form und Grenzen je Feld aus dem Schema und Pflichtschalter mit Wert (REL-51)', () => {
+    expect(helpOf('ecs edit')).toContain(
+      [
+        'Eingabe:',
+        '  --version   1',
+        '  --expected  {"revision": integer 1.., "version": string (length 1..)} | null',
+        '  --gap       integer 0..100',
+        '',
+        'Beispiel:',
+        `  minimap ecs edit --expected '{"revision":3,"version":"<version>"}' --gap 32`
+      ].join('\n')
+    )
+    const simulate = helpOf('ecs simulate')
+    expect(simulate.split('\n')[0]).toMatch(/ --keyed=<true\|false>$/)
+    expect(simulate).toContain('  --second   number 0..100 | null\n')
+    const more = cliHelp(CATALOG, de, cliCommands(CATALOG)[2])
+    expect(more.split('\n')[0]).toContain(' [--full] ')
+    expect(more).toContain('  --full       true | false\n  --side       left | right\n  --pick       [string, ...]\n')
+  })
+
+  it('zeigt freie Zuordnungen mit der Form ihrer Werte, nicht als leeres Objekt (ECS-N6)', () => {
+    const propose = helpOf('autopilots propose')
+    expect(propose).toContain('"where"?: {"<key>": string (length ..500) | {"prefix": string (length ..500)}}')
+    expect(propose).toContain('"inputs"?: {"<key>": string}')
+    expect(propose).not.toContain('{}')
+  })
+
+  it('nennt ein Beispiel mit Anführungszeichen POSIX und sagt den Weg für Windows (ECS-N5)', () => {
+    const edit = helpOf('ecs edit')
+    expect(edit).toContain(`--gap 32\n  ${de.quoting}\n`)
+    for (const shell of ['POSIX', 'cmd.exe', 'PowerShell 5.1']) {
+      for (const { quoting } of [de, en]) expect(quoting).toContain(shell)
+    }
+    // Ohne Anführungszeichen passt das Beispiel zu jeder Shell.
+    expect(helpOf('ecs simulate')).not.toContain(de.quoting)
+  })
+
+  it('nennt nirgends den Namen eines MCP-Werkzeugs, sondern den Befehl (REL-51)', () => {
+    const all = [cliHelp(REAL, en), ...cliCommands(REAL).map((command) => cliHelp(REAL, en, command))].join('\n')
+    for (const { id } of REAL) expect(all).not.toContain(toolNameOf(id))
+    expect(helpOf('ecs edit')).toContain('Pass expected from `minimap ecs inspect`')
+  })
+
+  it('jedes Beispiel ist eine gültige Eingabe; jeder Befehl unter ecs mit Pflichtfeld hat eines (REL-51)', () => {
+    for (const { words, flags, operation } of cliCommands(REAL)) {
+      const { example } = operation
+      if (example !== undefined) {
+        expect(parseCli(REAL, [...words, JSON.stringify(example)]), operation.id).toMatchObject({ kind: 'run' })
+      }
+      if (words[0] === 'ecs' && flags.some(({ required }) => required)) expect(example, operation.id).toBeDefined()
+    }
   })
 
   it('ohne Operationen: keine', () => {

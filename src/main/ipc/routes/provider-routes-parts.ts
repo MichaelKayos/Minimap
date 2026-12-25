@@ -8,6 +8,7 @@ import type { DialogHost } from '../../ports/host-dialog'
 import type { OllamaProbe } from '../../ports/ollama-api'
 import type { WindowRegistry } from '../../ports/window-registry'
 import type { ProviderPolicy, ProviderPreferencesPort, ProviderRegistry } from '../../providers'
+import type { NativeSessions } from '../../sessions'
 import type { AppRouter } from '../sender'
 import { routeAccounts, type Accounts } from './accounts'
 import type { LoginRouteParts } from './login-terminals'
@@ -19,6 +20,7 @@ interface ProviderRouteParts {
   policy: ProviderPolicy
   preferences: ProviderPreferencesPort
   ollama?: OllamaProbe | undefined
+  nativeSessions: Pick<NativeSessions, 'find'>
   accounts: Accounts
   pty: LoginRouteParts['pty']
   log: LoginRouteParts['log']
@@ -35,7 +37,7 @@ export function routeProviderSection(
 ): Disposable[] {
   return [
     routeProviders(router, parts.providers, windows, scopeOf, parts.policy, parts.preferences, settingsChanged),
-    routeOllama(router, parts.ollama),
+    routeOllama(router, parts.ollama, parts.nativeSessions, windows),
     routeAccounts(router, parts.accounts, windows, parts.system.dialog, { ...parts, scopeOf })
   ]
 }

@@ -153,7 +153,7 @@ describe('Gateway des Studio-Werkzeugs (Spike 06, negative.mjs)', () => {
       'dev_feedback',
       'ecs_list',
       'ecs_inspect',
-      'ecs_edit',
+      'ecs_draft',
       'ecs_simulate',
       'ecs_explain',
       'ecs_replay'

@@ -4,7 +4,8 @@ import * as v from 'valibot'
 import { environmentFiles } from '../../src/main/adapters/node-files/text-files.ts'
 import { createWorkflowLibrary } from '../../src/main/workflows/library.ts'
 import { buildPlan, type WorkflowAuthority } from '../../src/main/workflows/policy/plan.ts'
-import { archived, boundDefinition } from '../../src/main/workflows/publications.ts'
+import { boundDefinition } from '../../src/main/workflows/publications.ts'
+import { archived } from '../../src/shared/workflows/file.ts'
 import { type AbsolutePath, absolutePath } from '../../src/shared/brands.ts'
 import {
   type LibraryProblem,

@@ -23,7 +23,8 @@ import {
   type WorkflowConfig
 } from '../../shared/workflow/model'
 import { relativePath } from '../../shared/workflow/paths'
-import { assetsFolder, imagesValid, isFolderName, newTicketFiles, ticketTarget } from '../../shared/workflow/write-plan'
+import { isFolderName, ticketTarget } from '../../shared/workflow/board-folders'
+import { assetsFolder, imagesValid, newTicketFiles } from '../../shared/workflow/write-plan'
 import type { EnvironmentFiles, Refused } from '../ports/environment-files'
 import { gitFolder } from '../../shared/git/worktrees'
 import { checkRoot } from './read'

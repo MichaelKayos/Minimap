@@ -96,7 +96,7 @@ PR #49 braucht davon genau eines: Die Haupt-Teile der Nutzer-Erweiterungen laufe
 
 Der Abschnitt „Auth“ schloss TCP im ausgelieferten Build aus („Kein TCP im ausgelieferten Build“, Q16), und das Token des lokalen Clients sollte je Start neu sein. Der MCP-Endpunkt (Bereich `mcp-server`, [Spec](../../.scratch/mcp-server/spec.md) Q1, Q9, Q16) weicht davon bewusst ab:
 
-- **TCP auf `127.0.0.1`.** Der Endpunkt bindet nur an `127.0.0.1` (nie `0.0.0.0` oder `::`), mit festem Port (ab Werk 47615, in den Einstellungen änderbar), und nimmt nur Anfragen mit passendem `Host` (`127.0.0.1:<port>` oder `localhost:<port>`, gegen DNS-Rebinding) und ohne `Origin` an (ein Browser schickt ihn, ein MCP-Client nicht). Er ist ab Werk aus und endet mit der App.
+- **TCP auf `127.0.0.1`.** Der Endpunkt bindet nur an `127.0.0.1` (nie `0.0.0.0` oder `::`), mit festem Port (ab Werk 47615, in den Einstellungen änderbar), und nimmt nur Anfragen mit passendem `Host` (`127.0.0.1:<port>` oder `localhost:<port>`, gegen DNS-Rebinding) und ohne `Origin` an (ein Browser schickt ihn, ein MCP-Client nicht). Er ist ab Werk aus und endet mit der App. (Überholt für Bindung und `Host`: Der Endpunkt bindet auch `::1`, und `[::1]:<port>` gilt als `Host`; E196, [ADR 0054](0054-http-auf-loopback-als-gesicht-des-katalogs.md), mcp-server/18.)
 - **Ein dauerhaftes Token je Rechner** statt eines je Start: `mm_` und 32 Zufallsbytes in base64url, in einer Datei mit Rechten 0600 unter `userData/mcp-endpoint/`, nie im Repository. Es wird mit einem Vergleich in konstanter Zeit geprüft; „Token erneuern“ macht alte Verbindungen ungültig. Wo der Endpunkt läuft, kommt es als `MINIMAP_MCP_TOKEN` in die Umgebung der Terminals und Sessions, die Minimap startet.
 - **Der Endpunkt geht nicht durch den Router.** Er ist kein Client des Vertrags und kein `ConnectionIpc`-Adapter; die MCP-Server `extensions` und Inbox bieten ihre eigenen Werkzeuge an. Die Inbox behält ihre lokale Freigabe (ADR 0020).
 
@@ -137,3 +137,10 @@ Der Abschnitt „Auth“ schloss TCP im ausgelieferten Build aus („Kein TCP im
     - libuv legt die erste Instanz mit `FILE_FLAG_FIRST_PIPE_INSTANCE` an, ein anderer Prozess kann den zufälligen Namen darum nicht vorher belegen. Nach einem Absturz nennt die liegen gebliebene Datei einen Namen, den ein anderer Prozess anlegen könnte; dafür müsste er die Datei unter `%APPDATA%` lesen können, also schon im Konto des Nutzers sein.
   - Damit gilt, was der Abschnitt „Auth“ verlangt, auf allen Systemen: Socket oder Pipe nur für den Nutzer. Ein eigenes Token der Tür braucht es weiter nicht.
 - **Programm.** `minimap` ist ein eigenes Node-SEA-Programm wie `inbox` (`npm run build:cli`, `bin/minimap` im Paket). Es kennt Katalog, Tür und Wörter. Befehle, Flags und Hilfe leitet es aus dem Katalog ab (`src/shared/agent-api/cli-face.ts`, `src/main/app/minimap-cli.ts`).
+
+## Nachtrag vom 25. Dezember 2026: Die Tür ohne Fenster
+
+[`0059-kern-ohne-fenster-mit-lokaler-tuer`](0059-kern-ohne-fenster-mit-lokaler-tuer.md) (agenten-zugriff/31) ergänzt den Nachtrag vom 20. Dezember. „Kein Daemon“ gilt weiter: Der Kern bleibt im Hauptprozess und startet nie von selbst.
+
+- **Wann sie offen ist.** Auch, solange ein Kern ohne Fenster aus `minimap serve` läuft. „Startet die App nie“ gilt für jeden anderen Befehl, der die Tür benutzt.
+- **Was sie spricht.** Neben Aufruf und `list` hat die Tür eigene Rahmen für `minimap stop`, für die Befehle unter `minimap token` und für die Rückfrage zur Stufe im Terminal von `minimap serve` (agenten-zugriff/46). Diese Rahmen gehen nicht durch das Tor.

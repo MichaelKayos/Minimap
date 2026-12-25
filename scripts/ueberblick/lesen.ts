@@ -1,10 +1,10 @@
 // Liest den Bestand: Dateien des Arbeitsordners, Merges von origin/main, offene Pull Requests von GitHub. Schreibt nichts.
 import { execFile } from 'node:child_process'
-import { existsSync } from 'node:fs'
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import * as v from 'valibot'
+import { areaFolders, featureShape, ticketFiles, visibleEntries } from '../../src/shared/workflow/board-folders.ts'
 import { defaultConfig } from '../../src/shared/workflow/config.ts'
 import { featureInfo, readTicket } from '../../src/shared/workflow/markdown.ts'
 import type { Ticket, WorkflowConfig } from '../../src/shared/workflow/model.ts'
@@ -47,15 +47,35 @@ export async function leseConfig(root: string): Promise<WorkflowConfig> {
   return gelesen.kind === 'ok' ? gelesen.config : vorgabe
 }
 
+/** Unterordner und Dateien eines Ordners in der Form des Boards; `undefined`, wenn er sich nicht lesen lässt. */
+async function eintraege(ordner: string): Promise<ReturnType<typeof visibleEntries> | undefined> {
+  const gelesen = await readdir(ordner, { withFileTypes: true }).catch(() => undefined)
+  return (
+    gelesen &&
+    visibleEntries(
+      gelesen.map((eintrag) => ({
+        name: eintrag.name,
+        kind: eintrag.isSymbolicLink() ? 'link' : eintrag.isDirectory() ? 'folder' : eintrag.isFile() ? 'file' : 'other'
+      }))
+    )
+  )
+}
+
+/** Ein Bereich mit seinen Tickets; `undefined`, wenn der Ordner nach der Regel des Boards keiner ist. */
 async function leseBereich(
   root: string,
   basis: string,
   id: string
-): Promise<{ bereich: Bereich; tickets: TicketStand[] }> {
-  const { title, epic } = featureInfo(id, await text(join(root, basis, id, 'spec.md')))
-  const dateien = (await namen(join(root, basis, id, 'issues'))).filter((name) => name.endsWith('.md'))
+): Promise<{ bereich: Bereich; tickets: TicketStand[] } | undefined> {
+  const ordner = join(root, basis, id)
+  const inhalt = await eintraege(ordner)
+  if (!inhalt) return undefined
+  const issues = inhalt.folders.includes('issues') ? await eintraege(join(ordner, 'issues')) : undefined
+  const form = featureShape(inhalt, issues)
+  if (!form) return undefined
+  const { title, epic } = featureInfo(id, form.hasSpec ? await text(join(ordner, 'spec.md')) : undefined)
   const tickets = await Promise.all(
-    dateien.map(async (name) => {
+    ticketFiles(issues).map(async (name) => {
       const pfad = `${basis}/${id}/issues/${name}`
       return readTicket(pfad as Ticket['path'], (await text(join(root, pfad))) ?? '', '')
     })
@@ -63,10 +83,10 @@ async function leseBereich(
   return { bereich: { id, title, epic }, tickets: tickets.filter((ticket) => ticket !== undefined) }
 }
 
-/** Jeder Ordner mit `spec.md` ist ein Bereich, wie im Feature Backlog. */
+/** Die Bereiche und Tickets im Basisordner, nach derselben Regel wie das Board (`board-folders.ts`). */
 export async function leseBereiche(root: string, basis: string) {
-  const ids = (await namen(join(root, basis))).filter((id) => existsSync(join(root, basis, id, 'spec.md')))
-  const alle = await Promise.all(ids.map((id) => leseBereich(root, basis, id)))
+  const ids = areaFolders((await eintraege(join(root, basis))) ?? { folders: [] })
+  const alle = (await Promise.all(ids.map((id) => leseBereich(root, basis, id)))).filter((eins) => eins !== undefined)
   return { bereiche: alle.map(({ bereich }) => bereich), tickets: alle.flatMap(({ tickets }) => tickets) }
 }
 

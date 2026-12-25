@@ -24,6 +24,7 @@ import type { AppCommands, MenuHost } from '../ports/menu-host'
 import type { NativeIndex } from '../ports/native-index'
 import type { ExtensionHostAppParts } from './extension-host-parts'
 import type { CoreConnectionIpc } from '../adapters/electron/core-connection'
+import type { McpTokenFile } from '../ports/mcp-endpoint'
 import type { McpEndpointHostParts } from './mcp-endpoint-parts'
 import type { InventoryReader } from '../ports/native-inventory'
 import type { FolderFactsReader } from '../ports/native-folder-facts'
@@ -180,6 +181,8 @@ export interface AppParts {
   mcpEndpoint(appFiles: AppFiles): McpEndpointHostParts
   /** Die Datei der Client-Tokens fremder Clients unter den Nutzerdaten (agenten-zugriff/15). */
   clientTokenFile(appFiles: AppFiles): ClientTokenFile
+  /** Das Geheimnis dieses Rechners für die Namen der Journale der Minimap-Agenten (agents-actors-and-personas/71). */
+  agentJournalKey(appFiles: AppFiles): McpTokenFile
   /** Die lokale Tür der Agenten-API für die CLI (agenten-zugriff/16): Pipe oder Socket, Adresse unter den Nutzerdaten. */
   agentDoorHost(appFiles: AppFiles, system: PlatformId): AgentDoorHost
   /** Die Aufnahme eines Fensters für den Blick der Agenten-API (agenten-zugriff/09); speichert nichts. */

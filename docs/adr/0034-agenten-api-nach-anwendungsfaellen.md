@@ -51,3 +51,8 @@ Entschieden im Grilling vom 20. Dezember 2026 (agenten-zugriff Q1–Q17, agents-
 
 - `claudeSafeMode` nimmt `minimap` nicht mehr weg. Claude nativ bekommt den Server über stdin (`mcp_set_servers`), und dieser Weg wirkt auch mit `--safe-mode`.
 - Der Server der Interaktionsseiten, `minimap-interactions`, ist in `minimap` aufgegangen. Seine Werkzeuge sind Operationen `interactions.*` im selben Katalog; nur eigene Sessions sehen sie, freigegeben durch das Einschalten je Ordner statt durch eine Stufe des Zugriffs.
+
+**Nachtrag (25. Dezember 2026, agenten-zugriff/31).** [`0059-kern-ohne-fenster-mit-lokaler-tuer`](0059-kern-ohne-fenster-mit-lokaler-tuer.md) ergänzt diesen ADR:
+
+- Die CLI startet die App weiter nie von selbst. Neu ist der ausdrückliche Befehl `minimap serve`, der den Kern ohne Fenster im Vordergrund startet.
+- Der Nutzer erteilt ein Client-Token im Fenster oder am interaktiven Terminal mit `minimap token` (im Grilling hieß der Befehl `minimap auth`). Die CLI erteilt höchstens die Stufe Sehen, bis zum Ende des Kerns.

@@ -19,7 +19,8 @@ export const reviewHandoff = {
   target: 'Ziel für den Auftrag',
   choose: 'Session wählen',
   new: 'Neue Terminal-Session im Projektordner',
-  insertHint: 'Nur freie, geöffnete Sessions sind verfügbar. Den eingefügten Auftrag sendest du selbst im Terminal ab.',
+  insertHint:
+    'Nur freie, geöffnete Sessions, deren Eingabe Minimap erkennt (heute Claude Code). Den eingefügten Auftrag sendest du selbst im Terminal ab.',
   startHint: 'Der Start sendet den sichtbaren Auftrag als erste Nachricht. Berechtigungen werden manuell bestätigt.',
   insert: 'Im Terminal einfügen',
   start: 'Neue Session starten und Auftrag senden',
@@ -27,6 +28,8 @@ export const reviewHandoff = {
   copied: 'Auftrag kopiert. Es wurde nichts gesendet.',
   failed: 'Der Auftrag konnte nicht vorbereitet werden.',
   blocked: 'Die Session ist nicht verfügbar. Prüfe das Ziel.',
+  notEmpty:
+    'Nichts eingefügt: Die Eingabe der Session ist nicht leer, oder das Terminal zeigt gerade etwas anderes. Leere die Eingabe oder kehre zur Session zurück, dann noch einmal einfügen.',
   outdated: 'Rückmeldungen sind nicht mehr aktuell oder konnten nicht geprüft werden. Prüfe die Auswahl erneut.',
   pasted: 'Frage eingefügt. Sende sie selbst im Terminal ab.',
   inserted: 'Auftrag eingefügt und noch nicht gesendet. Möchtest du diese Fassung für den Vergleich merken?',

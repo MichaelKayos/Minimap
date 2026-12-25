@@ -41,7 +41,7 @@ export function useCalmWindow() {
     event.stopImmediatePropagation()
   }
 
-  /** Hört dem Nutzer zu, solange der Scope des Aufrufers lebt. */
+  /** Hört dem Nutzer zu, bis der Aufrufer die Rückgabe ruft; auch aus einer schon eingehängten Komponente. */
   function listen(): () => void {
     const scope = effectScope(true)
     scope.run(() => {

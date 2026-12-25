@@ -1,12 +1,12 @@
 import { inboxIgnore } from './inbox-ignore'
 import { randomUUID } from 'node:crypto'
 import * as v from 'valibot'
-import { parseDocument } from 'yaml'
 import { childEntry, ROOT_ENTRY, type AbsolutePath, type EntryPath } from '../../shared/brands'
 import type { ChangeChat, ChatWriteResult, NewChatInput, SendChatMessage } from '../../shared/agent-inbox/chat-writes'
 import { inboxIdSchema, messageSchema, threadSchema, type Thread } from '../../shared/agent-inbox/model'
 import { splitHead } from '../../shared/frontmatter'
 import { createSerially } from '../../shared/util/serially'
+import { readYamlHead } from '../../shared/yaml-head'
 import type { EnvironmentFiles, ReadTextResult } from '../ports/environment-files'
 import { readMessage, readThread } from './markdown'
 import { completeHandoff } from './handoff'
@@ -319,10 +319,10 @@ async function updateThreadMetadata(
   change: Exclude<ChangeChat['change'], { kind: 'delete' }>
 ): Promise<ChatWriteResult> {
   const head = splitHead(current.text)
-  if (!head) return { reason: 'invalid-fields' }
+  const document = head && readYamlHead(head.yaml)?.document
+  if (!document) return { reason: 'invalid-fields' }
   const field = change.kind === 'rename' ? 'title' : 'lifecycle'
   const value = change.kind === 'rename' ? change.title : change.kind === 'archive' ? 'archived' : 'open'
-  const document = parseDocument(head.yaml)
   document.set(field, value)
   const text = `---\n${String(document)}---\n${head.body}`
   if (!fits(text)) return { reason: 'too-large' }

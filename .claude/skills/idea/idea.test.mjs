@@ -5,7 +5,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync } from 'nod
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
-import { parseRecord } from '../../../scripts/lib/pr-record.mjs'
+import { parseRecordFile } from '../../../scripts/lib/pr-record.mjs'
 import { board } from './board.mjs'
 
 const cli = fileURLToPath(new URL('./idea.mjs', import.meta.url))
@@ -70,7 +70,7 @@ test('Aktuelles main, privater Arbeitsstand, unveröffentlichter PR und nachträ
   assert.equal(git('rev-parse', 'idea/suche^'), git('rev-parse', 'origin/main'))
   assert.equal(git('branch', '--show-current'), 'main')
   assert.equal(git('ls-remote', 'origin', 'refs/heads/idea/suche'), '')
-  const record = () => parseRecord(readFileSync(join(first.worktree, first.pr), 'utf8'))
+  const record = () => parseRecordFile(readFileSync(join(first.worktree, first.pr), 'utf8'))
   assert.equal(record().meta.arbeitsstand, first.context)
   assert.equal(record().meta.github, null)
   const description = record().description

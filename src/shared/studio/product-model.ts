@@ -35,14 +35,14 @@ export const productCommandSchema = v.variant('action', [
   v.strictObject({ action: v.literal('reset') })
 ])
 export type ProductCommand = v.InferOutput<typeof productCommandSchema>
-const view = v.strictObject({
+export const productViewSchema = v.strictObject({
   model: productModelSchema,
   expected: v.nullable(ecsExpectedSchema),
   active: v.nullable(v.strictObject({ gap, revision }))
 })
-export type ProductView = v.InferOutput<typeof view>
+export type ProductView = v.InferOutput<typeof productViewSchema>
 export const productResponseSchema = v.union([
-  view,
+  productViewSchema,
   v.strictObject({ reason: v.picklist(['conflict', 'unavailable', 'invalid', 'full', 'incompatible']) })
 ])
 export type ProductResponse = v.InferOutput<typeof productResponseSchema>

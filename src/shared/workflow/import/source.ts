@@ -4,13 +4,14 @@
  * und Text je Datei, ohne zu schreiben. Die Frontmatter liest YAML im
  * Failsafe-Schema, damit jeder Wert Text bleibt (`pbl-id: 007` behält die
  * Nullen, Daten bleiben wie geschrieben). Ungültige Frontmatter (YAML-Fehler,
- * doppelte Schlüssel, zu groß) gilt als leer und ist markiert (`invalid`).
+ * doppelte Schlüssel, zu groß oder sonst von `readYamlHead` abgelehnt) gilt als
+ * leer und ist markiert (`invalid`).
  */
 import * as v from 'valibot'
-import { parseDocument } from 'yaml'
 import { splitHead } from '../../frontmatter'
 import { stripBom, toLf } from '../../text-shape'
 import { compareText } from '../../util/compare'
+import { readYamlHead } from '../../yaml-head'
 
 /** Eine Datei der Quelle: Pfad relativ zur Quelle mit `/`, dazu ihr Text. */
 export interface ImportSourceFile {
@@ -66,17 +67,10 @@ function fileName(path: string): string {
 
 /** Die Felder der Frontmatter; `undefined`, wenn sie sich nicht lesen ließ. Leere Frontmatter ist gültig. */
 function readData(yaml: string): Record<string, unknown> | undefined {
-  if (yaml.length > MAX_FRONTMATTER) return undefined
-  if (!yaml.trim()) return {}
-  try {
-    const document = parseDocument(yaml, { schema: 'failsafe', uniqueKeys: true })
-    if (document.errors.length) return undefined
-    const parsed = v.safeParse(frontmatterSchema, document.toJS({ maxAliasCount: 0 }))
-    return parsed.success ? parsed.output : undefined
-  } catch {
-    // Aliase und Ähnliches: ungültig.
-    return undefined
-  }
+  if (yaml.length <= MAX_FRONTMATTER && !yaml.trim()) return {}
+  const head = readYamlHead(yaml, { schema: 'failsafe', ignore: 'warnings', maxLength: MAX_FRONTMATTER })
+  const parsed = v.safeParse(frontmatterSchema, head?.data)
+  return parsed.success ? parsed.output : undefined
 }
 
 /** Liest eine Quelldatei. */

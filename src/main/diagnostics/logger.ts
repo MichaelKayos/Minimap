@@ -15,6 +15,7 @@ import { appendFileSync, mkdirSync, renameSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Disposable } from '../ports/disposable'
 import type { Logger } from '../ports/logger'
+import { UNLIMITED_ATTEMPT } from '../ports/remote-control'
 import type { rateLimit } from './rate-limit'
 import { createTraceStore } from './trace-store'
 import { createRequestContext } from './request-context'
@@ -23,6 +24,12 @@ import { reportEnvNotes, type EnvReading } from '../../shared/env-catalog'
 const FILE_LIMIT = 1024 * 1024
 const MESSAGE_LIMIT = 1000
 const FRAME_LIMIT = 8
+
+/**
+ * In welche Datei der Vorgang schreibt: Was ein fremdes Gerät beliebig oft oder unter beliebig vielen Adressen auslösen
+ * kann, verdrängt `main.log` nicht.
+ */
+const fileOf = (operation: string) => (operation === UNLIMITED_ATTEMPT ? 'pairing' : 'main')
 
 /** Die Stufen, die `MINIMAP_LOG_LEVEL` kennt (`shared/env-catalog.ts`). */
 type LogLevel = 'error' | 'warn' | 'info' | 'debug'
@@ -71,18 +78,18 @@ export function errorLine(operation: string, error: unknown, at: Date, requestId
 
 /**
  * Synchron: Bei `uncaughtException` endet der Prozess womöglich gleich danach,
- * und zwei Meldungen bleiben in ihrer Reihenfolge.
+ * und zwei Meldungen bleiben in ihrer Reihenfolge. Jede Datei hat dieselbe Grenze und eine vorige.
  */
-function append(directory: string, line: string): void {
+function append(directory: string, name: string, line: string): void {
   mkdirSync(directory, { recursive: true })
-  const file = join(directory, 'main.log')
+  const file = join(directory, `${name}.log`)
   let size = 0
   try {
     size = statSync(file).size
   } catch {
     // Die Datei gibt es noch nicht.
   }
-  if (size >= FILE_LIMIT) renameSync(file, join(directory, 'main.previous.log'))
+  if (size >= FILE_LIMIT) renameSync(file, join(directory, `${name}.previous.log`))
   appendFileSync(file, line + '\n')
 }
 
@@ -134,10 +141,10 @@ export function folderLog(
   { stdout = true, level = 'info', requestId = () => undefined }: LogOptions = {}
 ) {
   /** Ein Fehler beim Protokollieren darf nichts anderes abbrechen. */
-  function toFile(line: string): void {
+  function toFile(line: string, name: string): void {
     if (!folder) return
     try {
-      append(folder, line)
+      append(folder, name, line)
     } catch (failure) {
       try {
         console.error('Protokoll schreiben:', failure)
@@ -148,17 +155,17 @@ export function folderLog(
   }
 
   /** Schreibt die Zeile, wenn die Stufe sie zulässt; gebaut wird sie erst dann. */
-  function write(lineLevel: LogLevel, line: (at: Date, requestId?: string) => string): void {
+  function write(lineLevel: LogLevel, line: (at: Date, requestId?: string) => string, file = 'main'): void {
     if (RANK[lineLevel] > RANK[level]) return
     const text = line(new Date(), requestId())
     if (stdout) toStdout(text)
-    toFile(text)
+    toFile(text, file)
   }
 
   const detailed =
     (lineLevel: LogLevel) =>
     (operation: string, details: Record<string, unknown>): void =>
-      write(lineLevel, (at, id) => entry(lineLevel, operation, details, at, id))
+      write(lineLevel, (at, id) => entry(lineLevel, operation, details, at, id), fileOf(operation))
 
   return {
     error(operation: string, error: unknown): void {

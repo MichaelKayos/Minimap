@@ -8,11 +8,13 @@ const mcpServer = mcpServerKind(process.argv)
 
 const args = process.argv.filter((arg) => arg !== '--ozone-platform=headless').slice(hostShell.info().packaged ? 1 : 2)
 if (args[0] === 'ecs') {
-  void import('../shared/studio/ecs-operations')
-    .then(({ ecsCli }) => {
-      const reply = ecsCli(args.slice(1))
-      process.stdout.write(JSON.stringify(reply) + '\n', () => hostShell.exit('reason' in reply ? 1 : 0))
-    })
+  // Dasselbe Programm wie `minimap`: Es fragt das Tor der laufenden App und öffnet kein Fenster (studio-ecs/35).
+  const { locale } = Intl.DateTimeFormat().resolvedOptions()
+  void import('./app/minimap-cli')
+    .then(({ runMinimapCli }) => runMinimapCli({ argv: args, env: process.env, cwd: process.cwd(), locale }))
+    .then(({ stdout, stderr, exitCode }) =>
+      process.stdout.write(stdout, () => process.stderr.write(stderr, () => hostShell.exit(exitCode)))
+    )
     .catch(() => hostShell.exit(1))
 } else if (args[0] === 'autopilot') {
   prepareAutopilotProcess()

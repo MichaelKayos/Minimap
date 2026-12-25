@@ -70,15 +70,35 @@ export function routeInbox(
   const failures = new WindowPart<ReturnType<AutopilotQuestions['failures']['watch']>>()
   const subscriptions = new WindowPart<ReturnType<InboxReadModel['subscribe']>>()
   const deliverySubscriptions = new WindowPart<Disposable>()
+  /** Je Fenster das Abo der Zustellung, das noch auf seinen Stamm wartet, etwa während eines Commits (AGENT-35). */
+  const awaitedDeliveries = new WindowPart<Disposable>()
   const unavailable: DeliveryCommandResult = { reason: 'unavailable' }
 
   async function followDelivery(sender: Connection) {
     const root = await rootOf(sender)
-    if (!root || !delivery) return undefined
+    if (!delivery) return undefined
+    if (!root) return void awaitDelivery(sender, delivery)
+    subscribeDelivery(sender, delivery, root)
+    return root
+  }
+
+  function subscribeDelivery(sender: Connection, delivery: InboxDelivery, root: AbsolutePath) {
     deliverySubscriptions.of(scopeOf(sender), () =>
       delivery.subscribe(root, (snapshot) => publish(sender, inbox.deliveriesChanged, snapshot))
     )
-    return root
+  }
+
+  /** Das Fenster bekam gerade keinen Stamm: Steht er fest, bekommt es den Stand der Zustellung, ohne zu fragen. */
+  function awaitDelivery(sender: Connection, delivery: InboxDelivery) {
+    const context = registry.environmentOf(sender)?.path
+    if (!context || !coordinator || sender.isClosed()) return
+    awaitedDeliveries.of(scopeOf(sender), () =>
+      delivery.follow(coordinator, context, ({ root }) => {
+        if (sender.isClosed() || registry.environmentOf(sender)?.path !== context) return
+        subscribeDelivery(sender, delivery, root)
+        void delivery.read(root).then((snapshot) => publish(sender, inbox.deliveriesChanged, snapshot))
+      })
+    )
   }
 
   async function sameEnvironment(sender: Connection, root: AbsolutePath) {

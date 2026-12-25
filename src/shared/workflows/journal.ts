@@ -25,6 +25,8 @@ export const holdReasonSchema = v.picklist([
   'budget',
   'duplicate',
   'uncertain',
+  // Minimap erkennt die Eingabe des Anbieters im Terminal nicht und hat nichts gesendet (sessions/94).
+  'unsupported-session',
   // Eingriffe (architecture/136): ein Eingreifer lehnte die Aufgabe ab, oder er fiel aus (Prüfung ausgefallen).
   'rejected',
   'interceptor',

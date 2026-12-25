@@ -30,6 +30,7 @@ it.each([
   ['closed', 'closed'],
   ['busy', 'busy'],
   ['unsuited', 'unsuited'],
+  ['command', 'command'],
   ['gone', 'stale'],
   ['changed', 'stale'],
   // Beim Übergeben gescheitert: Ein Teil kann schon am Rechner stehen.

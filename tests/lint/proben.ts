@@ -34,6 +34,9 @@ export const probe = {
   ripgrepAdapter: 'src/main/adapters/ripgrep/probe.ts',
   filesAdapter: 'src/main/adapters/node-files/probe.ts',
   claudeDataAdapter: 'src/main/adapters/claude-data/probe.ts',
+  // Die Minimap-Agenten (agents-actors-and-personas/71)
+  agents: 'src/main/agents/probe.ts',
+  agentsShared: 'src/shared/agents/probe.ts',
   // übrige Schichten und Tests
   shared: 'src/shared/probe.ts',
   preload: 'src/preload/probe.ts',

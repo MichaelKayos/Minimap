@@ -66,10 +66,26 @@ export function restorePublications(journal: Pick<InboxJournal, 'lines'>): Index
   return index
 }
 
+type Keyed = Pick<Command, 'inboxId' | 'actor' | 'idempotencyKey'>
+const keyOf = ({ inboxId, actor, idempotencyKey }: Keyed, hash: Sha256OfText) =>
+  hash(JSON.stringify([inboxId, actor, idempotencyKey]))
+
+/** Die Nachrichten, die dieser Rechner unter diesen Schlüsseln veröffentlichte oder zu veröffentlichen begann. */
+export function publishedUnder(
+  journal: Pick<InboxJournal, 'lines'>,
+  hash: Sha256OfText,
+  requests: readonly Keyed[]
+): { value: ReadonlySet<string> } | JournalRefusal {
+  const state = restorePublications(journal)
+  if ('reason' in state) return state
+  const rows = requests.flatMap((request) => state.records.get(keyOf(request, hash))?.row ?? [])
+  return { value: new Set(rows.map(({ messageId }) => messageId)) }
+}
+
 function reserve(input: Command, index: Index, hash: Sha256OfText) {
   // Valibot ordnet alle Felder einschließlich der verschachtelten Objekte nach dem Schema.
   const content = hash(JSON.stringify(input))
-  const key = hash(JSON.stringify([input.inboxId, input.actor, input.idempotencyKey]))
+  const key = keyOf(input, hash)
   const execution = input.executionId ? hash(JSON.stringify([input.inboxId, input.executionId])) : undefined
   const prior = index.records.get(key)
   if (prior && prior.row.content !== content) return undefined

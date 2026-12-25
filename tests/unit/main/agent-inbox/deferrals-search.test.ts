@@ -6,6 +6,7 @@ import { createDeferrals, readInboxDeferrals } from '@src/main/agent-inbox/defer
 import { createInboxSearch } from '@src/main/agent-inbox/search'
 import { defaultDeliverySettings, type Delivery } from '@src/shared/agent-inbox/delivery'
 import { inboxAttention } from '@src/shared/agent-inbox/questions'
+import { SHIPPED_AGENT_ADDRESS, shippedAgentProfile } from '@src/shared/agent-profiles/shipped-agent'
 import { message, snapshot, uid } from './delivery-fixture'
 
 const root = absolutePath('/test')
@@ -141,6 +142,23 @@ describe('Suchprojektion', () => {
     expect(await search(data, 'from:tester', [])).toHaveLength(1)
     expect(await search(data, 'einsatzprotokoll', [])).toEqual([])
     expect(await search(data, 'before:2026-12-10', [])).toEqual([])
+  })
+  it('findet die Chats des mitgelieferten Agenten unter seinem Namen und unter seiner Kennung (AGENT-19)', async () => {
+    const search = createInboxSearch()
+    const asked = message(1, { to: [SHIPPED_AGENT_ADDRESS] })
+    const answer = message(2, { from: SHIPPED_AGENT_ADDRESS, to: ['human:owner'], threadId: uid(901) })
+    const data = snapshot([asked, answer, message(3, { threadId: uid(902) })])
+    const found = async (query: string) => (await search(data, query, [])).map((hit) => hit.messageId).toSorted()
+    for (const query of ['Minimap', 'assistant']) expect(await found(query), query).toEqual([uid(1), uid(2)])
+    expect(await found('to:minimap')).toEqual([uid(1)])
+    expect(await found('from:minimap')).toEqual([uid(2)])
+    await search.rebuild(data)
+    expect(await found('Minimap')).toEqual([uid(1), uid(2)])
+
+    // Ein Profil des Projekts mit seiner Kennung heißt, wie es sich nennt.
+    const own = { ...data, profiles: [...data.profiles, { ...shippedAgentProfile, name: 'Eigener' }] }
+    expect(await search(own, 'Minimap', [])).toEqual([])
+    expect(await search(own, 'from:eigener', [])).toHaveLength(1)
   })
   it('gibt zwischen 10.000 Projektionen die Ereignisschleife frei', async () => {
     const search = createInboxSearch()

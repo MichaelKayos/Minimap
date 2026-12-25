@@ -214,6 +214,8 @@ export const workflowMonitor = {
     budget: 'The budget is unavailable or exceeded.',
     duplicate: 'The operation was already claimed.',
     uncertain: 'Verify the effect before continuing.',
+    'unsupported-session':
+      'Nothing sent: Minimap does not recognize this provider’s terminal input. Choose a Claude Code session or a new session in the workflow.',
     invalidDefinition: 'The definition cannot run.',
     invalidState: 'Invalid run state.',
     unsafeRestart: 'Resolve pending effects in this run and its subprocesses first.',

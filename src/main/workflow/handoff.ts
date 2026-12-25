@@ -5,7 +5,7 @@ import { createPointEvidence } from './point-evidence'
 import { copyOfTicket } from './worktree-board'
 import { reviewBugs } from '../../shared/workflow/review-bug'
 import { bugReference, type Handoff } from '../../shared/workflow/review-handoff'
-import { ticketTarget } from '../../shared/workflow/write-plan'
+import { ticketTarget } from '../../shared/workflow/board-folders'
 
 /** Eine Auswahl ist kein Leserecht. Jeder Verweis wird gegen die ursprüngliche Quelle dieses Tickets geprüft. */
 export async function confirmedHandoff(write: BoardWrite, data: ReviewProfile, path: string, scope: Handoff) {

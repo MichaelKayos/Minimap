@@ -254,6 +254,10 @@ jobs:
       - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - name: Autopilot ohne Display und ohne Sessions
         run: node tests/autopilot-cli/linux.mjs
+      # Derselbe Build ohne Electron (agenten-zugriff/37): rot, wenn der Kern ohne Fenster ein neues Glied von `electron`
+      # berührt. Rund sechs Sekunden.
+      - name: Kern unter reinem Node
+        run: npm run test:kern
       - run: npm run budget
       # Der Pilot der Clickdummy-Werkbank als eine Datei (user-interface/16, 17): das ganze Fenster der App mit der Übersicht
       # der Tastenkürzel. Bricht eine Änderung an Komponenten die Werkbank, scheitert der Build. Etwa fünf Sekunden,

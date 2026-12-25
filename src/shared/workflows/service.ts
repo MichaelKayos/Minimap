@@ -1,6 +1,6 @@
 import * as v from 'valibot'
 import { relativePath } from '../workflow/paths'
-import { ticketTarget } from '../workflow/write-plan'
+import { ticketTarget } from '../workflow/board-folders'
 import { isRecord } from '../util/as-object'
 import type { WorkflowNode } from './model'
 import { taskSettingsSchema, type WorkflowField } from './settings'

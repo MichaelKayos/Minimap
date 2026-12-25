@@ -45,7 +45,8 @@ export interface InboxHost {
   canonical(path: string): Promise<AbsolutePath | undefined>
   bind(context: AbsolutePath, root: AbsolutePath, git: boolean, confirmed: boolean): Promise<InboxResult<string>>
   elect(id: string, receive: InboxHandler, policy?: InboxElection): Promise<InboxResult<InboxLease>>
-  journal(kind: JournalKind): OpenInboxJournal
+  /** `environment`: aus welcher Umgebung der Mensch dem mitgelieferten Agenten schrieb (`message-environments.ts`). */
+  journal(kind: JournalKind | 'environment'): OpenInboxJournal
 }
 
 export type IssueInboxTurn = (

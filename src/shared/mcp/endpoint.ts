@@ -1,11 +1,13 @@
 /**
- * Der MCP-Endpunkt (mcp-server/03, Spec Q1, Q3, Q10, Q16): ein lokaler HTTP-Zugang auf `127.0.0.1` mit festem Port,
- * ein Pfad je Server. Hier stehen Zustände, Gründe, Grenzen und die reinen Prüfungen von `Host` und Pfad, die
- * Hauptprozess und Oberfläche teilen; der Vergleich des Tokens braucht Node und steht in `src/main/mcp-endpoint/`.
+ * Der MCP-Endpunkt (mcp-server/03, Spec Q1, Q3, Q10, Q16): ein lokaler HTTP-Zugang auf `127.0.0.1` und `::1` mit
+ * festem Port, ein Pfad je Server. Hier stehen Zustände, Gründe, Grenzen und die reinen Prüfungen von `Host` und Pfad,
+ * die Hauptprozess und Oberfläche teilen; der Vergleich des Tokens braucht Node und steht in `src/main/mcp-endpoint/`.
  */
 
-/** Die einzige Adresse, an die der Endpunkt bindet: nie `0.0.0.0` oder `::` (Q16). */
+/** Die Adresse, die Minimaps eigene Einträge und die Oberfläche nennen. Gebunden wird nie `0.0.0.0` oder `::` (Q16). */
 export const MCP_ENDPOINT_HOST = '127.0.0.1'
+/** Die zweite Adresse, an die der Endpunkt bindet, damit `localhost` immer ihn erreicht (mcp-server/18, E196). */
+export const MCP_ENDPOINT_HOST_IPV6 = '::1'
 /** Vorgabe des Ports (Q10); in den Einstellungen änderbar zwischen den Grenzen. */
 export const MCP_ENDPOINT_DEFAULT_PORT = 47615
 export const MCP_ENDPOINT_MIN_PORT = 1024
@@ -62,13 +64,13 @@ export function isEndpointPort(port: number): boolean {
 }
 
 /**
- * Gegen DNS-Rebinding (Q16): Nur `127.0.0.1:<port>` und `localhost:<port>` gelten. Ein Name, den eine fremde Seite
- * auf `127.0.0.1` zeigen lässt, kommt mit seinem eigenen `Host` und fällt hier heraus.
+ * Gegen DNS-Rebinding (Q16): Nur `127.0.0.1:<port>`, `[::1]:<port>` und `localhost:<port>` gelten. Ein Name, den eine
+ * fremde Seite auf Loopback zeigen lässt, kommt mit seinem eigenen `Host` und fällt hier heraus.
  */
 export function hostAllowed(host: string | undefined, port: number): boolean {
   if (host === undefined) return false
-  const lower = host.toLowerCase()
-  return lower === `${MCP_ENDPOINT_HOST}:${port}` || lower === `localhost:${port}`
+  const names = [MCP_ENDPOINT_HOST, `[${MCP_ENDPOINT_HOST_IPV6}]`, 'localhost']
+  return names.some((name) => host.toLowerCase() === `${name}:${port}`)
 }
 
 /** Der Pfad eines Servers am Endpunkt, etwa `/mcp/inbox`. */

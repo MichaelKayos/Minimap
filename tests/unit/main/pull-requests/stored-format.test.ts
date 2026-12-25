@@ -5,7 +5,8 @@
 import * as v from 'valibot'
 import { describe, expect, it } from 'vitest'
 import { jsonPullRequests } from '@src/main/adapters/app-data/pull-request-profile'
-import { parseRecord, writeRecord } from '@src/main/pull-requests/records'
+import { writeRecord } from '@src/main/pull-requests/records'
+import { parseRecord } from '@src/shared/pull-request-record'
 import { combine, loadState, saveState } from '@src/main/pull-requests/state'
 import { memoryAppData } from '@tests/fakes/app-data'
 

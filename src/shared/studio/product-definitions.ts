@@ -2,12 +2,10 @@ import * as v from 'valibot'
 import { readMarkingDraft } from './marking-draft'
 import { readGroup, type RuleGroup } from './ecs-graph'
 import {
-  fieldIssue,
-  nameIssue,
   objectTypeSchema,
   objectEntrySchema,
   readObjects,
-  validEntry,
+  objectCheck,
   type ObjectType,
   type ObjectEntry
 } from './ecs-objects'
@@ -95,41 +93,42 @@ function conflictingOwners(types: ObjectType[], entries: ObjectEntry[]) {
   return blocked
 }
 
+// Sammelt je Kennung die Zeilen, die auf sie verweisen: Typen über die Ziele
+// ihrer Felder, Einträge über ihren Typ und ihre Werte. Dazu die ungültigen Zeilen.
+function readLinks(types: ObjectType[], entries: ObjectEntry[]) {
+  const followers = new Map<string, string[]>()
+  const invalid: string[] = []
+  function link(id: string, targets: string[]) {
+    for (const on of targets) {
+      const list = followers.get(on) ?? []
+      list.push(id)
+      followers.set(on, list)
+    }
+  }
+  const check = objectCheck(types, entries)
+  for (const row of types) {
+    if (!check.type(row)) invalid.push(row.id)
+    link(
+      row.id,
+      row.fields.map((field) => field.target).filter((target) => target !== '')
+    )
+  }
+  for (const row of entries) {
+    const links = check.links(row)
+    if (links) link(row.id, [row.type, ...links])
+    else invalid.push(row.id)
+  }
+  return { followers, invalid }
+}
+
 // Nur transitiv abhängige Zeilen ausblenden. Die Rückkanten werden einmal
 // verfolgt, auch bei zyklischen Verweisen und langen Ketten.
 function blockedIds(types: ObjectType[], entries: ObjectEntry[]) {
-  const waiting = new Map<string, string[]>()
+  const { followers, invalid } = readLinks(types, entries)
   const blocked = conflictingOwners(types, entries)
-  function depends(id: string, on: string) {
-    const list = waiting.get(on) ?? []
-    list.push(id)
-    waiting.set(on, list)
-  }
-  for (const row of types) {
-    if (nameIssue(types, row) || row.fields.some((field) => fieldIssue(types, row.fields, field))) blocked.add(row.id)
-    for (const field of row.fields) if (field.target) depends(row.id, field.target)
-  }
-  checkEntries(types, entries, blocked, depends)
-  for (const id of blocked) for (const follower of waiting.get(id) ?? []) blocked.add(follower)
+  for (const id of invalid) blocked.add(id)
+  for (const id of blocked) for (const follower of followers.get(id) ?? []) blocked.add(follower)
   return blocked
-}
-
-function checkEntries(
-  types: ObjectType[],
-  entries: ObjectEntry[],
-  blocked: Set<string>,
-  depends: (id: string, on: string) => void
-) {
-  const index = new Map(types.map((t) => [t.id, t]))
-  for (const row of entries) {
-    const type = index.get(row.type)
-    if (!type || !validEntry(entries, type, row)) {
-      blocked.add(row.id)
-      continue
-    }
-    depends(row.id, row.type)
-    for (const field of type.fields) if (field.kind === 'reference') depends(row.id, row.values[field.id] ?? '')
-  }
 }
 
 function collect(rows: unknown[]) {

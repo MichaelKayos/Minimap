@@ -1,5 +1,6 @@
 /** Einstieg von src/main/studio: nur, was andere Ordner brauchen (architecture/108). */
 export { productModel, activeMarking } from './product-model'
+export { createEcsModel } from './ecs-model'
 export { readModelEvidence } from './model-evidence'
 export { prototypeEntry, readStudio } from './read'
 export { createStudioWatch } from './watch'
@@ -33,8 +34,7 @@ export {
   type NewDesignSystem
 } from './design-systems-create'
 export { deleteDesignSystem } from './design-systems-delete'
-export { MAX_DESIGN_BYTES } from './design-systems-read'
 export { applyFor, chooseDesignSystem, ignoreDesignSystemChange, restoreGuidanceHash } from './design-system-prototype'
-export { readDesignText } from './design-system-text'
+export { MAX_DESIGN_BYTES, readDesignText } from './design-system-text'
 export { createAssignmentChanges, type AssignmentChanges } from './assignment-changes'
 export { createHandoffsPending, type HandoffsPending } from './handoffs-pending'

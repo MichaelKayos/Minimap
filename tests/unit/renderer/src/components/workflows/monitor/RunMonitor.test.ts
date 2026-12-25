@@ -276,3 +276,29 @@ it('nennt im Bericht je Entscheidung Wahl, Werte, Grund und Zeitpunkt (workflows
   expect(line).not.toContain('other')
   expect(JSON.parse(report.json).steps[1]).toMatchObject({ decision: 'accept', evidence: 'Zwei Kunden' })
 })
+
+it('nennt bei einer Session ohne erkannte Eingabe die Ursache im Lauf und im Verlauf', async () => {
+  const entry = item()
+  const [start] = entry.run.checkpoints
+  entry.run.checkpoints.push({
+    ...start!,
+    sequence: 2,
+    issued: [],
+    kind: 'fail',
+    blockedBy: 'unsupported-session',
+    invocationId: start!.issued[0],
+    state: { ...start!.state, status: 'failed', pending: [{ ...start!.state.pending[0]!, status: 'failed' }] }
+  })
+  const api = createFakeApi()
+  api.answer(workflowRuns.list, () => ({ items: [entry] }))
+  const { wrapper } = mountWithApp(RunMonitor, {
+    props: { runId: 'run', active: true },
+    api,
+    stubs: { WorkflowCanvas: true },
+    language: 'de'
+  })
+  await flushPromises()
+  expect(wrapper.get('[role=alert]').text()).toContain('Minimap erkennt die Eingabe')
+  expect(runReport(entry, de.workflows).json).toContain('Minimap erkennt die Eingabe')
+  wrapper.unmount()
+})

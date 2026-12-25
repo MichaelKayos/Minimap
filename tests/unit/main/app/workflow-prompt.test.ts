@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { targetSession, deliverPrompt } from '@src/main/app/workflow-prompt'
+import { promptReaderOf } from '@src/shared/rename/prompt-screen'
 import { sid } from '@tests/fakes/session-id'
 import type { Session } from '@src/shared/session'
 
@@ -34,6 +35,7 @@ describe('Zustellung an eine bestehende Session', () => {
       return true
     })
     const port = {
+      input: promptReaderOf('claude')!,
       current: () => held,
       stillAllowed: vi.fn(async () => true),
       connection: () => ({ screen, write }),

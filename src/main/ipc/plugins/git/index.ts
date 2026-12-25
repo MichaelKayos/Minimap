@@ -14,7 +14,6 @@ import type { DialogHost } from '../../../ports/host-dialog'
 import type { ShellHost } from '../../../ports/host-shell'
 import type { HostPlatform } from '../../../ports/host-platform'
 import type { NativeFolders } from '../../../ports/native-folders'
-import type { StopDependencies } from '../../../quit'
 import type { Sessions } from '../../../sessions'
 import type { Prompts } from '../../../prompts'
 import { routeGit, type WorktreeRouteParts } from './routes/git'
@@ -40,8 +39,6 @@ interface GitCore {
   previews: WorktreeRouteParts['previews']
   system: { shell: Pick<ShellHost, 'openPath'>; dialog: Pick<DialogHost, 'message'> }
   list: Pick<Sessions, 'environmentSessions'>
-  terminals: WorktreeRouteParts['terminals']
-  sessions: { stop: StopDependencies }
   nativeSessions: Pick<NativeFolders, 'claimWriter'>
   /** „Vorbereiten“ und was Worktrees hält, geteilt mit der Erweiterung Worktrees: eine Instanz je `routeAll`. */
   worktreeHolds: WorktreeHoldChecks
@@ -64,8 +61,6 @@ export function bindGit(internals: GitInternals) {
       previews: true,
       system: { shell: { openPath: true }, dialog: { message: true } },
       list: { environmentSessions: true },
-      terminals: true,
-      sessions: { stop: true },
       nativeSessions: { claimWriter: true },
       worktreeHolds: true,
       claudeCalls: true,
@@ -104,11 +99,7 @@ export function bindGit(internals: GitInternals) {
         git: routeGit(router, gitFiles, gitCli, registry, scopeOf, provided.branches, provided.checkouts, {
           reviewProfile: parts.reviewProfile,
           worktrees,
-          platform: pathPlatform,
           shell: system.shell,
-          sessions: parts.list,
-          terminals: parts.terminals,
-          stop: parts.sessions.stop,
           holds: parts.worktreeHolds,
           approvals: setupApprovals,
           setupAllowed: parts.setupAllowed,

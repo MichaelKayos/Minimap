@@ -69,7 +69,7 @@ interface World {
   appData: ReturnType<typeof memoryAppData>
   listed: Record<string, ListedNow | undefined>
   terminals: Record<string, ReturnType<typeof fakeTerminal> | undefined>
-  sessions: { id: SessionId; cwd: string; worktree?: string }[]
+  sessions: { id: SessionId; cwd: string; worktree?: string; providerId?: string }[]
 }
 
 function queueFor(world: World, extra: Partial<HandoffQueueParts> = {}): HandoffQueue {
@@ -148,6 +148,41 @@ describe('Auftrag anlegen und zustellen (Q10, N5, S5, S8)', () => {
     expect(await queue.send(world.env, await request(), kunde)).toEqual({ reason: 'unsupported-session' })
     expect(queue.of(world.env)).toEqual([])
     expect(world.terminals[kunde]!.written).toEqual([])
+  })
+
+  it.each(['unbekannt'])('%s ohne Muster der Eingabe: geschlossener Grund, nichts getippt', async (providerId) => {
+    const queue = make()
+    world.listed[kunde] = running
+    await queue.send(world.env, await request(), kunde)
+    queue.hold(world.env, handoff)
+    world.listed[kunde] = free
+    world.sessions = [{ id: kunde, cwd: world.env, providerId }]
+    expect(await queue.send(world.env, await request(other), kunde)).toEqual({ reason: 'unsupported-session' })
+    expect(await queue.deliver(world.env, handoff)).toEqual({ reason: 'unsupported-session' })
+    expect(queue.of(world.env)).toMatchObject([{ id: handoff, state: 'held' }])
+    expect(world.terminals[kunde]!.written).toEqual([])
+  })
+
+  it('tippt nichts in eine freie Session, die nicht im Terminal der App hängt', async () => {
+    world.listed[kunde] = { status: 'free', location: 'terminal' }
+    expect(await make().send(world.env, await request(), kunde)).toEqual({ ok: true, state: 'waiting' })
+    expect(world.terminals[kunde]!.written).toEqual([])
+  })
+
+  it('tippt auch in die Session eines weiteren Kontos von Claude', async () => {
+    world.sessions = [{ id: kunde, cwd: world.env, providerId: 'claude:2f0c7f0e-6c1e-4b59-9d6f-0d9f5b1f2a11' }]
+    expect(await make().send(world.env, await request(), kunde)).toEqual({ ok: true, state: 'sent' })
+    expect(world.terminals[kunde]!.written).toHaveLength(2)
+  })
+
+  it('zweimal „Senden“ an einem zurückgehaltenen Auftrag tippt den Verweis einmal', async () => {
+    world.listed[kunde] = running
+    const queue = make()
+    await queue.send(world.env, await request(), kunde)
+    queue.hold(world.env, handoff)
+    world.listed[kunde] = free
+    await Promise.all([queue.deliver(world.env, handoff), queue.deliver(world.env, handoff)])
+    expect(world.terminals[kunde]!.written).toHaveLength(2)
   })
 
   it('Session frei: legt die Datei an, tippt den Verweis und Enter; Zustellung „Gesendet“', async () => {

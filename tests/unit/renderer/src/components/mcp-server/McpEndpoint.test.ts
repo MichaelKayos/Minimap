@@ -1,5 +1,5 @@
 import { flushPromises } from '@vue/test-utils'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { mountWithApp } from '@tests/unit/mount'
 import McpEndpoint from '@src/renderer/src/components/mcp-server/McpEndpoint.vue'
 import type { McpEndpointState } from '@src/shared/mcp/endpoint'
@@ -122,6 +122,34 @@ describe('Abschnitt Endpunkt der Gruppe „MCP-Server“ (mcp-server/07)', () =>
     await wrapper.get('.renew-dialog .button.danger').trigger('click')
     expect(wrapper.emitted('renew')).toHaveLength(1)
     expect(wrapper.find('.renew-dialog').exists()).toBe(false)
+  })
+
+  it('nach Esc in „Token erneuern“ steht der Fokus wieder auf dem Knopf', async () => {
+    // happy-dom gibt den Fokus beim Schließen nicht zurück; ein Browser tut es (HTML, „close the dialog“).
+    let before: Element | null = null
+    vi.spyOn(HTMLDialogElement.prototype, 'showModal').mockImplementation(function (this: HTMLDialogElement) {
+      before = document.activeElement
+      this.open = true
+      this.querySelector<HTMLElement>('[autofocus]')?.focus()
+    })
+    vi.spyOn(HTMLDialogElement.prototype, 'close').mockImplementation(function (this: HTMLDialogElement) {
+      this.open = false
+      if (before instanceof HTMLElement) before.focus()
+    })
+    try {
+      const { wrapper } = endpoint({ state: 'running', port: 47615 })
+      const renew = wrapper.get<HTMLButtonElement>('[aria-haspopup="dialog"]')
+      renew.element.focus()
+      await renew.trigger('click')
+      const dialog = wrapper.get('.renew-dialog')
+      expect(dialog.element.contains(document.activeElement)).toBe(true)
+      dialog.element.dispatchEvent(new Event('cancel', { cancelable: true }))
+      await flushPromises()
+      expect(wrapper.find('.renew-dialog').exists()).toBe(false)
+      expect(document.activeElement).toBe(renew.element)
+    } finally {
+      vi.restoreAllMocks()
+    }
   })
 
   it('Englisch aus dem Katalog', () => {

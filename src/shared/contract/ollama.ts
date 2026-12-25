@@ -30,6 +30,9 @@ const status = schemaOf<OllamaStatus>()(
 export const ollama = {
   /** Fragt den lokalen Server jedes Mal neu; ohne Server keine Modelle. */
   status: request('ollama.status', { in: none, out: status, reads: true }),
-  /** Der Systemprompt des letzten Laufs einer Session für die Session-Details (G17); `null` ohne Lauf. */
+  /**
+   * Der Systemprompt des letzten Laufs einer Session für die Session-Details (G17); `null` ohne Lauf und für eine
+   * Session, die nicht zur Umgebung des Fensters gehört (kosten/23).
+   */
   prompt: request('ollama.prompt', { in: nativeSessionId, out: v.nullable(v.string()), reads: true })
 }

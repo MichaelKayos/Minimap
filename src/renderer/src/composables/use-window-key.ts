@@ -1,5 +1,6 @@
-import { getCurrentInstance, onMounted, onScopeDispose } from 'vue'
+import { onScopeDispose } from 'vue'
 import { useOverlaysStore } from '../stores/overlays'
+import { whenMounted } from './use-dom-event'
 import type { OverlayHandle } from './use-overlay'
 
 export interface WindowKeyOptions {
@@ -16,7 +17,8 @@ export interface WindowKeyOptions {
  * Tasten am Fenster (user-interface/03), der einzige Weg zu `window.addEventListener('keydown', …)`
  * in der Oberfläche (Lint). Fragt den Stapel der Overlays: Die Taste bekommt nur,
  * wem sie gehört. Angemeldet wird beim Einhängen, damit die Reihenfolge am Fenster
- * die des Dokuments bleibt (Kinder vor Eltern); abgemeldet mit dem Besitzer.
+ * die des Dokuments bleibt (Kinder vor Eltern), nach dem Einhängen sofort (`whenMounted`, etwa aus dem `follow()`
+ * eines Stores); abgemeldet mit dem Besitzer.
  */
 export function useWindowKey(handler: (event: KeyboardEvent) => void, options: WindowKeyOptions = {}): void {
   const { capture = false, type = 'keydown', owner, always = false } = options
@@ -33,8 +35,7 @@ export function useWindowKey(handler: (event: KeyboardEvent) => void, options: W
     window.addEventListener(type, note, true)
     window.addEventListener(type, listener, capture)
   }
-  if (getCurrentInstance()) onMounted(add)
-  else add()
+  whenMounted(add)
   onScopeDispose(() => {
     window.removeEventListener(type, note, true)
     window.removeEventListener(type, listener, capture)

@@ -1,5 +1,6 @@
 import { ACCOUNT_STOPS, CLI_CALL_STOPS, stopReasonOf, type StartRefusal } from './cli-calls/types'
 import * as v from 'valibot'
+import { sessionServerCommandSchema } from './agent-api/session-server-command'
 import { sessionIdSchema, type AbsolutePath } from './brands'
 import { limitReport } from './provider-quota'
 
@@ -127,6 +128,14 @@ export const turnInputSchema = v.strictObject({
   // Die Datei für `--mcp-config` mit dem Studio-Werkzeug (design-studio/24); ohne bleiben alle MCP-Werkzeuge gesperrt.
   studioMcpConfig: v.optional(
     v.custom<AbsolutePath>((value) => typeof value === 'string' && /^(?:[A-Za-z]:[\\/]|\/)[^\n]*\.json$/.test(value))
+  ),
+  // Der Server `minimap` der Agenten-API mit den Variablen der Session, darunter `MINIMAP_AGENT_TOKEN`
+  // (agents-actors-and-personas/71). Nur der Turn von Claude Code hängt ihn ein.
+  agentApi: v.optional(
+    v.strictObject({
+      server: sessionServerCommandSchema,
+      variables: v.record(v.string(), v.string())
+    })
   ),
   // Zeitpunkt in Millisekunden seit 1970.
   deadline: v.pipe(v.number(), v.integer(), v.minValue(0))

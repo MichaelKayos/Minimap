@@ -1,9 +1,10 @@
 import { childEntry, ROOT_ENTRY, type AbsolutePath, type EntryPath } from '../../shared/brands'
 import { parseWorktreeList } from '../../shared/git/worktree-output'
+import { parseRecord, type RecordContent } from '../../shared/pull-request-record'
 import type { PrResult, PullRequest } from '../../shared/pull-requests'
 import type { EnvironmentFiles } from '../ports/environment-files'
 import type { Git } from '../ports/git'
-import { parseRecord, writeRecord, type RecordContent } from './records'
+import { writeRecord } from './records'
 
 const directory = childEntry(ROOT_ENTRY, '.minimap', 'pull-requests')
 type Files = Pick<EnvironmentFiles, 'readText' | 'list' | 'makeFolder' | 'writeText' | 'hash'>
@@ -126,17 +127,14 @@ export async function persist(
   original?: Source
 ): Promise<PrResult<PullRequest>> {
   const path = original?.path ?? childEntry(directory, item.id + '.md')
-  if (!path) return { reason: 'invalid' }
+  const text = writeRecord(item, original)
+  // Eine Akte, die sich nicht wieder läse, verschwände aus der Liste, etwa mit einem Kopf über der Grenze.
+  if (!path || !parseRecord(text)) return { reason: 'invalid' }
   if (!original) {
     const made = await files.makeFolder(root, directory, { parents: true })
     if (typeof made !== 'string') return { reason: 'unavailable' }
   }
-  const result = await files.writeText(
-    root,
-    path,
-    writeRecord(item, original),
-    original ? { version: original.version } : 'absent'
-  )
+  const result = await files.writeText(root, path, text, original ? { version: original.version } : 'absent')
   if ('reason' in result) return failure(result.reason)
   return { value: item }
 }

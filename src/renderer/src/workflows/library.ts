@@ -140,7 +140,7 @@ export function libraryError(problem: LibraryProblem, t: Labels) {
     binding: t.binding,
     referenced: t.referenced,
     invalid: t.invalid,
-    xml: t.invalid,
+    xml: t.notXml,
     unsupported: t.invalid,
     integrity: t.invalid,
     conflict: t.change,

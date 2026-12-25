@@ -16,6 +16,7 @@ export type HandoffStatus =
   | 'copied'
   | 'failed'
   | 'blocked'
+  | 'notEmpty'
   | 'inserted'
   | 'saved'
   | 'unsaved'

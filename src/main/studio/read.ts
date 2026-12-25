@@ -5,7 +5,6 @@
  * `.scratch/` ohne Prototyp. Worktrees liest es nicht: Ihre Kopien sind der
  * Stand beim Abzweigen. Eine Datei, die ausfällt, verhindert die übrigen nicht.
  */
-import { parse } from 'yaml'
 import { childEntry, ROOT_ENTRY, type AbsolutePath, type EntryPath, type SessionId } from '../../shared/brands'
 import { STUDIO_FOLDER } from '../../shared/studio/folder'
 import { splitHead } from '../../shared/frontmatter'
@@ -21,7 +20,9 @@ import {
 import { isStudioId } from '../../shared/studio/ids'
 import { hasConflictMarkers, readPrototypeText, type Prototype } from '../../shared/studio/prototype-file'
 import type { StudioEntry, StudioProblem, StudioSnapshot } from '../../shared/studio/model'
+import { readYamlHead } from '../../shared/yaml-head'
 import type { EnvironmentFiles } from '../ports/environment-files'
+import { MAX_NOTE_HEAD } from './note-file'
 
 /** Die Ordner der Ablage, relativ zur Umgebung. */
 export const PROTOTYPES_FOLDER = childEntry(STUDIO_FOLDER, 'prototypes')
@@ -63,12 +64,7 @@ async function openNoteCounts(files: EnvironmentFiles, environment: AbsolutePath
     const read = await files.readText(environment, childEntry(NOTES_FOLDER, name)!)
     if ('reason' in read || hasConflictMarkers(read.text)) continue
     const head = splitHead(read.text)
-    let data: unknown
-    try {
-      data = head && parse(head.yaml, { schema: 'core', maxAliasCount: 0 })
-    } catch {
-      continue
-    }
+    const data = head && readYamlHead(head.yaml, { ignore: 'warnings', maxLength: MAX_NOTE_HEAD })?.data
     if (!isRecord(data) || typeof data['prototype'] !== 'string' || data['review'] === 'resolved') continue
     counts.set(data['prototype'], (counts.get(data['prototype']) ?? 0) + 1)
   }

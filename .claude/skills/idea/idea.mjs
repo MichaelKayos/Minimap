@@ -5,7 +5,7 @@ import { parseArgs } from 'node:util'
 import { randomUUID } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import * as v from 'valibot'
-import { emptyDescription, newMeta, parseRecord, renderRecord } from '../../../scripts/lib/pr-record.mjs'
+import { emptyDescription, newMeta, parseRecordFile, renderRecord } from '../../../scripts/lib/pr-record.mjs'
 import { parseWorktrees, worktreeFolder } from '../../../scripts/lib/worktree-plan.mjs'
 import { board, inside, line, read } from './board.mjs'
 import { value, withContexts } from './context.mjs'
@@ -53,7 +53,7 @@ function list() {
     if (!existsSync(dir)) continue
     for (const name of readdirSync(dir).filter((n) => /^pr-[\w-]+\.md$/.test(n))) {
       const file = records + '/' + name
-      const pr = parseRecord(read(inside(tree.path, file)))
+      const pr = parseRecordFile(read(inside(tree.path, file)))
       const m = pr?.meta
       if (!m || name !== m.id + '.md' || m.local_merged_at || !['ideation', 'design'].includes(m.stage)) continue
       const active = all.find((t) => t.branch === m.branch)
@@ -107,7 +107,7 @@ async function setup(contexts, root, state, input) {
   const path = inside(root, pr)
   const note = inside(root, idea)
   const prior = existsSync(path) ? read(path) : undefined
-  const parsed = prior && parseRecord(prior)
+  const parsed = prior && parseRecordFile(prior)
   if (
     prior !== undefined &&
     (parsed?.meta?.id !== meta.id ||

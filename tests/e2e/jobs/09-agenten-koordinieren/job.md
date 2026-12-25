@@ -142,6 +142,15 @@ Datei: `agent-antwortet.e2e.mjs`
 5. → „Antwort der Ersatz-CLI“ im Chat.
 6. Chat-Ordner → die Antwort, von `agent:e2e-zusteller`.
 
+### Abzweig: Der mitgelieferte Agent „Minimap“ antwortet mit angemeldetem Claude und den Werkzeugen der App
+
+Andere Grenze: der Gedanke des mitgelieferten Agenten (kein Profil im Projekt, keine Zustellung) mit dem Server `minimap` der App in `--mcp-config`.
+
+1. Umgebung Nordlicht öffnen, Inbox → „Neue Unterhaltung“, `mcpServerMinimap` ist an.
+2. „INBOX_MCP“ an „Minimap“ → Chat offen.
+3. → „Antwort der Ersatz-CLI mit MCP: minimap“ im Chat.
+4. Chat-Ordner → die Antwort, von `agent:assistant`.
+
 ### Abzweig: Eine laufende Zustellung lässt sich stoppen, und es kommt keine Antwort
 
 Andere Grenze: Abbruch des laufenden Prozesses.

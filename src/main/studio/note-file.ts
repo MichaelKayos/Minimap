@@ -3,15 +3,16 @@
  * Spike 07 §1 und §2): Frontmatter in Snake-Case, gelesen mit Valibot, dazu der
  * Kommentar als Text. Fehlt `schema_version`, gilt Fassung 1; eine neuere
  * Fassung liest sich nur zur Anzeige und wird nie geschrieben. Ändern bearbeitet
- * das YAML-Dokument (`parseDocument`): fremde Schlüssel und Kommentare bleiben,
+ * das YAML-Dokument (`readYamlHead`): fremde Schlüssel und Kommentare bleiben,
  * die Revision steigt um 1, CRLF bleibt CRLF. Geschrieben wird nur, was sich
  * danach wieder gültig liest.
  */
 import * as v from 'valibot'
-import { Document, isMap, parseDocument, visit } from 'yaml'
+import { Document, isMap } from 'yaml'
 import type { Refused } from '../../shared/file-problem'
 import { splitHead } from '../../shared/frontmatter'
 import { isRecord } from '../../shared/util/as-object'
+import { readYamlHead } from '../../shared/yaml-head'
 import { noteParts } from '../../shared/studio/note-schema'
 import {
   MAX_COMMENT,
@@ -80,31 +81,29 @@ const previewSchema = v.object({
   body: loose(text(MAX_COMMENT))
 })
 
+/**
+ * So lang kann der Kopf werden, den Minimap schreibt, in Zeichen: Route, acht Ziele und die Schlüssel der Seite dürfen
+ * zusammen 207.520 Zeichen haben, in Anführungszeichen bis zum Doppelten. Was darüber liegt, etwa aus lauter
+ * Steuerzeichen, schreibt `noteText` nicht.
+ */
+export const MAX_NOTE_HEAD = 430_000
+
 interface Head {
   document: Document
   data: Record<string, unknown>
   body: string
 }
 
-/** Frontmatter wie die Inbox: YAML-Core, eindeutige Schlüssel, keine Aliase. Auch für Aufträge (`handoff-file.ts`). */
+/**
+ * Frontmatter wie die Inbox: YAML-Core, eindeutige Schlüssel, keine Aliase und als Schlüssel höchstens flache
+ * Sammlungen (`readYamlHead`). Auch für Aufträge (`handoff-file.ts`).
+ */
 export function headOf(source: string): Head | undefined {
   const head = splitHead(source)
   if (!head) return undefined
-  try {
-    const document = parseDocument(head.yaml, { schema: 'core', uniqueKeys: true })
-    if (document.errors.length || document.warnings.length || !isMap(document.contents)) return undefined
-    let alias = false
-    visit(document, {
-      Alias() {
-        alias = true
-      }
-    })
-    const data: unknown = document.toJS({ maxAliasCount: 0 })
-    if (alias || !isRecord(data)) return undefined
-    return { document, data, body: head.body.trim() }
-  } catch {
-    return undefined
-  }
+  const read = readYamlHead(head.yaml, { maxLength: MAX_NOTE_HEAD })
+  if (!read || !isMap(read.document.contents) || !isRecord(read.data)) return undefined
+  return { document: read.document, data: read.data, body: head.body.trim() }
 }
 
 const isNewer = (raw: Record<string, unknown>): boolean =>

@@ -203,7 +203,7 @@ const sendLabel = computed(() =>
       />
       <InboxReferencePicker :model-value="draft.references" @update:model-value="patch({ references: $event })" />
       <span class="spacer"></span>
-      <InboxActivation :to="receivers" :expects="expects" :thread-id="thread.id" />
+      <InboxActivation :to="receivers" :expects="draft.expectsResponse" :thread-id="thread.id" />
       <button class="button primary" :disabled="!canSend" type="submit">
         {{ sendLabel }} <kbd>{{ shortcut }}</kbd>
       </button>

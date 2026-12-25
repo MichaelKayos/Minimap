@@ -24,7 +24,7 @@ const searchKey = useInboxSearchKey(searchField)
 const status = ref('')
 const order = computed(() => memory.preferences.order)
 function name(id: string) {
-  return nameOf(id, store.profiles, t.value.inbox.owner)
+  return nameOf(id, store.recipients, t.value.inbox.owner)
 }
 const jobs = shallowRef<JobSummary[]>([])
 const failed = ref(false)

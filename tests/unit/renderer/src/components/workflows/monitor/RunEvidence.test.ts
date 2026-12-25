@@ -144,3 +144,25 @@ it.each(['../extern', 'C:/fremd', 'https://example.com', '/etc/passwd', 'folder/
     wrapper.unmount()
   }
 )
+
+it('sagt bei einem Auftrag, der sicher nicht hinausging, dass nichts gesendet wurde', async () => {
+  const { wrapper } = open('result.md', false)
+  expect(wrapper.text()).toContain('Ausgang offen')
+  const { run } = wrapper.props()
+  const [start, last] = run.checkpoints
+  const failed = {
+    ...last!,
+    kind: 'fail' as const,
+    blockedBy: 'unsupported-session' as const,
+    invocationId: last!.state.pending[0]!.invocationId,
+    state: {
+      ...last!.state,
+      status: 'failed' as const,
+      pending: [{ ...last!.state.pending[0]!, status: 'failed' as const }]
+    }
+  }
+  await wrapper.setProps({ run: { ...run, checkpoints: [start!, failed] }, point: failed })
+  expect(wrapper.text()).toContain('Nichts gesendet')
+  expect(wrapper.text()).not.toContain('Ausgang offen')
+  wrapper.unmount()
+})

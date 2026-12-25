@@ -2,6 +2,7 @@ import type { InboxMessage, InboxSnapshot, Thread } from '../../shared/agent-inb
 import { INBOX_SEARCH_LIMIT, queryTerms, type InboxHit } from '../../shared/agent-inbox/inbox-search'
 import type { Delivery } from '../../shared/agent-inbox/delivery'
 import { INBOX_OWNER } from '../../shared/agent-inbox/questions'
+import { SHIPPED_AGENT_ADDRESS, SHIPPED_AGENT_NAME } from '../../shared/agent-profiles/shipped-agent'
 
 type Term = ReturnType<typeof queryTerms>[number]
 interface Dynamic {
@@ -124,7 +125,9 @@ const yieldLoop = () => new Promise<void>((resolve) => setImmediate(resolve))
 
 async function projectSnapshot(snapshot: InboxSnapshot) {
   const rows: Row[] = []
-  const names = new Map(snapshot.profiles.map((a) => ['agent:' + a.id, a.name]))
+  // Der mitgelieferte Agent hat kein Profil im Projekt; gibt es dort eines mit seiner Kennung, gilt dessen Name.
+  const names: Names = new Map([[SHIPPED_AGENT_ADDRESS, SHIPPED_AGENT_NAME]])
+  for (const { id, name } of snapshot.profiles) names.set('agent:' + id, name)
   for (const thread of snapshot.threads) {
     if (!thread.messages.length) rows.push(project(thread, undefined, names))
     for (const message of thread.messages) {

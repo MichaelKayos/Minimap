@@ -19,7 +19,7 @@ Allgemein gilt für jeden Schritt: **Fehler** eines Agenten bestätigt niemand; 
 | Technical Discovery & Architecture | Lösung | `technical-discovery` |
 | Backlog Refinement | Verfeinerung | `slice-tickets`, `trace-value` |
 | Delivery Planning | Verfeinerung | `slice-tickets` (Reihenfolge, Blocker), `ready-for-orchestrator` |
-| Implementation | Lieferung | `implement-feature`, `implement-ticket` |
+| Implementation | Lieferung | `implement-feature`, `implement-ticket`, `factory` |
 | Continuous Integration | Lieferung | GitHub-Workflow „Prüfungen“ (`Entwurf grün` im Entwurf, `CI grün` vor dem Merge), `prepare-pr-review` |
 | Verification & Testing | Lieferung | `testing`, `integration-review`, `review-quality-attributes`, `prove-pr-done` |
 | Validation & Acceptance | Lieferung | `product-review`, Gate G7 bis G9 |
@@ -83,7 +83,7 @@ Allgemein gilt für jeden Schritt: **Fehler** eines Agenten bestätigt niemand; 
 
 | Schritt | Skill | Ausgabe | Weiter |
 | --- | --- | --- | --- |
-| Umsetzen | `implement-feature`, `implement-ticket` | Commits, Tests, Belege | Politur, bei `fast` Vorbereiten |
+| Umsetzen | `implement-feature`, `implement-ticket`, `factory` | Commits, Tests, Belege | Politur, bei `fast` Vorbereiten |
 | Polieren | `product-review` | Korrekturen aus Nutzersicht | Vorbereiten |
 | Vorbereiten | `prepare-pr-review` | PR, geprüfter Commit, CI, Tickets in der Prüfspalte | ohne grüne CI wählt ein Mensch (nachbessern · pruefen · zurueck), sonst Prüfungen, bei `fast` Belegen |
 | Zwei Prüfungen nebeneinander | `integration-review`, `review-quality-attributes aenderung` | Befunde zu diesem Commit | Eintragen |

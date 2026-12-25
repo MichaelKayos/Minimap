@@ -67,6 +67,7 @@ export function composeWindowPhase({ parts, shell, headless, late }: Start, base
       views: windows.views,
       steering: windows.steering,
       capture: parts.windowCapture,
+      ecsModel: core.contributions.ecsModel,
       log,
       door
     }

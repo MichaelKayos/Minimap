@@ -17,11 +17,16 @@ export const COMMENTS_HEADING = /^##[ \t]+(?:Comments|Kommentare)[ \t]*$/i
  * Kommentar oder Beispiel sind Text.
  */
 export function ticketPart(body: string): string {
-  let masked = body
-  for (const [from, to] of skippedRanges(body)) {
-    masked = masked.slice(0, from) + masked.slice(from, to).replace(/[^\n]/g, ' ') + masked.slice(to)
+  let masked = ''
+  let at = 0
+  // Ein Code-Block kann in „Comments“ liegen: Nach dem Anfang sortiert, zählt von ihm nur, was noch nicht ausgeblendet ist.
+  for (const [from, to] of skippedRanges(body).sort(([a], [b]) => a - b)) {
+    if (to <= at) continue
+    const start = Math.max(from, at)
+    masked += body.slice(at, start) + body.slice(start, to).replace(/[^\n]/g, ' ')
+    at = to
   }
-  return masked
+  return masked + body.slice(at)
 }
 
 /** Wo ein offener Code-Block und ein offener Abschnitt „Comments“ beginnen, beim Lesen Zeile für Zeile. */
@@ -130,6 +135,20 @@ interface Heading {
   end: number
 }
 
+/**
+ * Ebene und Text einer Überschrift, ohne Rauten und Leerraum am Ende; mindestens ein Zeichen hinter dem Leerraum
+ * zählt als Text (`## #`). In Schritten statt mit einem Ausdruck, der bei vielen Rauten quadratisch läuft.
+ */
+function headingLine(line: string): Pick<Heading, 'level' | 'text'> | undefined {
+  const [open, marks, space] = /^(#{1,6})([ \t]+)/.exec(line) ?? []
+  if (!open || !marks || !space || /[\r\u2028\u2029]/.test(line)) return undefined
+  const rest = line.slice(open.length)
+  if (!rest && space.length < 2) return undefined
+  let end = rest.length
+  while (end > 1 && ' \t#'.includes(rest.charAt(end - 1))) end--
+  return { level: marks.length, text: rest.slice(0, end).trim() }
+}
+
 function headingsOf(body: string): Heading[] {
   const found: Heading[] = []
   let fence = false
@@ -137,9 +156,8 @@ function headingsOf(body: string): Heading[] {
   for (const line of body.split('\n')) {
     if (/^[ \t]*(?:```|~~~)/.test(line)) fence = !fence
     else if (!fence) {
-      const match = /^(#{1,6})[ \t]+(.+?)[ \t#]*$/.exec(line)
-      if (match)
-        found.push({ level: match[1]!.length, text: match[2]!.trim(), start: offset, end: offset + line.length })
+      const heading = headingLine(line)
+      if (heading) found.push({ ...heading, start: offset, end: offset + line.length })
     }
     offset += line.length + 1
   }
@@ -160,7 +178,7 @@ export function sectionsOf(body: string): { sections: TicketSection[]; comments:
   let criteriaReached = false
   headings.forEach((heading, index) => {
     const next = headings[index + 1]?.start ?? body.length
-    const text = body.slice(heading.end, next).replace(/^\n+|\s+$/g, '')
+    const text = body.slice(heading.end, next).replace(/^\n+/, '').trimEnd()
     if (COMMENTS_HEADING.test(body.slice(heading.start, heading.end))) {
       if (!comments) comments = text
       criteriaReached = true

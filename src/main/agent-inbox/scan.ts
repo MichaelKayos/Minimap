@@ -1,9 +1,9 @@
 import * as v from 'valibot'
 import { childEntry, ROOT_ENTRY, type AbsolutePath, type EntryPath } from '../../shared/brands'
 import { inboxIdSchema, type InboxDiagnostic, type InboxMessage, type Thread } from '../../shared/agent-inbox/model'
-import { profileIdSchema, type AgentProfile } from '../../shared/agent-profiles/model'
+import type { AgentProfile } from '../../shared/agent-profiles/model'
+import { profileIdOf, readProfileFile } from '../../shared/agent-profiles/read'
 import type { EnvironmentFiles, FolderEntry, Refused } from '../ports/environment-files'
-import { readProfile } from '../agent-profiles'
 import { readMessage, readThread } from './markdown'
 
 const metadataDir = childEntry(ROOT_ENTRY, '.minimap')
@@ -29,6 +29,12 @@ export interface InboxScan {
 // Antworterwartung fortsetzen. Ohne Auftrag gibt es keinen automatischen Start.
 export function hasDeliveryRequests(threads: InboxScan['threads']) {
   return threads.some((thread) => thread.messages.some((m) => m.schemaVersion === 2 && m.expectsResponse))
+}
+
+/** Ob das Projekt ein Profil mit dieser Kennung hat, auch ein unlesbares. */
+export function ownsProfile({ profiles, diagnostics }: Pick<InboxScan, 'profiles' | 'diagnostics'>, id: string) {
+  const entry = childEntry(profileDir, id + '.md')
+  return profiles.some((profile) => profile.id === id) || diagnostics.some((problem) => problem.entry === entry)
 }
 
 type ReadFiles = Pick<EnvironmentFiles, 'kind' | 'list' | 'childNames' | 'readText' | 'checkReference'>
@@ -125,23 +131,14 @@ class Scan {
   }
 
   async profile(found: FolderEntry): Promise<void> {
-    const id = found.name.slice(0, -3)
     const entry = childEntry(profileDir, found.name)
     if (!entry) return
-    const profile = await this.profileFromFile(entry, found, id)
-    if (profile) this.result.profiles.push(profile)
-  }
-
-  private async profileFromFile(entry: EntryPath, found: FolderEntry, id: string): Promise<AgentProfile | undefined> {
-    if (!v.is(profileIdSchema, id)) {
+    if (!profileIdOf(found.name)) {
       this.problem(entry, 'profile', 'id-mismatch')
-      return undefined
+      return
     }
-    const profile = await this.read<AgentProfile>(entry, 'profile', found, readProfile)
-    if (!profile) return undefined
-    if (profile.value.id === id) return profile.value
-    this.problem(entry, 'profile', 'id-mismatch')
-    return undefined
+    const profile = await this.read<AgentProfile>(entry, 'profile', found, (text) => readProfileFile(found.name, text))
+    if (profile) this.result.profiles.push(profile.value)
   }
 
   async message(folder: EntryPath, threadId: string, found: FolderEntry): Promise<MessageCandidate | undefined> {

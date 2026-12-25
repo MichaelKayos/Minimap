@@ -24,8 +24,10 @@
     "tests/unit/packages/**",
     "tests/unit/preload/**",
     "tests/unit/scripts/*.ts",
+    "tests/unit/scripts/leitstand/**",
     "scripts/clickdummy/vite.config.ts",
     "scripts/clickdummy/single-file.ts",
+    "tests/support/agent-api-faces.ts",
     "tests/support/extension-tools-server.ts",
     "tests/support/switched-plugins.ts"
   ]

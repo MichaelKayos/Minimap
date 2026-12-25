@@ -43,6 +43,14 @@ describe('Markierung lesen', () => {
     expect(featureInfo('a', spec('autopilot: True')).autopilot).toBe(true)
     expect(featureInfo('a', spec('autopilot: TRUE')).autopilot).toBe(true)
   })
+
+  it.each(['a', 'true'])('liest „%s“ mit sehr vielen Leerzeichen dahinter in kurzer Zeit als aus', (word) => {
+    const markdown = spec(`autopilot: ${word}${' '.repeat(200_000)}x`)
+    const start = performance.now()
+    expect(featureInfo('a', markdown).autopilot).toBe(false)
+    // Quadratisch waren es über 20 s, linear sind es wenige Millisekunden.
+    expect(performance.now() - start).toBeLessThan(1_000)
+  })
 })
 
 describe('Markierung setzen und entfernen', () => {

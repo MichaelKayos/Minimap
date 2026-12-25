@@ -1,6 +1,7 @@
 import { createAccessStore } from './access'
 import type { InboxProfile } from '../ports/inbox-profile'
 import { randomUUID } from 'node:crypto'
+import { SHIPPED_AGENT_ADDRESS } from '../../shared/agent-profiles/shipped-agent'
 import type { AbsolutePath } from '../../shared/brands'
 import type { ChatWriteResult, NewChatInput, SendChatMessage } from '../../shared/agent-inbox/chat-writes'
 import type { PublicationRequest } from './publication'
@@ -23,6 +24,8 @@ const unavailable = { reason: 'unavailable' } as const
 function canReceive(snapshot: InboxSnapshot, id: string, inboxId: string, data?: InboxProfile) {
   const profile = snapshot.profiles.find((agent) => 'agent:' + agent.id === id)
   if (profile) return profile.provider === 'mailbox' || profile.activation !== 'disabled'
+  // Der mitgelieferte Agent hat kein Profil im Projekt; ein Profil mit seiner Kennung gilt darüber vor ihm.
+  if (id === SHIPPED_AGENT_ADDRESS) return true
   if (!data) return false
   const access = createAccessStore(data).list(inboxId)
   return (

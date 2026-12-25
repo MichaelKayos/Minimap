@@ -4,7 +4,7 @@
 // in shared und ein Alias für `app`. Jeder Fall prüft den Text, als stünde er in
 // der genannten echten Datei, auch in einer .vue-Datei.
 import { describe, expect, it } from 'vitest'
-import { allowedModules, nodeGlobalNames } from '../../eslint.config.js'
+import { allowedModules, electronExceptions, nodeGlobalNames } from '../../eslint.config.js'
 import { findings, probe, source } from './proben'
 
 const main = probe.environment
@@ -61,13 +61,70 @@ describe('Lücken der Import- und Globals-Regeln (quality/29)', { timeout: 30_00
     })
 
     it('lässt import() dort zu, wo der statische Import erlaubt ist, und für andere Pakete', async () => {
-      expect(await findings(probe.app, "export const x = import('electron')\n")).toEqual([])
+      expect(await findings(electronExceptions[0]!, "export const x = import('electron')\n")).toEqual([])
       expect(await findings(probe.electronAdapter, "export const x = import('electron')\n")).toEqual([])
       expect(await findings(probe.ptyAdapter, "export const x = import('node-pty')\n")).toEqual([])
       expect(await findings(probe.preload, "export const x = import('electron')\n")).toEqual([])
       expect(await findings(renderer, "export const x = import('shiki/themes/dark-plus.mjs')\n")).toEqual([])
       expect(await findings(renderer, "export const x = import('electron-builder')\n")).toEqual([])
       expect(await findings(renderer, "export const x = import('./path-utils')\n")).toEqual([])
+    })
+  })
+
+  describe('import() mit Backticks und createRequire (agenten-zugriff/37, KERN-1)', () => {
+    const loader = "import { createRequire } from 'node:module'\n"
+
+    it.each([
+      ['import() mit Backticks', 'export const x = import(`electron`)'],
+      ['import() mit Backticks und Unterpfad', 'export const x = import(`electron/main`)'],
+      ['createRequire direkt', `${loader}export const x = createRequire(import.meta.url)('electron')`],
+      ['createRequire mit Backticks', `${loader}export const x = createRequire(import.meta.url)(\`electron\`)`],
+      [
+        'createRequire über das Modul',
+        "import * as nodeModule from 'node:module'\nexport const x = nodeModule.createRequire(import.meta.url)('electron')"
+      ],
+      ['require aus createRequire', `${loader}const require = createRequire(import.meta.url)\nrequire('electron')`],
+      [
+        'createRequire mit as',
+        `${loader}export const x = (createRequire(import.meta.url) as (name: string) => unknown)('electron')`
+      ],
+      ['ein Lader mit !', `${loader}const load = createRequire(import.meta.url)\nexport const x = load!('electron')`],
+      ['ein anderer Name', `${loader}const load = createRequire(import.meta.url)\nexport const x = load('electron')`],
+      [
+        'createRequire umbenannt',
+        "import { createRequire as make } from 'node:module'\nconst load = make(import.meta.url)\nexport const x = load('electron')"
+      ]
+    ])('meldet electron im Hauptprozess: %s', async (_name, code) => {
+      expect(await findings(main, `${code}\n`)).toContainEqual(
+        expect.stringMatching(syntax(/electron steht im Hauptprozess/))
+      )
+    })
+
+    it.each([
+      ['node-pty', /node-pty steht nur/],
+      ['chokidar', /chokidar steht nur/],
+      ['@anthropic-ai/claude-agent-sdk', /ClaudeData/]
+    ])('gilt auch für %s', async (module, message) => {
+      for (const code of [
+        `export const x = import(\`${module}\`)\n`,
+        `${loader}export const x = createRequire(import.meta.url)('${module}')\n`
+      ]) {
+        expect(await findings(main, code)).toContainEqual(expect.stringMatching(syntax(message)))
+      }
+    })
+
+    it('lässt beide Formen zu, wo der Import erlaubt ist, für andere Module und mit Ausdruck', async () => {
+      const load = `${loader}export const x = createRequire(import.meta.url)`
+
+      expect(await findings(probe.electronAdapter, 'export const x = import(`electron`)\n')).toEqual([])
+      expect(await findings(probe.electronAdapter, `${load}('electron')\n`)).toEqual([])
+      expect(await findings(main, `${load}('electron-builder')\n`)).toEqual([])
+      expect(await findings(main, 'export const x = (name: string) => import(`electron${name}`)\n')).toEqual([])
+      expect(await findings(main, "export const x = new Set<string>().has('electron')\n")).toEqual([])
+      // Eine Methode lädt nichts, auch neben createRequire (KERN-N2).
+      expect(await findings(main, `${load}('./a.json')\nexport const y = new Set<string>().has('electron')\n`)).toEqual(
+        []
+      )
     })
   })
 
@@ -171,7 +228,8 @@ describe('Lücken der Import- und Globals-Regeln (quality/29)', { timeout: 30_00
     it('lässt sie im Zusammenbau zu', async () => {
       const code = "import { app } from 'electron'\nexport const x = app.getAppPath()\n"
 
-      expect(await findings(probe.app, code)).toEqual([])
+      // Nur der Import von electron bleibt gemeldet, seit der Zusammenbau dafür eine Ausnahmeliste hat (agenten-zugriff/37).
+      expect(await findings(probe.app, code)).toEqual([expect.stringMatching(/electron steht im Hauptprozess/)])
     })
   })
 })

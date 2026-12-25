@@ -5,6 +5,7 @@
  * dieselbe Instanz (`access`).
  */
 import { agentProfileDir } from '../../shared/agent-profiles/files'
+import { profileIdOf } from '../../shared/agent-profiles/read'
 import type { AccessLevel } from '../../shared/agent-api/access'
 import { agentIdSchema, holderKey, type AccessHolder, type AgentId, type ClientId } from '../../shared/agent-api/caller'
 import type { AbsolutePath } from '../../shared/brands'
@@ -62,8 +63,8 @@ async function agentsIn(files: AccessSources['files'], environment: AbsolutePath
   const entries = await files.list(environment, agentProfileDir)
   if ('reason' in entries) return []
   return entries.flatMap(({ name, kind }) => {
-    if (kind !== 'file' || !name.endsWith('.md')) return []
-    const id = v.safeParse(agentIdSchema, name.slice(0, -'.md'.length))
+    if (kind !== 'file') return []
+    const id = v.safeParse(agentIdSchema, profileIdOf(name))
     return id.success ? [id.output] : []
   })
 }

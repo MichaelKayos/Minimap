@@ -45,8 +45,6 @@ export const ALLOWED: { readonly [id: string]: readonly Allowed[] } = {
       reason:
         'Gespeicherte Prüfstände der Dateien eines Worktrees (Port `ReviewProfile`); die API v1 hat nur eigene Einstellungen.'
     },
-    { member: 'terminals', reason: 'Terminals eines Worktrees vor dem Entfernen; PTY schließt Q21 aus.' },
-    { member: 'sessions', reason: 'Sessions anhalten, bevor ein Worktree geht; Innenleben des Kerns.' },
     { member: 'worktreeHolds', reason: 'Was einen Worktree hält, geteilt mit Worktrees; Innenleben des Kerns.' },
     {
       member: 'setupAllowed',
@@ -282,6 +280,37 @@ export const ALLOWED: { readonly [id: string]: readonly Allowed[] } = {
   ],
   // Die Interaktionsseiten (agent-driven-interactions): Speicher im Profil, MCP-Server, Gäste und Übernahme ins Projekt.
   interactions: [
+    // Die Ports aus `InteractionPorts` (`interactions/parts.ts`), seit erweiterungen/63 mitgezählt.
+    {
+      member: 'ports.interactionGuests',
+      reason: 'Browser-Host der Seiten mit eigener Policy (Ticket 03); die API v1 kennt keine Gäste.'
+    },
+    {
+      member: 'ports.interactionPackages',
+      reason:
+        'Unveränderliche Stände und Entwürfe der Pakete in den App-Daten (Ticket 12); die API v1 schreibt keine Dateien der App.'
+    },
+    {
+      member: 'ports.interactionSnapshots',
+      reason: 'Eingefrorene Stände für die Kopie ins Studio (Ticket 20); die API v1 liest keine Dateien der App.'
+    },
+    {
+      member: 'ports.interactionFileCopies',
+      reason: 'Geprüfte Dateikopien je Gast in den App-Daten (Ticket 10); die API v1 schreibt keine Dateien der App.'
+    },
+    {
+      member: 'ports.networkTransport',
+      reason:
+        'Transport der freigegebenen Netzaufrufe (Ticket 35), noch ohne Adapter; die API v1 vermittelt keine Netzaufrufe.'
+    },
+    {
+      member: 'ports.interactionExportRenderer',
+      reason: 'PDF und PNG eines Exports (Ticket 24); die API v1 rendert keine Seiten.'
+    },
+    {
+      member: 'ports.interactionExportFiles',
+      reason: 'Atomares Schreiben der Zieldatei eines Exports (Ticket 24); `api.files` liest nur Text.'
+    },
     { member: 'platform', reason: 'Plattform der App für Pfade und Vergleich der Ordner; Innenleben des Kerns.' },
     {
       member: 'interactionProfile',

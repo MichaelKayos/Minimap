@@ -1,0 +1,728 @@
+{
+  "cases": [
+    {
+      "name": "no-brain: view and offer, no thought",
+      "steps": [
+        {
+          "input": {
+            "type": "message",
+            "chat": "c1",
+            "message": "m1",
+            "text": "Frage m1",
+            "environment": "/projects/demo",
+            "brain": false
+          },
+          "effects": [
+            {
+              "kind": "api-read",
+              "effectId": "view:m1",
+              "message": "m1",
+              "operation": "view.show"
+            }
+          ],
+          "status": "waiting"
+        },
+        {
+          "input": {
+            "type": "effect-ended",
+            "chat": "c1",
+            "effectId": "view:m1",
+            "value": "Board"
+          },
+          "effects": [
+            {
+              "kind": "write-reply",
+              "effectId": "view-and-offer:m1",
+              "message": "m1",
+              "template": "view-and-offer",
+              "view": "Board"
+            }
+          ],
+          "status": "waiting"
+        },
+        {
+          "input": {
+            "type": "effect-ended",
+            "chat": "c1",
+            "effectId": "view-and-offer:m1"
+          },
+          "effects": [],
+          "status": "waiting"
+        }
+      ]
+    },
+    {
+      "name": "no-brain: unreadable view still answers with the offer",
+      "steps": [
+        {
+          "input": {
+            "type": "message",
+            "chat": "c1",
+            "message": "m1",
+            "text": "Frage m1",
+            "environment": "/projects/demo",
+            "brain": false
+          },
+          "effects": [
+            {
+              "kind": "api-read",
+              "effectId": "view:m1",
+              "message": "m1",
+              "operation": "view.show"
+            }
+          ],
+          "status": "waiting"
+        },
+        {
+          "input": {
+            "type": "effect-ended",
+            "chat": "c1",
+            "effectId": "view:m1",
+            "reason": "failed"
+          },
+          "effects": [
+            {
+              "kind": "write-reply",
+              "effectId": "offer:m1",
+              "message": "m1",
+              "template": "offer"
+            }
+          ],
+          "status": "waiting"
+        },
+        {
+          "input": {
+            "type": "effect-ended",
+            "chat": "c1",
+            "effectId": "offer:m1"
+          },
+          "effects": [],
+          "status": "waiting"
+        }
+      ]
+    },
+    {
+      "name": "brain: one message, one thought, one reply",
+      "steps": [
+        {
+          "input": {
+            "type": "message",
+            "chat": "c1",
+            "message": "m1",
+            "text": "Frage m1",
+            "environment": "/projects/demo",
+            "brain": true
+          },
+          "effects": [
+            {
+              "kind": "api-read",
+              "effectId": "context-view:m1",
+              "message": "m1",
+              "operation": "view.show"
+            }
+          ],
+          "status": "waiting"
+        },
+        {
+          "input": {
+            "type": "effect-ended",
+            "chat": "c1",
+            "effectId": "context-view:m1",
+            "value": "Board"
+          },
+          "effects": [
+            {
+              "kind": "start-thought",
+              "effectId": "thought:m1",
+              "message": "m1",
+              "view": "Board"
+            }
+          ],
+          "status": "thinking"
+        },
+        {
+          "input": {
+            "type": "thought-ended",
+            "chat": "c1",
+            "effectId": "thought:m1",
+            "answer": "Antwort",
+            "session": {
+              "id": "s1",
+              "environment": "/projects/demo"
+            }
+          },
+          "effects": [
+            {
+              "kind": "write-reply",
+              "effectId": "answer:m1",
+              "message": "m1",
+              "template": "answer",
+              "thought": "thought:m1"
+            }
+          ],
+          "status": "waiting"
+        },
+        {
+          "input": {
+            "type": "effect-ended",
+            "chat": "c1",
+            "effectId": "answer:m1"
+          },
+          "effects": [],
+          "status": "waiting"
+        }
+      ]
+    },
+    {
+      "name": "brain: unreadable view does not stop the thought",
+      "steps": [
+        {
+          "input": {
+            "type": "message",
+            "chat": "c1",
+            "message": "m1",
+            "text": "Frage m1",
+            "environment": "/projects/demo",
+            "brain": true
+          },
+          "effects": [
+            {
+              "kind": "api-read",
+              "effectId": "context-view:m1",
+              "message": "m1",
+              "operation": "view.show"
+            }
+          ],
+          "status": "waiting"
+        },
+        {
+          "input": {
+            "type": "effect-ended",
+            "chat": "c1",
+            "effectId": "context-view:m1",
+            "reason": "failed"
+          },
+          "effects": [
+            {
+              "kind": "start-thought",
+              "effectId": "thought:m1",
+              "message": "m1"
+            }
+          ],
+          "status": "thinking"
+        }
+      ]
+    },
+    {
+      "name": "z7: a second message waits; the finished answer goes out before the next thought",
+      "steps": [
+        {
+          "input": {
+            "type": "message",
+            "chat": "c1",
+            "message": "m1",
+            "text": "Frage m1",
+            "environment": "/projects/demo",
+            "brain": true
+          },
+          "effects": [
+            {
+              "kind": "api-read",
+              "effectId": "context-view:m1",
+              "message": "m1",
+              "operation": "view.show"
+            }
+          ],
+          "status": "waiting"
+        },
+        {
+          "input": {
+            "type": "effect-ended",
+            "chat": "c1",
+            "effectId": "context-view:m1",
+            "value": "A"
+          },
+          "effects": [
+            {
+              "kind": "start-thought",
+              "effectId": "thought:m1",
+              "message": "m1"
+            }
+          ],
+          "status": "thinking"
+        },
+        {
+          "input": {
+            "type": "message",
+            "chat": "c1",
+            "message": "m2",
+            "text": "Frage m2",
+            "environment": "/projects/demo",
+            "brain": true
+          },
+          "effects": [
+            {
+              "kind": "api-read",
+              "effectId": "context-view:m2",
+              "message": "m2",
+              "operation": "view.show"
+            }
+          ],
+          "status": "thinking"
+        },
+        {
+          "input": {
+            "type": "effect-ended",
+            "chat": "c1",
+            "effectId": "context-view:m2",
+            "value": "B"
+          },
+          "effects": [],
+          "status": "thinking"
+        },
+        {
+          "input": {
+            "type": "thought-ended",
+            "chat": "c1",
+            "effectId": "thought:m1",
+            "answer": "Eins",
+            "session": {
+              "id": "s1",
+              "environment": "/projects/demo"
+            }
+          },
+          "effects": [
+            {
+              "kind": "write-reply",
+              "effectId": "answer:m1",
+              "message": "m1",
+              "template": "answer"
+            }
+          ],
+          "status": "waiting"
+        },
+        {
+          "input": {
+            "type": "effect-ended",
+            "chat": "c1",
+            "effectId": "answer:m1"
+          },
+          "effects": [
+            {
+              "kind": "start-thought",
+              "effectId": "thought:m2",
+              "message": "m2",
+              "view": "B"
+            }
+          ],
+          "status": "thinking"
+        },
+        {
+          "input": {
+            "type": "thought-ended",
+            "chat": "c1",
+            "effectId": "thought:m2",
+            "answer": "Zwei",
+            "session": {
+              "id": "s1",
+              "environment": "/projects/demo"
+            }
+          },
+          "effects": [
+            {
+              "kind": "write-reply",
+              "effectId": "answer:m2",
+              "message": "m2",
+              "template": "answer"
+            }
+          ],
+          "status": "waiting"
+        },
+        {
+          "input": {
+            "type": "effect-ended",
+            "chat": "c1",
+            "effectId": "answer:m2"
+          },
+          "effects": [],
+          "status": "waiting"
+        }
+      ]
+    },
+    {
+      "name": "z9: a failed thought is answered with its reason, the next message thinks again",
+      "steps": [
+        {
+          "input": {
+            "type": "message",
+            "chat": "c1",
+            "message": "m1",
+            "text": "Frage m1",
+            "environment": "/projects/demo",
+            "brain": true
+          },
+          "effects": [
+            {
+              "kind": "api-read",
+              "effectId": "context-view:m1",
+              "message": "m1",
+              "operation": "view.show"
+            }
+          ],
+          "status": "waiting"
+        },
+        {
+          "input": {
+            "type": "effect-ended",
+            "chat": "c1",
+            "effectId": "context-view:m1",
+            "value": "A"
+          },
+          "effects": [
+            {
+              "kind": "start-thought",
+              "effectId": "thought:m1",
+              "message": "m1"
+            }
+          ],
+          "status": "thinking"
+        },
+        {
+          "input": {
+            "type": "thought-ended",
+            "chat": "c1",
+            "effectId": "thought:m1",
+            "fault": "rate-limited",
+            "session": {
+              "id": "s1",
+              "environment": "/projects/demo"
+            }
+          },
+          "effects": [
+            {
+              "kind": "write-reply",
+              "effectId": "thought-failed:m1",
+              "message": "m1",
+              "template": "thought-failed"
+            }
+          ],
+          "status": "brain-failed",
+          "fault": "rate-limited"
+        },
+        {
+          "input": {
+            "type": "effect-ended",
+            "chat": "c1",
+            "effectId": "thought-failed:m1"
+          },
+          "effects": [],
+          "status": "brain-failed",
+          "fault": "rate-limited"
+        },
+        {
+          "input": {
+            "type": "message",
+            "chat": "c1",
+            "message": "m2",
+            "text": "Frage m2",
+            "environment": "/projects/demo",
+            "brain": true
+          },
+          "effects": [
+            {
+              "kind": "api-read",
+              "effectId": "context-view:m2",
+              "message": "m2",
+              "operation": "view.show"
+            }
+          ],
+          "status": "brain-failed",
+          "fault": "rate-limited"
+        },
+        {
+          "input": {
+            "type": "effect-ended",
+            "chat": "c1",
+            "effectId": "context-view:m2",
+            "value": "B"
+          },
+          "effects": [
+            {
+              "kind": "start-thought",
+              "effectId": "thought:m2",
+              "message": "m2"
+            }
+          ],
+          "status": "thinking"
+        },
+        {
+          "input": {
+            "type": "thought-ended",
+            "chat": "c1",
+            "effectId": "thought:m2",
+            "answer": "Zwei",
+            "session": {
+              "id": "s1",
+              "environment": "/projects/demo"
+            }
+          },
+          "effects": [
+            {
+              "kind": "write-reply",
+              "effectId": "answer:m2",
+              "message": "m2",
+              "template": "answer"
+            }
+          ],
+          "status": "waiting"
+        }
+      ]
+    },
+    {
+      "name": "a failed delivery stays unanswered, names its reason and does not hold up the next message",
+      "steps": [
+        {
+          "input": {
+            "type": "message",
+            "chat": "c1",
+            "message": "m1",
+            "text": "Frage m1",
+            "environment": "/projects/demo",
+            "brain": false
+          },
+          "effects": [
+            {
+              "kind": "api-read",
+              "effectId": "view:m1",
+              "message": "m1",
+              "operation": "view.show"
+            }
+          ],
+          "status": "waiting"
+        },
+        {
+          "input": {
+            "type": "effect-ended",
+            "chat": "c1",
+            "effectId": "view:m1",
+            "value": "A"
+          },
+          "effects": [
+            {
+              "kind": "write-reply",
+              "effectId": "view-and-offer:m1",
+              "message": "m1",
+              "template": "view-and-offer"
+            }
+          ],
+          "status": "waiting"
+        },
+        {
+          "input": {
+            "type": "effect-ended",
+            "chat": "c1",
+            "effectId": "view-and-offer:m1",
+            "reason": "chat-archived"
+          },
+          "effects": [],
+          "status": "delivery-failed",
+          "fault": "chat-archived"
+        },
+        {
+          "input": {
+            "type": "message",
+            "chat": "c1",
+            "message": "m2",
+            "text": "Frage m2",
+            "environment": "/projects/demo",
+            "brain": false
+          },
+          "effects": [
+            {
+              "kind": "api-read",
+              "effectId": "view:m2",
+              "message": "m2",
+              "operation": "view.show"
+            }
+          ],
+          "status": "delivery-failed",
+          "fault": "chat-archived"
+        },
+        {
+          "input": {
+            "type": "effect-ended",
+            "chat": "c1",
+            "effectId": "view:m2",
+            "value": "A"
+          },
+          "effects": [
+            {
+              "kind": "write-reply",
+              "effectId": "view-and-offer:m2",
+              "message": "m2",
+              "template": "view-and-offer"
+            }
+          ],
+          "status": "delivery-failed",
+          "fault": "chat-archived"
+        },
+        {
+          "input": {
+            "type": "effect-ended",
+            "chat": "c1",
+            "effectId": "view-and-offer:m2"
+          },
+          "effects": [],
+          "status": "waiting"
+        }
+      ]
+    },
+    {
+      "name": "two chats think side by side, each with its own thought",
+      "steps": [
+        {
+          "input": {
+            "type": "message",
+            "chat": "c1",
+            "message": "m1",
+            "text": "Frage m1",
+            "environment": "/projects/demo",
+            "brain": true
+          },
+          "effects": [
+            {
+              "kind": "api-read",
+              "effectId": "context-view:m1",
+              "message": "m1",
+              "operation": "view.show"
+            }
+          ],
+          "status": "waiting"
+        },
+        {
+          "input": {
+            "type": "effect-ended",
+            "chat": "c1",
+            "effectId": "context-view:m1",
+            "value": "A"
+          },
+          "effects": [
+            {
+              "kind": "start-thought",
+              "effectId": "thought:m1",
+              "message": "m1"
+            }
+          ],
+          "status": "thinking"
+        },
+        {
+          "input": {
+            "type": "message",
+            "chat": "c2",
+            "message": "m2",
+            "text": "Frage m2",
+            "environment": "/projects/demo",
+            "brain": true
+          },
+          "effects": [
+            {
+              "kind": "api-read",
+              "effectId": "context-view:m2",
+              "message": "m2",
+              "operation": "view.show"
+            }
+          ],
+          "status": "thinking"
+        },
+        {
+          "input": {
+            "type": "effect-ended",
+            "chat": "c2",
+            "effectId": "context-view:m2",
+            "value": "A"
+          },
+          "effects": [
+            {
+              "kind": "start-thought",
+              "effectId": "thought:m2",
+              "message": "m2"
+            }
+          ],
+          "status": "thinking"
+        }
+      ]
+    },
+    {
+      "name": "a repeated receipt decides nothing again",
+      "steps": [
+        {
+          "input": {
+            "type": "message",
+            "chat": "c1",
+            "message": "m1",
+            "text": "Frage m1",
+            "environment": "/projects/demo",
+            "brain": false
+          },
+          "effects": [
+            {
+              "kind": "api-read",
+              "effectId": "view:m1",
+              "message": "m1",
+              "operation": "view.show"
+            }
+          ],
+          "status": "waiting"
+        },
+        {
+          "input": {
+            "type": "effect-ended",
+            "chat": "c1",
+            "effectId": "view:m1",
+            "value": "A"
+          },
+          "effects": [
+            {
+              "kind": "write-reply",
+              "effectId": "view-and-offer:m1",
+              "message": "m1",
+              "template": "view-and-offer"
+            }
+          ],
+          "status": "waiting"
+        },
+        {
+          "input": {
+            "type": "effect-ended",
+            "chat": "c1",
+            "effectId": "view:m1",
+            "value": "A"
+          },
+          "effects": [],
+          "status": "waiting"
+        },
+        {
+          "input": {
+            "type": "effect-ended",
+            "chat": "c1",
+            "effectId": "view-and-offer:m1"
+          },
+          "effects": [],
+          "status": "waiting"
+        },
+        {
+          "input": {
+            "type": "message",
+            "chat": "c1",
+            "message": "m1",
+            "text": "Frage m1",
+            "environment": "/projects/demo",
+            "brain": false
+          },
+          "effects": [],
+          "status": "waiting"
+        }
+      ]
+    }
+  ]
+}

@@ -4,11 +4,11 @@
  * nur, was nach dem Auflösen von Verweisen in der Umgebung liegt.
  */
 import { type AbsolutePath, childEntry, type EntryPath } from '../../shared/brands'
-import { featureInfo, ISSUE_FILE, readTicket } from '../../shared/workflow/markdown'
+import { featureInfo, readTicket } from '../../shared/workflow/markdown'
 import { readIdea, type ProjectIdea } from '../../shared/workflow/project-ideas'
 import type { Feature, RootProblem, Ticket, WorkflowSnapshot } from '../../shared/workflow/model'
 import { relativePath } from '../../shared/workflow/paths'
-import { featureShape, visibleEntries } from '../../shared/workflow/write-plan'
+import { areaFolders, featureShape, ticketFiles, visibleEntries } from '../../shared/workflow/board-folders'
 import type { EnvironmentFiles, TextVersion } from '../ports/environment-files'
 
 /** Größer ist kein Ticket, das ein Mensch pflegt. */
@@ -190,8 +190,7 @@ async function readTickets(
   snapshot: WorkflowSnapshot,
   { before, after, worktree }: Remembering
 ): Promise<void> {
-  const issueFiles = (issueEntries?.files ?? [])
-    .filter((name) => ISSUE_FILE.test(name))
+  const issueFiles = ticketFiles(issueEntries)
     .slice(0, MAX_TICKETS)
     .flatMap((name) => {
       const path = childEntry(folder, 'issues', name)
@@ -251,7 +250,7 @@ export function createWorkflowReader(): ReadWorkflow {
     const worktree = options.worktree ? environmentPath : undefined
     const key = `${environmentPath}\0${checked.root}${worktree === undefined ? '' : '\0worktree'}`
     const memo: Remembering = { before: remembered.get(key) ?? newMemo(), after: newMemo(), worktree }
-    for (const id of entries.folders.filter((name) => name !== 'ideen').slice(0, MAX_FEATURES)) {
+    for (const id of areaFolders(entries).slice(0, MAX_FEATURES)) {
       await readFeature(files, environmentPath, checked.root, id, snapshot, memo)
     }
     // Das jüngste Lesen gilt; der Schlüssel rückt ans Ende der Reihenfolge.

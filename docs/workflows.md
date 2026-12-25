@@ -150,7 +150,7 @@ Ein Agent kann einen Autopiloten über die [Agenten-API](howto/neue-operation-de
 | Operation | Stufe | Was sie tut |
 | --- | --- | --- |
 | `autopilots.events` | Ansicht | Ereignisse der laufenden Erweiterungen mit Satz, Feldern und möglichen Werten |
-| `autopilots.list` | Ansicht | Autopiloten, Vorlagen, veröffentlichte Workflows und offene Vorschläge der Umgebung |
+| `autopilots.list` | Sehen | Autopiloten, Vorlagen, veröffentlichte Workflows und offene Vorschläge der Umgebung |
 | `autopilots.propose` | Steuern | legt einen Vorschlag aus Vorlage oder Workflow an; mit `proposal` ersetzt sie einen eigenen |
 | `autopilots.withdraw` | Steuern | zieht einen eigenen zurück |
 
@@ -285,7 +285,7 @@ Ein Lauf, der nur liest, zählt nicht als Schreiber. Verschwindet das Fenster er
 
 Automatische Auslöser werden je Projekt und Fassung lokal aktiviert. Minimap muss das Projekt geöffnet haben. Verpasste Zeitpunkte behandelt die gewählte Nachholregel. Ein persönlicher Auslöser kann auf mehreren Rechnern unabhängig laufen. Für einmalige Zuständigkeit die Zuweisung verwenden. Eine rechnerübergreifende Reservierung ist noch offen.
 
-Für neue interaktive Sessions kann Minimap die Startoptionen festlegen. Bei vorhandenen Sessions kann der aktuelle Anbieter die wirksamen Rechte nicht sicher nachweisen. Die Promptvorlage lässt sich manuell übergeben. Für die Zustellung an eine bestehende Session muss die Aufgabe selbst ausdrücklich Vollzugriff verlangen. Eine geerbte Einstellung genügt nicht. Vor jedem Versand in einer vorhandenen Session müssen Ziel, Ordner und tatsächliche Anweisung erneut bestätigt werden. Bei fehlender oder mehrdeutiger Zuordnung bleibt der Versand gesperrt. Die Integration verwalteter Agenten wartet auf Agent Inbox V2.
+Für neue interaktive Sessions kann Minimap die Startoptionen festlegen. Bei vorhandenen Sessions kann der aktuelle Anbieter die wirksamen Rechte nicht sicher nachweisen. Die Promptvorlage lässt sich manuell übergeben. In eine laufende Session im Terminal stellt Minimap heute nur bei Claude Code zu, weil es nur dort die Eingabe erkennt ([Rezept](howto/eingabe-eines-anbieters.md)): Im Inspektor sind Terminal-Sessions anderer Anbieter gesperrt, und zeigt ein Workflow trotzdem auf eine, scheitert der Schritt ohne Versand und nennt im Lauf den Grund. Chats sind davon nicht betroffen. Für die Zustellung an eine bestehende Session muss die Aufgabe selbst ausdrücklich Vollzugriff verlangen. Eine geerbte Einstellung genügt nicht. Vor jedem Versand in einer vorhandenen Session müssen Ziel, Ordner und tatsächliche Anweisung erneut bestätigt werden. Bei fehlender oder mehrdeutiger Zuordnung bleibt der Versand gesperrt. Die Integration verwalteter Agenten wartet auf Agent Inbox V2.
 
 Ein tatsächlicher Einzeltest einer Dienstaufgabe kann eine Wirkung auslösen. Vorher Eingaben, Ziel und Freigabe prüfen. Ein Kostenlimit kann Arbeit mit unbekanntem Verbrauch blockieren. Geheimnisse ausschließlich über die lokale Eingabe hinterlegen. Vor dem Teilen auch Freitext, Dateinamen und Berichte durchsehen.
 

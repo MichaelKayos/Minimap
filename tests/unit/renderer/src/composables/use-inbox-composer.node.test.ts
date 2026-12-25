@@ -22,7 +22,7 @@ const profiles = [
   { id: 'aus', name: 'Aus', provider: 'claude', activation: 'disabled' }
 ] as unknown as AgentProfile[]
 
-function setup() {
+function setup(ownThread = thread, ownProfiles = profiles) {
   const drafts = shallowRef(new Map<string, ChatDraft | null>())
   const services = {
     get: (threadId: string) => drafts.value.get(threadId),
@@ -32,8 +32,8 @@ function setup() {
     send: vi.fn(async (): Promise<ChatWriteResult> => ({ ok: true, id: 'm1' }))
   } satisfies ComposerServices
   const composer = useInboxComposer(
-    () => thread,
-    () => profiles,
+    () => ownThread,
+    () => ownProfiles,
     services
   )
   return { composer, services, drafts }
@@ -121,5 +121,21 @@ describe('useInboxComposer: Entwurf und Senden im Chat (infrastructure/24)', () 
     expect(composer.draft.value).toMatchObject({ replyTo: 'm7', to: ['agent:planer'], body: 'Notiz', kind: 'message' })
     composer.reply(message, true)
     expect(composer.draft.value).toMatchObject({ to: [], body: 'Notiz\n\nBericht' })
+  })
+
+  it.each([
+    ['ein Projektprofil assistant allein', ['agent:assistant']],
+    ['eine Gruppe aus builder und Minimap', ['agent:builder', 'agent:assistant']],
+    ['nur builder', ['agent:builder']]
+  ])('sendet eine schlichte Notiz an %s ohne erwartete Antwort', async (_name, to) => {
+    const participants = ['human:owner', ...to]
+    const group = to.map((id) => ({ id: id.slice(6), provider: 'claude-code', activation: 'addressed' }))
+    const { composer, services } = setup({ ...thread, participants }, group as unknown as AgentProfile[])
+    composer.patch({ body: 'Zur Kenntnis', to })
+    await composer.send()
+    expect(services.send).toHaveBeenCalledWith(expect.objectContaining({ to, kind: 'message', expectsResponse: false }))
+    composer.patch({ body: 'Bitte antworten', to, expectsResponse: true })
+    await composer.send()
+    expect(services.send).toHaveBeenLastCalledWith(expect.objectContaining({ to, expectsResponse: true }))
   })
 })

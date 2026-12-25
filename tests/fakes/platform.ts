@@ -248,7 +248,20 @@ async function queryFakeClaude(args: readonly string[]): Promise<ShellResult> {
   }
 }
 
+/** Die Namen der MCP-Server, die der Aufruf in `--mcp-config` mitbekam, je Wert als JSON; Pfade zählen nicht. */
+function mcpServersOf(args: readonly string[]): string[] {
+  const start = args.indexOf('--mcp-config') + 1
+  if (!start) return []
+  const end = args.findIndex((arg, index) => index >= start && arg.startsWith('--'))
+  return args
+    .slice(start, end < 0 ? undefined : end)
+    .flatMap((text) => Object.keys((parsedJson(text) as { mcpServers?: object } | undefined)?.mcpServers ?? {}))
+}
+
 function inboxDecision(args: readonly string[], stdin: string, reply: boolean) {
+  // Nennt, welche Server der Turn mitbekam (agents-actors-and-personas/71, REL-3).
+  if (stdin.includes('INBOX_MCP'))
+    return { kind: 'reply', body: `Antwort der Ersatz-CLI mit MCP: ${mcpServersOf(args).join(', ') || 'keine'}` }
   if (stdin.includes('INBOX_DELEGATE') && args.includes('inbox-relay')) {
     return {
       kind: 'delegate',

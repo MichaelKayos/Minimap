@@ -124,20 +124,23 @@ export interface McpHttpHandlers {
 
 /** Ein gebundener Endpunkt. */
 export interface McpListening {
-  /** Die Adresse, an die der Adapter wirklich gebunden hat. */
+  /** Die Adresse, unter der Clients den Endpunkt erreichen: immer `127.0.0.1`, auch wenn er `::1` dazu hält. */
   readonly host: string
   readonly port: number
   /** Trennt alle offenen MCP-Sitzungen, oder nur die eines Servers; der Endpunkt bleibt gebunden. */
   disconnect(server?: McpServerName): Promise<void>
-  /** Trennt alles und gibt den Port frei. */
+  /** Trennt alles und gibt den Port auf beiden Adressen frei. */
   close(): Promise<void>
 }
 
-/** Warum das Binden scheiterte: Der Port ist belegt (kein Ausweichen, Q10), oder ein anderer Fehler. */
+/** Warum das Binden scheiterte: Der Port ist auf einer der zwei Adressen belegt (Q10), oder ein anderer Fehler. */
 export type McpBindReason = 'port-in-use' | 'bind-failed'
 
 export interface McpHttpHost {
-  /** Bindet genau einmal an `127.0.0.1:<port>`; kein zweiter Versuch, kein anderer Port. */
+  /**
+   * Bindet je genau einmal an `127.0.0.1:<port>` und `[::1]:<port>` (E196); kein zweiter Versuch, kein anderer Port.
+   * Scheitert eine Adresse, bleibt keine gebunden. Kennt der Rechner `::1` nicht, genügt `127.0.0.1`.
+   */
   listen(port: number, handlers: McpHttpHandlers): Promise<McpListening | { reason: McpBindReason }>
 }
 

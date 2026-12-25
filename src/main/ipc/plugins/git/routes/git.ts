@@ -1,21 +1,15 @@
 /** Anfragen des Bereichs Git; die Verwaltung der Worktrees meldet die Kern-Erweiterung Worktrees an (erweiterungen/08). */
 import { git } from '../../../../../shared/contract/git'
 import {
-  createPrepareAgain,
   readMarkdownHead,
   type BranchWatch,
   type GitCheckoutWatch,
   type SetupApprovals,
-  type WorktreePreparation,
   type Worktrees
 } from '../../../../git'
-import type { PathPlatform } from '../../../../../shared/path-containment'
-import type { StopDependencies } from '../../../../quit'
-import type { Sessions } from '../../../../sessions'
-import type { Terminals } from '../../../../terminal'
 import { publish } from '../../../../page/publish'
 import { startCancels } from '../../../routes/start-cancels'
-import { worktreeHoldChecks, type WorktreeHoldChecks } from '../../../routes/worktree-holds'
+import type { WorktreeHoldChecks } from '../../../routes/worktree-holds'
 import type { ReviewProfile } from '../../../../ports/review-profile'
 import type { GitCli } from '../../../../ports/git-cli'
 import type { GitFiles } from '../../../../ports/git-files'
@@ -43,22 +37,12 @@ export interface WorktreeRouteParts {
     | 'fileIn'
     | 'fileForPreview'
     | 'discardIncomplete'
-    | 'isPrepared'
-    | 'markPrepared'
-    | 'agentWorktreeOf'
-  > &
-    Pick<WorktreePreparation, 'prepare'>
-  /** Für „Vorbereiten“ (worktree-management/20): Schlüssel der Ordner. */
-  platform: PathPlatform
-  sessions: Pick<Sessions, 'environmentSessions'>
-  terminals: Pick<Terminals, 'isStartingIn' | 'isResuming' | 'shellFolders'>
-  /** Das Beenden einer Session, wie „Beenden“ es nutzt: Verwerfen beendet damit freie Sessions (Q38). */
-  stop: StopDependencies
+  >
   /**
    * „Vorbereiten“ und was Worktrees hält (`worktreeHoldChecks`), geteilt mit der Erweiterung Worktrees (erweiterungen/08):
-   * Aufräumen dort wartet auf eine Vorbereitung hier. Ohne baut der Bereich sie selbst.
+   * Aufräumen dort wartet auf eine Vorbereitung hier. Der Zusammenbau gibt eine Instanz an beide.
    */
-  holds?: WorktreeHoldChecks | undefined
+  holds: WorktreeHoldChecks
   shell: Pick<ShellHost, 'openPath'>
   /** Die Zustimmungen zur Vorbereitung je Ordner (Q34), zum Sehen und Entziehen (worktree-management/19). */
   approvals: Pick<SetupApprovals, 'commandsOf' | 'revoke'>
@@ -74,22 +58,9 @@ export function routeGit(
   scopeOf: ScopeOf,
   branches: BranchWatch,
   checkouts: GitCheckoutWatch,
-  { reviewProfile, worktrees, holds, shell, approvals, previews, setupAllowed, ...activityParts }: WorktreeRouteParts
+  { reviewProfile, worktrees, holds, shell, approvals, previews, setupAllowed }: WorktreeRouteParts
 ): Disposable {
-  const { sessions, terminals, stop, platform } = activityParts
-  const { activity, prepareAgain, held } =
-    holds ??
-    worktreeHoldChecks({
-      prepareAgain: createPrepareAgain({
-        worktrees,
-        prepare: (...args) => worktrees.prepare(...args),
-        files: gitFiles,
-        platform
-      }),
-      sessions,
-      terminals,
-      stop
-    })
+  const { activity, prepareAgain, held } = holds
   const preparations = startCancels()
   const reviews = reviewProfile.files
   return router.area(git, {

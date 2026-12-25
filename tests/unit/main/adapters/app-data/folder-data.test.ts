@@ -133,7 +133,7 @@ function fillShapes({ data }: Stores, root: AbsolutePath, name: string) {
 async function fillFiles(root: AbsolutePath, name: string) {
   for (const open of [
     inboxJournal(file),
-    ...['claims', 'publication', 'checkpoint'].map((kind) =>
+    ...['claims', 'publication', 'checkpoint', 'environment'].map((kind) =>
       inboxJournal((...parts) => file(`inbox-${kind}`, ...parts))
     )
   ]) {

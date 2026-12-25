@@ -13,6 +13,7 @@ import { useViewTabsStore } from './view-tabs'
 import { useViewPanesStore } from './view-panes'
 import { useViewOpenStore } from './view-open'
 import type { SessionId } from '../../../shared/brands'
+import { promptReaderOf } from '../../../shared/rename/prompt-screen'
 import type { PaneId } from '../../../shared/pane'
 import { useImportStore } from './outside-import'
 import type { EntryPaneAction } from '../../../shared/entry-menu-commands'
@@ -23,6 +24,12 @@ import type { EntryPaneAction } from '../../../shared/entry-menu-commands'
  */
 /** So lang darf der Name der Session im Menü werden. */
 const MAX_MENU_TITLE = 40
+
+/**
+ * Ob ein Auftrag im Terminal einer Session steht. `false`: Sie ist kein Ziel mehr. `notEmpty`: Ihr Bildschirm zeigt
+ * keine leere Eingabe, etwa einen Entwurf oder eine Rückfrage. In beiden Fällen ist nichts eingefügt.
+ */
+export type PromptInsertion = boolean | 'notEmpty'
 
 export const useEntryMenuStore = defineStore('entryMenu', () => {
   const imports = useImportStore()
@@ -58,25 +65,30 @@ export const useEntryMenuStore = defineStore('entryMenu', () => {
     insert(text)
     return true
   }
-  const prompts = shallowReactive(new Map<SessionId, (text: string) => boolean>())
+  const prompts = shallowReactive(new Map<SessionId, (text: string) => PromptInsertion>())
+  /** Die Ziele für einen Auftrag; nur wo Minimap die Eingabe des Anbieters erkennt (sessions/94). */
   const handoffTargets = computed(() =>
     (sessions.sessions ?? [])
       .filter(
         (session) =>
-          !session.archived && !session.worktreeRemoved && session.status === 'free' && prompts.has(session.id)
+          !session.archived &&
+          !session.worktreeRemoved &&
+          session.status === 'free' &&
+          !!promptReaderOf(session.providerId) &&
+          prompts.has(session.id)
       )
       .map(({ id }) => ({ id, title: insertTitle(id) }))
   )
 
-  function insertPrompt(id: SessionId, text: string) {
-    return handoffTargets.value.some((item) => item.id === id) && prompts.get(id)?.(text) === true
+  function insertPrompt(id: SessionId, text: string): PromptInsertion {
+    return handoffTargets.value.some((item) => item.id === id) && (prompts.get(id)?.(text) ?? false)
   }
 
   /** Das Terminal der Session nimmt Eingaben an. */
   function setInsertable(
     sessionId: SessionId,
     insert: (text: string) => void,
-    prompt?: (text: string) => boolean
+    prompt?: (text: string) => PromptInsertion
   ): void {
     if (prompt) prompts.set(sessionId, prompt)
     else prompts.delete(sessionId)

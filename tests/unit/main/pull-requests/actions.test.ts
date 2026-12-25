@@ -1,7 +1,7 @@
 import { jsonPullRequests } from '@src/main/adapters/app-data/pull-request-profile'
 import { jsonWorkflows } from '@src/main/adapters/app-data/workflow-profile'
 import { describe, it, expect, vi } from 'vitest'
-import { absolutePath, entryPath } from '@src/shared/brands'
+import { absolutePath, childEntry, entryPath, ROOT_ENTRY } from '@src/shared/brands'
 import { deferred } from '@tests/support/deferred'
 import { githubOnly } from '@tests/fakes/pull-request-git'
 import type { PrAction, PrInspection, PrResult, PullRequest } from '@src/shared/pull-requests'
@@ -85,6 +85,25 @@ const synced = async (service: ReturnType<typeof createPullRequests>) =>
   value(await service.sync(root, new AbortController().signal))
 
 describe('PR-Aktionen an der Projektgrenze', () => {
+  it('schreibt keine Akte, die sich danach nicht mehr läse, und lässt die alte stehen', async () => {
+    const refs = Array.from({ length: 200 }, (_, index) => `${index}-${'x'.repeat(250)}`)
+    const { parts, service } = setup()
+    for (const ref of refs) {
+      const other = newRecord(ref, { ...draft, title: ref, branch: ref })
+      await parts.files.writeText(
+        root,
+        childEntry(ROOT_ENTRY, '.minimap', 'pull-requests', `${ref}.md`),
+        writeRecord(other),
+        'absent'
+      )
+    }
+    const revision = value(await service.list(root)).revision
+    const request = { op: 'blockers', refs } as const
+    expect(await service.change(root, revision, { kind: 'dependencies', id, request })).toEqual({ reason: 'invalid' })
+    const { items, invalid } = value(await service.list(root))
+    expect(items.find((item) => item.id === id)).toMatchObject({ title: 'CSV', blockers: [] })
+    expect(invalid).toBe(0)
+  })
   it('merkt nur die bestätigten Ticketpfade, unabhängig von späterer Erweiterung und Neustart', async () => {
     const a = 'planung/export/issues/01-csv.md'
     const b = 'planung/export/issues/02-neu.md'

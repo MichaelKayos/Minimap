@@ -2,13 +2,13 @@
 
 **What to build:** Ein Lauf in der CI unter Linux ohne Anzeige startet `minimap serve` und fragt `core.status`; das Ticket hält fest, ob das Programm der App dort läuft und was es dafür braucht.
 
-**Type:** research
+**Type:** task
 
 **Blocked by:** 34
 
-**Status:** needs-triage
+**Status:** ready-for-agent
 
-Plan: [Zielarchitektur](../../architecture/specs/zielarchitektur.md) · Entscheidungen 20
+Plan: [Zielarchitektur](../../architecture/specs/zielarchitektur.md) · Schritt 2 · Entscheidungen 20, 157
 
 **Anforderungen:** A1
 
@@ -22,3 +22,5 @@ Der Spike lief nur unter Windows; die E2E-Läufe unter Linux starten sich heute 
   - Prüfung: review · Schalter und Laufzeit stehen im Lauf, oder der offene Punkt steht an beiden Stellen · manual
 
 ## Comments
+
+- 2026-12-24: Von einer Recherche zu einer Aufgabe gemacht (E157), damit ein Orchestrator-Lauf das Ticket baut. Kriterien unverändert.

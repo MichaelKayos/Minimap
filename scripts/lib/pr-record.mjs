@@ -369,7 +369,7 @@ export function newerVersion(text) {
  * Liest einen Datensatz: Frontmatter (als Fassung 3), Beschreibung und die behaltenen Abschnitte; null ohne Frontmatter
  * oder bei einer neueren Fassung.
  */
-export function parseRecord(text) {
+export function parseRecordFile(text) {
   const normalized = text.replace(/\r\n/g, '\n')
   const match = /^---\n([\s\S]*?)\n---\n/.exec(normalized)
   if (!match || newerVersion(normalized)) return null

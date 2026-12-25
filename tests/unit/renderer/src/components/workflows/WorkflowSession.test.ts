@@ -50,3 +50,21 @@ it('zeigt ein mit dem alten Namen gespeichertes Recht und schreibt den heutigen'
   expect(wrapper.emitted('patch')?.at(-1)).toEqual([{ rights: 'workspace' }])
   wrapper.unmount()
 })
+
+it('sperrt Sessions, deren Eingabe Minimap nicht erkennt, und nennt den Grund dahinter', async () => {
+  const doc = { ...base, settings: { session: 'selected', sessionName: '' } }
+  const { wrapper } = mountWithApp(WorkflowExecution, { props: { doc } })
+  useSessionsStore().sessions = [
+    session({ id: 'a', title: 'Terminal' }),
+    session({ id: 'b', title: 'Fremd', providerId: 'unbekannt' }),
+    session({ id: 'c', title: 'Chat', providerId: 'unbekannt', kind: 'native' })
+  ]
+  await flushPromises()
+  const options = wrapper.get('[name=sessionName]').findAll<HTMLOptionElement>('option').slice(1)
+  expect(options.map((one) => [one.text(), one.element.disabled])).toEqual([
+    ['Terminal', false],
+    ['Fremd · Eingabe im Terminal nicht erkannt', true],
+    ['Chat', false]
+  ])
+  wrapper.unmount()
+})

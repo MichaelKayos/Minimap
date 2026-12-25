@@ -13,10 +13,12 @@
 import { createContributedOperations } from '../../agent-api'
 import type { AbsolutePath, SessionId } from '../../../shared/brands'
 import { disposeAll } from '../../lifecycle'
+import type { AgentChats } from '../../ports/agent-chats'
 import type { AppTraySection } from '../../ports/app-tray'
 import type { AskAutopilotQuestion } from '../../ports/autopilot-questions'
 import type { WindowConnection } from '../../ports/connection'
 import type { Disposable } from '../../ports/disposable'
+import type { EcsModel } from '../../ports/ecs-model'
 import type { HandoverInbox } from '../../ports/handover-inbox'
 import type { InteractionWait } from '../../ports/interaction-controller'
 import type { Logger } from '../../ports/logger'
@@ -52,6 +54,10 @@ export interface MainContributions {
   trayArrived?(): void
   /** Empfänger und Zustellung einer Übergabe der Interaktionsseiten (Inbox, agent-driven-interactions/21). */
   handoverInbox?: HandoverInbox
+  /** Die Chats eines Minimap-Agenten mit dem Menschen (Inbox, agents-actors-and-personas/71). */
+  agentChats?: AgentChats
+  /** Das Produktmodell einer Umgebung für die Operationen `ecs.*` (Design-Studio, studio-ecs/33). */
+  ecsModel?: EcsModel
   /** Der Stand benannter Entscheidungen für wartende Workflow-Zweige (Interaktionsseiten, agent-driven-interactions/22). */
   workflowDecisions?: WorkflowDecisions
   /** Der gelesene Stand der Pull Requests für die Bedingungen eines Workflowschritts (Pull Requests, workflows/73). */
@@ -152,6 +158,10 @@ export function createPluginContributions(log: Pick<Logger, 'error'>) {
     trayArrived: (): void => each().forEach((one) => one.trayArrived?.()),
     /** Die Übergabe über die Inbox der ersten Erweiterung, die sie bietet; ohne eine `undefined`. */
     handoverInbox: (): HandoverInbox | undefined => each().find((one) => one.handoverInbox)?.handoverInbox,
+    /** Die Chats der Minimap-Agenten der ersten Erweiterung, die sie bietet; ohne eine `undefined`: kein Chat. */
+    agentChats: (): AgentChats | undefined => each().find((one) => one.agentChats)?.agentChats,
+    /** Das Produktmodell der ersten Erweiterung, die es bietet; ohne eine `undefined`: `ecs.*` antwortet `unavailable`. */
+    ecsModel: (): EcsModel | undefined => each().find((one) => one.ecsModel)?.ecsModel,
     /** Die Entscheidungen der ersten Erweiterung, die sie bietet; ohne eine `undefined`: Kein Zweig rückt vor. */
     workflowDecisions: (): WorkflowDecisions | undefined =>
       each().find((one) => one.workflowDecisions)?.workflowDecisions,

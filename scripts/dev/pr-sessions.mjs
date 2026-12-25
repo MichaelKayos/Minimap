@@ -13,7 +13,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { ghFailure, parseJson, reasonText } from '../lib/ci-failures.mjs'
-import { parseRecord } from '../lib/pr-record.mjs'
+import { parseRecordFile } from '../lib/pr-record.mjs'
 import {
   belongsToPr,
   commitRange,
@@ -81,7 +81,7 @@ function git(argv) {
 function readRecords(folder) {
   if (!existsSync(folder)) return []
   const names = readdirSync(folder).filter((name) => name.endsWith('.md'))
-  return names.map((name) => parseRecord(readFileSync(join(folder, name), 'utf8'))?.meta)
+  return names.map((name) => parseRecordFile(readFileSync(join(folder, name), 'utf8'))?.meta)
 }
 
 const target =

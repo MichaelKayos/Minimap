@@ -9,6 +9,7 @@
 import { expect, it, vi } from 'vitest'
 import { absolutePath } from '@src/shared/brands'
 import { deliverPrompt } from '@src/main/app/workflow-prompt'
+import { promptReaderOf } from '@src/shared/rename/prompt-screen'
 import { createPromptPort } from '@src/main/app/workflow-session-delivery'
 import { fakePage } from '@tests/fakes/connection'
 import { sid } from '@tests/fakes/session-id'
@@ -80,6 +81,7 @@ it('Einfügen in eine bestehende Session: Bracketed Paste, dann Enter', async ()
   }
   const delivered = await deliverPrompt(
     {
+      input: promptReaderOf('claude')!,
       current: () => true,
       stillAllowed: async () => true,
       connection: () => ({ screen, write }),

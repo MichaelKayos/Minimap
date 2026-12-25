@@ -32,6 +32,32 @@ const fresh: Note = {
 }
 
 describe('Text einer Rückmeldung (Spike 07 §1, §2)', () => {
+  it('schreibt und liest eine Rückmeldung, deren Ziele und Schlüssel alle Grenzen ausschöpfen', () => {
+    const filled = (length: number): string => '\\"'.repeat(length).slice(0, length)
+    const target = () => ({
+      role: filled(64),
+      name: filled(200),
+      testId: filled(256),
+      htmlId: filled(256),
+      tag: filled(64),
+      classes: Array.from({ length: 64 }, () => filled(256)),
+      ancestors: Array.from({ length: 3 }, () => ({ role: filled(64), name: filled(200), key: filled(256) })),
+      path: filled(500),
+      box: { x: -999_999.5, y: -999_999.5, width: 999_999.5, height: 999_999.5 },
+      confirmed: true as const
+    })
+    const full: Note = {
+      ...fresh,
+      route: '/' + filled(2047),
+      targets: Array.from({ length: 8 }, target),
+      pageKeys: Array.from({ length: 200 }, () => filled(256))
+    }
+    const source = noteText(full)
+    if (source === undefined) throw new Error('nicht geschrieben')
+    expect(readNoteText(source)).toEqual({ kind: 'ok', note: full })
+    expect(patchNoteText(source.replaceAll('\n', '\r\n'), { review: 'resolved' })).toMatchObject({ revision: 2 })
+  })
+
   it('liest jede Rückmeldung aus cases.json wie erwartet', () => {
     const cases = JSON.parse(fixture('cases.json')) as { results: Record<string, { kind?: string; reason?: string }> }
     const notes = Object.entries(cases.results).filter(([path]) => /\/an-[^/]+\.md$/.test(path))

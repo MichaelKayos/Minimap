@@ -1,5 +1,5 @@
-// Macht aus einem SVG ein PNG mit dem Chrome, Edge oder Chromium, das auf dem Rechner schon da ist. Ohne Browser gibt es
-// kein PNG; der Aufrufer nennt dann das SVG.
+// Macht aus einem SVG ein PNG und aus einer Seite ein PDF, mit dem Chrome, Edge oder Chromium, das auf dem Rechner schon
+// da ist. Ohne Browser gibt es keines von beiden; der Aufrufer nennt dann das SVG oder die Seite.
 import { execFile } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { mkdtemp, rm, stat, writeFile } from 'node:fs/promises'
@@ -23,22 +23,26 @@ function candidates(platform, env) {
       ...own,
       ...['Google Chrome', 'Microsoft Edge', 'Chromium'].map((app) => `/Applications/${app}.app/Contents/MacOS/${app}`)
     ]
+  // Playwright legt unter diesem Ordner einen Verweis auf sein Chromium ab, etwa in Containern.
+  const playwright = env.PLAYWRIGHT_BROWSERS_PATH ? [join(env.PLAYWRIGHT_BROWSERS_PATH, 'chromium')] : []
   const names = ['google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser', 'microsoft-edge']
   const folders = (env.PATH ?? '').split(delimiter).filter(Boolean)
-  return [...own, ...names.flatMap((name) => folders.map((folder) => join(folder, name)))]
+  return [...own, ...names.flatMap((name) => folders.map((folder) => join(folder, name))), ...playwright]
 }
 
 /** Der erste vorhandene Browser oder `undefined`. */
 export const findBrowser = (platform = process.platform, env = process.env, exists = existsSync) =>
   candidates(platform, env).find((path) => exists(path))
 
-/** Schreibt `picture` als PNG in doppelter Auflösung nach `out`; `false`, wenn der Browser keines geliefert hat. */
-export async function writePng(browser, { svg, width, height }, out) {
+/**
+ * Öffnet `html` ohne Fenster im eigenen Profil und lässt den Browser mit `flags` die Datei `out` schreiben; `false`, wenn
+ * keine entstand.
+ */
+async function capture(browser, html, flags, out) {
   const folder = await mkdtemp(join(tmpdir(), 'minimap-diagram-'))
   try {
     const page = join(folder, 'picture.html')
-    const style = 'html{overflow:hidden}body{margin:0}svg{display:block}'
-    await writeFile(page, `<!doctype html><meta charset="utf-8"><style>${style}</style>${svg}`)
+    await writeFile(page, html)
     await rm(out, { force: true })
     const args = [
       '--headless=new',
@@ -49,11 +53,9 @@ export async function writePng(browser, { svg, width, height }, out) {
       '--disable-sync',
       '--disable-background-networking',
       '--disable-component-update',
-      '--force-device-scale-factor=2',
       // Eigenes Profil: Ein laufender Browser des Nutzers bleibt unberührt.
       `--user-data-dir=${join(folder, 'profile')}`,
-      `--window-size=${width},${height}`,
-      `--screenshot=${out}`,
+      ...flags,
       // Als root (Container) startet Chromium nur ohne Sandbox; die Seite ist unsere eigene und ohne Skript.
       ...(process.getuid?.() === 0 ? ['--no-sandbox'] : []),
       pathToFileURL(page).href
@@ -67,3 +69,15 @@ export async function writePng(browser, { svg, width, height }, out) {
     await rm(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }).catch(() => {})
   }
 }
+
+/** Schreibt `picture` als PNG in doppelter Auflösung nach `out`; `false`, wenn der Browser keines geliefert hat. */
+export function writePng(browser, { svg, width, height }, out) {
+  const style = 'html{overflow:hidden}body{margin:0}svg{display:block}'
+  const html = `<!doctype html><meta charset="utf-8"><style>${style}</style>${svg}`
+  const flags = ['--force-device-scale-factor=2', `--window-size=${width},${height}`, `--screenshot=${out}`]
+  return capture(browser, html, flags, out)
+}
+
+/** Druckt die Seite `html` (ohne Skript und fremde Quellen) nach `out`; Format und Ränder nennt ihr `@page`. */
+export const writePdf = (browser, html, out) =>
+  capture(browser, html, ['--no-pdf-header-footer', `--print-to-pdf=${out}`], out)

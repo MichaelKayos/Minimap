@@ -29,6 +29,18 @@ export const errorsOnlyWarn = process.env.MINIMAP_E2E_ERRORS === 'warn'
  */
 const state = { inCase: false, errors: [], expectations: [] }
 
+/** Fehlte `claude`, als die Pause vor dem nächsten Fall begann (`noteClaudeBetweenCases`)? */
+let claudeWasMissing = false
+
+/** Hat die laufende App das fehlende `claude` schon gemeldet? Sie meldet nur den ersten Fehler einer Reihe. */
+let missingClaudeLogged = false
+
+/**
+ * Der Fehler der Abfrage ohne `claude`, wie ihn die nachgebaute Plattform auf jedem System meldet
+ * (tests/fakes/platform.ts). Der ganze Text: Ein bloßes `ENOENT` träfe auch eine fehlende Datei.
+ */
+const missingClaude = { operation: 'Status der Sessions abfragen', message: 'spawn claude ENOENT' }
+
 /** @param {import('../../../scripts/lib/e2e-log-errors.mjs').LoggedError} error */
 function record(error) {
   state.errors.push(state.inCase ? error : { ...error, beforeCase: true })
@@ -41,6 +53,8 @@ function record(error) {
 export function recordMainLine(message) {
   const { level, error } = parseMainLine(message.type(), message.text())
   if (error) record(error)
+  if (error?.operation === missingClaude.operation && error.message === missingClaude.message)
+    missingClaudeLogged = true
   return level
 }
 
@@ -116,16 +130,63 @@ export function allowMainError(pattern) {
 }
 
 /**
+ * Nach dem Start der App (nach jedem Fall: `finishCaseErrors`): ob `claude` in der Ausgangslage fehlt. Stellt ein
+ * `beforeAll` es wieder her, kann die Abfrage davor schon gescheitert sein; der nächste Fall darf diesen Fehler aus der
+ * Pause haben, aber keinen eigenen.
+ * @param {{ claudeMissing: boolean }} now
+ */
+export function noteClaudeBetweenCases({ claudeMissing }) {
+  claudeWasMissing = claudeMissing
+}
+
+/** Nach jedem Start der App (`forwardLogs`), vor ihren Zeilen: Eine neue App meldet ein fehlendes `claude` wieder. */
+export function noteAppLaunch() {
+  missingClaudeLogged = false
+}
+
+/**
+ * Ob der App eine Abfrage der Sessions gelang: Erst dann nennt die Übersicht der Startseite einen Status. Nordlicht
+ * hat immer Sessions, auch beendete.
+ * @param {import('@playwright/test').Page | undefined} page
+ */
+const sessionsKnown = (page) =>
+  page?.evaluate(async () => Object.values(await window.minimap.sessions.overviews()).some(({ status }) => status))
+
+/**
+ * Vor einem Fall, vor dem ein `beforeAll` `claude` wiederherstellte: wartet, bis die erste Abfrage der App zu Ende ist.
+ * Begann sie noch ohne `claude`, käme ihre Zeile sonst je nach Zeit erst im Fall an. Danach kommt keine mehr: Ist der
+ * Fehler gemeldet, schweigt die App bis zur nächsten gelungenen Abfrage, und jede spätere findet `claude`.
+ * @param {{ app: import('@playwright/test').ElectronApplication | undefined, current: import('@playwright/test').Page | undefined }} session
+ * @param {boolean} claudeMissing ob die Ausgangslage „claude fehlt“ noch besteht
+ * @param {(condition: () => unknown) => Promise<unknown>} until wartet auf eine Bedingung (`waitUntil`)
+ */
+export async function awaitFirstPoll({ app, current }, claudeMissing, until) {
+  if (!claudeWasMissing || claudeMissing || missingClaudeLogged) return
+  // Kein eigener Grund zu scheitern: Kommt die Zeile doch erst im Fall, meldet er sie.
+  await until(async () => missingClaudeLogged || (await sessionsKnown(current))).catch((error) =>
+    console.warn(`Erste Abfrage der Sessions nicht abgewartet: ${error?.message ?? error}`)
+  )
+  await drainLogs(app)
+}
+
+/**
  * Zu Beginn eines Falls: Ab jetzt zählen Fehler und Erwartungen zu ihm. `claudeMissing`: Die Ausgangslage
  * „claude fehlt“ (tests/e2e/fixtures/fixtures.mjs) besteht; die erste Abfrage der Sessions scheitert dann, je nach
- * Zeit in diesem oder einem anderen Fall.
+ * Zeit in diesem oder einem anderen Fall. Fehlte `claude` nur in der Pause davor, ist nur ein Fehler aus ihr erlaubt.
  * @param {{ claudeMissing: boolean }} start
  */
 export function beginCaseErrors({ claudeMissing }) {
   state.inCase = true
   state.expectations = []
-  if (claudeMissing)
-    allowMainError({ operation: 'Status der Sessions abfragen', message: 'ENOENT', reason: 'claude fehlt' })
+  if (claudeMissing || claudeWasMissing)
+    state.expectations.push({
+      source: 'main',
+      ...missingClaude,
+      optional: true,
+      reason: 'claude fehlt',
+      beforeCase: !claudeMissing
+    })
+  claudeWasMissing = false
 }
 
 /**
@@ -144,10 +205,12 @@ export async function drainLogs(app) {
  * Am Ende eines Falls: das Urteil als Meldung, leer, wenn alles stimmt. Danach sammeln sich die Fehler für den
  * nächsten Fall. Ein übersprungener Fall (`skipped`, etwa `test.fixme` zur Laufzeit) urteilt nicht: Fehler von vor
  * ihm zählen zum nächsten Fall, seine eigenen stehen in der Meldung, seine Erwartungen entfallen.
- * @param {{ skipped?: boolean }} [end]
+ * `claudeMissing` merkt sich die Ausgangslage für die Pause bis zum nächsten Fall (`noteClaudeBetweenCases`).
+ * @param {{ skipped?: boolean, claudeMissing?: boolean }} [end]
  * @returns {string[]}
  */
-export function finishCaseErrors({ skipped = false } = {}) {
+export function finishCaseErrors({ skipped = false, claudeMissing = false } = {}) {
+  noteClaudeBetweenCases({ claudeMissing })
   const { carried, own } = skipped ? carriedPastSkippedCase(state.errors) : { carried: [], own: state.errors }
   const lines = verdictMessage(judgeErrors(own, skipped ? [] : state.expectations))
   state.inCase = false

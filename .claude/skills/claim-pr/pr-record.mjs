@@ -27,7 +27,7 @@ import {
   mirrorOf,
   newMeta,
   newerVersion,
-  parseRecord,
+  parseRecordFile,
   renderRecord,
   replaceFrontmatter,
   triageMeta,
@@ -59,7 +59,7 @@ function readRecords() {
       const text = readFileSync(file, 'utf8')
       const newer = newerVersion(text)
       if (newer) process.stderr.write(`${refusal(file, newer)}, übersprungen\n`)
-      return { file, text, parsed: parseRecord(text) }
+      return { file, text, parsed: parseRecordFile(text) }
     })
     .filter((r) => r.parsed)
     .map((r) => ({ ...r, meta: r.parsed.meta }))

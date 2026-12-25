@@ -146,6 +146,8 @@ describe('Haupt-Teil der Inbox (erweiterungen/08)', () => {
     const given = added.get('inbox')
     expect(Object.keys(given ?? {}).sort()).toEqual(
       [
+        // Die Chats des mitgelieferten Agenten (agents-actors-and-personas/71).
+        'agentChats',
         // Die Frage eines Ticketlaufs an den Nutzer (agent-inbox/13).
         'askAutopilotQuestion',
         'closing',

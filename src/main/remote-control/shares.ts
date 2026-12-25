@@ -19,6 +19,8 @@ export function remoteShares(
   /** `watching`: Solange die Freigabe läuft, fragt Minimap den Status der Sessions auch ohne Fenster ab. */
   type Slot = { share?: RemoteShare; watching?: Disposable | undefined }
   let slot: Slot | undefined
+  /** Die letzte Freigabe, auch die beendete: Sie weiß, welcher Entzug noch nicht in der Datei steht, und speichert ihn. */
+  let last: RemoteShare | undefined
   function stop() {
     const previous = slot
     slot = undefined
@@ -44,19 +46,39 @@ export function remoteShares(
         ...(control !== undefined && { control }),
         ...(starts !== undefined && { start: starts })
       }
-      await share.manage(device, Object.keys(rights).length ? rights : undefined)
+      try {
+        const unsaved = await share.manage(device, Object.keys(rights).length ? rights : undefined)
+        if (unsaved) return unsaved
+      } catch (error) {
+        // Ein Recht gilt erst, wenn es gespeichert ist; ein Entzug scheitert daran nicht.
+        if (!control && !starts) throw error
+        sources?.log.error('remote-control.devices.write', error)
+        return { reason: 'right-not-granted' } as const
+      }
     }
     if (invite) share.invite()
     return inspect()
   }
+  async function forgetAll() {
+    const old = slot?.share ?? (last?.unsaved() ? last : undefined)
+    // Vor dem Beenden: So endet eine offene Einladung im Protokoll durch das Entfernen.
+    const forgetting = old?.forget()
+    stop()
+    return (await forgetting) ?? ({ reason: 'off' } as const)
+  }
+  /** Jede Antwort nennt den Entzug, der gilt, aber nicht gespeichert ist: Kein Fenster muss ihn sich merken. */
   async function change(settings: RemoteSettings) {
-    const { enabled, forget, inspect: query, invite, device } = settings
-    if (query) return inspect()
+    const reply = await answer(settings)
+    return { ...reply, unsaved: last?.unsaved() }
+  }
+  async function answer(settings: RemoteSettings) {
+    const { enabled, forget, inspect: query, invite, device, save } = settings
+    if (save) await last?.save()
+    if (query || save) return inspect()
     if (device || invite) return manage(settings)
     if (!enabled) {
-      const old = slot?.share
+      if (forget) return forgetAll()
       stop()
-      if (forget) await old?.forget()
       return { reason: 'off' } as const
     }
     return start()
@@ -67,7 +89,7 @@ export function remoteShares(
     const owner: Slot = { watching: sources.list.keepWatching() }
     slot = owner
     const current = () => slot === owner
-    const result = await host(directory(sessions, sources, current, gate))
+    const result = await host(directory(sessions, sources, current, gate), sources.log)
     if ('reason' in result) {
       if (current()) stop()
       return result
@@ -76,7 +98,7 @@ export function remoteShares(
       result.dispose()
       return { reason: 'off' } as const
     }
-    owner.share = result
+    owner.share = last = result
     return inspect()
   }
   return { change, dispose: stop }

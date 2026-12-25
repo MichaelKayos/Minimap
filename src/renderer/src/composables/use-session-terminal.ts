@@ -3,6 +3,7 @@ import { SETTLE_GIVE_UP_MS, settleDetector } from '../../../shared/screen-settle
 import type { SessionId } from '../../../shared/brands'
 import type { TerminalData, TerminalExit } from '../../../shared/terminal'
 import { pathPlatformFor } from '../../../shared/path-containment'
+import { promptReaderOf } from '../../../shared/rename/prompt-screen'
 import { api } from '../app/api'
 import { errorText } from '../errors/readable-error'
 import {
@@ -17,8 +18,9 @@ import {
 import { isShown } from '../sessions/start-steps'
 import { useTerminalsStore } from '../stores/terminals'
 import { useTerminalConnectionsStore } from '../stores/terminal-connections'
-import { useEntryMenuStore } from '../stores/entry-menu'
+import { useEntryMenuStore, type PromptInsertion } from '../stores/entry-menu'
 import { usePluginSlotsStore } from '../stores/plugin-slots'
+import { useSessionsStore } from '../stores/sessions'
 import { useEnvironmentStore } from '../stores/environment'
 import { pasteAllowed } from '../terminal/terminal-actions'
 import { terminalIsOperable, terminalKeysFor } from '../terminal/terminal-keys'
@@ -55,6 +57,7 @@ export function useSessionTerminal(props: SessionTerminalProps) {
   const store = useTerminalsStore()
   const connections = useTerminalConnectionsStore()
   const entryMenu = useEntryMenuStore()
+  const sessions = useSessionsStore()
 
   const environment = useEnvironmentStore()
   const slots = usePluginSlotsStore()
@@ -185,9 +188,17 @@ export function useSessionTerminal(props: SessionTerminalProps) {
     else entryMenu.clearInsertable(props.sessionId, paste)
   }
 
-  /** Mehrzeilige Aufträge dürfen nie als Folge von Eingabetasten ankommen. */
-  function pastePrompt(text: string) {
+  /**
+   * Fügt einen Auftrag nur in die leere Eingabe ein, wie der Anbieter der Session sie zeigt (sessions/94). Mehrzeilige
+   * Aufträge dürfen nie als Folge von Eingabetasten ankommen. Welchen Namen die Session in der Eingabe trägt, weiß
+   * die Oberfläche nicht; `title` kann auch eine Zusammenfassung sein.
+   */
+  function pastePrompt(text: string): PromptInsertion {
     if (!shown.value || !operable() || !currentMount() || !terminal.modes.bracketedPasteMode) return false
+    const session = sessions.sessions?.find(({ id }) => id === props.sessionId)
+    const input = session && promptReaderOf(session.providerId)
+    if (!input) return false
+    if (!input.showsEmptyInput(screenOf(terminal))) return 'notEmpty'
     terminal.paste(text)
     return true
   }

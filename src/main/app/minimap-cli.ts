@@ -9,8 +9,8 @@
  * Arbeitsordner, die Sprache aus dem System.
  *
  * Nahtstellen für später:
- * - **Ohne App** (`needsApp: false`): `local` beantwortet eine Operation im Programm selbst; heute gibt es keine
- *   solche, darum geht jede über die Tür.
+ * - **Ohne App** (`needsApp: false`): `local` beantwortet eine Operation im Programm selbst; der Einstieg gibt heute
+ *   keine an, darum geht jede über die Tür und antwortet wie über MCP.
  *
  * Bilder (agenten-zugriff/09): Eine Operation mit Bild verlangt `--out <datei>|-` (`parseCli`). `--out <datei>` schreibt
  * das erste Bild der Antwort in die Datei (relativ zum Arbeitsordner), Text oder Hülle wie sonst auf stdout; `--out -`
@@ -18,7 +18,6 @@
  * schreibt sonst nichts auf die Platte, die App gar nichts.
  */
 import { writeFile } from 'node:fs/promises'
-import { ecsCli } from '../../shared/studio/ecs-operations'
 import { resolve } from 'node:path'
 import { AGENT_OPERATIONS } from '../../shared/agent-api/catalog'
 import { cliHelp, cliLanguage, cliOutput, cliWordsOf, parseCli, type CliOutput } from '../../shared/agent-api/cli-face'
@@ -81,12 +80,6 @@ async function offeredOf(
 
 /** Ein Aufruf des Programms: was es ausgibt und mit welchem Exitcode es endet. */
 export async function runMinimapCli(run: MinimapCliRun): Promise<CliOutput> {
-  // Der bestehende öffentliche Studio-Befehl arbeitet ausschließlich auf gelieferten Daten.
-  // Auch das eigenständige Programm verwendet genau den Handler des App-Einstiegs.
-  if (!run.operations && run.argv[0] === 'ecs') {
-    const reply = ecsCli(run.argv.slice(1))
-    return { stdout: JSON.stringify(reply) + '\n', stderr: '', exitCode: 'reason' in reply ? 1 : 0 }
-  }
   const operations = run.operations ?? AGENT_OPERATIONS
   const words = cliWordsOf(cliLanguage(run.env, run.locale))
   const tokens = tokensFromEnvironment(run.env)
@@ -97,11 +90,14 @@ export async function runMinimapCli(run: MinimapCliRun): Promise<CliOutput> {
     const listed = request.command ? operations : await offeredOf(door, presented, operations)
     return { stdout: cliHelp(listed, words, request.command), stderr: '', exitCode: 0 }
   }
-  if (request.kind === 'refused') return cliOutput(refusedReply(request.reason), request.json, words, operations)
+  if (request.kind === 'refused') {
+    const fields = 'fields' in request ? request.fields : []
+    return cliOutput(refusedReply(request.reason), request.json, words, fields, operations)
+  }
   const { operation } = request.command
   const folder = resolve(run.cwd, request.folder ?? '.')
   const local = operation.needsApp ? undefined : run.local?.[operation.id]
-  if (local) return cliOutput(doorReplyOf(await local(request.input, folder)), request.json, words, operations)
+  if (local) return cliOutput(doorReplyOf(await local(request.input, folder)), request.json, words, [], operations)
   const frame = doorRequest({
     operation: operation.id,
     input: request.input,
@@ -109,7 +105,7 @@ export async function runMinimapCli(run: MinimapCliRun): Promise<CliOutput> {
     folder
   })
   const reply = await askDoor(door, frame, operation.longestWaitMs)
-  if (request.out === undefined) return cliOutput(reply, request.json, words, operations)
+  if (request.out === undefined) return cliOutput(reply, request.json, words, [], operations)
   const write = run.writeFile ?? ((path: string, bytes: Uint8Array) => writeFile(path, bytes))
   return imageOutput(reply, { out: request.out, cwd: run.cwd, json: request.json, write }, words)
 }

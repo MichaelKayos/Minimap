@@ -247,3 +247,5 @@ Ein Ticket, das über mehrere Einträge kommt, zählt einmal. Ein Eintrag, der a
 - [12](issues/12-nachbeobachtung.md) Nachbeobachtung
 - [13](issues/13-pipeline.md) Pipeline (wartet auf `release-workflow/04`)
 - [06](issues/06-erstes-release-0-1-0.md) Erstes Release 0.1.0 aus `release/spec.md`
+- [14](issues/14-releases-lesen-im-katalog.md) Releases lesen: Stand, Beobachten und Vorschau im Katalog (Umbau der [Zielarchitektur](../architecture/specs/zielarchitektur.md))
+- [15](issues/15-releases-schreiben-im-katalog.md) Releases schreiben: anlegen, ändern und veröffentlichen im Katalog (Umbau)

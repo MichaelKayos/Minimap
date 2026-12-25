@@ -25,3 +25,5 @@ Entschieden im Grilling vom 19. Dezember 2026 (Q91, Q92, Q95, Q102, Q103) für d
 
 - `src/main/app/` bekommt einen zweiten Einstieg; was heute an „ein Fenster des Ordners ist offen“ hängt (Reservierung Q54, `no-window`), bekommt für diesen Modus eine Verbindung ohne Fenster nach ADR 0024 (`kind: 'local'` oder eine eigene Art).
 - Das Paket liefert einen Befehl `minimap` im Pfad bzw. eine Anleitung dafür je System.
+
+**Nachtrag (25. Dezember 2026, agenten-zugriff/31).** [`0059-kern-ohne-fenster-mit-lokaler-tuer`](0059-kern-ohne-fenster-mit-lokaler-tuer.md) ergänzt diesen ADR. „Keine Verbindung von außen in v1“ gilt nur noch für `minimap autopilot`. Daneben startet `minimap serve` den Kern ohne Fenster mit lokaler Tür, einen je Profil. Dieselbe App, Vordergrund und „kein Dienst“ bleiben.

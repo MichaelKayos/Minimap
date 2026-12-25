@@ -71,7 +71,11 @@ export function useInboxComposer(
     const sent = draft.value
     await services.save(threadId)
     if (services.get(threadId) !== sent) return
-    const result = await services.send({ ...sent, to: receivers.value, threadId })
+    const result = await services.send({
+      ...sent,
+      to: receivers.value,
+      threadId
+    })
     if ('reason' in result) failed.value = true
     else if (services.get(threadId) === sent) await services.clear(threadId)
   }

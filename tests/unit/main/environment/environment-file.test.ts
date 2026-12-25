@@ -125,6 +125,19 @@ describe('ENVIRONMENT.md schreiben', () => {
     expect(await parts.environmentFile.preview(ROOT, change)).toEqual({ reason: 'changed' })
   })
 
+  it('schreibt keinen Kopf, der danach zu lang zum Lesen wäre', async () => {
+    const long = FILE.replace('eigen', 'x'.repeat(32_000))
+    const parts = setUp({ 'ENVIRONMENT.md': long })
+    ended = parts.page
+    parts.environmentFile.watch(ROOT, parts.page)
+    await vi.waitFor(() => expect(parts.states).toHaveLength(1), settle)
+    const read = parts.states[0]?.state
+    const version = read?.state === 'valid' ? read.version : ''
+    const fields = { ...EMPTY_FIELDS, setup: Array.from({ length: 30 }, () => 'y'.repeat(200)) }
+    expect(await parts.environmentFile.save(ROOT, { fields, version })).toEqual({ reason: 'invalid-head' })
+    expect(parts.text()).toBe(long)
+  })
+
   it('ungültige Felder und eine Datei ohne Kopf schreibt es nicht', async () => {
     const parts = setUp({ 'ENVIRONMENT.md': '# Nur Text\n' })
     const fields = { ...EMPTY_FIELDS, backlog: '../draußen' }

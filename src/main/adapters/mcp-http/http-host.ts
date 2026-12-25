@@ -1,10 +1,11 @@
 /**
- * Der HTTP-Host des MCP-Endpunkts (mcp-server/03, Port `McpHttpHost`): `node:http` auf `127.0.0.1` und je
- * MCP-Sitzung ein `StreamableHTTPServerTransport` aus dem MCP-SDK. Jede Anfrage geht zuerst durch `admit` aus dem
- * Kern (Host, Origin, Token, Pfad); eine abgewiesene bekommt Status und Grund, nie einen CORS-Header.
+ * Der HTTP-Host des MCP-Endpunkts (mcp-server/03, Port `McpHttpHost`): `node:http` auf `127.0.0.1` und `::1`
+ * (`loopback.ts`) mit denselben Regeln und Sitzungen, je MCP-Sitzung ein `StreamableHTTPServerTransport` aus dem
+ * MCP-SDK. Jede Anfrage geht zuerst durch `admit` aus dem Kern (Host, Origin, Token, Pfad); eine abgewiesene bekommt
+ * Status und Grund, nie einen CORS-Header.
  *
- * Bindet genau einmal; ein belegter Port ist `port-in-use`, ohne zweiten Versuch (Q10). Eine Sitzung ohne Anfrage
- * und ohne offenen Strom endet nach `MCP_SESSION_IDLE_MS` wie getrennt (`sessionClosed`).
+ * Bindet jede Adresse genau einmal; ein belegter Port ist `port-in-use`, ohne zweiten Versuch (Q10). Eine Sitzung ohne
+ * Anfrage und ohne offenen Strom endet nach `MCP_SESSION_IDLE_MS` wie getrennt (`sessionClosed`).
  */
 import { randomUUID } from 'node:crypto'
 import { createServer, type IncomingHttpHeaders, type IncomingMessage, type ServerResponse } from 'node:http'
@@ -24,6 +25,7 @@ import {
 } from '../../../shared/mcp/endpoint'
 import { AGENT_TOKEN_HEADER, CLIENT_TOKEN_HEADER } from '../../../shared/agent-api/caller-tokens'
 import { MCP_REPLY_MAX_BYTES, mcpContent, replyBytes, type McpReplyReason } from '../../../shared/mcp/tool-content'
+import { bindAddress, listenOnLoopback, type BindAddress } from './loopback'
 import type {
   McpBindReason,
   McpClient,
@@ -84,26 +86,6 @@ function unknownSession(response: ServerResponse): void {
   response.end(JSON.stringify({ jsonrpc: '2.0', error: { code: -32001, message: 'Session not found' }, id: null }))
 }
 
-function bindOnce(
-  http: ReturnType<typeof createServer>,
-  port: number
-): Promise<{ host: string; port: number } | { reason: McpBindReason }> {
-  return new Promise((resolve) => {
-    const failed = (error: NodeJS.ErrnoException): void =>
-      resolve({ reason: error.code === 'EADDRINUSE' ? 'port-in-use' : 'bind-failed' })
-    http.once('error', failed)
-    http.listen({ host: MCP_ENDPOINT_HOST, port, exclusive: true }, () => {
-      http.off('error', failed)
-      const address = http.address()
-      resolve(
-        typeof address === 'object' && address
-          ? { host: address.address, port: address.port }
-          : { reason: 'bind-failed' }
-      )
-    })
-  })
-}
-
 type ToolDescriptor = ReturnType<McpToolServer['tools']>[number]
 type ToolReply = Awaited<ReturnType<McpToolServer['call']>>
 
@@ -159,7 +141,11 @@ function sessionServer(handler: McpToolServer, handlers: McpHttpHandlers, client
   return { sdk, told }
 }
 
-async function listen(port: number, handlers: McpHttpHandlers): Promise<McpListening | { reason: McpBindReason }> {
+async function listen(
+  port: number,
+  handlers: McpHttpHandlers,
+  bind: BindAddress
+): Promise<McpListening | { reason: McpBindReason }> {
   const sessions = new Map<string, Session>()
   /** Sitzungen, deren `initialize` noch läuft: Trennen schließt auch sie, damit nach dem Aushängen keine nachkommt. */
   const starting = new Set<Session>()
@@ -220,15 +206,14 @@ async function listen(port: number, handlers: McpHttpHandlers): Promise<McpListe
     if (session.transport.sessionId === undefined) await session.transport.close()
   }
 
-  const http = createServer((request, response) => {
-    handle(request, response).catch((error: unknown) => {
-      handlers.failed?.(error)
-      if (!response.headersSent) response.writeHead(500)
-      response.end()
+  const create = () =>
+    createServer((request, response) => {
+      handle(request, response).catch((error: unknown) => {
+        handlers.failed?.(error)
+        if (!response.headersSent) response.writeHead(500)
+        response.end()
+      })
     })
-  })
-  const bound = await bindOnce(http, port)
-  if ('reason' in bound) return bound
 
   async function disconnect(server?: McpServerName): Promise<void> {
     const ending = new Set([...sessions.values(), ...starting])
@@ -236,18 +221,25 @@ async function listen(port: number, handlers: McpHttpHandlers): Promise<McpListe
     await Promise.all(matching.map((session) => session.sdk.close()))
   }
 
+  const bound = await listenOnLoopback(create, port, bind)
+  if ('reason' in bound) {
+    // `127.0.0.1` nahm schon Anfragen an, bevor `::1` scheiterte.
+    await disconnect()
+    return bound
+  }
+
   return {
-    ...bound,
+    host: MCP_ENDPOINT_HOST,
+    port: bound.port,
     disconnect,
     async close() {
       await disconnect()
-      const closed = new Promise<void>((resolve) => http.close(() => resolve()))
-      http.closeAllConnections()
-      await closed
+      await bound.close()
     }
   }
 }
 
-export function nodeMcpHttpHost(): McpHttpHost {
-  return { listen }
+/** `bind` ersetzt ein Test, um einen Rechner ohne IPv6 oder eine belegte Adresse nachzustellen. */
+export function nodeMcpHttpHost(bind: BindAddress = bindAddress): McpHttpHost {
+  return { listen: (port, handlers) => listen(port, handlers, bind) }
 }

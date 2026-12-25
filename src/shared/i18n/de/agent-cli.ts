@@ -8,7 +8,12 @@ export const agentCli = {
   commands: 'Befehle',
   options: 'Optionen',
   none: 'keine',
+  input: 'Eingabe',
+  example: 'Beispiel',
+  quoting:
+    'So in einer POSIX-Shell. In cmd.exe außen " statt \' und innen \\" statt ", in Windows PowerShell 5.1 nur innen \\" statt ".',
   fixed: {
+    body: 'Ganze Eingabe als ein JSON-Objekt statt der Flags',
     json: 'Antwort als eine Zeile JSON',
     folder: 'Ordner des Aufrufs (Vorgabe: Arbeitsordner)',
     out: 'Bild in diese Datei, - für stdout',

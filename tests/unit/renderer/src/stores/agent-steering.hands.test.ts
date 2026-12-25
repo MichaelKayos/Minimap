@@ -39,6 +39,14 @@ describe('beschäftigt', () => {
     expect(await steer(board('alpha'), { rest: 600 })).toBe('shown')
   })
 
+  it('eine Taste außerhalb eines Feldes, 100 ms bevor der Agent wechseln will: Vorschlag', async () => {
+    const { steer, view, card } = await start()
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'j', bubbles: true }))
+    expect(await steer(board('alpha'), { rest: 100 })).toBe('suggested')
+    expect(view.page).toBeUndefined()
+    expect(card().exists()).toBe(true)
+  })
+
   it('eine Bewegung ohne Bewegung, wie Chromium sie nach einem Umbau meldet, zählt nicht', async () => {
     const { steer } = await start()
     move(4)

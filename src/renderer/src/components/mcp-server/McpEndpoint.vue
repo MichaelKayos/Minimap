@@ -133,6 +133,7 @@ async function copy(): Promise<void> {
     v-if="asking"
     v-slot="{ close, answer }"
     once
+    return-focus
     class="modal-dialog question-dialog renew-dialog"
     role="alertdialog"
     aria-labelledby="renew-dialog-title"

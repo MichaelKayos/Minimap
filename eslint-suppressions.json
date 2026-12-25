@@ -1,9 +1,4 @@
 {
-  "src/main/adapters/node-pty/win32/pty.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
   "src/main/diagnostics/logger.ts": {
     "no-restricted-imports": {
       "count": 1

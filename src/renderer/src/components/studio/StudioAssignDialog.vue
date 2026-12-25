@@ -55,6 +55,7 @@ function cancel(): void {
     class="modal-dialog form-dialog studio-dialog studio-assign"
     aria-labelledby="studio-assign-title"
     :busy="pending"
+    return-focus
     @close="cancel"
   >
     <StudioDialogHeading title-id="studio-assign-title" :title="t.studio.assign.title" @close="cancel">

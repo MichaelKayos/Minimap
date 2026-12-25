@@ -62,6 +62,9 @@ export const remote = {
   instructions: 'Scan on the same Wi-Fi. Each code pairs one device.',
   certificate: 'Could not set up HTTPS. Check ~/.minimap-remote.',
   network: 'Could not start HTTPS. Check your network address and whether port 47831 is in use.',
+  'removal-unsaved': 'Disconnected, but not saved: access stays revoked only until Minimap restarts.',
+  'right-unsaved': 'Permission revoked, but not saved: it stays revoked only until Minimap restarts.',
+  'right-not-granted': 'Permission not granted: it could not be saved.',
   unbuilt: 'The phone page is missing from this installation. Please reinstall Minimap.',
   loadingHelp: 'Page keeps loading?',
   firewall:
@@ -79,7 +82,8 @@ export const remote = {
   inputRefused: {
     busy: 'Busy right now.',
     closed: 'Project not open.',
-    unsuited: 'The session does not accept this right now.'
+    unsuited: 'The session does not accept this right now.',
+    command: 'This session reads the first character as a command. Start the prompt with a word.'
   },
   recent: 'Recent messages · long texts shortened',
   you: 'You',

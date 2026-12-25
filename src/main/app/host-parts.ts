@@ -191,6 +191,7 @@ export function hostParts(host: HostPlatform = systemPlatform): AppParts {
     eventJournal: (folder, log) => fileEventJournal({ folder, log }),
     // Der MCP-Endpunkt (mcp-server/03): ab Werk aus; die Token-Datei liegt unter den Nutzerdaten.
     mcpEndpoint: (appFiles) => ({ http: nodeMcpHttpHost(), tokenFile: nodeMcpTokenFile(mcpTokenPath(appFiles)) }),
+    agentJournalKey: (appFiles) => nodeMcpTokenFile(appFiles.file('minimap-agents', 'journal-key')),
     ...agentApiHostParts(platform.id, mainEntry),
     native: nativeHostParts(platform, github, branches, accounts),
     workflowHttp,

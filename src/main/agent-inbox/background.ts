@@ -3,6 +3,7 @@ import type { AbsolutePath } from '../../shared/brands'
 import type { Disposable } from '../ports/disposable'
 import type { InboxProfile } from '../ports/inbox-profile'
 import type { InboxDelivery } from './delivery-service'
+import type { InboxRoot } from './inbox-root'
 
 /** Die Einträge der Inbox im Hintergrund: Zähler für die Zeile mit dem Status. */
 export interface AppTrayInbox {
@@ -34,7 +35,7 @@ export function createInboxBackground({ data, delivery, tray }: Parts) {
   const entries = new Map<string, Retained>()
   const blocked = new Set<string>()
   /** Fenster, die fragten, bevor das Symbol stand (Linux, DBus): `trayArrived` fragt für sie erneut. */
-  const waiting = new Map<AbsolutePath, { coordinator: InboxCoordinator; live: () => boolean }>()
+  const waiting = new Map<AbsolutePath, { live: () => boolean; ask: () => unknown }>()
   let closed = false
   function redraw() {
     if (!entries.size) return tray.inbox(undefined)
@@ -104,7 +105,9 @@ export function createInboxBackground({ data, delivery, tray }: Parts) {
   ): Promise<Status> {
     if (closed) return 'unavailable'
     if (!tray.available()) {
-      if (enabled === undefined) waiting.set(context, { coordinator, live })
+      // Was `opened` schon vormerkte, kennt seinen Stamm und bleibt.
+      if (enabled === undefined && !waiting.has(context))
+        waiting.set(context, { live, ask: () => change(coordinator, context, live) })
       return 'unavailable'
     }
     const result = await coordinator.run(context, async ({ root, id }) =>
@@ -112,11 +115,17 @@ export function createInboxBackground({ data, delivery, tray }: Parts) {
     )
     return typeof result === 'string' ? result : 'unavailable'
   }
+  /** Ein Fenster zu diesem Stamm ist offen: Mit gespeicherter Einwilligung läuft die Inbox danach weiter. */
+  function opened({ context, root, id }: Pick<InboxRoot, 'context' | 'root' | 'id'>, live: () => boolean): void {
+    if (closed || !live()) return
+    if (tray.available()) apply(root, id)
+    else waiting.set(context, { live, ask: () => apply(root, id) })
+  }
   /** Das Symbol steht jetzt (app-rahmen/81): die frühen Anfragen offener Fenster erneut stellen. */
   function trayArrived() {
-    const early = [...waiting]
+    const early = [...waiting.values()]
     waiting.clear()
-    for (const [context, { coordinator, live }] of early) if (live()) void change(coordinator, context, live)
+    for (const { live, ask } of early) if (live()) void ask()
   }
   function dispose() {
     closed = true
@@ -125,7 +134,7 @@ export function createInboxBackground({ data, delivery, tray }: Parts) {
     entries.clear()
     redraw()
   }
-  return { apply, change, trayArrived, active: () => entries.size > 0, dispose }
+  return { apply, change, opened, trayArrived, active: () => entries.size > 0, dispose }
 }
 
 export type InboxBackground = ReturnType<typeof createInboxBackground>

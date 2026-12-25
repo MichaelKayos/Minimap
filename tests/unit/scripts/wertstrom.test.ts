@@ -1,7 +1,19 @@
 // Die Spur eines Plans (`npm run wertstrom:spur`): Anforderungen, Tickets, Belege und Gates an kleinen Beispielen.
 import { describe, expect, it } from 'vitest'
 import { readEvidence } from '@src/shared/workflow/evidence'
-import { readPlan, readTicket, report, trace } from '../../../scripts/lib/wertstrom.mjs'
+import { entryPath } from '@src/shared/brands'
+import { readTicket as readBoardTicket } from '@src/shared/workflow/markdown'
+import { trace as traceOf } from '@src/shared/workflow/plan-gaps'
+import { readPlan, traceTicket } from '@src/shared/workflow/plan-trace'
+import { report, withTexts } from '../../../scripts/lib/wertstrom.mjs'
+
+/** Ein Ticket, wie das Board es liest, mit seinem Bezug zum Plan; das Board nimmt nur nummerierte Dateien. */
+function readTicket(text: string, file: string) {
+  const ticket = readBoardTicket(entryPath('.scratch/demo/issues/01-x.md'), text, '')
+  if (!ticket) throw new Error('kein Ticket')
+  return traceTicket({ ...ticket, path: entryPath(file) })
+}
+const trace = (...args: Parameters<typeof traceOf>) => withTexts(traceOf(...args))
 
 const PLAN = '.scratch/demo/specs/suche.md'
 const plan = `# Suche
@@ -107,6 +119,41 @@ describe('Spur eines Plans', () => {
     expect(gaps.filter((g) => g.kind === 'ticket').map((g) => g.where)).toEqual(['A3'])
   })
 
+  it('nennt einen Bereich mit unbekannten Kennungen in einer Zeile, so wie er im Ticket steht', () => {
+    const result = run(ticket('**Anforderungen:** A1-A900, A901\n\n- [ ] K'))
+    expect(result.gaps.filter((g) => g.kind === 'unbekannt').map((g) => g.text)).toEqual([
+      'nennt im Bereich A1-A900 Kennungen, die der Plan nicht kennt',
+      'nennt A901, die der Plan nicht kennt'
+    ])
+    expect(report(result)).toContain('- demo/01-x: nennt im Bereich A1-A900 Kennungen, die der Plan nicht kennt\n')
+  })
+
+  it('nennt einen Bereich mit gestrichenen Kennungen in einer Zeile, je Ticket und je Nennung', () => {
+    const dropped = Array.from({ length: 900 }, (_, i) => `- ~~**A${i + 1}** · muss · Alt~~ · entfallen: zu groß`)
+    const result = trace(readPlan(`# Alt\n\n## Anforderungen\n\n${dropped.join('\n')}\n`), PLAN, [
+      readTicket(ticket('**Anforderungen:** A1-A900, A7, A7\n\n- [ ] K'), '.scratch/demo/issues/01-x.md'),
+      readTicket(ticket('**Anforderungen:** A899 bis A901\n\n- [ ] K'), '.scratch/demo/issues/02-x.md')
+    ])
+    const mentions = result.gaps.filter((g) => g.kind === 'gestrichen' || g.kind === 'unbekannt')
+    expect(mentions.map((g) => `${g.where}: ${g.text}`)).toEqual([
+      '.scratch/demo/issues/01-x.md: nennt im Bereich A1-A900 gestrichene Kennungen',
+      '.scratch/demo/issues/01-x.md: nennt die gestrichene A7',
+      '.scratch/demo/issues/02-x.md: nennt im Bereich A899 bis A901 gestrichene Kennungen',
+      '.scratch/demo/issues/02-x.md: nennt im Bereich A899 bis A901 Kennungen, die der Plan nicht kennt'
+    ])
+  })
+
+  it('nennt einen Plan ohne Anforderungen und Tickets ohne Kriterien', () => {
+    const { gaps } = trace(readPlan('# Alt\n'), PLAN, [readTicket(ticket(''), '.scratch/demo/issues/01-x.md')])
+    expect(gaps.map((g) => `${g.where}: ${g.text}`)).toEqual([
+      'Plan: Problem fehlt',
+      'Plan: Hypothese fehlt',
+      'Plan: Ziel fehlt',
+      'Plan: Anforderungen fehlen',
+      '.scratch/demo/issues/01-x.md: hat keine Abnahmekriterien'
+    ])
+  })
+
   it('übergeht Tickets anderer Pläne und verworfene', () => {
     const other = ticket('**Anforderungen:** A1\n\n- [ ] K').replace('suche.md', 'anderes.md')
     expect(run(other, ticket('**Anforderungen:** A1\n\n- [ ] K', 'wontfix')).coverage.requirements.withTicket).toBe(0)
@@ -160,5 +207,16 @@ describe('Spur eines Plans', () => {
     expect(text).toContain('| A1 | muss | demo/01-x | 1 von 1 |')
     expect(text).toContain('Kriterien mit Beleg: 1 von 1')
     expect(text).toMatch(/## \d+ Lücken/u)
+  })
+
+  it('zählt im Bericht eine Lücke und ein Kriterium in der Einzahl', () => {
+    const result = run()
+    const [gap] = result.gaps
+    expect(report({ ...result, gaps: gap ? [gap] : [] })).toContain('\n## 1 Lücke\n')
+    const coverage = { ...result.coverage, criteria: { total: 3, proven: 2 } }
+    expect(report({ ...result, gaps: [], coverage })).toContain('Noch ohne Beleg: 1 Kriterium.')
+    expect(report({ ...result, gaps: [], coverage: { ...coverage, criteria: { total: 3, proven: 1 } } })).toContain(
+      'Noch ohne Beleg: 2 Kriterien.'
+    )
   })
 })

@@ -1,5 +1,5 @@
 import { childEntry, ROOT_ENTRY, type AbsolutePath, type EntryPath } from '../../shared/brands'
-import { isFolderName } from '../../shared/workflow/write-plan'
+import { isFolderName } from '../../shared/workflow/board-folders'
 import type { EnvironmentFiles, Refused, TextVersion, UpdateResult } from '../ports/environment-files'
 
 const minimap = childEntry(ROOT_ENTRY, '.minimap')
@@ -12,10 +12,13 @@ function definition(name: string): EntryPath | undefined {
     : undefined
 }
 
-/** Nur Texte schreiben, die der Dateiport mit seiner Standardgrenze wieder lesen kann. */
+/** Ob der Dateiport einen Text dieser Länge mit seiner Standardgrenze als Datei ablehnt. */
+export const exceedsFile = (text: string) => new TextEncoder().encode(text).length > 1_000_000
+
+/** Nur Texte schreiben, die der Dateiport wieder lesen kann. */
 function invalidText(text: string): Refused | undefined {
   if (text.includes('\0')) return { reason: 'not-text' }
-  return new TextEncoder().encode(text).length > 1_000_000 ? { reason: 'too-large' } : undefined
+  return exceedsFile(text) ? { reason: 'too-large' } : undefined
 }
 
 /** Die Dateinamen beziehen sich immer auf die gewählte Umgebung. XML verarbeitet der BPMN-Import. */

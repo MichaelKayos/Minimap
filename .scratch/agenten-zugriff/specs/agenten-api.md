@@ -150,12 +150,14 @@ Ohne `--json` zeigt die CLI die Textfassung, die auch das MCP-Werkzeug neben `st
 | `go.back` | `minimap go back` | `go_back` | control | navigate | ja |
 | `view.highlight` | `minimap view highlight --file <pfad> [--line <n>] \| --ticket <pfad> \| --session <id>` | `view_highlight` | control | navigate | ja |
 | `autopilots.events` | `minimap autopilots events` | `autopilots_events` | view | read | ja |
-| `autopilots.list` | `minimap autopilots list` | `autopilots_list` | view | read | ja |
+| `autopilots.list` | `minimap autopilots list` | `autopilots_list` | see | read | ja |
 | `autopilots.propose` | `minimap autopilots propose --name <text> (--template <id> \| --workflow <id>) [--trigger <json>] [--parallel <n>] [--proposal <id>]` | `autopilots_propose` | control | write | ja |
 | `autopilots.withdraw` | `minimap autopilots withdraw --proposal <id>` | `autopilots_withdraw` | control | write | ja |
 | `view.watch` (später) | `minimap view watch` (Zeilen, bis Abbruch) | Benachrichtigung `notifications/resources/updated` an einer Ressource `minimap://view` | view | read | ja |
 
 `autopilots.*` gehört zum Anwendungsfall „Einen Autopiloten vorschlagen“ (workflows/78, [docs/workflows.md](../../../docs/workflows.md#vorschläge-von-agenten)): Ein Vorschlag wirkt nicht, einschalten kann nur ein Mensch.
+
+`ecs.*` (das Produktmodell der Umgebung lesen und ändern, die Markierungsregel auswerten; studio-ecs/33 und 35) steht mit Befehlen, Werkzeugen, Stufen und Gründen in [ecs-cli-mcp.md](../../../docs/howto/ecs-cli-mcp.md#im-katalog-der-agenten-api). `interactions.*` (Interaktionsseiten, nur eigene Läufe) beschreibt [ADR 0047](../../../docs/adr/0047-ein-server-minimap-fuer-agenten-api-und-interaktionen.md). Alle Operationen nennt der Katalog selbst (`src/shared/agent-api/catalog.ts`).
 
 ### Daten
 
@@ -231,7 +233,7 @@ Ob die bestehenden Server `extensions` und `inbox` in den Server `minimap` aufge
 - **D2 Schalter im Composer:** Gilt „Seite mitsenden“ auch für `view.show` des Agenten?
 - **D3 Freigabe für fremde Agenten:** Woran hängt sie, wenn ein CLI-Aufruf keine Sitzung hat?
   - (a) An Umgebung und Frist („Fremde Agenten in diesem Ordner dürfen 15 Min. sehen“).
-  - (b) An einem benannten Client-Token, das der Mensch einmal erteilt (`minimap auth`).
+  - (b) An einem benannten Client-Token, das der Mensch einmal erteilt (`minimap token`, ADR `0059-kern-ohne-fenster-mit-lokaler-tuer`).
   - (c) Nur an der MCP-Sitzung; die CLI bleibt für Fremde bei „Ansicht“.
   - Vorschlag: (b), weil es Fremde unterscheidbar und widerrufbar macht.
 - **D4 Lokale Tür:** eigene versionierte Tür für die Agenten-API (Vorschlag), CLI über HTTP oder CLI als MCP-Client. Beantwortet zugleich architecture/116.

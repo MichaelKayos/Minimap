@@ -184,8 +184,10 @@ export class DeliveryEngine {
   }
 
   private async saveChanges(change: Parameters<DeliveryJournal['append']>[0]): Promise<DeliveryCommandResult> {
-    if (!(await this.journal.append(change))) return { reason: 'unavailable' }
+    const saved = await this.journal.append(change)
+    // Auch gescheitert ist es ein neuer Stand: Ohne ihr Journal beginnt die Zustellung nichts mehr.
     this.changed()
+    if (!saved) return { reason: 'unavailable' }
     await this.pump()
     return { ok: true }
   }

@@ -55,6 +55,37 @@ export const inboxProfile = {
     disabled: 'Disabled',
     mailbox: 'Mailbox only'
   },
+  minimapAgent: {
+    description: 'Answers questions about what you are looking at.',
+    connect: 'Sign in to Claude Code',
+    why: 'Why?',
+    status: {
+      waiting: 'Waiting',
+      thinking: 'Thinking',
+      'brain-failed': 'Claude Code failed',
+      'delivery-failed': 'Reply not delivered',
+      'behavior-invalid': 'Behavior invalid',
+      inactive: 'Not activated',
+      halted: 'Halted',
+      'journal-unavailable': 'Journal unavailable'
+    },
+    halts: {
+      'delivery-journal-unavailable':
+        'The delivery journal is unavailable. Restart Minimap. If that does not help, find the state of the journal in the settings under “Connections and diagnosis”.',
+      'delivery-waiting': 'The folder is locked right now, for example during a commit. Minimap tries again by itself.'
+    },
+    step: (what: string, outcome: string) => `${what}: ${outcome}`,
+    holds: { yes: 'yes', no: 'no' },
+    facts: {
+      'message-received': 'Message received',
+      'message-unanswered': 'Message unanswered',
+      'brain-connected': 'Claude Code available',
+      'thought-ended': 'Thought ended',
+      'thought-succeeded': 'Thought with an answer'
+    },
+    actions: { read: 'Read the view', reply: 'Reply', think: 'Think', wait: 'Wait' },
+    outcomes: { success: 'done', failure: 'not possible', running: 'running' }
+  },
   presets: {
     chiefOfStaff: [agentDefaults.chiefOfStaff.title, agentDefaults.chiefOfStaff.instructions],
     orchestrator: [agentDefaults.orchestrator.title, agentDefaults.orchestrator.instructions],
@@ -82,6 +113,7 @@ export const inboxProfile = {
   activation: 'Activation',
   capability: 'Permissions',
   targets: 'May write to',
+  you: 'you',
   models: { default: 'Default', fable: 'Fable 5.2', opus: 'Opus 5.5', sonnet: 'Sonnet 5.5', haiku: 'Haiku 5.5' },
   efforts: { default: 'Default', low: 'Low', medium: 'Medium', high: 'High', xhigh: 'Very high', max: 'Maximum' },
   capabilities: { 'read-only': 'read only', workspace: 'edit', full: 'own settings' },

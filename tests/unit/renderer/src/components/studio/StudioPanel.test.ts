@@ -2,7 +2,7 @@ import { useInterviewsStore } from '@src/renderer/src/stores/studio-assistants/i
 import { begin } from '@src/renderer/src/studio-assistants/interview'
 import { contract } from '@src/shared/contract'
 import { flushPromises } from '@vue/test-utils'
-import { afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import StudioAssignDialog from '@src/renderer/src/components/studio/StudioAssignDialog.vue'
 import StudioPanel from '@src/renderer/src/components/studio/StudioPanel.vue'
 import { useNewSessionStore } from '@src/renderer/src/stores/new-session'
@@ -240,6 +240,17 @@ it('sperrt eine native Session vor dem Zuordnen und erklärt den Grund', async (
   await wrapper.findAll('input')[1]!.setValue()
   await wrapper.get('form').trigger('submit')
   expect(api.studio.assign).toHaveBeenCalledExactlyOnceWith({ id: studioSnapshot.prototypes[0]!.id, session: 's-2' })
+})
+
+it('gibt den Fokus nach dem Schließen dorthin zurück, wo er vor „Session zuordnen“ war', () => {
+  const { wrapper } = mountWithApp(StudioAssignDialog, {
+    props: { prototypeId: studioSnapshot.prototypes[0]!.id },
+    attach: true
+  })
+  // Den Fokus gibt der Browser beim Schließen des Dialogs zurück; happy-dom kann das nicht, darum zählt das Schließen.
+  const close = vi.spyOn(wrapper.get('dialog').element as HTMLDialogElement, 'close')
+  wrapper.unmount()
+  expect(close).toHaveBeenCalledOnce()
 })
 
 it('repariert das Anlegen über das Studio, ohne den gestarteten Prozess zu wiederholen', async () => {

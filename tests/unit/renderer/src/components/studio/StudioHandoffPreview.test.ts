@@ -31,6 +31,9 @@ describe('Vorschau des Auftrags (design-studio/17)', () => {
     store.problem = 'no-session'
     await wrapper.vm.$nextTick()
     expect(wrapper.get('[data-handoff-problem]').text()).toBe('Nicht angelegt')
+    store.problem = 'unsupported-session'
+    await wrapper.vm.$nextTick()
+    expect(wrapper.get('[data-handoff-problem]').text()).toContain('Claude-Code-Session')
   })
 
   it('sendet im Feld mit Strg+Enter, schließt mit Escape und lässt andere Tasten durch', async () => {

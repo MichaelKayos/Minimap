@@ -1,9 +1,9 @@
 import { join } from 'node:path'
 import { is } from 'valibot'
-import { parse } from 'yaml'
 import { entryPath, type AbsolutePath, type EntryPath } from '../../../shared/brands'
 import { skillId } from '../../../shared/sessions/native-context'
 import { isRecord } from '../../../shared/util/as-object'
+import { readYamlHead } from '../../../shared/yaml-head'
 import type { NativeStart } from '../../../shared/sessions/native-provider'
 import type { EnvironmentFiles } from '../../ports/environment-files'
 import type { SkillCatalog } from '../../ports/native-agent-provider'
@@ -14,13 +14,7 @@ const directory = entryPath('.claude', 'skills')
 type Reading = { kind: 'text'; body: string } | { kind: 'unreadable' } | { kind: 'refused' }
 const refused = { kind: 'refused' } as const
 
-function yaml(text: string): unknown {
-  try {
-    return parse(text, { maxAliasCount: 0 })
-  } catch {
-    return undefined
-  }
-}
+const yaml = (text: string): unknown => readYamlHead(text, { ignore: 'warnings' })?.data
 
 /**
  * Der Kopf als Felder. Wie die CLI nimmt auch der Chat eine einzeilige Beschreibung mit „: “ an, die strenges YAML als

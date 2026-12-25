@@ -3,6 +3,7 @@ import { expect, it } from 'vitest'
 import * as v from 'valibot'
 import { absolutePath, entryPath } from '@src/shared/brands'
 import { featurePlansSchema } from '@src/shared/project-map'
+import { criteriaOf } from '@src/shared/workflow/ticket-body'
 import { readFeaturePlans } from '@src/main/workflow'
 import { memoryFiles } from '@tests/fakes/memory-files'
 import { ticket } from '@tests/unit/builders'
@@ -36,7 +37,7 @@ Plan: [Suche](../specs/suche.md)
 - [x] Schnell
 `
 const tickets = [
-  ticket({ title: 'Suche bauen', markdown: TICKET }),
+  ticket({ title: 'Suche bauen', markdown: TICKET, criteria: criteriaOf(TICKET) }),
   ticket({ path: '.scratch/alpha/issues/02-x.md', markdown: TICKET.replace('suche.md', 'anderes.md') })
 ]
 const read = (files: ReturnType<typeof memoryFiles>) =>

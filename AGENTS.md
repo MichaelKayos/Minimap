@@ -12,7 +12,7 @@ After implementing a ticket (also via `/implement`), tick the met acceptance cri
 
 ### Handoff to the Autopilot
 
-A grilling or clickdummy session works on a PR in the stage `design` (`start-pr` opens one, `stage-pr` moves it there from any stage). When it ends, ask the user how to go on: `implement-feature` builds all of the area's tickets now, as orchestrator with subagents; `ready-for-orchestrator` records the session, checks the tickets for unattended work and hands the ready ones to the Autopilot.
+A grilling or clickdummy session works on a PR in the stage `design` (`start-pr` opens one, `stage-pr` moves it there from any stage). When it ends, ask the user how to go on: `implement-feature` builds all of the area's tickets now, as orchestrator with subagents (`factory` carries a large undertaking with several cloud sessions, never a single ticket); `ready-for-orchestrator` records the session, checks the tickets for unattended work and hands the ready ones to the Autopilot.
 
 ### Triage labels
 

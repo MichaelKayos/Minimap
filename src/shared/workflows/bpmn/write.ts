@@ -5,9 +5,13 @@ import {
   type WorkflowFlow,
   type WorkflowProblem
 } from '../model'
-import { ns, tasks, type BpmnMetadata } from './xml'
+import { ns, screen, tasks, type BpmnMetadata } from './xml'
 
 type Attributes = Record<string, string | number | undefined>
+/**
+ * Maskiert Text für XML. Was der Leser sonst in einen Zeilenumbruch oder ein Leerzeichen umwandelt, steht als
+ * Zeichenverweis. Jeder andere Text bleibt zeichengleich: Der Name einer veröffentlichten Fassung ist ihre Prüfsumme.
+ */
 function escapeXml(value: string) {
   return value
     .replaceAll('&', '&amp;')
@@ -17,6 +21,8 @@ function escapeXml(value: string) {
     .replaceAll('\r', '&#13;')
     .replaceAll('\n', '&#10;')
     .replaceAll('\t', '&#9;')
+    .replaceAll('\u0085', '&#133;')
+    .replaceAll('\u2028', '&#8232;')
 }
 function tag(name: string, attributes: Attributes, content = '') {
   let result = '<' + name
@@ -139,6 +145,8 @@ export function writeBpmn(
       ) +
       '\n'
     if (/[^\t\n\r\u0020-\ud7ff\ue000-\ufffd\u{10000}-\u{10ffff}]/u.test(text)) return { reason: 'xml' }
+    // Tiefer verschachtelt, als der Leser annimmt: Das Speichern ergäbe eine Datei, die niemand mehr öffnen kann.
+    if (!screen(text)) return { reason: 'xml' }
     return { text }
   } catch {
     return { reason: 'xml' }

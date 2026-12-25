@@ -34,7 +34,7 @@ import type { LocalToolHost } from '../../../ports/studio-tool'
 import type { WindowRegistry } from '../../../ports/window-registry'
 import type { Sessions } from '../../../sessions'
 import type { Terminals } from '../../../terminal'
-import { activeMarking, createHandoffsPending, studioSessionTools } from '../../../studio'
+import { activeMarking, createEcsModel, createHandoffsPending, studioSessionTools } from '../../../studio'
 import type { FolderLog } from '../../../diagnostics'
 import type { CoreContext } from '../core-context'
 import { defineMainPlugin } from '../define'
@@ -100,6 +100,7 @@ function provide({ core, own }: Context) {
     tool,
     sessionTools: studioSessionTools(tool),
     handoffs: createHandoffsPending(),
+    ecsModel: createEcsModel(core.files, core.studioProfile),
     // Die Assistenten bieten den Hash der Leitlinien ihrer Fassungen an, solange sie laufen (erweiterungen/31).
     ideaGuidance: createIdeaGuidance()
   }
@@ -139,6 +140,8 @@ export const designStudioMain = defineMainPlugin(designStudioWithContract, {
     }),
   contributes: {
     environmentOpened: () => ({ dispose: () => undefined }),
+    // Das Produktmodell für die Operationen `ecs.*` der Agenten-API (studio-ecs/33).
+    ecsModel: ({ provided }) => provided.ecsModel,
     // Aufträge, die warten oder getippt werden: Beenden und Abschalten fragen vorher (`runningWorkOf`).
     running: ({ provided }) => provided.handoffs.running(),
     closing: (_own, count) => messages().studio.handoff.closing(count)

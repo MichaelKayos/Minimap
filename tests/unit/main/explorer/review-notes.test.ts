@@ -100,6 +100,53 @@ describe('Rückmeldungen im Projekt (dateien/82)', () => {
     expect(await readReviewNotes(storage, root, 'anderes.md')).toEqual({ notes: [], invalid: 2 })
   })
 
+  it.each([
+    ['kurzen Zeilen', 'a\n\n'],
+    ['Backslashes in CRLF-Text', '\\\\\\\r\n'],
+    ['Zeichen, die YAML nur maskiert schreibt', '\u2028\u0001'],
+    ['halben Ersatzzeichen und Umbrüchen', '\ud800\n']
+  ])('liest eine erlaubte Rückmeldung mit vollen Feldern aus %s wieder, auch nach git mit CRLF', async (_, unit) => {
+    const filled = (length: number): string => unit.repeat(length).slice(0, length - 1) + 'x'
+    const anchor = {
+      quote: filled(32_000),
+      headings: Array.from({ length: 6 }, () => filled(1000)),
+      before: filled(2000),
+      after: filled(2000),
+      startLine: 1,
+      endLine: Number.MAX_SAFE_INTEGER,
+      version: filled(128)
+    }
+    const saved = await saveReviewNote(storage, root, { ...create, anchor }, 'user')
+    if ('reason' in saved) throw new Error(saved.reason)
+    expect(await readReviewNotes(storage, root, path)).toEqual({ notes: [saved], invalid: 0 })
+    const status = { action: 'status', id: saved.note.id, version: saved.version, status: 'review' } as const
+    expect(await saveReviewNote(storage, root, status, 'user')).toMatchObject({ note: { anchor, status: 'review' } })
+    const file = join(folder(), saved.note.id + '.md')
+    await writeFile(file, (await readFile(file, 'utf8')).replaceAll('\n', '\r\n'))
+    expect(await readReviewNotes(storage, root, path)).toMatchObject({ notes: [{ note: { anchor } }], invalid: 0 })
+  })
+
+  // Der Kopf ist so lang, wie dieser Leser höchstens liest. Gemessen sind höchstens rund zwei
+  // Sekunden, neben anderen Testläufen sieben.
+  it.each([
+    ['verschachtelte Schlüssel', 'x: ' + '{'.repeat(184_990) + '}'.repeat(184_990)],
+    ['viele Schlüssel', Array.from({ length: 34_000 }, (_, index) => `s${index}: 1`).join('\n')],
+    ['viele Sammlungen hintereinander', '{}'.repeat(184_990)],
+    ['Leerzeilen nach verschachtelten Listen', '- '.repeat(92_000) + 'a' + '\n'.repeat(184_000)],
+    ['Leerzeilen nach verschachtelten Abschnitten', ': '.repeat(92_000) + 'a' + '\n'.repeat(184_000)],
+    ['Kommentare nach Leerzeilen', 'a: |\n  x\n' + '\n'.repeat(184_000) + ' #\n'.repeat(61_000)]
+  ])(
+    'lehnt einen bösartigen Kopf bis zur Grenze ab und hält dabei höchstens Sekunden auf: %s',
+    async (_, yaml) => {
+      await saveReviewNote(storage, root, create, 'user')
+      await writeFile(join(folder(), 'fremd.md'), `---\n${yaml}\n---\nText`)
+      const start = performance.now()
+      expect(await readReviewNotes(storage, root, path)).toMatchObject({ notes: [{ note: { body } }], invalid: 1 })
+      expect(performance.now() - start).toBeLessThan(15_000)
+    },
+    30_000
+  )
+
   it('folgt keiner umgelenkten Ablage innerhalb der Umgebung', async () => {
     await symlink(root, join(root, '.minimap'), process.platform === 'win32' ? 'junction' : 'dir')
     expect(await saveReviewNote(storage, root, create, 'user')).toEqual({ reason: 'outside' })

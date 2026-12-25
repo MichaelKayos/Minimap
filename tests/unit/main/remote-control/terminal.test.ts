@@ -1,12 +1,19 @@
 import { describe, it, expect, vi } from 'vitest'
-import type { SessionStatus } from '@src/shared/session'
+import type { SessionLocation, SessionStatus } from '@src/shared/session'
 import { absolutePath } from '@src/shared/brands'
 import { sid } from '@tests/fakes/session-id'
 import { terminalAccess } from '@src/main/remote-control/terminal'
 import { nativeComputer, page } from './native-computer'
 
+/** Ein Anbieter nur aus Daten, dessen Sessions anders als bei Claude Code als *Terminal* in der Liste stehen. */
+vi.mock('@src/shared/rename/prompt-patterns', async (original) => {
+  const module = await original<typeof import('@src/shared/rename/prompt-patterns')>()
+  const own = { ...module.claudePrompt, listedAs: 'terminal' }
+  return { ...module, promptPatterns: { ...module.promptPatterns, eigen: own } }
+})
+
 /** Ein verbundenes Terminal, dessen Eingabe, Lauf und Verbindung der Test ändert. */
-function connected(first: SessionStatus = 'free') {
+function connected(first: SessionStatus = 'free', providerId?: string, location: SessionLocation = 'background') {
   const environment = { path: absolutePath('/repo'), name: 'Repo' }
   const owner = page(1)
   const state = { attached: true, value: '', status: first, identity: 'eins' }
@@ -22,7 +29,7 @@ function connected(first: SessionStatus = 'free') {
     state.value = data === '\r' ? '' : data.slice(6, -6)
     return true
   })
-  const listed = async () => ({ location: 'background' as const, status: state.status })
+  const listed = async () => ({ location, status: state.status })
   const readOnly = { sequence: 0, status: 'free' as const, writable: false, turns: [] }
   const { sources } = nativeComputer()
   sources.registry = { environmentPages: () => [{ page: owner, environment }] }
@@ -33,7 +40,11 @@ function connected(first: SessionStatus = 'free') {
     beginPrompt: () => true
   })
   const terminal = terminalAccess(sources, async () => readOnly)
-  const access = terminal({ id: sid('a'), cwd: '/repo', archived: false, lastActivity: 1 }, environment, () => true)
+  const access = terminal(
+    { id: sid('a'), providerId, cwd: '/repo', archived: false, lastActivity: 1 },
+    environment,
+    () => true
+  )
   return { access, state, write, readOnly }
 }
 
@@ -41,7 +52,7 @@ it('sendet nur an die noch geöffnete Eingabe und lehnt Befehle und doppelte Ein
   const { access, state, write, readOnly } = connected()
   const shown = await access.read()
   expect(shown?.writable).toBe(true)
-  expect(await access.send('/exit', shown!.sequence)).toEqual({ reason: 'unsuited' })
+  expect(await access.send('/exit', shown!.sequence)).toEqual({ reason: 'command' })
   expect(await access.send('Weiter', shown!.sequence)).toEqual({ value: true })
   expect(await access.send('Weiter', shown!.sequence)).toEqual({ reason: 'changed' })
   const next = await access.read()
@@ -57,6 +68,29 @@ it('sendet nur an die noch geöffnete Eingabe und lehnt Befehle und doppelte Ein
   expect(await access.send('Falsch', next!.sequence)).toEqual({ reason: 'changed' })
   expect(await access.read()).toBe(readOnly)
   expect(write.mock.calls).toEqual([['\x1b[200~Weiter\x1b[201~'], ['\r'], ['\x1b']])
+})
+
+it.each(['claude', 'claude:2f0c7f0e-6c1e-4b59-9d6f-0d9f5b1f2a11'])('tippt einen Auftrag an %s', async (providerId) => {
+  const { access, write } = connected('free', providerId)
+  const { sequence } = (await access.read())!
+  expect(await access.send('Weiter', sequence)).toEqual({ value: true })
+  expect(write.mock.calls).toEqual([['\x1b[200~Weiter\x1b[201~'], ['\r']])
+})
+
+it('tippt mit dem Muster des Anbieters der Session, nicht mit dem von Claude Code', async () => {
+  const { access, write } = connected('free', 'eigen', 'terminal')
+  const { sequence } = (await access.read())!
+  expect(await access.send('Weiter', sequence)).toEqual({ value: true })
+  expect(write).toHaveBeenCalledTimes(2)
+})
+
+it.each(['unbekannt'])('lehnt einen Auftrag an %s ohne Muster ab und tippt nichts; Tasten gehen', async (id) => {
+  const { access, write } = connected('free', id)
+  const { sequence, writable } = (await access.read())!
+  expect(writable).toBe(false)
+  expect(await access.send('Weiter', sequence)).toEqual({ reason: 'unsuited' })
+  expect(write).not.toHaveBeenCalled()
+  expect(await access.act({ id: 'a', decision: 'key', key: 'escape', sequence })).toEqual({ value: true })
 })
 
 describe('Strg+C meint das Laufende, nicht einen Bildschirm', () => {
@@ -105,3 +139,15 @@ describe('Strg+C meint das Laufende, nicht einen Bildschirm', () => {
     expect(await press(access, 'interrupt', now.sequence)).toEqual({ value: true })
   })
 })
+
+it.each(['# Titel', '!ls', '\n /exit'])(
+  'nennt den Anfang als Grund, wenn der Auftrag als Befehl gälte: %s',
+  async (text) => {
+    const { access, write } = connected()
+    const { sequence } = (await access.read())!
+    expect(await access.send(text, sequence)).toEqual({ reason: 'command' })
+    expect(write).not.toHaveBeenCalled()
+    // Der Stand bleibt gültig: Der verbesserte Auftrag geht gleich hinaus.
+    expect(await access.send('Weiter', sequence)).toEqual({ value: true })
+  }
+)

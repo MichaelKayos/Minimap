@@ -68,7 +68,7 @@ export function nativeComputer({
     registry: { environmentPages: () => windows.map((page) => ({ page, environment: registry.environmentOf(page)! })) },
     permitted: () => true,
     promptText: catalogueTexts('de'),
-    log: { error: vi.fn() },
+    log: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
     start: {
       account: () => 'claude',
       worktrees: { available: async () => true, create: async () => ({ reason: 'worktree' }) }

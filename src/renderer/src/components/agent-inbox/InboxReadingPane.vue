@@ -4,6 +4,7 @@ import { useMessages } from '../../composables/use-i18n'
 import type { InboxMessage } from '../../../../shared/agent-inbox/model'
 import type { AgentProfile } from '../../../../shared/agent-profiles/model'
 import { useInboxViewStore } from '../../stores/inbox-view'
+import InboxAgentWork from './InboxAgentWork.vue'
 import InboxLiveDelivery from './InboxLiveDelivery.vue'
 import InboxMessageDeliveries from './InboxMessageDeliveries.vue'
 import InboxConversation from './InboxConversation.vue'
@@ -48,7 +49,9 @@ defineExpose({
       </button>
       <InboxChatActions :key="thread.id" :thread="thread"
     /></template>
-    <template #message-actions="{ message }"><InboxMessageDeliveries :message="message" /></template>
+    <template #message-actions="{ message, thread }"
+      ><InboxMessageDeliveries :message="message" /><InboxAgentWork :message="message" :thread="thread"
+    /></template>
     <template #timeline-end="{ thread }"><InboxLiveDelivery :thread="thread" /></template>
     <template #footer="{ thread }">
       <InboxChatActions v-if="thread.lifecycle === 'archived'" :key="thread.id" :thread="thread" footer />

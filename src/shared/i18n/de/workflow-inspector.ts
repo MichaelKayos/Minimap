@@ -53,6 +53,8 @@ export const workflowInspector = {
   reuseCancel: 'Abbrechen',
   reuseConfirm: 'Einmal senden',
   sessionName: 'Name oder Session-ID',
+  /** Hinter einer gesperrten Session in der Auswahl. */
+  sessionUnsupported: 'Eingabe im Terminal nicht erkannt',
   provider: 'Anbieter',
   model: 'Modell',
   effort: 'Aufwand',

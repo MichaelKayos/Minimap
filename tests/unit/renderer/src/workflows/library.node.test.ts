@@ -2,7 +2,7 @@ import { it, expect } from 'vitest'
 import { de } from '@src/shared/i18n/de'
 import { en } from '@src/shared/i18n/en'
 import { validateWorkflow } from '@src/shared/workflows/validation'
-import { libraryTemplates, filteredEntries, comparison } from '@src/renderer/src/workflows/library'
+import { libraryTemplates, filteredEntries, comparison, libraryError } from '@src/renderer/src/workflows/library'
 import { workflowFile } from '@src/shared/workflows/autopilots/library'
 import { workflowPreview } from '@src/shared/workflows/preview'
 import { portable } from '@src/shared/workflows/portable'
@@ -64,4 +64,12 @@ it('zeigt Konfiguration und Kanten beider Fassungen und verwirft unsichere Datei
   expect(view.flows).toContain(doc.flows[0]?.sourceId)
   expect(workflowFile('../leer')).toBeUndefined()
   expect(workflowFile('Review')).toBe('Review.bpmn')
+})
+it.each([
+  [de, 'Minimap kann das XML dieser Datei nicht lesen. Ein einzelnes & darin muss als &amp; stehen.'],
+  [en, 'Minimap cannot read the XML of this file. A single & in it must be written as &amp;.']
+])('sagt bei unlesbarem XML, woran es liegen kann und wie ein loses & zu schreiben ist', (messages, sentence) => {
+  const t = messages.workflows.library
+  expect(libraryError({ reason: 'xml', entry: 'a.bpmn' }, t)).toBe(sentence)
+  expect(libraryError({ reason: 'unsupported', entry: 'a.bpmn' }, t)).toBe(t.invalid)
 })

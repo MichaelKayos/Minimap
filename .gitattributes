@@ -10,6 +10,9 @@ fixtures/workflow-board/import/quelle/Formate/*Windows.md -text
 # Gebündelte Diagramm-Kommandos: erzeugt mit `npm run diagrams:build`, im Diff eingeklappt.
 .claude/skills/explain-system/diagrams.mjs linguist-generated -diff
 
+# Vorlage des Projekt-Kits: erzeugt mit `npm run kit:build`, lesbar und darum mit Diff.
+packages/project-kit/kit.mjs.txt linguist-generated
+
 *.png binary
 *.jpg binary
 *.ico binary

@@ -2,7 +2,8 @@
 import { describe, expect, it } from 'vitest'
 import * as v from 'valibot'
 import { parse } from 'yaml'
-import { newRecord, parseRecord, writeRecord } from '@src/main/pull-requests/records'
+import { newRecord, writeRecord } from '@src/main/pull-requests/records'
+import { parseRecord } from '@src/shared/pull-request-record'
 import type { PrPlatform } from '@src/shared/pr-platform'
 
 const head = 'a'.repeat(40)
@@ -103,6 +104,14 @@ describe('Datensatz mit Azure DevOps', () => {
     if (!text.includes(from)) throw Error(from)
     return text.replace(from, () => to)
   }
+  it('bleibt bei einem Verweis im YAML ungelesen, wie jede Akte (KIT-13)', () => {
+    expect(parseRecord(change('branch: feature/csv', 'branch: &b feature/csv\nfremd: *b'))).toBeUndefined()
+  })
+  it('nennt Fehler im YAML und verliert den Block dabei nie still', () => {
+    const doubled = parseRecord(change('github: null', 'github: null\ngithub: null'))
+    expect(doubled).toMatchObject({ faultyYaml: true, item: { platform: { kind: 'azure-devops', number: 12 } } })
+    expect(parseRecord(change('azure_devops:', 'azure_devops: null\nazure_devops:'))?.item.platform).not.toBeNull()
+  })
   it.each([
     ['ein Block in Fassung 3', change('schema_version: 4', 'schema_version: 3')],
     ['ein Block in Fassung 2', change('schema_version: 4', 'schema_version: 2')],

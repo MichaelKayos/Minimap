@@ -19,6 +19,7 @@ import { targets } from '@src/shared/provider-settings'
 import type { AutopilotTemplate } from '@src/shared/workflows/autopilot-template'
 import type { WorkflowDefinition } from '@src/shared/workflows/model'
 import { fakePage } from '@tests/fakes/connection'
+import { noEcsModel } from '@tests/fakes/ecs-model'
 import { memoryJournal } from '@tests/fakes/event-journal'
 import { recordingEvents } from '@tests/fakes/event-sink'
 import { memoryFiles } from '@tests/fakes/memory-files'
@@ -95,6 +96,7 @@ export function proposalHarness({
       ...noShow,
       views: fakeViewWindows().views,
       capture: fakeWindowCapture().capture,
+      ecsModel: noEcsModel,
       autopilots: { proposals: () => service, nameOf },
       words: () => ({ page: de.sidebar.pageContext, status: de.status })
     }),

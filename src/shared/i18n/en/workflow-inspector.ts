@@ -53,6 +53,8 @@ export const workflowInspector = {
   reuseCancel: 'Cancel',
   reuseConfirm: 'Send once',
   sessionName: 'Name or session ID',
+  /** After a disabled session in the choice. */
+  sessionUnsupported: 'terminal input not recognized',
   provider: 'Provider',
   model: 'Model',
   effort: 'Effort',

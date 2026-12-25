@@ -11,6 +11,7 @@
     "vite.config.web.ts",
     "vite.config.phone.ts",
     "scripts/clickdummy/vite.config.ts",
+    "scripts/package/project-kit-entry.ts",
     "src/main/**/*.ts",
     "src/preload/**/*.ts",
     "src/shared/**/*.ts",

@@ -5,7 +5,7 @@ import { request } from 'node:https'
 import type { IncomingHttpHeaders } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { listen, serveRemote } from '@src/main/adapters/remote-control'
 import { identity, pairing } from '@src/main/adapters/remote-control/identity'
 import { pageFiles } from '@src/main/adapters/remote-control/page-files'
@@ -120,5 +120,27 @@ describe('Handyseite vom lokalen Server', () => {
     expect(result.url).not.toMatch(/:47831$/)
     expect(await readdir(own)).toEqual(['local.pem'])
     result.dispose()
+  })
+
+  it('beendet die Einladung, wenn der Server gar nicht erst entsteht: Zertifikat und Schlüssel passen nicht zusammen', async () => {
+    const own = join(folder, 'falscher-schluessel')
+    const [one, other] = [await identity(join(own, 'a'), ['127.0.0.1']), await identity(join(own, 'b'), ['127.0.0.1'])]
+    if (!one || !other) throw Error('Kein Zertifikat')
+    await writeFile(join(own, 'cert.pem'), one.cert)
+    await writeFile(join(own, 'key.pem'), other.key)
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
+    try {
+      const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn() }
+      const place = { pageRoot: join(folder, 'phone'), folder: own, addresses: ['127.0.0.1'], port: 0 }
+      const result = await serveRemote(fakeRemoteChat(), () => Buffer.alloc(0), 'linux', place, log)
+      expect(result).toEqual({ reason: 'certificate' })
+      vi.advanceTimersByTime(31 * 60_000)
+      expect(log.info.mock.calls.map(([, details]) => details)).toEqual([
+        { reason: 'invitation-ended', cause: 'stopped' }
+      ])
+      expect(vi.getTimerCount()).toBe(0)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:mm="urn:minimap:workflows:1" targetNamespace="urn:example">
+  <process id="kasse-abschluss" name="Kassenabschluss" isExecutable="false">
+    <startEvent id="Start"/>
+    <userTask id="Pruefen" name="Prüfen" mm:settings="{&quot;completion&quot;:&quot;confirmation&quot;}"/>
+    <endEvent id="Ende"/>
+    <sequenceFlow id="Hin" sourceRef="Start" targetRef="Pruefen"/>
+    <sequenceFlow id="Weg" sourceRef="Pruefen" targetRef="Ende"/>
+  </process>
+</definitions>

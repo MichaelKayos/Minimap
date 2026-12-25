@@ -1,35 +1,15 @@
 // Linux-Paketprobe ohne Display: echter Hauptprozess, Git und Statusabfrage,
 // eigenes HOME mit nachgebautem Claude. Es gibt keine abholbaren Tickets.
 import assert from 'node:assert/strict'
-import { execFileSync, spawn } from 'node:child_process'
+import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { setTimeout as delay } from 'node:timers/promises'
 import electron from 'electron'
-import { installFakeClaude } from '../fake-claude/install.mjs'
-
-async function environment(home, root) {
-  const bin = await installFakeClaude(home)
-  const claude = join(home, '.claude')
-  await mkdir(claude)
-  const trusted = JSON.stringify({ projects: { [root]: { hasTrustDialogAccepted: true } } })
-  await writeFile(join(claude, '.claude.json'), trusted)
-  // Bash liest im Login die systemweite PATH-Vorgabe vor dem eigenen Profil.
-  await writeFile(join(home, '.bash_profile'), 'export PATH="$HOME/bin:$PATH"\n')
-  const env = {
-    HOME: home,
-    PATH: bin + ':/usr/bin:/bin',
-    SHELL: '/bin/bash',
-    LANG: 'C.UTF-8',
-    XDG_CONFIG_HOME: join(home, 'config'),
-    XDG_CACHE_HOME: join(home, 'cache'),
-    CLAUDE_CONFIG_DIR: claude
-  }
-  return env
-}
+import { autopilotProject } from './environment.mjs'
 
 function readyEvent(line) {
   if (!line.trim()) return false
@@ -56,22 +36,7 @@ async function measureAndInterrupt(child) {
 }
 
 async function probe(home) {
-  const root = join(home, 'projekt')
-  execFileSync('git', ['init', '-q', root])
-  execFileSync('git', [
-    '-C',
-    root,
-    '-c',
-    'user.name=Test',
-    '-c',
-    'user.email=test@example.com',
-    'commit',
-    '-q',
-    '--allow-empty',
-    '-m',
-    'Test'
-  ])
-  const env = await environment(home, root)
+  const { root, env } = await autopilotProject(home)
   const child = spawn(electron, ['.', 'autopilot', root, '--json', '--ozone-platform=headless'], {
     env,
     stdio: ['ignore', 'pipe', 'inherit']

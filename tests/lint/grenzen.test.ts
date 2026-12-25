@@ -7,12 +7,12 @@ import { matchesGlob } from 'node:path'
 import { sources } from './quellen'
 import { describe, expect, it } from 'vitest'
 import { eslintWithoutTypes } from './ohne-typen'
-import { appShellAdapter, platformChoice } from '../../eslint.config.js'
+import { appShellAdapter, electronExceptions, platformChoice } from '../../eslint.config.js'
 import { findings, probe } from './proben'
 
-/** `electron` im Hauptprozess außerhalb von app/ und adapters/electron/ (architecture/31). */
+/** `electron` im Hauptprozess außerhalb von adapters/electron/ und der Ausnahmeliste (architecture/31, agenten-zugriff/37). */
 const electronImport = expect.stringMatching(
-  /^no-restricted-imports: .*electron steht im Hauptprozess nur in src\/main\/app/
+  /^no-restricted-imports: .*electron steht im Hauptprozess nur in src\/main\/adapters\/electron und in den Dateien aus electronExceptions/
 )
 
 const scripts = sources
@@ -277,8 +277,9 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
         expect.stringMatching(/^no-restricted-syntax: ipcMain steht nur/)
       ])
     }
-    expect(await findings(probe.app, named)).toEqual([])
-    // Die IPC-Schicht darf ipcMain, electron selbst aber nicht (architecture/31, ohne Ausnahme seit architecture/93).
+    // Der Zusammenbau und die IPC-Schicht dürfen ipcMain, electron selbst aber nicht (architecture/31), im Zusammenbau außer in den
+    // Dateien der Ausnahmeliste (agenten-zugriff/37).
+    expect(await findings(probe.app, named)).toEqual([electronImport])
     expect(await findings(probe.ipc, named)).toEqual([electronImport])
     // Die Hülle der App reicht ipcMain an den Zusammenbau (architecture/64); die übrigen Electron-Adapter nicht.
     expect(await findings(appShellAdapter, named)).toEqual([])
@@ -298,27 +299,32 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
           expect.stringMatching(/^no-restricted-syntax: app\.getPath, app\.getAppPath, app\.getVersion/)
         ])
       }
-      expect(await findings(probe.app, code)).toEqual([])
+      expect(await findings(probe.app, code)).toEqual([electronImport])
       expect(await findings(appShellAdapter, code)).toEqual([])
       expect(await findings(probe.mainTest, code)).toEqual([])
     }
   )
 
-  describe('electron im Hauptprozess nur in app/ und adapters/electron/ (architecture/31)', () => {
+  describe('electron im Hauptprozess nur in adapters/electron/ und der Ausnahmeliste (architecture/31, agenten-zugriff/37)', () => {
     const imports = [
       "import { app } from 'electron'\nexport const x = app\n",
       "import type { WebContents } from 'electron'\nexport type X = WebContents\n",
       "import { app } from 'electron/main'\nexport const x = app\n"
     ]
 
-    it.each([probe.environment, probe.page, probe.workflow, probe.platformAdapter, probe.claudeDataAdapter])(
-      'verbietet %s den Import, auch als Typ',
-      async (file) => {
-        for (const code of imports) {
-          expect(await findings(file, code)).toEqual([electronImport])
-        }
+    it.each([
+      probe.app,
+      probe.environment,
+      probe.page,
+      probe.workflow,
+      probe.platformAdapter,
+      probe.ptyAdapter,
+      probe.claudeDataAdapter
+    ])('verbietet %s den Import, auch als Typ', async (file) => {
+      for (const code of imports) {
+        expect(await findings(file, code)).toEqual([electronImport])
       }
-    )
+    })
 
     it('behält daneben die übrigen Einschränkungen der Ordner', async () => {
       const sdk = "import { listSessions } from '@anthropic-ai/claude-agent-sdk'\nexport const x = listSessions\n"
@@ -340,13 +346,24 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
       ])
     })
 
-    it('erlaubt den Import im Zusammenbau, im Electron-Adapter und in Tests', async () => {
+    it('erlaubt den Import im Electron-Adapter und in Tests', async () => {
       for (const code of imports) {
-        expect(await findings(probe.app, code)).toEqual([])
         expect(await findings(probe.electronAdapter, code)).toEqual([])
         expect(await findings(probe.mainTest, code)).toEqual([])
         expect(await findings('src/main/adapters/platform/probe.test.ts', code)).toEqual([])
       }
+    })
+
+    it('erlaubt den Import in jeder Datei der Ausnahmeliste, wie sie heute ist', async () => {
+      for (const file of electronExceptions) {
+        expect(await findings(file, readFileSync(file, 'utf8'))).toEqual([])
+      }
+    })
+
+    it('die Ausnahmeliste nennt nur Dateien, die electron noch importieren', () => {
+      const users = sources.filter(({ text }) => /from 'electron(\/[a-z]+)?'/.test(text)).map(({ file }) => file)
+
+      expect(electronExceptions.filter((file) => !users.includes(file))).toEqual([])
     })
 
     it('lässt die Dateien der Ausnahmeliste so, wie sie sind, aber nicht mit einem Import mehr', async () => {

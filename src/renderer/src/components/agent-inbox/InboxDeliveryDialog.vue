@@ -74,7 +74,7 @@ async function act(row: Delivery, action: DeliveryControl['action']): Promise<vo
           {{
             t.inbox.delivery.from(
               t.inbox.kinds[message.kind],
-              nameOf(message.from, inbox.profiles, t.inbox.owner),
+              nameOf(message.from, inbox.recipients, t.inbox.owner),
               time(Date.parse(message.createdAt))
             )
           }}

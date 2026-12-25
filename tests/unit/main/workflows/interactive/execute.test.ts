@@ -104,6 +104,12 @@ it('nennt einen Schritt, den der Nutzer nach einem Halt am Limit wiederholt (meh
   expect(send).toHaveBeenLastCalledWith(expect.objectContaining({ pastLimit: false }))
 })
 
+it('lässt den Schritt mit Grund scheitern, wenn Minimap die Eingabe der Session nicht erkennt (REL-36, REL-39)', async () => {
+  const { execute, send } = setup('prompt')
+  send.mockResolvedValueOnce({ reason: 'unsupported-session' } as never)
+  expect((await execute()).value).toEqual({ kind: 'fail', blockedBy: 'unsupported-session' })
+})
+
 describe('Interaktive Workflow-Aufträge', () => {
   it('stellt die aufgelöste Anweisung einmal zu und verlangt eine korrelierte ausdrückliche Bestätigung', async () => {
     const { send, execute, answer } = setup('prompt')

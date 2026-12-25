@@ -42,6 +42,7 @@ function checked(text: string): TransferData | LibraryProblem {
   try {
     const data = decode(text)
     if (!data) return failure('invalid')
+    if ('reason' in data) return failure(data.reason)
     if (unsafe(data)) return failure('sensitive')
     if (data.summary.requirements.length > 500) return failure('too-large')
     return data

@@ -21,7 +21,7 @@ Festgehalten in [ADR 0034](../../docs/adr/0034-agenten-api-nach-anwendungsfaelle
 
 - **Q1 Wörter (D1):** Ein Minimap-Agent ist eine stabile Identität. Der Chat ist das Gespräch zwischen Mensch und Agent in der Oberfläche. Eine Session ist die technische Ausführung beim Anbieter, und ein Chat kann mehrere haben. Der Faden der Inbox geht im Chat auf.
 - **Q2 Ansicht ohne Rückfrage (D2, E3):** Eigene Agenten lesen die Ansicht ohne Frage. Ist „Seite mitsenden“ in einem Fenster aus, liest kein eigener Agent dessen Ansicht. Der Schalter gilt je Fenster, wie heute (Nachfrage). Fremde Agenten fragen immer.
-- **Q3 Fremde Agenten (D3):** Ein benanntes Client-Token, das der Nutzer einmal erteilt und einzeln widerruft (`minimap auth`). Es gilt für CLI und MCP.
+- **Q3 Fremde Agenten (D3):** Ein benanntes Client-Token, das der Nutzer einmal erteilt und einzeln widerruft (`minimap token`, im Grilling noch `minimap auth`; ADR `0059-kern-ohne-fenster-mit-lokaler-tuer`). Es gilt für CLI und MCP.
 - **Q4 Lokale Tür (D4):** eine eigene versionierte Tür (Socket oder Named Pipe nur für den Nutzer). Sie spricht nur den Katalog mit `AGENT_API_VERSION` und läuft unabhängig vom Endpunkt. Das beantwortet architecture/116 für die CLI.
 - **Q5 Programm der CLI (D5):** ein eigenes schlankes Programm (Node SEA).
 - **Q6 Ein Server (D6):** `minimap`. `extensions` und `inbox` gehen später mit Übergangszeit darin auf, nicht in Anwendungsfall 1.

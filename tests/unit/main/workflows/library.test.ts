@@ -124,6 +124,18 @@ describe('Projektbibliothek', () => {
     expect(await library.open(published)).toEqual(published)
     expect(value(await library.list()).items).toHaveLength(3)
   })
+  it('nimmt eine veröffentlichte Fassung auch mit CRLF, wie sie ein Windows-Klon hat', async () => {
+    const { library, raw } = setup()
+    const base = value(await library.open({ file }))
+    const published = value(await library.publish({ ...base, version: 'v1' }))
+    const { text } = value(await raw.read(published.file))
+    expect(text).toContain('\n')
+    const { version } = value(await raw.save(published.file, text.replaceAll('\n', '\r\n'), published.revision))
+    const cloned = { ...published, revision: version }
+    expect(await library.open(published)).toEqual(cloned)
+    expect(await library.version({ id: 'review', version: 'v1' })).toEqual(cloned)
+    expect(value(await library.list()).problems).toEqual([])
+  })
   it('verweigert geänderte Veröffentlichungen auch unter derselben Versionsnummer', async () => {
     const { library, raw } = setup()
     const base = value(await library.open({ file }))

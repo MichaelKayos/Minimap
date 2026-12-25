@@ -128,6 +128,7 @@ const NEW_SKILLS = [
   'analyze-incident',
   'define-requirements',
   'evaluate-outcome',
+  'factory',
   'frame-problem',
   'improve-value-stream',
   'intake-work',

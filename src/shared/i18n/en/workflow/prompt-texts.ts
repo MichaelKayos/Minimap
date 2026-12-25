@@ -44,6 +44,7 @@ export const promptTexts: Messages['workflow']['promptTexts'] = {
     workflow: 'Workflow task',
     autopilot: 'Autopilots',
     handover: 'Taken over from a session',
+    agent: 'Minimap agent',
     mail: 'Mail',
     ollama: 'Ollama',
     'ollama-result': 'Ollama: tool results',

@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import * as v from 'valibot'
 import { expect, it } from 'vitest'
-import { parseRecord } from '../../../scripts/lib/pr-record.mjs'
+import { parseRecordFile } from '../../../scripts/lib/pr-record.mjs'
 
 const folder = join(process.cwd(), '.minimap', 'pull-requests')
 const stages = ['ideation', 'design', 'refinement', 'in-development', 'in-review']
@@ -18,7 +18,7 @@ const Meta = v.object({
 /** Was an der Akte nicht stimmt, sonst leer. */
 function problem(name: string, text: string): string {
   try {
-    const meta = v.safeParse(Meta, parseRecord(text)?.meta)
+    const meta = v.safeParse(Meta, parseRecordFile(text)?.meta)
     if (!meta.success)
       return `${name}: ${meta.issues.map((issue) => `${v.getDotPath(issue) ?? 'Frontmatter'}: ${issue.message}`).join('; ')}`
     return `${meta.output.id}.md` === name ? '' : `${name}: Die ID ${meta.output.id} passt nicht zum Dateinamen`

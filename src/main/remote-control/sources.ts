@@ -62,7 +62,7 @@ export interface RemoteSources {
   pullSessions: () => PullSessions | undefined
   /** Die Prompttexte aus dem einen Dienst, für die Übergabe an einen neuen Chat (remote-control/11). */
   promptText: PromptTextOf
-  log: Pick<Logger, 'error'>
+  log: Pick<Logger, 'info' | 'warn' | 'error'>
   list: Pick<
     Sessions,
     | 'onListed'

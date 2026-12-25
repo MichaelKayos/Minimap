@@ -6,6 +6,7 @@ import { readBpmn, writeBpmn, type BpmnMetadata } from '../../../shared/workflow
 import { ns, parseDocument } from '../../../shared/workflows/bpmn/xml'
 import type { WorkflowDefinition } from '../../../shared/workflows/model'
 import { calls, portable, requirements } from '../../../shared/workflows/portable'
+import { exceedsFile } from '../files'
 import { sensitive } from '../runs/storage'
 
 const manifest = v.strictObject({
@@ -83,12 +84,20 @@ function unpack(text: string): TransferData | undefined {
   return { model, summary, subprocesses: children }
 }
 
-export function decode(text: string): TransferData | undefined {
-  if (new TextEncoder().encode(text).length > maxTransferBytes) return undefined
+/**
+ * Der Import-Dialog nennt dieselbe Ursache wie die Bibliothek: `too-large`, wenn der Text über der Importgrenze liegt
+ * oder sein XML sich nicht übernehmen lässt und er für eine Datei der Bibliothek zu groß ist; `xml`, wenn sich schon das
+ * XML nicht lesen lässt. Lesbares nimmt er auch darüber an, denn Minimap schreibt es neu. Sonst `undefined`.
+ */
+export function decode(text: string): TransferData | { reason: 'xml' | 'too-large' } | undefined {
+  if (new TextEncoder().encode(text).length > maxTransferBytes) return { reason: 'too-large' }
   const source = text.trim()
   if (source.startsWith('{')) return unpack(source)
   const xml = readBpmn(source)
-  if ('reason' in xml) return undefined
+  if ('reason' in xml) {
+    if (exceedsFile(text)) return { reason: 'too-large' }
+    return xml.reason === 'xml' ? { reason: xml.reason } : undefined
+  }
   const model = portable(xml.definition)
   if (model) return { model, summary: describe(model, false), metadata: xml.metadata, subprocesses: [] }
 }

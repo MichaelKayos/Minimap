@@ -16,7 +16,7 @@ import { nodeGitFiles as gitFiles } from '@src/main/adapters/node-files/git-file
 import { environmentFiles as files } from '@src/main/adapters/node-files/text-files'
 import { createInboxScanner } from '@src/main/agent-inbox/scan'
 import type { ExchangeCommand } from '@src/shared/agent-inbox/exchange'
-import { readProfile } from '@src/main/agent-profiles'
+import { readProfile } from '@src/shared/agent-profiles/read'
 
 describe('Lokaler Austausch von Inbox-Inhalten', { timeout: 30000 }, () => {
   let directory: string, root: AbsolutePath, other: AbsolutePath, threadId: string

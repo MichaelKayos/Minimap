@@ -3,8 +3,9 @@ import { describe, expect, it } from 'vitest'
 import { hostAllowed, isEndpointPort, serverOfPath } from '@src/shared/mcp/endpoint'
 
 describe('Host des Endpunkts', () => {
-  it('lässt 127.0.0.1 und localhost mit dem eigenen Port zu', () => {
+  it('lässt 127.0.0.1, [::1] und localhost mit dem eigenen Port zu', () => {
     expect(hostAllowed('127.0.0.1:47615', 47615)).toBe(true)
+    expect(hostAllowed('[::1]:47615', 47615)).toBe(true)
     expect(hostAllowed('localhost:47615', 47615)).toBe(true)
     expect(hostAllowed('LOCALHOST:47615', 47615)).toBe(true)
   })
@@ -17,7 +18,10 @@ describe('Host des Endpunkts', () => {
   it('weist einen anderen Port, fehlenden Port und fehlenden Host ab', () => {
     expect(hostAllowed('127.0.0.1:8080', 47615)).toBe(false)
     expect(hostAllowed('127.0.0.1', 47615)).toBe(false)
-    expect(hostAllowed('[::1]:47615', 47615)).toBe(false)
+    expect(hostAllowed('[::1]:8080', 47615)).toBe(false)
+    expect(hostAllowed('[::1]', 47615)).toBe(false)
+    expect(hostAllowed('::1:47615', 47615)).toBe(false)
+    expect(hostAllowed('[::]:47615', 47615)).toBe(false)
     expect(hostAllowed(undefined, 47615)).toBe(false)
   })
 })

@@ -19,7 +19,8 @@ export const reviewHandoff = {
   target: 'Destination for this request',
   choose: 'Select a session',
   new: 'New terminal session in the project folder',
-  insertHint: 'Only open, idle sessions are available. Send the pasted request yourself in the terminal.',
+  insertHint:
+    'Only open, idle sessions whose input Minimap recognizes (currently Claude Code). Send the pasted request yourself in the terminal.',
   startHint:
     'Starting the session sends the visible request as its first message. Permissions require manual approval.',
   insert: 'Paste into terminal',
@@ -28,6 +29,8 @@ export const reviewHandoff = {
   copied: 'Request copied. Nothing was sent.',
   failed: 'Could not prepare the request.',
   blocked: 'Session unavailable. Check your destination.',
+  notEmpty:
+    "Nothing pasted: the session's input is not empty, or the terminal is showing something else. Clear the input or go back to the session, then paste again.",
   outdated: 'Feedback is outdated or could not be verified. Review the selection again.',
   pasted: 'Question pasted. Send it yourself in the terminal.',
   inserted: 'Request pasted and still unsent. Save this version for comparison?',

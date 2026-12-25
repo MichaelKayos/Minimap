@@ -12,7 +12,7 @@ import { interactionOperations } from '@src/shared/plugins/interactions/operatio
 
 describe('Operationen der Erweiterung interactions', () => {
   it('der Katalog nennt je Werkzeug eine, mit genau dessen Eingabe, nur für eigene Läufe', () => {
-    expect(AGENT_API_VERSION).toBe('1.5')
+    expect(AGENT_API_VERSION).toBe('1.6')
     expect(interactionOperations).toHaveLength(INTERACTION_TOOLS.length)
     for (const tool of INTERACTION_TOOLS) {
       const operation = AGENT_OPERATIONS.find(({ id }) => id === OPERATION_OF_TOOL[tool])

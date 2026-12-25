@@ -1,5 +1,6 @@
 import type { InboxSnapshot } from '../../shared/agent-inbox/model'
 import type { AgentProfile } from '../../shared/agent-profiles/model'
+import { SHIPPED_AGENT_ADDRESS } from '../../shared/agent-profiles/shipped-agent'
 import type { InboxAccessSnapshot } from '../../shared/agent-inbox/access'
 import type { Delivery } from '../../shared/agent-inbox/delivery'
 import type { InboxClaimRow } from './claim-ledger'
@@ -17,6 +18,12 @@ export type DispatchSource = {
   manual: boolean
   reviewRequired?: boolean
   resumeOf?: string
+  /**
+   * Der Empfänger hat die Kennung des mitgelieferten Agenten, und unter seiner Adresse steht im Chat schon eine
+   * Antwort auf die Nachricht. Ohne Anspruch ist sie nicht von ihm: Ein neues Profil mit dieser Kennung übernimmt
+   * nichts, was der Agent beantwortet hat. Bei jedem anderen Profil ist sie seine eigene und hält keinen Anspruch auf.
+   */
+  answered?: boolean
 }
 export type Candidate = DispatchSource & { claim: InboxClaimRow; blocker?: InboxClaimRow | undefined }
 type State = Pick<Delivery, 'status' | 'reason' | 'blockedBy'>
@@ -55,7 +62,11 @@ export function candidates(snapshot: InboxScan, publications: PendingPublication
       if (!eligiblePublication(publication, message, thread, access.trust)) continue
       for (const target of message.to) {
         const choice = recipient(snapshot.profiles, message, target, access)
-        if (choice && thread.participants.includes(target)) found.push({ ...choice, thread, message, publication })
+        if (!choice || !thread.participants.includes(target)) continue
+        const answered =
+          target === SHIPPED_AGENT_ADDRESS &&
+          thread.messages.some(({ from, replyTo }) => from === target && replyTo === message.id)
+        found.push({ ...choice, thread, message, publication, answered })
       }
     }
   }

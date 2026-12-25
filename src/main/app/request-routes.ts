@@ -9,6 +9,7 @@ import { accountTurns } from '../providers'
 import type { AppCommands } from '../ports/menu-host'
 import type { AppParts } from './app-parts'
 import { explorerParts } from './explorer-parts'
+import { composeMinimapAgents } from './minimap-agents-parts'
 import { nativeTools } from './native-lifecycle'
 import type { hostOf } from './extension-host-parts'
 import { profileRoutes } from './route-resources'
@@ -57,6 +58,29 @@ function sameNames({ parts, base, core, window, work }: Built) {
   }
 }
 
+/** Die Laufzeit der Minimap-Agenten (agents-actors-and-personas/71); sie endet vor den Fenstern. */
+function minimapAgentsOf({ parts, base, core, window }: Built) {
+  const { appFiles, log, own, prompts, settings, endpointParts } = base
+  const server = parts.agentApiServer?.(appFiles)
+  return own(
+    composeMinimapAgents({
+      files: parts.files,
+      log,
+      key: parts.agentJournalKey(appFiles),
+      prompts,
+      contributions: core.contributions,
+      events: core.localEvents,
+      server: () => (settings.get('mcpServerMinimap') ? server : undefined),
+      tokenOfAgent: endpointParts.tokenOfAgent,
+      accounts: core.unattendedAccount,
+      agentOf: (id) => core.providers.agent(id),
+      policy: core.policy,
+      ownership: core.ownership,
+      gate: window.agentApi.gate
+    })
+  )
+}
+
 /** Meldet die Routen an (der Abbau meldet sie über `own` wieder ab) und startet danach den Erweiterungs-Host. */
 export function routeRequests(built: Built): void {
   const { parts, base, core, window, work, hosted } = built
@@ -82,6 +106,7 @@ export function routeRequests(built: Built): void {
     clientTokens: window.agentApi.clientTokens,
     connectProposals: window.agentApi.connectProposals,
     agentDoor: window.agentApi.agentDoor,
+    minimapAgents: minimapAgentsOf(built),
     ...(parts.imports && { imports: own(createImports(parts.imports(direct.appFiles.file('outside-file-sync')))) }),
     automaticReview: own(
       wireReviews({ board, boardConfig, reviewProfile, nativeSessions, files, registry, events, log, git, reviewer })

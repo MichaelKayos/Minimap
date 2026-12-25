@@ -18,6 +18,7 @@
       "@src/*": ["./src/*"],
       "@tests/*": ["./tests/*"],
       "@fixtures/*": ["./fixtures/*"],
+      "@scripts/*": ["./scripts/*"],
       "@clickdummy/*": ["./scripts/clickdummy/*"],
       "@minimap/extension-api": ["./packages/extension-api/index.d.ts"]
     }

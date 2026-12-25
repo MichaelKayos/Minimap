@@ -1,7 +1,7 @@
 // Protokolle aus Haupt- und Renderer-Prozess in die Ausgabe des Laufs und in die Fehler des laufenden Falls
 // (testarchitektur/75); aus harness.mjs herausgezogen.
 import { appendFileSync } from 'node:fs'
-import { recordMainLine, recordPageError, recordRendererLine } from './logged-errors.mjs'
+import { noteAppLaunch, recordMainLine, recordPageError, recordRendererLine } from './logged-errors.mjs'
 
 /**
  * Gibt Warnungen und Fehler aus Haupt- und Renderer-Prozess aus (wie `captureMainProcessLogs`) und sammelt die
@@ -10,6 +10,7 @@ import { recordMainLine, recordPageError, recordRendererLine } from './logged-er
  * @param {import('@playwright/test').ElectronApplication} app
  */
 export function forwardLogs(app) {
+  noteAppLaunch()
   /** @param {'main' | 'renderer'} source @param {import('@playwright/test').ConsoleMessage} message @param {string} level */
   const show = (source, message, level) => {
     if (level === 'warning' || level === 'error') {

@@ -11,7 +11,10 @@ import type { InlineConfig } from 'vitest/node'
 export const resolveAlias = {
   alias: {
     ...Object.fromEntries(
-      ['src', 'tests', 'fixtures'].map((dir) => [`@${dir}`, fileURLToPath(new URL(`./${dir}`, import.meta.url))])
+      ['src', 'tests', 'fixtures', 'scripts'].map((dir) => [
+        `@${dir}`,
+        fileURLToPath(new URL(`./${dir}`, import.meta.url))
+      ])
     ),
     '@clickdummy': fileURLToPath(new URL('./scripts/clickdummy', import.meta.url))
   }

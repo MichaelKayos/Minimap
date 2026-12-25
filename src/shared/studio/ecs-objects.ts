@@ -27,23 +27,69 @@ export type ObjectEntry = v.InferOutput<typeof entry>
 function validModel({ types, entries }: ObjectModel) {
   const rows = [...types, ...entries, ...types.flatMap((t) => t.fields)]
   if (new Set(rows.map((r) => r.id)).size !== rows.length) return false
-  const byType = new Map(types.map((t) => [t.id, t]))
-  for (const item of types) {
-    if (nameIssue(types, item) || item.fields.some((f) => fieldIssue(types, item.fields, f))) return false
-  }
-  for (const row of entries) {
-    const item = byType.get(row.type)
-    if (!item || !validEntry(entries, item, row)) return false
-  }
-  return true
+  const check = objectCheck(types, entries)
+  return types.every(check.type) && entries.every((row) => check.links(row))
 }
 
-export function validEntry(entries: ObjectEntry[], item: ObjectType, row: ObjectEntry) {
-  const keys = new Set(item.fields.map((f) => f.id))
-  return (
-    Object.keys(row.values).every((key) => keys.has(key)) &&
-    item.fields.every((f) => !valueIssue(entries, f, row.values[f.id]))
+/**
+ * Prüft jede Zeile eines Modells nach denselben Regeln wie `nameIssue`, `fieldIssue` und `valueIssue`, aber über
+ * einmal gebaute Verzeichnisse: Das Modell kommt aus dem Projektordner, seine Prüfung wächst linear mit der Datei.
+ */
+export function objectCheck(types: ObjectType[], entries: ObjectEntry[]) {
+  const uniqueType = uniqueNames(types)
+  const byType = new Map(
+    types.map((t) => [
+      t.id,
+      {
+        fields: new Map(t.fields.map((f) => [f.id, f])),
+        required: new Set(t.fields.filter((f) => f.required).map((f) => f.id))
+      }
+    ])
   )
+  const entryIds = new Map<string, Set<string>>()
+  for (const { id, type } of entries) {
+    const ids = entryIds.get(type)
+    if (ids) ids.add(id)
+    else entryIds.set(type, new Set([id]))
+  }
+  const hasType = (id: string) => byType.has(id)
+  const hasEntry = (type: string, id: string) => !!entryIds.get(type)?.has(id)
+  return {
+    type(row: ObjectType) {
+      const uniqueField = uniqueNames(row.fields)
+      return uniqueType(row) && row.fields.every((f) => validTarget(f, hasType) && uniqueField(f))
+    },
+    /** Die Einträge, auf die ein gültiger Eintrag verweist; `undefined`, wenn er ungültig ist. */
+    links(row: ObjectEntry) {
+      const type = byType.get(row.type)
+      if (!type) return
+      // Nur gesetzte Werte und Pflichtfelder ansehen, nicht je Eintrag alle Felder des Typs.
+      for (const id of type.required) if (!row.values[id]) return
+      const found: string[] = []
+      for (const [key, value] of Object.entries(row.values)) {
+        const f = type.fields.get(key)
+        if (!f || checkValue(f, value, hasEntry)) return
+        if (f.kind === 'reference') found.push(value)
+      }
+      return found
+    }
+  }
+}
+
+const nameKey = (title: string) => title.trim().toLowerCase()
+
+/** Je Titel genügt eine Kennung oder `null` für mehrere: Zeilen mit derselben Kennung stören einander nicht. */
+function uniqueNames(rows: { id: string; title: string }[]) {
+  const owners = new Map<string, string | null>()
+  for (const { id, title } of rows) {
+    const key = nameKey(title)
+    const owner = owners.get(key)
+    owners.set(key, owner === undefined || owner === id ? id : null)
+  }
+  return ({ id, title }: { id: string; title: string }) => {
+    const key = nameKey(title)
+    return !!key && owners.get(key) === id
+  }
 }
 const schema = v.pipe(v.string(), v.parseJson(), document, v.check(validModel))
 
@@ -76,20 +122,27 @@ export function newField(): ObjectField {
 }
 
 export function nameIssue(rows: { id: string; title: string }[], row: { id: string; title: string }) {
-  const key = row.title.trim().toLowerCase()
+  const key = nameKey(row.title)
   if (!key) return 'required'
-  if (rows.some((item) => item.id !== row.id && item.title.trim().toLowerCase() === key)) return 'duplicate'
+  if (rows.some((item) => item.id !== row.id && nameKey(item.title) === key)) return 'duplicate'
+}
+
+function validTarget({ kind, target }: ObjectField, hasType: (id: string) => boolean) {
+  return kind === 'reference' ? hasType(target) : !target
 }
 
 export function fieldIssue(types: ObjectType[], fields: ObjectField[], item: ObjectField) {
-  if (item.kind !== 'reference' && item.target) return 'reference'
-  if (item.kind === 'reference' && !types.some((t) => t.id === item.target)) return 'reference'
+  if (!validTarget(item, (id) => types.some((t) => t.id === id))) return 'reference'
   return nameIssue(fields, item)
 }
 
 export function valueIssue(entries: ObjectEntry[], f: ObjectField, value = '') {
+  return checkValue(f, value, (type, id) => entries.some((e) => e.type === type && e.id === id))
+}
+
+function checkValue(f: ObjectField, value: string, hasEntry: (type: string, id: string) => boolean) {
   if (!value.trim()) return f.required ? 'required' : undefined
-  if (f.kind === 'reference' && !entries.some((e) => e.type === f.target && e.id === value)) return 'reference'
+  if (f.kind === 'reference' && !hasEntry(f.target, value)) return 'reference'
   if (f.kind === 'number' && !Number.isFinite(Number(value))) return 'number'
   if (
     f.kind === 'date' &&

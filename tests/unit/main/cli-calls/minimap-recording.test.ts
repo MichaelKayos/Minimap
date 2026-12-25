@@ -10,6 +10,7 @@ import { dirname, join } from 'node:path'
 import { expect, it } from 'vitest'
 import {
   claudeServersRequest,
+  claudeSessionServerConfig,
   claudeSessionServerFile,
   codexTerminalServerConfig
 } from '@src/shared/agent-api/session-server'
@@ -46,7 +47,7 @@ it('MCP-Server der App wie aufgezeichnet: je Art, Paket oder Entwicklung und Sys
   expectRecorded('minimap-mcp-server/argumente', calls)
 })
 
-it('Einträge für Claude (stdin, Datei) und Codex (`config` des Threads, `-c` im Terminal) wie aufgezeichnet', () => {
+it('Einträge für Claude (stdin, Datei, Gedanke) und Codex (`config` des Threads, `-c` im Terminal) wie aufgezeichnet', () => {
   const server = {
     command: '/opt/Minimap/minimap',
     args: mcpServerArguments({ kind: 'minimap', profile: '/daten/agent-api/server/server', system: 'linux' })
@@ -55,6 +56,7 @@ it('Einträge für Claude (stdin, Datei) und Codex (`config` des Threads, `-c` i
   expectRecorded('minimap-mcp-server/eintraege', {
     claudeStdin: JSON.parse(claudeServersRequest(server)) as unknown,
     claudeDatei: JSON.parse(claudeSessionServerFile(server, variables)) as unknown,
+    claudeGedanke: claudeSessionServerConfig(server),
     codexThread: codexThreadConfig({ server, variables }, absolutePath('/projekt')),
     codexTerminal: codexTerminalServerConfig(server, 'TUER', '/projekt')
   })

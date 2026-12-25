@@ -30,3 +30,7 @@ CLI und MCP über das bestehende Register aus #280 ableiten. Nur die zum Aufruf 
 [Linux 2/3 auf 9b8fd71d7](https://github.com/MichaelKayos/Minimap/actions/runs/51118203311/job/157858813861) · tool-gateway.test.ts erwartete 15 statt 21 Werkzeuge. Die Vertragsprobe enthält jetzt die sechs neuen Namen.
 
 21.12.2026 · Übergabe an den Autopilot. CLI und Aufrufer aus #280 abwarten.
+
+25.12.2026 · CLI und MCP aus dem Katalog, gebaut auf 33 ohne PR #351. [Formen, Prüfweg und Grenzen](../../../docs/howto/ecs-cli-mcp.md#über-cli-und-mcp). Offen: „Ein widerrufenes Token beendet Abos“, denn der Katalog hat noch keine Abos (agenten-zugriff/38, 42); geprüft ist der Widerruf bei offenen MCP-Verbindungen. Die öffentliche Form von `minimap ecs` bleibt für JSON-Argumente, `explain`, `replay` und Aufrufe ohne Token.
+
+25.12.2026 · ECS-1 bis ECS-4 und ECS-6 behoben. ECS-7 ist als Grenze dokumentiert, nicht behoben; das Folgeticket ist [67](67-entwurf-nach-agentenaenderung.md). Der letzte Satz oben gilt nicht mehr: Alle sechs Verben gehen in jeder Schreibweise durch das Tor, `explain` und `replay` stehen als lesende Operationen im Katalog. Ohne Token oder ohne laufende App nennt der Befehl den Grund des Tors. Das alte und neue Verhalten steht in [Brüche](../../../docs/breaking-changes.md).

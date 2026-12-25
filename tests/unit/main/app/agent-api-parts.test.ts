@@ -11,6 +11,7 @@ import type { McpHttpRequest } from '@src/main/ports/mcp-endpoint'
 import { AGENT_API_VERSION } from '@src/shared/agent-api/define-operation'
 import type { SettingKey } from '@src/shared/settings'
 import { fakeMcpHttpHost, memoryTokenFile } from '@tests/fakes/mcp-endpoint'
+import { noEcsModel } from '@tests/fakes/ecs-model'
 import { look } from '@tests/support/operation-probe'
 import { ownAgent } from '@tests/support/agent-api-example'
 import { absolutePath } from '@src/shared/brands'
@@ -68,6 +69,7 @@ async function setup(on = true, more: Partial<Parameters<typeof composeAgentApi>
     access: { check },
     callerOf: nobodyCalls,
     views: noViews,
+    ecsModel: noEcsModel,
     show: noShow,
     autopilots: noProposals,
     capture: fakeWindowCapture().capture,
@@ -94,6 +96,12 @@ describe('Schalter des Servers minimap am MCP-Endpunkt (agenten-zugriff/14)', ()
         'open_ticket',
         'go_back',
         'view_highlight',
+        'ecs_list',
+        'ecs_inspect',
+        'ecs_edit',
+        'ecs_simulate',
+        'ecs_explain',
+        'ecs_replay',
         'autopilots_events',
         'autopilots_list',
         'autopilots_propose',

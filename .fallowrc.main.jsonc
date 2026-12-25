@@ -25,6 +25,7 @@
         "patterns": ["src/main/agent-api/**"],
         "publicFiles": ["src/main/agent-api/index.ts"]
       },
+      { "name": "agents", "patterns": ["src/main/agents/**"], "publicFiles": ["src/main/agents/index.ts"] },
       {
         "name": "agent-profiles",
         "patterns": ["src/main/agent-profiles/**"],
@@ -214,6 +215,7 @@
       // Von unten nach oben; eine Zeile nennt nur Ordner, die über ihr stehen.
       // Agentenprofile gehören zum Kern (erweiterungen/08); die Inbox liest sie, schreibt und zeigt sie.
       { "from": "agent-profiles", "allow": [] },
+      { "from": "agents", "allow": [] },
       // Die Agenten-API (agenten-zugriff/07): das Register der Zugriffe kennt nur Ports und shared; die Handler von
       // Anwendungsfall 1 lesen den Stand der Ansicht je Fenster (agenten-zugriff/08).
       { "from": "agent-api", "allow": ["view"] },
@@ -411,6 +413,7 @@
       {
         "from": "assembly",
         "allow": [
+          "agents",
           "agent-api",
           "agent-inbox",
           "agent-profiles",

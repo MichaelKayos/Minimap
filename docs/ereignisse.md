@@ -281,7 +281,7 @@ Start- und Warteereignisse eines Workflows nennen ein Ereignis dieses Katalogs (
 
 ## Ereignis und Eingriff
 
-Ein Ereignis meldet, was geschah: Es kommt danach, niemand wartet auf seine Hörer, und niemand kann es aufhalten. Ein **Eingriff** kommt vorher (architecture/136): Vor einem Lauf oder einer Aufgabe fragt der Kern die **Eingreifer** und wartet höchstens 5 s auf ihre Antwort; sie erlauben, ändern erklärte Felder oder lehnen ab. Was sie entschieden, steht danach in den Ereignissen (`workflow.task-ended` und `workflow.run-ended` mit `rejected`, `workflow.run-waiting` mit `for: 'interceptor'`) und im Laufjournal. Wer Ereignisse der Workflows lesen darf, darf eingreifen. Referenz: [erweiterungs-api.md](erweiterungs-api.md#eingriffe-in-workflows-architecture136).
+Ein Ereignis meldet, was geschah: Es kommt danach, niemand wartet auf seine Hörer, und niemand kann es aufhalten. Ein **Eingriff** kommt vorher (architecture/136): Vor einem Lauf oder einer Aufgabe fragt der Kern die **Eingreifer** und wartet höchstens 5 s auf ihre Antwort; sie erlauben, ändern erklärte Felder oder lehnen ab. Was sie entschieden, steht danach in den Ereignissen (`workflow.task-ended` und `workflow.run-ended` mit `rejected`, `workflow.run-waiting` mit `for: 'interceptor'`) und im Laufjournal. Lesen erlaubt noch keinen Eingriff: Der Eingreifer einer Nutzer-Erweiterung braucht die Freigabe des Nutzers je Lauf ([ADR 0040](adr/0040-gefilterte-ereignissicht.md)). Referenz: [erweiterungs-api.md](erweiterungs-api.md#eingriffe-in-workflows-architecture136).
 
 ## Journal und Cursor
 

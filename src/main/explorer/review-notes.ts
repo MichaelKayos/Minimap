@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import * as v from 'valibot'
-import { parseDocument, stringify } from 'yaml'
+import { stringify } from 'yaml'
 import { childEntry, ROOT_ENTRY, type AbsolutePath, type EntryPath } from '../../shared/brands'
 import { splitHead } from '../../shared/frontmatter'
 import { isRecord } from '../../shared/util/as-object'
@@ -13,6 +13,7 @@ import {
   type SavedReview,
   type ReviewList
 } from '../../shared/review-notes'
+import { readYamlHead } from '../../shared/yaml-head'
 import type { EditorProfile } from '../ports/editor-profile'
 import type { EnvironmentFiles } from '../ports/environment-files'
 
@@ -55,6 +56,13 @@ async function prepare(files: EnvironmentFiles, root: AbsolutePath, create: bool
   return undefined
 }
 
+/**
+ * So lang kann der Kopf werden, den Minimap schreibt, in Zeichen: Pfad, Zitat, Überschriften, Umfeld und Fassung
+ * dürfen zusammen 46.224 Zeichen haben. YAML macht aus einem Zeichen höchstens sechs (`\ud800`) oder einen Umbruch mit
+ * Leerzeile und Einrückung, git daraus CRLF; gemessen sind höchstens 325.748, gerechnet ist mit acht je Zeichen.
+ */
+const MAX_HEAD = 370_000
+
 function markdown({ body, ...fields }: ReviewNote): string {
   return `---\n${stringify({ schema_version: 1, ...fields })}---\n${body}\n`
 }
@@ -62,18 +70,11 @@ function markdown({ body, ...fields }: ReviewNote): string {
 function decode(source: string, name: string): ReviewNote | undefined {
   const head = splitHead(source)
   if (!head) return undefined
-  try {
-    const doc = parseDocument(head.yaml)
-    if (doc.errors.length || doc.warnings.length) return undefined
-    const data: unknown = doc.toJS({ maxAliasCount: 0 })
-    if (!isRecord(data) || data['schema_version'] !== 1) return undefined
-    const { schema_version: _, ...fields } = data
-    const parsed = v.safeParse(reviewNote, { ...fields, body: head.body.replace(/\r?\n$/, '') })
-    if (parsed.success && parsed.output.id + '.md' === name) return parsed.output
-  } catch {
-    return undefined
-  }
-  return undefined
+  const data = readYamlHead(head.yaml, { maxLength: MAX_HEAD })?.data
+  if (!isRecord(data) || data['schema_version'] !== 1) return undefined
+  const { schema_version: _, ...fields } = data
+  const parsed = v.safeParse(reviewNote, { ...fields, body: head.body.replace(/\r?\n$/, '') })
+  return parsed.success && parsed.output.id + '.md' === name ? parsed.output : undefined
 }
 
 export async function readReviewNotes(

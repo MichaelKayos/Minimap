@@ -235,21 +235,7 @@ export function createAppInbox(
       }
     }
     if (!inboxCoordinator) return start(context)
-    let watch: Disposable | undefined
-    let disposed = false
-    void inboxCoordinator
-      .writable(context)
-      .then((root) => {
-        if (!root || disposed) return
-        watch = start(root)
-      })
-      .catch((error: unknown) => log.error('Inbox-Stamm prüfen', error))
-    return {
-      dispose() {
-        disposed = true
-        watch?.dispose()
-      }
-    }
+    return inboxDelivery.follow(inboxCoordinator, context, ({ root }) => start(root))
   }
   return {
     inbox,

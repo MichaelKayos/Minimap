@@ -3,6 +3,7 @@ import { flushPromises, type VueWrapper } from '@vue/test-utils'
 import { mountWithApp } from '@tests/unit/mount'
 import { message, snapshot, uid } from '@tests/fakes/inbox-snapshot'
 import { useInboxStore } from '@src/renderer/src/stores/inbox'
+import { useInboxAgents } from '@src/renderer/src/stores/inbox-agents'
 import { useInboxDelivery } from '@src/renderer/src/stores/inbox-delivery'
 import InboxView from '@src/renderer/src/components/agent-inbox/InboxView.vue'
 
@@ -54,6 +55,27 @@ it('wechselt per Pfeiltasten die Unterhaltung und mit j und k zwischen offenen F
   await wrapper.get('.inbox').trigger('keydown', { key: 'f', ctrlKey: true })
   await flushPromises()
   expect(document.activeElement).toBe(wrapper.get('.search').element)
+})
+it('zeigt einen Chat, in dem Minimap denkt, links unter „In Arbeit“ (AGENT-16)', async () => {
+  const item = message(1, { to: ['agent:assistant'], kind: 'message', expectsResponse: false })
+  const { wrapper, pinia } = await show(snapshot([item]))
+  await wrapper
+    .findAll('.filter-options button')
+    .find((b) => b.text().startsWith('Alle'))!
+    .trigger('click')
+  const group = () => wrapper.get('.chat-list .group-label').text()
+  expect(group()).toBe('Weitere Unterhaltungen')
+  useInboxAgents(pinia).agents = [
+    {
+      id: 'assistant',
+      name: 'Minimap',
+      status: 'thinking',
+      brain: true,
+      work: [{ chat: item.threadId, message: item.id, state: 'running' }]
+    }
+  ]
+  await flushPromises()
+  expect(group()).toBe('In Arbeit')
 })
 it.each([1, 2] as const)(
   'springt aus den Aufträgen zur Nachricht und zeigt nur bei V1 die alte Zustellung (V%i)',

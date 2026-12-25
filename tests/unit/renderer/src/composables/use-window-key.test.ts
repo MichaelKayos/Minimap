@@ -1,7 +1,7 @@
 import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { defineComponent, effectScope, h, nextTick, ref, type EffectScope } from 'vue'
+import { defineComponent, effectScope, h, nextTick, onMounted, ref, type EffectScope } from 'vue'
 import { useOverlay, type OverlayHandle } from '@src/renderer/src/composables/use-overlay'
 import { useWindowKey, type WindowKeyOptions } from '@src/renderer/src/composables/use-window-key'
 import { useOverlaysStore } from '@src/renderer/src/stores/overlays'
@@ -99,6 +99,42 @@ describe('useWindowKey (user-interface/03)', () => {
     wrapper.unmount()
     press()
     expect(handler).toHaveBeenCalledTimes(1)
+  })
+
+  it('gilt sofort, wenn die Komponente schon eingehängt ist, und endet mit dem eigenen Scope des Aufrufers', () => {
+    const own = vi.fn()
+    const detached = vi.fn()
+    const scope = effectScope(true)
+    const setup = () => {
+      onMounted(() => {
+        useWindowKey(own)
+        scope.run(() => useWindowKey(detached))
+      })
+      return () => h('span')
+    }
+    const wrapper = mount(defineComponent({ setup }))
+    press()
+    expect(own).toHaveBeenCalledTimes(1)
+    expect(detached).toHaveBeenCalledTimes(1)
+    scope.stop()
+    press()
+    expect(own).toHaveBeenCalledTimes(2)
+    expect(detached).toHaveBeenCalledTimes(1)
+    wrapper.unmount()
+    press()
+    expect(own).toHaveBeenCalledTimes(2)
+  })
+
+  it('aus dem Setup hört das Kind vor dem Elternteil, in der Reihenfolge des Dokuments', () => {
+    const order: string[] = []
+    const Child = defineComponent({
+      setup: () => (useWindowKey(() => order.push('Kind')), () => h('span'))
+    })
+    const Parent = defineComponent({ setup: () => (useWindowKey(() => order.push('Eltern')), () => h(Child)) })
+    const wrapper = mount(Parent)
+    press()
+    expect(order).toEqual(['Kind', 'Eltern'])
+    wrapper.unmount()
   })
 })
 

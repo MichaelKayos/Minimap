@@ -123,6 +123,13 @@ it('eine Terminalvorschau nimmt auch nach dem ersten Bild keinen Dateizug an', a
   }
 })
 
+const line = '─'.repeat(30)
+/** Der Bildschirm mit diesem Text in der Eingabe, die Schreibmarke dahinter. */
+function show(terminal: (typeof xterm.instances)[number], input: string) {
+  terminal.lines = ['Bereit.', line, `❯ ${input}`, line]
+  terminal.cursor = { x: 2 + input.length, y: 2 }
+}
+
 it('übergibt einen mehrzeiligen Auftrag nur nach dem ersten Bild mit geschütztem Einfügen und ohne Eingabetaste', async () => {
   const { wrapper, api, terminal, received } = await mounted()
   try {
@@ -133,6 +140,7 @@ it('übergibt einen mehrzeiligen Auftrag nur nach dem ersten Bild mit geschützt
     const prompt = 'Frage\n\nDokumentkontext'
     const modes = { bracketedPasteMode: false }
     Object.defineProperty(terminal, 'modes', { value: modes })
+    show(terminal, '')
     expect(menu.insertPrompt(sessionId, prompt)).toBe(false)
     received('Bereit.\r\n')
     await vi.advanceTimersByTimeAsync(1000)
@@ -146,6 +154,61 @@ it('übergibt einen mehrzeiligen Auftrag nur nach dem ersten Bild mit geschützt
     await wrapper.setProps({ fullscreen: false })
     expect(menu.insertPrompt(sessionId, prompt)).toBe(false)
     expect(terminal.pasted).toEqual([prompt])
+  } finally {
+    wrapper.unmount()
+  }
+})
+
+/** Ein freies Terminal eines Anbieters mit stehendem Bild, das eingefügte Blöcke annimmt. */
+async function freeTerminal(providerId?: string) {
+  const mountedPane = await mounted()
+  useSessionsStore().sessions = [
+    { id: sessionId, providerId, status: 'free', title: 'Ziel', cwd: '/repo', archived: false, lastActivity: 0 }
+  ]
+  Object.defineProperty(mountedPane.terminal, 'modes', { value: { bracketedPasteMode: true } })
+  mountedPane.received('Bereit.\r\n')
+  await vi.advanceTimersByTimeAsync(1000)
+  await flushPromises()
+  return { ...mountedPane, menu: useEntryMenuStore() }
+}
+
+it.each([undefined, 'claude', 'claude:2f0c7f0e-6c1e-4b59-9d6f-0d9f5b1f2a11'])(
+  'fügt einen Auftrag bei Anbieter %s an der leeren Eingabe ein, ohne Enter',
+  async (providerId) => {
+    const { wrapper, api, terminal, menu } = await freeTerminal(providerId)
+    try {
+      show(terminal, '')
+      expect(menu.handoffTargets).toEqual([{ id: sessionId, title: 'Ziel' }])
+      expect(menu.insertPrompt(sessionId, 'Auftrag')).toBe(true)
+      expect(terminal.pasted).toEqual(['Auftrag'])
+      expect(api.terminal.write).not.toHaveBeenCalled()
+    } finally {
+      wrapper.unmount()
+    }
+  }
+)
+
+it('bietet einen Anbieter ohne Muster nicht als Ziel an und fügt dort nichts ein', async () => {
+  const { wrapper, terminal, menu } = await freeTerminal('unbekannt')
+  try {
+    show(terminal, '')
+    expect(menu.handoffTargets).toEqual([])
+    expect(menu.insertPrompt(sessionId, 'Auftrag')).toBe(false)
+    expect(terminal.pasted).toEqual([])
+  } finally {
+    wrapper.unmount()
+  }
+})
+
+it('fügt hinter einem Entwurf und an einer Rückfrage nichts ein und nennt den Grund', async () => {
+  const { wrapper, terminal, menu } = await freeTerminal('claude')
+  try {
+    show(terminal, 'halb getippt')
+    expect(menu.insertPrompt(sessionId, 'Auftrag')).toBe('notEmpty')
+    terminal.lines = ['Allow command?', '❯ 1. Yes', '  2. No']
+    terminal.cursor = { x: 0, y: 1 }
+    expect(menu.insertPrompt(sessionId, 'Auftrag')).toBe('notEmpty')
+    expect(terminal.pasted).toEqual([])
   } finally {
     wrapper.unmount()
   }

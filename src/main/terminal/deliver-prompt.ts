@@ -1,6 +1,6 @@
 import { setTimeout as delay } from 'node:timers/promises'
 import type { TerminalScreen } from '../../shared/terminal'
-import { showsEmptyPrompt, holdsCommand, showsEmptyInput } from '../../shared/rename/prompt-screen'
+import type { PromptReader } from '../../shared/rename/prompt-screen'
 import type { ListedNow } from '../../shared/sessions/listed-activity'
 import { bracketedPaste } from '../../shared/prompts/encode/terminal'
 
@@ -9,6 +9,8 @@ interface Connection {
   write(data: string): boolean
 }
 interface Access {
+  /** Wie der Anbieter der Session seine Eingabe zeigt (`promptReaderOf`). */
+  input: PromptReader
   current(): boolean
   stillAllowed(): Promise<boolean>
   verifyTarget?(): Promise<boolean>
@@ -35,13 +37,14 @@ async function waitFor<T>(access: Access, read: () => Promise<T | undefined>) {
 }
 
 async function ready(access: Access) {
+  const { input } = access
   const connection = access.connection()
   if (!connection) return undefined
   const listed = await access.listed()
-  if (listed?.status !== 'free' || listed.location !== 'background') return undefined
+  if (!input.isFree(listed)) return undefined
   if (!(await allowed(access))) return undefined
   const before = await connection.screen()
-  return before && showsEmptyPrompt(before, listed.name) ? { connection, name: listed.name } : undefined
+  return before && input.showsEmptyPrompt(before, listed.name) ? { connection, name: listed.name } : undefined
 }
 
 async function write(access: Access, connection: Connection, data: string) {
@@ -51,6 +54,7 @@ async function write(access: Access, connection: Connection, data: string) {
 }
 
 export async function deliverPrompt(access: Access, prompt: string) {
+  const { input } = access
   const slot = await waitFor(access, () => ready(access))
   if (!slot || !access.current()) return false
   const { connection, name } = slot
@@ -58,11 +62,11 @@ export async function deliverPrompt(access: Access, prompt: string) {
   if (!(await write(access, connection, bracketedPaste(prompt)))) return false
   const typed = await waitFor(access, async () => {
     const screen = await connection.screen()
-    return screen && holdsCommand(screen, prompt, name) ? true : undefined
+    return screen && input.holdsCommand(screen, prompt, name) ? true : undefined
   })
   if (!typed || !(await write(access, connection, '\r'))) return false
   return !!(await waitFor(access, async () => {
     const screen = await connection.screen()
-    return screen && showsEmptyInput(screen) ? true : undefined
+    return screen && input.showsEmptyInput(screen) ? true : undefined
   }))
 }
