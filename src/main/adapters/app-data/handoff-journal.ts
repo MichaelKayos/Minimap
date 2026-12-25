@@ -12,9 +12,12 @@ import type { HandoffRecord } from '../../../shared/studio/handoff'
 import { handoffRecordSchema } from '../../../shared/studio/handoff-schema'
 import { isRecord } from '../../../shared/util/as-object'
 import { APP_FILES, type AppData } from '../../ports/app-data'
+import { contentOf, writeFailure } from '../../ports/stored-content'
 
 /** So viele Aufträge je Umgebung merkt sich die App höchstens; ältere fallen weg. */
 const MAX_HANDOFFS = 500
+
+type Written = { ok: true } | Refused<'failed'>
 
 function readRecords(value: unknown): HandoffRecord[] {
   if (!isRecord(value)) return []
@@ -28,32 +31,21 @@ function readRecords(value: unknown): HandoffRecord[] {
 
 export function createHandoffJournal(appData: AppData): HandoffJournal {
   function of(environment: AbsolutePath): HandoffRecord[] {
-    try {
-      const all = appData.read(APP_FILES.studioHandoffs)
-      return readRecords(isRecord(all) ? all[environment] : undefined)
-    } catch {
-      return []
-    }
+    return readRecords(contentOf(appData.read(APP_FILES.studioHandoffs))?.[environment])
   }
 
-  function put(environment: AbsolutePath, record: HandoffRecord): { ok: true } | Refused<'failed'> {
-    try {
-      let written = false
-      appData.update(APP_FILES.studioHandoffs, (current) => {
-        written = true
-        const all = isRecord(current) ? current : {}
-        const kept = readRecords(all[environment]).filter(({ id }) => id !== record.id)
-        const own = Object.fromEntries([record, ...kept].slice(0, MAX_HANDOFFS).map((entry) => [entry.id, entry]))
-        return { ...all, [environment]: own }
-      })
-      return written ? { ok: true } : { reason: 'failed' }
-    } catch {
-      return { reason: 'failed' }
-    }
+  function put(environment: AbsolutePath, record: HandoffRecord): Written {
+    const written = appData.update(APP_FILES.studioHandoffs, (current) => {
+      const all = isRecord(current) ? current : {}
+      const kept = readRecords(all[environment]).filter(({ id }) => id !== record.id)
+      const own = Object.fromEntries([record, ...kept].slice(0, MAX_HANDOFFS).map((entry) => [entry.id, entry]))
+      return { ...all, [environment]: own }
+    })
+    return writeFailure(written) ? { reason: 'failed' } : { ok: true }
   }
 
-  function patch(environment: AbsolutePath, id: string, change: (record: HandoffRecord) => HandoffRecord): void {
-    appData.update(APP_FILES.studioHandoffs, (current) => {
+  function patch(environment: AbsolutePath, id: string, change: (record: HandoffRecord) => HandoffRecord): Written {
+    const written = appData.update(APP_FILES.studioHandoffs, (current) => {
       const all = isRecord(current) ? current : {}
       const records = readRecords(all[environment])
       if (!records.some((record) => record.id === id)) return undefined
@@ -62,6 +54,7 @@ export function createHandoffJournal(appData: AppData): HandoffJournal {
       )
       return { ...all, [environment]: own }
     })
+    return writeFailure(written) ? { reason: 'failed' } : { ok: true }
   }
 
   return { of, put, patch }

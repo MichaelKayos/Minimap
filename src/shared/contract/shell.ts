@@ -6,6 +6,7 @@
  * das Neuladen übersteht sie: Die neue Seite holt sie mit `kept` und öffnet
  * sie binnen 60 s wieder mit `open` (terminal/48).
  */
+import { CALL_REFUSALS } from '../cli-calls/types'
 import * as v from 'valibot'
 import type { ShellKept, ShellOpened } from '../terminal'
 import { PROGRAM_COMMAND_MAX, type ShellProgram } from '../terminal/shell-program'
@@ -52,7 +53,9 @@ export const shell = {
     }),
     out: v.union([
       v.strictObject({ value: v.strictObject({ shellId, folder: v.string(), agent: instanceId }) }),
-      v.strictObject({ reason: v.picklist(['unavailable', 'no-environment', 'no-folder', 'permission-required']) })
+      v.strictObject({
+        reason: v.picklist(['unavailable', 'no-environment', 'no-folder', 'permission-required', ...CALL_REFUSALS])
+      })
     ])
   }),
   /**

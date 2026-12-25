@@ -1,3 +1,4 @@
+import { freeTickets } from '@tests/fakes/ticket-claims'
 import { jsonWorkflows } from '@src/main/adapters/app-data/workflow-profile'
 import { afterEach, beforeEach, it, expect, vi } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -9,6 +10,7 @@ import { baseline } from '@src/main/workflows/triggers/events'
 import { absolutePath } from '@src/shared/brands'
 import type { WorkflowDefinition } from '@src/shared/workflows/model'
 import { recordingEvents } from '@tests/fakes/event-sink'
+import { emptyListing } from '@tests/fakes/workflow-library'
 
 let directory = ''
 beforeEach(() => {
@@ -46,11 +48,13 @@ function harness(interceptors = createInterceptors()) {
   const called = vi.fn()
   const events = recordingEvents()
   const monitor = createRunMonitor({
+    claimTicket: freeTickets,
     events,
     interceptors,
     data: jsonWorkflows(createAppData((name) => join(directory, name))),
     environment: absolutePath('/projekt'),
     library: {
+      list: emptyListing,
       version: async () => ({ definition, file: 'plan', revision: 'x', metadata: { targetNamespace: 'test' } })
     },
     authority: () => ({ allowed: true, level: 'full', connected: true }),

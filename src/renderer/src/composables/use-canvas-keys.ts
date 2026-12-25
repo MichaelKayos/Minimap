@@ -1,6 +1,17 @@
 import { useWindowKey } from './use-window-key'
-import { keyAction, keyBelongsHere, type KeyAction } from '../canvas/interaction'
+import { focusedCard, isOnSurface, keyAction, keyBelongsHere, type KeyAction } from '../canvas/interaction'
 import { isTypingTarget } from '../util/typing-target'
+
+/** Der Ausschnitt und die Wahl einer Karte mit der Tastatur (whiteboard-canvas/03, Kriterium 1). */
+interface SurfaceKeys {
+  zoomIn: () => void
+  zoomOut: () => void
+  fit: () => void
+  pan: (dx: number, dy: number) => void
+  /** Ob sich Karten gerade wählen lassen; im Zeichenmodus nicht. */
+  choosing: () => boolean
+  toggle: (id: string) => void
+}
 
 interface CanvasKeysDeps {
   undo: () => void
@@ -15,10 +26,15 @@ interface CanvasKeysDeps {
   remove: () => void
   clearSelection: () => void
   selectAll: () => void
+  /** Tasten derselben Ansicht, die vor diesen gelten und sie anhalten dürfen, etwa die der Zeichenwerkzeuge. */
+  first?: (event: KeyboardEvent) => void
+  /** Nur ein Whiteboard hat sie; ohne bleiben diese Tasten unbeantwortet. */
+  surface?: SurfaceKeys | undefined
 }
 
 /**
  * Die Tasten einer Canvas (`keyAction`): Löschen, Rückgängig, alles wählen, Auswahl aufheben, Pfeile.
+ * Mit `surface` auch Zoom, Einpassen, Verschieben des Ausschnitts und die Wahl der Karte mit Fokus.
  * Im Erfassen, vor FilePreview: Esc hebt nur die Auswahl auf und schließt nicht das Feld.
  */
 export function useCanvasKeys(deps: CanvasKeysDeps): void {
@@ -36,13 +52,23 @@ export function useCanvasKeys(deps: CanvasKeysDeps): void {
   }
 
   /** Was jede Tasten-Aktion an der Canvas tut. */
-  const KEY_ACTIONS: { [K in KeyAction['kind']]: (action: Extract<KeyAction, { kind: K }>) => void } = {
+  const KEY_ACTIONS: {
+    [K in KeyAction['kind']]: (action: Extract<KeyAction, { kind: K }>, target: EventTarget | null) => void
+  } = {
     delete: deps.remove,
     undo: deps.undo,
     redo: deps.redo,
     selectAll: deps.selectAll,
     clearSelection: deps.clearSelection,
-    move: (action) => deps.move(action.dx, action.dy)
+    move: (action) => deps.move(action.dx, action.dy),
+    toggle: (_action, target) => {
+      const id = focusedCard(target)
+      if (id !== undefined) deps.surface?.toggle(id)
+    },
+    zoomIn: () => deps.surface?.zoomIn(),
+    zoomOut: () => deps.surface?.zoomOut(),
+    fit: () => deps.surface?.fit(),
+    pan: (action) => deps.surface?.pan(action.dx, action.dy)
   }
 
   function onKeydown(event: KeyboardEvent): void {
@@ -51,12 +77,15 @@ export function useCanvasKeys(deps: CanvasKeysDeps): void {
       active: deps.active(),
       typing: isTypingTarget(event.target as HTMLElement | null),
       editable: deps.editable(),
-      hasSelection: deps.hasSelection()
+      hasSelection: deps.hasSelection(),
+      onSurface: !!deps.surface && isOnSurface(event.target),
+      onItem: !!deps.surface?.choosing() && focusedCard(event.target) !== undefined
     })
     if (!action) return
     event.preventDefault()
-    ;(KEY_ACTIONS[action.kind] as (action: KeyAction) => void)(action)
+    ;(KEY_ACTIONS[action.kind] as (action: KeyAction, target: EventTarget | null) => void)(action, event.target)
   }
 
+  if (deps.first) useWindowKey(deps.first, { capture: true })
   useWindowKey(onKeydown, { capture: true })
 }

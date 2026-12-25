@@ -16,6 +16,7 @@ import {
 } from '../session'
 import type { SessionProgress } from '../session-progress'
 import { event, message, none, request, schemaOf } from './define'
+import { sessionHandoverReply, sessionHandoverRequest } from './session-handover'
 import { sessionHistorySchema } from './session-history'
 import { backgroundSessionId, failure, name, requestId, revision, sessionId } from './values'
 
@@ -42,6 +43,7 @@ const session = schemaOf<Session>()(
     v.object({
       kind: v.optional(v.picklist(['terminal', 'native'])),
       providerId: v.optional(v.pipe(v.string(), v.nonEmpty(), v.maxLength(200))),
+      account: v.optional(v.pipe(v.string(), v.nonEmpty(), v.maxLength(200))),
       accountNumber: v.optional(v.pipe(v.number(), v.safeInteger(), v.minValue(1))),
       hasNativeDraft: v.optional(v.boolean()),
       historyUnsaved: v.optional(v.boolean()),
@@ -57,11 +59,13 @@ const session = schemaOf<Session>()(
       automatic: v.optional(v.literal(true)),
       hostApp: v.optional(v.picklist(['desktop', 'vscode'])),
       waitingFor: v.optional(v.string()),
+      limitUntil: v.optional(v.number()),
       replaces: v.optional(v.array(sessionId)),
       startedFrom: v.optional(sessionId),
       title: v.optional(v.string()),
       model: v.optional(v.string()),
       lastMessage: v.optional(v.string()),
+      lastMessageAt: v.optional(v.number()),
       recentMessages: v.optional(v.array(v.string())),
       lastTurnInterrupted: v.optional(v.literal(true)),
       subagents: v.optional(
@@ -83,6 +87,7 @@ export const sessionList = schemaOf<SessionList>()(
     revision,
     sessions: v.array(session),
     unavailable: v.optional(v.literal(true)),
+    unreadAccounts: v.optional(v.array(v.pipe(v.string(), v.nonEmpty(), v.maxLength(200)))),
     deleted: v.optional(v.array(sessionId))
   })
 )
@@ -143,6 +148,11 @@ export const sessions = {
   changed: event('sessions.changed', sessionList, { role: 'state' }),
   /** Der Verlauf einer Session aus ihrem Transkript, für die Leseansicht. */
   history: request('sessions.history', { in: sessionId, out: sessionHistorySchema, reads: true }),
+  /**
+   * Die erste Nachricht eines neuen Chats aus dem Auftrag und Teilen dieser Session (remote-control/07). Liest nur; den
+   * Chat öffnet und startet das Fenster danach wie jeden anderen.
+   */
+  handover: request('sessions.handover', { in: sessionHandoverRequest, out: sessionHandoverReply, reads: true }),
   /** Je eine Übersicht für die zuletzt geöffneten Umgebungen. */
   overviews: request('sessions.overviews', { in: none, out: overviews, reads: true }),
   /** Jeder neue Stand der Übersichten. */

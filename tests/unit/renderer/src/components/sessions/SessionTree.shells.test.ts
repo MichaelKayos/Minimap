@@ -6,6 +6,8 @@ import { useSessionsStore } from '@src/renderer/src/stores/sessions'
 import { useDialogsStore } from '@src/renderer/src/stores/dialogs'
 import { useShellsStore } from '@src/renderer/src/stores/shells'
 import { useViewStore } from '@src/renderer/src/stores/view'
+import { useViewTabsStore } from '@src/renderer/src/stores/view-tabs'
+import { useViewPanesStore } from '@src/renderer/src/stores/view-panes'
 import SessionTree from '@src/renderer/src/components/sessions/SessionTree.vue'
 
 const NOW = Date.now()
@@ -39,6 +41,9 @@ async function tree(sessions: Session[] = [session('a')]) {
 async function twoShells() {
   const shells = useShellsStore()
   const view = useViewStore()
+  const viewTabs = useViewTabsStore()
+  // Beide im Workspace-Tab (app-rahmen/92): Im losen Tab ersetzte die zweite die erste.
+  await viewTabs.showWorkspace()
   shells.openNew()
   shells.openNew('src')
   shells.opened('1', { ok: true, shell: 'pwsh', folder: 'C:\\Projekte\\Minimap' })
@@ -101,25 +106,26 @@ describe('SessionTree: Gruppe „Terminals“ (terminal/45)', () => {
     expect(second.attributes('aria-disabled')).toBeUndefined()
   })
 
-  it('ein Klick öffnet die Shell in der Detailansicht und behält den Workspace', async () => {
+  it('ein Klick öffnet die Shell im losen Tab und behält den Workspace-Tab', async () => {
     const wrapper = await tree()
     const { shells, view } = await twoShells()
     const workspace = view.arrangement
     await rowOf(wrapper, 'sh:2').trigger('click')
     expect(shells.paneOf('2')).toBe(view.activePane)
-    expect(view.view.kind).toBe('detail')
+    expect(useViewTabsStore().frontTab?.kind).toBe('loose')
     expect(view.arrangement).toBe(workspace)
   })
 
-  it('zeigt die Shell aus dem Workspace in der Detailansicht und behält beide Felder', async () => {
+  it('eine Shell im Workspace-Tab: Der Klick macht ihr Feld dort aktiv und behält beide Felder (ein Zuhause)', async () => {
     const wrapper = await tree()
     const { shells, view } = await twoShells()
     void view.navigate({ type: 'split', edge: 'right', content: { kind: 'file', path: 'a.md' } })
     expect(shells.hasKeys('1')).toBe(false)
     await rowOf(wrapper, 'sh:1').trigger('click')
     expect(shells.hasKeys('1')).toBe(true)
-    expect(view.view.kind).toBe('detail')
-    expect(view.arrangementPanes).toHaveLength(2)
+    expect(useViewTabsStore().frontTab?.kind).toBe('workspace')
+    expect(view.activePane).toBe(shells.paneOf('1'))
+    expect(useViewPanesStore().arrangementPanes).toHaveLength(2)
   })
 
   it('Enter auf der Zeile öffnet sie; Pfeil links klappt die Gruppe zu', async () => {
@@ -157,11 +163,12 @@ describe('SessionTree: Gruppe „Terminals“ (terminal/45)', () => {
     const items = wrapper.findAll('[role="menuitem"]')
     expect(wrapper.get('[role="menu"]').attributes('aria-label')).toContain('Terminal · Minimap')
     expect(items.map((item) => item.text())).toEqual([
+      'In neuem Tab öffnen',
       'Terminal umbenennen',
       'In rechte Seitenleiste verschieben',
       'Terminal schließen'
     ])
-    await items[2]!.trigger('click')
+    await items[3]!.trigger('click')
     await flushPromises()
     expect(shells.shells.map(({ id }) => id)).toEqual(['2'])
   })
@@ -174,6 +181,7 @@ describe('SessionTree: Gruppe „Terminals“ (terminal/45)', () => {
     const items = wrapper.findAll('[role="menuitem"]')
     expect(items.map((item) => item.text())).toEqual([
       'Neu öffnen',
+      'In neuem Tab öffnen',
       'Terminal umbenennen',
       'In rechte Seitenleiste verschieben',
       'Terminal schließen'

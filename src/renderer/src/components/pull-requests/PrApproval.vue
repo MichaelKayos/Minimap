@@ -16,13 +16,16 @@ const unavailable = computed(
     busy.value ||
     props.pr.notes.some((n) => !n.resolved) ||
     props.inspection.dirty ||
-    (props.pr.github !== null && !props.inspection.checksPassed) ||
+    !!props.inspection.diffMissing ||
+    !!props.inspection.incomplete ||
+    (props.pr.platform !== null && !props.inspection.checksPassed) ||
     !!props.pr.blockers.length ||
     !passed(props.inspection.workflows ?? [])
 )
 </script>
 <template>
   <PrReviewSummary :pr="pr" :inspection="inspection" />
+  <p v-if="inspection.incomplete" class="pr-warning">{{ m.incompleteDiff }}</p>
   <button
     v-if="!approved"
     class="button primary"

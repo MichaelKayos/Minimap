@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { de } from '@src/shared/i18n/de'
 import type { SkillInstallState, SkillTargetStatus } from '@src/shared/workflows/skill'
-import type { Entry } from '@src/renderer/src/workflows/library'
+import { newestPublished } from '@src/shared/workflows/newest-version'
+import type { Entry } from '@src/shared/workflows/autopilots/library'
 import {
   confirmText,
   connectedTargets,
   errorText,
   keepSelection,
-  newestPublished,
   preselect,
   renamesFolder,
   skillEntries,

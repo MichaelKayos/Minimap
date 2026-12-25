@@ -4,7 +4,7 @@
  * ein eigener Parser. Ein fertiger Block wird nur einmal gerendert; jedes Fragment liest nur den Text dahinter. Nur
  * eine neue Linkdefinition setzt die fertigen Blöcke neu, damit ein Referenzlink davor nicht erst am Ende umspringt.
  */
-import { messageBlocks, messageReferences, type LinkReferences, type MessageBlock } from '../preview/markdown'
+import { messageBlocks, messageReferences, type LinkReferences, type MessageBlock } from '../preview/markdown-message'
 
 /** Setzt einen Block mit den Linkdefinitionen der ganzen Antwort; `undefined`, wenn er nicht gesetzt werden kann. */
 type RenderBlock = (source: string, references?: LinkReferences) => string | undefined

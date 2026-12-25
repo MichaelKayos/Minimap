@@ -1,15 +1,20 @@
 import * as v from 'valibot'
+import { ACCOUNT_HOLDS } from '../cli-calls/types'
 import { repeatSchema } from '../workflow/repeat-check'
 import { effectPlanSchema } from './effects'
 import { engineStateSchema, readEngineState } from './engine'
+import { haltSchema } from './halt'
 import { interventionSchema } from './intercept'
 import { readWorkflow, workflowDefinitionSchema } from './model'
+import { pullOriginSchema } from './pull-origin'
 
 const id = v.pipe(v.string(), v.nonEmpty())
 const count = v.pipe(v.number(), v.safeInteger(), v.minValue(0))
 const sequence = v.pipe(count, v.minValue(1))
 export const holdReasonSchema = v.picklist([
   'checkout-busy',
+  // Das Konto des Schritts ist nicht bereit; er weicht auf kein anderes aus (mehrere-konten/08, D14).
+  ...ACCOUNT_HOLDS,
   'profile',
   'target',
   'sensitive',
@@ -22,9 +27,39 @@ export const holdReasonSchema = v.picklist([
   'uncertain',
   // Eingriffe (architecture/136): ein Eingreifer lehnte die Aufgabe ab, oder er fiel aus (Prüfung ausgefallen).
   'rejected',
-  'interceptor'
+  'interceptor',
+  // Der Worktree des Pull Requests (workflows/74): fremde Änderungen, nur im Haupt-Checkout, der geöffnete Ordner ist selbst
+  // ein Worktree und kann keinen anlegen, oder keiner zu haben.
+  'worktree-changed',
+  'branch-in-main',
+  'linked-checkout',
+  'worktree-missing',
+  // Das Repo setzt Hooks, Filter oder andere eigene Programme, die Minimap nicht startet (ADR 0021).
+  'git-config',
+  // Sein Branch (ADR 0029): Er liegt im Worktree des Nutzers zurück, lief auseinander oder ließ sich nicht holen.
+  'branch-behind',
+  'branch-diverged',
+  'branch-exists',
+  'fetch-failed',
+  // Minimap startete nicht: Ein Flag der eigenen Einstellungen ist für diesen Start gesperrt.
+  'flag-locked',
+  // Claude Code verlangt erst die Bestätigung des Ordners; das macht nur ein Mensch.
+  'workspace-trust',
+  // Der Branchname aus dem Ereignis enthält Zeichen, die eine Shell auswertet; er kommt in keinen Auftrag.
+  'branch-name',
+  // Dasselbe für ein Label oder den Wert eines eigenen Ereignisses einer Erweiterung.
+  'event-text',
+  // Vor dem Senden war das Fenster der Umgebung weg oder am Laden; der Schritt geht weiter, wenn es wieder da ist.
+  'window',
+  // Ein Halt (workflows/84): Die Session ließ sich nicht beenden oder nicht wecken, ob sie arbeitet ist ungewiss, oder
+  // sie läuft inzwischen woanders.
+  'halt-failed',
+  'resume-failed',
+  'resume-uncertain',
+  'session-in-use'
 ])
 export type HoldReason = v.InferOutput<typeof holdReasonSchema>
+
 const checkpoint = v.object({
   sequence,
   at: count,
@@ -57,7 +92,11 @@ const checkpoint = v.object({
   outcome: v.optional(v.picklist(['completed', 'failed'])),
   targetId: v.optional(id),
   decision: v.optional(v.picklist(['accept', 'reject', 'revise'])),
+  /** Der Grund, den der Mensch zu seiner Entscheidung schrieb (workflows/65). */
+  evidence: v.optional(v.string()),
   blockedBy: v.optional(holdReasonSchema),
+  /** Minimap hält den Lauf an, nicht ein Mensch (workflows/84); nur mit `pause`. */
+  halt: v.optional(haltSchema),
   /** Was die Eingreifer zu diesem Schritt sagten, in ihrer Reihenfolge (architecture/136). */
   interventions: v.optional(v.array(interventionSchema)),
   issued: v.array(sequence),
@@ -71,8 +110,19 @@ const snapshot = v.object({
   testNodeId: v.optional(id),
   approved: v.optional(effectPlanSchema),
   occurrence: v.optional(v.object({ key: id, lineage: v.array(id) })),
+  pull: v.optional(pullOriginSchema),
+  /** Eine Aktivierung startete ihn, kein Mensch: Seine neuen Sessions fragen nicht vor jedem Schreiben (workflows/74). */
+  unattended: v.optional(v.literal(true)),
   definition: workflowDefinitionSchema,
-  source: v.optional(v.object({ runId: id, sequence, kind: v.optional(v.picklist(['call', 'fork', 'restart'])) })),
+  source: v.optional(
+    v.object({
+      runId: id,
+      sequence,
+      kind: v.optional(v.picklist(['call', 'fork', 'restart'])),
+      /** Der Auftrag des Aufrufers, auf den dieser Lauf antwortet (workflows/66); ältere Läufe kennen ihn nicht. */
+      invocationId: v.optional(sequence)
+    })
+  ),
   checkpoints: v.pipe(v.array(checkpoint), v.nonEmpty())
 })
 export type WorkflowRun = v.InferOutput<typeof snapshot>

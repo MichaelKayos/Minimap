@@ -105,9 +105,9 @@ nordlicht(({ openProject, restartAndOpenProject }) => {
         })
       })
 
-      await test.step('App neu starten', async () => {
+      await test.step('App neu starten: vorn steht wieder das Studio', async () => {
         await restartAndOpenProject()
-        await expect(sidebar()).toBeVisible()
+        await expect(byRole('region', 'Studio', byRole('main', 'Hauptbereich'))).toBeVisible()
       })
 
       await withDialogs(async ({ message }) => {

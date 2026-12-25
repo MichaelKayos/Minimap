@@ -23,6 +23,7 @@ Die Tabelle ordnet die ursprünglich erfassten 38 Einträge aus [APP_FILES](../.
 | `started-from.json` | [started-from](../../../src/main/adapters/app-data/started-from.ts) | Sessionherkunft · 152 |
 | `direct-aliases.json` | [direct-bindings](../../../src/main/adapters/app-data/direct-bindings.ts) | Sessionherkunft · 152 |
 | `native-sessions.json` | [native-history](../../../src/main/adapters/app-data/native-history.ts) | Nativverlauf · 153 |
+| `pull-request-watch.json` | [pull-request-watch](../../../src/main/adapters/app-data/pull-request-watch.ts) | Pull Requests · workflows/71 |
 | `worktrees.json` | [worktree-profile](../../../src/main/adapters/app-data/worktree-profile.ts) | Worktrees · 156 |
 | `worktree-setup.json` | [worktree-profile](../../../src/main/adapters/app-data/worktree-profile.ts) | Worktrees · 156 |
 | `workflow.json` | [board-config](../../../src/main/adapters/app-data/board-config.ts) | Board · 157 |
@@ -71,6 +72,13 @@ Beim Abgleich mit main kamen 17 weitere feste Dateien hinzu. Auch sie werden üb
 | `extension-tools.json` | [extension-profile](../../../src/main/adapters/app-data/extension-profile.ts) |
 | `extension-development.json` | [extension-profile](../../../src/main/adapters/app-data/extension-profile.ts) |
 
+Nachtrag vom 23. Dezember 2026, in den Zahlen oben nicht enthalten:
+
+| Datei | JSON-Adapter |
+| --- | --- |
+| `autopilot-decisions.json` | [decision-store](../../../src/main/adapters/app-data/decision-store.ts) |
+| `autopilot-run-counts.json` | [run-counts](../../../src/main/adapters/app-data/run-counts.ts) (laufgrenzen/04) |
+
 Das Kostenbuch je Umgebung gehört zum [Kostenport](../../../src/main/ports/cost-profile.ts). Nur [cost-book-file](../../../src/main/adapters/app-data/cost-book-file.ts) bildet aus dem plattformspezifischen Ordnerschlüssel den dynamischen Dateinamen. Die beiden Familien für Einstellungen und Daten je Erweiterung liegen im [Erweiterungsadapter](../../../src/main/adapters/app-data/extension-profile.ts). Die projektbezogenen Einstellungen der Erweiterung bleiben getrennt im Projekt.
 
 Arbeitsstände und Ereignisjournal haben eigene Ports. Die SQLite-Probe im Folgenden betrifft ausschließlich den nativen Session-Verlauf. Die vom fensterlosen Autopilot mit der Desktop-App gemeinsam verwendeten Bestände behalten ihre prozessübergreifende Sperre im JSON-Adapter.
@@ -87,6 +95,8 @@ Die vier Inbox-Familien verwaltet der [inbox-profile](../../../src/main/adapters
 | `inbox-roles-<ID>.json` | [role-authority](../../../src/main/agent-inbox/role-authority.ts) liest und ändert die Rollen | 162 |
 | `inbox-setup-<ID>.json` | [project-setup](../../../src/main/agent-inbox/project-setup.ts) verwaltet die Einrichtung | 162 |
 | `inbox-history-<Token>.json` | [exchange](../../../src/main/agent-inbox/exchange.ts) prüft vor und nach dem Anlegen der Importsicherung | 162 |
+
+Was davon mit einer gelöschten Sandbox verschwindet, als Änderung zählt und beim Behalten mitzieht, steht je Datei in [folder-rules](../../../src/main/adapters/app-data/folder-rules.ts), die Ausnahmen in [sandbox-loeschen](../../../docs/sandbox-loeschen.md) (sandbox-projekt/04).
 
 ## Zugriffswege und Risiken
 

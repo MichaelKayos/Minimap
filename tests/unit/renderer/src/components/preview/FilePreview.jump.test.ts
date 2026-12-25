@@ -6,6 +6,8 @@ import { openView } from '@tests/unit/builders'
 import { useViewHistoryStore } from '@src/renderer/src/stores/view-history'
 import { lineTop } from '@src/renderer/src/preview/line-target'
 import { useViewStore } from '@src/renderer/src/stores/view'
+import { useViewTabsStore } from '@src/renderer/src/stores/view-tabs'
+import { useViewOpenStore } from '@src/renderer/src/stores/view-open'
 import { worker } from './file-preview-worker.testutil'
 import { open, text, sourceEditor } from './file-preview.testutil'
 
@@ -32,7 +34,7 @@ describe('FilePreview: zur Zeile springen (terminal/60)', () => {
     history.record(current)
     const body = wrapper.get('.body').element
     body.scrollTop = 321
-    useViewStore(pinia).queueJump('p1', path, { line: 42, endLine: 60, withinDocument: true })
+    useViewOpenStore(pinia).queueJump('p1', path, { line: 42, endLine: 60, withinDocument: true })
     await flushPromises()
     expect(history.hasBack).toBe(true)
     const before = (await sourceEditor(wrapper)).state.selection.main
@@ -55,14 +57,16 @@ describe('FilePreview: zur Zeile springen (terminal/60)', () => {
     const pinia = createPinia()
     setActivePinia(pinia)
     const view = useViewStore(pinia)
-    await view.showFile(path, target)
-    expect(view.paneOfFile(path)).toBe('p1')
+    const viewOpen = useViewOpenStore(pinia)
+    const viewTabs = useViewTabsStore(pinia)
+    await viewOpen.showFile(path, target)
+    expect(viewTabs.paneOfFile(path)).toBe('p1')
     return { pinia, view }
   }
 
   it('markiert den gesamten Zeilenbereich ohne Fokuswechsel im Hintergrund', async () => {
-    const { pinia, view } = await withJump('docs/notiz.txt', { line: 1 })
-    view.queueJump('p1', 'docs/notiz.txt', { line: 42, endLine: 60, background: true })
+    const { pinia } = await withJump('docs/notiz.txt', { line: 1 })
+    useViewOpenStore().queueJump('p1', 'docs/notiz.txt', { line: 42, endLine: 60, background: true })
     const { area } = await open(text(lines), { pinia, attach: true })
     expect(area().selectionStart).toBe(startOf(lines, 42))
     expect(area().selectionEnd).toBe(startOf(lines, 61) - 1)
@@ -71,13 +75,13 @@ describe('FilePreview: zur Zeile springen (terminal/60)', () => {
 
   it('öffnet an der Zeile: Schreibmarke am Zeilenanfang, Zeile im oberen Drittel', async () => {
     viewportOf400()
-    const { pinia, view } = await withJump('docs/notiz.txt', { line: 42 })
+    const { pinia } = await withJump('docs/notiz.txt', { line: 42 })
     const { wrapper, area } = await open(text(lines), { pinia, attach: true })
     expect(area().selectionStart).toBe(startOf(lines, 42))
     const body = wrapper.get('.body').element
     expect(body.scrollTop).toBe(lineTop(42) - 100)
     expect(lineTop(42) - body.scrollTop).toBeLessThan(400 / 3)
-    expect(view.jumpOf('p1')).toBeUndefined()
+    expect(useViewOpenStore().jumpOf('p1')).toBeUndefined()
   })
 
   it('setzt die Schreibmarke bei Zeile und Spalte an die Spalte', async () => {
@@ -95,12 +99,12 @@ describe('FilePreview: zur Zeile springen (terminal/60)', () => {
   it('springt im schon offenen Feld bei jedem Klick zur neuen Zeile; Ungespeichertes bleibt', async () => {
     const { wrapper, area, pinia } = await open(text(lines), { attach: true })
     await wrapper.get('textarea').setValue('neu\n' + lines)
-    const view = useViewStore(pinia)
+    const viewOpen = useViewOpenStore(pinia)
 
-    await view.showFile('docs/notiz.txt', { line: 3 })
+    await viewOpen.showFile('docs/notiz.txt', { line: 3 })
     await flushPromises()
     expect(area().selectionStart).toBe(startOf('neu\n' + lines, 3))
-    await view.showFile('docs/notiz.txt', { line: 10, column: 2 })
+    await viewOpen.showFile('docs/notiz.txt', { line: 10, column: 2 })
     await flushPromises()
     expect(area().selectionStart).toBe(startOf('neu\n' + lines, 10) + 1)
     expect(area().value).toBe('neu\n' + lines)
@@ -118,11 +122,11 @@ describe('FilePreview: zur Zeile springen (terminal/60)', () => {
 
   it('übergeht die Zeile in der Leseansicht von Markdown, ohne Meldung', async () => {
     worker.html = () => '<h1>Titel</h1>'
-    const { pinia, view } = await withJump('docs/notiz.md', { line: 3 })
+    const { pinia } = await withJump('docs/notiz.md', { line: 3 })
     const { wrapper } = await open(text('# Titel\n\nText\n'), { path: 'docs/notiz.md', pinia })
     expect(wrapper.findComponent({ name: 'MarkdownView' }).exists()).toBe(true)
     expect(wrapper.find('[role="alert"]').exists()).toBe(false)
-    expect(view.jumpOf('p1')).toBeUndefined()
+    expect(useViewOpenStore().jumpOf('p1')).toBeUndefined()
 
     // Auch der Quelltext springt danach nicht mehr.
     await wrapper.get('[data-mode=source]').trigger('click')
@@ -130,10 +134,10 @@ describe('FilePreview: zur Zeile springen (terminal/60)', () => {
   })
 
   it('übergeht die Zeile bei einem Bild, ohne Meldung', async () => {
-    const { pinia, view } = await withJump('a.png', { line: 3 })
+    const { pinia } = await withJump('a.png', { line: 3 })
     const { wrapper } = await open({ kind: 'image', url: 'minimap-image://bild/' }, { path: 'a.png', pinia })
     expect(wrapper.find('.image img').exists()).toBe(true)
     expect(wrapper.find('[role="alert"]').exists()).toBe(false)
-    expect(view.jumpOf('p1')).toBeUndefined()
+    expect(useViewOpenStore().jumpOf('p1')).toBeUndefined()
   })
 })

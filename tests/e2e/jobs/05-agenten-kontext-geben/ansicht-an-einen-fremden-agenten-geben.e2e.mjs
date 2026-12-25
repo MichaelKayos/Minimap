@@ -3,11 +3,10 @@
 // Treiber an (`host.clientTokens`), bis die Oberfläche es kann (15b). Echt sind Endpunkt, Server `minimap`, Tor,
 // Register der Zugriffe, die Anfrage mit Statusleiste im Fenster und Zeile und Auswahl der offenen Datei.
 // Den Blick (`view_capture`) ergänzt Ticket 09.
-import { Client } from '@modelcontextprotocol/sdk/client/index.js'
-import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 import { host } from '../../support/driver.mjs'
+import { foreignCall } from '../../support/foreign-agent.mjs'
 import { byRole, expect, find, inPage, test } from '../../support/harness.mjs'
-import { endpointToken, freePort } from '../../support/mcp-endpoint.mjs'
+import { freePort } from '../../support/mcp-endpoint.mjs'
 import { nordlicht } from '../../support/nordlicht.mjs'
 import { project, sidebarTab } from '../../support/shared.mjs'
 import { setSettings } from '../../support/start-state.mjs'
@@ -18,18 +17,7 @@ const accessStatus = () => find('[data-access-status]')
 const request = () => byRole('region', 'Zugriff erteilen')
 
 /** Ruft `view_show` über HTTP auf, als fremder Client mit seinem Client-Token. */
-async function viewShow(port, clientToken) {
-  const client = new Client({ name: 'e2e-codex', version: '1.0.0' })
-  const headers = { authorization: `Bearer ${await endpointToken()}`, 'x-minimap-client': clientToken }
-  const url = new URL(`http://127.0.0.1:${port}/mcp/minimap`)
-  await client.connect(new StreamableHTTPClientTransport(url, { requestInit: { headers } }))
-  try {
-    const result = await client.callTool({ name: 'view_show', arguments: {} })
-    return { isError: result.isError === true, structured: result.structuredContent }
-  } finally {
-    await client.close()
-  }
-}
+const viewShow = (port, clientToken) => foreignCall(port, clientToken, 'view_show')
 
 nordlicht(({ openProject }) => {
   test.describe('Agenten Kontext geben › Ansicht an einen fremden Agenten geben', () => {
@@ -67,7 +55,7 @@ nordlicht(({ openProject }) => {
       await test.step('view_show: access-pending, im Fenster fragt der Client an', async () => {
         expect(await viewShow(port, token)).toEqual({
           isError: true,
-          structured: { apiVersion: '1.1', ok: false, reason: 'access-pending' }
+          structured: { apiVersion: '1.5', ok: false, reason: 'access-pending' }
         })
         await expect(accessStatus()).toContainText(`${clientName} fragt an`)
       })
@@ -126,7 +114,7 @@ nordlicht(({ openProject }) => {
       await test.step('view_show: access-revoked', async () => {
         expect(await viewShow(port, token)).toEqual({
           isError: true,
-          structured: { apiVersion: '1.1', ok: false, reason: 'access-revoked' }
+          structured: { apiVersion: '1.5', ok: false, reason: 'access-revoked' }
         })
       })
     })

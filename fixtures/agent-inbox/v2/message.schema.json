@@ -193,6 +193,14 @@
       ],
       "type": "string"
     },
+    "priority": {
+      "enum": [
+        "urgent",
+        "normal",
+        "low"
+      ],
+      "type": "string"
+    },
     "round": {
       "type": "boolean"
     },

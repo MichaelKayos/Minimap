@@ -7,6 +7,7 @@
 import { computed } from 'vue'
 import { isArchived, isClosed, openBlockers } from '../../../../shared/workflow/board'
 import type { Ticket } from '../../../../shared/workflow/model'
+import { useAgentMarksStore } from '../../stores/agent-marks'
 import { useWorkflowStateStore } from '../../stores/workflow-state'
 import { useWorkflowSessionsStore } from '../../stores/workflow-sessions'
 import RemoteClaim from '../autopilot/RemoteClaim.vue'
@@ -22,6 +23,7 @@ import TicketState from './TicketState.vue'
 const props = defineProps<{ ticket: Ticket; dragging: boolean }>()
 const emit = defineEmits<{ keyMove: [event: KeyboardEvent] }>()
 const board = useWorkflowStateStore()
+const marks = useAgentMarksStore()
 const autopilot = useAutopilotStore()
 const remote = computed(() => autopilot.view?.remote?.find((entry) => entry.ticket === props.ticket.path))
 const boardSessions = useWorkflowSessionsStore()
@@ -39,7 +41,7 @@ const blockers = computed(() => openBlockers(props.ticket, board.tickets, board.
 </script>
 
 <template>
-  <article class="card" :class="cardClass" :draggable="workable">
+  <article class="card" :class="cardClass" :draggable="workable" :data-agent-mark="marks.ticket(ticket.path)">
     <div class="card-top">
       <BoardTicketNumber :number="ticket.number" />
       <BoardHints :ticket="ticket" />

@@ -19,7 +19,7 @@ it('bindet auch ein fehlendes Zeilenende in die Version ein', () => {
 })
 it('meldet eine nicht lesbare Datei oder einen kaputten Eintrag als nicht verfügbar statt als leer', async () => {
   const key = { ticket: 'a', worktree: '/wt' }
-  const broken = fakeAppData({ readChecked: () => ({ ok: false, reason: 'io' }) })
+  const broken = fakeAppData({ read: () => ({ ok: false, reason: 'io' }) })
   expect(fileReviews(broken).read('/one', key)).toEqual({ reason: 'unavailable' })
   const { appData } = memoryAppData({
     'file-reviews.json': { [JSON.stringify(['/one', 'a', '/wt'])]: { accepted: 1 } }
@@ -29,8 +29,8 @@ it('meldet eine nicht lesbare Datei oder einen kaputten Eintrag als nicht verfü
   expect(await acceptedReview(fileReviews(memoryAppData().appData)).accepted('/one', key)).toEqual({ value: [] })
 })
 it('schreibt nicht über eine Datei, die sich nicht lesen lässt', () => {
-  const setKey = vi.fn()
-  const data = fakeAppData({ readChecked: () => ({ ok: false, reason: 'unsupported-version' }), setKey })
+  const setKey = vi.fn(() => ({ ok: true }) as const)
+  const data = fakeAppData({ read: () => ({ ok: false, reason: 'unsupported-version' }), setKey })
   const state = { accepted: [], position: null }
   expect(fileReviews(data).save('/one', { ticket: 'a', worktree: '/wt', state })).toBe(false)
   expect(setKey).not.toHaveBeenCalled()

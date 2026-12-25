@@ -44,7 +44,7 @@ Entwicklerinnen und Entwickler, die mit lokalen Modellen arbeiten wollen, ohne C
 - **G17 · Systemprompt:** kurzer eingebauter Prompt (Werkzeuge, Arbeitsordner, Sprache) plus `AGENTS.md` des Projekts, falls vorhanden; kein `CLAUDE.md`. In den Session-Details sichtbar.
 - **G18 · Speicherschutz:** Bricht der Server während eines Laufs weg, wiederholt Minimap nichts und zeigt „Ollama abgestürzt (vermutlich zu wenig Speicher)“. `keep_alive` bleibt bei der Vorgabe; mehrere Ollama-Sessions sind erlaubt.
 - **G19 · Fehlende Modelle:** Der Startdialog nennt „Keine Modelle“ oder „Kein Modell mit Werkzeugen“ als Wort mit kopierbarem `ollama pull qwen3:1.7b`. Kein Laden aus der App in der ersten Fassung.
-- **G20 · Denken:** Schalter „Denken“ im Startdialog für Modelle mit `thinking`, aus als Vorgabe; Denkschritte eingeklappt im Chat.
+- **G20 · Denken:** Schalter „Denken“ im Startdialog für Modelle mit `thinking`, aus als Vorgabe; ohne Schalter bei Modellen, die immer denken (Ticket 20); Denkschritte eingeklappt im Chat.
 - **G21 · Verbrauch:** Tokens je Lauf (Prompt, Ausgabe) und Füllung des Kontexts; Kosten als „lokal“ ohne Preis. In den Summen je Ticket zählen Tokens, kein Betrag.
 - **G22 · Fortsetzen und Modell:** Sessions lassen sich nach einem Neustart aus dem eigenen Kontext fortsetzen. Das Modell ist je Session fest; ein anderes Modell heißt neue Session, später über die Übergabe zwischen Anbietern.
 - **G23 · Einstellungen:** Eintrag unter Einstellungen → Anbieter mit Zustand als Wort und Version, Port, Standardmodell und Kontextgröße je Modell. Port und Kontext nur „Für alle Ordner“, das Standardmodell auch „Für diesen Ordner“.
@@ -52,7 +52,7 @@ Entwicklerinnen und Entwickler, die mit lokalen Modellen arbeiten wollen, ohne C
 - **G25 · Plattformen:** macOS und Windows werden in Ticket 01 erforscht, bevor Ticket 04 gebaut wird. Abnahme nur nach Prüfung auf allen drei Systemen.
 - **G26 · Ticketschnitt:** siehe [Tickets](#tickets). 03 vor 08; 05 und 07 können sofort beginnen.
 - **G27 · Schrittgrenze:** Ein Lauf endet nach 25 Werkzeugaufrufen mit dem Wort „Schrittgrenze erreicht“; eine neue Nachricht setzt fort. Später in den Einstellungen änderbar (Ebene M aus laufgrenzen, Draft-PR #115).
-- **G28 · Bezug zum Agent Harness (Draft-PR #115):** Ollama ist dort Ebene M und die Ausnahme zu Leitidee 1 (ADR 0029). Das Werkzeugregister gilt nur für die eigene Schleife und nimmt die offene Frage aus agentenwerkzeuge/03 (ein Register für alle Server) nicht vorweg. Für fremde Werkzeuge gilt dessen Regel: Das wirksame Recht ist die Schnittmenge aus Werkzeug und Session, nie mehr, als die Session schon darf.
+- **G28 · Bezug zum Agent Harness (Draft-PR #115):** Ollama ist dort Ebene M und die Ausnahme zu Leitidee 1 (ADR 0029). Das Werkzeugregister gilt nur für die eigene Schleife und nimmt die offene Frage aus agentenwerkzeuge/03 (ein Register für alle Server) nicht vorweg. (Stand 23. Dezember 2026: 03 entfällt, Minimaps eigene Werkzeuge stehen im Katalog der Agenten-API, ADR 0034.) Für fremde Werkzeuge gilt dessen Regel: Das wirksame Recht ist die Schnittmenge aus Werkzeug und Session, nie mehr, als die Session schon darf.
 
 ## Entschieden nach dem Bau am 19. Dezember 2026
 

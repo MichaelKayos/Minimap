@@ -5,6 +5,7 @@ import type { MailJob, MailVoice } from '../../shared/sessions/native-mail'
 import type { NativeReply } from '../ports/native-agent-provider'
 import type { NativeSessions } from './native-sessions'
 import type { NativeConversation } from './native-conversation'
+import { refusalOf } from './native-access'
 import { command, question, synthesis, type Part } from './mail-journal'
 
 export type Owner = (id: SessionId) => boolean
@@ -57,6 +58,8 @@ export function mailDelivery(sessions: NativeSessions, texts?: PromptTextOf) {
     if ('reason' in lease) return lease
     const { path, key } = lease.value
     try {
+      const off = sessions.accountStop(root, target.providerId, path)
+      if (off) return { reason: off }
       const permitted = () =>
         allowed(source.snapshot.sessionId) &&
         permits(source, automatic) &&
@@ -104,18 +107,19 @@ export function mailDelivery(sessions: NativeSessions, texts?: PromptTextOf) {
   }
   async function send(delivery: Delivery): Promise<NativeReply<true>> {
     const { source, job, part, allowed, automatic } = delivery
-    if (!allowed(job.sessionId) || !permits(source, automatic)) return { reason: 'permission-required' }
+    if (!allowed(job.sessionId) || !permits(source, automatic)) return refusalOf(sessions, source)
     if (!(await account(source))) return { reason: 'wrong-account' }
     const reply = await resolve(delivery)
     if ('reason' in reply) return reply
     const item = reply.value
     const { sessionId } = item.snapshot
+    if (!permits(item, automatic)) return refusalOf(sessions, item)
     if (localWork(item)) return { reason: 'busy' }
     const model = await modelFor(item, part)
     if (!model) return { reason: 'unsupported' }
     const current = () =>
       allowed(job.sessionId) && allowed(sessionId) && permits(source, automatic) && permits(item, automatic, model)
-    if (!current()) return { reason: 'permission-required' }
+    if (!current()) return refusalOf(sessions, source, item)
     const prompt = 'messageId' in part ? question(job, part) : synthesis(job, part, summaryTexts())
     const result = await item.start(
       {

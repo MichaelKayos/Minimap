@@ -17,6 +17,8 @@ if (/^helfer[0-2]$/.test(attachId)) {
   appendFileSync(marker, JSON.stringify({ pid: process.pid, state, time: Date.now() }) + '\n')
 }
 writeFileSync(file, '')
+// Je Start eine Zeile: So zählt eine Journey, wie oft die App `attach` für diese Session startete (app-rahmen/94).
+appendFileSync(file + '.starts', `${process.pid}\n`)
 
 if (attachId.startsWith('scheitert')) {
   // Wie ein `claude attach`, das vor dem ersten Bild mit einem Grund aufgibt. Alles in einem Stück, und

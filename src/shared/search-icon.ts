@@ -36,5 +36,5 @@ export type SearchIcon = (typeof SEARCH_ICONS)[number]
  * Laufzeit (erweiterungen/29): Das Manifest einer Nutzer-Erweiterung nimmt für ihren Bereich nur ein Symbol aus dieser
  * geschlossenen Menge (Entscheidung 4), kein eigenes Bild.
  */
-export const RIBBON_ICONS = [...SEARCH_ICONS, 'split', 'inbox', 'workflow', 'studio', 'monitor'] as const
+export const RIBBON_ICONS = [...SEARCH_ICONS, 'split', 'inbox', 'workflow', 'studio', 'monitor', 'canvas'] as const
 export type RibbonIcon = (typeof RIBBON_ICONS)[number]

@@ -2,6 +2,7 @@ import { providerConformance } from '@tests/agent-providers/conformance'
 import { directProvider } from '@tests/fakes/direct-provider'
 import { fakeNativeProvider } from '@tests/fakes/native-agent-provider'
 import { codexTerminal } from '@src/main/adapters/codex/terminal'
+import { codexCalls } from '@tests/fakes/codex-calls'
 import { ollamaOn } from '@src/main/adapters/ollama'
 import { targets } from '@src/shared/provider-settings'
 import { setup } from '../adapters/codex/test-server'
@@ -18,11 +19,7 @@ providerConformance('Codex mit Terminal und Chat', (available) => {
   return {
     instanceId: provider.id,
     native: provider,
-    terminal: codexTerminal(
-      () => ({ enabled: available }),
-      async () => ({ value: 'C:/Programme/codex.exe' }),
-      () => ({})
-    )
+    terminal: codexTerminal(() => ({ enabled: available }), codexCalls(), 'win32')
   }
 })
 

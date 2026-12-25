@@ -18,7 +18,7 @@ it('legt im echten Git-Projekt je Branch nur einen Draft an und merkt Rang und p
     expect(await noDisk.create(root, input)).toEqual({ reason: 'unavailable' })
     const first = ok(await service.create(root, input))
     expect(first.worktree).toBeTruthy()
-    expect(first.github).toBeNull()
+    expect(first.platform).toBeNull()
     expect(ok(await service.create(root, input)).id).toBe(first.id)
     const other = ok(await service.create(root, { ...input, branch: 'feature/preview' }))
     const before = ok(await service.list(root))

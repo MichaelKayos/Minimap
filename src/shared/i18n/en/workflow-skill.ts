@@ -70,6 +70,7 @@ export const workflowSkill: typeof de = {
   placeholder:
     'Replace placeholders in angle brackets with the matching command of this project. If you cannot find it, ask the user.',
   script: 'Run this script with Node:',
+  row: (path, heading) => `In ${path}, add exactly one table row with the decision under ${heading}:`,
   file: (path) => `Write the file ${path} with this content:`,
   ticket: (path) => `Create the ticket ${path} with this content:`,
   messageUser: 'Tell the user:',
@@ -86,7 +87,7 @@ export const workflowSkill: typeof de = {
     `Send an HTTP request (${method}) to the target "${name}". The user knows the address and the access.`,
   pull: (head, base, title) => `Open a draft pull request from ${head} into ${base} with the title "${title}".`,
   secrets: (names) => `Credentials: ${names}. Only the names are listed here; the user gives you the values.`,
-  rights: { 'read-only': 'read only, change nothing', edit: 'change files', full: 'full rights' },
+  rights: { 'read-only': 'read only, change nothing', workspace: 'change files', full: 'full rights' },
   isolation: { worktree: 'work in a separate Git worktree', workspace: 'work directly in the project folder' },
   tokens: (count) => `at most ${count} tokens`,
   cost: (amount) => `cost at most ${amount}`,
@@ -129,6 +130,18 @@ export const workflowSkill: typeof de = {
     artifact: 'the file exists',
     command: 'the command has finished without error (exit code 0)',
     ticket: 'the ticket has been created'
+  },
+  facts: {
+    checks: (pull) => `CI of pull request ${pull} is green on its current commit`,
+    draft: (pull, draft) => `pull request ${pull} is ${draft ? 'a' : 'not a'} draft`,
+    label: (pull, label, fresh) =>
+      `pull request ${pull} has the label ${label}${fresh ? ', set in this step for its current commit' : ''}`,
+    review: (pull, verdict) =>
+      verdict === 'approved'
+        ? `a review approves the current commit of pull request ${pull}`
+        : `a review requests changes on the current commit of pull request ${pull}`,
+    opened: (branch, draft) => `a new ${draft ? 'draft ' : ''}pull request from the branch ${branch} exists`,
+    within: (rules, minutes) => `${rules} (deadline: ${minutes} minutes)`
   },
   artifactAt: (path) => `the file ${path} exists`,
   failure: 'If it fails',

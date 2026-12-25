@@ -7,6 +7,7 @@ import * as v from 'valibot'
 import { parseDocument } from 'yaml'
 import { splitHead } from '../frontmatter'
 import { isRecord } from '../util/as-object'
+import { relativePath } from '../workflow/paths'
 import {
   DOC_KEYS,
   ENVIRONMENT_VERSION,
@@ -24,6 +25,11 @@ const path = v.pipe(
   v.minLength(1),
   v.maxLength(LIMITS.path),
   v.check((value) => !/^([a-zA-Z]:|[\\/])/.test(value) && !value.split(/[\\/]/).includes('..'))
+)
+/** Ein Ordner, in den Minimap schreibt: jeder Name darin so, dass ihn auch Windows kennt. */
+const folder = v.pipe(
+  path,
+  v.check((value) => relativePath(value) !== undefined)
 )
 const setup = v.pipe(v.array(text), v.maxLength(LIMITS.setup))
 
@@ -80,16 +86,24 @@ export function readEnvironmentText(source: string): Read {
   }
   const name = field(text, data['name'])
   const backlog = field(path, data['backlog'])
+  const whiteboards = field(folder, data['whiteboards'])
   const steps = field(setup, data['setup'])
   const docs = docsOf(data['docs'])
   const invalid: FieldKey[] = []
   if (!name.ok) invalid.push('name')
   if (!docs.ok) invalid.push('docs')
   if (!backlog.ok) invalid.push('backlog')
+  if (!whiteboards.ok) invalid.push('whiteboards')
   if (!steps.ok) invalid.push('setup')
   return {
     kind: 'ok',
-    fields: { name: name.value ?? null, docs: docs.docs, backlog: backlog.value ?? null, setup: steps.value ?? [] },
+    fields: {
+      name: name.value ?? null,
+      docs: docs.docs,
+      backlog: backlog.value ?? null,
+      whiteboards: whiteboards.value ?? null,
+      setup: steps.value ?? []
+    },
     invalid,
     data
   }
@@ -102,6 +116,7 @@ export function fieldsValid(fields: EnvironmentFields): boolean {
   return (
     ok(text, fields.name) &&
     ok(path, fields.backlog) &&
+    ok(folder, fields.whiteboards ?? null) &&
     v.safeParse(setup, fields.setup).success &&
     Object.values(fields.docs).every((value) => v.safeParse(path, value).success)
   )

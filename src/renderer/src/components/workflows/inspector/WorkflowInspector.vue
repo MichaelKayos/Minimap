@@ -43,6 +43,7 @@ function reference(key: 'agentId' | 'calledWorkflowId' | 'calledVersion', value:
     <TriggerEditor
       v-if="node?.kind === 'start' && !node.parentId"
       :value="node.settings?.['trigger']"
+      :settings="doc.settings"
       @change="trigger"
     />
     <TriggerEditor v-if="task?.kind === 'human'" wait :value="task.settings?.['wait']" @change="configureWait" />

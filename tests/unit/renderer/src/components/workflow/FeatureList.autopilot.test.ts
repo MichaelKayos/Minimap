@@ -1,7 +1,7 @@
 import { flushPromises, type VueWrapper } from '@vue/test-utils'
 import { afterEach, describe, expect, it } from 'vitest'
 import { defaultConfig } from '@src/shared/workflow/config'
-import type { Feature, FeatureAutopilotWrite, WorkflowConfig, WorkflowConfigState } from '@src/shared/workflow/model'
+import type { Feature, FeatureMarkWrite, WorkflowConfig, WorkflowConfigState } from '@src/shared/workflow/model'
 import { mountWithApp } from '@tests/unit/mount'
 import { feature as buildFeature, snapshot } from '@tests/unit/builders'
 import { gameEpics, gameFeatures, gameTickets } from '@tests/unit/game-repo.testutil'
@@ -33,7 +33,7 @@ const features: Feature[] = [
   buildFeature({ id: 'brache', path: '.scratch/brache', title: 'Brache', epic: 'farm', sunset: true, autopilot: true })
 ]
 const farm = ['acker', 'tiere', 'handel', 'ernte']
-const saved = (ids: readonly string[]): FeatureAutopilotWrite[] =>
+const saved = (ids: readonly string[]): FeatureMarkWrite[] =>
   ids.map((id) => ({ feature: id, result: { kind: 'saved' } }))
 
 const mounted: VueWrapper[] = []
@@ -164,7 +164,7 @@ describe('Schalter „Autopilot“ am Feature', () => {
 
   it('nimmt einen Klick während des Schreibens und schreibt ihn danach', async () => {
     const { wrapper, api } = await mountList()
-    const finishes: ((results: FeatureAutopilotWrite[]) => void)[] = []
+    const finishes: ((results: FeatureMarkWrite[]) => void)[] = []
     api.workflow.setFeatureAutopilot.mockImplementation(() => new Promise((resolve) => finishes.push(resolve)))
     await switchOf(wrapper, 'Ideen').trigger('click')
     await switchOf(wrapper, 'Ideen').trigger('click')
@@ -182,7 +182,7 @@ describe('Schalter „Autopilot“ am Feature', () => {
 
   it('schaltet am Epic auch ein Feature, für das gerade geschrieben wird, und meldet dessen Ergebnis', async () => {
     const { wrapper, api, workflow } = await mountList()
-    const finishes: ((results: FeatureAutopilotWrite[]) => void)[] = []
+    const finishes: ((results: FeatureMarkWrite[]) => void)[] = []
     api.workflow.setFeatureAutopilot.mockImplementation(() => new Promise((resolve) => finishes.push(resolve)))
     // Tiere steht nur in der Ansicht des Epics: geschaltet wie mit seinem Schalter.
     void workflow.autopilotWork.switchFeatures(['tiere'], true)
@@ -227,7 +227,7 @@ describe('Schalter „Autopilot“ am Feature', () => {
 
   it('springt bei an und gleich wieder aus nicht zurück, wenn der Stand des ersten Schreibens dazwischen kommt', async () => {
     const { wrapper, api, workflow } = await mountList()
-    const finishes: ((results: FeatureAutopilotWrite[]) => void)[] = []
+    const finishes: ((results: FeatureMarkWrite[]) => void)[] = []
     api.workflow.setFeatureAutopilot.mockImplementation(() => new Promise((resolve) => finishes.push(resolve)))
     await switchOf(wrapper, 'Ideen').trigger('click')
     await switchOf(wrapper, 'Ideen').trigger('click')

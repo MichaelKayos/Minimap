@@ -12,7 +12,15 @@ import { messagesFor } from '@src/shared/i18n'
 import { commandPlaces } from '@src/shared/key-overview'
 import { corePlugins } from '@src/shared/plugins'
 import { inboxPlugin } from '@src/shared/plugins/inbox'
-import { contractOf, iconsOf, pageOptions, pagesOf, ribbonAreasOf, settingsOf } from '@src/shared/plugins/registry'
+import {
+  contractOf,
+  iconsOf,
+  pageOptions,
+  pagesOf,
+  pageTitleOf,
+  ribbonAreasOf,
+  settingsOf
+} from '@src/shared/plugins/registry'
 import { pluginRibbonAreas, RIBBON_AREAS } from '@src/shared/ribbon-areas'
 import { inboxWithContract } from '@src/shared/plugins/inbox/contract'
 
@@ -40,7 +48,9 @@ describe('Agent Inbox als Kern-Erweiterung (erweiterungen/08)', () => {
     for (const language of ['de', 'en'] as const) {
       const m = messagesFor(language)
       expect(m.inbox.title).toBe('Inbox')
-      expect(m.inboxProfile.efforts).toBeDefined()
+      expect(m.inboxProfile.roles).toBeDefined()
+      // Die übrigen Texte der Profile laden erst mit der Inbox (use-inbox-profile-messages.ts).
+      expect(m.inboxProfile).not.toHaveProperty('efforts')
     }
   })
 
@@ -51,7 +61,8 @@ describe('Agent Inbox als Kern-Erweiterung (erweiterungen/08)', () => {
     ])
     expect(RIBBON_AREAS.indexOf('inbox')).toBe(RIBBON_AREAS.indexOf('workflows') - 1)
     expect(pagesOf(corePlugins)).toContain('inbox')
-    expect(pageOptions(corePlugins, 'inbox')).toEqual({ filter: true })
+    expect(pageOptions(corePlugins, 'inbox')).toMatchObject({ filter: true })
+    expect(pageTitleOf(corePlugins, 'inbox', messagesFor('en'))).toBe('Inbox')
   })
 
   it('„Gehe zu Inbox“ steht vor Workflows; in der Suche mit dem Symbol der Chats', () => {

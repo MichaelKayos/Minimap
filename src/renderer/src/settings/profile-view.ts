@@ -5,6 +5,7 @@
  * `shared/cli-calls/profile-preview.ts`); Zustand, Folge und Warnung rechnet der Hauptprozess.
  */
 import { cliCallPath } from '../../../shared/cli-calls/catalog'
+import { CLI_PROVIDERS, type ModeProvider } from '../../../shared/cli-calls/providers'
 import type { ProfileConsequence } from '../../../shared/cli-calls/profile-loosening'
 import type { CallValue, ProfileId, ProfileSource } from '../../../shared/cli-calls/types'
 import { namedMode } from '../sessions/new-session-options'
@@ -68,7 +69,7 @@ export function profileEditor(row: ProfileRowView, twin?: ProfileRowView): Profi
   const form = row.default === 'absent' && twin ? twin.default : row.default
   if (isUserRules(form)) return 'rules'
   if (form === 'present' || form === 'absent') return 'switch'
-  if (row.entry === 'permission-mode' || row.entry === 'mode') return 'mode'
+  if (Object.values(CLI_PROVIDERS).some(({ modes }) => modes?.entry === row.entry)) return 'mode'
   return 'text'
 }
 
@@ -85,9 +86,16 @@ interface ModeWords {
   readonly modes: Readonly<Record<string, string>>
 }
 
-/** Der Name eines Modus in der Wahl (Q41): beim Weg von `agy` dessen Modi, sonst die von Claude, sonst das Wort. */
+/** Unter welchem Namen die Modi eines Anbieters im Katalog der Texte stehen; ein neuer mit Modi fehlt hier beim Übersetzen. */
+const MODE_NAMES: Readonly<Record<ModeProvider, Exclude<keyof ModeWords, 'modes'>>> = {
+  claude: 'permissionModes',
+  antigravity: 'geminiModes'
+}
+
+/** Der Name eines Modus in der Wahl (Q41): aus den Modi des Anbieters, dem der Weg gehört, sonst eigene, sonst das Wort. */
 export function modeName(words: ModeWords, pathId: string, id: string): string {
-  const names = pathId.startsWith('antigravity.') ? words.geminiModes : words.permissionModes
+  const provider = cliCallPath(pathId)?.provider
+  const names = provider && Object.hasOwn(MODE_NAMES, provider) ? words[MODE_NAMES[provider as ModeProvider]] : {}
   return namedMode(names, id) ?? (Object.hasOwn(words.modes, id) ? words.modes[id] : undefined) ?? id
 }
 

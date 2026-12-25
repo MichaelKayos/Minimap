@@ -11,14 +11,14 @@ import type { Follower } from './use-followers'
 import { followOnce } from './use-followers'
 import { useRecentItemsStore } from '../stores/recent-items'
 import { useTerminalsStore } from '../stores/terminals'
-import { useViewStore } from '../stores/view'
+import { useViewOpenStore } from '../stores/view-open'
 import { useWorkflowNavigationStore } from '../stores/workflow-navigation'
 import { useWorkflowStateStore } from '../stores/workflow-state'
 
 export function recentOpensFollower(): Follower {
   const recent = useRecentItemsStore()
   const terminals = useTerminalsStore()
-  const view = useViewStore()
+  const viewOpen = useViewOpenStore()
   const navigation = useWorkflowNavigationStore()
   const state = useWorkflowStateStore()
   return {
@@ -30,8 +30,9 @@ export function recentOpensFollower(): Follower {
           recent.note('session', action.args[1])
         } else if (action.name === 'openSessionBeside') recent.note('session', action.args[0])
       }),
-      view.$onAction((action) => {
-        if (action.name === 'showFile' || action.name === 'showFileBeside') recent.note('file', action.args[0])
+      viewOpen.$onAction((action) => {
+        if (action.name === 'showFile' || action.name === 'showFileBeside' || action.name === 'showFileFromTerminal')
+          recent.note('file', action.args[0])
       }),
       navigation.$onAction((action) => {
         if (action.name === 'openTicket') recent.note('ticket', action.args[0])

@@ -62,6 +62,10 @@ Jedes Ereignis geht an jede dieser Arten von Verbindungen: window, extension-hos
 | `git.status-changed` | A working copy changed between clean, changes, conflict and a running merge or rebase. | `environment`: Kennung<br>`checkout`: Kennung (`^[^/\\]*$`)<br>`state`: `clean`, `changes`, `conflict`, `operation` | `{"environment":"/projects/demo","checkout":"","state":"changes"}` | `src/main/ipc/plugins/git/events.ts` |
 | `git.upstream-changed` | The branch of a working copy is now in sync, ahead, behind or diverged against its upstream, or has none. | `environment`: Kennung<br>`checkout`: Kennung (`^[^/\\]*$`)<br>`state`: `none`, `in-sync`, `ahead`, `behind`, `diverged` | `{"environment":"/projects/demo","checkout":"","state":"ahead"}` | `src/main/ipc/plugins/git/events.ts` |
 
+### `git-control-center`
+
+Keine Ereignisse.
+
 ### `design-studio`
 
 Keine Ereignisse.
@@ -76,6 +80,10 @@ Keine Ereignisse.
 | --- | --- | --- | --- | --- |
 | `system-monitor.pressure-changed` | The memory pressure of the system changed to normal, high or critical. | `level`: `normal`, `high`, `critical` | `{"level":"high"}` | `src/main/ipc/plugins/system-monitor/index.ts` |
 
+### `harness-details`
+
+Keine Ereignisse.
+
 ### `inbox`
 
 | Ereignis | Was geschah | Nutzlast | Beispiel der Nutzlast | Herkunft |
@@ -89,6 +97,10 @@ Keine Ereignisse.
 | --- | --- | --- | --- | --- |
 | `canvas.saved` | The app saved a canvas file of an environment. | `environment`: Kennung<br>`canvas`: Kennung | `{"environment":"/projects/demo","canvas":"docs/flow.canvas"}` | `src/main/ipc/plugins/canvas/index.ts` |
 
+### `diagrams`
+
+Keine Ereignisse.
+
 ### `worktrees`
 
 | Ereignis | Was geschah | Nutzlast | Beispiel der Nutzlast | Herkunft |
@@ -101,12 +113,27 @@ Keine Ereignisse.
 | Ereignis | Was geschah | Nutzlast | Beispiel der Nutzlast | Herkunft |
 | --- | --- | --- | --- | --- |
 | `interactions.changed` | Interaction pages of some environment changed; each window reads its own again. | – | `{}` | `src/main/ipc/plugins/interactions/index.ts` |
-| `interactions.access-changed` | The choice whether runs get the interactions server changed for some environment. | – | `{}` | `src/main/ipc/plugins/interactions/index.ts` |
+| `interactions.access-changed` | The choice whether runs get the interaction operations of the minimap server changed for some environment. | – | `{}` | `src/main/ipc/plugins/interactions/index.ts` |
 | `interactions.library-changed` | Own templates or components of the interaction pages changed. | – | `{}` | `src/main/ipc/plugins/interactions/index.ts` |
 | `interactions.links-changed` | A manual link of an interaction page with a feature or ticket changed. | – | `{}` | `src/main/ipc/plugins/interactions/index.ts` |
 | `interactions.pins-changed` | An interaction page was pinned, made a tool or unpinned. | – | `{}` | `src/main/ipc/plugins/interactions/index.ts` |
 
 ### `pull-requests`
+
+| Ereignis | Was geschah | Nutzlast | Beispiel der Nutzlast | Herkunft |
+| --- | --- | --- | --- | --- |
+| `pull-requests.label-added` | A pull request has a label it did not have before, or one that was removed and added again. | `environment`: Kennung<br>`number`: Kennung (`^[1-9][0-9]*$`)<br>`branch`: Kennung (`^[^\s~^:?*[\\]*$`)<br>`base`: Kennung (`^[^\s~^:?*[\\]*$`)<br>`commit`: Kennung (`^[0-9a-f]{40}(?:[0-9a-f]{24})?$`)<br>`label`: Kennung | `{"environment":"/projects/demo","number":"42","branch":"feature/login","base":"main","commit":"8e2b4d6f803f9a1c0e5b7d2a4f6c8e0b1d3a5f7c","label":"ready-for-dev"}` | `src/main/ipc/plugins/pull-requests/events.ts` |
+| `pull-requests.opened` | A new pull request was opened, as a draft or not. | `environment`: Kennung<br>`number`: Kennung (`^[1-9][0-9]*$`)<br>`branch`: Kennung (`^[^\s~^:?*[\\]*$`)<br>`base`: Kennung (`^[^\s~^:?*[\\]*$`)<br>`commit`: Kennung (`^[0-9a-f]{40}(?:[0-9a-f]{24})?$`) | `{"environment":"/projects/demo","number":"42","branch":"feature/login","base":"main","commit":"8e2b4d6f803f9a1c0e5b7d2a4f6c8e0b1d3a5f7c"}` | `src/main/ipc/plugins/pull-requests/events.ts` |
+| `pull-requests.ready-for-review` | A pull request is no longer a draft, or was opened without draft status. | `environment`: Kennung<br>`number`: Kennung (`^[1-9][0-9]*$`)<br>`branch`: Kennung (`^[^\s~^:?*[\\]*$`)<br>`base`: Kennung (`^[^\s~^:?*[\\]*$`)<br>`commit`: Kennung (`^[0-9a-f]{40}(?:[0-9a-f]{24})?$`) | `{"environment":"/projects/demo","number":"42","branch":"feature/login","base":"main","commit":"8e2b4d6f803f9a1c0e5b7d2a4f6c8e0b1d3a5f7c"}` | `src/main/ipc/plugins/pull-requests/events.ts` |
+| `pull-requests.checks-finished` | All checks on the head commit of a pull request finished. | `environment`: Kennung<br>`number`: Kennung (`^[1-9][0-9]*$`)<br>`branch`: Kennung (`^[^\s~^:?*[\\]*$`)<br>`base`: Kennung (`^[^\s~^:?*[\\]*$`)<br>`commit`: Kennung (`^[0-9a-f]{40}(?:[0-9a-f]{24})?$`)<br>`result`: `passed`, `failed` | `{"environment":"/projects/demo","number":"42","branch":"feature/login","base":"main","commit":"8e2b4d6f803f9a1c0e5b7d2a4f6c8e0b1d3a5f7c","result":"passed"}` | `src/main/ipc/plugins/pull-requests/events.ts` |
+| `pull-requests.review-submitted` | Someone submitted a review that approves a pull request or requests changes. | `environment`: Kennung<br>`number`: Kennung (`^[1-9][0-9]*$`)<br>`branch`: Kennung (`^[^\s~^:?*[\\]*$`)<br>`base`: Kennung (`^[^\s~^:?*[\\]*$`)<br>`commit`: Kennung (`^[0-9a-f]{40}(?:[0-9a-f]{24})?$`)<br>`verdict`: `approved`, `changes` | `{"environment":"/projects/demo","number":"42","branch":"feature/login","base":"main","commit":"8e2b4d6f803f9a1c0e5b7d2a4f6c8e0b1d3a5f7c","verdict":"approved"}` | `src/main/ipc/plugins/pull-requests/events.ts` |
+| `pull-requests.merged` | A pull request was merged. | `environment`: Kennung<br>`number`: Kennung (`^[1-9][0-9]*$`)<br>`branch`: Kennung (`^[^\s~^:?*[\\]*$`)<br>`base`: Kennung (`^[^\s~^:?*[\\]*$`)<br>`commit`: Kennung (`^[0-9a-f]{40}(?:[0-9a-f]{24})?$`) | `{"environment":"/projects/demo","number":"42","branch":"feature/login","base":"main","commit":"8e2b4d6f803f9a1c0e5b7d2a4f6c8e0b1d3a5f7c"}` | `src/main/ipc/plugins/pull-requests/events.ts` |
+
+### `github-control-center`
+
+Keine Ereignisse.
+
+### `azure-devops`
 
 Keine Ereignisse.
 
@@ -155,10 +182,16 @@ Jedes Ereignis entsteht an genau einer Stelle: eines des Kerns über den Port `E
 | `worktrees.added` | `worktrees` | `src/main/ipc/plugins/worktrees/events.ts` (`createWorktreeEvents`) | Die Liste der Worktrees einer Umgebung (Wächter `worktree-watch.ts`, `viewsOf`, `onViewsChanged`) nennt einen Ordner, den die vorige nicht nannte, gleich wer ihn anlegte. `checkout` ist der Name des Worktrees unter `.git/worktrees/`, dieselbe Kennung wie in `git.*` (`checkoutIdOfWorktree`, `src/main/git/checkout-ids.ts`), nie ein Pfad; lässt sie sich nicht lesen, meldet der Worktree nichts. `branch` sein Branch, `''` ohne. Die erste Liste nach Öffnen oder Einschalten ist der Stand. Der Wächter läuft, solange ein Fenster der Umgebung die Worktrees zeigt; schließt das letzte, vergisst die Erweiterung den Stand und meldet nichts. Fehlt der Ordner der Umgebung, ist die leere Liste kein Entfernen: Sie vergisst den Stand, die erste Liste danach ist der neue. Ein anderer Branch im selben Ordner ist kein Ereignis. |
 | `worktrees.removed` | `worktrees` | `src/main/ipc/plugins/worktrees/events.ts` (`createWorktreeEvents`) | Ein Ordner der vorigen Liste fehlt in der neuen: entfernt, aufgeräumt oder `git worktree prune`, gleich durch wen. `checkout` und `branch` wie zuletzt gesehen: Der Ordner ist dann oft schon weg. Sonst wie `worktrees.added`. |
 | `interactions.changed` | `interactions` | `src/main/ipc/plugins/interactions/index.ts` (`noticesOf`, `questions`, gesammelt in `composeInteractionFrame`) | Eine Frage änderte sich: Auswahl, Antwort, Fassung oder Zustellung, auch angeheftet oder gelöst; höchstens einmal je `CHANGE_BATCH_MS`. Ohne Umgebung: Jedes Fenster liest seine Fragen selbst, keines erfährt, welche andere Umgebung sich änderte. |
-| `interactions.access-changed` | `interactions` | `src/main/ipc/plugins/interactions/index.ts` (`noticesOf`, `access`) | Die Wahl einer Umgebung oder die Vorgabe für alle (`interactionsDefault`), ob Läufe den Server `minimap-interactions` bekommen, änderte sich. |
+| `interactions.access-changed` | `interactions` | `src/main/ipc/plugins/interactions/index.ts` (`noticesOf`, `access`) | Die Wahl einer Umgebung oder die Vorgabe für alle (`interactionsDefault`), ob Läufe die Operationen `interactions.*` des Servers `minimap` bekommen, änderte sich. |
 | `interactions.library-changed` | `interactions` | `src/main/ipc/plugins/interactions/index.ts` (`noticesOf`, `library`) | Eine eigene Vorlage oder Komponente wurde gespeichert, auch eine Definition eines Agenten (`define_component`). |
 | `interactions.links-changed` | `interactions` | `src/main/ipc/plugins/interactions/index.ts` (`noticesOf`, `links`) | Eine Verknüpfung von Hand mit Feature oder Ticket wurde gesetzt oder gelöst. |
 | `interactions.pins-changed` | `interactions` | `src/main/ipc/plugins/interactions/index.ts` (`noticesOf`, `pins`) | Eine Frage wurde angeheftet, zum Werkzeug gemacht oder gelöst; danach auch `interactions.changed`. |
+| `pull-requests.label-added` | `pull-requests` | `src/main/ipc/plugins/pull-requests/events.ts` (`createPullRequestEvents`) | Ein Pull Request trägt beim regelmäßigen Lesen ein Label, das der vorige Stand nicht nannte oder das seitdem entfernt und neu gesetzt wurde; je Label eines. Gelesen wird nur, solange in der offenen Umgebung eine aktive Aktivierung oder ein wartender Lauf auf `pull-requests.*` hört (`src/main/pull-requests/watch.ts`, [ADR 0050](adr/0050-github-regelmaessig-lesen-nur-fuer-autopiloten.md)), alle 5 Minuten, auf „GitHub abgleichen“ und nach einer Synchronisierung von Hand. Der Vergleich (`watch-compare.ts`) nimmt den gespeicherten Stand: Das erste Lesen meldet nichts, eine Änderung bei geschlossener App kommt beim nächsten Lesen. Ein Pull Request aus einem Fork oder mit unbekannter Herkunft meldet nie etwas. `number` ist die Nummer als Text, `commit` der Kopf. |
+| `pull-requests.opened` | `pull-requests` | `src/main/ipc/plugins/pull-requests/events.ts` (`createPullRequestEvents`) | Ein Pull Request hat eine höhere Nummer als jeder bisher gelesene. Ein wieder geöffneter meldet nichts. Trägt er schon Labels, beendete Prüfungen oder Reviews, folgen deren Ereignisse. Sonst wie `pull-requests.label-added`. |
+| `pull-requests.ready-for-review` | `pull-requests` | `src/main/ipc/plugins/pull-requests/events.ts` (`createPullRequestEvents`) | Ein Pull Request ist kein Entwurf mehr, oder er entstand ohne Entwurf (dann nach `pull-requests.opened`). Sonst wie `pull-requests.label-added`. |
+| `pull-requests.checks-finished` | `pull-requests` | `src/main/ipc/plugins/pull-requests/events.ts` (`createPullRequestEvents`) | Auf dem Kopf läuft keine Prüfung mehr, und Kopf oder Ergebnis sind andere als im vorigen Stand; `result` ist `passed` nur, wenn GitHub den Gesamtstand `SUCCESS` nennt. Ohne Prüfungen nichts. Sonst wie `pull-requests.label-added`. |
+| `pull-requests.review-submitted` | `pull-requests` | `src/main/ipc/plugins/pull-requests/events.ts` (`createPullRequestEvents`) | Eine neue Review mit Freigabe (`approved`) oder verlangten Änderungen (`changes`); ein Kommentar ohne Urteil und eine verworfene Review melden nichts. Sonst wie `pull-requests.label-added`. |
+| `pull-requests.merged` | `pull-requests` | `src/main/ipc/plugins/pull-requests/events.ts` (`createPullRequestEvents`) | Ein Pull Request, der offen war oder seit dem vorigen Lesen entstand, ist gemergt. Geschlossen ohne Merge meldet nichts. Sonst wie `pull-requests.label-added`. |
 
 ## Kanäle neben dem Katalog
 
@@ -208,7 +241,7 @@ Wer im Hauptprozess auf eine Tatsache des Katalogs wartet, abonniert sie über `
 | Hörerliste | Wer hört | Grund |
 |---|---|---|
 | `board.watch.onSnapshot` | `app/event-sources.ts`, `app/autopilot-parts.ts`, `app/wire-reviews.ts`, `ipc/routes/workflow-runs.ts` | `event-sources` ist der Ursprung von `ticket.*`. Die anderen brauchen jeden Stand des Boards mit Fenster und Tickets (Anhängen des Autopiloten, Nachprüfen der Reviews und der Prüfläufe im Hintergrund), auch ohne Wechsel eines Tickets; `ticket.*` meldet nur Wechsel. |
-| `worktrees.onViewsChanged` | `ipc/plugins/worktrees/events.ts`, `ipc/plugins/git/worktree-checkouts.ts`, `app/compose.ts`, `app/autopilot-parts.ts`, `app/wire-reviews.ts`, `ipc/routes/workflow-runs.ts` | Die ersten beiden sind Ursprung von `worktrees.*` und `git.*`. Die anderen brauchen jeden neuen Blick auf die Arbeitskopien (Stand, Abstand, Prüfungen), nicht nur `added` und `removed`. |
+| `worktrees.onViewsChanged` | `ipc/plugins/worktrees/events.ts`, `ipc/plugins/git/worktree-checkouts.ts`, `app/phases/work.ts`, `app/autopilot-parts.ts`, `app/wire-reviews.ts`, `ipc/routes/workflow-runs.ts` | Die ersten beiden sind Ursprung von `worktrees.*` und `git.*`. Die anderen brauchen jeden neuen Blick auf die Arbeitskopien (Stand, Abstand, Prüfungen), nicht nur `added` und `removed`. |
 | `sessions.onListed`, `native.onChanged` | `app/autopilot-parts.ts` | Der Autopilot wertet jede Liste der Sessions aus (Q47), auch ohne Wechsel des Status; `session.*` meldet nur Wechsel. |
 | `sessions.overview.onChanged` | `sessions/mail-queue.ts` | Die Post wartet auf den Stand einer nativen Session (bereit, belegt), den kein Ereignis trägt. |
 | `settings.onSet` | `ipc/plugins/extension-switch-events.ts`, `ipc/plugins/switch.ts`, `mcp-endpoint/switch.ts`, `menu/menu.ts` | Der erste ist Ursprung von `extension.*`; `switch.ts` setzt den Schalter selbst um (seine Fehlschläge melden `extension.disabled` mit `crashed`); die anderen hören auf Einstellungen ohne Ereignis (Port und Start des Endpunkts, Seitenleiste, automatisches Speichern). |

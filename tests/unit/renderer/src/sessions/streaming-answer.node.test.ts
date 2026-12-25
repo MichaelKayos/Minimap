@@ -1,7 +1,7 @@
 // native-agent-sessions/55: Die laufende Antwort zerfällt in fertige Blöcke (als HTML) und den offenen Rest
 // (Klartext). Jede Prüfung spielt Fragmente in fester Folge ab.
 import { describe, expect, it, vi } from 'vitest'
-import { renderMessageMarkdown, type LinkReferences } from '@src/renderer/src/preview/markdown'
+import { renderMessageMarkdown, type LinkReferences } from '@src/renderer/src/preview/markdown-message'
 import {
   advanceAnswer,
   answerView,

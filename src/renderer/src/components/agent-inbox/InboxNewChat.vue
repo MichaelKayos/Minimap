@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import InboxContinuation from './InboxContinuation.vue'
+import InboxPriority from './InboxPriority.vue'
 import { computed, ref, watch, onMounted, onBeforeUnmount } from 'vue'
 import { authoredMessageKinds, type NewChatInput } from '../../../../shared/agent-inbox/chat-writes'
 import { useMessages } from '../../composables/use-i18n'
@@ -95,7 +96,7 @@ onBeforeUnmount(() => {
 function shortcut(event: KeyboardEvent) {
   if (event.isComposing || (!event.metaKey && !event.ctrlKey)) return
   event.preventDefault()
-  void send()
+  if (!event.repeat) void send()
 }
 </script>
 
@@ -174,6 +175,7 @@ function shortcut(event: KeyboardEvent) {
           v-if="draft.expectsResponse && (draft.kind === 'assignment' || draft.kind === 'handoff')"
           v-model="draft.continuation"
         />
+        <InboxPriority v-model="draft.priority" />
         <details>
           <summary>{{ words.more }}</summary>
           <label class="field"

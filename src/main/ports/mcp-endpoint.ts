@@ -11,6 +11,7 @@
  * jeder Werkzeugaufruf geht durch `McpToolServer.call`, das der Kern umhüllen kann.
  */
 import type { AbsolutePath } from '../../shared/brands'
+import type { Disposable } from './disposable'
 import type { ExtensionToolAnswer, GatewayRequest } from '../../shared/extension-tools/tools'
 import type { EventsSinceQuery } from '../../shared/extension-tools/events-since'
 import type { McpRequestReason, McpServerName } from '../../shared/mcp/endpoint'
@@ -47,10 +48,8 @@ export interface McpClient {
   readonly version: string | undefined
 }
 
-/** Ein Werkzeugaufruf über den Endpunkt; `folder` aus der Kopfzeile `X-Minimap-Folder` (Q18), roh. */
-export interface McpToolCall {
-  readonly tool: string
-  readonly arguments: Readonly<Record<string, unknown>>
+/** Wer fragt, für `tools/list` und einen Aufruf; `folder` aus der Kopfzeile `X-Minimap-Folder` (Q18), roh. */
+export interface McpToolAsker {
   readonly client: McpClient
   readonly folder: string | undefined
   /**
@@ -59,6 +58,14 @@ export interface McpToolCall {
    */
   readonly agentToken?: string | undefined
   readonly clientToken?: string | undefined
+}
+
+/** Ein Werkzeugaufruf über den Endpunkt. */
+export interface McpToolCall extends McpToolAsker {
+  readonly tool: string
+  readonly arguments: Readonly<Record<string, unknown>>
+  /** Bricht ab, wenn der Client den Aufruf abbricht oder seine Sitzung endet (agenten-zugriff/30). */
+  readonly signal?: AbortSignal | undefined
 }
 
 /**
@@ -76,7 +83,10 @@ interface McpToolReply {
 export interface McpToolServer {
   readonly name: string
   readonly version: string
-  tools(): readonly McpToolDescriptor[]
+  /** Die Werkzeuge, wie `asker` sie sieht (agenten-zugriff/24); ohne ihn die für die Überwachung. */
+  tools(asker?: McpToolAsker): readonly McpToolDescriptor[]
+  /** Meldet, dass `tools` jetzt anders antworten kann; ein Server mit fester Liste hat es nicht. */
+  onToolsChanged?(listener: () => void): Disposable
   call(call: McpToolCall): Promise<McpToolReply>
   /** Eine MCP-Sitzung dieses Servers endete (der Client ging, getrennt, Stopp); für Zustand je Sitzung (Ticket 05). */
   closed?(client: McpClient): void

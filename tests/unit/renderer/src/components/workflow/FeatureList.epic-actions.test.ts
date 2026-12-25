@@ -221,6 +221,7 @@ describe('Menü der Feature-Karte: Epic', () => {
       'Neue Session in diesem Feature',
       'Arbeitsstand mit PR anlegen',
       'Feature bearbeiten …',
+      'Als Fastlane markieren',
       'Epic …',
       'Nach obenAlt+↑',
       'Nach untenAlt+↓'
@@ -240,6 +241,7 @@ describe('Menü der Feature-Karte: Epic', () => {
       'Neue Session in diesem Feature',
       'Arbeitsstand mit PR anlegen',
       'Feature bearbeiten …',
+      'Als Fastlane markieren',
       'Epic …',
       'Aus Epic entfernen',
       'Nach obenAlt+↑',

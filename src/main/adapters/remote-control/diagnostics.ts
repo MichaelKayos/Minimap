@@ -1,3 +1,4 @@
+import { remotePaths } from '../../../shared/remote'
 import { execFile } from 'node:child_process'
 import { join } from 'node:path'
 import { request } from 'node:https'
@@ -35,7 +36,7 @@ export function firewall(address: string, port: number): Promise<RemoteDetails['
 export function checkLocal(url: string, cert: string): Promise<boolean> {
   return new Promise((resolve) => {
     const req = request(
-      url + '/health',
+      url + remotePaths.health,
       { method: 'HEAD', ca: cert, allowPartialTrustChain: true, agent: false, timeout: 3000 },
       (res) => {
         res.resume()

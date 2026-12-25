@@ -3,6 +3,13 @@ export const workContexts = {
   personal: {
     title: 'Personal work context',
     unavailable: 'Your personal checkout is unavailable. Retry or select another work context.',
+    problems: {
+      'unsafe-config':
+        'No personal checkout: the Git configuration of the project names filters, merge drivers, submodules or another work folder.',
+      missing: 'No personal checkout: the branch main or the personal PR is missing.',
+      conflict: 'No personal checkout: its branch or folder is already used differently.',
+      blocked: 'The personal PR or its work context is closed.'
+    },
     ahead: 'This branch has local commits. Continue with the current state?',
     diverged: 'This branch and main have diverged. Continue without syncing or cancel and reconcile manually?',
     dirty: 'This checkout has uncommitted changes. Continue without syncing?',

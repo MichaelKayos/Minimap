@@ -158,6 +158,9 @@ const coreAppMenuCommands = {
   },
   'auto-save': { title: (m) => m.menu.file.autoSave, menu: 'file', section: 'file' },
   'start-page': { title: (m) => m.menu.file.startPage, menu: 'file', section: 'file' },
+  // Löst die Rolle `close` ab (app-rahmen/98): Mod+W (`go-closeTab`) schließt in einer Umgebung den Tab; am letzten Tab
+  // und auf der Startseite ruft das Fenster hiernach. Wie das ✕ des Fensters.
+  'window-close': { title: (m) => m.menu.file.close, menu: 'file', section: 'window' },
   'sidebar-toggle': {
     title: (m) => m.menu.view.sidebar,
     enabled: inEnvironment,
@@ -201,13 +204,34 @@ const coreAppMenuCommands = {
   'go-splitRight': go('splitRight', 'pane', paneMenuCommands['pane-split-right'].keys),
   'go-splitDown': go('splitDown', 'pane', paneMenuCommands['pane-split-down'].keys),
   'go-maximize': go('maximize', 'pane', paneMenuCommands['pane-maximize'].keys),
-  // Das aktive Feld schließen (app-rahmen/41); Strg+W bleibt bei der Rolle `close` des Fensters.
+  // Das aktive Feld schließen (app-rahmen/41); Mod+W schließt den Tab (`go-closeTab`).
   'go-closePane': go('closePane', 'pane', 'Mod+Shift+W'),
   // Das Nachbarfeld in Pfeilrichtung. Die App fängt es vor dem Terminal ab (`terminal-keys.ts`).
   'go-paneLeft': go('paneLeft', 'neighbour', 'Mod+Alt+Left'),
   'go-paneRight': go('paneRight', 'neighbour', 'Mod+Alt+Right'),
   'go-paneUp': go('paneUp', 'neighbour', 'Mod+Alt+Up'),
   'go-paneDown': go('paneDown', 'neighbour', 'Mod+Alt+Down'),
+  // Die Tabs (app-rahmen/98, Plan `tabs.md`, Entscheidungen 10, 24, 25): Das Fenster fängt die Tasten vor dem Terminal ab
+  // (`frame/tab-keys.ts`), das Menü zeigt sie nur. Strg+Bild ab/auf und Mod+1 bis 8 gelten daneben, ohne Eintrag. Strg+Tab
+  // auch unter macOS mit Strg, wie im Browser.
+  'go-nextTab': go('nextTab', 'tabs', 'Control+Tab'),
+  'go-previousTab': go('previousTab', 'tabs', 'Control+Shift+Tab'),
+  'go-lastTab': go('lastTab', 'tabs', 'Mod+9'),
+  'go-newTab': go('newTab', 'tabs', 'Mod+T'),
+  // Löst die Rolle `close` ab (ADR 0049): am letzten Tab das Fenster, auf der Startseite auch (`App.vue`), darum immer
+  // wählbar. Das Menü nimmt die Taste selbst; im Terminal unter Windows und Linux schickt xterm.js Strg+W an die CLI, und
+  // das Menü bekommt es nicht.
+  'go-closeTab': {
+    title: (m) => m.menu.go.closeTab,
+    keys: 'Mod+W',
+    scope: 'app',
+    menu: 'go',
+    section: 'tabs',
+    window: true
+  },
+  // Für app-rahmen/99: den aktiven Tab in der Leiste verschieben.
+  'go-moveTabLeft': go('moveTabLeft', 'tabs', 'Mod+Shift+PageUp'),
+  'go-moveTabRight': go('moveTabRight', 'tabs', 'Mod+Shift+PageDown'),
   // Die Übersicht der Tastenkürzel (hotkeys-anzeigen/04), auch auf der Startseite; schaltet um. Strg+/ gehört
   // nicht dazu: Das Terminal schickt dafür Strg+_, in Claude Code „Rückgängig“. F1 nimmt das Terminal einer Session nicht
   // (`menuFunctionKeys`), die reine Shell behält es. Titel wie die Zeile der Übersicht, die `?` dazunimmt.

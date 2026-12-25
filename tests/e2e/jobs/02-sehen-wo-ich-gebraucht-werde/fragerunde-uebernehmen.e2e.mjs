@@ -8,6 +8,7 @@ import { byRole, e2eRoot, expect, page, restartApp, test } from '../../support/h
 import { nordlicht } from '../../support/nordlicht.mjs'
 import {
   grillingRound,
+  openDecisionsAfterRestart,
   releaseSpec,
   removeDecisions,
   removeReleaseSpec,
@@ -90,8 +91,7 @@ const eventsOf = async (id) => recordOf(await stored(), id)?.revisions.at(-1).in
 
 /** Nordlicht öffnen, „Entscheidungen“, die Runde `title` wählen. */
 async function openRound(restartAndOpenProject, title) {
-  await restartAndOpenProject()
-  await byRole('button', /^Entscheidungen/, main()).click()
+  await openDecisionsAfterRestart(restartAndOpenProject)
   await byRole('navigation', 'Fragen', main())
     .getByRole('button', { name: new RegExp(`^${title}`) })
     .click()

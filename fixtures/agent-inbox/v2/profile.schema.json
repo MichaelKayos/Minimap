@@ -21,7 +21,9 @@
     "provider": {
       "enum": [
         "claude-code",
+        "codex",
         "gemini",
+        "ollama",
         "mailbox"
       ],
       "type": "string"

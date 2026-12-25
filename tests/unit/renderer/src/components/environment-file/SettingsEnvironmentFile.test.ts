@@ -16,7 +16,13 @@ import { useEnvironmentStore } from '@src/renderer/src/stores/environment'
 
 const VALID = {
   state: 'valid',
-  fields: { name: 'Nordlicht', docs: { product: 'PRODUCT.md' }, backlog: '.scratch', setup: ['npm install'] },
+  fields: {
+    name: 'Nordlicht',
+    docs: { product: 'PRODUCT.md' },
+    backlog: '.scratch',
+    whiteboards: null,
+    setup: ['npm install']
+  },
   invalid: [],
   version: 'v1'
 } satisfies EnvironmentFileState
@@ -84,6 +90,20 @@ describe('Einstellungen › Ordner › ENVIRONMENT.md', () => {
     expect(api.environmentFile.save).not.toHaveBeenCalled()
     await wrapper.get('.actions .button.quiet').trigger('click')
     expect(name.element.value).toBe('Nordlicht')
+  })
+
+  it('der Speicherort der Whiteboards steht unter dem Backlog; ein ungültiger heißt so', async () => {
+    const { wrapper, api } = await section({ ...VALID, invalid: ['whiteboards'] })
+    const names = wrapper.findAll('input').map((input) => input.attributes('name'))
+    expect(names.slice(0, 3)).toEqual(['name', 'backlog', 'whiteboards'])
+    expect(wrapper.text()).toContain('Whiteboards (ungültig)')
+    await wrapper.get('input[name="whiteboards"]').setValue('docs/Skizzen')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(api.environmentFile.preview).toHaveBeenCalledWith({
+      fields: { ...VALID.fields, whiteboards: 'docs/Skizzen' },
+      version: 'v1'
+    })
   })
 
   it('ein neuer Stand von außen ersetzt einen geänderten Entwurf nicht', async () => {

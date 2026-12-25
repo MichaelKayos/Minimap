@@ -2,17 +2,11 @@ import { computed, onMounted, ref, toRaw } from 'vue'
 import type { ProviderPreferences, SavePreferences } from '../../../shared/provider-settings'
 import type { SettingValues } from '../../../shared/settings'
 import { disables, withoutDisabling } from '../settings/provider-disable'
-import { useProviderSettingsStore } from '../stores/provider-settings'
+import { expectedOf, useProviderSettingsStore } from '../stores/provider-settings'
 import { useSettingsStore } from '../stores/settings'
 
 /** Was beim Laden oder Speichern schiefging; `stale` bietet „Neu laden“ an. */
 type DraftProblem = 'stale' | 'invalid' | 'failed'
-
-/** Was der gespeicherte Stand ohne `last` und `file` ist: `expected` für die Prüfung auf Änderungen von anderswo. */
-function expectedOf(value: ProviderPreferences): SavePreferences['expected'] {
-  const { file: _file, last: _last, ...input } = value
-  return input
-}
 
 /** Was die Seite ändern kann, als Text zum Vergleich: Entwurf ohne `expected` und `confirm`, dazu die Kürzel. */
 function contentOf(draft: SavePreferences, actions: SettingValues['providerActions']): string {

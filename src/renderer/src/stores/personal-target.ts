@@ -3,7 +3,7 @@ import { isRequestsPage } from '../pull-requests/page'
 import { computed, shallowRef, watch } from 'vue'
 import { defineStore } from 'pinia'
 import { sameFolder, pathPlatformFor } from '../../../shared/path-containment'
-import type { PersonalTarget } from '../../../shared/pull-requests'
+import type { PersonalTarget, PrReason } from '../../../shared/pull-requests'
 import { api } from '../app/api'
 import { usePluginStates } from '../composables/use-plugin-states'
 import { m } from '../composables/use-i18n'
@@ -16,6 +16,7 @@ import { useWorkContextsStore } from './work-contexts'
 import { usePullRequestsStore } from './pull-requests'
 
 import { readableFailure } from '../errors/readable-error'
+import type { Failure } from '../../../shared/failure'
 import type { StartSessionResult } from '../../../shared/session'
 import { useDialogsStore } from './dialogs'
 import { useNoticesStore } from './notices'
@@ -36,6 +37,12 @@ export const usePersonalTargetStore = defineStore('personal-target', () => {
   const current = shallowRef<PersonalTarget>()
   const unavailable = shallowRef('')
   const failed = shallowRef(false)
+  const reason = shallowRef<PrReason>()
+  /** Warum es die Kopie nicht gibt, in Worten. */
+  const problem = computed(() => {
+    const { problems, unavailable: other } = m().workContexts.personal
+    return problems[reason.value as keyof typeof problems] ?? other
+  })
   const platform = pathPlatformFor(api.host.id)
   watch(
     [root, enabled],
@@ -56,6 +63,7 @@ export const usePersonalTargetStore = defineStore('personal-target', () => {
     const { pr } = value
     if (!pr.worktree || !pr.contextId || pr.closed || pr.merged) {
       failed.value = true
+      reason.value = pr.closed || pr.merged ? 'blocked' : 'missing'
       return null
     }
     const first = current.value?.pr.id !== pr.id
@@ -74,7 +82,9 @@ export const usePersonalTargetStore = defineStore('personal-target', () => {
       const reply = await requestClient(api).personal()
       if (root.value !== at || !enabled.value) return null
       unavailable.value = ''
+      reason.value = undefined
       if ('value' in reply) return setTarget(reply.value)
+      reason.value = reply.reason
       if (reply.reason === 'unsupported') {
         unavailable.value = at
         current.value = undefined
@@ -83,6 +93,7 @@ export const usePersonalTargetStore = defineStore('personal-target', () => {
         return undefined
       }
     } catch {
+      if (root.value === at) reason.value = undefined
       // Ein Fehler beim Ermitteln der Kopie ist keine Freigabe für den Hauptordner.
     }
     if (root.value === at) failed.value = true
@@ -127,8 +138,11 @@ export const usePersonalTargetStore = defineStore('personal-target', () => {
     return id ? contextPath(id)?.path : (selection.explicit ?? current.value?.pr.worktree ?? undefined)
   })
 
-  function warning() {
-    useNoticesStore().showNotice(m().workContexts.personal.title, m().workContexts.personal.unavailable)
+  /** Was die letzte Ablehnung sagte; ohne sie brach der Nutzer ab. */
+  let refusal: string | undefined
+  function warning(text = problem.value) {
+    refusal = text
+    useNoticesStore().showNotice(m().workContexts.personal.title, text)
     return null
   }
   async function checked(at: string): Promise<Choice> {
@@ -140,7 +154,7 @@ export const usePersonalTargetStore = defineStore('personal-target', () => {
   }
   async function confirmSync(value: PersonalTarget, target: Destination, at: string) {
     const { sync, pr } = value
-    if (sync === 'busy') return warning()
+    if (sync === 'busy') return warning(m().workContexts.personal.busy)
     if (sync === 'current' || sync === 'advanced') return target
     const labels = m().workContexts.personal
     const confirmed = await useDialogsStore().confirm({
@@ -176,7 +190,8 @@ export const usePersonalTargetStore = defineStore('personal-target', () => {
   async function forPath(at: string, explicit?: string, contextId?: string, id?: string): Promise<Choice> {
     if (explicit && !isPersonal(explicit)) return explicitChoice(explicit, contextId, id)
     const result = await checked(at)
-    return explicit && (!result || !sameFolder(result.path, explicit, platform)) ? null : result
+    if (!explicit || !result) return explicit ? null : result
+    return sameFolder(result.path, explicit, platform) ? result : warning()
   }
   async function attach(session: string, target: Destination) {
     if (!target.contextId) return true
@@ -216,11 +231,15 @@ export const usePersonalTargetStore = defineStore('personal-target', () => {
       worktree: { kind: 'existing', path: choice.path }
     }
   }
+  function notStarted(valid: boolean): Failure {
+    if (valid && refusal !== undefined) return { kind: 'checkout-unavailable', message: refusal }
+    return { kind: 'worktree-cancelled', message: m().start.steps.cancelled.worktree }
+  }
   async function startTerminal(input: Input, valid: () => boolean): Promise<StartSessionResult> {
+    refusal = undefined
     const choose = terminalChoice(input.request)
     const choice = choose ? await choose : undefined
-    if (choice === null || (choose && !valid()))
-      return { ok: false, failure: { kind: 'worktree-cancelled', message: m().workContexts.personal.unavailable } }
+    if (choice === null || (choose && !valid())) return { ok: false, failure: notStarted(valid()) }
     place(input, choice)
     const result = await api.newSession
       .start(input)
@@ -230,7 +249,7 @@ export const usePersonalTargetStore = defineStore('personal-target', () => {
         .then((linked) => {
           if (!linked) warning()
         })
-        .catch(warning)
+        .catch(() => warning())
     return result
   }
   const managed = computed(() => enabled.value && unavailable.value !== root.value)
@@ -241,6 +260,7 @@ export const usePersonalTargetStore = defineStore('personal-target', () => {
     managed,
     current,
     failed,
+    problem,
     preferred,
     refresh,
     destination,

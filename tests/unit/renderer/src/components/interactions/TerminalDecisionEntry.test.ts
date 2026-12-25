@@ -45,7 +45,7 @@ async function mountEntry(sessionId = 's1', kind: 'terminal' | 'native' = 'termi
   return { ...mounted, store, navigate }
 }
 
-const DECISIONS = [{ type: 'park' }, { type: 'page', kind: 'decisions' }]
+const DECISIONS = { type: 'page', kind: 'decisions' }
 
 it('zwei Verweise im selben Terminal öffnen je ihre eigene Interaktion, mit Rücksprung in die Session', async () => {
   const { store, navigate } = await mountEntry()

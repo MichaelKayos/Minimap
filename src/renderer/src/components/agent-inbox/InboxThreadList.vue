@@ -75,7 +75,7 @@ function factsFor(row: ListRow) {
   const status = records.find((d) => 'delivery:' + d.id === row.action?.id)?.status ?? chatDeliveryStatus(records)
   const link = row.thread.references[0]
   if (![local, status, row.unread, link].some(Boolean)) return
-  return { local, status, unread: row.unread, reference: link && references.label(link) }
+  return { local, status, stuck: row.action?.stuck, unread: row.unread, reference: link && references.label(link) }
 }
 const items = computed(() =>
   props.rows.map((row) => {

@@ -47,6 +47,13 @@ describe('Einträge der Kern-Erweiterungen für die Liste (erweiterungen/07)', (
         parts: 'main',
         fixed: true
       },
+      {
+        id: 'git-control-center',
+        name: { de: 'Git-Kontrollzentrum', en: 'Git Control Center' },
+        origin: 'core',
+        state: { kind: 'on' },
+        parts: 'main'
+      },
       // Das Design-Studio ist seit erweiterungen/36 eine Kern-Erweiterung, frisch an; vor dem Systemmonitor wie im Ribbon.
       {
         id: 'design-studio',
@@ -70,9 +77,31 @@ describe('Einträge der Kern-Erweiterungen für die Liste (erweiterungen/07)', (
         state: { kind: 'on' },
         parts: 'main'
       },
+      {
+        id: 'harness-details',
+        settings: [
+          {
+            key: 'alwaysSaveLogs',
+            kind: 'boolean',
+            label: { de: 'Protokolle immer speichern', en: 'Always save logs' },
+            value: false
+          }
+        ],
+        name: { de: 'Harness-Details', en: 'Harness details' },
+        origin: 'core',
+        state: { kind: 'on' },
+        parts: 'main'
+      },
       // Die Inbox, die Canvas und die Worktrees sind seit erweiterungen/08 Kern-Erweiterungen.
       { id: 'inbox', name: { de: 'Inbox', en: 'Inbox' }, origin: 'core', state: { kind: 'on' }, parts: 'main' },
       { id: 'canvas', name: { de: 'Canvas', en: 'Canvas' }, origin: 'core', state: { kind: 'on' }, parts: 'main' },
+      {
+        id: 'diagrams',
+        name: { de: 'Diagramme', en: 'Diagrams' },
+        origin: 'core',
+        state: { kind: 'on' },
+        parts: 'main'
+      },
       {
         id: 'worktrees',
         name: { de: 'Worktrees', en: 'Worktrees' },
@@ -106,6 +135,38 @@ describe('Einträge der Kern-Erweiterungen für die Liste (erweiterungen/07)', (
       {
         id: 'pull-requests',
         name: { de: 'Pull Requests', en: 'Pull requests' },
+        origin: 'core',
+        state: { kind: 'on' },
+        parts: 'main',
+        settings: [
+          {
+            key: 'pullRequestsAtOnce',
+            kind: 'number',
+            label: { de: 'Pull Requests zugleich', en: 'Pull requests at once' },
+            value: 3,
+            min: 1,
+            max: 50
+          },
+          {
+            key: 'pullRequestsInterval',
+            kind: 'number',
+            label: { de: 'Minuten zwischen Abfragen', en: 'Minutes between reads' },
+            value: 5,
+            min: 1,
+            max: 60
+          }
+        ]
+      },
+      {
+        id: 'github-control-center',
+        name: { de: 'GitHub-Kontrollzentrum', en: 'GitHub Control Center' },
+        origin: 'core',
+        state: { kind: 'on' },
+        parts: 'main'
+      },
+      {
+        id: 'azure-devops',
+        name: { de: 'Azure DevOps', en: 'Azure DevOps' },
         origin: 'core',
         state: { kind: 'on' },
         parts: 'main'

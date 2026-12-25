@@ -56,6 +56,7 @@ epic: "launch"
 - `sessions: ["<id>", …]` lists Claude Code sessions linked to the feature itself rather than to one of its tickets (sessions/54). The board writes it when a session starts from "New session" on the feature's board or with the feature picked under "Link to" in the "New session" dialog (sessions/60), from the "Link …" dialog or by dragging in the session tree; leave it as it is.
 - A feature that is no longer pursued gets `Status: sunset` and an optional `Sunset reason:` line (see `triage-labels.md`). Do not add any other status line to a spec.
 - `autopilot: true` flags the feature for the Autopilot (always-on-agents/20): the watcher only picks up tickets of flagged features, and with no flagged feature it picks up nothing. Write it bare, without quotes; a missing line, `false` or any other value (`"true"`, `yes`) means off. It lives next to `epic:` and travels with `git push`, so every machine sees the same flags. The board sets and removes it with the "Autopilot" switch on the feature and on the epic ("all features of the epic"), changing no other key; leave it as it is unless asked.
+- `fastlane: true` gives the feature priority (**Fastlane** in `GLOSSARY.md`, workflows/87), written and read by the same rules as `autopilot: true`: bare, without quotes, anything else means off. The two are independent. To set it, add the line to the frontmatter; to remove it, delete the line; change nothing else. The board does the same from the feature's menu and the edit dialog. There is no switch on the epic. Set or remove it only when asked. A pull request carries the same mark as the GitHub label `fastlane`: `gh pr edit <n> --add-label fastlane`, `gh pr edit <n> --remove-label fastlane`. The app reads it with the next sync; if the label is missing in the repository, `sync-prs` creates it from `.minimap/pr-labels.json`.
 
 ### Ticket: `issues/<NN>-<slug>.md`
 
@@ -111,7 +112,7 @@ Because of that precedence, the board does not move a ticket that is `needs-tria
 
 - **`spec.md` of an imported feature:** frontmatter `title`, `description`, `epic` (when it has one), `imported_from` and `source_id` (when the source has one), then the title as heading. A feature whose status maps to `wontfix` gets `**Status:** sunset`, and its open tickets are created as `wontfix` with their mapped status in `sunset_from`, as when a feature is sunset on the board. Then the source's text and `## Herkunft` (`## Origin`), as in a ticket.
 - **Imported ticket:** the usual tracker lines (`**What to build:**` only when the source has a description), "Teil von #NN" when it hung under another ticket, the source's text with `## Akzeptanzkriterien` or `## Acceptance Criteria` renamed to the criteria heading of the app's language, then `## Herkunft` (`## Origin`) with the rest of the source's frontmatter as `- key: value` lines (empty values left out, the section left out when nothing remains), then `## Comments`. Its frontmatter holds only `imported_from`, `source_id` and, under a sunset feature, `sunset_from`.
-- **"Ohne Feature":** tickets without a feature they can be found under go into a feature named "Ohne Feature" ("Without feature"), whose `spec.md` carries `imported_bucket: "without-feature"` and no `imported_from`. A later import finds this folder by that marker, in any app language, and adds to it.
+- **"Ohne Feature":** tickets without a feature they can be found under go into a feature named "Ohne Feature" ("Without feature"), whose `spec.md` carries `imported_bucket: "without-feature"` and no `imported_from`. A later import finds this folder by that marker, in any app language, and adds to it. "Neues Ticket …" on a release without a feature puts its ticket there too, and creates the folder the same way when it is missing.
 - **A second import** skips a source file whose path is already in an `imported_from`, or whose `source_id` already stands on an imported ticket (for a ticket) or feature (for a feature), so importing a subfolder first and the whole vault later creates nothing twice. It reads every `imported_from` and `source_id` in the base folder, only the frontmatter of each file, and refuses when the base folder holds too many features or tickets, or cannot be read completely.
 - **Tracker lines in the source's text:** the board reads the first `Status:`, `Type:`, `Blocked by:`, `What to build:` or `Sunset reason:` line it finds. In a ticket the import always writes status and type above the text, so such lines in the text stay as they are; `What to build:` and `Blocked by:` lines in the text (also in bold) have their colon written as `&#58;`. In a `spec.md` the same holds for `Status:` and `Sunset reason:`. `&#58;` shows as the same colon in the preview but is no longer read as a tracker line.
 
@@ -137,6 +138,45 @@ Under each ticked criterion, add one or more lines in the form `  - Beleg: <art>
 ### Images: `issues/assets/`
 
 Screenshots and other images of a ticket live in the feature's `issues/assets/` folder, named `<NN>-<slug>-<i>.<ext>` after the ticket (`03-button-missing-1.png`), and are linked with a path relative to the ticket: `![Screenshot 1](assets/03-button-missing-1.png)`. The board writes them this way when a bug is created with pasted or dropped images (PNG, JPEG, WebP or GIF, at most 10 MB each, at most 5), under `## Was passiert` after the text, and shows them in the ticket details. Never reuse a number that already has images in `assets/`.
+
+### Release: `releases/plan/<version>.md`
+
+One Markdown file per release, by default under `.scratch/releases/plan/` (ADR `docs/adr/0042-releases-als-markdown-dateien-im-backlog.md`; full format in `.scratch/releases/spec.md`, "Dateiformat"). The files are neither features nor tickets. The scope of a release stands only here: never add a release field to a ticket or `spec.md`.
+
+```markdown
+---
+schema_version: 1
+version: "0.2.0-beta.1"
+name: "Releases im Backlog"
+planned_release_date: "2027-01-15"
+release_date: ""
+status: "in-progress"
+scope:
+  - epic: "releasing-and-publishing"
+  - feature: "updates"
+  - ticket: "workflow-board/88"
+criteria:
+  - title: "Pakete veröffentlichen"
+    ticket: "release/02"
+  - title: "Lizenzhinweise geprüft"
+    done: true
+---
+
+# 0.2.0-beta.1: Releases im Backlog
+
+## Release Notes
+```
+
+- `version` is SemVer 2.0.0 with pre-releases, without a `v` prefix and without build metadata, and equals the file name without `.md`.
+- `planned_release_date` and `release_date` are `YYYY-MM-DD`. `release_date` may stay empty until the release is `released`, then it is required.
+- `status`: `planned`, `in-progress`, `released` or `cancelled`; without a valid one the release counts as `planned`. Planned and in-progress releases are open.
+- `scope`: entries with exactly one key, `epic: <id>` (every feature whose `spec.md` carries that `epic`), `feature: <area>` or `ticket: <area>/NN`. While the release is open, new tickets of an epic or feature belong to it automatically.
+- `shipped`: the ticket IDs `<area>/NN` that were done when the release was published. From then on it counts instead of `scope`, which stays as the plan.
+- `criteria`: release criteria with a `title` and either `ticket: "<area>/NN"` (its state comes from the ticket) or `done: true|false` (ticked by hand; without it the criterion is open), never both.
+- `follow_ups`: ticket IDs `<area>/NN` reported against the release after it was published.
+- `## Release Notes` in the body holds the release notes, up to the next heading of the same level. The rest of the body is free text.
+
+Write versions, dates and IDs in double quotes. An invalid field or entry counts as not set and the others stay; without readable frontmatter or a valid `version` the whole file is invalid. Unknown keys are ignored.
 
 ### Workflow configuration: `.minimap/workflow.json`
 
@@ -340,7 +380,7 @@ Implementing a ticket, including via `/implement`, ends in review, not in closin
 
 When implementing:
 
-- Before ticking any criterion, run locally the fast loop: `npm run check:fast`, the E2E specs your diff touches (`npm run build:e2e`, then `node tests/e2e/run.mjs --affected`; without hits it runs the core) and `npm run quality:change` (`fallow audit` against the merge base with `main`; pass `-- --base <ref>` if the work builds on another branch): a change adds no new finding. Then push the commit to its pull request (a draft is enough) and tick only after its CI run is green (`CI grün` in `checks.yml`: format, types, lint, unit tests with coverage, fallow, build and the Linux E2E of the affected specs; testarchitektur/65, ADR 0023). A green draft does not cover the E2E stages `real`, `sprache` and `englisch`, the package, macOS and Windows: the Linux stages and the package run when the pull request is ready, the E2E on macOS and Windows and the browser smoke test only nightly or with the label `alle-systeme` (ADR 0023). A criterion that needs them waits for that run. Without a CI run (no remote, no pull request) or on request run `npm run check` locally instead. A failed run goes under `## Comments` with its output (for CI: the link to the run, the failing job and its error lines), and the criteria it affects stay unticked. This is a rule, not a hook (decision in `.scratch/quality/spec.md`, "Nutzer"; user decision in testarchitektur/65).
+- Before ticking any criterion, run locally the fast loop: `npm run check:fast`, the E2E specs your diff touches (`npm run build:e2e`, then `node tests/e2e/run.mjs --affected`; without hits it runs the core) and `npm run quality:change` (`fallow audit` against the merge base with `main`; pass `-- --base <ref>` if the work builds on another branch): a change adds no new finding. Before each push run `npm run check:push`. Then push the commit to its pull request (a draft is enough) and tick only after its CI run is green: `Entwurf grün` on a draft (`checks.yml`: format, types, oxlint, ESLint for the changed files, fallow without coverage, build with PTY, the affected unit tests and the Linux E2E of the affected specs; testarchitektur/99, ADR 0023), `CI grün` on a ready pull request. `Entwurf grün` never clears a merge. It does not cover coverage and CRAP (run `quality:change`), unit tests the change does not reach, the rest of ESLint and its rule tests, the E2E stages `real`, `sprache` and `englisch`, the package, macOS and Windows: everything for Linux runs when the pull request is ready, the E2E on macOS and Windows and the browser smoke test only nightly or with the label `alle-systeme` (ADR 0023). A criterion that needs them waits for that run. Without a CI run (no remote, no pull request) or on request run `npm run check` locally instead. A failed run goes under `## Comments` with its output (for CI: the link to the run, the failing job and its error lines), and the criteria it affects stay unticked. This is a rule, not a hook (decision in `.scratch/quality/spec.md`, "Nutzer"; user decision in testarchitektur/65).
 - Tick each acceptance criterion (`- [x]`) that is implemented and was checked, and put its `Beleg:` line under it (format above); without one `npm run wertstrom:spur` counts it as unproven. Leave every other one unticked.
 - All criteria ticked: move the ticket to the review column by setting `stage` in its frontmatter to that column's ID (`verify`, "Nachprüfen", in the board's default configuration; see `.minimap/workflow.json` or the board's configuration). Keep the status; do not set `resolved`.
 - Otherwise keep the current status and column, and add a note under `## Comments` saying what is missing and why.

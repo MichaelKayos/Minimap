@@ -3,6 +3,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useNoticesStore } from '@src/renderer/src/stores/notices'
 import { useViewStore } from '@src/renderer/src/stores/view'
+import { useViewOpenStore } from '@src/renderer/src/stores/view-open'
 import { useWorktreeFilesStore } from '@src/renderer/src/stores/worktree-files'
 import type { WorktreeDiffTarget } from '@src/shared/git/worktree-diff'
 import { useFakeApi } from '@tests/unit/api-module'
@@ -28,16 +29,19 @@ describe('Dateien der Ansicht eines Worktrees (worktree-management/30)', () => {
     // Dieselbe Datei der Umgebung ist eine andere.
     expect(store.diffOf({ kind: 'file', path: 'a.ts' })).toBeUndefined()
     const view = useViewStore()
-    await view.showOverlay({ kind: 'worktreeDiff', target: diff })
+    const viewOpen = useViewOpenStore()
+    await viewOpen.showOverlay({ kind: 'worktreeDiff', target: diff })
     expect(store.diffOf(inWorktree)).toEqual(diff)
-    await view.navigate({ type: 'unpark' })
+    // Das ✕ des Overlays bringt die Datei im losen Tab zurück (app-rahmen/92).
+    await view.navigate({ type: 'close-pane', pane: view.activePane! })
+    expect(store.diffOf(inWorktree)).toEqual(diff)
     await view.navigate({ type: 'replace', pane: view.activePane!, content: { kind: 'file', path: 'b.ts' } })
     expect(store.diffOf(inWorktree)).toBeUndefined()
   })
 
   it('merkt nichts, wenn die Datei nicht aufgeht', async () => {
     const store = useWorktreeFilesStore()
-    vi.spyOn(useViewStore(), 'open').mockResolvedValue(false)
+    vi.spyOn(useViewOpenStore(), 'open').mockResolvedValue(false)
     await store.openFile({ kind: 'preview', entry: 'a.ts' }, diff)
     expect(store.diffOf({ kind: 'file', path: 'a.ts' })).toBeUndefined()
   })

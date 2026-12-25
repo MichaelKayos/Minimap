@@ -55,6 +55,17 @@ describe('Antworten und Wiederaufnahme', () => {
     expect(revised.commands[0]?.nodeId).toBe('a')
     expect(advanceWorkflow(def, revised.state, { kind: 'complete', ...ref(review.state) })).toEqual({ reason: 'stale' })
   })
+  it('nimmt in der Pause auch eine Revision an und führt sie erst danach aus', () => {
+    const def = graph([node('a'), node('review', 'human')], ['s|a', 'a|review', 'review|e'])
+    const { state } = ok(startWorkflow(def, 'r'))
+    const review = next(def, state, { kind: 'complete', ...ref(state) })
+    const paused = next(def, review.state, { kind: 'pause', runId: 'r', revision: 0 })
+    const revised = next(def, paused.state, { kind: 'revise', ...ref(paused.state), targetId: 'a', safeToRepeat: true })
+    expect(revised.commands).toEqual([])
+    expect(revised.state.status).toBe('paused')
+    const resumed = next(def, revised.state, { kind: 'resume', runId: 'r', revision: 1 })
+    expect(resumed.commands[0]?.nodeId).toBe('a')
+  })
   it('nimmt in der Pause Ergebnisse an und startet erst nach dem Fortsetzen', () => {
     const def = graph([node('a'), node('b')], ['s|a', 'a|b', 'b|e'])
     const { state } = ok(startWorkflow(def, 'r'))

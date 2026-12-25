@@ -22,3 +22,4 @@ Ein Fehler am Socket einer ConPTY, deren Anhängen der Fall absichtlich scheiter
 - [ ] Keine neue Ausnahme in der Fehlerprüfung, keine Quarantäne.
 
 ## Comments
+- 2026-12-23: Derselbe Text auch in `shell-uebersteht-das-neuladen.e2e.mjs` (E2E-Nachtlauf 51275308653, Issue #127). Dort schickte das Aufräumen `^C` und `exit` an eine Shell, die noch startete; lokal nachgestellt mit „Terminal-Start gescheitert: Code -1073741510“. Der Socket-Fehler selbst trat lokal nicht auf; wahrscheinlich traf `exit` die schon beendete Shell. Die Journey wartet jetzt auf die neue Shell (testarchitektur/98). Der Fall in Job 03 bleibt offen.

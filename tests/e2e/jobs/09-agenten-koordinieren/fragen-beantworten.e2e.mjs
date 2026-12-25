@@ -143,6 +143,16 @@ nordlicht(({ openProject }) => {
         await byRole('button', /Tastaturprobe Inbox/, byRole('list', 'Unterhaltungen')).press('Enter')
         await expect(composer()).toHaveValue('Tastaturentwurf')
       })
+
+      await test.step('Taste 2 auf der Frage', async () => {
+        await article(question).press('2')
+        await expect(byRole('radio', 'Später', article(question))).toBeChecked()
+      })
+
+      await test.step('Enter auf der Frage: Sie ist entschieden', async () => {
+        await article(question).press('Enter')
+        await expect(byRole('button', 'Entscheiden', article(question))).toHaveCount(0)
+      })
     })
   })
 })

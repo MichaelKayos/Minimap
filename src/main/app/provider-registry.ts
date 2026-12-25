@@ -1,14 +1,17 @@
-import { sessionServersOf } from './session-servers'
-import type { DirectBindings } from '../ports/session-origins'
+import { sessionServersOf, type SessionServerEndpoint } from './session-servers'
+import type { SessionBindings } from '../ports/session-origins'
 import type { SessionId } from '../../shared/brands'
 import { composeSessionParts } from './aggregate-sessions'
 import { targets } from '../../shared/provider-settings'
 import { pathPlatformFor } from '../../shared/path-containment'
 import type { Settings } from '../settings'
 import { createProviderPolicy, createSessionOwnership, type CodexProgram, type SessionOwnership } from '../providers'
-import type { CliCallOverrides, ProgramLookup } from '../cli-calls'
-import type { LocateProgram } from '../ports/agent-cli'
-import { efforts, models } from '../../shared/new-session'
+import { callPreparation, noPrograms, type CliCallOverrides, type ProgramLookup } from '../cli-calls'
+import { isFurtherAccount } from '../../shared/accounts/instance'
+import { accountPreferences, accountSessions } from './account-sessions'
+import { createAccountInstances } from './account-instances'
+import { backgroundInstance } from './background-instance'
+import type { AccountPlace, CliCalls, LocateProgram } from '../ports/agent-cli'
 import { messages } from '../../shared/i18n/current'
 import { app as appContract } from '../../shared/contract/app'
 import type { ClaudeStatus } from '../../shared/claude-check'
@@ -19,14 +22,16 @@ import type { HostPlatform } from '../ports/host-platform'
 import type { Logger } from '../ports/logger'
 import type { NativeAgentProvider } from '../ports/native-agent-provider'
 import type { ProviderInstance } from '../ports/provider-instance'
-import type { InteractionLaunch } from '../ports/interaction-launch'
-import type { AppParts } from './app-parts'
+import { usageFoldersOf, type FurtherAccounts } from './account-watchers'
+import type { AccountAgent, AppParts } from './app-parts'
 import type { AppFiles } from '../host'
 import type { ProviderProfile } from '../ports/provider-profile'
 import type { createLifecycle } from './lifecycle'
 import type { ProviderTarget } from '../../shared/sessions/provider-target'
 import type { Broadcast } from '../page/publish'
-import type { EndpointVariables, SessionVariables } from '../mcp-endpoint'
+import type { LocalEvents } from '../page/local-events'
+import { quotaAfterRun, quotaAfterTurns, sharedQuota } from './quota-turns'
+import type { EndpointVariables } from '../mcp-endpoint'
 import {
   createProviderPreferences,
   createProviderRegistry,
@@ -41,14 +46,16 @@ export function registeredChat(registry: ProviderRegistry, id: string, permitted
   if (!provider) throw new Error(messages().failures.providerRegistry.chat)
   const modules = new Map<string, NativeAgentProvider>()
   for (const target of registry.targets('all')) {
-    if (target.kind !== 'native') continue
+    if (target.kind !== 'native' || isFurtherAccount(target.instanceId)) continue
     const native = registry.resolve(target.instanceId, 'existing')?.native
     if (native) modules.set(target.instanceId, native)
   }
+  /** Die weiteren Konten kommen und gehen zur Laufzeit (mehrere-konten/04). */
+  const later = (key: string) => (isFurtherAccount(key) ? registry.resolve(key, 'existing')?.native : undefined)
   const allows: ProviderPolicy['allows'] = (root, use, cwd) => {
     if (use.kind === 'terminal')
       return !!use.handoff && !!registry.resolve(use.instanceId)?.terminal && permitted(root, use, cwd)
-    const bound = modules.get(use.instanceId)
+    const bound = modules.get(use.instanceId) ?? later(use.instanceId)
     return (
       use.kind === 'native' &&
       !!bound &&
@@ -57,7 +64,7 @@ export function registeredChat(registry: ProviderRegistry, id: string, permitted
     )
   }
   const others = [...modules.values()].filter((item) => item !== provider)
-  return { provider, others, allows }
+  return { provider, others, later, allows }
 }
 
 /** Die bisherigen Session- und Inbox-Dienste nutzen dasselbe registrierte Modul.
@@ -84,27 +91,14 @@ export function appProviders(
   active?: (id: string) => boolean,
   direct?: NonNullable<ProviderInstance['terminal']>,
   backgroundChat?: NativeAgentProvider,
-  sources?: readonly import('../ports/account-quota').AccountQuota[]
+  sources?: readonly import('../ports/account-quota').AccountQuota[],
+  /** Anmeldung und Agenten-Turns der CLI von Codex, unter derselben Instanz wie Chat und Terminal (agent-inbox/17). */
+  codex?: Pick<AgentProvider, 'authStatus' | 'turns'>
 ) {
   if (backgroundChat && backgroundChat.id !== agent.id) throw new Error(messages().failures.providerRegistry.invalid)
   const providers = createProviderRegistry(active, sources)
-  const background = providers.register({
-    instanceId: agent.id,
-    ...(backgroundChat && { native: backgroundChat }),
-    authStatus: () => agent.authStatus(),
-    turns: agent.turns,
-    terminal: {
-      strategy: 'background',
-      jobs: agent.sessions,
-      async availability() {
-        const { state } = status()
-        if (state === 'checking') return { reason: 'checking' }
-        if (state === 'failed') return { reason: 'unavailable' }
-        return { value: { models: models.map((id) => ({ id, efforts: [...efforts], defaultEffort: null })) } }
-      }
-    }
-  })
-  const chat = providers.register({ instanceId: native.id, native, ...(direct ? { terminal: direct } : {}) })
+  const background = providers.register(backgroundInstance(agent, status, backgroundChat))
+  const chat = providers.register({ instanceId: native.id, native, ...codex, ...(direct ? { terminal: direct } : {}) })
   // Bei den festen Instanzen bedeutet eine Kollision einen Fehler im Zusammenbau.
   if ('reason' in background || 'reason' in chat) throw new Error(messages().failures.providerRegistry.invalid)
   return providers
@@ -120,6 +114,8 @@ export function automaticTurns(
   own({ dispose: () => abort.abort() })
   return {
     turnSignal: abort.signal,
+    /** Das Limit der Konten für den Autopiloten (mehrere-konten/10). */
+    accountLimits: providers.quota,
     reserveTurn(id: SessionId) {
       const lease = turnOwnership.reserve(id)
       return lease && { dispose: () => lease.release(true) }
@@ -137,88 +133,108 @@ function registerAdditional(providers: ProviderRegistry, configuredProviders: re
   }
 }
 
+/** Anmeldung und Agenten-Turns der CLI von Codex, wenn die Plattform sie mitbringt (agent-inbox/17). */
+const codexAgentOf = (parts: AppParts, ...given: Parameters<NonNullable<AppParts['codexAgent']>>) =>
+  parts.codexAgent?.(...given)
+
 export function composeProviders(
   parts: AppParts,
   {
-    agentProvider: background,
+    agentProvider: firstAgent,
     sessionPreferences,
     additionalProviders: configuredProviders,
     localServers,
-    promptText
+    promptText,
+    accounts,
+    accountAgent
   }: ReturnType<AppParts['logged']>,
   profile: ProviderProfile,
-  bindings: DirectBindings,
+  bindings: SessionBindings,
   appFiles: AppFiles,
   own: ReturnType<typeof createLifecycle>['own'],
   settings: () => Settings,
   status: () => ClaudeStatus,
   /**
-   * Für die Prozesse der Anbieter: die Variablen des MCP-Endpunkts, die Vorbereitung für `minimap-interactions` und
-   * (`endpoint`) das Token je Session (agenten-zugriff/15) und ob ein Ordner in einer offenen Umgebung liegt: daraus
-   * der Server `minimap` für eigene Sessions (agenten-zugriff/11, `session-servers.ts`).
+   * Für die Prozesse der Anbieter: die Variablen des MCP-Endpunkts und (`endpoint`) das Token je Session
+   * (agenten-zugriff/15), ob ein Ordner in einer Umgebung liegt, und seine Operationen: daraus der Server `minimap`
+   * für eigene Sessions (agenten-zugriff/11, `session-servers.ts`).
    */
   {
     environment,
-    interactions,
     endpoint,
+    claudeCalls,
     programs,
     overrides
   }: {
     environment?: EndpointVariables
-    interactions?: InteractionLaunch
-    endpoint?: { tokenOfSession: SessionVariables; inEnvironment(cwd: string): boolean; serverMissing?(): void }
+    endpoint?: SessionServerEndpoint
+    /** Der Startdienst über `claude` der Plattform (cli-aufrufe/45), für Codex und das Kontingent. */
+    claudeCalls?: CliCalls | undefined
     /** Die eine Programmsuche je Anbieter (cli-aufrufe/07); die Einstellung „Programm“ von Codex wählt dort. */
     programs?: ProgramLookup | undefined
     /** Die Abweichungen je Weg (cli-aufrufe/08); `--safe-mode` von Claude steht dort als `safe-mode`. */
-    overrides?: Pick<CliCallOverrides, 'of' | 'safeMode'> | undefined
+    overrides?: Pick<CliCallOverrides, 'of'> | undefined
   } = {},
   runtime?: import('../ports/runtime-observer').RuntimeObserver
 ) {
   const sessionTokens = endpoint?.tokenOfSession
-  const claudeSafeMode = () => overrides?.safeMode() ?? false
   const stored = overrides && ((path: string) => overrides.of(path))
-  const agentApis =
-    endpoint &&
-    sessionServersOf(
-      parts.agentApiServer?.(appFiles),
-      endpoint,
-      () => settings().get('mcpServerMinimap'),
-      claudeSafeMode
-    )
+  const serversOn = () => settings().get('mcpServerMinimap')
+  const agentApis = sessionServersOf(parts.agentApiServer?.(appFiles), endpoint, serversOn)
   function fallback(): ProviderTarget {
     if (settings().get('preferredSessionKind') === 'native') return targets.chat
     return settings().get('defaultProvider') === 'gemini' ? targets.gemini : targets.background
   }
   const preferences = createProviderPreferences(profile, fallback, () => providers.targets('all'), codexOf(programs))
   const owners = parts.native.owners?.(appFiles)
-  const locate: LocateProgram = async (provider) => programs?.locate(provider) ?? { reason: 'program-missing' }
-  const nativeProvider = own(parts.native.codex(appFiles, owners, environment, agentApis?.codex, locate, stored))
+  // Codex und das Kontingent nehmen den vorbereiteten Aufruf desselben Startdiensts (cli-aufrufe/52).
+  const calls = claudeCalls ?? callPreparation({ programs: programs ?? noPrograms })
+  const nativeProvider = own(parts.native.codex(appFiles, calls, owners, environment, agentApis.codex))
+  const claudeChat = parts.native.claude
+  const turnParts = {
+    ...{ sessionTokens, promptText, stored, programs, accounts },
+    agentApi: agentApis.claude
+  }
+  const chatOf = claudeChat && ((account?: AccountPlace) => claudeChat(owners, environment, { ...turnParts, account }))
+  // Die Instanzen entstehen gleich danach; gefragt wird erst bei einem Start (mehrere-konten/04).
+  const agentOf = (account: string) => instances.agentOf(account)
+  const further: FurtherAccounts<AccountAgent> = {
+    ids: () => instances.ids(),
+    agentOf,
+    folderOf: (id) => instances.folderOf(id),
+    onChanged: (listener) => instances.onChanged(listener)
+  }
+  const claudeFolder = () => parts.platform.claudeDir()
+  const background = {
+    ...firstAgent,
+    sessions: accountSessions(firstAgent.sessions, further, bindings.accounts, claudeFolder)
+  }
   const providers: ProviderRegistry = appProviders(
     background,
     nativeProvider,
     status,
     preferences.active,
-    parts.directTerminal?.(preferences.codexTerminal, locate, stored),
-    parts.native.claude &&
-      own(
-        parts.native.claude(owners, environment, {
-          interactions,
-          sessionTokens,
-          agentApi: agentApis?.claude,
-          safeMode: claudeSafeMode,
-          promptText,
-          stored
-        })
-      ),
-    parts.accountQuotas?.(locate, stored)
+    parts.directTerminal?.(preferences.codexTerminal, calls, agentApis.terminal),
+    chatOf && own(chatOf()),
+    claudeCalls && parts.accountQuotas?.(claudeCalls),
+    codexAgentOf(parts, calls, promptText, appFiles)
   )
   own(providers.quota)
   const agentProvider = backgroundProvider(providers, background.id)
+  const quotaOf = parts.furtherQuota
+  const furtherQuota = quotaOf && claudeCalls && ((id: string) => quotaOf(id, claudeCalls))
   registerAdditional(providers, configuredProviders)
+  const instances = own(createAccountInstances(providers, status, accountAgent, chatOf, furtherQuota))
   // Gespräche und MCP-Server der Schleife von Ollama enden mit der App, nach den nativen Sessions (später angemeldet).
   if (localServers) own(localServers)
   const ownership = createSessionOwnership()
-  const session = composeSessionParts(agentProvider, providers, sessionPreferences, bindings, ownership)
+  const session = composeSessionParts(
+    agentProvider,
+    providers,
+    accountPreferences(sessionPreferences, agentOf),
+    bindings,
+    ownership
+  )
   void parts.platform.gitSupport?.check()
   const policy = createProviderPolicy(
     profile.rules,
@@ -226,11 +242,22 @@ export function composeProviders(
     agentProvider.id,
     preferences.enabled,
     parts.platform.gitSupport?.ready,
-    runtime
+    quotaAfterRun(providers.quota, runtime),
+    profile.accountChoice
   )
   return {
     preferences,
-    providers,
+    /**
+     * `accounts`: hält die Instanzen der weiteren Konten auf dem Stand ihres Registers (mehrere-konten/04).
+     * `usageFolders`: die Ordner aller Konten für das Kostenbuch (mehrere-konten/03).
+     */
+    providers: {
+      ...providers,
+      quota: sharedQuota(providers.quota),
+      // Auch das erste Konto nennt seine laufenden Sessions selbst (D9); ohne es gälte „keine“.
+      accounts: { ...instances, agentOf: (id: string) => (id === firstAgent.id ? firstAgent : agentOf(id)) },
+      usageFolders: () => usageFoldersOf(claudeFolder(), further, background.sessions)
+    },
     agentProvider,
     nativeProvider,
     previousWriter: owners?.occupied,
@@ -261,29 +288,39 @@ export function composeStartupStatus(parts: {
   log: Logger
   providers: ProviderRegistry
   broadcast: Broadcast
+  /** Woher die Enden der Turns kommen und welches Konto eine Session von Claude hat (mehrere-konten/09). */
+  events: Pick<LocalEvents, 'on'>
+  sessions: Pick<AgentSessions, 'accountOf'>
+  own: ReturnType<typeof createLifecycle>['own']
   /** Die eine Programmsuche (cli-aufrufe/07): Wo Claude liegt, prüft der erste Schritt. */
   locate: LocateProgram
 }) {
   const { platform, cli, log, providers, broadcast, locate } = parts
-  const check = { claudeInstallCommand: platform.claudeInstallCommand, locate: () => locate('claude') }
+  parts.own(quotaAfterTurns(parts.events, providers.quota, (id) => parts.sessions.accountOf?.(id)))
+  const check = { claudeInstallCommand: platform.claudeInstallCommand, locate: () => locate('claude', { fresh: true }) }
   const claudeReady = createClaudeReady()
   let claudeOk = false
   let anyProviderReady = false
-  const updateReady = (): void => claudeReady.set(claudeOk || anyProviderReady)
+  /** Welche der beiden Prüfungen noch läuft. */
+  const open = { claude: true, providers: true }
+  const updateReady = (): void => claudeReady.set(claudeOk || anyProviderReady, open.claude || open.providers)
   const claudeStatus = claudeStatusKeeper(
     () => checkClaude(check, cli, log),
     (status) => {
       claudeOk = status.state === 'ok'
+      open.claude = status.state === 'checking'
       updateReady()
       broadcast(appContract.claudeStatusChanged, status)
     },
     (error) => log.error('Claude Code prüfen', error)
   )
   const providersStatus = providerStatusKeeper({
-    providers: providers.agents(),
+    // Der Zustand weiterer Konten steht bei den Konten (mehrere-konten/09), nicht bei den Anbietern.
+    providers: providers.agents().filter(({ id }) => !isFurtherAccount(id)),
     checkClaude: () => claudeStatus.recheck(),
     changed: (status) => {
       anyProviderReady = status.anyReady
+      open.providers = status.state === 'checking'
       parts.checked?.(status)
       updateReady()
       broadcast(appContract.providersStatusChanged, status)

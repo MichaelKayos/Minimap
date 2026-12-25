@@ -29,9 +29,9 @@ jobs:
           QUELLE: ${{ github.event.workflow_run.head_repository.full_name }}
         run: |
           if [ "$QUELLE" != "$GITHUB_REPOSITORY" ]; then echo "Fork: kein Neustart."; exit 0; fi
-          # Schritte je rotem Job; das Tor „CI grün“ wird rot, weil ein anderer Job rot ist, und zählt nicht.
+          # Schritte je rotem Job; das Tor („CI grün“, „Entwurf grün“) wird rot, weil ein anderer Job rot ist, und zählt nicht.
           schritte=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN/attempts/1/jobs" --paginate \
-            --jq '.jobs[] | select((.conclusion == "failure" or .conclusion == "cancelled") and .name != "CI grün") | (.steps | length)')
+            --jq '.jobs[] | select((.conclusion == "failure" or .conclusion == "cancelled") and .name != "CI grün" and .name != "Entwurf grün") | (.steps | length)')
           if [ -z "$schritte" ]; then echo "Kein roter Job."; exit 0; fi
           if printf '%s\n' $schritte | grep -qv '^0$'; then
             echo "Mindestens ein roter Job lief: ein Befund, kein Neustart."; exit 0

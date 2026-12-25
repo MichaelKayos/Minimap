@@ -20,7 +20,7 @@ Allgemein gilt für jeden Schritt: **Fehler** eines Agenten bestätigt niemand; 
 | Backlog Refinement | Verfeinerung | `slice-tickets`, `trace-value` |
 | Delivery Planning | Verfeinerung | `slice-tickets` (Reihenfolge, Blocker), `ready-for-orchestrator` |
 | Implementation | Lieferung | `implement-feature`, `implement-ticket` |
-| Continuous Integration | Lieferung | GitHub-Workflow „Prüfungen“ (`CI grün`), `prepare-pr-review` |
+| Continuous Integration | Lieferung | GitHub-Workflow „Prüfungen“ (`Entwurf grün` im Entwurf, `CI grün` vor dem Merge), `prepare-pr-review` |
 | Verification & Testing | Lieferung | `testing`, `integration-review`, `review-quality-attributes`, `prove-pr-done` |
 | Validation & Acceptance | Lieferung | `product-review`, Gate G7 bis G9 |
 | Release Readiness | Release | `release-readiness` |

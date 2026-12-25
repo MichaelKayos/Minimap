@@ -24,14 +24,14 @@ const kunde = sid('3f2a9c1e-1b2c-4d5e-8f90-1234567890ab')
 function memoryAppData(): AppData {
   const stored = new Map<AppFile, unknown>()
   return {
-    read: (file) => stored.get(file),
-    inspect: vi.fn(),
     removeHistoryVersion: vi.fn(),
-    readChecked: (file) => ({ ok: true, value: stored.get(file) as Record<string, unknown> | undefined }),
-    setKey: () => {},
+    read: (file) => ({ ok: true, value: stored.get(file) as Record<string, unknown> | undefined }),
+    setKey: () => ({ ok: true }),
     update: (file, change) => {
       const next = change(stored.get(file))
-      if (next !== undefined) stored.set(file, JSON.parse(JSON.stringify(next)))
+      if (next === undefined) return { ok: false, reason: 'unchanged' }
+      stored.set(file, JSON.parse(JSON.stringify(next)))
+      return { ok: true }
     }
   }
 }
@@ -75,12 +75,12 @@ describe('Ergebnisse der Aufträge (Q15, N11, S8)', () => {
     ...extra
   })
 
-  function start(files: EnvironmentFiles = environmentFiles): HandoffResults {
+  function start(files: EnvironmentFiles = environmentFiles, sessionsOf = async () => [session]): HandoffResults {
     results = createHandoffResults({
       files,
       watcher,
       journal,
-      sessionsOf: async () => [session],
+      sessionsOf,
       interruptedNow: async () => interruptedNow,
       words: () => LANGUAGES.map((language) => documentWords(language)),
       changed,
@@ -241,5 +241,18 @@ describe('Ergebnisse der Aufträge (Q15, N11, S8)', () => {
     watch!.touch(`${handoff}.md`)
     expect(await published).toBe(env)
     expect(shown.views(env)[0]?.result?.notes).toHaveLength(1)
+  })
+
+  it('beobachtet nichts mehr, wenn die Umgebung während des Lesens schloss: Ein Griff hielte ihren Ordner fest', async () => {
+    let answer = () => {}
+    const asked = new Promise<void>((resolve) => (answer = resolve))
+    const shown = start(environmentFiles, async () => {
+      await asked
+      return [session]
+    })
+    shown.keep(new Set())
+    answer()
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(watcher.at(join(env, '.minimap/studio/handoffs'))).toBeUndefined()
   })
 })

@@ -50,7 +50,7 @@ function formats(): Formats {
 
 const CENT = 0.01
 
-/** Ein bekannter Betrag; einer unter einem halben Cent heißt „< 0,01 $“, nicht 0,00 $. */
+/** Ein bekannter Betrag; einer unter einem halben Cent heißt `< 0,01 $`, nicht 0,00 $. */
 export function formatUsd(usd: number): string {
   const { usd: format } = formats()
   if (usd > 0 && usd < CENT / 2) return m().costs.amount.belowCent(format.format(CENT))
@@ -123,7 +123,7 @@ export function shareRatio(part: number, whole: number): number {
   return Math.min(1, part / whole)
 }
 
-/** Ein Anteil in Prozent; ein Anteil unter einem halben Prozent heißt „< 1 %“, nicht 0 %. */
+/** Ein Anteil in Prozent; ein Anteil unter einem halben Prozent heißt `< 1 %`, nicht 0 %. */
 export function formatShare(ratio: number): string {
   if (ratio > 0 && ratio < 0.005) return m().costs.share.belowOne
   return formats().percent.format(ratio)

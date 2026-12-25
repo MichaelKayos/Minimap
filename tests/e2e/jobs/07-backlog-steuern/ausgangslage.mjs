@@ -8,7 +8,7 @@ import { byRole, e2eRoot, expect, find, inPage, keys, test, waitUntil } from '..
 import { host } from '../../support/driver.mjs'
 import { environmentReady, project, sidebarTab, pick, withDialogs, switchToNewWindow } from '../../support/shared.mjs'
 import { folderKey, gitPath } from '../../support/folders.mjs'
-import { restoreAgents, setSettings } from '../../support/start-state.mjs'
+import { restoreAgents, runAgents, setSettings } from '../../support/start-state.mjs'
 
 export { agentsFile } from '../../support/start-state.mjs'
 
@@ -211,8 +211,11 @@ export async function autopilotSavedOn() {
   return JSON.parse(text)[await projectKey()]?.config?.on
 }
 
-/** Schaltet den Autopilot für Nordlicht ein, wie ein früherer „Einschalten“; vor `openProject()` aufrufen. */
-export async function autopilotOn() {
+/**
+ * Schaltet den Autopilot für Nordlicht ein, wie ein früherer „Einschalten“; vor `openProject()` aufrufen. `memory`: was
+ * sein Wächter sich gemerkt hat, etwa das Limit des Kontos.
+ */
+export async function autopilotOn(memory) {
   const config = {
     trigger: 'ready',
     scope: { kind: 'all' },
@@ -220,13 +223,53 @@ export async function autopilotOn() {
     concurrency: 1,
     templates: { 'auto-ticket': 'autopilot-ersatz' }
   }
-  await writeFile((await autopilotFiles()).config, JSON.stringify({ [await projectKey()]: { config } }))
+  await writeFile((await autopilotFiles()).config, JSON.stringify({ [await projectKey()]: { config, memory } }))
 }
 
 /** Die Läufe des Autopilots für Nordlicht, wie der Verlauf sie hält. */
 export async function autopilotRuns(root = project) {
   const text = await readFile((await autopilotFiles()).runs, 'utf8').catch(() => '{}')
   return JSON.parse(text)[folderKey(await realpath(root))] ?? []
+}
+
+/**
+ * Ein Lauf für #02, der seit drei Stunden arbeitet, also über der Zeitgrenze von 120 Minuten (laufgrenzen/05): der
+ * Worktree `alpha-02` mit der Kopie in „In Umsetzung“, die Session im Hintergrund und der offene Eintrag im Verlauf.
+ * Nach den Hooks von `useAutopilot`, vor `restartAndOpenProject()` aufrufen.
+ */
+export async function autopilotRunOverLimit() {
+  const start = Date.now() - 3 * 60 * 60_000
+  const issues = join(autopilotWorktree, '.scratch', 'alpha', 'issues')
+  await mkdir(issues, { recursive: true })
+  await writeFile(
+    join(issues, '02-zwei.md'),
+    `---\nstage: build\nsessions:\n  - ${autopilotSession}\n---\n${ticketTwo}`
+  )
+  const worktree = await realpath(autopilotWorktree)
+  const entry = `worktree ${gitPath(worktree)}\nHEAD ${'e'.repeat(40)}\nbranch refs/heads/minimap/alpha-02\nlocked\n\n`
+  const answers = freshRepo().map((one) =>
+    one.args.includes('list') ? { ...one, stdout: `${one.stdout}${entry}` } : one
+  )
+  await writeFile(answersFile, JSON.stringify(answers))
+  await runAgents({
+    sessionId: autopilotSession,
+    id: 'demo0030',
+    name: '#02 Zwei',
+    kind: 'background',
+    status: 'busy',
+    cwd: worktree,
+    startedAt: start
+  })
+  const run = {
+    ticket: '.scratch/alpha/issues/02-zwei.md',
+    sessionId: autopilotSession,
+    worktree,
+    start,
+    result: 'running',
+    // Seine Uhr läuft seit dem Start; ohne sie bliebe ihm nach der ersten Lesung die halbe Grenze.
+    clock: { worked: 0, at: start, working: true }
+  }
+  await writeFile((await autopilotFiles()).runs, JSON.stringify({ [await projectKey()]: [run] }))
 }
 
 /**

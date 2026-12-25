@@ -1,3 +1,5 @@
+import { callRefusals } from './call-refusals'
+
 export const interviewMessages = {
   interview: {
     active: 'Aktive Interviews',
@@ -48,7 +50,7 @@ export const interviewMessages = {
     denied: 'Freigabe abgelehnt. Die Nachricht bleibt lokal.',
     auth: 'Bitte beim Anbieter anmelden.',
     invalid: 'Die Antwort ist unvollständig.',
-    'too-large': 'Prompt zu lang',
+    ...callRefusals,
     sensitive: 'Mögliche vertrauliche Daten. Die Nachricht wurde nicht gesendet.',
     conflict: 'Anderer Stand im lokalen Speicher. Änderungen nicht gespeichert.',
     corrupt: 'Lokale Interviews sind beschädigt.',

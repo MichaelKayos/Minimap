@@ -5,7 +5,7 @@ description: "Projektabläufe im Canvas als BPMN modellieren, mit Menschen und A
 
 # Workflows
 
-[Lieferplan und Tickets](specs/umsetzung.md) · [Bedienung](../../docs/workflows.md) · [Workflows als Skills](specs/workflows-als-skills.md) · [Wertstrom](specs/wertstrom.md)
+[Lieferplan und Tickets](specs/umsetzung.md) · [Bedienung](../../docs/workflows.md) · [Workflows als Skills](specs/workflows-als-skills.md) · [Wertstrom](specs/wertstrom.md) · [Autopiloten](specs/autopiloten.md)
 
 Stand 13.12.2026 · Clickdummy geprüft und freigegeben. Die lokale Recherche unter `docs/research/feature-research/workflows/dossier.md` hält den früheren Kenntnisstand fest.
 

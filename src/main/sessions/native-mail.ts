@@ -5,6 +5,7 @@ import type { PromptTextOf } from '../../shared/prompts/text-of'
 import type { NativeReply } from '../ports/native-agent-provider'
 import type { NativeConversation } from './native-conversation'
 import type { NativeSessions } from './native-sessions'
+import { refusalOf } from './native-access'
 import { mailDelivery, type Owner } from './mail-delivery'
 import { mailGrants, cyclic, type Grant } from './mail-grants'
 import { mailQueue, summarize } from './mail-queue'
@@ -54,7 +55,7 @@ export function createNativeMail(sessions: NativeSessions, notify: (id: SessionI
   const grants = mailGrants(
     sessions,
     (source, input, grant) => submit(source, input, grant.owner, grant),
-    (g) => queue.revoke(g)
+    (g, off) => queue.revoke(g, off)
   )
   const queue = mailQueue(sessions, notify, (id): Grant | undefined => grants.current(id), texts)
   function supported(item: NativeConversation) {
@@ -91,8 +92,9 @@ export function createNativeMail(sessions: NativeSessions, notify: (id: SessionI
         voices.push(voice(t))
         continue
       }
-      if (!available(source, t.sessionId, owner, automatic)) return denied
       const peer = sessions.find(source.entry.environment, t.sessionId)
+      if (!available(source, t.sessionId, owner, automatic))
+        return 'value' in peer ? refusalOf(sessions, peer.value) : denied
       if ('reason' in peer) return peer
       voices.push(voice(t, peer.value.entry))
     }
@@ -116,7 +118,7 @@ export function createNativeMail(sessions: NativeSessions, notify: (id: SessionI
         ? ok
         : invalid
     if (duplicate(targets) || (grant && cyclic(jobs, input))) return invalid
-    if (!owner(sessionId) || !delivery.permits(source, !!grant)) return denied
+    if (!owner(sessionId) || !delivery.permits(source, !!grant)) return refusalOf(sessions, source)
     const recipients = prepare(source, targets, owner, !!grant)
     if ('reason' in recipients) return recipients
     const voices = recipients.value
@@ -166,12 +168,14 @@ export function createNativeMail(sessions: NativeSessions, notify: (id: SessionI
     const { sessionId } = input
     if (!supported(source)) return { reason: 'unsupported' }
     if (!(await delivery.account(source))) return { reason: 'wrong-account' }
-    if (
-      !owner(sessionId) ||
-      !delivery.permits(source, true) ||
-      input.targets.some((id) => !available(source, id, owner, true))
+    if (!owner(sessionId) || !delivery.permits(source, true)) return refusalOf(sessions, source)
+    const targets = prepare(
+      source,
+      input.targets.map((id) => ({ kind: 'session', sessionId: id })),
+      owner,
+      true
     )
-      return denied
+    if ('reason' in targets) return targets
     grants.allow(source, input, owner)
     notify(sessionId)
     return state(source, owner)

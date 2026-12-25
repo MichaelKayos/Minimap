@@ -1,5 +1,6 @@
 // Treibt `codex app-server` wie Minimap (agenten-zugriff/11) und misst: env_vars, Rückfragen, Bild, Token.
 // Aufruf: node drive.mjs <approvalPolicy> <label> [extra -c key=json ...]
+// PROBE_PROMPT=navigate ruft nur probe_navigate (agenten-zugriff/10); PROBE_MODEL wählt das Modell. Der Thread ist flüchtig.
 import { spawn } from 'node:child_process'
 import { createInterface } from 'node:readline'
 import { mkdirSync, writeFileSync, appendFileSync, readFileSync, existsSync } from 'node:fs'
@@ -68,10 +69,11 @@ const timer = setTimeout(() => { summary.timeout = true; done() }, 240000)
 const init = await call('initialize', { clientInfo: { name: 'Minimap-Probe', title: 'Minimap-Probe', version: '0.0.0' } })
 if (init.error) { console.log('init error', JSON.stringify(init.error)); process.exit(1) }
 notify('initialized')
-const thread = await call('thread/start', { cwd, approvalPolicy: policy, sandbox: 'read-only' })
+const thread = await call('thread/start', { cwd, approvalPolicy: policy, sandbox: 'read-only', ephemeral: true, ...(process.env.PROBE_MODEL && { model: process.env.PROBE_MODEL }) })
 if (thread.error) { console.log('thread error', JSON.stringify(thread.error)); child.kill(); process.exit(1) }
 const threadId = thread.result.thread.id
-const text = 'Use the MCP server "minimap": call the tool probe_read once, then call probe_write once. Then tell me in one sentence which two colors the picture from probe_read shows and where, and repeat verbatim the text each tool returned.'
+const navigate = 'Call the tool probe_navigate of the MCP server "minimap" exactly once. Then answer with one word: ok or failed.'
+const text = process.env.PROBE_PROMPT === 'navigate' ? navigate : 'Use the MCP server "minimap": call the tool probe_read once, then call probe_write once. Then tell me in one sentence which two colors the picture from probe_read shows and where, and repeat verbatim the text each tool returned.'
 const turn = await call('turn/start', { threadId, input: [{ type: 'text', text, text_elements: [] }], approvalPolicy: policy, sandboxPolicy: { type: 'readOnly', networkAccess: false } })
 if (turn.error) { summary.turnError = turn.error; done() }
 await finished

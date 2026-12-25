@@ -37,8 +37,8 @@ const folders = (...paths: string[]) => fakeWorktreeFiles(paths)
 function memoryOf(
   worktrees: Record<string, object> = { [WORKTREE]: { owner: { kind: 'none' }, base: 'main', commitsOn: BRANCH } }
 ) {
-  const setKey = vi.fn()
-  const appData = fakeAppData({ read: () => ({ '/repo': worktrees }), setKey })
+  const setKey = vi.fn(() => ({ ok: true }) as const)
+  const appData = fakeAppData({ read: () => ({ ok: true, value: { '/repo': worktrees } }), setKey })
   return createWorktreeMemory(jsonWorktrees(appData), { error: vi.fn() }, 'posix')
 }
 

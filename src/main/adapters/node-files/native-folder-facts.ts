@@ -1,7 +1,7 @@
 import { stat } from 'node:fs/promises'
 import { basename, dirname, isAbsolute, join } from 'node:path'
 import type { AbsolutePath } from '../../../shared/brands'
-import { targets } from '../../../shared/provider-settings'
+import { isClaudeInstance } from '../../../shared/accounts/instance'
 import { repositoryOf } from '../../../shared/sessions/native-folder-facts'
 import type { HostPlatform } from '../../ports/host-platform'
 import type { ShellHost } from '../../ports/host-shell'
@@ -9,7 +9,10 @@ import type { FolderFactsReader } from '../../ports/native-folder-facts'
 import { git } from '../git-cli/publish-access'
 import type { GitCall } from '../git-cli/publish-status'
 
-type Host = Pick<HostPlatform, 'claudeDir' | 'runGit'>
+type Host = Pick<HostPlatform, 'runGit'> & {
+  /** Der Konfigurationsordner der Instanz; leer: kein Ordner. */
+  claudeDir(instanceId: string): string
+}
 
 /**
  * Der Ordnername eines Projekts unter `~/.claude/projects/`, wie Claude Code ihn bildet: jedes Zeichen außer
@@ -48,8 +51,8 @@ async function isFile(path: string): Promise<boolean> {
 export function nativeFolderFactsReader(host: Host, shell: Pick<ShellHost, 'openPath'>): FolderFactsReader {
   const run = git(host)
   async function memoryFile(provider: string, cwd: AbsolutePath): Promise<string | undefined> {
-    const base = host.claudeDir()
-    if (provider !== targets.claudeChat.instanceId || !base || !isAbsolute(base)) return undefined
+    const base = host.claudeDir(provider)
+    if (!isClaudeInstance(provider) || !base || !isAbsolute(base)) return undefined
     const files = (await memoryCandidates(run, cwd)).map((root) =>
       join(base, 'projects', claudeProjectSlug(root), 'memory', 'MEMORY.md')
     )

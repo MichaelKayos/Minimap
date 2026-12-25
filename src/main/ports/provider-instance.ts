@@ -15,7 +15,12 @@ type Catalogue = v.InferOutput<typeof terminalSources>
 type Terminal = {
   availability(): Promise<NativeReply<Catalogue> | { reason: 'checking' }>
 } & (
-  | { strategy: 'background'; jobs: AgentSessions }
+  | {
+      strategy: 'background'
+      jobs: AgentSessions
+      /** Startet ohne Klick und verweigert dabei einzelne Werkzeuge (`StartInput.unattended`, workflows/74). */
+      unattended?: true
+    }
   | {
       strategy: 'direct'
       sessions?: Omit<DirectTerminalSessions, 'startCommand'>

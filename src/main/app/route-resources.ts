@@ -16,6 +16,7 @@ export function profileRoutes(profile: Profile, log: Logger): ProfileRoutes {
     inboxProfile: profile.inbox,
     interactionProfile: profile.interactions,
     autopilotDecisions: profile.autopilot.decisions,
+    autopilotQuestions: profile.autopilot.questions,
     research: profile.research,
     workflows: profile.workflows,
     sessionChoices: profile.sessionChoices,

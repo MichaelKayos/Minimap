@@ -101,6 +101,7 @@ export const board: Pick<
     searchShortcut: (shortcut) => `Search: ${shortcut}`,
     showSunset: (count) => `Show sunsetted (${count})`,
     sunsetBadge: 'Sunsetted',
+    fastlane: 'Fastlane',
     allSunset: 'All features in this folder have been sunset.',
     epics: {
       sectionTitle: 'Epics',
@@ -153,6 +154,8 @@ export const board: Pick<
       startSession: 'New session in this feature',
       edit: 'Edit feature …',
       epic: 'Epic …',
+      setFastlane: 'Mark as Fastlane',
+      removeFastlane: 'Remove Fastlane',
       removeFromEpic: 'Remove from epic',
       sunset: 'This feature has been sunset.'
     },

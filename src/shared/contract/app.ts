@@ -12,7 +12,9 @@ import type { Environment } from '../environment'
 import type { Language, LanguageSetting } from '../i18n'
 import * as v from 'valibot'
 import { event, message, none, nothing, request, schemaOf } from './define'
-import { MAX_STORED_PANES, storedLayout, storedSidebarContent } from './stored-layout'
+import { MAX_STORED_PANES, storedSidebarContent } from './stored-layout'
+import { storedTabs } from './stored-tabs'
+import { MAX_QUIT_SANDBOXES, quitSandboxAnswerSchema, quitSandboxSchema, type QuitSandbox } from '../sandbox/quitting'
 import { CLI_NAME } from '../plugins/define'
 import { FAILURE_REASONS } from '../plugins/failure'
 import { entry, MAX_PATH, requestId } from './values'
@@ -52,6 +54,8 @@ export interface QuitQuestion {
   cancel: string
   /** Der Fokus liegt auf „Abbrechen“: Die Antwort schließt Terminals, in denen ein Programm läuft (terminal/44). */
   focusCancel?: boolean
+  /** Sandbox-Projekte, über die der Nutzer entscheidet oder die bleiben (sandbox-projekt/09); nur beim Beenden. */
+  sandboxes?: QuitSandbox[]
 }
 
 /** Eine Stelle in der Seite, in CSS-Pixeln, ganzzahlig, wie sie ein Knopf liefert. */
@@ -79,7 +83,9 @@ const claudeStatus = schemaOf<ClaudeStatus>()(
 const language = schemaOf<Language>()(v.picklist(['de', 'en']))
 const languageSetting = schemaOf<LanguageSetting>()(v.picklist(['system', 'de', 'en']))
 
-const environment = schemaOf<Environment>()(v.object({ name: v.string(), path: v.string() }))
+const environment = schemaOf<Environment>()(
+  v.object({ name: v.string(), path: v.string(), sandbox: v.exactOptional(v.literal(true)) })
+)
 
 const quitQuestion = schemaOf<QuitQuestion>()(
   v.object({
@@ -89,7 +95,8 @@ const quitQuestion = schemaOf<QuitQuestion>()(
     keep: v.string(),
     stop: v.exactOptional(v.string()),
     cancel: v.string(),
-    focusCancel: v.exactOptional(v.boolean())
+    focusCancel: v.exactOptional(v.boolean()),
+    sandboxes: v.exactOptional(v.array(quitSandboxSchema))
   })
 )
 
@@ -141,9 +148,9 @@ export const app = {
    */
   setLanguage: message('app.set-language', { in: languageSetting }),
   /**
-   * Die gemerkte Anordnung der Umgebung dieses Fensters (app-rahmen/43), dazu
-   * die Dateien darin, die sich nicht wiederherstellen lassen. `null` ohne
-   * Anordnung, `unavailable` bei ungültiger oder nicht lesbarer Anordnung.
+   * Die gemerkten Tabs der Umgebung dieses Fensters (app-rahmen/95, früher die eine Anordnung, app-rahmen/43),
+   * dazu die Dateien darin, die sich nicht wiederherstellen lassen; `legacy`: Es war ein alter Eintrag. `null` ohne
+   * Eintrag, `unavailable` bei ungültigem, unbekanntem oder nicht lesbarem.
    */
   layout: request('app.layout', {
     in: none,
@@ -151,7 +158,8 @@ export const app = {
       v.null(),
       v.literal('unavailable'),
       v.object({
-        layout: storedLayout,
+        tabs: storedTabs,
+        legacy: v.exactOptional(v.literal(true)),
         missing: v.pipe(v.array(v.pipe(v.string(), v.maxLength(MAX_PATH))), v.maxLength(MAX_STORED_PANES)),
         incomplete: v.exactOptional(v.literal(true))
       })
@@ -169,12 +177,12 @@ export const app = {
     reads: true
   }),
   /**
-   * Die Anordnung der Umgebung dieses Fensters hat sich geändert; `null`: Es
-   * gibt keine mehr. Der Hauptprozess schreibt gedrosselt und beim Schließen
+   * Die Tabs der Umgebung dieses Fensters haben sich geändert; `null`: Es
+   * gibt nichts mehr zu merken. Der Hauptprozess schreibt gedrosselt und beim Schließen
    * des Fensters (`main/windows/layout-store.ts`). Erst danach gilt sie als bestätigt.
    */
   setLayout: request('app.set-layout', {
-    in: v.union([v.nullable(storedLayout), v.object({ layout: v.nullable(storedLayout), ifStored: storedLayout })]),
+    in: v.union([v.nullable(storedTabs), v.object({ layout: v.nullable(storedTabs), ifStored: storedTabs })]),
     out: layoutWriteOutcome
   }),
   /**
@@ -299,8 +307,16 @@ export const app = {
    * ihnen geschieht (app-rahmen/27). Antwort mit `app.answerQuit`.
    */
   quitQuestion: event('app.quit-question', quitQuestion, { role: 'command' }),
-  /** Die Antwort auf `quitQuestion`. */
-  answerQuit: message('app.answer-quit', { in: v.object({ requestId, choice: v.picklist(QUIT_CHOICES) }) })
+  /** Die Rückfrage steht im Fenster: Das System fragt nicht mehr daneben, wie lange der Nutzer auch liest. */
+  quitQuestionShown: message('app.quit-question-shown', { in: v.object({ requestId }) }),
+  /** Die Antwort auf `quitQuestion`, mit der Wahl zu ihren Sandbox-Projekten. */
+  answerQuit: message('app.answer-quit', {
+    in: v.object({
+      requestId,
+      choice: v.picklist(QUIT_CHOICES),
+      sandboxes: v.exactOptional(v.pipe(v.array(quitSandboxAnswerSchema), v.maxLength(MAX_QUIT_SANDBOXES)))
+    })
+  })
 }
 
 export interface WindowNotice {

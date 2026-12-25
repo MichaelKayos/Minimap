@@ -64,7 +64,7 @@ export type HostApp = 'desktop' | 'vscode'
  */
 export function renameBlock(
   { location, status, hostApp }: Pick<Session, 'location' | 'status' | 'hostApp'>,
-  m: Messages
+  m: Pick<Messages, 'failures'>
 ): string | undefined {
   const text = m.failures.renameBlock
   if (location === 'nowhere') return undefined
@@ -95,6 +95,8 @@ export interface SessionList {
   sessions: Session[]
   /** Eine fehlgeschlagene Suche ist kein leeres Inventar. */
   unavailable?: true | undefined
+  /** Die Konten, deren Sessions fehlen, weil ihr Ordner gerade nicht lesbar ist (mehrere-konten/03). */
+  unreadAccounts?: string[] | undefined
   /** Nur ausdrücklich vom Anbieter bestätigte Löschungen. */
   deleted?: SessionId[] | undefined
 }
@@ -104,6 +106,12 @@ export interface Session {
   /** Ohne Art ist es eine bestehende Terminal-Session. */
   kind?: 'native' | 'terminal' | undefined
   providerId?: string | undefined
+  /**
+   * Das weitere Konto einer Session von Claude aus der Liste der CLI: die Kennung seiner Instanz (`claude:<uuid>`,
+   * mehrere-konten/03). Fehlt beim ersten Konto und bei anderen Anbietern. Ein nativer Chat nennt sein Konto schon in
+   * `providerId`.
+   */
+  account?: string | undefined
   /** Lokale Nummer für die Filter der App. Keine Kontokennung. */
   accountNumber?: number | undefined
   /** Text, Bezüge oder Folgeaufträge, auch wenn der Chat noch nicht geöffnet ist. */
@@ -134,6 +142,8 @@ export interface Session {
   hostApp?: HostApp | undefined
   /** Bei *braucht dich*: worauf sie wartet, wie `claude agents --json` es sagt (etwa `permission prompt`). */
   waitingFor?: string | undefined
+  /** Bei `waitingFor: 'rate-limited'`: bis wann das Limit gilt (ms seit 1970), wenn der Anbieter es nannte (mehrere-konten/10). */
+  limitUntil?: number | undefined
   /** Frühere IDs derselben Session, die jüngste zuerst. */
   replaces?: SessionId[] | undefined
   /** Die Session, aus der diese mit `claude --bg` gestartet wurde (ihre heutige ID). Fehlt, wenn das unbekannt ist. */
@@ -141,6 +151,8 @@ export interface Session {
   title?: string | undefined
   model?: string | undefined
   lastMessage?: string | undefined
+  /** Wann zuletzt jemand sprach, Mensch oder Agent, in Millisekunden seit 1970; eigene Vermerke des Anbieters zählen nicht. */
+  lastMessageAt?: number | undefined
   /** Die letzten Nachrichten, die älteste zuerst. Für Kacheln ohne Terminal. */
   recentMessages?: string[] | undefined
   /** Der letzte Zug im heutigen Transkript endete mit einem Abbruch durch den Nutzer (Esc); für den Ausgang eines Auftrags (N11). */
@@ -160,11 +172,27 @@ export interface Subagent {
   status: SubagentStatus
 }
 
+/** Eine Frage des Agents mit ihren Antworten, maskiert und gekürzt, nur zur Anzeige als Text. */
+export interface OpenQuestion {
+  question: string
+  options: { label: string; description?: string | undefined }[]
+}
+
 /** Ein Eintrag im Verlauf der Leseansicht. */
 export type HistoryEntry =
   | { kind: 'message'; role: 'user' | 'assistant'; text: string }
-  /** Ein Werkzeug-Aufruf oder ein Subagent, eingeklappt mit seinem Namen. */
-  | { kind: 'tool'; name: string; subagent: boolean }
+  /**
+   * Ein Werkzeug-Aufruf oder ein Subagent, eingeklappt mit seinem Namen. `target` nennt Datei, Befehl, Suchmuster oder
+   * Adresse, maskiert und gekürzt, nur zur Anzeige; es fehlt, wenn der Anbieter oder der Aufruf keines nennt.
+   * `questions` steht nur an einem Aufruf, der den Nutzer fragt und noch keine Antwort hat (remote-control/06).
+   */
+  | {
+      kind: 'tool'
+      name: string
+      subagent: boolean
+      target?: string | undefined
+      questions?: OpenQuestion[] | undefined
+    }
 
 /** Die Session mit dieser ID. Nach `/bg` kann es ihre frühere sein. */
 export function sessionByAnyId<T extends Pick<Session, 'id' | 'replaces'>>(

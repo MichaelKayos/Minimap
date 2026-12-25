@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * Die Ablehnung im Editor einer Rückmeldung (design-studio/15, Clickdummy C10):
- * „Inzwischen geändert · r{n}“ mit dem aktuellen Text und „Aktuellen laden“ oder
+ * „Inzwischen geändert · r5“ mit dem aktuellen Text und „Aktuellen laden“ oder
  * „Inzwischen gelöscht“ mit „Wiederherstellen“, dazu „Als neue speichern“.
  */
 import { computed } from 'vue'
@@ -12,7 +12,7 @@ const store = useStudioNotesStore()
 const t = useMessages()
 
 const editor = computed(() => t.value.studio.notes.editor)
-/** „Inzwischen geändert · r{n}“ mit dem aktuellen Text oder „Inzwischen gelöscht“ (C10). */
+/** „Inzwischen geändert · r5“ mit dem aktuellen Text oder „Inzwischen gelöscht“ (C10). */
 const conflict = computed(() => {
   const now = store.conflict
   const words = editor.value

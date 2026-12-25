@@ -39,14 +39,19 @@ describe('Haupt-Teil der Worktrees (erweiterungen/08)', () => {
   it('steht in der Liste der Haupt-Teile, an der Stelle der Daten', () => {
     expect(mainPlugins(createTraceStore().ports, testGitMain()).map(({ plugin }) => plugin.id)).toEqual([
       'git',
+      'git-control-center',
       'design-studio',
       'studio-assistants',
       'system-monitor',
+      'harness-details',
       'inbox',
       'canvas',
+      'diagrams',
       'worktrees',
       'interactions',
       'pull-requests',
+      'github-control-center',
+      'azure-devops',
       'extension-development'
     ])
   })

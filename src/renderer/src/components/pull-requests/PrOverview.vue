@@ -5,13 +5,17 @@ import { active, nameOf, dependencies } from '../../pull-requests/list'
 import PrDependencies from './PrDependencies.vue'
 import PrIntegration from './PrIntegration.vue'
 import { computed } from 'vue'
+import { githubOf } from '../../../../shared/pr-platform'
 import type { PullRequest } from '../../../../shared/pull-requests'
 import PrDescription from './PrDescription.vue'
 import PrAssignment from './PrAssignment.vue'
+import PrClaim from './PrClaim.vue'
+import PrFastlane from './PrFastlane.vue'
 const props = defineProps<{ pr: PullRequest }>()
 const store = usePullRequestsStore()
 const t = usePrMessages()
 const m = computed(() => t.value.pullRequests)
+const github = computed(() => githubOf(props.pr))
 const stack = computed(() => dependencies(store.items, props.pr))
 </script>
 <template>
@@ -29,6 +33,8 @@ const stack = computed(() => dependencies(store.items, props.pr))
       </button>
     </details>
     <PrAssignment v-if="active(pr)" :pr="pr" />
+    <PrFastlane v-if="github && active(pr)" :id="pr.id" :github="github" />
+    <PrClaim v-if="github" :github="github" />
     <PrDependencies v-if="pr.local && active(pr)" :pr="pr" />
     <PrIntegration :pr="pr" />
   </section>

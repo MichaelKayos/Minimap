@@ -7,9 +7,9 @@ import {
   isAgentList,
   isAttachHelp,
   needsBypassDisclaimer,
-  newSessionArguments,
   readAgents
 } from '@src/shared/claude/claude-cli'
+import { backgroundArgs } from '@tests/fakes/background-args'
 import { messagesFor } from '@src/shared/i18n'
 import { STUDIO_ALLOWED_TOOLS } from '@src/shared/studio/studio-tool'
 
@@ -99,7 +99,7 @@ describe('Ausgaben der CLI (Claude Code 2.1.336)', () => {
 describe('Argumente für eine neue Claude-Session', () => {
   it('übergibt Beschriftung und mehrzeilige Nachricht als einzelne Argumente', () => {
     expect(
-      newSessionArguments({
+      backgroundArgs({
         folder: '',
         model: 'sonnet',
         name: ' -Entwurf "A" ',
@@ -109,13 +109,13 @@ describe('Argumente für eine neue Claude-Session', () => {
   })
 
   it('grenzt einen Einwort-Prompt von einem Unterbefehl ab', () => {
-    expect(newSessionArguments({ folder: '', prompt: 'update' })).toEqual(['--bg', '--', 'update '])
-    expect(newSessionArguments({ folder: '' })).toEqual(['--bg'])
+    expect(backgroundArgs({ folder: '', prompt: 'update' })).toEqual(['--bg', '--', 'update '])
+    expect(backgroundArgs({ folder: '' })).toEqual(['--bg'])
   })
 
   it('aus dem Studio: nur der Server „studio“ und nur seine Werkzeuge, vor dem Prompt (design-studio/24, 20)', () => {
     expect(
-      newSessionArguments({
+      backgroundArgs({
         folder: '',
         model: 'haiku',
         studio: true,
@@ -149,7 +149,7 @@ describe('Argumente für eine neue Claude-Session', () => {
       '--',
       'Los '
     ])
-    expect(newSessionArguments({ folder: '', studio: true, prompt: 'Los' })).toEqual(['--bg', '--', 'Los '])
+    expect(backgroundArgs({ folder: '', studio: true, prompt: 'Los' })).toEqual(['--bg', '--', 'Los '])
   })
 })
 

@@ -27,9 +27,14 @@ for (const { lang, width, label, copy, reply, remove, latest } of [
     await expect(field).toBeVisible()
     const button = (name) => page.getByRole('button', { name, exact: true }).first()
     const history = page.getByRole('region').last()
+    // Erst wenn der Verlauf am Ende steht, ist sein Lesepunkt wiederhergestellt; vorher holte ihn das vom Anfang zurück.
+    const toEnd = () => history.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop)
+    await expect.poll(toEnd).toBeLessThan(2)
     await history.focus()
     await page.keyboard.press('Home')
     await expect(button(latest)).toBeVisible()
+    // Pos1 rollt je nach System weich. Vermutlich rollte es nach dem Sprung ans Ende noch weiter (testarchitektur/93).
+    await expect.poll(() => history.evaluate((el) => el.scrollTop)).toBe(0)
     await button(latest).focus()
     await page.keyboard.press('Enter')
     await expect(button(latest)).toHaveCount(0)

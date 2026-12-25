@@ -2,14 +2,15 @@
  * Die Dateien der Aufrufe und Prompttexte (cli-aufrufe/07, /08, /17): Ein Fachmodul liest eine ganz und ändert sie in
  * einem Zug. Welche Datei es ist und wie sie liegt, weiß nur der Adapter.
  */
-type StoredRead =
-  | { ok: true; value: Record<string, unknown> | undefined }
-  | { ok: false; reason: 'corrupt' | 'unsupported-version' | 'io' }
+import type { StoredRead, StoredWrite } from './stored-content'
 
 export interface StoredFile {
   read(): StoredRead
-  /** Lesen, Ändern und Schreiben ohne Unterbrechung; bei einer neueren Fassung läuft `change` nicht, wirft bei Fehlern. */
-  update(change: (current: unknown) => Record<string, unknown>): void
+  /**
+   * Lesen, Ändern und Schreiben ohne Unterbrechung; bei einer neueren Fassung läuft `change` nicht.
+   * `undefined` aus `change` schreibt nichts.
+   */
+  update(change: (current: unknown) => Record<string, unknown> | undefined): StoredWrite
 }
 
 export interface CallFiles {

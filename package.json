@@ -12,13 +12,16 @@
     "node": "^24 || ^26"
   },
   "scripts": {
-    "dev": "electron-vite dev",
+    "dev": "npm run build:phone && electron-vite dev",
     "live": "node scripts/dev/live.mjs",
     "ci:fehler": "node scripts/dev/ci-fehler.mjs",
     "e2e:zeiten": "node scripts/dev/e2e-zeiten.mjs",
     "metriken": "node scripts/measure/metriken.mjs",
+    "pr:bild": "node scripts/dev/pr-bild.mjs",
     "pr:sitzungen": "node scripts/dev/pr-sessions.mjs",
     "wertstrom:spur": "node scripts/dev/wertstrom.mjs",
+    "ueberblick": "node scripts/dev/ueberblick.mjs",
+    "workflows": "node scripts/dev/workflows.mjs",
     "worktree:add": "node scripts/dev/worktree.mjs add",
     "worktree:list": "node scripts/dev/worktree.mjs list",
     "worktree:merge": "node scripts/dev/worktree.mjs merge",
@@ -27,8 +30,12 @@
     "dev:web": "vite --config vite.config.web.ts",
     "clickdummy": "node scripts/clickdummy/serve.mjs",
     "clickdummy:build": "node scripts/clickdummy/build.mjs",
+    "diagrams:build": "node scripts/package/diagrams-bundle.mjs",
+    "code-doku": "node --max-old-space-size=8192 scripts/code-doku/build.mjs",
+    "code-doku:suche": "node scripts/code-doku/suche.mjs",
     "test:web": "npm run clickdummy:build -- hotkeys-anzeigen/uebersicht --app && playwright test --config tests/web/playwright.config.mjs",
-    "build": "electron-vite build",
+    "build": "node scripts/quality/schwer.mjs build node_modules/electron-vite/bin/electron-vite.js build && npm run build:phone",
+    "build:phone": "node scripts/package/phone-bundle.mjs",
     "build:inbox": "node scripts/package/inbox-bundle.mjs && node scripts/package/inbox-sea.mjs",
     "build:cli": "node scripts/package/minimap-cli-bundle.mjs && node scripts/package/minimap-cli-sea.mjs",
     "build:win": "npm run build && npm run build:inbox && npm run build:cli && node scripts/package/licenses.mjs && electron-builder --win --x64 --dir --publish never && node scripts/package/check-win-package.mjs",
@@ -49,17 +56,18 @@
     "quality:static": "node scripts/quality/quality.mjs --static",
     "quality:health": "node scripts/quality/quality.mjs --health",
     "budget": "node scripts/quality/entry-budget.mjs",
-    "quality:change": "node scripts/quality/quality.mjs --change",
-    "check:fast": "node scripts/quality/check-fast.mjs",
+    "quality:change": "node scripts/quality/schwer.mjs quality:change scripts/quality/quality.mjs --change",
+    "check:fast": "node scripts/quality/schwer.mjs check:fast scripts/quality/check-fast.mjs",
+    "check:push": "node scripts/quality/schwer.mjs check:push scripts/quality/check-push.mjs",
     "probe:remove": "node scripts/quality/plugin-removal.mjs",
-    "check": "node scripts/quality/check.mjs",
+    "check": "node scripts/quality/schwer.mjs check scripts/quality/check.mjs",
     "nachtlauf:tickets": "node scripts/nachtlauf/tickets.mjs",
     "check:full": "npm run check && npm run test:pty && npm run test:web && npm run test:e2e && node scripts/package/check-package.mjs",
-    "build:e2e": "electron-vite build --config tests/e2e/build/electron.vite.config.ts --outDir out-e2e && electron-vite build --config tests/e2e/build/electron.vite.real.config.ts --outDir out-e2e-real",
+    "build:e2e": "node scripts/quality/schwer.mjs build node_modules/electron-vite/bin/electron-vite.js build --config tests/e2e/build/electron.vite.config.ts --outDir out-e2e && node scripts/quality/schwer.mjs build node_modules/electron-vite/bin/electron-vite.js build --config tests/e2e/build/electron.vite.real.config.ts --outDir out-e2e-real && npm run build:phone -- out-e2e/phone out-e2e-real/phone",
     "test:e2e": "npm run build:e2e && node tests/e2e/run.mjs",
     "test:e2e:parallel": "npm run build:e2e && node tests/e2e/parallel.mjs",
     "test:e2e:kern": "npm run build:e2e && node tests/e2e/run.mjs --kern",
-    "test:mutation": "stryker run",
+    "test:mutation": "node scripts/quality/schwer.mjs test:mutation scripts/quality/mutation.mjs",
     "screenshots": "npm run build:e2e && node tests/e2e/run.mjs --screenshots",
     "install-app": "npm run build:mac && node scripts/install/install-app.mjs",
     "postinstall": "install-electron && node scripts/install/fix-node-pty.mjs"
@@ -112,6 +120,7 @@
     "electron-vite": "6.0.0",
     "eslint": "10.16.0",
     "eslint-plugin-oxlint": "1.97.0",
+    "eslint-plugin-tsdoc": "0.5.4",
     "eslint-plugin-vue": "10.13.0",
     "fallow": "3.54.0",
     "fast-check": "5.0.1",
@@ -129,6 +138,7 @@
     "pinia": "4.1.0",
     "rolldown": "1.2.19",
     "shiki": "4.6.1",
+    "typedoc": "0.28.20",
     "typescript": "6.0.3",
     "typescript-eslint": "8.74.0",
     "vite": "8.4.1",
@@ -142,6 +152,15 @@
     "js-beautify": {
       "glob": "^14.0.8",
       "minimatch": "^11.0.10"
+    },
+    "@stryker-mutator/core": {
+      "minimatch": "^11.0.10"
+    },
+    "eslint-plugin-tsdoc": {
+      "@typescript-eslint/utils": "^8.74.0"
+    },
+    "app-builder-lib": {
+      "semver@~7.7.3": "^7.8.6"
     }
   },
   "allowScripts": {

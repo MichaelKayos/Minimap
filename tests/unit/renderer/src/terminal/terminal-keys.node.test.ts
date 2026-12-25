@@ -188,6 +188,40 @@ describe('Tasten je System', () => {
   })
 })
 
+describe('Tasten der Tabs im Terminal (app-rahmen/98, Entscheidung 25)', () => {
+  it('Strg+Tab, Strg+Umschalt+Tab und Strg+Bild ab/auf gehen unter Windows und Linux nie an die CLI', () => {
+    for (const id of ['win32', 'linux'] as const) {
+      for (const terminal of ['session', 'shell'] as const) {
+        const keys = terminalKeysFor({ id }, terminal)!
+        for (const press of [
+          key({ key: 'Tab', ctrlKey: true }),
+          key({ key: 'Tab', ctrlKey: true, shiftKey: true }),
+          key({ key: 'PageDown', ctrlKey: true }),
+          key({ key: 'PageUp', ctrlKey: true }),
+          // Tab nach links und rechts verschieben (app-rahmen/99).
+          key({ key: 'PageUp', ctrlKey: true, shiftKey: true }),
+          key({ key: 'PageDown', ctrlKey: true, shiftKey: true })
+        ]) {
+          expect(keys.keyActionOf(press, false)).toEqual({ kind: 'menu' })
+        }
+      }
+    }
+  })
+
+  it('Strg+1 bis 9, Strg+T und Strg+W gehen im Terminal an die CLI', () => {
+    for (const letter of ['1', '5', '9', 't', 'w']) {
+      expect(keyActionOf(key({ key: letter, ctrlKey: true }), false)).toEqual({ kind: 'pass' })
+    }
+  })
+
+  it('Tab, Umschalt+Tab und Bild ab/auf ohne Strg bleiben beim Terminal', () => {
+    expect(keyActionOf(key({ key: 'Tab' }), false)).toEqual({ kind: 'pass' })
+    expect(keyActionOf(key({ key: 'Tab', shiftKey: true }), false)).toEqual({ kind: 'pass' })
+    expect(keyActionOf(key({ key: 'PageDown' }), false)).toEqual({ kind: 'pass' })
+    expect(keyActionOf(key({ key: 'Tab', ctrlKey: true, altKey: true }), false)).toEqual({ kind: 'pass' })
+  })
+})
+
 describe('Tasten in der reinen Shell (hotkeys-anzeigen)', () => {
   it('F1 bleibt bei der Shell (etwa die Hilfe der PowerShell), nicht beim Menü', () => {
     for (const id of ['win32', 'linux'] as const) {

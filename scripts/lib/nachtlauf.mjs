@@ -1,5 +1,5 @@
 // Roter Nachtlauf als GitHub-Issue (testarchitektur/66): liest aus den Berichten eines gescheiterten geplanten Laufs auf
-// `main` (Prüfungen, Electron E2E, Flake-Lauf) die gescheiterten Fälle, bildet je Fall einen stabilen Schlüssel und
+// `main` (Electron E2E, Flake-Lauf) die gescheiterten Fälle, bildet je Fall einen stabilen Schlüssel und
 // plant, welches Issue neu entsteht und welches einen Kommentar bekommt. Den Zugriff auf GitHub macht
 // scripts/nachtlauf/melden.mjs; `npm run nachtlauf:tickets` übernimmt die Issues als Ticket (nachtlauf-tickets.mjs).
 import { createHash } from 'node:crypto'
@@ -13,10 +13,11 @@ const MARKER = /<!-- nachtlauf:([0-9a-f]{12}) -->/
 const MAX_TITLE = 200
 
 /**
- * @typedef {{ key: string, label: string, short: string, workflow: string, system: string, detail: string, message: string }} Finding
+ * @typedef {{ key: string, label: string, short: string, workflow: string, system: string, detail: string, message: string, intervention?: boolean }} Finding
  * Ein gescheiterter Fall: `key` aus Datei und Titelpfad (bei einem Job ohne Fall aus Workflow und Job), `label`
  * die lesbare Form, `short` die kurze für den Titel des Issues (Dateiname und eigener Titel), `detail` etwa Stufe,
- * Projekt oder „scheitert immer (5 von 5)“.
+ * Projekt oder „scheitert immer (5 von 5)“; `intervention`: kein roter Fall, sondern gehäufte Eingriffe des Gerüsts
+ * (nachtlauf-eingriffe.mjs).
  * @typedef {{ id: string, attempt: string, url: string, workflow: string, date: string }} RunInfo
  * @typedef {{ number: number, body: string, comments: readonly { body: string }[] }} OpenIssue
  * @typedef {{ action: 'create', key: string, title: string, body: string }
@@ -202,12 +203,15 @@ function jobArtifact(name) {
  */
 const withoutPart = (name) => name.replace(/\s*\(\d+\/\d+\)/, '').replace(/,\s*\d+\/\d+\)/, ')')
 
+/** Der Sammeljob aus checks.yml, bereit und im Entwurf: Er ist rot, weil ein anderer Job rot ist. */
+const GATES = new Set(['CI grün', 'Entwurf grün'])
+
 /** @param {Job} job */
-const countsAsFailure = (job) => isRed(job.conclusion) && job.name !== 'CI grün' && (job.steps ?? []).length > 0
+const countsAsFailure = (job) => isRed(job.conclusion) && !GATES.has(job.name) && (job.steps ?? []).length > 0
 
 /**
  * Rote Jobs (gescheitert, abgebrochen, zu lange), für die kein Bericht einen Fall nennt: ein Fall je Workflow und
- * Job; die Teilnummer (`(2/3)`, `, 2/3)`) zählt nicht zum Schlüssel. Das Tor „CI grün“ zählt nicht, ebenso ein Job
+ * Job; die Teilnummer (`(2/3)`, `, 2/3)`) zählt nicht zum Schlüssel. Das Tor zählt nicht, ebenso ein Job
  * ohne Schritte (kein Runner; nachstarten.yml startet ihn neu). Ein E2E- oder Flake-Job zählt nur, wenn sein eigenes
  * Artefakt keinen Fall nennt: Hat Teil 1 einen Fall und brach Teil 2 ab, meldet Teil 2 sich als Job.
  * @param {readonly Job[]} jobs
@@ -252,7 +256,7 @@ const runMarker = (run) => `<!-- nachtlauf-lauf:${run.id}/${run.attempt} -->`
  * @param {Finding} finding
  */
 export function issueTitle(finding) {
-  const title = `Nachtlauf rot: ${flat(finding.short)}`
+  const title = `${finding.intervention ? 'Nachtlauf, Eingriff des Gerüsts' : 'Nachtlauf rot'}: ${flat(finding.short)}`
   return title.length > MAX_TITLE ? `${title.slice(0, MAX_TITLE - 1)}…` : title
 }
 
@@ -266,7 +270,8 @@ function whatHappens(findings) {
   const systems = [...new Set(findings.map((one) => one.system).filter(Boolean))].join(', ')
   const message = oneLine(findings.find((one) => one.message)?.message ?? '')
   const where = [first.workflow, systems].filter(Boolean).join(', ')
-  return `Im Nachtlauf (${where}) scheitert ${flat(first.label)}${message ? `: ${message}` : '.'}`
+  const verb = first.intervention ? 'griff das Gerüst mehrfach ein:' : 'scheitert'
+  return `Im Nachtlauf (${where}) ${verb} ${flat(first.label)}${message ? `: ${message}` : '.'}`
 }
 
 /**

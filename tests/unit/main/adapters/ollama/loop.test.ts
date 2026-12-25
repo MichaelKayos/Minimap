@@ -92,6 +92,14 @@ describe('Die Schleife von Ollama', () => {
     expect(body!.messages[0]!.content).toContain('no tools')
   })
 
+  it('lässt ein Modell, das immer denkt, auch ohne Schalter denken: Sonst stünden die Gedanken im Text', async () => {
+    const { fake, cwd, made, record, sessionId } = await opened()
+    const input = startInput(sessionId, cwd, '2+2?', { model: 'qwen3:4b' })
+    expect(await made.native.start(input)).toEqual({ value: true })
+    expect(await record.ended(input.runId)).toMatchObject({ kind: 'completed' })
+    expect(chatBodies(fake.requests)[0]).toMatchObject({ model: 'qwen3:4b', think: true })
+  })
+
   it('schreibt beim Start in die Laufkonfiguration, ob das Modell Werkzeuge und Denken kann (G37)', async () => {
     const { cwd, made, record, sessionId } = await opened()
     const chat = startInput(sessionId, cwd, 'Hallo', { model: 'gemma3:1b' })

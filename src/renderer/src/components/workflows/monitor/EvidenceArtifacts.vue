@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { relativePath } from '../../../../../shared/workflow/paths'
 import { useMessages } from '../../../composables/use-i18n'
-import { useViewStore } from '../../../stores/view'
+import { useViewOpenStore } from '../../../stores/view-open'
 defineProps<{ files: string[]; isolated: boolean }>()
-const view = useViewStore()
+const viewOpen = useViewOpenStore()
 const t = useMessages()
 function file(path: string) {
-  if (relativePath(path) === path) void view.showFile(path)
+  if (relativePath(path) === path) void viewOpen.showFile(path)
 }
 </script>
 <template>

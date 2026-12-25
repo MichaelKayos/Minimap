@@ -104,6 +104,13 @@
   --danger-fill-hover: #ffc4c6;
   --on-danger: #3a1214;
   --button-line-hover: #46546a;
+  /* Whiteboard über der App. */
+  --note-ground: #f3e3b3;
+  --note-ink: #2a2417;
+  --laser: #ff3b47;
+  --laser-edge: #ffd9db;
+  /* Der Schatten einer Haftnotiz auf der Zeichenfläche (CanvasNode.vue). */
+  --sticky-shadow: rgb(0 0 0 / 28%);
   /* Suchtreffer und Rückmeldungen im Dokument. */
   --find-match: #ffe291;
   --find-match-text: #1f242d;
@@ -173,6 +180,8 @@
   --text-base: 14px;
   --text-reader: 15px;
   --text-l: 16px;
+  /* Seitenüberschrift auf dem Handy: 29 px sind dort zu breit, 16 px trägt schon der Kopf des Geöffneten. */
+  --text-page: 20px;
   --text-display: 29px;
   --radius-s: 4px;
   --radius-m: 7px;

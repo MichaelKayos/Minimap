@@ -5,6 +5,9 @@
 import type { GitWriteCommands } from '../../src/main/ports/git-write'
 
 export const WRITE_COMMANDS = {
+  interactiveRebase: true,
+  applySelection: true,
+  editRevision: true,
   stage: true,
   unstage: true,
   switchBranch: true,

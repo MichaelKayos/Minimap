@@ -3,6 +3,7 @@ import type { AbsolutePath } from '../../../shared/brands'
 import type { EngineCommand } from '../../../shared/workflows/engine'
 import type { WorkflowRun } from '../../../shared/workflows/journal'
 import { readWorkflow, type WorkflowNode } from '../../../shared/workflows/model'
+import { stillValid } from '../../../shared/workflows/confirmation'
 import {
   taskEffect,
   usageSchema,
@@ -63,7 +64,8 @@ function current(run: WorkflowRun, request: EffectRequest, claimed = false) {
   if (!last || (last.sequence !== request.checkpoint && !claimed)) return false
   if (['stopped', 'paused', 'cancelled', 'completed'].includes(last.state.status)) return false
   const cmd = request.command
-  if (last.state.revision !== cmd.revision || run.runId !== cmd.runId) return false
+  const bound = { target: cmd.runId, revision: cmd.revision }
+  if ('reason' in stillValid(bound, { target: run.runId, revision: last.state.revision })) return false
   const source = run.checkpoints.find((point) => point.issued.includes(cmd.invocationId))
   if (!source || (source.kind === 'answer') !== (cmd.kind === 'resume')) return false
   return last.state.pending.some(
@@ -73,6 +75,12 @@ function current(run: WorkflowRun, request: EffectRequest, claimed = false) {
       p.itemId === cmd.itemId &&
       p.status === 'running'
   )
+}
+
+/** Der Lauf ist an den ganzen Inhalt seiner Fassung gebunden, nicht nur an deren Kennung. */
+function sameDefinition({ definition }: WorkflowRun, published: WorkflowRun['definition']) {
+  const bound = { target: definition.id, checksum: JSON.stringify(definition) }
+  return 'ok' in stillValid(bound, { target: published.id, checksum: JSON.stringify(published) })
 }
 
 interface Checked {
@@ -96,8 +104,7 @@ async function check(
   const doc = await parts.library.version({ id, version })
   if ('reason' in doc) return { reason: 'changed' }
   const parsed = readWorkflow(doc.definition)
-  if ('reason' in parsed || JSON.stringify(parsed.definition) !== JSON.stringify(snapshot.run.definition))
-    return { reason: 'changed' } as const
+  if ('reason' in parsed || !sameDefinition(snapshot.run, parsed.definition)) return { reason: 'changed' } as const
   return verify(parts, ledger, request, parsed.definition, doc.file, claimed)
 }
 
@@ -195,8 +202,7 @@ export function createWorkflowPolicy(parts: Services) {
     const doc = await parts.library.version({ id, version })
     if ('reason' in doc || initial.file !== doc.file) return { reason: 'changed' }
     const latest = readWorkflow(doc.definition)
-    if ('reason' in latest || JSON.stringify(latest.definition) !== JSON.stringify(initial.run.definition))
-      return { reason: 'changed' }
+    if ('reason' in latest || !sameDefinition(initial.run, latest.definition)) return { reason: 'changed' }
     const allowed = verify(parts, ledger, request, latest.definition, doc.file)
     if ('reason' in allowed) return allowed
     return execute(ledger, request, allowed, opened, action)
@@ -224,8 +230,11 @@ export function createWorkflowPolicy(parts: Services) {
         const checked = await check(parts, ledger, request, true)
         return (
           !('reason' in checked) &&
-          checked.file === allowed.file &&
-          checked.keys.every((key) => allowed.keys.includes(key)) &&
+          'ok' in
+            stillValid(
+              { target: allowed.file, rights: allowed.keys },
+              { target: checked.file, rights: checked.keys }
+            ) &&
           [...opened.sealed].every(([name, text]) => ciphertext(checked.local, name) === text)
         )
       }
@@ -250,6 +259,8 @@ export function createWorkflowPolicy(parts: Services) {
   }
   return {
     preview,
+    /** Ob die Ablage der Freigaben lesbar ist; sonst sagt `granted` nichts. */
+    readable: () => ledger.read() !== undefined,
     granted(plan: EffectPlan) {
       const local = ledger.read()
       return (

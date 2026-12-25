@@ -19,7 +19,7 @@ interface InboxEntry {
   body: string
 }
 
-export interface InboxPrompt {
+interface InboxPrompt {
   /** `profile.body`. */
   role: string
   /** Der Text der Vorlage des Profils. */
@@ -32,7 +32,7 @@ export interface InboxPrompt {
   history: readonly InboxEntry[]
 }
 
-export interface ManagedInboxPrompt extends InboxPrompt {
+interface ManagedInboxPrompt extends InboxPrompt {
   thread: string
   message: string
   actor: string

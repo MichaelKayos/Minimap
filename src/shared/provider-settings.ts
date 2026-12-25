@@ -17,11 +17,24 @@ export function sameTarget(a: ProviderTarget, b: ProviderTarget) {
 export const globalPreferences = v.strictObject({
   primary: providerTarget,
   remember: v.boolean(),
-  direct: v.boolean(),
   disabled: v.pipe(v.array(instanceId), v.maxLength(100))
 })
+/** Eine Auswahl von Konten, wie sie je Ordner in den App-Daten steht (mehrere-konten/18). */
+export const projectAccounts = v.pipe(v.array(instanceId), v.maxLength(100))
+/**
+ * Das Standardkonto für alle Ordner und für diesen (mehrere-konten/06, Q3, Q15): die Kennung eines eingetragenen Kontos.
+ * Ohne Eintrag gilt für den Ordner das globale, sonst das erste Konto.
+ */
+const accountDefaults = v.object({
+  account: v.exactOptional(instanceId),
+  folderAccount: v.exactOptional(instanceId),
+  /** Die Konten, die in diesem Projekt gelten (D19), auch das von Codex; ohne Eintrag alle, leer keins. */
+  folderAccounts: v.exactOptional(projectAccounts)
+})
+export type AccountDefaults = v.InferOutput<typeof accountDefaults>
 const fields = {
   ...globalPreferences.entries,
+  ...accountDefaults.entries,
   folder: v.nullable(providerTarget),
   policy: v.nullable(environmentPolicy)
 }
@@ -36,6 +49,12 @@ export const executableFile = v.pipe(
 export const preferences = v.strictObject({
   ...fields,
   last: v.nullable(providerTarget),
+  /** Die Auswahl eines Ordners darüber oder des Hauptprojekts eines Worktrees; gilt mit, ist hier nicht änderbar. */
+  inheritedAccounts: v.exactOptional(projectAccounts),
+  /** Das Standardkonto des Hauptprojekts eines Worktrees (D23); gilt ohne eigenes. */
+  inheritedAccount: v.exactOptional(instanceId),
+  /** Worktree eines Projekts, das sich nicht feststellen lässt (D24): Hier startet kein Konto. */
+  projectUnknown: v.exactOptional(v.literal(true)),
   file: v.nullable(executableFile)
 })
 export type ProviderPreferences = v.InferOutput<typeof preferences>

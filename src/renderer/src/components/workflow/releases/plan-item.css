@@ -1,0 +1,33 @@
+/*
+ * Was sich auf der Planungsfläche ziehen lässt, eine Zeile des Backlogs oder eine Karte einer Bahn (`.plan-item`), und
+ * sein Knopf ⋯ (`.plan-more`), der beim Zeigen oder mit Fokus erscheint.
+ */
+.plan-item[draggable='true'] {
+  cursor: grab;
+}
+
+.plan-item.lifted {
+  opacity: 0.4;
+}
+
+.icon-button.plan-more {
+  width: 24px;
+  height: 24px;
+  opacity: 0;
+}
+
+.plan-item:is(:hover, :focus-within) .plan-more,
+.icon-button.plan-more[aria-expanded='true'] {
+  opacity: 1;
+}
+
+.plan-item .plan-more:disabled {
+  opacity: 0;
+}
+
+/* Ohne Zeiger (Touch) gibt es kein Hover: das Menü bleibt sichtbar. */
+@media (hover: none) {
+  .icon-button.plan-more:not(:disabled) {
+    opacity: 1;
+  }
+}

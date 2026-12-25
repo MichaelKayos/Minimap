@@ -1,7 +1,7 @@
 import type { IncrementPlan } from '../ports/increment-plan'
 import type { TicketStartSettings } from './start-ticket'
 import type { AutopilotQueue } from '../../shared/autopilot/queue'
-import type { UnattendedStartOutcome } from '../../shared/autopilot/unattended-start'
+import type { LaunchOutcome } from './folder-starts'
 
 /** Offene Läufe und bereits zugesagte Starts belegen den PR auch bei einer neuen Rangfolge. */
 export function limitQueue(
@@ -70,7 +70,7 @@ export async function bindIncrement(
   plan: IncrementPlan | undefined,
   path: string,
   settings: TicketStartSettings,
-  launch: (input: { manual: false; settings: TicketStartSettings }) => Promise<UnattendedStartOutcome>
+  launch: (input: { manual: false; settings: TicketStartSettings }) => Promise<LaunchOutcome>
 ) {
   const assignment = plan?.ready.get(path)
   const result = await launch({

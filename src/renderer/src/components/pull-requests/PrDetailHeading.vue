@@ -46,7 +46,8 @@ function stageChange(event: Event) {
     <span v-else>{{ pr.merged ? m.merged : m.closed }}</span>
     <code>{{ pr.branch ?? m.unknown }} → {{ pr.base ?? m.unknown }}</code>
     <span>{{ pr.assignees.join(', ') || m.unassigned }}</span>
-    <span>{{ pr.github?.repository ?? m.unpublished }}</span>
+    <span v-if="pr.platform">{{ m.platforms[pr.platform.kind] }} · {{ pr.platform.repository }}</span>
+    <span v-else>{{ m.unpublished }}</span>
     <button v-if="context" class="button quiet" @click="actions.openWorkContext(context.id)">
       {{ context.title }}
     </button>

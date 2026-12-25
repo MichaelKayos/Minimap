@@ -169,9 +169,7 @@ describe('Workspace-Bibliothek', () => {
     const library = createWorkspaceLibrary(
       {
         ...data,
-        update: () => {
-          throw new Error('kein Schreibzugriff')
-        }
+        update: () => ({ ok: false, reason: 'io' })
       },
       log
     )

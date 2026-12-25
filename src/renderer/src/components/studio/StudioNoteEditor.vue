@@ -2,7 +2,7 @@
 /**
  * Der Editor einer Rückmeldung in der Spalte (design-studio/15, Clickdummy C10):
  * Route, Viewport und Ziel als Fakten, darüber bei einer Ablehnung „Inzwischen
- * geändert · r{n}“ mit dem aktuellen Text oder „Inzwischen gelöscht“, darunter
+ * geändert · r5“ mit dem aktuellen Text oder „Inzwischen gelöscht“, darunter
  * der Kommentar (1–2.000 Zeichen). Der Entwurf bleibt bei jeder Ablehnung.
  */
 import { computed, nextTick, onMounted, useTemplateRef } from 'vue'

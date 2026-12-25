@@ -10,7 +10,7 @@ Der Zusammenbau `src/main/app/compose.ts` importiert keinen Adapter (architectur
 
 1. Port: `src/main/ports/git-files.ts`. Nur Typen; Daten rein, Daten raus. Fehler als geschlossene Menge von Gründen, siehe `FileReason` in `src/main/ports/environment-files.ts`. Importiert nur aus `src/shared`.
 2. Adapter: `src/main/adapters/node-files/git-files.ts` (Ordner nach Bibliothek). Importiert nur Port und `src/shared`.
-3. Zusammenbau: Feld in `AppParts` in `src/main/app/compose.ts` (als Port-Typ, nie als Adapter), dort an die Stelle weiterreichen, die ihn braucht. Braucht der Adapter das Protokoll oder die App-Daten, ist das Feld eine Funktion (wie `pty(log)`, `profile(file, log, paths)`).
+3. Zusammenbau: Feld in `AppParts` in `src/main/app/app-parts.ts` (als Port-Typ, nie als Adapter), in der passenden Phase unter `src/main/app/phases/` an die Stelle weiterreichen, die ihn braucht. Braucht der Adapter das Protokoll oder die App-Daten, ist das Feld eine Funktion (wie `pty(log)`, `profile(file, log, paths)`).
 4. Echte Teile: `src/main/app/host-parts.ts`. Hängt der Adapter von der Plattform ab, nimmt er das `platform` von `hostParts(platform)` (wie `cli`, `pty`); dann folgt er auch dem Ersatz im E2E.
 5. Nutzer: die Funktion, etwa `src/main/git/branch.ts` und `src/main/git/branch-watch.ts`. Den Port als Parameter oder Feld nehmen, nie per Import des Adapters. Route und Zusammenbau erreichen sie über `src/main/git/index.ts` (architecture/108).
 

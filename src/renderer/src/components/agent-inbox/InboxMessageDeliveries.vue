@@ -8,16 +8,21 @@ import { nameOf } from '../../agent-inbox/threads'
 import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'
 import { useInboxChatOpenStore } from '../../stores/inbox-chat-open'
+import { useInboxAttentionStore } from '../../stores/inbox-attention'
+import { useInboxDeferrals } from '../../stores/inbox-deferrals'
 import { useInboxDelivery } from '../../stores/inbox-delivery'
 import { useInboxStore } from '../../stores/inbox'
 import InboxDeliveryActions from './InboxDeliveryActions.vue'
 import InboxDeliveryDialog from './InboxDeliveryDialog.vue'
 import InboxDeliveryStatus from './InboxDeliveryStatus.vue'
 import InboxJobDialog from './InboxJobDialog.vue'
+import InboxSnooze from './InboxSnooze.vue'
 import InboxTranscriptDialog from './InboxTranscriptDialog.vue'
 
 const props = defineProps<{ message: InboxMessage }>()
 const delivery = useInboxDelivery()
+const attention = useInboxAttentionStore()
+const reminders = useInboxDeferrals()
 const inbox = useInboxStore()
 const draft = ref(false)
 const transcript = ref<{ id: SessionId; name: string; attempt: number }>()
@@ -64,9 +69,16 @@ function closeTranscript(): void {
     <li v-for="row in rows" :key="row.id">
       <button type="button" class="delivery-button" @click="draft = true">
         {{ t.inbox.recipients(recipient(row.recipient)) }}
-        <InboxDeliveryStatus :status="row.status" />
+        <InboxDeliveryStatus :status="row.status" :stuck="row.stuck" />
         <span v-if="row.reason">{{ t.inbox.delivery.reasons[row.reason] }}</span>
       </button>
+      <InboxSnooze
+        v-if="attention.deliveryIds.has(row.id)"
+        :thread-id="row.threadId"
+        :message-id="row.messageId"
+        :delivery-id="row.id"
+        :until="reminders.entries[row.id]"
+      />
     </li>
   </ul>
   <InboxDeliveryDialog v-if="draft && !transcript && !job" :message="message" :deliveries="rows" @close="draft = false">

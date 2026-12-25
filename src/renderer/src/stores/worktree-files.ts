@@ -8,6 +8,7 @@ import type { Content } from '../frame/layout'
 import type { FileTarget } from '../sessions/worktree-details'
 import { useNoticesStore } from './notices'
 import { useViewStore } from './view'
+import { useViewOpenStore } from './view-open'
 
 type FileContent = Extract<Content, { kind: 'file' | 'worktreeFile' }>
 
@@ -27,6 +28,7 @@ const noFilter = () => ({ files: '', uncommitted: '' })
 export const useWorktreeFilesStore = defineStore('worktree-files', () => {
   const notices = useNoticesStore()
   const view = useViewStore()
+  const viewOpen = useViewOpenStore()
 
   /** Der Filter je Liste; er gilt bis zum Wechsel des Worktrees (Q54). */
   const filters = ref(noFilter())
@@ -68,7 +70,7 @@ export const useWorktreeFilesStore = defineStore('worktree-files', () => {
       target.kind === 'preview'
         ? { kind: 'file', path: target.entry }
         : { kind: 'worktreeFile', path: target.file, worktree: target.worktree }
-    if ((await view.open(content)) && diff) diffs.value = new Map(diffs.value).set(keyOf(content), diff)
+    if ((await viewOpen.open(content)) && diff) diffs.value = new Map(diffs.value).set(keyOf(content), diff)
   }
 
   async function openWithSystem(path: string, file: string): Promise<void> {

@@ -88,7 +88,7 @@ const PULL: Readonly<Record<PullMode, readonly string[]>> = {
 export function visibleArgs(action: VisibleAction, upstream?: { remote: string; branch: string }): Args {
   switch (action.kind) {
     case 'fetch':
-      return ['fetch']
+      return fetchArgs(action.source)
     case 'pull':
       return [...PULL[action.mode]]
     case 'push':
@@ -105,8 +105,15 @@ export function visibleArgs(action: VisibleAction, upstream?: { remote: string; 
     case 'force-push':
       // Der alte Auftrag enthält weder das bestätigte Ziel noch dessen erwarteten Stand.
       return undefined
+    case 'publish-tag':
     case 'delete-remote-branch':
       // Der lokale Stand belegt weder das aktuelle Remote-Ziel noch dessen Standardbranch.
       return undefined
   }
+}
+
+function fetchArgs(source: Extract<VisibleAction, { kind: 'fetch' }>['source']): Args {
+  if (!source) return ['fetch']
+  if (!isSafeRefName(source.remote) || source.remote.startsWith('+')) return undefined
+  return ['fetch', ...(source.unshallow ? ['--unshallow'] : []), '--', source.remote]
 }

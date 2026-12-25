@@ -213,8 +213,8 @@ export function sameEntries(confirmed: readonly string[], candidates: readonly {
 }
 
 /**
- * Die ignorierten Dateien aus `git ls-files --others --ignored --exclude-standard
- * --directory --no-empty-directory -z` für die Rückfrage: ganz ignorierte Ordner
+ * Die ignorierten Dateien aus
+ * `git ls-files --others --ignored --exclude-standard --directory --no-empty-directory -z` für die Rückfrage: ganz ignorierte Ordner
  * als `name/`. Gelesen wie bei der Vorbereitung (`parseIgnoredEntries`), auch
  * ohne Pfade, die den Ordner verlassen.
  */

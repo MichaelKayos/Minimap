@@ -1,3 +1,4 @@
+import { runMeter } from './native-meter'
 import * as v from 'valibot'
 import type { SessionStatus } from '../session'
 import { contextReading, contextUsage, lastKnown } from './native-context-usage'
@@ -38,10 +39,12 @@ const request = v.strictObject({
   deadline: v.optional(sequence),
   choices: v.optional(v.pipe(v.array(subject), v.nonEmpty(), v.maxLength(50)))
 })
+/** Bei `rate-limited`: bis wann das Limit gilt (ms seit 1970), wenn der Anbieter es nennt (mehrere-konten/10). */
+const limitedUntil = v.exactOptional(v.number())
 const result = v.variant('kind', [
   v.strictObject({ kind: v.literal('completed') }),
   v.strictObject({ kind: v.literal('interrupted') }),
-  v.strictObject({ kind: v.literal('failed'), reason: nativeReason }),
+  v.strictObject({ kind: v.literal('failed'), reason: nativeReason, until: limitedUntil }),
   v.strictObject({ kind: v.literal('unknown') })
 ])
 export const lastRun = v.nullable(v.strictObject({ runId, config, result }))
@@ -100,7 +103,14 @@ export const nativeEvent = v.variant('kind', [
   }),
   reasoning,
   // Verbrauch eines Laufs in Tokens, ohne Preis (G21): bei lokalen Modellen gibt es keinen.
-  v.strictObject({ ...runEvent, kind: v.literal('usage'), inputTokens: sequence, outputTokens: sequence }),
+  v.strictObject({
+    ...runEvent,
+    kind: v.literal('usage'),
+    meter: v.optional(runMeter),
+    inputTokens: sequence,
+    outputTokens: sequence,
+    costUSD: v.optional(v.pipe(v.number(), v.minValue(0), v.maxValue(Number.MAX_VALUE)))
+  }),
   v.strictObject({ ...runEvent, kind: v.literal('tool'), tool }),
   v.strictObject({ ...runEvent, kind: v.literal('block'), block: nativeBlock }),
   v.strictObject({ ...runEvent, kind: v.literal('unknown-message'), interactive: v.boolean() }),
@@ -114,7 +124,13 @@ export const nativeEvent = v.variant('kind', [
   }),
   v.strictObject({ ...runEvent, kind: v.literal('completed') }),
   v.strictObject({ ...runEvent, kind: v.literal('interrupted') }),
-  v.strictObject({ ...runEvent, kind: v.literal('failed'), reason: nativeReason, reusable: v.boolean() }),
+  v.strictObject({
+    ...runEvent,
+    kind: v.literal('failed'),
+    reason: nativeReason,
+    reusable: v.boolean(),
+    until: limitedUntil
+  }),
   // Der Anbieter meldet eine Verdichtung (M15, Ticket 71): im Lauf oder für sich, mit `requestId` nur als
   // Abschluss eines Auftrags von Minimap. Sie entfernt keinen lokalen Verlauf.
   v.strictObject({
@@ -217,6 +233,11 @@ const passing: ReadonlySet<NativeEvent['kind']> = new Set<Passing['kind']>([
   'unknown-message'
 ])
 const isPassing = (update: RunEvent): update is Passing => passing.has(update.kind)
+const failedResult = ({ kind, reason, until }: Extract<RunEvent, { kind: 'failed' }>) => ({
+  kind,
+  reason,
+  ...(until !== undefined && { until })
+})
 function applyRunEvent(state: Active, update: RunEvent, next: Omit<NativeSnapshot, 'phase'>): Change {
   if (update.kind === 'context-usage')
     return { ...state, sequence: update.sequence, contextUsage: measured(state, update) }
@@ -227,7 +248,7 @@ function applyRunEvent(state: Active, update: RunEvent, next: Omit<NativeSnapsho
     return { ...state, sequence: update.sequence, pending: [...state.pending, update.request] }
   }
   if (update.kind === 'completed' && state.pending.length) return { reason: 'invalid-transition' }
-  const outcome = update.kind === 'failed' ? { kind: update.kind, reason: update.reason } : { kind: update.kind }
+  const outcome = update.kind === 'failed' ? failedResult(update) : { kind: update.kind }
   const phase = update.kind === 'failed' && !update.reusable ? 'ended' : 'free'
   const usage = phase === 'ended' ? lastKnown(next.contextUsage) : next.contextUsage
   return { ...next, phase, contextUsage: usage, lastRun: { runId: state.runId, config: state.config, result: outcome } }

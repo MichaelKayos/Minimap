@@ -4,9 +4,10 @@ import { useMessages } from '../../../composables/use-i18n'
 import { useWorkflowRunsStore } from '../../../stores/workflow-runs'
 import { useViewStore } from '../../../stores/view'
 import { exampleValue, readRows } from '../../../workflows/forms'
+import { grantsOf, missingCalls } from '../../../workflows/called-grants'
 import type { WorkflowDefinition, WorkflowNode } from '../../../../../shared/workflows/model'
 import type { EngineValues } from '../../../../../shared/workflows/engine'
-import RunPermissions from './RunPermissions.vue'
+import RunRights from './RunRights.vue'
 import ModalDialog from '../../ui/ModalDialog.vue'
 
 const props = defineProps<{
@@ -23,6 +24,8 @@ const l = computed(() => t.value.workflows.monitor)
 const heading = computed(() => (props.task ? t.value.workflows.evidence.testStart : l.value.start))
 const confirmation = computed(() => (props.task ? t.value.workflows.evidence.confirm : l.value.approve))
 const checked = ref<string[]>([])
+const called = ref<Record<string, string[]>>({})
+const calls = computed(() => (props.task ? [] : store.calls))
 const raw = ref<Record<string, string | number>>({})
 const fields = computed(() =>
   (readRows(props.task ? props.task.settings?.['inputs'] : props.definition.settings?.['startFields']) ?? []).filter(
@@ -34,7 +37,9 @@ const permissionList = computed(() =>
 )
 const missing = computed(
   () =>
-    (!!props.task && !permissionList.value.length) || permissionList.value.some((p) => !checked.value.includes(p.key))
+    (!!props.task && !permissionList.value.length) ||
+    permissionList.value.some((p) => !checked.value.includes(p.key)) ||
+    missingCalls(calls.value, called.value)
 )
 const blocked = computed(
   () => props.disabled || !store.plan || store.plan.file !== props.file || missing.value || store.busy
@@ -57,7 +62,7 @@ async function start() {
     const field = props.task ? (row.binding ?? row.name) : 'start.' + row.name
     values[field] = parsed
   }
-  const run = { plan: store.plan, keys: [...checked.value], values }
+  const run = { plan: store.plan, keys: [...checked.value], calls: grantsOf(calls.value, called.value), values }
   const id = props.task
     ? await store.testService({ run, nodeId: props.task.id, confirmed: true })
     : await store.change(run)
@@ -96,7 +101,13 @@ onMounted(() => {
           :type="field.type === 'number' ? 'number' : 'text'"
         />
       </label>
-      <RunPermissions v-model="checked" :definition="definition" :task-id="task?.id" />
+      <RunRights
+        v-model:checked="checked"
+        v-model:called="called"
+        :definition="definition"
+        :task-id="task?.id"
+        :calls="calls"
+      />
       <p v-if="store.problem" role="alert">{{ l.errors[store.problem] }}</p>
     </div>
     <footer>

@@ -10,7 +10,7 @@ Bei einem Update mit `node scripts/package/licenses.mjs` die Lizenzliste neu erz
 
 ## Einstiegsbudget
 
-Das Budget bleibt bei 872 912 Bytes mit zehn Prozent Toleranz. Alle sieben direkt verwendeten CodeMirror-Pakete stehen in `scripts/quality/entry-budget.json` unter `forbiddenPackages`. Nach einem Build prüft `npm run budget`, dass keines davon im statischen Einstieg der Oberfläche landet. Die Unit-Tests in `MarkdownEditor.test.ts` prüfen das tatsächliche Verhalten von Auswahl, Suche, Ersetzen, Falten und Schreibschutz.
+Alle sieben direkt verwendeten CodeMirror-Pakete stehen in `scripts/quality/entry-budget.json` unter `forbiddenPackages`. Nach einem Build prüft `npm run budget`, dass keines davon im statischen Einstieg der Oberfläche landet. Die Unit-Tests in `MarkdownEditor.test.ts` prüfen das tatsächliche Verhalten von Auswahl, Suche, Ersetzen, Falten und Schreibschutz.
 
 ## Formatleiste und Schreibhilfen
 
@@ -35,7 +35,7 @@ Ein einzelnes `/` am Anfang einer leeren Zeile öffnet die Vorlagen. Der Text da
 
 ## Vorschläge für Links und Sprachen
 
-Die Dateivorschau übergibt den Pfad der aktuellen Datei an den Editor. Bei einem Verweis, einem Bild oder einem Wikilink fragt der Editor bei Bedarf den Markdown-Index des Fensters ab. Die Liste enthält höchstens 5 000 Dokumente, 10 000 Überschriften und 10 000 weitere Dateipfade. Für Bilder und andere Dateitypen liest der Index nur die Namen. Symbolische Links schließt er aus. Unvollständige Ergebnisse bekommen einen Hinweis.
+Die Dateivorschau übergibt den Pfad der aktuellen Datei an den Editor. Bei einem Verweis, einem Bild oder einem Wikilink fragt der Editor bei Bedarf den Markdown-Index des Fensters ab. Die Liste enthält höchstens 5 000 Dokumente, 10 000 Überschriften und 10 000 weitere Dateipfade. Für Bilder und andere Dateitypen liest der Index nur die Namen. Symbolische Links und die Abbilder unter `.minimap/reviews/` und `.minimap/azure-devops/backlog/` schließt er aus. Unvollständige Ergebnisse bekommen einen Hinweis.
 
 CodeMirror filtert die Vorschläge während des Schreibens. Der Editor teilt laufende Abfragen und verwendet das Ergebnis bei neuen Anfragen bis zu drei Sekunden weiter. Änderungen an den gezeigten Explorer-Ordnern, dem Dateipfad oder der Umgebung verwerfen den Stand und erneuern aktive Vorschläge. Eine alte Antwort aus einer anderen Umgebung bleibt wirkungslos.
 

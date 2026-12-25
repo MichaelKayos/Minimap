@@ -23,7 +23,7 @@ import type { GitCli } from '../ports/git-cli'
 import type { WorktreeFiles } from '../ports/git-files'
 import type { Logger } from '../ports/logger'
 import type { Connection } from '../ports/connection'
-import { mapLimited } from './map-limited'
+import { mapLimited } from '../../shared/util/map-limited'
 import { createNextLook } from './next-look'
 import { createWorktreeUse } from './worktree-use'
 import { createWorktreeMemory, type WorktreeMemory } from './worktree-memory'
@@ -39,8 +39,8 @@ import {
   type CommittedCache,
   type StateInputs
 } from './worktree-list'
-import type { WorktreeRequest } from '../../shared/new-session'
-import { createWorktree, worktreeForm, type NewWorktreeResult } from './new-worktree'
+import type { NewWorktreeRequest, NewWorktreeResult } from '../ports/git-worktrees'
+import { createWorktree, worktreeForm } from './new-worktree'
 import { worktreeLocation } from '../../shared/git/new-worktree'
 import { withExtras } from './worktree-view-extras'
 import { agentWorktree } from './agent-worktree'
@@ -437,7 +437,7 @@ export function createWorktrees({ worktreeProfile, rootsChanged, ...parts }: Wor
    */
   async function create(
     environmentPath: string,
-    request: Extract<WorktreeRequest, { kind: 'new' }> & { packageTitle?: string },
+    request: NewWorktreeRequest,
     signal?: AbortSignal,
     origin?: 'autopilot'
   ): Promise<NewWorktreeResult> {
@@ -464,11 +464,15 @@ export function createWorktrees({ worktreeProfile, rootsChanged, ...parts }: Wor
     ticket: string
   ): Promise<Awaited<ReturnType<typeof ticketWorktree>>> {
     const found = await ticketWorktree(environmentPath, ticket, sources, memory)
-    if (typeof found !== 'string' || rootsOf(environmentPath).some((path) => sameFolder(path, found, sources.platform)))
-      return found
+    if (typeof found === 'string') adopt(environmentPath, found)
+    return found
+  }
+
+  /** Ein Worktree, den Git eben nannte, gilt sofort als Ordner der Umgebung; an einem bekannten ändert sich nichts. */
+  function adopt(environmentPath: string, found: string): void {
+    if (rootsOf(environmentPath).some((path) => sameFolder(path, found, sources.platform))) return
     fresh.set(environmentPath, [...(fresh.get(environmentPath) ?? []), found])
     rootsChanged()
-    return found
   }
 
   /** Nach Aufräumen oder Entfernen: Sessions neu zuordnen, die Beobachter sehen gleich nach. */
@@ -511,6 +515,7 @@ export function createWorktrees({ worktreeProfile, rootsChanged, ...parts }: Wor
     agentWorktreeOf: (environmentPath: string, worktreePath: string) =>
       agentWorktree(environmentPath, worktreePath, sources, memory),
     ticketWorktree: worktreeOfTicket,
+    adopt,
     viewsOf,
     hasViews,
     onViewsChanged,

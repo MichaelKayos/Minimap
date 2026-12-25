@@ -115,7 +115,7 @@ describe('Entwicklermodus und Entwicklungsordner', () => {
     expect(development({ on: true, folder: '/' }).development.folder()).toBeUndefined()
     expect(development({ on: true, folder: '/home/ada/code' }).development.state()).toEqual({})
     const unreadable = createExtensionDevelopment({
-      data: jsonExtensions(failingAppData({ read: new Error('EIO'), write: new Error('EIO') }), { error: () => {} }),
+      data: jsonExtensions(failingAppData({ read: 'io', write: 'io' }), { error: () => {} }),
       files: manifests(),
       userFolder,
       platform: 'posix'

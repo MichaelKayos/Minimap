@@ -11,6 +11,7 @@ export const INBOX_LIMITS = [
   { key: 'delegations', min: 0, max: 100 },
   { key: 'turnMinutes', min: 1, max: 1440 },
   { key: 'chainMinutes', min: 1, max: 1440 },
+  { key: 'stuckMinutes', min: 1, max: 1440 },
   { key: 'hourly', min: 1, max: 10000, optional: true },
   { key: 'perAgent', min: 1, max: 10000, optional: true },
   { key: 'activeChains', min: 1, max: 10000, optional: true },

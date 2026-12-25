@@ -16,7 +16,8 @@ import { readDefinition, type ComponentDefinition } from '../../shared/interacti
 import type { Owner } from '../../shared/interactions/interaction'
 import { refuse, type Refusal } from '../../shared/interactions/reasons'
 import { isRecord } from '../../shared/util/as-object'
-import type { ProfileDocument } from '../ports/interaction-profile'
+import type { ProfileDocument } from '../ports/profile-document'
+import { contentOf, writeFailure } from '../ports/stored-content'
 
 /** Höchstens so viele Definitionen (alle Versionen zusammen) je Umgebung. */
 export const MAX_COMPONENTS = 200
@@ -82,13 +83,7 @@ export function createComponentLibrary(parts: ComponentLibraryParts) {
   const keyOf = (all: Stored, environment: string): string =>
     Object.keys(all).find((key) => parts.sameEnvironment(key, environment)) ?? environment
 
-  function stored(): Stored {
-    try {
-      return readStored(parts.stored.read())
-    } catch {
-      return {}
-    }
-  }
+  const stored = (): Stored => readStored(contentOf(parts.stored.read()))
 
   /** Alle geprüften Definitionen der Umgebung, jede Version. */
   function entriesOf(environment: string): Entry[] {
@@ -113,28 +108,23 @@ export function createComponentLibrary(parts: ComponentLibraryParts) {
     definition: ComponentDefinition
   ): true | Refusal<'conflict' | 'limit_exceeded' | 'unavailable'> {
     let result: true | Refusal<'conflict' | 'limit_exceeded'> = true
-    let written = false
-    try {
-      parts.stored.update((current) => {
-        const all = readStored(current)
-        const key = keyOf(all, environment)
-        const raw = all[key] ?? []
-        const standing = standingOf(checkedOf(raw), definition, requestKey)
-        if (standing !== 'new') {
-          if (standing !== 'same') result = standing
-          return undefined
-        }
-        if (raw.length >= MAX_COMPONENTS) {
-          result = refuse('limit_exceeded')
-          return undefined
-        }
-        written = true
-        return { environments: { ...all, [key]: [...raw, { requestKey, definition }] } }
-      })
-    } catch {
-      return refuse('unavailable')
-    }
-    if (written) for (const listener of listeners) listener()
+    const written = parts.stored.update((current) => {
+      const all = readStored(current)
+      const key = keyOf(all, environment)
+      const raw = all[key] ?? []
+      const standing = standingOf(checkedOf(raw), definition, requestKey)
+      if (standing !== 'new') {
+        if (standing !== 'same') result = standing
+        return undefined
+      }
+      if (raw.length >= MAX_COMPONENTS) {
+        result = refuse('limit_exceeded')
+        return undefined
+      }
+      return { environments: { ...all, [key]: [...raw, { requestKey, definition }] } }
+    })
+    if (writeFailure(written)) return refuse('unavailable')
+    if (written.ok) for (const listener of listeners) listener()
     return result
   }
 

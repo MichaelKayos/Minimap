@@ -10,7 +10,7 @@
 
 **Files:**
 - Modify: `tests/e2e/fixtures.mjs`, `tests/e2e/minimap.e2e.mjs`
-- Create: `docs/adr/0009-html-vorschau-fuehrt-skripte-im-abgeschotteten-rahmen-aus.md`
+- Create: `docs/adr/0018-html-vorschau-fuehrt-skripte-im-abgeschotteten-rahmen-aus.md`
 - Modify: `GLOSSARY.md`, `README.md`, `docs/user-flows.md`, `.scratch/dateien/specs/html-vorschau.md` (nur Abschnitt 4.4/4.5, falls ein Befund eine Grenze ändert)
 
 ## Die Prüfseite

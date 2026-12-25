@@ -135,3 +135,10 @@ it('liest 150 Sessions einmal je Stand, bündelt Änderungen und beendet das Abo
   expect(await route.call(projectMap.show, { days: 30 }, page)).toEqual({ reason: 'no-environment' })
   expect(environmentList).toHaveBeenCalledTimes(2)
 })
+
+it('nennt bei Plänen eines unbekannten Features keine und ohne Umgebung den Grund', async () => {
+  const { route, page, close } = setup()
+  expect(await route.call(projectMap.plans, { feature: 'fremd' }, page)).toEqual({ plans: [] })
+  close()
+  expect(await route.call(projectMap.plans, { feature: 'fremd' }, page)).toEqual({ reason: 'no-environment' })
+})

@@ -4,7 +4,8 @@ import { de } from '@src/shared/i18n/de'
 import { en } from '@src/shared/i18n/en'
 import { ribbonAreas } from '@src/shared/ribbon-areas'
 import { planGo, type GoState } from '@src/renderer/src/frame/go-commands'
-import { advance } from '@src/renderer/src/frame/main-view'
+import { advance, viewOf } from '@src/renderer/src/frame/main-view'
+import { frameOf } from '../../../builders'
 import { pageOf, pageResolves, type PageFacts } from '@src/renderer/src/frame/pages'
 import { areaOfPage, chooseArea, followedArea } from '@src/renderer/src/frame/ribbon'
 import { headingLink } from '@src/renderer/src/frame/sidebar-heading'
@@ -36,9 +37,9 @@ describe('Navigation zu Arbeitsständen (M15, Ticket 53)', () => {
   })
 
   it('die Übersicht und ein Stand im Editor sind Ansichten des Hauptbereichs und gehören zum Bereich', () => {
-    const overview = advance({ view: { kind: 'grid' }, paneCount: 0 }, { type: 'workContext' }).view
+    const overview = viewOf(advance(frameOf([{ kind: 'loose', view: { kind: 'grid' } }]), { type: 'workContext' }))
     expect(overview).toEqual({ kind: 'workContext' })
-    const editor = advance({ view: overview, paneCount: 0 }, { type: 'workContext', id }).view
+    const editor = viewOf(advance(frameOf([{ kind: 'loose', view: overview }]), { type: 'workContext', id }))
     expect(editor).toEqual({ kind: 'workContext', id })
     expect(viewKey(editor)).not.toBe(viewKey(overview))
     expect(pageOf(editor)).toBe('workContext')

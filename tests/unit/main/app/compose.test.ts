@@ -96,6 +96,23 @@ describe('compose', () => {
     composed.dispose()
   })
 
+  it('räumt nach dem ersten Fenster auf, ohne darauf zu warten, und gibt die Sperre erst beim Abbau frei (sandbox-projekt/06)', async () => {
+    const { shell } = fakeShell()
+    const acquire = vi.fn(() => {
+      started.order.push('sandbox.sperre')
+      return true
+    })
+    const dispose = vi.fn()
+    const app = parts()
+    const composed = compose({ ...app, sandbox: { ...app.sandbox, lock: () => ({ acquire, dispose }) } }, shell)
+    expect(acquire).not.toHaveBeenCalled()
+    await settle()
+    expect(started.order.indexOf('sandbox.sperre')).toBeGreaterThan(started.order.indexOf('fenster.start'))
+    expect(dispose).not.toHaveBeenCalled()
+    composed.dispose()
+    expect(dispose).toHaveBeenCalledOnce()
+  })
+
   it('baut alles wieder ab: Danach ist kein Handler, kein Ereignis und kein Recht mehr angemeldet', async () => {
     const before = processListeners()
     const { shell, registered } = fakeShell()
@@ -219,8 +236,8 @@ describe('compose', () => {
     const host = { ...parts(), fixedLanguage: () => 'de' as const }
     const composed = compose(host, shell)
     try {
-      const prompts = host.logged.mock.calls[0]?.at(5) as (() => { text(id: 'turn.decision'): string }) | undefined
-      expect(prompts?.().text('turn.decision')).toBe(PROMPT_CATALOGUE.texts.de['turn.decision'])
+      const prompts = host.logged.mock.calls[0]?.at(5) as (() => { filled(id: 'turn.decision'): string }) | undefined
+      expect(prompts?.().filled('turn.decision')).toBe(PROMPT_CATALOGUE.texts.de['turn.decision'])
     } finally {
       composed.dispose()
     }

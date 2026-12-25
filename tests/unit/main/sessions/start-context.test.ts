@@ -93,13 +93,10 @@ describe('Kontext des Starts für Zusatzargumente und Zusatzvariablen (cli-aufru
     })
   })
 
-  it('liest Git für Branch oder Basis in gespeicherten Zusatzargumenten des Anbieters, sonst nicht', async () => {
+  it('überlässt Branch und Basis der gespeicherten Zusätze dem Startdienst (cli-aufrufe/52)', async () => {
     const gitCli = repo()
-    const callOverrides = { of: (path: string) => (path === 'claude.background' ? { extra: ['--x={{branch}}'] } : {}) }
-    const filled = await fillStartInput({ gitCli, callOverrides }, input({ prompt: 'ohne' }), place, today)
-    expect(filled.template?.git).toEqual({ branch: 'feature/x', base: 'main' })
-    const gemini = repo()
-    await fillStartInput({ gitCli: gemini, callOverrides }, input({ providerId: 'gemini' }), place, today)
-    expect(gemini.calls).toEqual([])
+    const filled = await fillStartInput({ gitCli }, input({ prompt: 'ohne' }), place, today)
+    expect(filled.template?.git).toBeUndefined()
+    expect(gitCli.calls).toEqual([])
   })
 })

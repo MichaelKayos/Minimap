@@ -13,21 +13,21 @@ import { useMessages } from '../../composables/use-i18n'
 import type { Edge } from '../../frame/layout'
 import { boxStyle, EDGE_BAND, edgeAt } from '../../sessions/split-view'
 import { useDragStore } from '../../stores/drag'
-import { useViewStore } from '../../stores/view'
+import { useViewPanesStore } from '../../stores/view-panes'
 import DropPreview from './DropPreview.vue'
 
 const props = defineProps<{ scroll?: { x: number; y: number } | undefined }>()
 const drag = useDragStore()
-const mainView = useViewStore()
+const mainViewPanes = useViewPanesStore()
 const t = useMessages()
 const layer = useTemplateRef('layer')
 const edges: Edge[] = ['left', 'right', 'top', 'bottom']
 
-const hovered = computed(() => (mainView.hovering?.pane === 'root' ? mainView.hovering.edge : undefined))
+const hovered = computed(() => (mainViewPanes.hovering?.pane === 'root' ? mainViewPanes.hovering.edge : undefined))
 
 /** Zeichnet den geplanten Platz in der sichtbaren Anordnung. */
 const preview = computed(() => {
-  const target = mainView.hovering
+  const target = mainViewPanes.hovering
   const box = target && drag.edgePreview(target)
   if (!target || !box) return undefined
   const outer = target.pane === 'root'

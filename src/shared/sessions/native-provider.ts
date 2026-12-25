@@ -19,7 +19,8 @@ import {
 } from './native-values'
 
 export const nativeConnection = v.variant('state', [
-  v.strictObject({ state: v.literal('ready'), subscription: v.literal(true), accountId }),
+  /** `subscription`: ob der Anbieter ein Abo nennt; Claude läuft auch ohne (mehrere-konten/04, D14). */
+  v.strictObject({ state: v.literal('ready'), subscription: v.boolean(), accountId }),
   v.strictObject({
     state: v.picklist(['missing', 'sign-in-required', 'unavailable', 'incompatible', 'signing-in']),
     subscription: v.literal(false),
@@ -46,7 +47,7 @@ const feature = v.picklist([
   'diff',
   'output',
   'exit-code',
-  // Der MCP-Server `minimap-interactions` (agent-driven-interactions/10); nur der native Claude-Adapter.
+  // Die Interaktionsseiten über den Server `minimap` (agenten-zugriff/27); Claude und Codex.
   'interactions',
   // Werkzeuge für Arbeitsstände im laufenden Auftrag (M15, Ticket 66); fehlt der Nachweis, bleibt der Textweg.
   'work-context-tools',
@@ -91,7 +92,17 @@ export function permittedNativeProfiles({ profiles, features }: NativeCapabiliti
 
 export const nativeOpen = v.strictObject({ sessionId, accountId, cwd })
 export type NativeOpen = v.InferOutput<typeof nativeOpen>
-export const nativeResume = v.strictObject({ ...nativeOpen.entries, threadId, sequence, lastRun })
+/**
+ * `empty`: Minimap kennt zu diesem Gespräch keinen Auftrag. Nur dann darf der Anbieter einen Thread, zu dem auch er
+ * keinen Verlauf hat, durch einen neuen ersetzen und dessen `threadId` zurückgeben (cli-aufrufe/58).
+ */
+export const nativeResume = v.strictObject({
+  ...nativeOpen.entries,
+  threadId,
+  sequence,
+  lastRun,
+  empty: v.optional(v.literal(true))
+})
 export type NativeResume = v.InferOutput<typeof nativeResume>
 
 const line = v.pipe(v.number(), v.safeInteger(), v.minValue(1))

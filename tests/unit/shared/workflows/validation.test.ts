@@ -1,5 +1,6 @@
 import * as v from 'valibot'
-import { taskSettingsSchema } from '@src/shared/workflows/settings'
+import { ptyText } from '@src/shared/prompts/encode/terminal'
+import { commandPrompt, taskSettingsSchema } from '@src/shared/workflows/settings'
 import { describe, expect, it } from 'vitest'
 import { readWorkflow, type WorkflowDefinition, type WorkflowNode } from '@src/shared/workflows/model'
 import { validateWorkflow } from '@src/shared/workflows/validation'
@@ -195,5 +196,62 @@ describe('Prüfung vor Veröffentlichung und produktivem Start', () => {
       'review-e',
       code
     ])
+  })
+})
+
+describe('Schritte, die sicher blockieren (workflows/67)', () => {
+  const prompt = (settings: Record<string, unknown>) => findings(withTask({ ...completed, ...settings }, 'prompt'))
+  it.each(['/implement-ticket x', '  !git status', '/'])('meldet den nie gesendeten Auftrag %j', (text) => {
+    expect(prompt({ prompt: text })).toContainEqual(['review', 'commandPrompt'])
+  })
+  it.each(['/x', '  !x', '\n/x', 'x', 'a/b!', '- /x'])('urteilt über %j wie das Senden ins Terminal', (text) => {
+    expect(commandPrompt(text)).toBe('reason' in ptyText(text))
+  })
+  it('nimmt / und ! mitten im Auftrag an', () => {
+    expect(prompt({ prompt: 'Lies src/main!' })).toEqual([])
+  })
+  it.each([
+    [{ rights: 'full' }, true],
+    [{ rights: 'edit' }, false],
+    [{}, false],
+    [{ session: 'previous', rights: 'edit' }, true],
+    [{ session: 'previous', rights: 'full' }, false]
+  ])('prüft Rechte und Session %j', (settings, wrong) => {
+    expect(prompt(settings).some(([, code]) => code === 'sessionRights')).toBe(wrong)
+  })
+
+  /** Knoten nach ihrem ersten Buchstaben: p parallel, x exklusiv, sonst eine Aufgabe. */
+  function joined(...edges: string[]) {
+    const flows = edges.map((edge) => {
+      const [from = '', to = ''] = edge.split('>')
+      return flow(from, to)
+    })
+    const ids = new Set(flows.flatMap((f) => [f.sourceId, f.targetId]))
+    const kinds = { p: 'parallel', x: 'exclusive' } as const
+    const nodes = [...ids].map((id) => {
+      if (id === 's') return start
+      if (id === 'e') return end
+      const kind = id.startsWith('p') ? kinds.p : id.startsWith('x') ? kinds.x : undefined
+      return kind ? { ...box, id, kind } : { ...human, id }
+    })
+    return findings({ ...graph, nodes, flows }).filter(([, code]) => code === 'blockedJoin')
+  }
+  it.each([
+    ['Schleife in die Aufteilung zurück', ['s>p1', 'p1>a', 'p1>b', 'a>p2', 'b>p2', 'p2>x1', 'x1>p1', 'x1>e']],
+    ['Alternativen vor der Zusammenführung', ['s>x1', 'x1>a', 'x1>b', 'a>p1', 'b>p1', 'p1>e']],
+    [
+      'Alternativen innerhalb eines parallelen Wegs',
+      ['s>p1', 'p1>a', 'p1>x1', 'x1>b', 'x1>c', 'a>p2', 'b>p2', 'c>p2', 'p2>e']
+    ]
+  ])('meldet: %s', (_, edges) => {
+    expect(joined(...edges)).toHaveLength(1)
+  })
+  it.each([
+    ['einfache Zusammenführung', ['s>p1', 'p1>a', 'p1>b', 'a>p2', 'b>p2', 'p2>e']],
+    ['verschachtelt', ['s>p1', 'p1>a', 'p1>p2', 'p2>b', 'p2>c', 'b>p3', 'c>p3', 'p3>p4', 'a>p4', 'p4>e']],
+    ['Wiederholung in einem Weg', ['s>p1', 'p1>a', 'p1>b', 'a>x1', 'x1>x2', 'x1>p2', 'x2>a', 'b>p2', 'p2>e']],
+    ['Schleife vor der Aufteilung', ['s>x0', 'x0>p1', 'p1>a', 'p1>b', 'a>p2', 'b>p2', 'p2>x1', 'x1>x0', 'x1>e']]
+  ])('lässt gültige Wege ohne Befund: %s', (_, edges) => {
+    expect(joined(...edges)).toEqual([])
   })
 })

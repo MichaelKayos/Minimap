@@ -15,7 +15,7 @@ const props = defineProps<{
   cwd?: string | undefined
 }>()
 const messages = useMessages()
-const open = useOpenFile()
+const open = useOpenFile({ fromTerminal: true })
 const environment = useEnvironmentStore()
 const folder = computed(() => {
   const root = environment.environment?.path

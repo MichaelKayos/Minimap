@@ -4,6 +4,7 @@ import { isSettled, type TileSession } from '../../sessions/raster-tiles'
 import { tileWorktree } from '../../sessions/worktree-facts'
 import { useMessages } from '../../composables/use-i18n'
 import { shortModel } from '../../sessions/model-name'
+import { useNewTabClick } from '../../composables/use-new-tab-click'
 import { useNow } from '../../composables/use-now'
 import { useSidebarDragSource } from '../../composables/use-sidebar-drag-source'
 import { useTileSlot } from '../../composables/use-tile-slot'
@@ -19,13 +20,15 @@ import {
 import { runsElsewhere } from '../../../../shared/session'
 import { endingStatus, statusClass, sessionStatusTitle } from '../../sessions/status'
 import { providerOf } from '../../sessions/session-identity'
+import { useAccountsStore } from '../../stores/accounts'
+import { useAgentMarksStore } from '../../stores/agent-marks'
 import { useTerminalsStore } from '../../stores/terminals'
 import { useSessionsStore } from '../../stores/sessions'
 import { useNewSessionStore } from '../../stores/new-session'
 import { useNoticesStore } from '../../stores/notices'
 import { useSessionMenuStore } from '../../stores/session-menu'
 import { useRightSidebarStore } from '../../stores/right-sidebar'
-import { useViewStore } from '../../stores/view'
+import { useViewPanesStore } from '../../stores/view-panes'
 import AppIcon from '../ui/AppIcon.vue'
 import TicketLink from '../workflow/TicketLink.vue'
 import RenameButton from './RenameButton.vue'
@@ -36,6 +39,7 @@ import TileSurface from './TileSurface.vue'
 import SessionReconnect from './SessionReconnect.vue'
 import TileSummary from './TileSummary.vue'
 import TileFacts from './TileFacts.vue'
+import AccountOff from './AccountOff.vue'
 import ProviderBadge from './ProviderBadge.vue'
 
 const props = defineProps<{
@@ -46,22 +50,26 @@ const props = defineProps<{
   withoutWorktree?: boolean
 }>()
 const emit = defineEmits<{
-  open: []
+  /** `newTab`: Mod+Klick oder Mittelklick (app-rahmen/92). */
+  open: [newTab: boolean]
   /** Die Stelle auf der Kachel für das Terminal der Session, oder `undefined`: keine mehr. */
   slot: [sessionId: Exclude<TileSession['id'], ''>, element: HTMLElement | undefined]
 }>()
 
 const terminals = useTerminalsStore()
+const marks = useAgentMarksStore()
 const inventory = useSessionsStore()
+const accounts = useAccountsStore()
 
 const newSessions = useNewSessionStore()
 
 const sessionMenu = useSessionMenuStore()
-const view = useViewStore()
+const viewPanes = useViewPanesStore()
 const notices = useNoticesStore()
 const t = useMessages()
+const newTabClick = useNewTabClick()
 /** Die Session steht in der Anordnung hinter dem Raster (app-rahmen/43): Ein Klick führt in ihr Feld. */
-const inLayout = computed(() => !!props.session.id && view.sessionsInArrangement.has(props.session.id))
+const inLayout = computed(() => !!props.session.id && viewPanes.sessionsInArrangement.has(props.session.id))
 const sidebar = useRightSidebarStore()
 const sidebarDrag = useSidebarDragSource()
 const dragSource = computed(() => (props.session.id ? { sessionId: props.session.id } : undefined))
@@ -124,8 +132,15 @@ function showMenu(): void {
   if (isSettled(props.session, props.provisional)) sessionMenu.showMenu(props.session)
 }
 
-function open(): void {
-  if (opens.value) emit('open')
+/** Mod+Klick und Mittelklick öffnen in einem neuen Tab (app-rahmen/92). */
+function open(event?: MouseEvent): void {
+  if (opens.value) emit('open', !!event && newTabClick(event))
+}
+
+function onAuxclick(event: MouseEvent): void {
+  if (event.button !== 1) return
+  event.preventDefault()
+  open(event)
 }
 
 /** Neue Session: der Start noch einmal; sonst das Terminal neu anhängen. */
@@ -139,12 +154,14 @@ function retry(): void {
   <article
     ref="tile"
     class="tile session"
+    :data-agent-mark="marks.session(session.id || undefined)"
     :class="[
       statusClass(session.status),
       { openable: opens, 'has-live': terminal.hasTerminal, 'starting-tile': provisional, failed: terminal.failed }
     ]"
     :style="pulseStyle"
-    @click="open"
+    @click="open($event)"
+    @auxclick="onAuxclick"
     @contextmenu.prevent="showMenu"
   >
     <div class="heading">
@@ -155,7 +172,7 @@ function retry(): void {
           class="open-session"
           :aria-label="openLabel"
           v-bind="sidebarDrag.bind(dragSource)"
-          @click.stop="open"
+          @click.stop="open($event)"
         >
           <span>{{ titleText }}</span>
         </button>
@@ -191,7 +208,8 @@ function retry(): void {
     </div>
     <TileSummary v-else :summary="summary" />
     <footer class="tile-meta">
-      <ProviderBadge v-if="!provisional" :provider-id="providerOf(session)" />
+      <ProviderBadge v-if="!provisional" :provider-id="providerOf(session)" :account="accounts.nameOf(session)" />
+      <AccountOff :session="session" />
       <p v-if="origin" class="location" :title="origin.title">
         <AppIcon v-if="origin.icon" :name="origin.icon" />
         {{ origin.text }}
@@ -330,6 +348,14 @@ function retry(): void {
 .tile-meta:has(.review-chip) .location {
   min-width: 0;
   flex-shrink: 1;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+/* Mit Kontoname gibt zuerst die Herkunft nach (ihr Tooltip nennt sie ganz), damit Subagents und Ticket stehen bleiben. */
+.tile-meta:has(.provider-badge.named) .location {
+  min-width: 13px;
+  flex-shrink: 20;
   overflow: hidden;
   white-space: nowrap;
 }

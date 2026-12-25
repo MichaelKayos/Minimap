@@ -18,7 +18,7 @@ test('Claude Code bleibt beim Anbieterwechsel für Anmeldung und Abrechnung zust
   await modal.locator('input[type=text]').first().fill('Lokale Analyse')
   await provider.selectOption('claude')
   await expect(modal.locator('select.session-kind')).toHaveValue('native:claude')
-  await expect(options.getByRole('status')).toContainText('Melde dich in Claude Code')
+  await expect(options.getByRole('status')).toContainText('Melde das Konto an')
   await expect(options.locator('.sign-in, .sign-out')).toHaveCount(0)
   await expect(options.locator('.claude-hint')).toContainText('Abrechnung')
   await expect(modal.locator('.start')).toBeDisabled()
@@ -44,13 +44,14 @@ test('Agenten- und Terminal-Session teilen und nach dem Neuladen wiederherstelle
   // Die Seite zeigt einen Abschnitt (app-rahmen/84): Anbieter über die Gliederung.
   await page.locator('#sidebar-panel-settings button[data-group="providers"]').click()
   const settings = page.locator('.settings-page[data-section="providers"]')
-  await settings.getByRole('checkbox', { name: /Codex im Terminal/ }).check()
   await settings.locator('[data-setting="default-provider"] select').selectOption({ label: 'Codex · Chat' })
-  // Programmpfad und Prüfungen stehen im Abschnitt „Verbindungen und Diagnose“ (app-rahmen/86).
-  await page.locator('#sidebar-panel-settings button[data-section="connections"]').click()
-  const connections = page.locator('.settings-page[data-section="connections"]')
-  await connections.locator('button.test-path').click()
-  await expect(connections.getByText(/Bereit · C:\/Programme/)).toBeVisible()
+  // Das Programm je Anbieter steht im Abschnitt „Aufruf“ (cli-aufrufe/10).
+  await page.locator('#sidebar-panel-settings button[data-section="calls"]').click()
+  const calls = page.locator('.settings-page[data-section="calls"]')
+  await calls.locator('.call-head button[data-provider="codex"]').click()
+  const program = calls.locator('[data-setting="call-program"]')
+  await expect(program.locator('.call-path')).toHaveText('C:/Programme/Codex/codex.exe')
+  await expect(program.getByRole('status')).toContainText('Bereit')
   await page.screenshot({ path: info.outputPath('providers.png') })
   await page.locator('.history-back').click()
   await page.locator('button.new-session').first().click()
@@ -87,11 +88,11 @@ test('Agenten- und Terminal-Session teilen und nach dem Neuladen wiederherstelle
   await expect(chat).toContainText('frei')
   await expect.poll(() => page.evaluate(() => sessionStorage.getItem('layout'))).toContain('split')
   await page.reload()
-  // Die behaltene Anordnung öffnet sich über „Aktuelle Anordnung“ in der Seitenleiste.
+  // Der behaltene Workspace steht mit seinen zwei Feldern in der Seitenleiste (app-rahmen/93).
   const workspaceButton = page.locator('#ribbon-workspace')
   await expect(workspaceButton).toBeVisible()
   if ((await workspaceButton.getAttribute('aria-current')) !== 'true') await workspaceButton.click()
-  await page.locator('#sidebar-panel-workspace li[data-key="workspace:current"]').click()
+  await page.getByRole('listitem', { name: 'Workspace, offen · 2 Felder', exact: true }).click()
   await expect(workspace.locator('section.field')).toHaveCount(2)
   await expect(chat).toContainText('Codex · Chat')
   await expect(workspace).toContainText('Anmeldung prüfen')

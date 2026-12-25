@@ -40,7 +40,7 @@ export const COMPONENT_DOCS = {
   },
   architecture: {
     intent:
-      'Show a C4 model as an informational report; viewing and navigating send nothing. The user may edit the model into a new version: update_interaction with an older baseVersion is conflict, so read get_state first. Elements without source are assumptions; the app checks sources only against a copy the user released, never the live project, and reachability follows model relations only, not runtime calls.',
+      'Show a C4 model as an informational report; viewing and navigating send nothing. The user may edit the model into a new version: update_interaction with an older baseVersion is conflict, so read get_state first. Elements and relations without source are assumptions; the app checks sources only against a copy the user released, never the live project, and reachability follows model relations only, not runtime calls.',
     returns:
       'no answer; after the user reviews findings and confirms, one request {action:"architecture_order",data:{revision,version,viewId,findings:[{id,kind,target,note?}],text}} with only the confirmed findings and stable ids (kind.target); a repeated confirmation sends no second request'
   },
@@ -103,6 +103,7 @@ export const COMPONENT_DOCS = {
 
 export const QUICKSTART = `Ask in one call: create_interaction with requestKey and content, e.g. {"requestKey":"release-1","content":{"type":"choice","question":"Who tests first?","options":[{"id":"pilot","label":"Pilot team"},{"id":"all","label":"All users"}]}}.
 Minimap adds title, purpose, mode and level and binds the page to this session. waitMs (0 to ${MAX_WAIT_MS}) waits for the first answer; without it you get the id at once.
+If interactions are turned off while the call waits, it answers extension-off, but the page may already exist: retry with the same requestKey or call list_interactions once they are back.
 The result carries link (minimap://interaction/<id>): in a terminal session print it with the title, and a click opens the page; the link holds no credentials and grants nothing.
 state pending means the user has not answered yet: call wait_for_response with the same interactionId and cursor. Never create the same question again; reuse the requestKey only to retry the same call.
 After you processed an event, call get_response with ackThrough set to its sequence. Reading alone confirms nothing.

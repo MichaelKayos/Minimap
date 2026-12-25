@@ -9,7 +9,7 @@ import { ribbonAreasOf, stoppedCommands } from '@src/shared/plugins/registry'
 import { CORE_PLUGIN_RIBBON_AREAS } from '@src/shared/core-ribbon-areas'
 import { areaRuns, inRibbonOrder, pluginRibbonAreas, RIBBON_AREAS, ribbonOrderWith } from '@src/shared/ribbon-areas'
 import mitRibbon from '@fixtures/erweiterungen/manifeste/gueltig/mit-ribbon.json'
-import { ribbonProbe } from '@tests/support/ribbon-probe'
+import { ribbonProbe, ribbonProbeMessages } from '@tests/support/ribbon-probe'
 import { userProbe } from '@tests/support/user-probe'
 
 const core = ['workspace', 'features', 'inbox', 'workflows', 'explorer', 'workContexts']
@@ -28,7 +28,7 @@ describe('Ribbon-Bereiche aus der Liste (erweiterungen/18)', () => {
       // Die Erweiterung, zu der er gehört: Ist sie aus, zeigt das Ribbon ihn nicht (erweiterungen/08).
       plugin: 'probe'
     })
-    expect(area?.title(ribbonProbe.messages.de)).toBe('Probe')
+    expect(area?.title(ribbonProbeMessages.de)).toBe('Probe')
     expect(ribbonAreasOf([])).toEqual([])
   })
 
@@ -37,16 +37,26 @@ describe('Ribbon-Bereiche aus der Liste (erweiterungen/18)', () => {
       { id: 'studio', before: 'projectMap' },
       { id: 'monitor', before: undefined },
       { id: 'inbox', before: 'workflows' },
-      { id: 'pull-requests', before: 'studio' }
+      { id: 'whiteboards', before: 'explorer' },
+      { id: 'pull-requests', before: 'studio' },
+      { id: 'azure-devops', before: 'studio' }
     ])
-    expect(RIBBON_AREAS).toEqual([...core, 'pull-requests', 'studio', 'projectMap', 'monitor'])
+    expect(RIBBON_AREAS).toEqual([
+      ...core.toSpliced(core.indexOf('explorer'), 0, 'whiteboards'),
+      'pull-requests',
+      'azure-devops',
+      'studio',
+      'projectMap',
+      'monitor'
+    ])
   })
 
   it('ohne Studio bleibt der PR-Bereich vor der Projektkarte', () => {
     const withoutStudio = pluginRibbonAreas.filter((area) => area.id !== 'studio')
     expect(inRibbonOrder([...core.filter((id) => id !== 'inbox'), 'projectMap'], withoutStudio)).toEqual([
-      ...core,
+      ...core.toSpliced(core.indexOf('explorer'), 0, 'whiteboards'),
       'pull-requests',
+      'azure-devops',
       'projectMap',
       'monitor'
     ])
@@ -128,9 +138,11 @@ describe('Ribbon-Bereiche von Nutzer-Erweiterungen (erweiterungen/29)', () => {
       'inbox',
       'notiz-stapel.liste',
       'workflows',
+      'whiteboards',
       'explorer',
       'workContexts',
       'pull-requests',
+      'azure-devops',
       'studio',
       'projectMap',
       'monitor',

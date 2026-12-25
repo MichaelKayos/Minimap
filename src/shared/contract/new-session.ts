@@ -16,10 +16,11 @@ import {
   type WorktreeRequest
 } from '../new-session'
 import { WORKTREE_UNAVAILABLE } from '../git/new-worktree'
+import { instanceId } from '../sessions/provider-target'
 import type { StartSessionResult } from '../session'
 import { event, message, none, nothing, request, schemaOf } from './define'
 import { terminalConnection } from './terminal'
-import { failure, filledPath, name, path, prompt, requestId, sessionId, size } from './values'
+import { failure, filledPath, name, path, prompt, requestId, sessionId, size, fullHash } from './values'
 
 const claudeModel = v.optional(v.picklist(models))
 const sessionModel = v.optional(sessionModelSchema)
@@ -60,6 +61,7 @@ const newSessionRequest = schemaOf<NewSessionRequest>()(
     name,
     prompt,
     worktree: v.optional(worktreeRequest),
+    account: v.optional(instanceId),
     studio: v.optional(v.literal(true)),
     workContexts: v.optional(v.literal(true)),
     extension: v.optional(extensionTarget)
@@ -112,7 +114,10 @@ const provision = v.strictObject({
 export type ChatWorktreeRequest = v.InferOutput<typeof provision>
 export const newSession = {
   packageWorktree: request('new-session.package-worktree', {
-    in: v.strictObject({ title: v.pipe(v.string(), v.trim(), v.nonEmpty(), v.maxLength(200)) }),
+    in: v.union([
+      v.strictObject({ title: v.pipe(v.string(), v.trim(), v.nonEmpty(), v.maxLength(200)) }),
+      v.strictObject({ base: fullHash, short: newTree.short, expected: preview })
+    ]),
     out: v.variant('ok', [
       v.object({ ok: v.literal(true), path: filledPath, branch: refName, base: refName }),
       v.object({ ok: v.literal(false), incomplete: v.optional(filledPath) })

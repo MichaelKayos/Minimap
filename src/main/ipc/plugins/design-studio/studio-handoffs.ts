@@ -20,6 +20,7 @@ import {
 import type { Sessions } from '../../../sessions'
 import type { Terminals } from '../../../terminal'
 import { publish } from '../../../page/publish'
+import type { ScopeOf } from '../../../page/connection-scope'
 import type { StudioProfile } from '../../../ports/studio-profile'
 import type { Disposable } from '../../../ports/disposable'
 import type { EnvironmentFiles } from '../../../ports/environment-files'
@@ -35,6 +36,7 @@ interface StudioHandoffsParts {
   watcher: FileWatcher
   studioProfile: StudioProfile
   registry: Pick<WindowRegistry, 'environmentOf'>
+  scopeOf: ScopeOf
   sessions: Pick<Sessions, 'environmentSessions' | 'listedNow' | 'listedAfresh' | 'lastTurnInterrupted'>
   terminals: Pick<Terminals, 'terminalForInput' | 'isChanging' | 'beginPrompt' | 'endPrompt'>
   platform: PathPlatform
@@ -74,7 +76,21 @@ export function routeStudioHandoffs(router: AppRouter, parts: StudioHandoffsPart
       if (page.isClosed()) shown.delete(id)
       else if (of === environment) publishTo(page, of)
     }
+    keepShown()
+  }
+
+  function keepShown(): void {
     results.keep(new Set([...shown.values()].map(({ environment: of }) => of)))
+  }
+
+  /** Endet mit dem Fenster, nicht erst bei der nächsten Änderung: Ein Wächter hielte den Ordner sonst fest. */
+  function endWith(page: WindowConnection): void {
+    parts.scopeOf(page).own({
+      dispose() {
+        shown.delete(page.pageId)
+        keepShown()
+      }
+    })
   }
 
   const journal = parts.studioProfile.journal
@@ -126,6 +142,7 @@ export function routeStudioHandoffs(router: AppRouter, parts: StudioHandoffsPart
     show: (_input, sender) => {
       const environment = registry.environmentOf(sender)?.path
       if (!environment) return
+      if (!shown.has(sender.pageId)) endWith(sender)
       shown.set(sender.pageId, { page: sender, environment })
       results.show(environment)
       publishTo(sender, environment)

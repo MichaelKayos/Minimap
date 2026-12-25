@@ -2,7 +2,7 @@
 /**
  * Zähler und Treffer in einer Zeile, die Treffer rechts. „braucht dich“ und
  * „läuft“ filtern die Karten, wie im Raster (`toggle`). Hinter den Zählern das
- * Wort „Autopilot“, wenn das Feature markiert ist (workflow-board/62, Q105).
+ * Wort „Autopilot“ (workflow-board/62, Q105) und „Fastlane“ (workflows/87), wenn das Feature so markiert ist.
  */
 import { computed } from 'vue'
 import type { countTickets } from '../../../../shared/workflow/board'
@@ -63,6 +63,9 @@ const closedHidden = computed(() => closedHiddenOf(all.value, navigation.openOnl
       </li>
     </ul>
     <span v-if="board.feature?.autopilot && !board.feature.sunset" class="quiet-badge">{{ t.autopilot.name }}</span>
+    <span v-if="board.feature?.fastlane && !board.feature.sunset" class="quiet-badge">{{
+      t.workflow.features.fastlane
+    }}</span>
     <span class="result-count" role="status">
       {{ t.workflow.board.shown(shown, all.length)
       }}<template v-if="closedHidden"> · {{ t.workflow.board.closedHidden(closedHidden) }}</template>

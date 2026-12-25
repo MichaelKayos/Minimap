@@ -34,6 +34,7 @@ interface RelationDraft {
   to: string
   label: string
   protocol: string
+  source: string
 }
 
 interface ViewDraft {
@@ -86,12 +87,16 @@ export const relationDraftOf = (relation?: C4Relation, model?: C4Model): Relatio
   from: relation?.from ?? model?.elements[0]?.id ?? '',
   to: relation?.to ?? model?.elements[0]?.id ?? '',
   label: relation?.label ?? '',
-  protocol: relation?.protocol ?? ''
+  protocol: relation?.protocol ?? '',
+  source: relation?.source ?? ''
 })
 
 export function relationEditOf(draft: RelationDraft): C4Edit {
-  const { id, from, to, label, protocol } = draft
-  return { op: 'relation', relation: { id: id.trim(), from, to, label: label.trim(), protocol: protocol.trim() } }
+  const { id, from, to, label, protocol, source } = draft
+  return {
+    op: 'relation',
+    relation: { id: id.trim(), from, to, label: label.trim(), protocol: protocol.trim(), ...optional({ source }) }
+  }
 }
 
 export const viewDraftOf = (view?: C4View): ViewDraft => ({

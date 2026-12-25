@@ -155,9 +155,7 @@ describe('Zugriff auf Chat, Entwurf und Abzweigung', () => {
     })
     const next = setup('wait', data)
     expect(await next.call(native.snapshot, sessionId, next.a)).toMatchObject({ value: { draft, history: [] } })
-    vi.spyOn(data, 'update').mockImplementationOnce(() => {
-      throw Error('Schreiben fehlgeschlagen')
-    })
+    vi.spyOn(data, 'update').mockReturnValueOnce({ ok: false, reason: 'io' })
     expect(
       await next.call(native.saveDraft, { ...input, previous: 'first', draft: { ...draft, revision: 'retry' } }, next.a)
     ).toHaveProperty('reason', 'storage')

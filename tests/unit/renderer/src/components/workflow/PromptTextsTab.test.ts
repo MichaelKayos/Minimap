@@ -1,5 +1,6 @@
 import { flushPromises } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
+import { contract } from '@src/shared/contract'
 import { de } from '@src/shared/i18n/de'
 import { en } from '@src/shared/i18n/en'
 import { PROMPT_CATALOGUE } from '@src/shared/prompts/catalogue'
@@ -167,6 +168,24 @@ describe('PromptTextsTab', () => {
     await type(wrapper, 'Neu.')
     await save(wrapper)
     expect(status(wrapper)).toBe(words.reasons.unsaved)
+  })
+
+  it('nennt „nicht gespeichert“ auch, wenn Speichern oder Zurücksetzen abbricht; der Entwurf bleibt', async () => {
+    const file = { texts: { 'mail.summary': { de: { text: 'Kurz.', base: catalogue('mail.summary') } } } }
+    const { wrapper, api } = await mountTab({ file })
+    const gone = () => {
+      throw new Error('weg')
+    }
+    api.answer(contract.prompts.setOverride, gone)
+    api.answer(contract.prompts.resetOverride, gone)
+    await choose(wrapper, 'mail.summary')
+    await button(wrapper, words.reset)!.trigger('click')
+    await flushPromises()
+    expect(status(wrapper)).toBe(words.reasons.unsaved)
+    await type(wrapper, 'Neu.')
+    await save(wrapper)
+    expect(status(wrapper)).toBe(words.reasons.unsaved)
+    expect(field(wrapper).value).toBe('Neu.')
   })
 
   it('zeigt den Zähler rot über der Grenze, ohne zu kürzen', async () => {

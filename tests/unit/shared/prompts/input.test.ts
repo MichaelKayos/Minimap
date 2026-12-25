@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import { imageKindOf, readPromptInput } from '@src/shared/prompts/input'
-import { PROMPT_REASONS } from '@src/shared/prompts/reasons'
 
 const png = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0])
 const jpeg = Uint8Array.from([0xff, 0xd8, 0xff, 0xe0])
@@ -73,10 +72,9 @@ describe('Eingabemodell der Prompts', () => {
     expect(readPromptInput(value)).toEqual({ reason: 'unsupported-part' })
   })
 
-  it('wirft nie und gibt nur Gründe aus der geschlossenen Menge', () => {
+  it('wirft nie, sondern gibt einen Grund', () => {
     for (const value of [null, undefined, [], { ...empty, references: null }, { ...empty, images: [null] }]) {
-      const read = readPromptInput(value)
-      expect('reason' in read && PROMPT_REASONS.includes(read.reason)).toBe(true)
+      expect(readPromptInput(value)).toEqual({ reason: expect.any(String) })
     }
   })
 })

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useMessages } from '../../composables/use-i18n'
+import { useInboxProfileMessages } from '../../composables/use-inbox-profile-messages'
 import FullConfirmation from '../sessions/FullConfirmation.vue'
 
 /**
@@ -8,7 +8,7 @@ import FullConfirmation from '../sessions/FullConfirmation.vue'
  */
 defineProps<{ pending: boolean; reviewing: boolean; fullPending: boolean; canReview: boolean }>()
 const emit = defineEmits<{ back: []; review: []; apply: []; confirmFull: [] }>()
-const t = useMessages()
+const t = useInboxProfileMessages()
 </script>
 
 <template>

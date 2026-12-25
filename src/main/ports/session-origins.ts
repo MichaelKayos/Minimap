@@ -23,6 +23,17 @@ export interface DirectBinding {
   conversation: SessionId
 }
 
+/** Welche Session in welchem weiteren Konto läuft (mehrere-konten/04); Sessions des ersten Kontos stehen nicht darin. */
+export interface AccountBindings {
+  load(): readonly (readonly [id: string, account: string])[]
+  /** Wirft nie; scheitert das Schreiben, gilt die Bindung bis zum Neustart. */
+  insert(id: string, account: string): void
+}
+
+export interface SessionBindings extends DirectBindings {
+  accounts: AccountBindings
+}
+
 export interface DirectBindings {
   load(): { value: [SessionId, DirectBinding][] } | Unavailable
   insert(id: SessionId, binding: DirectBinding): true | Unavailable

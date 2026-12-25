@@ -15,7 +15,7 @@ import {
 } from 'vue'
 import { providePageHeading } from '../../composables/use-page-heading'
 import { headingFocusKey, isUserPage, pageWantsHidden, type PageKind } from '../../frame/pages'
-import { viaOf } from '../../frame/main-view'
+import { viaOf } from '../../frame/view-reducer'
 import { useViewStore } from '../../stores/view'
 import ArchiveList from '../sessions/ArchiveList.vue'
 import EndedList from '../sessions/EndedList.vue'

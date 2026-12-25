@@ -7,8 +7,20 @@ import { isSafeRefName } from './ref-name'
 
 /** Stand des letzten Fetch (`FETCH_HEAD` mtime in ms, sonst `null`) und bekannte Remotes. */
 export interface GitSyncInfo {
+  shallow?: true
   fetchedAt: number | null
   remotes: string[]
+}
+/** Wie bei der Zielwahl zählt nur ein vollständiger Name vor dem Tabulator von git remote -v. */
+export function configuredRemoteNames(text: string) {
+  const names = new Set<string>()
+  for (const line of text.split(/\r?\n/)) {
+    const tab = line.indexOf('\t')
+    if (tab < 1) continue
+    const name = line.slice(0, tab)
+    if (isSafeRefName(name) && !name.startsWith('+')) names.add(name)
+  }
+  return names
 }
 
 const REMOTE_SECTION = /^\s*\[\s*remote\s+"([^"]+)"\s*\]/gm

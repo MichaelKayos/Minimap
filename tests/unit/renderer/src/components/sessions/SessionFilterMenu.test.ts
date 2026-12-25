@@ -5,8 +5,11 @@ import { mountWithApp } from '@tests/unit/mount'
 import type { Session } from '@src/shared/session'
 import { useSessionsStore } from '@src/renderer/src/stores/sessions'
 import { useSessionFilters } from '@src/renderer/src/stores/session-filters'
+import { useAccountsStore } from '@src/renderer/src/stores/accounts'
 import SessionFilterMenu from '@src/renderer/src/components/sessions/SessionFilterMenu.vue'
 import SessionFilterChip from '@src/renderer/src/components/sessions/SessionFilterChip.vue'
+import SessionFilters from '@src/renderer/src/components/sessions/SessionFilters.vue'
+import { FURTHER, twoAccounts } from '../../accounts.testutil'
 
 const NOW = Date.now()
 const session = (id: string, extra: Partial<Session> = {}): Session =>
@@ -195,5 +198,40 @@ describe('Menü „Filtern“ (app-rahmen/72)', () => {
     expect(wrapper.find('[data-action="clear"]').exists()).toBe(false)
     expect(wrapper.find('[role="menu"]').exists()).toBe(true)
     expect(wrapper.get('[data-group="display"] .menu-item:nth-of-type(2)').attributes('aria-checked')).toBe('true')
+  })
+})
+
+describe('Konten mit Namen im Filter (mehrere-konten/14)', () => {
+  const accountItems = (wrapper: VueWrapper) =>
+    wrapper.findAll('[data-group="account"] .menu-item').map((item) => item.text())
+
+  it('zeigt Namen statt „Konto N“, für Terminal und Chat zusammen, und filtert danach; Codex behält die Nummer', async () => {
+    const wrapper = await heading([...mixed, session('e', { account: FURTHER })])
+    const accounts = useAccountsStore()
+    accounts.accounts = twoAccounts
+    await openWithKey(wrapper)
+    expect(accountItems(wrapper)).toEqual(['Alle5', 'Privat3', 'Arbeit1', 'Konto 11'])
+    const provider = wrapper.findAll('[data-group="provider"] .menu-item').map((item) => item.text())
+    expect(provider).toEqual(['Alle5', 'Claude Code4', 'Codex1'])
+    await wrapper.findAll('[data-group="account"] .menu-item')[2]!.trigger('click')
+    expect(useSessionFilters().accepts({ account: FURTHER })).toBe(true)
+    expect(useSessionFilters().accepts({})).toBe(false)
+    expect(wrapper.get('.chip-button').attributes('aria-label')).toBe('Filter aktiv: Arbeit')
+    accounts.accounts = [twoAccounts[0]!, { ...twoAccounts[1]!, name: 'Kunde' }]
+    await flushPromises()
+    expect(wrapper.get('.chip-button').attributes('aria-label')).toBe('Filter aktiv: Kunde')
+    expect(wrapper.html()).not.toContain(FURTHER)
+  })
+
+  it('nennt auch in den Auswahlfeldern der Seiten den Namen', async () => {
+    const { wrapper } = mountWithApp(SessionFilters)
+    mounted = wrapper
+    useSessionsStore().sessions = [...mixed, session('e', { account: FURTHER })]
+    useAccountsStore().accounts = twoAccounts
+    await flushPromises()
+    const options = wrapper.findAll('select')[2]!.findAll('option')
+    expect(options.map((option) => option.text())).toEqual(['Alle', 'Unbekannt', 'Privat', 'Arbeit', 'Konto 1'])
+    await wrapper.findAll('select')[2]!.setValue(FURTHER)
+    expect(useSessionFilters().selection.account).toBe(FURTHER)
   })
 })

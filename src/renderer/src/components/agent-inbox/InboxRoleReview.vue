@@ -3,9 +3,10 @@ import { computed, onMounted, ref } from 'vue'
 import type { RoleDifference, RoleBaseline } from '../../../../shared/agent-inbox/role-review'
 import { storeToRefs } from 'pinia'
 import { useInboxRoles } from '../../stores/inbox-roles'
-import { useMessages } from '../../composables/use-i18n'
+import { providerLimits, providerName } from '../../agent-inbox/profiles'
+import { useInboxProfileMessages } from '../../composables/use-inbox-profile-messages'
 
-const messages = useMessages()
+const messages = useInboxProfileMessages()
 const text = computed(() => messages.value.inboxProfile)
 const roles = useInboxRoles()
 const { pending, busy, failed } = storeToRefs(roles)
@@ -18,9 +19,9 @@ async function load(item?: RoleDifference) {
 function fields({ profile, template }: RoleBaseline) {
   const t = text.value
   return [
-    [t.provider, profile.provider === 'mailbox' ? t.mailbox : t.claude],
+    [t.provider, profile.provider === 'mailbox' ? t.mailbox : providerName(profile.provider, messages.value)],
     [t.activation, messages.value.inbox.involvement[profile.activation]],
-    [t.capability, t.capabilities[profile.capabilityProfile]],
+    [t.capability, [t.capabilities[profile.capabilityProfile], ...providerLimits(profile, messages.value)].join(' · ')],
     [t.targets, profile.allowedTargets.join(', ') || t.noTemplate],
     [t.model, profile.model + ' · ' + profile.effort],
     [t.template, profile.template || t.noTemplate],

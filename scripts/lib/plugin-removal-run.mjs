@@ -21,7 +21,7 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { projectChecks } from './parallel-steps.mjs'
-import { CONTRACT_LIST, listedIds, PLUGIN_LISTS, SHARED_LIST } from './plugin-removal-ids.mjs'
+import { CONTRACT_LIST, listedIds, MESSAGES_LIST, PLUGIN_LISTS, SHARED_LIST } from './plugin-removal-ids.mjs'
 import {
   foreignErrors,
   ownFiles,
@@ -58,7 +58,8 @@ function removalPlan(root, id) {
 
 /** Nimmt die Erweiterungen `removed` in der Kopie `copy` heraus; die geduldeten Dateien, je mit Ticket. */
 function removeFrom(copy, removed, list) {
-  for (const path of [...PLUGIN_LISTS, ...(existsSync(join(copy, CONTRACT_LIST)) ? [CONTRACT_LIST] : [])]) {
+  const optional = [CONTRACT_LIST, MESSAGES_LIST].filter((path) => existsSync(join(copy, path)))
+  for (const path of [...PLUGIN_LISTS, ...optional]) {
     let text = readFileSync(join(copy, path), 'utf8')
     for (const id of removed) {
       const next = withoutPlugin(text, id)

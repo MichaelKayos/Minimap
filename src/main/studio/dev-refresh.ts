@@ -10,7 +10,7 @@
  * die geprüfte. Ein Fehlschlag ist ein Prüfergebnis mit der tatsächlich geprüften Fassung, kein Abweis.
  */
 import * as v from 'valibot'
-import { childEntry, ROOT_ENTRY } from '../../shared/brands'
+import { absolutePathSchema, childEntry, ROOT_ENTRY } from '../../shared/brands'
 import type { TabSource } from '../../shared/browser'
 import { REFRESH_LIMITS, type RefreshFailure, type RefreshLimit } from '../../shared/studio/dev-feedback'
 import type { StudioRefusal } from '../../shared/studio/studio-refusal'
@@ -39,7 +39,6 @@ type Step =
   | { next: { stamp: string | null } }
 
 /** Die Wurzel, die der Prüftab zuletzt lud: ein voller Pfad aus der Auflösung der Quelle. */
-const rootSchema = v.pipe(v.string(), v.nonEmpty(), v.brand('AbsolutePath'))
 
 /**
  * Der Stand der Quelle des Prüftabs: bei einer Datei der Stand (SHA-256) ihrer Einstiegsdatei unter der Wurzel, die
@@ -51,7 +50,7 @@ export async function sourceStamp(
 ): Promise<string | null | undefined> {
   if (!tab.source) return undefined
   if (tab.source.kind === 'url') return null
-  const root = v.safeParse(rootSchema, tab.root)
+  const root = v.safeParse(absolutePathSchema, tab.root)
   const entry = childEntry(ROOT_ENTRY, ...tab.source.path.split('/'))
   if (!root.success || !entry) return undefined
   const read = await files.readText(root.output, entry)

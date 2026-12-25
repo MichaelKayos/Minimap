@@ -8,14 +8,9 @@ import { turnDecisionSchema, type TurnEvent, type TurnFailureReason } from '../.
 import { sessionIdSchema } from '../../../shared/brands'
 import { stripVTControlCharacters } from '../../../shared/terminal/vt-control'
 import { parsedJson } from '../../../shared/workflow/repo-config'
-import { TurnOutputBase } from '../turn-stream'
+import { failure } from '../turn-events'
+import { TurnOutputBase, type TurnExit, usageSchema } from '../turn-stream'
 
-export type GeminiPrintOutput =
-  | { exitCode: number; stderr: string }
-  | { reason: 'not-installed' | 'timeout' | 'canceled' | 'failed' }
-
-const counter = v.pipe(v.number(), v.integer(), v.minValue(0))
-const usageSchema = v.object({ input_tokens: counter, output_tokens: counter })
 const envelope = v.object({ event: v.string() })
 const initEvent = v.object({ event: v.literal('init'), conversation_id: sessionIdSchema })
 const stepUpdateEvent = v.object({
@@ -37,17 +32,13 @@ const resultEvent = v.object({ event: v.literal('result'), result: resultPayload
 
 type GeminiResultPayload = v.InferOutput<typeof resultPayload>
 
-const failure = (reason: TurnFailureReason): TurnEvent => ({ kind: 'failure', reason })
-
-export class GeminiTurnOutput extends TurnOutputBase {
+export class GeminiTurnOutput extends TurnOutputBase<typeof envelope> {
+  protected readonly path = 'antigravity.turn'
+  protected readonly envelope = envelope
   private final: GeminiResultPayload | undefined
 
-  read(chunk: string): void {
-    this.reader.readJson(chunk, envelope, (header, value) => this.decode(header.event, value))
-  }
-
-  private decode(event: string, value: unknown): void {
-    switch (event) {
+  protected decode(header: v.InferOutput<typeof envelope>, value: unknown): void {
+    switch (header.event) {
       case 'init':
         this.handleInit(value)
         break
@@ -65,13 +56,8 @@ export class GeminiTurnOutput extends TurnOutputBase {
 
   private handleInit(value: unknown): void {
     const read = v.safeParse(initEvent, value)
-    if (!read.success || this.bound) return
-    if (this.session.kind === 'resume' && read.output.conversation_id !== this.session.id) {
-      this.invalid = true
-      return
-    }
-    this.bound = true
-    this.emit({ kind: 'session-bound', sessionId: read.output.conversation_id })
+    if (!read.success) this.invalid = true
+    else this.bind(read.output.conversation_id)
   }
 
   private handleStepUpdate(value: unknown): void {
@@ -79,9 +65,7 @@ export class GeminiTurnOutput extends TurnOutputBase {
     if (!read.success || this.invalid) return
     const { text_delta, usage } = read.output.step_update
     if (text_delta) this.emitTextDelta(text_delta)
-    if (usage) {
-      this.emit({ kind: 'usage', inputTokens: usage.input_tokens, outputTokens: usage.output_tokens })
-    }
+    this.emitUsage(usage)
   }
 
   private handleResult(value: unknown): void {
@@ -93,10 +77,8 @@ export class GeminiTurnOutput extends TurnOutputBase {
     this.final = read.output.result
   }
 
-  end(result: GeminiPrintOutput): TurnEvent {
-    this.reader.flushJson(envelope, (header, value) => this.decode(header.event, value))
-    if ('reason' in result) return failure(result.reason)
-    if (this.invalid || this.reader.invalid) return failure('invalid-result')
+  protected finish(result: TurnExit): TurnEvent {
+    if (!this.matchesSession(this.final?.conversation_id)) return failure('invalid-result')
     if (result.exitCode !== 0 || (this.final && this.final.status !== 'SUCCESS')) return this.exitFailure(result)
     return this.success()
   }
@@ -105,17 +87,11 @@ export class GeminiTurnOutput extends TurnOutputBase {
     if (!this.final || this.final.status !== 'SUCCESS') return failure('invalid-result')
     const decision = parseDecision(this.final)
     if (!decision) return failure('invalid-result')
-    if (this.final.usage) {
-      this.emit({
-        kind: 'usage',
-        inputTokens: this.final.usage.input_tokens,
-        outputTokens: this.final.usage.output_tokens
-      })
-    }
+    this.emitUsage(this.final.usage)
     return { kind: 'result', decision }
   }
 
-  private exitFailure(result: Extract<GeminiPrintOutput, { exitCode: number }>): TurnEvent {
+  private exitFailure(result: TurnExit): TurnEvent {
     const combined = stripVTControlCharacters(
       [result.stderr, this.reader.diagnostic, this.final?.error ?? '', this.final?.response ?? ''].join('\n')
     )

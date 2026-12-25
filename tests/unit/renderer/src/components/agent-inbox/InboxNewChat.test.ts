@@ -76,6 +76,16 @@ describe('InboxNewChat: Verdrahtung (infrastructure/24)', () => {
     expect(api.inbox.ignoreOffered).not.toHaveBeenCalled()
   })
 
+  it('legt den Chat mit der gewählten Priorität an', async () => {
+    const { wrapper, api } = await open()
+    await wrapper.get('textarea').setValue('Bitte sofort')
+    const priority = wrapper.findAll('label').find((label) => label.text().startsWith(m().inbox.chatWrites.priority))!
+    await priority.get('select').setValue('urgent')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(api.inbox.createChat).toHaveBeenCalledWith(expect.objectContaining({ priority: 'urgent' }))
+  })
+
   it('setzt beim Wechsel auf eine schlichte Nachricht die Fortsetzung zurück (infrastructure/27)', async () => {
     const { wrapper, api } = await open()
     await wrapper.get('textarea').setValue('Bitte prüfen')

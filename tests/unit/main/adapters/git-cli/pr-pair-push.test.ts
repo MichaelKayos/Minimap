@@ -24,7 +24,7 @@ const pr: PullRequest = {
   local: true,
   closed: false,
   merged: false,
-  github: null,
+  platform: null,
   assignees: [],
   blockers: [],
   tickets: [],
@@ -85,7 +85,7 @@ describe('Bestätigter Push und Zuordnung zum GitHub-PR', () => {
   it('bewahrt lokale Daten und verknüpft nur den tatsächlich geprüften Stand', async () => {
     const { link, gh, status } = setup(tmpdir())
     expect(await link()).toMatchObject({
-      value: { id: pr.id, title: pr.title, favorite: true, approval: null, github: { number: 45 } }
+      value: { id: pr.id, title: pr.title, favorite: true, approval: null, platform: { kind: 'github', number: 45 } }
     })
     expect(gh).toHaveBeenCalledWith(['api', '--hostname', 'github.com', 'repos/org/project/pulls/45'])
     expect(await link({ ...pr, local: false })).toEqual({ reason: 'forbidden' })

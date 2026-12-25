@@ -13,8 +13,16 @@ import EpicChips from './EpicChips.vue'
 import EpicStand from './EpicStand.vue'
 import type { FeatureStats } from '../../workflow/feature-list'
 
-/** `epic`: der Titel seines Epics für die Zeile „in <Epic>“ (flache Suche, workflow-board/49). */
-const props = defineProps<{ feature: Feature; stats: FeatureStats; epic?: string | undefined }>()
+/**
+ * `epic`: der Titel seines Epics für die Zeile „in <Epic>“ (flache Suche, workflow-board/49). `fastlane`: der Wert, den der
+ * Schalter zeigt, auch während er geschrieben wird (workflows/87).
+ */
+const props = defineProps<{
+  feature: Feature
+  stats: FeatureStats
+  epic?: string | undefined
+  fastlane?: boolean | undefined
+}>()
 
 const boardSessions = useWorkflowSessionsStore()
 const t = useMessages()
@@ -28,6 +36,7 @@ const attention = computed(() => boardSessions.attentionOf(props.feature.id))
       <span class="name">
         <strong>{{ feature.title }}</strong>
         <span v-if="feature.sunset" class="quiet-badge">{{ t.workflow.features.sunsetBadge }}</span>
+        <span v-if="fastlane" class="quiet-badge">{{ t.workflow.features.fastlane }}</span>
       </span>
       <span v-if="feature.description" class="description">{{ feature.description }}</span>
       <span v-if="epic" class="in-epic">{{ t.workflow.features.epics.inEpic }} <b>{{ epic }}</b></span>

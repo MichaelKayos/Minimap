@@ -280,6 +280,27 @@ describe('Fertig, wenn', () => {
     ])
   })
 
+  it('nennt geprüfte Bedingungen mit ihrer Frist (workflows/73)', () => {
+    const conditions = [
+      { kind: 'checks-passed' },
+      { kind: 'draft', draft: false },
+      { kind: 'label', label: 'done' },
+      { kind: 'review', verdict: 'approved' },
+      { kind: 'opened', branch: 'pflege/a' }
+    ]
+    const definition = prompts(['Prüfe'])
+    const completion = { kind: 'facts', pull: '{{start.pr}}', minutes: 60, conditions }
+    const nodes = definition.nodes.map((node) =>
+      'settings' in node ? { ...node, settings: { ...node.settings, completion } } : node
+    )
+    expect(doneLines(build({ definition: { ...definition, nodes } }))).toEqual([
+      '- [ ] Schritt 1: die CI des Pull Requests `{{start.pr}}` ist auf seinem aktuellen Commit grün, der Pull Request ' +
+        '`{{start.pr}}` ist kein Entwurf, der Pull Request `{{start.pr}}` hat das Label `done`, ein Review genehmigt ' +
+        'den aktuellen Commit des Pull Requests `{{start.pr}}` und ein neuer Pull Request vom Branch `pflege/a` ist ' +
+        'angelegt (Frist: 60 Minuten)'
+    ])
+  })
+
   it('ein Schritt nur auf dem Fehlerpfad steht nicht in der Checkliste', () => {
     const lines = doneLines(build({ definition: fixture('dienste') }))
     expect(lines.some((line) => line.includes('Schritt 12'))).toBe(false)

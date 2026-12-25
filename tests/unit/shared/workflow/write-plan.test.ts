@@ -129,6 +129,8 @@ describe('Namen und Ordner', () => {
   })
   it('featureShape: ohne spec, map und issues ist es kein Feature', () => {
     expect(featureShape({ folders: [], files: ['x.md'] }, undefined)).toBeUndefined()
+    // `releases/` mit nur `plan/` darin (releases/03, Festlegung 4).
+    expect(featureShape({ folders: ['plan'], files: [] }, undefined)).toBeUndefined()
     expect(featureShape({ folders: [], files: ['spec.md'] }, undefined)).toEqual({
       hasSpec: true,
       hasMap: false,
@@ -191,6 +193,12 @@ describe('Vermerk und Spezifikation', () => {
     expect(
       editedFeatureSpec(undefined, { title: 'T' }, { title: 'Neu', description: '', autopilot: true }, 'de')
     ).toMatch(/^---\ntitle: "Neu"\nautopilot: true\n---\n/)
+  })
+
+  it('editedFeatureSpec: ändert beide Markierungen in einem Schreiben (workflows/87)', () => {
+    const current = '---\ntitle: T\nautopilot: true\n---\n'
+    const input = { title: 'T', description: '', autopilot: false, fastlane: true }
+    expect(editedFeatureSpec(current, { title: 'T' }, input, 'de')).toBe('---\ntitle: T\nfastlane: true\n---\n')
   })
 })
 

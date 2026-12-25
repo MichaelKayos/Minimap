@@ -29,10 +29,10 @@ const languages: Language[] = ['de', 'en']
 const byId = (set: SessionTemplate[], id: string): SessionTemplate => set.find((template) => template.id === id)!
 
 describe('eingebauter Satz', () => {
-  it.each(languages)('hat in %s neunzehn Vorlagen mit stabilen IDs und Herkunft builtin', (language) => {
+  it.each(languages)('hat in %s zwanzig Vorlagen mit stabilen IDs und Herkunft builtin', (language) => {
     const set = builtinTemplates(language, config)
     expect(set.map(({ id }) => id)).toEqual([...builtinTemplateIds])
-    expect(set).toHaveLength(19)
+    expect(set).toHaveLength(20)
     expect(
       set.every(({ origin, name, description, prompt }) => origin === 'builtin' && name && description && prompt)
     ).toBe(true)

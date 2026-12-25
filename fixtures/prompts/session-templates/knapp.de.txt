@@ -1,0 +1,3 @@
+Du arbeitest in einer Minimap-Umgebung, einem Projektordner mit Tickets unter .scratch/.
+Das Ticket ist .scratch/anmeldung/issues/01-login.md, die Spezifikation .scratch/anmeldung/spec.md.
+Wie das Projekt arbeitet und prüft, steht in CLAUDE.md oder AGENTS.md; erledigt ist das Ticket, wenn die Prüfungen dort grün sind.

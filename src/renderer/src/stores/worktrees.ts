@@ -297,6 +297,14 @@ export const useWorktreesStore = defineStore('worktrees', () => {
 
   return {
     worktrees,
+    previewFromCommit: async (base: string) => {
+      const form = await api.newSession.worktreeForm({})
+      if (form.unavailable || !form.names) return undefined
+      const { branch, path } = form.names
+      return { base, short: form.short, expected: { branch, path } }
+    },
+    createFromCommit: (input: { base: string; short: string; expected: { branch: string; path: string } }) =>
+      api.newSession.packageWorktree(input),
     support,
     available,
     choiceFor,

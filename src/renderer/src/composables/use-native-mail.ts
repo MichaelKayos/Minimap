@@ -2,6 +2,7 @@ import { computed, ref, shallowRef, onScopeDispose, watch, nextTick } from 'vue'
 import type { SessionId } from '../../../shared/brands'
 import type { Session } from '../../../shared/session'
 import type { MailCommand, MailTarget, MailState } from '../../../shared/sessions/native-mail'
+import { isProjectStop } from '../../../shared/cli-calls/types'
 import { api } from '../app/api'
 import { useNativeChatStore } from '../stores/native-chat'
 import { useMessages } from './use-i18n'
@@ -137,6 +138,7 @@ export function useNativeMail(sessionId: SessionId, ready: () => boolean, focus:
       unsupported: t.value.unsupportedTarget,
       'rate-limited': t.value.quota
     }
+    if (isProjectStop(reason)) return words.value.failures.refusals[reason]
     const label = labels[reason]
     if (label) return label
     if (['wrong-account', 'permission-required', 'expired', 'revoked'].includes(reason)) return team.credentials

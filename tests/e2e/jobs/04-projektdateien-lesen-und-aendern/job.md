@@ -92,7 +92,7 @@ Datei: `datei-aendern-und-speichern.e2e.mjs`
 
 Datei: `canvas-bearbeiten.e2e.mjs`
 
-- **Auslöser:** In einer `.canvas` Knoten ziehen, per Doppelklick anlegen, vom Griff eine Kante ziehen; die Datei ändert sich von außen.
+- **Auslöser:** In einer `.canvas` Knoten ziehen, per Doppelklick anlegen, vom Griff eine Kante ziehen; in der Whiteboard-Bibliothek ein Board anlegen, darauf zeichnen, es als Vorlage sichern; die Datei ändert sich von außen.
 - **Ergebnis:** Jede Änderung steht in der Datei; eine Änderung von außen erscheint, ohne dass Knoten springen.
 - **Grenzen:** Maus im Fenster, Dateisystem (Schreiben über den Hauptprozess), Dateiwächter.
 
@@ -105,6 +105,18 @@ Datei: `canvas-bearbeiten.e2e.mjs`
 5. Vom rechten Griff an „Drei“ auf „Zwei“ ziehen → Datei: Kante `n3 → n2`.
 6. Die Datei ändert sich von außen → Knoten „Von außen geändert“.
 7. „Drei“ steht, wo er stand, auch in der Datei.
+
+### Journey (Abzweig, Dateien der Whiteboard-Bibliothek): Ein Board der Bibliothek behält Gruppe und Strich; als Vorlage gesichert, beginnt ein neues Board mit demselben Strich
+
+1. Umgebung Nordlicht öffnen, Ribbon „Whiteboards“ → Kachel „plan“.
+2. „Neue Gruppe“, „Planung“ → in der Seitenleiste, ohne Board.
+3. „Neues Whiteboard“, „Skizze“, die Gruppe steht schon da → der leere Editor, „Rückgängig“ gesperrt.
+4. P, einen Strich ziehen → Datei: ein Strich.
+5. M, den Strich mit Enter wählen, Pfeil rechts → Datei: 10 weiter rechts.
+6. „Alle Whiteboards“ → Kachel „Skizze“ mit „Planung“.
+7. Rechtsklick, „Als Vorlage sichern …“, „Ablauf“ → unter „Vorlagen“.
+8. Rechtsklick, „Verwenden …“, „Zweite“ → der Editor mit dem Strich.
+9. Beide Dateien haben denselben Strich.
 
 ## 4. Dateien löschen
 
@@ -234,3 +246,22 @@ Datei: `ordner-importieren.e2e.mjs`
 2. Überschreiben wählen und das Ergebnis im Verlauf prüfen.
 3. Eine neue Datei bearbeiten, Minimap neu starten und den Verlauf öffnen.
 4. Rückgängig machen. Die frühere Fassung der überschriebenen Datei und die lokale Bearbeitung sind vorhanden, das Protokoll ist entfernt. Die Quelle bleibt unverändert.
+
+## 9. Ein Diagramm als Story lesen
+
+Datei: `diagramm-als-story-lesen.e2e.mjs`
+
+- **Auslöser:** Klick auf eine Datei auf `.diagrams.json` im Explorer; die Datei ändert sich von außen; ein Beleg wird angeklickt; die Kern-Erweiterung „Diagramme“ geht aus oder an.
+- **Ergebnis:** Das Feld zeigt die Schritte der Story mit Bild, ein Beleg öffnet seine Quelle an der Zeile. Ist die Erweiterung aus, öffnet die Datei als Text.
+- **Grenzen:** Vorschau aus dem Hauptprozess, Dateiwächter, CSP des Fensters (Bild als `blob:`), Schalter der Erweiterungen.
+
+### Journey: Eine Diagrammdatei zeigt ihre Schritte in Bildern, ein Beleg öffnet seine Zeile; abgeschaltet steht der Text da
+
+1. `nordlicht.diagrams.json` und `beleg.ts` in Nordlicht, Umgebung öffnen → die Datei im Explorer.
+2. Die Datei öffnen → Schritt 1 mit seinem Bild.
+3. „Weiter“ → Schritt 2 mit seinem Bild.
+4. Die Datei ändert sich von außen → die neue Überschrift, weiter Schritt 2.
+5. „Belege“, die Stelle anklicken → die Quelle im Editor, die Schreibmarke in Zeile 40.
+6. „Einstellungen“, „Erweiterungen“, „Diagramme“ abhaken → „aus“.
+7. Die Datei öffnen → ihr Text im Editor, keine Story.
+8. „Diagramme“ anhaken, die Datei öffnen → wieder Schritt 1 mit seinem Bild.

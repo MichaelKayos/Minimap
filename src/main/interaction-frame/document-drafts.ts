@@ -13,7 +13,7 @@
  * wenn der Inhalt schon beim Anlegen geprüft wurde.
  */
 import * as v from 'valibot'
-import { childEntry, ROOT_ENTRY, type AbsolutePath } from '../../shared/brands'
+import { absolutePathSchema, childEntry, ROOT_ENTRY, type AbsolutePath } from '../../shared/brands'
 import type { DocumentDraft } from '../../shared/interactions/document-draft'
 import {
   fitsDocument,
@@ -69,7 +69,6 @@ type DraftSource = (
 ) => DocumentDraft | DraftRefusal | undefined
 
 /** Der Arbeitsordner aus dem gespeicherten Besitzer einer Frage, als Wurzel des Ports. */
-const rootSchema = v.pipe(v.string(), v.nonEmpty(), v.brand('AbsolutePath'))
 
 /** Die beantwortete Fragerunde mit Dokument (Ticket 16, 38). */
 const grillingDraft: DraftSource = (interaction, version, words, target) => {
@@ -123,7 +122,7 @@ function linkedTicket(link: LinkTarget): DocumentTarget | null {
 /** Der Arbeitsordner der Frage; für ein verknüpftes Ticket die Umgebung. */
 function rootOf(interaction: Interaction, linked: boolean): PlacedDraft['root'] | undefined {
   const { environmentId, workdir } = interaction.owner
-  const root = v.safeParse(rootSchema, linked ? environmentId : (workdir ?? environmentId))
+  const root = v.safeParse(absolutePathSchema, linked ? environmentId : (workdir ?? environmentId))
   return root.success ? root.output : undefined
 }
 

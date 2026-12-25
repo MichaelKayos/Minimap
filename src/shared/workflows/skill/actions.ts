@@ -47,7 +47,10 @@ function actionLines(r: Render, node: WorkflowNode, action: ServiceAction): stri
     case 'script':
       return shellLines(r, node, action)
     case 'file':
-      return [r.t.file(code(action.target)), longText(r, node, action.text, 'exact')]
+      return [
+        action.decision ? r.t.row(code(action.target), code(action.decision.heading)) : r.t.file(code(action.target)),
+        longText(r, node, action.text, 'exact')
+      ]
     case 'ticket':
       return [r.t.ticket(code(action.target)), longText(r, node, action.text, 'exact')]
     case 'message':

@@ -5,6 +5,9 @@ import { coreEventNames } from '../contract/events'
 import { extEventNameSchema } from '../contract/events/extension'
 import { fitsWhere } from '../contract/events/fits-where'
 import { whereSchema } from '../contract/events/where'
+import { PAYLOAD_FIELDS, PAYLOAD_KEY } from '../contract/events/define'
+import { readFactsMarker } from './facts'
+import { fieldName } from './settings'
 import type { WorkflowDefinition } from './model'
 
 const owner = v.optional(v.pipe(v.string(), v.regex(/^human:[a-z0-9-]+$/)))
@@ -47,18 +50,33 @@ export type WatchedEvent = v.InferOutput<(typeof events)[number]>
  * Ein Ereignis des Katalogs (architecture/129): des Kerns, einer Kern-Erweiterung oder `ext.<id>.*`, mit dem Filter
  * `where` als Daten (`shared/contract/events/where.ts`). Der Filter muss zur Nutzlast passen (`fitsWhere`).
  */
+const eventFields = {
+  kind: v.literal('event'),
+  owner,
+  event: v.union([v.picklist(coreEventNames), extEventNameSchema]),
+  where: v.optional(whereSchema)
+}
 const catalogEvent = v.pipe(
+  v.strictObject(eventFields),
+  v.check((value) => fitsWhere(value.event, value.where))
+)
+/**
+ * Als Startauslöser liefert ein Ereignis auch Eingaben (workflows/72): `inputs` ordnet dem Namen eines Startfelds ein
+ * Feld der Nutzlast zu. Hier zählt nur die Form; ob beide Felder da sind und ihre Typen passen, sagt `fitsInputs`
+ * (`./trigger-inputs.ts`), weil die Startfelder in der Definition stehen.
+ */
+const startEvent = v.pipe(
   v.strictObject({
-    kind: v.literal('event'),
-    owner,
-    event: v.union([v.picklist(coreEventNames), extEventNameSchema]),
-    where: v.optional(whereSchema)
+    ...eventFields,
+    inputs: v.optional(
+      v.pipe(v.record(fieldName, v.pipe(v.string(), v.regex(PAYLOAD_KEY))), v.maxEntries(PAYLOAD_FIELDS))
+    )
   }),
   v.check((value) => fitsWhere(value.event, value.where))
 )
 export const triggerSchema = v.variant('kind', [
   ...events,
-  catalogEvent,
+  startEvent,
   v.strictObject({ kind: v.literal('manual'), owner }),
   schedule,
   v.strictObject({ kind: v.literal('completion'), owner, workflowId: v.pipe(v.string(), v.regex(/^\S+$/)) })
@@ -89,8 +107,9 @@ export const waitMarker = v.pipe(
   v.parseJson(),
   v.strictObject({ wait: v.literal(true), stamp: v.string(), due: v.number() })
 )
+/** Eine Frage, die Minimap selbst beantwortet, auch die nach geprüften Bedingungen (workflows/73). */
 export function automaticQuestion(text: string) {
-  return v.is(waitMarker, text)
+  return v.is(waitMarker, text) || readFactsMarker(text) !== undefined
 }
 
 export function triggerOf(definition: WorkflowDefinition) {
@@ -105,11 +124,11 @@ export function scheduleDue(trigger: Extract<Trigger, { kind: 'schedule' }>, nex
   const interval = trigger.minutes * 60000
   const count = Math.max(0, Math.floor((now - next) / interval) + 1)
   const late = now - next > 30000
-  if (!count || (late && trigger.missed === 'ask')) return { times: [], next, missed: count }
+  if (!count || (late && trigger.missed === 'ask')) return { times: [], next, missed: count, late }
   const take = late ? { skip: 0, latest: 1, bounded: trigger.limit, ask: 0 }[trigger.missed] : 1
   const after = next + interval * count
   const length = Math.min(take, count)
-  return { times: Array.from({ length }, (_, i) => after - (length - i) * interval), next: after, missed: 0 }
+  return { times: Array.from({ length }, (_, i) => after - (length - i) * interval), next: after, missed: 0, late }
 }
 
 export function detects(kind: WatchedEvent['kind'], previous: string, current: string) {

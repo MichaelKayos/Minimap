@@ -1,10 +1,9 @@
 /**
  * Haupt-Teil der Interaktionsseiten (agent-driven-interactions, wie die Inbox in erweiterungen/08; vorher im
- * Zusammenbau): `provides` baut Controller, Gateway, Vorbereitung je Lauf und den App-Rahmen mit seinem
- * Browser-Host, `routes` meldet den Bereich `interactions` an, `contributes` gibt dem Kern die Vorbereitung eines
- * Laufs für den MCP-Server `minimap-interactions` und die Frage, ob eine Seite ein Gast ist. Abgeschaltet endet all
- * das mit dem Bereich der Erweiterung: Kein Lauf bekommt den Server, kein Gast bleibt offen; der Speicher in den
- * App-Daten bleibt, wie er ist.
+ * Zusammenbau): `provides` baut Controller und App-Rahmen mit seinem Browser-Host, `routes` meldet den Bereich
+ * `interactions` an, `operations` gibt Agenten die Werkzeuge am Server `minimap` (agenten-zugriff/26), `contributes`
+ * sagt dem Kern, ob eine Seite ein Gast ist. Abgeschaltet endet all das mit dem Bereich der Erweiterung: Kein Lauf hat
+ * die Werkzeuge, kein Gast bleibt offen; der Speicher in den App-Daten bleibt, wie er ist.
  */
 import type { SystemHost } from '../../../host'
 import { messages } from '../../../../shared/i18n/current'
@@ -16,7 +15,8 @@ import type { StudioProfile } from '../../../ports/studio-profile'
 import type { HostPlatform } from '../../../ports/host-platform'
 import type { Logger } from '../../../ports/logger'
 import type { WindowRegistry } from '../../../ports/window-registry'
-import type { EnvironmentOpener } from '../../../environment'
+import type { LiveRun } from '../../../agent-api'
+import type { SessionServerFiles } from '../../../ports/session-server-files'
 import { createTemplateLibrary, interactionAccessOf } from '../../../interaction-mcp'
 import { pathPlatformFor, sameFolder } from '../../../../shared/path-containment'
 import {
@@ -48,7 +48,8 @@ import { routeStyleRules } from '../../routes/style-rules'
 import type { CoreFields } from '../core-fields'
 import type { CoreContext } from '../core-context'
 import { defineMainPlugin, type PluginScope } from '../define'
-import { composeInteractions, placesOf, type InteractionPorts } from './parts'
+import { composeInteractions, type InteractionPorts } from './parts'
+import { interactionHandlers, interactionsOn } from './operations'
 import { studioExchangeOf } from './studio-exchange'
 
 /** Was der Teil aus dem Zusammenbau braucht; `routeAll` prüft beim Übersetzen, dass `RouteDependencies` es hat. */
@@ -62,10 +63,12 @@ interface InteractionParts {
   appFiles: AppFiles
   log: Logger
   registry: WindowRegistry
-  opener: Pick<EnvironmentOpener, 'recentEnvironments'>
-  worktrees: { rootsOf(environmentPath: string): readonly string[] }
+  /** Die Läufe mit gültigem Token der Agenten-API. */
+  agentRuns?: (() => readonly LiveRun[]) | undefined
+  /** Gibt es ihn, kann dieser Build den Server `minimap` für eigene Sessions starten. */
+  sessionServerFiles?: Pick<SessionServerFiles, 'start'> | undefined
   scopes: Pick<ConnectionScopes, 'scopeOf'>
-  /** Die globale Vorgabe `interactionsDefault` (Ticket 10) und der Skill `interactionsSkill` (Ticket 14). */
+  /** Die globale Vorgabe `interactionsDefault` (Ticket 10). */
   settings: Pick<Settings, 'get' | 'onSet'>
   /**
    * Die Dateien der Umgebung: Lesen und Schreiben der Spezifikation bei der Übernahme (Ticket 16); Ordner und
@@ -112,19 +115,15 @@ function provideInteractions(parts: InteractionParts, scope: PluginScope<typeof 
       appFiles: parts.appFiles,
       log: parts.log,
       own,
-      places: () => placesOf(parts),
+      runs: () => parts.agentRuns?.() ?? [],
       globalDefault,
-      skill: () => parts.settings.get('interactionsSkill'),
       library
     }
   )
   const frame = composed.frame({ scopeOf: parts.scopes.scopeOf, changed: notify.questions })
   // Wahl je Umgebung oder Vorgabe geändert: Jedes Fenster liest seinen Stand neu (Ticket 10); offene Aufrufe einer
-  // Umgebung, die jetzt aus ist, enden (R8).
-  const changed = () => {
-    composed.gateway.recheck()
-    notify.access()
-  }
+  // Umgebung, die jetzt aus ist, beendet das Tor (R8, `interactionsOn`).
+  const changed = notify.access
   const unlisten = parts.settings.onSet((key) => {
     if (key === 'interactionsDefault') changed()
   })
@@ -132,7 +131,11 @@ function provideInteractions(parts: InteractionParts, scope: PluginScope<typeof 
   // Eine neue Definition eines Agenten (Ticket 59) erscheint im Katalog „Komponenten“ jedes Fensters (Ticket 60).
   const unsaved = composed.components.onSaved(notify.library)
   own({ dispose: () => void unsaved() })
-  const access = interactionAccessOf(composed.settings, { available: !!composed.launch, globalDefault, changed })
+  const access = interactionAccessOf(composed.settings, {
+    available: !!parts.sessionServerFiles,
+    globalDefault,
+    changed
+  })
   // Die Übernahme in die Spezifikation schreibt nur nach Bestätigung im Rahmen (Ticket 16).
   const adoption = createDocumentAdoption({
     files: parts.files,
@@ -200,8 +203,6 @@ function provideInteractions(parts: InteractionParts, scope: PluginScope<typeof 
 export const interactionsMain = defineMainPlugin(interactionsWithContract, {
   fields: {
     ports: {
-      canonicalPath: true,
-      interactionsTool: true,
       interactionGuests: true,
       interactionPackages: true,
       interactionSnapshots: true,
@@ -216,8 +217,8 @@ export const interactionsMain = defineMainPlugin(interactionsWithContract, {
     appFiles: true,
     log: true,
     registry: true,
-    opener: { recentEnvironments: true },
-    worktrees: { rootsOf: true },
+    agentRuns: true,
+    sessionServerFiles: { start: true },
     scopes: { scopeOf: true },
     settings: { get: true, onSet: true },
     files: { readText: true, update: true, makeFolder: true, createExclusive: true, remove: true, list: true },
@@ -295,15 +296,15 @@ export const interactionsMain = defineMainPlugin(interactionsWithContract, {
       changed: provided.notify.library
     })
   }),
+  operations: ({ provided }) => interactionHandlers(provided.agentController),
+  operationsOn: interactionsOn,
   contributes: {
-    interactionLaunch: ({ provided }, run) => provided.launch?.prepare(run) ?? Promise.resolve(undefined),
-    interactionSessions: ({ provided }) => provided.launch?.sessions,
     isGuest: ({ provided }, page) => provided.frame.isGuest(page),
     // Wartende Workflow-Zweige lesen benannte Entscheidungen, nie den Speicher (Ticket 22).
     workflowDecisions: ({ provided }) => provided.workflowDecisions,
-    // Vor dem Abschalten fragen, solange eine Session über das Gateway verbunden ist (wie die Inbox mit ihren Turns);
-    // nicht beim Beenden: Dort fragt der Kern schon nach den laufenden Sessions selbst.
-    switchOffWork: ({ provided }) => provided.gateway.live(),
+    // Vor dem Abschalten fragen, solange eine Session die Werkzeuge hat (wie die Inbox mit ihren Turns); nicht beim
+    // Beenden: Dort fragt der Kern schon nach den laufenden Sessions selbst.
+    switchOffWork: ({ provided }) => provided.agentRuns.live(),
     closing: (_own, count) => messages().interactions.closing(count)
   }
 })

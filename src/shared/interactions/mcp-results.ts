@@ -4,10 +4,11 @@
  * damit Fake und echter Controller dieselbe Form liefern. `create_interaction`
  * und `wait_for_response` geben eine `InteractionView` aus `delivery.ts`.
  */
+import { AGENT_API_SERVER } from '../agent-api/server-identity'
 import { DOCS_VERSION } from './docs/paths'
 import { CONTRACT_VERSION, type InteractionEvent } from './events'
 import { interactionIdFrom, type InteractionId } from './ids'
-import { INTERACTION_TOOLS, INTERACTIONS_SERVER } from './mcp'
+import { INTERACTION_TOOLS } from './mcp'
 import { MAX_WAIT_MS, type Interaction, type InteractionState } from './interaction'
 import { LEVELS, PURPOSES, WAIT_MODES, type Level, type Purpose, type WaitMode } from './purposes'
 import { QUICK_TYPE_NAMES } from './quick'
@@ -92,7 +93,7 @@ export function interactionCapabilities(scope: CapabilityScope = FULL_SCOPE) {
   return {
     contract: CONTRACT_VERSION,
     docs: DOCS_VERSION,
-    server: INTERACTIONS_SERVER,
+    server: AGENT_API_SERVER.name,
     tools: [...INTERACTION_TOOLS],
     purposes: [...scope.purposes],
     modes: [...scope.modes],

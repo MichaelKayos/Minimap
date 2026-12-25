@@ -19,6 +19,7 @@ import { tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { skipAllIf } from '@tests/support/skip'
+import { absolutePath } from '@src/shared/brands'
 import table from '@fixtures/platform/process-tree.json'
 import { unixPty } from '@src/main/adapters/node-pty/unix'
 import { createUnixPlatform } from '@src/main/adapters/platform/unix'
@@ -118,7 +119,8 @@ async function measure(test: TreeCase, shellPath: string): Promise<void> {
     resolveScript: '',
     fallbackLocale: 'C.UTF-8',
     managedSettingsDir: '',
-    desktopSessionsDirs: () => []
+    desktopSessionsDirs: () => [],
+    defaultProfileDirs: () => ({ userData: absolutePath('/daten'), sandboxes: absolutePath('/daten/sandboxes') })
   })
   // Noch nicht aufgelöst: Die Startzeile geht über die Login-Shell.
   const { file, args } = platform.claudeTerminal(table.args)

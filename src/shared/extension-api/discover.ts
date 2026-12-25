@@ -14,6 +14,7 @@
  *   Lader mit dem Inhalts-Hash (`./trust.ts`, erweiterungen/11).
  */
 import type { FailureReason } from '../plugins/failure'
+import { compareVersions } from '../util/semver'
 import { readManifest, type ExtensionManifest } from './manifest'
 
 /** Warum erneut gefragt wird: neu im Ordner oder seit dem Vertrauen geändert (Q7). */
@@ -77,32 +78,6 @@ interface Rules {
   readonly reservedFiles?: readonly string[]
   /** Die Version der App. */
   readonly appVersion: string
-}
-
-/** Ein Teil der Vorab-Kennung: Zahlen als Zahl, sonst als Text; Zahlen stehen vor Text (Semver 2.0, §11). */
-function comparePart(a: string, b: string): number {
-  const [x, y] = [/^\d+$/.test(a), /^\d+$/.test(b)]
-  if (x && y) return Number(a) - Number(b)
-  if (x !== y) return x ? -1 : 1
-  return a < b ? -1 : a > b ? 1 : 0
-}
-
-/** Die Vorab-Kennungen Teil für Teil; bei gleichem Anfang hat die längere Vorrang (Semver 2.0, §11). */
-function comparePrerelease(a: string, b: string): number {
-  const [pa, pb] = [a.split('.'), b.split('.')]
-  const order = pa.map((part, i) => comparePart(part, pb[i] ?? '')).slice(0, pb.length)
-  return order.find((one) => one !== 0) ?? pa.length - pb.length
-}
-
-function compareVersions(a: string, b: string): number {
-  const [coreA = '', preA] = a.split(/-(.*)/s)
-  const [coreB = '', preB] = b.split(/-(.*)/s)
-  const [na, nb] = [coreA.split('.').map(Number), coreB.split('.').map(Number)]
-  const core = [0, 1, 2].map((i) => (na[i] ?? 0) - (nb[i] ?? 0)).find((one) => one !== 0)
-  if (core !== undefined) return core
-  // Eine Vorabversion steht vor ihrer Version.
-  if (preA === undefined || preB === undefined) return Number(preA === undefined) - Number(preB === undefined)
-  return comparePrerelease(preA, preB)
 }
 
 /** Ob `version` neuer ist als `than` (Semver mit Vorabversion). */

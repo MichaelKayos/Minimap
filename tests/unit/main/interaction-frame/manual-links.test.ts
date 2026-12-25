@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { createManualLinks } from '@src/main/interaction-frame/manual-links'
 import { APP_FILES } from '@src/main/ports/app-data'
 import { MAX_MANUAL_LINKS } from '@src/shared/interactions/links'
-import { fakeAppData, memoryAppData } from '../../../fakes/app-data'
+import { failingAppData, memoryAppData } from '../../../fakes/app-data'
 import { interactionProfileOf } from '@tests/fakes/interaction-profile'
 
 const ticket = { kind: 'ticket', path: '.scratch/board/issues/19-projekt.md' } as const
@@ -43,14 +43,7 @@ describe('Verknüpfungen von Hand (Ticket 19)', () => {
   })
 
   it('ein unlesbarer Speicher gilt als leer und nimmt nichts an', () => {
-    const broken = fakeAppData({
-      read: () => {
-        throw new Error('EIO')
-      },
-      update: () => {
-        throw new Error('EIO')
-      }
-    })
+    const broken = failingAppData({ read: 'io', write: 'io' })
     const links = createManualLinks(interactionProfileOf(broken).links)
     expect(links.list(['int-1'])).toEqual({ 'int-1': [] })
     expect(links.set('int-1', ticket, true)).toEqual({ reason: 'unavailable' })

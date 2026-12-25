@@ -51,8 +51,8 @@ Datei: `chat-beginnen.e2e.mjs`
 2. „Neue Unterhaltung“ → Dialog, die Tastatur ist im Textfeld.
 3. „Erste Frage“, Teilnehmer „Prüfer“ → angehakt.
 4. „Senden“ → Chat „Erste Frage“ offen.
-5. „Zweite Frage“ ins Feld „Nachricht“, Strg+Enter → steht im Chat.
-6. Neuer Chat-Ordner → beide Nachrichten, von `human:owner`.
+5. „Zweite Frage“ ins Feld „Nachricht“, Priorität „Dringend“, Strg+Enter → steht im Chat mit „Dringend“, die Auswahl wieder auf „Normal“.
+6. Neuer Chat-Ordner → beide Nachrichten, von `human:owner`, nur die zweite mit `priority: urgent`.
 
 ## 3. Einen Chat abschließen
 
@@ -104,6 +104,8 @@ Andere Grenze: Fokus im Fenster (Tastatur), schmales Fenster mit einer Spalte.
 7. „Tastaturentwurf“ ins Feld „Nachricht“ → die Tastatur ist dort.
 8. Enter auf „Zurück zur Liste“ → der Chat in der Liste hat den Fokus.
 9. Enter auf den Chat → der Entwurf ist noch da.
+10. Taste 2 auf der Frage → „Später“ ist gewählt.
+11. Enter auf der Frage → die Frage ist zu.
 
 ## 5. Eine Frage vertagen
 
@@ -196,18 +198,26 @@ Datei: `arbeit-weitergeben.e2e.mjs`
 
 Datei: `autopilot-fortsetzen.e2e.mjs`
 
-- **Auslöser:** Der Orchestrator eines Autopilot-Laufs fragt in der Inbox; der Nutzer antwortet.
+- **Auslöser:** Der Orchestrator eines Autopilot-Laufs schreibt `**Frage:**` ins Ticket; der Nutzer antwortet in der Inbox.
 - **Ergebnis:** Der angehaltene Lauf geht weiter: `claude --bg --resume <Session> -- <Antwort>`, die Session arbeitet.
-- **Grenzen:** Dateisystem (Lauf, Archiv, Transkript, `agents.json`), Start von `claude --bg` (Ersatz-CLI schreibt den Aufruf mit), Fenster.
+- **Grenzen:** Dateisystem (Verlauf des Autopiloten, Ticket, Archiv, Transkript, `agents.json`), Start von `claude --bg` (Ersatz-CLI schreibt den Aufruf mit), Fenster.
 
 ### Journey: Die Antwort aus der Inbox setzt den angehaltenen Autopilot-Lauf mit genau diesem Text fort
 
-1. Orchestrator frei im Hintergrund, Lauf und Frage von außen, Umgebung Nordlicht öffnen → der Lauf wartet.
-2. „Zurück zu den Sessions“ → die Frage unter „Was dich braucht“.
-3. Frage öffnen, Antwort schreiben → steht im Feld.
-4. „Antworten“ → der Lauf ist fortgesetzt.
-5. Mitschrift → `--bg --resume <Session> -- <Antwort>`.
-6. `agents.json` → die Session ist `busy`.
+1. Lauf im Verlauf des Autopiloten, sein Orchestrator arbeitet im Hintergrund; Minimap neu starten, Nordlicht öffnen.
+2. „Autopilot aus“ → das Ticket unter „In Arbeit“, *läuft*.
+3. `**Frage:**` im Ticket, Zug beendet → *wartet auf Entscheidung*, die Session ist angehalten.
+4. „Schließen“ → die Frage unter „Was dich braucht“.
+5. „Autopilot aus“, „Zur Frage“ → die Inbox zeigt sie.
+6. Antwort schreiben → steht im Feld.
+7. „Antworten“ → Mitschrift `--bg --resume <Session> -- <Antwort>`.
+8. `agents.json` → die Session ist `busy`.
+
+### Journey: Zeigt das Raster den Autopilot-Lauf, trennt erst die Antwort sein Terminal und setzt ihn fort
+
+Dieselben Schritte ohne Archiveintrag: Das Raster zeigt die Session, `claude attach` läuft. Nach Schritt 3 und bis zur
+Antwort bleibt sie angehängt und unberührt (`active` im Speicher der Rückfragen). Nach Schritt 8 hängt das Raster das
+Terminal wieder an: ein zweiter Start von `claude attach`.
 
 ## 9. Agenten einrichten
 

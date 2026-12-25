@@ -33,6 +33,7 @@ const messageDocument = v.looseObject({
   expects_response: message.expectsResponse,
   context: message.context,
   continuation: message.continuation,
+  priority: message.priority,
   round: message.round,
   question: message.question,
   question_action: message.questionAction

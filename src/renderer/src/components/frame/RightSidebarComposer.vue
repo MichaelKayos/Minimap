@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import { isClaudeInstance } from '../../../../shared/accounts/instance'
 import { computed, onMounted, provide, useTemplateRef, watch } from 'vue'
 import { pageAwareKey } from '../../composables/use-page-context'
-import { targets } from '../../../../shared/provider-settings'
+import { isCallRefusal } from '../../../../shared/cli-calls/types'
 import { useMessages } from '../../composables/use-i18n'
 import { useEnvironmentStore } from '../../stores/environment'
 import { useSidebarChatStore } from '../../stores/sidebar-chat'
@@ -17,7 +18,8 @@ const status = computed(() => {
   if (chat.problem === 'start-failed') return words.value.startFailed
   if (chat.problem === 'denied') return t.value.failures.common.executionDenied
   if (chat.problem === 'unavailable')
-    return chat.provider === targets.claudeChat.instanceId ? words.value.claude.unavailable : words.value.unavailable
+    return isClaudeInstance(chat.provider) ? words.value.claude.unavailable : words.value.unavailable
+  if (isCallRefusal(chat.problem)) return t.value.failures.refusals[chat.problem]
   if (chat.checking) return words.value.checking
   return undefined
 })

@@ -1,17 +1,15 @@
 /**
- * Ein Pfad vom Modell als Eintrag im Arbeitsordner (G4). Hier nur die Form: relativ, mit `/`, ohne `..`; ein
- * absoluter Pfad zählt nur, wenn er im Arbeitsordner beginnt, unter Windows ohne Groß und klein (`c:\` wie `C:\`). Ob das Ziel nach dem Auflösen aller Verweise dort
- * liegt, prüft der Datei-Port bei jedem Aufruf selbst (`resolve` in `adapters/node-files/resolve.ts`).
+ * Ein Pfad vom Modell als Eintrag im Arbeitsordner (G4). Hier nur die Form: relativ mit `/` oder absolut, wenn er im
+ * Arbeitsordner beginnt, unter Windows ohne Groß und klein (`c:\` wie `C:\`). `.` und `..` sind aufgelöst, bevor
+ * jemand urteilt: `src/../plan.md` liegt drinnen, nur was wirklich hinausführt, ist `outside`. Ob das Ziel nach dem
+ * Auflösen aller Verweise dort liegt, prüft der Datei-Port bei jedem Aufruf selbst (`resolve` in
+ * `adapters/node-files/resolve.ts`).
  */
-import { ROOT_ENTRY, type AbsolutePath, type EntryPath } from '../../shared/brands'
+import { childEntry, ROOT_ENTRY, type AbsolutePath, type EntryPath } from '../../shared/brands'
 import type { Refused } from '../../shared/file-problem'
 import { entryInside, type PathPlatform } from '../../shared/path-containment'
-import { relativePath } from '../../shared/workflow/paths'
-
-const slashed = (value: string): string => value.trim().replace(/\\/g, '/')
-
-/** Ein absoluter Pfad unter Windows: mit Laufwerk oder als UNC-Freigabe. */
-const WINDOWS_ABSOLUTE = /^([A-Za-z]:)?[\\/]/
+import { entryNamesAllowed } from '../../shared/workflow/paths'
+import type { ToolContext } from '../ports/local-tools'
 
 /**
  * Die Pfadregeln für den Arbeitsordner, an seiner Form erkannt: Laufwerk oder UNC-Freigabe heißt Windows, sonst
@@ -20,25 +18,49 @@ const WINDOWS_ABSOLUTE = /^([A-Za-z]:)?[\\/]/
  */
 export const pathRulesOf = (folder: string): PathPlatform => (/^([A-Za-z]:[\\/]|\\\\)/.test(folder) ? 'win32' : 'posix')
 
-/** Der Eintrag zu `value`; `''` und `.` sind der Arbeitsordner selbst, nur mit `allowRoot`. */
+/** Ein Pfad mit eigener Wurzel: `/…`, unter Windows auch ein Laufwerk (`c:a.md` zählt von dessen Ordner) oder UNC. */
+const isRooted = (path: string, platform: PathPlatform): boolean =>
+  platform === 'win32' ? /^(?:[\\/]|[a-z]:)/i.test(path) : path.startsWith('/')
+
+/** Die Namen eines relativen Pfads ohne `.` und `..`; `undefined`, wenn er über den Anfang hinausführt. */
+function plainNames(path: string): string[] | undefined {
+  const names: string[] = []
+  for (const name of path.split(/[\\/]/)) {
+    if (name === '' || name === '.') continue
+    if (name !== '..') names.push(name)
+    else if (names.pop() === undefined) return undefined
+  }
+  return names
+}
+
+/**
+ * Der Eintrag zu `value`; `''` und `.` sind der Arbeitsordner selbst, nur mit `allowRoot`. `alias`: derselbe Ordner in
+ * der Schreibung, unter der ihn der Auftrag nennt, etwa über einen Verweis. Ein Name, den Windows nicht kennt (`a:b.md`,
+ * `*.ts`), ist dort eine ungültige Eingabe, anderswo ein gewöhnlicher Name.
+ */
 export function entryOf(
   folder: AbsolutePath,
   value: string,
   allowRoot: boolean,
-  platform: PathPlatform = pathRulesOf(folder)
-): EntryPath | Refused<'outside' | 'not-a-file'> {
-  // Laufwerk und Ordner vergleicht Windows ohne Groß und klein (`containsPath`); sonst gilt der Vergleich unten.
+  platform: PathPlatform = pathRulesOf(folder),
+  alias?: AbsolutePath
+): EntryPath | Refused<'outside' | 'not-a-file' | 'invalid-input'> {
+  const path = value.trim()
+  const rooted = isRooted(path, platform)
+  // Auch `../projekt/a.md` bleibt drinnen; das zeigt erst der volle Pfad.
+  const names = rooted ? undefined : plainNames(path)
+  const full = rooted ? path : `${folder}/${path.replaceAll('\\', '/')}`
   const inside =
-    platform === 'win32' && WINDOWS_ABSOLUTE.test(value.trim()) && entryInside(folder, value.trim(), 'win32')
-  let path = slashed(typeof inside === 'string' ? inside : value)
-  const base = slashed(folder).replace(/\/+$/, '')
-  if (path === base) path = ''
-  else if (path.startsWith(`${base}/`)) path = path.slice(base.length + 1)
-  if (path === '.' || path === './') path = ''
-  const entry = relativePath(path, allowRoot)
-  if (entry !== undefined) return entry
-  return path.replace(/^(\.\/)+/, '').replace(/\/+$/, '') === '' ? { reason: 'not-a-file' } : { reason: 'outside' }
+    names?.join('/') ?? entryInside(folder, full, platform) ?? (rooted && alias && entryInside(alias, path, platform))
+  if (typeof inside !== 'string') return { reason: 'outside' }
+  if (inside === '') return allowRoot ? ROOT_ENTRY : { reason: 'not-a-file' }
+  if (inside.includes('\0') || !entryNamesAllowed(inside, platform)) return { reason: 'invalid-input' }
+  return childEntry(ROOT_ENTRY, ...inside.split('/')) ?? { reason: 'invalid-input' }
 }
+
+/** Der Eintrag zu einem Pfad des Modells im Lauf `context`. */
+export const entryIn = ({ folder, alias }: Pick<ToolContext, 'folder' | 'alias'>, path: string, allowRoot = false) =>
+  entryOf(folder, path, allowRoot, undefined, alias)
 
 /** Der Ordner über einem Eintrag. */
 export const parentEntry = (entry: EntryPath): EntryPath =>

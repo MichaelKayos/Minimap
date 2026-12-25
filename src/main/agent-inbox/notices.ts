@@ -3,18 +3,21 @@ import type { InboxSnapshot } from '../../shared/agent-inbox/model'
 import type { InboxAttentionItem } from '../../shared/agent-inbox/questions'
 import type { DeliverySnapshot } from '../../shared/agent-inbox/delivery'
 import { initialMemory, type NoticeKind } from '../../shared/agent-inbox/view-memory'
+import { inQuietHours } from '../../shared/agent-inbox/quiet-hours'
 import type { InboxProfile } from '../ports/inbox-profile'
 
 export function readInboxMemory(data: InboxProfile, path: AbsolutePath) {
   return data.view(path)
 }
 
-type Item = { key: string; threadId: string; kind: NoticeKind }
+type Item = { key: string; threadId: string; kind: NoticeKind; urgent?: boolean }
 type Memory = ReturnType<typeof initialMemory>
 interface Parts {
   show: (count: number) => void
   read: (root: AbsolutePath) => Memory
   focused: () => AbsolutePath | undefined
+  /** Die Uhr der Ruhezeit; ohne Angabe die des Systems. */
+  now?: () => number
 }
 const kinds: Record<InboxAttentionItem['kind'], NoticeKind> = {
   question: 'question',
@@ -22,6 +25,14 @@ const kinds: Record<InboxAttentionItem['kind'], NoticeKind> = {
   approval: 'approval',
   'permission-required': 'approval',
   limit: 'failure',
+  stuck: 'failure',
+  'signed-out': 'failure',
+  'rate-limited': 'failure',
+  'account-missing': 'failure',
+  'account-duplicate': 'failure',
+  'account-unreachable': 'failure',
+  'account-off': 'failure',
+  'project-unknown': 'failure',
   failed: 'failure',
   uncertain: 'failure'
 }
@@ -34,7 +45,8 @@ function events(scan: InboxSnapshot, delivery: DeliverySnapshot | undefined, att
   const items: Item[] = attention.map((item) => ({
     key: item.kind + ':' + item.id,
     threadId: item.threadId,
-    kind: kinds[item.kind]
+    kind: kinds[item.kind],
+    urgent: item.priority === 'urgent'
   }))
   for (const thread of scan.threads) {
     if (thread.lifecycle !== 'open') continue
@@ -44,14 +56,15 @@ function events(scan: InboxSnapshot, delivery: DeliverySnapshot | undefined, att
     }
   }
   for (const row of delivery?.deliveries ?? []) {
-    if (row.status === 'completed')
+    if (row.status === 'completed' && !row.bundle)
       items.push({ key: 'completed:' + row.id, threadId: row.threadId, kind: 'completed' })
   }
   return items
 }
 
-function enabled(memory: Memory, item: Item) {
+function enabled(memory: Memory, item: Item, now: number) {
   if (!memory.notices?.enabled || !memory.notices.kinds.includes(item.kind)) return false
+  if (!item.urgent && inQuietHours(memory.quiet, now)) return false
   return !['message', 'completed'].includes(item.kind) || !memory.preferences.muted?.includes(item.threadId)
 }
 
@@ -69,7 +82,8 @@ function bundle(root: AbsolutePath, parts: Parts) {
     if (focus && contexts.has(focus)) return []
     try {
       const memory = parts.read(root)
-      return items.filter((item) => enabled(memory, item))
+      const now = (parts.now ?? Date.now)()
+      return items.filter((item) => enabled(memory, item, now))
     } catch {
       return []
     }

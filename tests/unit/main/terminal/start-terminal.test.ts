@@ -49,7 +49,7 @@ const platform = {
 }
 /** Die Terminals, einmal wie im Zusammenbau; die PTY des Starts kommt vom Port jedes Falls. */
 const terminals = createTerminals({
-  attachSession: (id) => platform.claudeTerminal(['attach', id]),
+  attachSession: ({ attachId }) => platform.claudeTerminal(['attach', attachId!]),
   pty: fakePtyPort().port,
   log,
   scopeOf: scopes.scopeOf
@@ -79,6 +79,10 @@ const ended = (exit: unknown) => ({
   channel: terminal.exit.channel,
   value: { terminalId: expect.any(String), kind: 'start', connection, exit }
 })
+/** Der Startdienst bereitet den Aufruf vor, bevor die PTY entsteht (cli-aufrufe/52); hier ohne echtes Warten. */
+async function prepared(): Promise<void> {
+  for (let turn = 0; turn < 20; turn++) await Promise.resolve()
+}
 const ok = { kind: 'exited', code: 0, beforeOutput: false, killed: false }
 
 describe('claude --bg im Terminal des Fensters', () => {
@@ -99,9 +103,22 @@ describe('claude --bg im Terminal des Fensters', () => {
       undefined,
       env
     )
+    await prepared()
     const pty = ptys.last()
     expect(pty.request).toMatchObject({ cwd: 'C:\\w', env: expect.objectContaining(env) })
     pty.exit({ code: 0 })
+    await run
+  })
+
+  it('eine Zusatzvariable des Nutzers geht der des Worktrees vor (cli-aufrufe/52)', async () => {
+    const { owner } = window()
+    const ptys = fakePorts()
+    const calls = cliCallsOn(platform, () => ({ env: [{ name: 'ORT', value: 'nutzer' }] }))
+    const worktree = { ORT: 'worktree', NUR_WORKTREE: '1' }
+    const run = runInStartTerminal(calls, bg, '/w', screen, owner, 8, ptys.port, log, terminals, undefined, worktree)
+    await prepared()
+    expect(ptys.last().request.env).toMatchObject({ ORT: 'nutzer', NUR_WORKTREE: '1' })
+    ptys.last().exit({ code: 0 })
     await run
   })
 
@@ -125,11 +142,24 @@ describe('claude --bg im Terminal des Fensters', () => {
     expect(spawn).not.toHaveBeenCalled()
   })
 
+  it('öffnet keine PTY, wenn das Konto dagegen spricht (mehrere-konten/04)', async () => {
+    const { owner } = window()
+    const ptys = fakePorts()
+    const spawn = vi.spyOn(ptys.port, 'spawn')
+    const checkStart = vi.fn(async () => ({ kind: 'account-duplicate' as const, message: 'doppelt' }))
+    const calls = { ...cliCallsOn(platform), checkStart }
+    const result = await runInStartTerminal(calls, bg, '/repo', screen, owner, 10, ptys.port, log, terminals)
+    expect(result).toMatchObject({ exitCode: 1, failure: { kind: 'account-duplicate' } })
+    expect(checkStart).toHaveBeenCalledExactlyOnceWith({ path: 'claude.terminal', cwd: '/repo' })
+    expect(spawn).not.toHaveBeenCalled()
+  })
+
   it('zeigt die Ausgabe nur diesem Fenster und liefert sie am Ende zurück', async () => {
     const { owner, sent } = window()
     const other = window()
     const ptys = fakePorts()
     const run = runInStartTerminal(cliCallsOn(platform), bg, 'C:\\projekt', screen, owner, 7, ptys.port, log, terminals)
+    await prepared()
     const pty = ptys.last()
     // Nur die Nachkommen enden mit ihm, nie der Hintergrunddienst, den `claude --bg` startet (entschieden 2026-12-10).
     expect(pty.request).toEqual({
@@ -175,6 +205,7 @@ describe('claude --bg im Terminal des Fensters', () => {
         log,
         terminals
       )
+      await prepared()
       const pty = ptys.last()
       pty.output('\x1b[?25lTrust?')
       vi.advanceTimersByTime(100)
@@ -192,6 +223,7 @@ describe('claude --bg im Terminal des Fensters', () => {
     const same = { ...fakePage(owner.pageId), isClosed: () => false } as Page
     const ptys = fakePorts()
     const run = runInStartTerminal(cliCallsOn(platform), bg, 'C:\\projekt', screen, owner, 3, ptys.port, log, terminals)
+    await prepared()
     writeStartTerminal(same, 3, '\r')
     resizeStartTerminal(same, 3, { cols: 120, rows: 40 })
     expect(ptys.last().written).toEqual(['\r'])
@@ -205,6 +237,7 @@ describe('claude --bg im Terminal des Fensters', () => {
     const { owner } = window()
     const ptys = fakePorts()
     const run = runInStartTerminal(cliCallsOn(platform), bg, 'C:\\projekt', screen, owner, 1, ptys.port, log, terminals)
+    await prepared()
     closeStartTerminal(owner, 1)
     expect(ptys.last().kills).toEqual(['terminate'])
     await expect(run).resolves.toMatchObject({ exitCode: 1 })
@@ -214,6 +247,7 @@ describe('claude --bg im Terminal des Fensters', () => {
     const { owner } = window()
     const ptys = fakePorts()
     const run = runInStartTerminal(cliCallsOn(platform), bg, 'C:\\projekt', screen, owner, 1, ptys.port, log, terminals)
+    await prepared()
     scopes.endScopeOf(owner)
     expect(ptys.last().kills).toEqual(['terminate'])
     await expect(run).resolves.toMatchObject({ exitCode: 1 })
@@ -223,6 +257,7 @@ describe('claude --bg im Terminal des Fensters', () => {
     const { owner } = window()
     const ptys = fakePorts()
     const run = runInStartTerminal(cliCallsOn(platform), bg, 'C:\\projekt', screen, owner, 2, ptys.port, log, terminals)
+    await prepared()
     const pty = ptys.last()
     for (let i = 0; i < 40; i++) pty.output('x'.repeat(10_000))
     pty.output('backgrounded · abc')
@@ -236,9 +271,11 @@ describe('claude --bg im Terminal des Fensters', () => {
     const { owner } = window()
     const ptys = fakePorts()
     const signalled = runInStartTerminal(cliCallsOn(platform), bg, '/tmp', screen, owner, 3, ptys.port, log, terminals)
+    await prepared()
     ptys.last().exit({ code: 0, signal: 15 })
     await expect(signalled).resolves.toMatchObject({ exitCode: 143, failure: { kind: 'unclear-start' } })
     const lost = runInStartTerminal(cliCallsOn(platform), bg, '/tmp', screen, owner, 4, ptys.port, log, terminals)
+    await prepared()
     ptys.last().exit({ kind: 'host-lost' })
     await expect(lost).resolves.toMatchObject({ exitCode: 1, failure: { kind: 'unclear-start' } })
   })
@@ -247,6 +284,7 @@ describe('claude --bg im Terminal des Fensters', () => {
     const { owner, sent } = window()
     const ptys = fakePorts()
     const run = runInStartTerminal(cliCallsOn(platform), bg, '/tmp', screen, owner, 5, ptys.port, log, terminals)
+    await prepared()
     ptys.last().exit({ kind: 'open-failed', error: 'Error: EINVAL' })
     await expect(run).resolves.toEqual({
       stdout: '',
@@ -269,6 +307,7 @@ describe('Start-Terminal über die Login-Shell: Startmarke', () => {
     const { owner, sent } = window()
     const ptys = fakePorts()
     const run = runInStartTerminal(cliCallsOn(shell), bg, '/tmp', screen, owner, 8, ptys.port, log, terminals)
+    await prepared()
     ptys.last().output('Gruß aus .zshrc\r\nMARKE')
     ptys.last().output('Trust this folder?')
     ptys.last().exit({ code: 0 })
@@ -282,6 +321,7 @@ describe('Start-Terminal über die Login-Shell: Startmarke', () => {
       const { owner, sent } = window()
       const ptys = fakePorts()
       const run = runInStartTerminal(cliCallsOn(shell), bg, '/tmp', screen, owner, 9, ptys.port, log, terminals)
+      await prepared()
       ptys.last().output('zsh: Rückfrage der Shell? ')
       await vi.advanceTimersByTimeAsync(SHOW_ALL_AFTER_MS - 1)
       expect(data(sent)).toEqual([])
@@ -315,6 +355,7 @@ describe('Start-Terminal: die App beendet den Prozess selbst', () => {
       terminals,
       stop.signal
     )
+    await prepared()
     expect(ptys.last().kills).toEqual([])
     stop.abort()
     expect(ptys.last().kills).toEqual(['terminate'])
@@ -331,6 +372,7 @@ describe('Start-Terminal: endet der Prozess auf die Bitte nicht (architecture/70
       // Ein Prozess, der `terminate` überhört und erst auf `force` endet.
       const ptys = fakePtyPort({ onKill: (pty, mode) => mode === 'force' && pty.exit({ code: 137 }) })
       const run = runInStartTerminal(cliCallsOn(platform), bg, '/tmp', screen, owner, 1, ptys.port, log, terminals)
+      await prepared()
       await vi.advanceTimersByTimeAsync(0)
       closeStartTerminal(owner, 1)
       expect(ptys.last().kills).toEqual(['terminate'])
@@ -354,6 +396,7 @@ describe('Start-Terminal: überlebt der Prozess das harte Beenden (terminal/29)'
       // Ein Prozess, der jede Bitte und auch `force` überhört.
       const ptys = fakePtyPort({ startedAtOnce: true })
       const run = runInStartTerminal(cliCallsOn(platform), bg, '/tmp', screen, owner, 1, ptys.port, log, terminals)
+      await prepared()
       ptys.last().output('Trust this folder?')
       await vi.advanceTimersByTimeAsync(0)
       closeStartTerminal(owner, 1)

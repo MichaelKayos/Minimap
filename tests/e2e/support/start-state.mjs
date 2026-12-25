@@ -65,6 +65,12 @@ export const attachRunning = (attachId) =>
     () => true,
     () => false
   )
+/** Wie oft das nachgebaute `attach` für diese attachId startete; es schreibt je Start eine Zeile. */
+export const attachStarts = (attachId) =>
+  readFile(`${inputFile(attachId)}.starts`, 'utf8').then(
+    (text) => text.split('\n').filter(Boolean).length,
+    () => 0
+  )
 /** Löscht die Mitschrift; so zeigt der nächste Start von `attach` sich. */
 export const forgetReceived = (attachId) => rm(inputFile(attachId), { force: true })
 /** Sobald es die Mitschrift gibt, läuft das nachgebaute `attach`. */

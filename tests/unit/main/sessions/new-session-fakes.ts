@@ -26,7 +26,7 @@ const scopes = createConnectionScopes(vi.fn())
 
 /** Der Zugang zu den Sessions, einer für alle Fälle wie im Zusammenbau (sessions/48). */
 export const terminals = createTerminals({
-  attachSession: (id) => ({ file: 'claude', args: ['attach', id], env: {}, startMarker: null }),
+  attachSession: ({ attachId }) => ({ file: 'claude', args: ['attach', attachId!], env: {}, startMarker: null }),
   pty: fakePtyPort().port,
   log: { info: vi.fn() },
   scopeOf: scopes.scopeOf

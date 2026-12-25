@@ -2,6 +2,7 @@ import * as v from 'valibot'
 import { asObject } from '../../../shared/util/as-object'
 import { evidenceState, type EvidenceReply } from '../../../shared/workflow/point-evidence'
 import { APP_FILES, type AppData } from '../../ports/app-data'
+import { writeFailure } from '../../ports/stored-content'
 import { storedReviewLink, type StoredReviewLink, type ReviewProfile } from '../../ports/review-profile'
 import { jsonAssignments } from './assignments-review'
 import { createReviewHistory } from './review-history'
@@ -24,7 +25,7 @@ function decode(value: unknown): EvidenceReply {
 }
 
 function chatLinks(data: AppData, environment: string) {
-  const stored = data.readChecked(APP_FILES.reviewChatLinks)
+  const stored = data.read(APP_FILES.reviewChatLinks)
   if (!stored.ok) return
   const links = new Map<string, StoredReviewLink>()
   const broken = new Set<string>()
@@ -47,48 +48,32 @@ export function jsonReviews(data: AppData): ReviewProfile {
     extras: extraDecisions(data),
     independent: (now) => createIndependentStore(data, now),
     links: (root) => chatLinks(data, root),
-    saveLink(root, path, link) {
-      try {
-        return data.setKey(APP_FILES.reviewChatLinks, JSON.stringify([root, path]), link) !== false
-      } catch {
-        return false
-      }
-    },
+    saveLink: (root, path, link) => data.setKey(APP_FILES.reviewChatLinks, JSON.stringify([root, path]), link).ok,
     times(root, board) {
-      const read = data.readChecked(APP_FILES.reviewTimes)
+      const read = data.read(APP_FILES.reviewTimes)
       if (!read.ok) return undefined
       const saved = v.safeParse(history, read.value?.[JSON.stringify([root, board])])
       return saved.success ? saved.output : {}
     },
-    saveTimes(root, board, value) {
-      try {
-        return data.setKey(APP_FILES.reviewTimes, JSON.stringify([root, board]), value) !== false
-      } catch {
-        return false
-      }
-    },
+    saveTimes: (root, board, value) => data.setKey(APP_FILES.reviewTimes, JSON.stringify([root, board]), value).ok,
     evidence(root, path, change) {
       const key = JSON.stringify([root, path])
       const file = APP_FILES.pointEvidence
-      const read = data.readChecked(file)
+      const read = data.read(file)
       if (!read.ok) return failed
       if (!change) return decode(read.value?.[key])
       let result: EvidenceReply = failed
-      try {
-        data.update(
-          file,
-          (current) => {
-            const stored = asObject(current)
-            const before = decode(stored[key])
-            result = 'reason' in before ? before : change(before)
-            return 'reason' in result ? undefined : { ...stored, [key]: result }
-          },
-          { onCorrupt: 'preserve' }
-        )
-        return result
-      } catch {
-        return failed
-      }
+      const written = data.update(
+        file,
+        (current) => {
+          const stored = asObject(current)
+          const before = decode(stored[key])
+          result = 'reason' in before ? before : change(before)
+          return 'reason' in result ? undefined : { ...stored, [key]: result }
+        },
+        { onCorrupt: 'preserve' }
+      )
+      return writeFailure(written) ? failed : result
     }
   }
 }

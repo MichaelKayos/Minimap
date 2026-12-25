@@ -20,7 +20,7 @@ it('zeigt beim Andocken nach dem Schließen von Git im Studio das gewählte Term
   const notes = useStudioNotesStore()
   useSidebarStore().windowWidth = 1030
   useSidebarStore().setCollapsed(true)
-  await useViewStore().navigate([{ type: 'park' }, { type: 'page', kind: 'studio' }])
+  await useViewStore().navigate({ type: 'page', kind: 'studio' })
   notes.sidebarTab = 'notes'
   useGitBarStore().toggle()
   drawer.toggleRight()

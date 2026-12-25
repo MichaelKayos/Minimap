@@ -15,6 +15,8 @@ import type { ILink } from '@xterm/xterm'
 import { useEnvironmentStore } from '@src/renderer/src/stores/environment'
 import { useExplorerStore } from '@src/renderer/src/stores/explorer'
 import { useViewStore } from '@src/renderer/src/stores/view'
+import { useViewPanesStore } from '@src/renderer/src/stores/view-panes'
+import { useViewOpenStore } from '@src/renderer/src/stores/view-open'
 import { sid } from '@tests/fakes/session-id'
 import { openedConnection, openTerminal } from '@tests/fakes/terminal-id'
 
@@ -129,10 +131,11 @@ describe('TerminalPane: verspätetes Anhängen', () => {
         attach: true
       })
       const view = useViewStore()
+      const viewPanes = useViewPanesStore()
       await useTerminalsStore().open(sid('a'))
       await vi.waitFor(() => expect(api.terminal.attach).toHaveBeenCalledOnce())
       if (switches) {
-        view.splitAt({ pane: 'root', edge: 'right' }, { kind: 'session', id: sid('b'), reading: false })
+        viewPanes.splitAt({ pane: 'root', edge: 'right' }, { kind: 'session', id: sid('b'), reading: false })
         expect(view.activeTerminal).toBe('b')
       }
       api.terminal.showElsewhere.mockClear()
@@ -303,7 +306,7 @@ describe('TerminalPane: Dateipfade als Links (terminal/59)', () => {
     api.answer(explorer.existingFiles, (entries) => entries.map((entry) => (files.includes(entry) ? entry : null)))
     const result = mountWithApp(TerminalPane, { props: { sessionId: sid('a'), fullscreen }, attach: true, api })
     useEnvironmentStore().environment = { name: 'umgebung', path: 'C:\\umgebung' }
-    const showFile = vi.spyOn(useViewStore(), 'showFile').mockResolvedValue()
+    const showFile = vi.spyOn(useViewOpenStore(), 'showFileFromTerminal').mockResolvedValue(true)
     const reveal = vi.spyOn(useExplorerStore(), 'reveal')
     await flushPromises()
     const terminal = xterm.instances.at(-1)!

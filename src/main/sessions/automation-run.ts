@@ -26,6 +26,11 @@ export function permitted(sessions: NativeSessions, row: StoredAutomation) {
   if (config.kind !== 'agent') return true
   return sessions.permits(root, { ...use, instanceId: config.providerId, model: config.model, handoff: true }, cwd)
 }
+/** Warum die Prüfung gerade wartet: Das Konto des Chats oder des Auftrags gilt im Projekt nicht (D26). */
+export function heldBy(sessions: NativeSessions, { root, cwd, providerId, job }: StoredAutomation) {
+  const own = sessions.accountStop(root, providerId, cwd)
+  return own ?? (job.config.kind === 'agent' ? sessions.accountStop(root, job.config.providerId, cwd) : undefined)
+}
 async function ciStatus(parent: NativeConversation, config: Ci, allowed: () => boolean) {
   const status = await parent.gitStatus(config.base, allowed)
   if ('reason' in status) return status
@@ -128,7 +133,8 @@ async function agent(
   const child = opened.value.snapshot.sessionId
   const linked = { ...run, child }
   const found = sessions.find(row.root, child)
-  if ('reason' in found || !allowed()) return { value: { ...linked, state: 'failed', reason: 'permission-required' } }
+  const refused = () => ({ ...linked, state: 'failed' as const, reason: heldBy(sessions, row) ?? denied.reason })
+  if ('reason' in found || !allowed()) return { value: refused() }
   const result = await found.value.start(
     {
       commandId: run.id,
@@ -139,6 +145,7 @@ async function agent(
     },
     async () => allowed()
   )
+  if ('reason' in result && result.reason === denied.reason) return { value: refused() }
   if ('reason' in result) return { value: { ...linked, state: 'failed', reason: result.reason } }
   return { value: progress(sessions, row, linked) }
 }

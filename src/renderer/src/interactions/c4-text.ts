@@ -24,6 +24,7 @@ export interface C4TextLink {
   to: C4Element
   label: string
   protocol: string
+  source?: string
   step?: number
 }
 
@@ -51,15 +52,16 @@ export function textAlternativeOf(model: C4Model, shown: C4ResolvedView): C4Text
     const from = elements.get(relation.from)
     const to = elements.get(relation.to)
     if (!from || !to) return []
-    const { id: relationId, label, protocol } = relation
-    return [{ index, relationId, from, to, label, protocol, ...(step !== undefined && { step }) }]
+    const { id: relationId, label, protocol, source } = relation
+    const link = { index, relationId, from, to, label, protocol, ...(source !== undefined && { source }) }
+    return [{ ...link, ...(step !== undefined && { step }) }]
   })
   return { groups: groupsOf(shown.elements), links }
 }
 
-/** Die Stelle eines Belegs `src/…:Zeile` (geprüft in Ticket 49); ohne Beleg bleibt die Angabe eine Annahme. */
-export function sourceOf(element: C4Element): { path: EntryPath; line: number } | undefined {
-  const source = element.source
+/** Die Stelle eines Belegs `pfad:zeile` (geprüft in Ticket 49); ohne Beleg bleibt die Angabe eine Annahme. */
+export function sourceOf(part: Pick<C4Element, 'source'>): { path: EntryPath; line: number } | undefined {
+  const source = part.source
   const at = source?.lastIndexOf(':') ?? -1
   if (!source || at < 0) return undefined
   const line = Number(source.slice(at + 1))

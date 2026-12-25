@@ -32,7 +32,7 @@ import './row-more.css'
 import ContextMenu from '../ui/ContextMenu.vue'
 import EpicCard from './EpicCard.vue'
 import { focusMenuOpener } from '../../composables/use-menu-focus'
-import { useAutopilotSwitch } from '../../composables/use-autopilot-switch'
+import { useAutopilotSwitch } from '../../composables/use-mark-switch'
 
 const props = defineProps<{
   card: Card

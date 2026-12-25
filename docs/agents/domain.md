@@ -50,6 +50,10 @@ If your output contradicts an existing ADR, surface it explicitly rather than si
 
 > _Contradicts ADR-0007 (event-sourced orders), but worth reopening because…_
 
+## ADR numbers
+
+A branch gives its ADR a number in two steps: while the branch is in work it takes the next free number under `docs/adr/`; right before the merge, after bringing in `origin/main`, it checks that the number is still free. If another branch took it, the branch that merges later renumbers its file and every reference to it (links, paths, mentions in code, tickets and docs). `tests/lint/adr-nummern.test.ts` fails on a number shared by two files (beyond the known exceptions) and on a link to an ADR file that no longer exists; it runs in `npm run check:push` and in CI, for docs-only pull requests too. A bare mention ("ADR NNNN") of the old number can't be detected, because the number now belongs to the other ADR: after renumbering, go through `git grep -nE "ADR[ -]<old number>"` in the files your branch changed.
+
 ## Fixtures
 
 Was eine zweite Implementierung (etwa ein Rust-Backend mit `cargo test`) lesen soll, liegt unter `fixtures/<Bereich>/` im Wurzelordner, außerhalb von `src/` (testing/22): Aufzeichnungen der CLI, Tabellen mit Fällen und erwartete Werte als JSON, je Bereich ein Ordner (`claude-cli`, `claude-data`, `files`, `platform`, `sessions`, `workflow-changes` und so fort). Erwartete Werte stehen als Daten daneben, bei Aufzeichnungen in `expected/`. Unter `src/**/fixtures` darf nichts liegen; `tests/lint/fixtures-ort.test.ts` prüft das.

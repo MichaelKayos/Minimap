@@ -23,7 +23,7 @@ export function fakeTranscriptIndex(): TranscriptIndex {
     launchedFrom: async () => undefined,
     clearedFrom: async () => undefined,
     neighboursOf: () => [],
-    historyOf: async () => [],
+    historyOf: async () => ({ value: [] }),
     jobOf: async () => undefined,
     close: vi.fn()
   }

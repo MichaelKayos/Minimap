@@ -65,6 +65,32 @@ export const projectMap: MapTexts = {
     close: 'Clear selection',
     lineage: 'Only origin and results'
   },
+  plan: {
+    failed: 'Plans not readable',
+    priority: { muss: 'must', soll: 'should', kann: 'could' },
+    noPriority: 'no rank',
+    noSource: 'no source',
+    noTicket: 'no ticket',
+    dropped: 'dropped',
+    noCriteria: 'no criteria',
+    proven: (proven, total) => `${proven} of ${total} proven`,
+    gates: 'Gates',
+    noGates: 'none recorded',
+    verdict: {
+      erfüllt: 'met',
+      'nicht erfüllt': 'not met',
+      übersprungen: 'skipped',
+      offen: 'open',
+      erreicht: 'achieved',
+      teilweise: 'partly achieved',
+      verfehlt: 'missed',
+      unbekannt: 'unknown'
+    },
+    noVerdict: 'no verdict',
+    noEvidence: 'no evidence',
+    noReason: 'no reason',
+    outcome: 'Effect'
+  },
   empty: 'No ideas and features yet.',
   overview: 'Map overview',
   list: { name: 'Name', kind: 'Kind', status: 'Status', provider: 'Provider' }

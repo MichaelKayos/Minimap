@@ -6,6 +6,7 @@ import { processLanguage } from '../../shared/i18n/current'
 import * as v from 'valibot'
 import type { JobCommand, JobDecision } from '../../shared/agent-inbox/jobs'
 import type { AbsolutePath } from '../../shared/brands'
+import { deliveryReceipt } from '../../shared/util/delivery-receipt'
 import type { InboxRoot } from './inbox-root'
 import type { InboxCoordinator } from './coordinator'
 import {
@@ -15,6 +16,7 @@ import {
   acknowledgmentSchema,
   conflict,
   settlesFailure,
+  followers,
   type InboxClaimRow,
   type Claims,
   type ClaimResult,
@@ -22,84 +24,45 @@ import {
   type Reservation,
   type Offer
 } from './claim-ledger'
+import { acknowledge, expired, invalid, joining, occupies, released, reserve, together } from './claim-steps'
 
 type Live = () => Promise<boolean>
 type Command = Reservation | Acknowledgment
 type Proof = InboxCoordinator['claimProof']
 const unauthorized = { reason: 'unauthorized' } as const
-const invalid = { reason: 'invalid_input' } as const
-const expired = { reason: 'expired' } as const
 
-const occupies = ({ state }: InboxClaimRow) => ['claimed', 'running', 'uncertain'].includes(state)
+/** Ob die Frist eines Anspruchs um ist. Mitlaufende folgen in der Zeile der führenden Zustellung. */
+const lapsed = ({ state, expiresAt, bundle }: InboxClaimRow, now: number) =>
+  !bundle && (state === 'claimed' || state === 'running') && !!expiresAt && expiresAt <= now
 
-function reserve(row: InboxClaimRow, command: Reservation, claims: Claims, now: number): ClaimResult {
-  if (row.revision !== command.expectedRevision) return conflict
-  if (row.resumeOf && command.via !== 'automatic') return unauthorized
-  if (command.via === 'mailbox' && !command.holder) return unauthorized
-  const expiresAt = Math.min(now + command.leaseMs, command.deadline ?? Number.MAX_SAFE_INTEGER)
-  if (expiresAt <= now) return expired
-  for (const entry of claims.deliveries.values()) {
-    if (entry.row.recipient === row.recipient && occupies(entry.row)) return { reason: 'busy' }
-  }
-  if (row.state !== 'queued') return conflict
-  return {
-    value: { ...row, state: 'claimed', revision: row.revision + 1, claimId: randomUUID(), via: command.via, expiresAt }
-  }
-}
-
-// Nur ein externer Teilnehmer verlängert seine Frist. Einen eigenen Turn begrenzt die Kette.
-function extendedLease({ via, expiresAt = 0 }: InboxClaimRow, { leaseMs }: Acknowledgment, now: number) {
-  return via === 'mailbox' && leaseMs ? Math.max(expiresAt, now + leaseMs) : expiresAt
-}
-
-function continueWork(next: InboxClaimRow, command: Acknowledgment, now: number): ClaimResult {
-  const { phase, resultId } = command
-  if (phase === 'working') return { value: { ...next, expiresAt: extendedLease(next, command, now) } }
-  return phase === 'completed' || phase === 'failed' ? { value: { ...next, state: phase, resultId } } : conflict
-}
-
-function acknowledge(row: InboxClaimRow, command: Acknowledgment, now: number): ClaimResult {
-  if (!row.expiresAt || row.expiresAt <= now) return expired
-  if (row.claimId !== command.claimId) return conflict
-  const next = { ...row, revision: row.revision + 1 }
-  if (command.resultId && command.phase !== 'completed') return invalid
-  if (command.phase === 'received' && ['claimed', 'running'].includes(row.state))
-    return { value: { ...next, receivedAt: row.receivedAt ?? now } }
-  if (command.phase === 'started' && row.state === 'claimed')
-    return { value: { ...next, state: 'running', startedAt: now, expiresAt: extendedLease(row, command, now) } }
-  return row.state === 'running' ? continueWork(next, command, now) : conflict
-}
-
-async function recover(row: InboxClaimRow, root: InboxRoot, proof: Proof): Promise<InboxClaimRow> {
-  const revision = row.revision + 1
-  if (row.state === 'claimed') {
-    const { threadId, messageId, recipient, fingerprint, deliveryId, receivedAt, resumeOf } = row
-    return { threadId, messageId, recipient, fingerprint, deliveryId, receivedAt, resumeOf, revision, state: 'queued' }
-  }
-  const resultId = await proof.result(root, row)
-  return { ...row, revision, state: resultId ? 'completed' : 'uncertain', resultId }
+/** Was aus einem abgelaufenen Anspruch wird: nie begonnen wartet wieder, sonst zählt das veröffentlichte Ergebnis. */
+async function recover(row: InboxClaimRow, current: boolean, root: InboxRoot, proof: Proof): Promise<InboxClaimRow> {
+  if (row.state === 'claimed') return released(row)
+  // Ein Ergebnis aus einem anderen Checkout ist hier nicht zu prüfen.
+  const resultId = current ? await proof.result(root, row) : undefined
+  return { ...row, revision: row.revision + 1, state: resultId ? 'completed' : 'uncertain', resultId }
 }
 
 async function reconcile(claims: Claims, root: InboxRoot, proof: Proof, now: number) {
   for (const { row, checkout, holder } of claims.deliveries.values()) {
-    if (!row.expiresAt || row.expiresAt > now) continue
-    if (row.state !== 'claimed' && row.state !== 'running') continue
-    const current = sameBranch(checkout, root.checkout)
-    const next =
-      current || row.state === 'claimed'
-        ? await recover(row, root, proof)
-        : { ...row, revision: row.revision + 1, state: 'uncertain' as const }
-    const result = await claims.append(await withSummary(claims, root, proof, next), next.claimId ? holder : undefined)
+    if (!lapsed(row, now)) continue
+    const next = await recover(row, sameBranch(checkout, root.checkout), root, proof)
+    const settled = await withSummary(claims, root, proof, next)
+    const result = await claims.append(
+      settled,
+      next.claimId ? holder : undefined,
+      undefined,
+      together(claims, row, next)
+    )
     if ('reason' in result) return result
   }
 }
 
-function replay(claims: Claims, row: InboxClaimRow, key: string, content: string): ClaimResult | undefined {
-  const previous = claims.receipts.get(key)
-  if (!previous) return
-  if (previous.operation?.content !== content) return conflict
-  if (previous.row.claimId !== row.claimId || row.decision) return expired
-  if (row.state === 'uncertain') return { reason: 'uncertain' }
+function replay(claims: Claims, row: InboxClaimRow, key: string, content: string) {
+  const answer = deliveryReceipt(key, content, (id) => claims.receipts.get(id))
+  if (!('known' in answer)) return answer
+  if (answer.known.row.claimId !== row.claimId || row.decision) return expired
+  if (row.state === 'uncertain') return { reason: 'uncertain' } as const
   return { value: row }
 }
 
@@ -107,6 +70,19 @@ function decidable({ state }: InboxClaimRow, kind: JobCommand['action']['kind'])
   if (kind === 'resolve') return state === 'uncertain'
   if (state === 'failed') return settlesFailure(kind)
   return ['queued', 'declined', 'blocked', 'question'].includes(state)
+}
+
+/** Eine Entscheidung über ein Bündel gilt allen Zustellungen, die noch denselben Stand haben. */
+function decideTogether(claims: Claims, row: InboxClaimRow, state: InboxClaimRow['state'], decision: JobDecision) {
+  return followers(claims, row)
+    .filter((member) => member.state === row.state)
+    .map((member) => ({
+      ...member,
+      state,
+      revision: member.revision + 1,
+      // Der erste Eintrag bindet die Entscheidung an den Stand davor, die Quittung behält diese Bindung.
+      decision: { ...decision, revision: decision.notificationId ? (member.decision?.revision ?? 1) : member.revision }
+    }))
 }
 
 async function decideOnce(claims: Claims, row: InboxClaimRow, command: JobCommand, at: number): Promise<ClaimResult> {
@@ -119,7 +95,9 @@ async function decideOnce(claims: Claims, row: InboxClaimRow, command: JobComman
   if (!decidable(row, action.kind)) return conflict
   if (row.decision && row.decision.action.kind !== 'resolve' && !row.decision.notificationId) return conflict
   const decision = { id: randomUUID(), revision, action, language: processLanguage(), at }
-  return claims.append({ ...row, state: resolving ? 'failed' : 'blocked', revision: revision + 1, decision })
+  const state = resolving ? 'failed' : 'blocked'
+  const members = decideTogether(claims, row, state, decision)
+  return claims.append({ ...row, state, revision: revision + 1, decision }, undefined, undefined, members)
 }
 
 async function consistentDesktop(coordinator: InboxCoordinator, root: InboxRoot, claims: Claims) {
@@ -187,12 +165,10 @@ export function createInboxClaims(coordinator: InboxCoordinator, now: () => numb
           ask: 'question',
           reassign: 'reassigned'
         } as const
-        return claims.append({
-          ...row,
-          revision: row.revision + 1,
-          decision: receipt,
-          state: outcomes[receipt.action.kind]
-        })
+        const state = outcomes[receipt.action.kind]
+        const members = decideTogether(claims, row, state, receipt)
+        const next = { ...row, revision: row.revision + 1, decision: receipt, state }
+        return claims.append(next, undefined, undefined, members)
       }
       return decideOnce(claims, row, command, now())
     })
@@ -220,16 +196,15 @@ export function createInboxClaims(coordinator: InboxCoordinator, now: () => numb
   async function checkSource(
     root: InboxRoot,
     context: AbsolutePath,
-    row: InboxClaimRow,
-    request: Command,
-    holderMatches: boolean
+    { row, joined, holderMatches }: { row: InboxClaimRow; joined: InboxClaimRow[]; holderMatches: boolean },
+    request: Command
   ) {
     if ('phase' in request) {
       if (!holderMatches) return unauthorized
       if (request.resultId && request.resultId !== (await proof.result(root, row))) return conflict
       if (request.phase === 'completed' && !request.resultId && (await proof.order(root, row))) return conflict
     }
-    if (!(await proof.source(root, row))) return conflict
+    for (const source of [row, ...joined]) if (!(await proof.source(root, source))) return conflict
     const current = await coordinator.resolve(context)
     if ('reason' in current || current.value.id !== root.id || current.value.checkout !== root.checkout) return conflict
   }
@@ -244,13 +219,17 @@ export function createInboxClaims(coordinator: InboxCoordinator, now: () => numb
       const key = proof.hash(JSON.stringify([request.actor, request.idempotencyKey]))
       const content = proof.hash(JSON.stringify(request))
       const prior = replay(claims, row, key, content)
-      if (prior) return prior
-      const refused = await checkSource(root, context, row, request, entry.holder === holder)
+      if (!('fresh' in prior)) return prior
+      const joined = joining(row, request, claims)
+      if (!joined) return conflict
+      const refused = await checkSource(root, context, { row, joined, holderMatches: entry.holder === holder }, request)
       if (refused) return refused
       if (!(await live())) return unauthorized
-      const result = 'phase' in request ? acknowledge(row, request, now()) : reserve(row, request, claims, now())
-      if ('reason' in result) return result
-      return claims.append(await withSummary(claims, root, proof, result.value), holder, { key, content })
+      const step =
+        'phase' in request ? acknowledge(row, request, claims, now()) : reserve(row, joined, request, claims, now())
+      if ('reason' in step) return step
+      const { next, members } = step.value
+      return claims.append(await withSummary(claims, root, proof, next), holder, prior.fresh, members)
     })
   }
 

@@ -7,8 +7,17 @@ import { api } from '../app/api'
 
 type Session = ReturnType<typeof createEditorSession>
 
-/** Getrennt von der Speicherautomatik der Projektdatei. Pro Ansicht schreibt nur ein Auftrag zugleich. */
-export function useMarkdownDraft(path: string, session: Session, preview: Readonly<Ref<FilePreview | undefined>>) {
+/**
+ * Getrennt von der Speicherautomatik der Projektdatei. Pro Ansicht schreibt nur ein Auftrag zugleich. `settled`: Kam
+ * der Entwurf aus einem Feld, dessen Tab hinten stand (app-rahmen/94), wartet das Lesen, bis dessen Sicherung steht;
+ * dann gleicht sie dem Entwurf und wird nicht angeboten.
+ */
+export function useMarkdownDraft(
+  path: string,
+  session: Session,
+  preview: Readonly<Ref<FilePreview | undefined>>,
+  settled: Promise<void> = Promise.resolve()
+) {
   const { model, guard } = session
   const editing = useEditingStore()
   const offer = shallowRef<StoredDraft>()
@@ -73,6 +82,7 @@ export function useMarkdownDraft(path: string, session: Session, preview: Readon
 
   async function load(): Promise<void> {
     busy.value = true
+    await settled
     const response = await api.preview.readMarkdownDraft(path).catch(() => undefined)
     busy.value = false
     if (!response || 'reason' in response) {

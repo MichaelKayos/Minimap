@@ -4,6 +4,8 @@
  * Wort je Zeile und Profil, feste Profile zugeklappt.
  */
 import { describe, expect, it } from 'vitest'
+import { CLI_CALL_PATHS } from '@src/shared/cli-calls/catalog'
+import { CLI_PROVIDERS } from '@src/shared/cli-calls/providers'
 import { previewProfiles } from '@src/shared/cli-calls/profile-preview'
 import { OLLAMA_TABLE } from '@src/shared/cli-calls/profile-overrides'
 import { de } from '@src/shared/i18n/de'
@@ -151,5 +153,18 @@ describe('modeName: Name eines Modus in der Wahl (Q41)', () => {
     expect(modeName(words, 'claude.background', 'default')).toBe('Nachfragen')
     expect(modeName(words, 'claude.terminal', 'accept-edits')).toBe('accept-edits')
     expect(modeName(words, 'claude.terminal', 'constructor')).toBe('constructor')
+  })
+
+  it('nimmt je Anbieter der Tabelle nur dessen Namen (cli-aufrufe/62)', () => {
+    const named = Object.keys(CLI_PROVIDERS).map((provider) => {
+      const path = CLI_CALL_PATHS.find((item) => item.provider === provider)!.id
+      return [provider, modeName(words, path, 'bypassPermissions'), modeName(words, path, 'accept-edits')]
+    })
+    expect(named).toEqual([
+      ['claude', 'Alles erlauben', 'accept-edits'],
+      ['codex', 'bypassPermissions', 'accept-edits'],
+      ['antigravity', 'bypassPermissions', 'Änderungen annehmen'],
+      ['minimap', 'bypassPermissions', 'accept-edits']
+    ])
   })
 })

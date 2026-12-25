@@ -22,6 +22,7 @@ export function createQuit(leave: Pick<Leave, 'askToLeave' | 'stillAllowed'>) {
     askSwitchOff: quitQuestion.askSwitchOff,
     stopFromWindow: createStopFromWindow(stopQuestion),
     quitAnswerReceived: quitQuestion.quitAnswerReceived,
+    quitQuestionShown: quitQuestion.quitQuestionShown,
     stopAnswerReceived: stopQuestion.stopAnswerReceived
   }
 }

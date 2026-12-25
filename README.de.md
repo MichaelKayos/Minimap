@@ -28,6 +28,7 @@ Minimap ist eine Open-Source-Desktop-App (MIT-Lizenz). Version 1 entstand als pr
 - **Live zusehen.** Sessions im Hintergrund laufen sichtbar in ihrer Kachel mit. Ein Klick öffnet das Vollbild.
 - **Arbeiten wie gewohnt.** Im eingebetteten Terminal läuft das normale Programm des Anbieters, etwa `claude` oder `codex`. Minimap baut die Agenten-Werkzeuge nicht nach.
 - **Sessions steuern.** Neue Sessions starten, fremde Sessions lesen oder übernehmen, Sessions beenden, fortsetzen und umbenennen.
+- **Am Handy weitermachen.** Mit Remote Control liest ein gekoppeltes Handy im selben WLAN laufende Sessions und die Pull Requests offener Projekte und sendet Aufträge, siehe [Remote Control](docs/remote-control.md).
 - **Das Projekt im Blick.** Der Datei-Explorer steht neben den Sessions: Dateien finden, ansehen und in den Chat einer Session ziehen.
 
 ### Grundsätze

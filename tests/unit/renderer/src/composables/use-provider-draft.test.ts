@@ -13,7 +13,6 @@ const stored: ProviderPreferences = {
   policy: null,
   file: null,
   remember: false,
-  direct: true,
   disabled: []
 }
 
@@ -93,20 +92,15 @@ describe('useProviderDraft: Entwurf der Gruppe Anbieter (app-rahmen/76)', () => 
     expect(savePreferences).toHaveBeenCalledOnce()
   })
 
-  it('schaltet der Entwurf direct oder eine Installation ab, fragt Speichern erst; bestätigt schreibt es mit confirm', async () => {
+  it('schaltet der Entwurf eine Installation ab, fragt Speichern erst; bestätigt schreibt es mit confirm', async () => {
     const { draft: entry, save, confirming, savePreferences } = await draft()
-    entry.value!.direct = false
+    entry.value!.disabled = [targets.chat.instanceId]
     await save()
     expect(confirming.value).toBe(true)
     expect(savePreferences).not.toHaveBeenCalled()
     await save(true)
     expect(confirming.value).toBe(false)
-    expect(savePreferences.mock.calls[0]![0]).toMatchObject({ direct: false, confirm: true })
-
-    const second = await draft()
-    second.draft.value!.disabled = [targets.chat.instanceId]
-    await second.save()
-    expect(second.confirming.value).toBe(true)
+    expect(savePreferences.mock.calls[0]![0]).toMatchObject({ disabled: [targets.chat.instanceId], confirm: true })
   })
 
   it('verlangt der Hauptprozess die Bestätigung (confirm-disable), steht dieselbe Rückfrage', async () => {

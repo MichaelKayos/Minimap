@@ -1,6 +1,7 @@
 import type { AbsolutePath } from '../../shared/brands'
 import type { StoredBrowserTabs } from '../../shared/browser'
-import type { StoredLayout, StoredSidebarContent } from '../../shared/contract/stored-layout'
+import type { StoredSidebarContent } from '../../shared/contract/stored-layout'
+import type { RememberedTabs, StoredTabs } from '../../shared/contract/stored-tabs'
 import type { WorkspaceChange, WorkspaceLibraryRead, WorkspaceWrite } from '../../shared/contract/workspace-library'
 import type { WindowState } from './app-windows'
 
@@ -24,8 +25,9 @@ export interface WindowProfile {
     save(root: string, value: WindowState): WindowSave
   }
   layouts: {
-    read(root: AbsolutePath): StoredLayout | null | 'unavailable'
-    save(root: AbsolutePath, value: StoredLayout | null): WindowSave
+    /** Die gemerkten Tabs (app-rahmen/95); ein alter Eintrag liest sich als ein unbenannter Workspace-Tab. */
+    read(root: AbsolutePath): RememberedTabs | null | 'unavailable'
+    save(root: AbsolutePath, value: StoredTabs | null): WindowSave
   }
   tabs: {
     read(root: AbsolutePath): StoredBrowserTabs | undefined

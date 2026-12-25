@@ -55,6 +55,19 @@ describe('C4-Modell: Negativfälle', () => {
     })
   })
 
+  it('nimmt an einer Beziehung einen Beleg im Projekt an und weist jeden anderen ab', () => {
+    const withSource = (value: string) => readC4Model(changed([{ pointer: '/relations/0/source', value }]))
+    expect(withSource('src/main/index.ts:12')).toMatchObject({
+      model: { relations: expect.arrayContaining([expect.objectContaining({ source: 'src/main/index.ts:12' })]) }
+    })
+    for (const wrong of ['src/main/index.ts', '../x.ts:1'])
+      expect(withSource(wrong)).toEqual({
+        reason: 'invalid_input',
+        path: '/relations/0/source',
+        rule: 'invalid_source'
+      })
+  })
+
   it('nennt bei fremden Feldern die Stelle als Formfehler', () => {
     expect(readC4Model(changed([{ pointer: '/views/0/zoom', value: 2 }]))).toEqual({
       reason: 'invalid_input',
@@ -92,9 +105,9 @@ describe('C4-Modell: Hinweise', () => {
     expect(read).toEqual({ model: expect.anything(), hints: [{ hint: 'relation_cycle', relations: ['ipc', 'back'] }] })
   })
 
-  it('meldet auch eine Beziehung eines Elements auf sich selbst', () => {
+  it('hält einen Aufruf an sich selbst nicht für einen Zyklus', () => {
     const self = { id: 'retry', from: 'cli', to: 'cli', label: 'wiederholt', protocol: 'Aufruf' }
     const read = readC4Model(changed([{ pointer: '/relations/-', value: self }]))
-    expect(read).toEqual({ model: expect.anything(), hints: [{ hint: 'relation_cycle', relations: ['retry'] }] })
+    expect(read).toEqual({ model: expect.anything(), hints: [] })
   })
 })

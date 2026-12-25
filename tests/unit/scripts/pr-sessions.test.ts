@@ -22,6 +22,7 @@ import {
   isCorrection,
   parseLines,
   searchFrom,
+  commitRange,
   summarizeCommits,
   summarizeRuns,
   summarizeSession,
@@ -146,6 +147,15 @@ describe('totalsOf', () => {
     expect(totals).toMatchObject({ sessions: 1, subagents: 1, toolErrors: 5, humanMessages: 7, mixedSessions: 0 })
     expect(repeatedFailures).toEqual({ 'npm run check:fast': 5 })
     expect(subagentTypes).toEqual({ 'general-purpose': 1 })
+  })
+})
+
+describe('commitRange', () => {
+  it('nimmt vor dem Merge die Basis und danach den Stand unmittelbar davor', () => {
+    const pr = { base: 'main', head: 'feature/x' }
+    expect(commitRange(pr)).toBe('origin/main..feature/x')
+    expect(commitRange({ ...pr, remote: { headRefOid: 'kopf', mergeCommit: null } })).toBe('origin/main..feature/x')
+    expect(commitRange({ ...pr, remote: { headRefOid: 'kopf', mergeCommit: { oid: 'merge' } } })).toBe('merge^1..kopf')
   })
 })
 

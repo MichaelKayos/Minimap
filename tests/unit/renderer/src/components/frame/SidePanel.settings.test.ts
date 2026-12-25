@@ -88,12 +88,13 @@ describe('Seitenleiste auf der Seite Einstellungen (app-rahmen/84, Entscheidunge
     expect(groups(wrapper)[3]!.attributes('aria-expanded')).toBe('true')
     expect(subs(wrapper).map((button) => button.text())).toEqual([
       'Vorgaben',
+      'Konten',
       'Verbindungen und Diagnose',
       'Aufruf',
       'Ollama'
     ])
     expect(marked(wrapper)).toEqual([['Vorgaben', 'page']])
-    await subs(wrapper)[1]!.trigger('click')
+    await subs(wrapper)[2]!.trigger('click')
     await flushPromises()
     expect(useSettingsPageStore().section).toBe('connections')
     expect(marked(wrapper)).toEqual([['Verbindungen und Diagnose', 'page']])

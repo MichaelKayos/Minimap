@@ -48,6 +48,9 @@ export function createPrepareAgain({ worktrees, prepare, files, platform }: Prep
   /** Die Worktrees, deren Vorbereitung gerade läuft, als Schlüssel. */
   const running = new Set<string>()
 
+  const held = async (environmentPath: string, path: string, activity: WorktreeActivity): Promise<boolean> =>
+    heldAtAll(await holdsIn(environmentPath, activity, platform)(path))
+
   /** Warum nicht, frisch gelesen; `undefined`: Es darf. */
   async function refusal(
     environmentPath: string,
@@ -57,12 +60,13 @@ export function createPrepareAgain({ worktrees, prepare, files, platform }: Prep
     if (!worktrees.rootsOf(environmentPath).includes(path)) return 'unknown'
     if ((await files.kind(path)) !== 'directory') return 'missing'
     if (worktrees.isPrepared(environmentPath, path)) return 'prepared'
-    return heldAtAll(await holdsIn(environmentPath, activity, platform)(path)) ? 'held' : undefined
+    return (await held(environmentPath, path, activity)) ? 'held' : undefined
   }
 
   return {
     /** Läuft gerade die Vorbereitung des Worktrees `path`? Dann hält sie ihn wie ein Start (worktree-management/20). */
     isPreparing: (path: string): boolean => running.has(folderKey(path, platform)),
+    held,
     /** Bereitet den Worktree `path` der Umgebung vor; `activity` sagt, was ihn hält. */
     async run(
       environmentPath: string,

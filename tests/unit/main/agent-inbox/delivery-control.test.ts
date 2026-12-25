@@ -34,6 +34,8 @@ describe('Zustellungen von außen steuern', () => {
     const runtime = fixtureRuntime({
       async *startTurn(input) {
         turns.push(input)
+        // Nur eine begonnene Session lässt sich wiederholen; ohne sie beginnt der nächste Versuch neu (agent-inbox/17).
+        yield { kind: 'session-bound', sessionId: input.session.id }
         if (turns.length === 1) yield { kind: 'failure', reason: 'offline' }
         else yield noReply
       }

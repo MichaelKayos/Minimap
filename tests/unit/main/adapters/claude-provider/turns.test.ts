@@ -10,6 +10,7 @@ import { linuxPlatform } from '@src/main/adapters/platform/linux'
 import { windowsPlatform } from '@src/main/adapters/platform/win32'
 import type { ClaudeProcess } from '@src/main/ports/claude-cli'
 import type { TurnEvent, TurnInput } from '@src/shared/agent-provider'
+import { protectedRules } from '@src/shared/local-agent/protected-entries'
 import { absolutePath } from '@src/shared/brands'
 import { sid } from '@tests/fakes/session-id'
 import { inboxPrintFixture } from '@tests/fakes/claude-inbox-print'
@@ -87,12 +88,14 @@ describe('Claude-Turn mit Ersatz-CLI', () => {
       tools,
       settings: {
         disableAllHooks: true,
+        autoMemoryEnabled: false,
         permissions:
           capabilityProfile === 'full'
             ? await policy.permissions()
             : {
                 blockReadsOutsideWorkingDirectories: true,
-                blockWritesOutsideWorkingDirectories: true
+                blockWritesOutsideWorkingDirectories: true,
+                ...(capabilityProfile === 'workspace' && { deny: protectedRules() })
               }
       },
       stdin: expect.stringContaining(input.prompt),
@@ -186,12 +189,16 @@ describe('Claude-Turn mit Ersatz-CLI', () => {
   it('behandelt eine verweigerte Freigabe als eigenen Abschlussgrund', async () => {
     expect((await events({ prompt: 'FREIGABE' })).slice(-2)).toEqual([
       { kind: 'permission-required' },
-      { kind: 'failure', reason: 'permission-required' }
+      { kind: 'failure', reason: 'permission-required', limit: { limited: false, at: expect.any(Number) } }
     ])
   })
 
   it('meldet eine Ablehnung mit HTTP 429 als Ratenlimit', async () => {
-    expect((await events({ prompt: 'RATENLIMIT' })).at(-1)).toEqual({ kind: 'failure', reason: 'rate-limited' })
+    expect((await events({ prompt: 'RATENLIMIT' })).at(-1)).toEqual({
+      kind: 'failure',
+      reason: 'rate-limited',
+      limit: { limited: true, at: expect.any(Number) }
+    })
   })
 
   it('bestätigt den Abbruch erst nach dem Ende des Ersatzprozesses', async () => {
@@ -242,7 +249,7 @@ it('liest nur Freigaberegeln und verweigert umgedeutete oder verwaltete Regeln',
     if (result?.kind !== 'result' || result.decision.kind !== 'reply') throw new Error('Antwort erwartet')
     expect(JSON.parse(result.decision.body)).toMatchObject({
       mode: 'dontAsk',
-      settings: { disableAllHooks: true, permissions },
+      settings: { disableAllHooks: true, autoMemoryEnabled: false, permissions },
       badEnv: false
     })
     await writeFile(file, JSON.stringify({ permissions: { blockReadsOutsideWorkingDirectories: 'true' } }))

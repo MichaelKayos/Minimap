@@ -11,6 +11,7 @@ import type { RouteDependencies } from '@src/main/ipc/routes/all'
 import type { WorkflowExecution } from '@src/main/workflows'
 import { taskEffect } from '@src/shared/workflows/effects'
 import { absolutePath } from '@src/shared/brands'
+import { targets } from '@src/shared/provider-settings'
 import { startWorkflow } from '@src/shared/workflows/engine'
 import type { WorkflowDefinition, WorkflowNode } from '@src/shared/workflows/model'
 import { fakeSetupShell } from '@tests/fakes/setup-shell'
@@ -26,6 +27,12 @@ import { sid } from '@tests/fakes/session-id'
 const environment = absolutePath('/work')
 const cwd = absolutePath('/checkout')
 const shape = { x: 0, y: 0, width: 40, height: 30 }
+
+/** Ein Register, in dem nur das Terminal von Claude Code steht. */
+const claudeOnly = {
+  targets: () => [targets.background],
+  resolve: () => ({ instanceId: 'claude', terminal: { strategy: 'background' } })
+}
 
 type HostCall = ExtensionHost['callCapability']
 
@@ -103,7 +110,9 @@ function setup({ delivery = true } = {}) {
     nativeSessions,
     registry: { environmentPages: () => pages, environmentOf: () => active },
     sessions: {},
-    policy: { automation: () => true },
+    policy: { allows: () => true },
+    providers: claudeOnly,
+    preferences: { get: () => ({ reason: 'storage' }) },
     platform: { id: 'win32' },
     system: { dialog: { message: vi.fn() } },
     scopes: {},
@@ -163,7 +172,7 @@ describe('Ausführer im Hauptprozess', () => {
       const id = sid('abc')
       const parts = {
         ...deps,
-        nativeSessions,
+        nativeSessions: { ...nativeSessions, relations: () => ({ value: [] }) },
         sessions: {
           resume: {
             ...deps,
@@ -177,7 +186,10 @@ describe('Ausführer im Hauptprozess', () => {
           }
         },
         registry: { environmentOf: () => ({ path: folder }) },
-        policy: { automation: () => true },
+        policy: { allows: () => true },
+        providers: claudeOnly,
+        preferences: { get: () => ({ reason: 'storage' }) },
+        claudeReady: { ready: () => true },
         scopes: { scopeOf: () => ({ alive: true }) },
         system: { dialog: { message: async () => 1 } },
         list: {
@@ -263,7 +275,12 @@ describe('Ausführer im Hauptprozess', () => {
   it('beachtet bei jeder Prüfung die aktuelle Umgebung, Verbindung und Sessionwahl', () => {
     const { authorize, ready, pages } = setup()
     const prompt: WorkflowNode = { ...shape, id: 'p', kind: 'prompt' }
-    expect(authorize(prompt)).toEqual({ allowed: true, connected: true, level: 'workspace' })
+    expect(authorize(prompt)).toEqual({
+      allowed: true,
+      connected: true,
+      level: 'workspace',
+      provider: targets.background
+    })
     ready.mockReturnValue(false)
     expect(authorize(prompt).connected).toBe(false)
     ready.mockReturnValue(true)

@@ -6,7 +6,7 @@ import { safeParse } from 'valibot'
 describe('Grenzen der Inbox als Zahlenfelder (app-rahmen/87)', () => {
   it('jede Grenze des Schemas genau einmal, Bereiche innerhalb des Schemas', () => {
     const keys = INBOX_LIMITS.map((limit) => limit.key)
-    expect(new Set(keys).size).toBe(9)
+    expect(new Set(keys).size).toBe(10)
     for (const limit of INBOX_LIMITS) {
       expect(safeParse(deliverySettingsSchema, { ...defaultDeliverySettings, [limit.key]: limit.min }).success).toBe(
         true

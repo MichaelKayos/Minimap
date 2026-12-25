@@ -7,10 +7,12 @@ import {
   jobObjectProblem,
   macProgramPath,
   nodePtyVersionProblem,
+  phonePageProblem,
   ripgrepProblem,
   ripgrepProgram,
   ripgrepRunProblem
 } from '../../../scripts/lib/package-check.mjs'
+import { asarHeader, withPhonePage } from './asar-header.testutil'
 
 describe('Job-Objekt im Windows-Paket (terminal/58)', () => {
   it('akzeptiert nur dieselben Bytes, auch bei gleicher Größe', ({ onTestFinished }) => {
@@ -110,5 +112,21 @@ describe('ripgrepRunProblem (suche/06)', () => {
     const binary = process.platform === 'win32' ? 'rg.exe' : 'rg'
     const program = join('node_modules', '@vscode', `ripgrep-${target}`, 'bin', binary)
     expect(ripgrepRunProblem(program, target)).toBeUndefined()
+  })
+})
+
+describe('phonePageProblem (remote-control)', () => {
+  const archive = (folder: string, files: object) => writeFileSync(join(folder, 'app.asar'), asarHeader(files))
+
+  it('verlangt im Archiv die Handyseite mit Skript und Stil', ({ onTestFinished }) => {
+    const resources = mkdtempSync(join(tmpdir(), 'minimap-phone-page-'))
+    onTestFinished(() => rmSync(resources, { recursive: true, force: true }))
+    expect(phonePageProblem(resources)).toContain('nicht lesbar')
+    archive(resources, { out: { files: { main: { files: {} } } } })
+    expect(phonePageProblem(resources)).toContain('out/phone')
+    archive(resources, withPhonePage({ 'index-1.js': {} }))
+    expect(phonePageProblem(resources)).toContain('out/phone')
+    archive(resources, withPhonePage({ 'index-1.js': {}, 'index-1.css': {} }))
+    expect(phonePageProblem(resources)).toBeUndefined()
   })
 })

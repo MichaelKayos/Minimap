@@ -9,6 +9,11 @@ export const pullRequestsRenderer = defineRendererPlugin(pullRequestsPlugin, {
   sidebarLists: {
     'pull-requests': SidebarPullRequests
   },
+  // „Umsetzen“, „Review“ und „Retro“ (workflows/77): ihre Ereignisse kommen von hier.
+  autopilotTemplates: async () =>
+    (await import('../../../../shared/plugins/pull-requests/autopilots')).autopilotTemplates,
+  // Ansprüche und Fastlane kennt nur die Erweiterung (workflows/90).
+  autopilotStack: () => import('../../components/pull-requests/PrStack.vue'),
   // „Neuer Arbeitsstand mit PR“ beginnt den Entwurf, nicht nur die Seite (`prEntryFollowers`).
   followers: prEntryFollowers
 })

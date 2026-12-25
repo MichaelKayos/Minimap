@@ -77,6 +77,15 @@ function kill(child) {
   else child.kill('SIGKILL')
 }
 
+/** Löscht das Profil. Unter Windows hält ein beendeter Prozess es manchmal noch fest; der Messwert steht schon fest. */
+function removeProfile(profile) {
+  try {
+    rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
+  } catch (error) {
+    console.warn(`Profil bleibt liegen: ${profile} (${error instanceof Error ? error.message : error})`)
+  }
+}
+
 /** Ein Lauf mit neuem Profil (je nach Szenario vorbereitet): die Werte der Zeile `start`, oder keine nach 60 s. */
 async function once(out) {
   const profile = mkdtempSync(join(tmpdir(), `start-${name}-`))
@@ -90,7 +99,7 @@ async function once(out) {
   }
   kill(child)
   await new Promise((done) => setTimeout(done, 500))
-  rmSync(profile, { recursive: true, force: true, maxRetries: 5 })
+  removeProfile(profile)
   return values
 }
 

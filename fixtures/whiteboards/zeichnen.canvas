@@ -1,0 +1,11 @@
+{
+	"nodes":[
+		{"id":"notiz","type":"text","text":"Was ändern wir?","x":0,"y":0,"width":220,"height":140,"color":"3","minimap":{"kind":"sticky"}},
+		{"id":"karte","type":"text","text":"Ziel festlegen","x":280,"y":0,"width":240,"height":120,"fremd":"bleibt"},
+		{"id":"rahmen","type":"group","label":"Retro","x":-40,"y":-60,"width":600,"height":260}
+	],
+	"edges":[
+		{"id":"kante","fromNode":"notiz","fromSide":"right","toNode":"karte","toSide":"left"}
+	],
+	"metadata":{"version":"1.0-1.0","minimap":{"version":1,"strokes":[{"id":"stift","tool":"pen","points":[10,160,60,180,120,170,180,190],"color":"#97baff","width":4,"opacity":100,"tip":"round"},{"id":"marker","tool":"marker","points":[290,40,500,40],"color":"#ffd15c","width":22,"opacity":42,"tip":"flat","druck":[0.4,0.8]},{"id":"alt","points":[300,90,360,110,420,95]}],"zukunft":{"bleibt":true}},"fremdes":"Feld"}
+}

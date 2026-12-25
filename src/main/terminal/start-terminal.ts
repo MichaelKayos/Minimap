@@ -37,7 +37,7 @@ export const COLLECTED_LIMIT = 64 * 1024
  * Gibt die App ihn nach dem harten Beenden verloren, endet der Start mit 1.
  */
 export async function runInStartTerminal(
-  calls: Pick<CliCalls, 'terminal'> & Partial<Pick<CliCalls, 'terminalHelp'>>,
+  calls: Pick<CliCalls, 'prepare' | 'terminal'> & Partial<Pick<CliCalls, 'checkStart'>>,
   call: TerminalCall,
   cwd: string,
   { size, connection }: StartScreen,
@@ -47,15 +47,17 @@ export async function runInStartTerminal(
   log: Pick<Logger, 'info'>,
   terminals: Pick<Terminals, 'openStartTerminal' | 'stopStartTerminal'>,
   stop?: AbortSignal,
-  env?: Readonly<Record<string, string>>
+  /** Die Variablen des Worktrees (worktree-management/07); Zusatzvariablen des Nutzers gehen vor (cli-aufrufe/52). */
+  worktree?: Readonly<Record<string, string>>
 ): Promise<ShellResult & { failure?: Failure }> {
   if (owner.isClosed()) return { stdout: '', stderr: '', exitCode: 1 }
-  // Zusatzargumente gegen `claude --help`, bevor die PTY startet (cli-aufrufe/08); ohne Zusätze oder mit frischer
-  // Hilfe startet sie ohne Warten.
-  const help = calls.terminalHelp?.('claude.terminal')
-  if (help) await help
-  if (help && owner.isClosed()) return { stdout: '', stderr: '', exitCode: 1 }
-  const command = calls.terminal('claude.terminal', call)
+  // Ein entferntes oder doppeltes Konto startet nicht (mehrere-konten/04); abgemeldet öffnet das Terminal trotzdem.
+  const denied = await calls.checkStart?.({ path: 'claude.terminal', cwd })
+  if (denied) return { stdout: '', stderr: '', exitCode: 1, failure: denied }
+  // Alles, worauf der Start warten muss, vor der PTY (cli-aufrufe/08, 52); inzwischen kann das Fenster zu sein.
+  const prepared = await calls.prepare('claude.terminal', { ...call, ...(worktree && { worktree }) }, cwd)
+  if (owner.isClosed()) return { stdout: '', stderr: '', exitCode: 1 }
+  const command = 'reason' in prepared ? prepared : calls.terminal(prepared)
   // Der Grund des Startdiensts mit seinem Wort (cli-aufrufe/08); gestartet wird nichts.
   if ('reason' in command) return { stdout: '', stderr: '', exitCode: 1, failure: refusalFailure(command.reason) }
   return new Promise((resolve) => {
@@ -71,8 +73,7 @@ export async function runInStartTerminal(
           file: command.file,
           args: command.args,
           cwd,
-          // `env`: die Variablen des Worktrees (worktree-management/07), zu denen der Plattform dazu.
-          env: ptyEnvironment(env ? { ...command.env, ...env } : command.env),
+          env: ptyEnvironment(command.env),
           cols: start.cols,
           rows: start.rows,
           tree: 'descendants'

@@ -1,6 +1,7 @@
 // Wo man im Hauptbereich gerade ist, bezogen auf Worktrees (worktree-management/30), aus `main-view.ts` gelöst,
 // damit der Reducer unter der Grenze der Zeilen bleibt.
-import { activePaneOf, underOf, worktreeDiffOf } from './main-view'
+import { worktreeDiffOf } from './main-view'
+import { activePaneOf } from './view-reducer'
 import type { View } from './view-history'
 
 /**
@@ -8,7 +9,7 @@ import type { View } from './view-history'
  * liegt: So bleibt sie dahinter stehen, mit Listen, Filter und Fokus (worktree-management/30).
  */
 export function overviewWorktreeOf(view: View): { path: string | null } | undefined {
-  const shown = underOf(view) ?? view
+  const shown = (view.kind === 'open' && view.overlay?.under) || view
   return shown.kind === 'worktree' ? { path: shown.path } : undefined
 }
 

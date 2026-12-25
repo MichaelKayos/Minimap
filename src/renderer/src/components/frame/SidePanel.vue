@@ -17,9 +17,10 @@
  * Erweiterung zeigt ihre Liste aus dem Renderer-Teil (`sidebarLists`, erweiterungen/18) unter seiner Kopfzeile, etwa
  * das Studio seine Prototypen (`StudioPanel.vue`, erweiterungen/36).
  */
-import { computed, defineAsyncComponent, nextTick, shallowReactive, useTemplateRef, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, useTemplateRef, watch } from 'vue'
 import { isCoreRibbonArea, type CoreRibbonArea, type RibbonArea } from '../../../../shared/ribbon-areas'
 import { useMessages } from '../../composables/use-i18n'
+import { usePluginLists } from '../../composables/use-plugin-lists'
 import { useSidebarActions } from '../../composables/use-sidebar-actions'
 import { isTypingTarget } from '../../util/typing-target'
 import { slashOpensSearch } from '../../search/app-search-keys'
@@ -99,21 +100,8 @@ const sessionsVisible = computed(
 watch(sessionsVisible, (visible) => {
   if (!visible) filters.menuOpen = false
 })
-/**
- * Die Listen der Bereiche der Erweiterungen, je Bereich; sie bieten `focusList()` (erweiterungen/18), mit „+“ in
- * der Kopfzeile auch `showAddMenu(opener)` und `addMenu` (erweiterungen/30). Reaktiv, weil die Kopfzeile `addMenu`
- * liest; gesetzt nur, wenn sich die Liste ändert.
- */
-interface PluginList {
-  focusList?: () => void
-  showAddMenu?: (opener: HTMLElement) => void
-  addMenu?: { open: boolean; id: string }
-}
-const pluginLists = shallowReactive(new Map<string, PluginList>())
-const keepList = (area: string) => (list: unknown) => {
-  if (!list) pluginLists.delete(area)
-  else if (pluginLists.get(area) !== list) pluginLists.set(area, list as PluginList)
-}
+/** Die Listen der Bereiche der Erweiterungen, je Bereich. */
+const { lists: pluginLists, keepList, addIn } = usePluginLists(() => shown.value)
 /** Je Bereich des Kerns, wie der Fokus in seinen Baum oder seine Liste kommt. */
 const focusers: Record<CoreRibbonArea, () => void> = {
   projectMap: () => mapPanel.value?.focusList(),
@@ -240,7 +228,9 @@ defineExpose({ reveal, focusCurrent })
       <SidebarHeading
         :area="id"
         :menu="pluginLists.get(id)?.addMenu"
-        @add-in-area="(opener) => pluginLists.get(id)?.showAddMenu?.(opener)"
+        :search="pluginLists.get(id)?.search"
+        :overview-link="pluginLists.get(id)?.overviewLink"
+        @add-in-area="addIn(id, $event)"
       />
       <component :is="list" :ref="keepList(id)" />
     </div>

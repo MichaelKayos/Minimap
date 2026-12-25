@@ -100,7 +100,7 @@ nordlicht(({ openProject }) => {
       await test.step('src/navigation.ts öffnen', async () => {
         await fileRow('src').click()
         await fileRow('navigation.ts').click()
-        // Die Datei kommt in die Detailansicht, an die Stelle von README.md.
+        // Die Datei kommt in den losen Tab, an die Stelle von README.md.
         await closeOtherFields()
         await expect(byRole('textbox', 'Text der Datei')).toHaveValue('export const views = ["Start", "Projekt"]\n')
       })

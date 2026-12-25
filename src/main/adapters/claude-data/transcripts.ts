@@ -4,8 +4,8 @@
  * gefunden hat. Bei der Archiv-Marke meldet es nur die Änderung; auswerten tut
  * sie das Agent SDK.
  */
+import type { HistoryRead } from '../../ports/agent-session-data'
 import { basename, dirname, join } from 'node:path'
-import type { HistoryEntry } from '../../../shared/session'
 import { transcriptPaths } from './transcript-paths'
 import { readHistoryFile } from './history'
 import type { FileWatcher, WatchRule } from '../../ports/file-watcher'
@@ -120,9 +120,7 @@ export async function watchTranscripts(
    * die Meldung danach, fragt das Fenster nicht noch einmal (testing/27).
    * Nur die zuletzt gelesenen bleiben (A10): Ein Verlauf kann viele MB groß sein.
    */
-  const histories = new RecentCache<string, { mark: string | undefined; history: Promise<HistoryEntry[]> }>(
-    HISTORIES_KEPT
-  )
+  const histories = new RecentCache<string, { mark: string | undefined; history: Promise<HistoryRead> }>(HISTORIES_KEPT)
   /** Die Dateien der Subagents mit dem, was zuletzt zu lesen war, nach der ID der Session. */
   const subagents = new Map<string, Map<string, SubagentFile>>()
   /** Liest die Gegenprobe aus einem Transkript nach, nach dessen Pfad. */

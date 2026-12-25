@@ -6,6 +6,10 @@ epic: "early-access-release"
 
 # Git Integration
 
+## Kontrollzentren und Harness-Details
+
+Die [Folgearbeiten nach Priorität](specs/kontrollzentren-folgearbeiten.md) verknüpfen die offenen Aufgaben aus der [Paritätsliste](research/git-control-center/paritaet.md) mit den Tickets für GitHub, Worktrees und die Laufanalyse.
+
 ## Welle 4 · Bedienung und unabhängige Abnahme
 
 [Abnahmebericht](specs/welle-4.md), [Prüfauftrag](issues/20-bedienung-und-abnahme.md) und [Entscheidungen D30–D36](specs/korrekturen-2-3.md). Manuelle Aufträge behalten bei ungewissem Ausgang ihre Sicherung. Pushes sind an eine ausgewählte Referenz und die zur Veröffentlichung gehörenden geänderten Commits gebunden. Gehostete Projekte erhalten eine Browseraktion. Die Ausnahmen der Git-Leiste gelten ausschließlich für manuelle Bedienung.

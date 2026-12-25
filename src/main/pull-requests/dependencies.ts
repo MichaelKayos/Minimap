@@ -4,9 +4,9 @@ import type { PullRequest, PrReason } from '../../shared/pull-requests'
 import { validDependencies, type PrDependency } from '../../shared/pr-dependencies'
 import type { Git } from '../ports/git'
 
-/** Eine neue Basis ändert nur den Vergleich. Kein Rebase und kein impliziter GitHub-Schreibzugriff. */
+/** Eine neue Basis ändert nur den Vergleich. Kein Rebase und kein impliziter Schreibzugriff auf die Plattform. */
 async function retarget(pr: PullRequest, base: string, root: AbsolutePath, git: Git): Promise<PrReason | undefined> {
-  if (pr.github) return 'unsupported'
+  if (pr.platform) return 'unsupported'
   if (!pr.branch || pr.branch === base) return 'invalid'
   const tip = await git.workflow.tip(root, base)
   if (!('value' in tip) || !isFullHash(tip.value.trim())) return 'missing'

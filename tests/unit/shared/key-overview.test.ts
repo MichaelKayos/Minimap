@@ -129,6 +129,28 @@ describe('Übersicht der Tastenkürzel: Fensterart', () => {
       expect(rowOf(start, id), id).toBeDefined()
   })
 
+  it('Mod+W schließt in einer Umgebung den Tab, auf der Startseite das Fenster (app-rahmen/98)', () => {
+    expect(rowOf(overview('darwin'), 'close-window')).toBeUndefined()
+    expect(rowOf(overview('darwin'), 'go-closeTab')).toMatchObject({ action: 'Tab schließen', keys: ['Cmd+W'] })
+    expect(rowOf(overview('win32', 'start'), 'close-window')).toMatchObject({ keys: ['Ctrl+W'] })
+    expect(rowOf(overview('win32', 'start'), 'go-closeTab')).toBeUndefined()
+  })
+
+  it('die Tabs unter „Gehe zu“, mit Strg+Bild ab/auf in derselben Zeile und Mod+1 bis 8 (app-rahmen/98)', () => {
+    const win = overview('win32')
+    expect(rowOf(win, 'go-nextTab')).toMatchObject({ keys: ['Ctrl+Tab', 'Ctrl+PageDown'] })
+    expect(rowOf(win, 'go-nextTab')?.ids).toContain('tab-next-page')
+    expect(rowOf(win, 'go-previousTab')).toMatchObject({ keys: ['Ctrl+Shift+Tab', 'Ctrl+PageUp'] })
+    expect(rowOf(win, 'tab-number')).toMatchObject({ action: 'Tab 1 bis 8 zeigen', keys: ['Ctrl+1', 'Ctrl+8'] })
+    expect(rowOf(overview('darwin'), 'go-lastTab')).toMatchObject({ keys: ['Cmd+9'] })
+    expect(rowOf(overview('darwin'), 'go-newTab')).toMatchObject({ keys: ['Cmd+T'] })
+    for (const id of ['go-nextTab', 'go-closeTab', 'go-moveTabLeft', 'go-moveTabRight', 'tab-number'])
+      expect(
+        rowsIn(win, 'go').some((row) => row.ids.includes(id)),
+        id
+      ).toBe(true)
+  })
+
   it('„Aus der Liste entfernen“ gilt nur auf der Startseite', () => {
     expect(rowOf(overview('darwin', 'start'), 'recent-forget')?.where).toBe('Startseite, zuletzt geöffnet')
     expect(rowOf(overview('darwin'), 'recent-forget')).toBeUndefined()

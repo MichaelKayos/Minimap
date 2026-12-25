@@ -8,15 +8,14 @@
  *
  * Die Namen bleiben (Entscheidung 5): Vertrag `extension-development.*`, Datei `userData/extension-development.json`.
  */
-import { extensionDevelopment as de } from '../../i18n/de/extension-development'
-import { extensionDevelopment as en } from '../../i18n/en/extension-development'
-import { definePlugin } from '../define'
+import { catalogType, definePlugin } from '../define'
+import type { extensionDevelopmentMessages } from './messages'
 
 export const extensionDevelopmentPlugin = definePlugin({
   id: 'extension-development',
   title: (m) => m.extensionDevelopment.title,
   defaultSwitch: 'off',
-  messages: { de: { extensionDevelopment: de }, en: { extensionDevelopment: en } },
+  catalog: catalogType<typeof extensionDevelopmentMessages>(),
   settings: {},
   menuCommands: {},
   pages: {},

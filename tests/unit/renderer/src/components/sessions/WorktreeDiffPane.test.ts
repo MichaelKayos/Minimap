@@ -5,6 +5,7 @@ import WorktreeDiffPane from '@src/renderer/src/components/sessions/WorktreeDiff
 import DiffBody from '@src/renderer/src/components/ui/DiffBody.vue'
 import { useEnvironmentStore } from '@src/renderer/src/stores/environment'
 import { useViewStore } from '@src/renderer/src/stores/view'
+import { useViewOpenStore } from '@src/renderer/src/stores/view-open'
 import { useWorktreesStore } from '@src/renderer/src/stores/worktrees'
 import { git } from '@src/shared/contract/git'
 import type { WorktreeDiff, WorktreeDiffReason, WorktreeDiffTarget } from '@src/shared/git/worktree-diff'
@@ -46,7 +47,8 @@ async function mountPane(answer: () => Answer, target = committed) {
   setActivePinia(pinia)
   useEnvironmentStore().environment = { name: 'repo', path: '/repo' } as never
   const view = useViewStore()
-  await view.showOverlay({ kind: 'worktreeDiff', target })
+  const viewOpen = useViewOpenStore()
+  await viewOpen.showOverlay({ kind: 'worktreeDiff', target })
   const { wrapper } = mountWithApp(WorktreeDiffPane, {
     api,
     pinia,
@@ -139,7 +141,7 @@ describe('WorktreeDiffPane: der Diff einer Datei (worktree-management/30)', () =
     await flushPromises()
     await view.navigate({ type: 'grid' })
     await flushPromises()
-    await view.showOverlay({ kind: 'worktreeDiff', target: inCommit })
+    await useViewOpenStore().showOverlay({ kind: 'worktreeDiff', target: inCommit })
     await flushPromises()
     expect(api.git.worktreeDiff).toHaveBeenCalledTimes(1)
   })

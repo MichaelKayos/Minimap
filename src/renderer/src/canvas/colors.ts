@@ -14,3 +14,17 @@ export function presetColor(value: string | undefined, theme: CanvasTheme): stri
   if (/^[1-6]$/.test(value)) return PRESETS[theme][Number(value) - 1]
   return HEX.test(value) ? value : undefined
 }
+
+/** Die zehn Farben der Stifte, wie sie im Board stehen: Weiß, Schwarz, Blau, Türkis, Grün, Gelb, Orange, Rot, Rosa, Violett. */
+export const INK_COLORS = [
+  '#eef2fa',
+  '#171c24',
+  '#97baff',
+  '#47d7c1',
+  '#91d773',
+  '#ffd15c',
+  '#ff9555',
+  '#ff747d',
+  '#ef95cd',
+  '#be99ff'
+] as const

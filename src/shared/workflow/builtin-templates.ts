@@ -63,7 +63,8 @@ export const builtinTemplateIds = [
   'worktree-zusammenfuehren',
   'clickdummy',
   'automatisch-umsetzen',
-  'bug-automatisch-beheben'
+  'bug-automatisch-beheben',
+  'knapp'
 ] as const
 
 /** Die Vorlagen ohne Feature (`session`, dazu `prototype` für das Studio), mit eigenem Text je Sprache. */
@@ -79,6 +80,23 @@ type AutoId = 'automatisch-umsetzen' | 'bug-automatisch-beheben'
 
 interface Words {
   prompt: string
+}
+
+/**
+ * Der Text von „Knapp“ (session-templates/13, nach dem Vorbild von FreeHands
+ * `prompt.md`): drei beschreibende Zeilen zu Umgebung, Ticket und Prüfung, kein
+ * Weg und keine Schritte. Die Prüfbefehle nennt er nicht selbst, er verweist auf
+ * die Agenten-Dateien des Projekts: Die Vorlage gilt in jedem Projekt.
+ */
+const concise: Record<Language, Words> = {
+  de: {
+    prompt:
+      'Du arbeitest in einer Minimap-Umgebung, einem Projektordner mit Tickets unter .scratch/.\nDas Ticket ist {{datei}}, die Spezifikation {{spezifikation}}.\nWie das Projekt arbeitet und prüft, steht in CLAUDE.md oder AGENTS.md; erledigt ist das Ticket, wenn die Prüfungen dort grün sind.'
+  },
+  en: {
+    prompt:
+      'You are working in a Minimap environment, a project folder with tickets under .scratch/.\nThe ticket is {{file}}, the spec is {{spec}}.\nHow the project works and checks is in CLAUDE.md or AGENTS.md; the ticket is done when the checks named there are green.'
+  }
 }
 
 /** Die Texte der sechs Startvorlagen, je Sprache. Namen und Beschreibungen stehen im Katalog der Oberfläche. */
@@ -254,9 +272,13 @@ interface AutoParts {
   report: string
 }
 
-/** Auch eigene Vorlagen bekommen den Hinweis, wenn niemand im Fenster antworten kann (Q99). */
-export function headlessNote(language: Language) {
-  return messagesFor(language).autopilot.headlessNote(QUESTION_LINE)
+/**
+ * Wie der Agent eines Starts ohne Klick fragt; auch eigene Vorlagen bekommen den Hinweis. Ohne Fenster kann niemand
+ * antworten, der Lauf endet mit der Frage (Q99); mit Fenster wartet er auf die Antwort aus der Inbox (agent-inbox/13).
+ */
+export function questionNote(language: Language, withoutWindow = false) {
+  const { headlessNote, questionNote } = messagesFor(language).autopilot
+  return (withoutWindow ? headlessNote : questionNote)(QUESTION_LINE)
 }
 
 const autoParts: Record<Language, AutoParts> = {
@@ -355,7 +377,7 @@ export function adoptsConfigPrompts(files: readonly Pick<SessionTemplate, 'entri
 const configured = (value: string | undefined, fallback: string): string => (value && value.trim() ? value : fallback)
 
 /**
- * Der eingebaute Satz in der Sprache der App (neunzehn Vorlagen, Herkunft
+ * Der eingebaute Satz in der Sprache der App (zwanzig Vorlagen, Herkunft
  * `builtin`, feste IDs, in der Folge von `builtinTemplateIds`).
  *
  * `source` ist die Workflow-Konfiguration: Aus ihr kommen die Spalte
@@ -445,6 +467,8 @@ export function builtinTemplates(language: Language, source: BuiltinSource, adop
       autoWords(language, 'bug-automatisch-beheben'),
       ['auto-bug-ticket'],
       ['auto-bug-ticket']
-    )
+    ),
+    // Knapp: wählbar an Ticket-Karten, nie Standard (session-templates/13).
+    make('knapp', concise[language], ['ticket', 'bug-ticket'])
   ]
 }

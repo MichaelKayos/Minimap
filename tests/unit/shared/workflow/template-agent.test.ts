@@ -12,6 +12,13 @@ it('liest alte Vorlagen unverändert und lehnt zusätzliche Startbefehle ab', ()
     source('agent: {"mode":"configured","target":{"instanceId":"x","kind":"terminal"},"options":{"file":"x"}}')
   ).toBeUndefined()
 })
+it('nennt den Anbieter, nie ein Konto (mehrere-konten/08)', () => {
+  const target = { instanceId: 'claude:4b0c7f0e-6f0e-4b52-9a43-0d8c6b1f7a11', kind: 'native' }
+  expect(source('agent: ' + JSON.stringify({ mode: 'bound', target }))).toBeUndefined()
+  expect(
+    source('agent: ' + JSON.stringify({ mode: 'bound', target: targets.claudeChat, account: 'claude' }))
+  ).toBeUndefined()
+})
 it('liest und schreibt portable, gebundene und konfigurierte Vorlagen verlustfrei', () => {
   for (const agent of [
     { mode: 'portable', requires: ['read-only'] },

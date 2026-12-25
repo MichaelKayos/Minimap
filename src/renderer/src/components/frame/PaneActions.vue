@@ -8,7 +8,7 @@
 import { useTemplateRef } from 'vue'
 import type { PaneId } from '../../../../shared/pane'
 import { useTerminalsStore } from '../../stores/terminals'
-import { useViewStore } from '../../stores/view'
+import { useViewPanesStore } from '../../stores/view-panes'
 import MaximizeButton from './MaximizeButton.vue'
 import PaneMenu from './PaneMenu.vue'
 import PaneCloseButton from './PaneCloseButton.vue'
@@ -18,7 +18,7 @@ defineProps<{
   pane: PaneId
   beside?: boolean
 }>()
-const mainView = useViewStore()
+const mainViewPanes = useViewPanesStore()
 const terminals = useTerminalsStore()
 const menu = useTemplateRef('menu')
 defineExpose({ openMenuAt: (event: MouseEvent) => menu.value?.openAt(event) })
@@ -29,7 +29,7 @@ defineExpose({ openMenuAt: (event: MouseEvent) => menu.value?.openAt(event) })
     <SplitSessionButton v-if="beside" :pane="pane" />
     <MaximizeButton :pane="pane" />
     <PaneMenu ref="menu" :pane="pane" :popup="beside" />
-    <PaneCloseButton :pane="pane" :show-close="mainView.canClosePane(pane)" @close="terminals.closePane(pane)" />
+    <PaneCloseButton :pane="pane" :show-close="mainViewPanes.canClosePane(pane)" @close="terminals.closePane(pane)" />
   </div>
 </template>
 

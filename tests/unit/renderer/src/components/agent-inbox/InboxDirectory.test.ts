@@ -129,7 +129,7 @@ describe('Agentenverzeichnis', () => {
       return event
     }
     expect(ctrlF().defaultPrevented).toBe(false)
-    await useViewStore(pinia).navigate([{ type: 'park' }, { type: 'page', kind: 'inbox' }])
+    await useViewStore(pinia).navigate({ type: 'page', kind: 'inbox' })
     expect(ctrlF().defaultPrevented).toBe(true)
     await flushPromises()
     expect(document.activeElement).toBe(search.element)

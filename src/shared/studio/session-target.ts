@@ -1,3 +1,4 @@
+import { isClaudeInstance } from '../accounts/instance'
 import type { Session } from '../session'
 import { sameTarget, targets } from '../provider-settings'
 import type { ProviderTarget } from '../sessions/provider-target'
@@ -14,7 +15,7 @@ export function receivesStudioFeedback(
 ): boolean {
   return (
     session.kind !== 'native' &&
-    (!session.providerId || session.providerId === targets.background.instanceId) &&
+    (!session.providerId || isClaudeInstance(session.providerId)) &&
     !session.archived &&
     !session.worktreeRemoved
   )

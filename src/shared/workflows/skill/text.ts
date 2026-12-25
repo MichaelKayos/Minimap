@@ -3,8 +3,8 @@
  * Inhalte bleiben, wie sie geschrieben sind, stehen aber in einem Zitat und können es nicht verlassen.
  *
  * Gegen Einschübe gilt für jeden Text des Nutzers:
- * - `` !`…` `` führt Claude Code vor dem Senden als Befehl aus, ebenso ein Codeblock, der mit
- *   `` ```! `` beginnt. Darum steht zwischen `!` und einem Backtick (und zwischen einem Zaun aus drei
+ * - Ein Ausrufezeichen vor Text in Backticks führt Claude Code vor dem Senden als Befehl aus, ebenso ein Codeblock, der mit
+ *   drei Backticks und einem Ausrufezeichen beginnt. Darum steht zwischen `!` und einem Backtick (und zwischen einem Zaun aus drei
  *   oder mehr Backticks oder Tilden und `!`) immer ein Leerzeichen. Sichtbar, kein unsichtbares
  *   Zeichen, damit ein Befehl beim Abschreiben nicht still bricht.
  * - Kein Text des Nutzers beginnt eine Zeile: Blöcke stehen nach `> `, Zeilen werden zu Leerzeichen.

@@ -13,6 +13,9 @@ export const prChecks = {
     cancelled: 'Cancelled',
     stale: 'Outdated',
     passed: 'Passed',
-    unavailable: 'Unavailable'
+    unavailable: 'Unavailable',
+    skipped: 'Skipped',
+    'not-applicable': 'Not applicable',
+    unknown: 'Unknown'
   }
 }

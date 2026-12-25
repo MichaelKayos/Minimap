@@ -12,24 +12,33 @@ import { oid, type GitCall } from './publish-status'
 
 const failure = { reason: 'unavailable' } as const
 const conflict = { reason: 'conflict' } as const
-const blocked = { reason: 'blocked' } as const
+const unsafe = { reason: 'unsafe-config' } as const
 
 async function hash(run: GitCall, folder: string, ref: string) {
   const result = (await run(folder, ['rev-parse', '--verify', ref + '^{commit}']))?.trim()
   return result && oid.test(result) ? result : undefined
 }
 
-// Die persönliche Kopie führt nie projektspezifische Filter, Hooks oder Untermodulaktionen aus.
-async function safeConfig(run: GitCall, root: string) {
-  const config = await run(root, ['config', '--local', '--includes', '--null', '--name-only', '--list'])
-  return (
-    config !== undefined &&
-    !config
-      .split('\0')
-      .some((k) =>
-        /^(?:filter\.|merge\..*\.driver|submodule\.recurse|extensions\.worktreeconfig|core\.worktree)/i.test(k)
-      )
-  )
+/** Was beim Auschecken Programme des Projekts startet oder den Ordner verlegt. */
+const UNSAFE_KEY = /^(?:filter\.|merge\..*\.driver|submodule\.recurse|core\.worktree)/i
+/** Die Konfiguration des Nutzers und des Rechners; nur `local` und `worktree` kommen vom Projekt. */
+const OWN_SCOPES = ['system', 'global', 'command']
+
+/**
+ * Die persönliche Kopie führt nie projektspezifische Filter, Hooks oder Untermodulaktionen aus. Mit `--show-scope`
+ * statt `--local`: Das ließe die Konfiguration je Worktree (`extensions.worktreeConfig`) aus (native-pull-requests/26).
+ *
+ * `undefined`: nichts dagegen. Eine Liste, die sich nicht lesen lässt, lehnt mit `unavailable` ab.
+ */
+async function configRefusal(run: GitCall, root: string) {
+  const config = await run(root, ['config', '--includes', '--show-scope', '--null', '--name-only', '--list'])
+  // Paare aus Herkunft und Name, jedes mit `\0` beendet; alles andere ist nicht geprüft.
+  const parts = config?.split('\0')
+  if (!parts || parts.pop() !== '' || parts.length % 2 !== 0) return failure
+  const rows = parts.flatMap((scope, index) => (index % 2 === 0 ? [{ scope, name: parts[index + 1]! }] : []))
+  const project = rows.filter(({ scope }) => !OWN_SCOPES.includes(scope))
+  if (project.some(({ scope }) => scope !== 'local' && scope !== 'worktree')) return failure
+  return project.some(({ name }) => UNSAFE_KEY.test(name)) ? unsafe : undefined
 }
 
 async function linked(run: GitCall, root: AbsolutePath, branch: string): Promise<PrResult<AbsolutePath> | undefined> {
@@ -91,7 +100,8 @@ async function checkout(run: GitCall, root: AbsolutePath, user: string): Promise
   if (inside !== 'true') return failure
   const main = await hash(run, root, 'refs/heads/main')
   if (!main) return { reason: 'missing' }
-  if (!(await safeConfig(run, root))) return blocked
+  const refusal = await configRefusal(run, root)
+  if (refusal) return refusal
   const branch = 'workspaces/' + user
   const existing = await linked(run, root, branch)
   if (existing) return existing
@@ -137,7 +147,8 @@ async function advance(
   draft: string | undefined,
   permitted: () => boolean
 ): Promise<Outcome> {
-  if (!(await safeConfig(run, folder))) return blocked
+  const refusal = await configRefusal(run, folder)
+  if (refusal) return refusal
   if (!(await clean(run, folder, draft))) return { value: 'dirty' }
   const main = await hash(run, folder, 'refs/heads/main')
   const head = await hash(run, folder, 'HEAD')

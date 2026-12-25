@@ -42,6 +42,8 @@ export interface AutopilotConfig {
   /** Wie viele Sessions mit Status *läuft* der Autopilot zugleich hält (Q8): 1 bis `MAX_CONCURRENCY`. */
   cleanupMerged?: boolean | undefined
   reviewLimit?: number | undefined
+  /** Nach so vielen Minuten stoppt der Wächter einen Lauf auf *läuft* (laufgrenzen/05); ohne Wert `DEFAULT_TIME_LIMIT`. */
+  timeLimit?: number | undefined
   concurrency: number
   /** Ohne Wert nur vor jedem Abholen (Q89). */
   fetchMinutes?: number | undefined
@@ -60,6 +62,10 @@ export interface AutopilotConfig {
 export const MAX_CONCURRENCY = 4
 export const DEFAULT_FETCH_MINUTES = 5
 export const fetchMinutesSchema = v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(35791))
+
+/** Die Zeitgrenze eines Laufs in Minuten: ab Werk an, änderbar, nicht abschaltbar (laufgrenzen/05). */
+export const DEFAULT_TIME_LIMIT = 120
+export const timeLimitSchema = v.pipe(v.number(), v.integer(), v.minValue(10), v.maxValue(24 * 60))
 
 /** Ab Werk: aus, eine Session zur Zeit, aus „Bereit“, alle Features, Standardvorlagen (Q1, Q3, Q8). */
 export const DEFAULT_AUTOPILOT: AutopilotConfig = {
@@ -98,6 +104,7 @@ const storedConfig = v.object({
   on: orUndefined(v.boolean()),
   cleanupMerged: orUndefined(v.boolean()),
   reviewLimit: orUndefined(reviewLimitSchema),
+  timeLimit: orUndefined(timeLimitSchema),
   concurrency: orUndefined(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(MAX_CONCURRENCY))),
   templates: orUndefined(
     v.object({ 'auto-ticket': orUndefined(nameSchema), 'auto-bug-ticket': orUndefined(nameSchema) })
@@ -110,6 +117,16 @@ const storedConfig = v.object({
   permissionMode: v.optional(v.unknown())
 })
 
+/** Nur die gewählten Vorlagen, ohne leere Felder. */
+function templatesOf(stored: v.InferOutput<typeof storedConfig>['templates']): AutopilotConfig['templates'] {
+  const ticket = stored?.['auto-ticket']
+  const bug = stored?.['auto-bug-ticket']
+  return {
+    ...(ticket !== undefined && { 'auto-ticket': ticket }),
+    ...(bug !== undefined && { 'auto-bug-ticket': bug })
+  }
+}
+
 /**
  * Liest die gespeicherte Konfiguration eines Ordners. Jedes ungültige oder
  * fehlende Feld fällt auf seine Vorgabe zurück, die übrigen gelten (Q4).
@@ -119,8 +136,6 @@ export function readAutopilotConfig(stored: unknown): AutopilotConfig {
   if (!parsed.success) return DEFAULT_AUTOPILOT
   const { trigger, scope, on, concurrency, templates, provider, model, effort } = parsed.output
   const profile = parsed.output.profile ?? autopilotProfileOfMode(parsed.output.permissionMode)
-  const ticket = templates?.['auto-ticket']
-  const bug = templates?.['auto-bug-ticket']
   return {
     ...(parsed.output.fetchMinutes && { fetchMinutes: parsed.output.fetchMinutes }),
     trigger: trigger ?? DEFAULT_AUTOPILOT.trigger,
@@ -128,11 +143,9 @@ export function readAutopilotConfig(stored: unknown): AutopilotConfig {
     on: on ?? DEFAULT_AUTOPILOT.on,
     ...(parsed.output.cleanupMerged !== undefined && { cleanupMerged: parsed.output.cleanupMerged }),
     ...(parsed.output.reviewLimit !== undefined && { reviewLimit: parsed.output.reviewLimit }),
+    ...(parsed.output.timeLimit && { timeLimit: parsed.output.timeLimit }),
     concurrency: concurrency ?? DEFAULT_AUTOPILOT.concurrency,
-    templates: {
-      ...(ticket !== undefined && { 'auto-ticket': ticket }),
-      ...(bug !== undefined && { 'auto-bug-ticket': bug })
-    },
+    templates: templatesOf(templates),
     ...(provider && { provider }),
     ...(model && { model }),
     ...(effort && { effort }),

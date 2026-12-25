@@ -1,3 +1,4 @@
+import { freeTickets } from '@tests/fakes/ticket-claims'
 import { jsonBoardConfig } from '@src/main/adapters/app-data/board-config'
 import { jsonWorkflows } from '@src/main/adapters/app-data/workflow-profile'
 /**
@@ -20,6 +21,7 @@ const monitor = {
   open: vi.fn(async () => undefined),
   wake: vi.fn(async () => undefined),
   tick: vi.fn(async () => undefined),
+  listed: vi.fn(async () => undefined),
   ready: undefined,
   triggers: { status: () => ({ actor: 'human:test', entries: [] }) }
 }
@@ -55,11 +57,20 @@ describe('routeWorkflowRuns mit dem Strom der Ereignisse', () => {
       },
       since: vi.fn(async () => ({ reason: 'expired' as const }))
     }
+    let relisted: ((root: typeof environment) => void) | undefined
+    const stop = vi.fn()
     let routes: ReturnType<typeof routeWorkflowRuns> | undefined
     const harness = routeHarness((router) => {
       routes = routeWorkflowRuns(router as never, {
+        claimTicket: freeTickets,
         registry,
         feed,
+        list: {
+          onListed: (next) => {
+            relisted = next
+            return { dispose: stop }
+          }
+        },
         workflows: jsonWorkflows(fakeAppData()),
         boardConfig: jsonBoardConfig(fakeAppData()),
         files: {} as never,
@@ -78,7 +89,11 @@ describe('routeWorkflowRuns mit dem Strom der Ereignisse', () => {
     const sources = (created.parts[0] as { triggers: Workflows.TriggerSources }).triggers
     expect(sources.latest?.()).toBe('t:3')
     expect(sources.since).toBe(feed.since)
+    relisted?.(environment)
+    relisted?.(absolutePath('/b'))
+    expect(monitor.listed.mock.calls).toEqual([[page]])
     routes?.dispose()
+    expect(stop).toHaveBeenCalledOnce()
     expect(handler).toBeUndefined()
   })
 })

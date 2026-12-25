@@ -5,12 +5,10 @@
  */
 import type { Refused } from '../../file-problem'
 import type { TriageStatus, WorkflowEpic } from '../model'
+import type { WITHOUT_FEATURE_BUCKET } from './bucket'
 import type { PlannedLinkTarget } from './link-targets'
 import type { ImportMapping, ImportTicketType } from './mapping'
 import type { ImportOriginField, ImportSourceFile } from './source'
-
-/** Der Wert von `imported_bucket` am Feature „Ohne Feature“. */
-export const WITHOUT_FEATURE_BUCKET = 'without-feature'
 
 /**
  * Was mit einer Datei geschieht, in dieser Reihenfolge geprüft:

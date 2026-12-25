@@ -9,6 +9,10 @@ import type { MergeConflict } from '../../../shared/canvas/merge'
 const ARROW_STEP = 10
 const ARROW_STEP_FINE = 1
 
+/** So weit verschiebt eine Pfeiltaste ohne Auswahl den Ausschnitt, mit Umschalt feiner (Bildschirmpunkte). */
+const PAN_STEP = 80
+const PAN_STEP_FINE = 10
+
 interface Selection {
   nodes: string[]
   edges: string[]
@@ -30,6 +34,10 @@ export interface KeyContext {
   /** Die Canvas lässt sich ändern. */
   editable: boolean
   hasSelection: boolean
+  /** Der Fokus liegt auf der Fläche, einer Karte, einer Kante oder einem Strich: Dann gelten auch die Tasten des Ausschnitts. */
+  onSurface?: boolean
+  /** Der Fokus liegt auf einer Karte oder einem Strich, die sich wählen lassen. */
+  onItem?: boolean
 }
 
 export type KeyAction =
@@ -39,6 +47,13 @@ export type KeyAction =
   | { kind: 'selectAll' }
   | { kind: 'clearSelection' }
   | { kind: 'move'; dx: number; dy: number }
+  /** Wählt das Element mit Fokus oder löst es. */
+  | { kind: 'toggle' }
+  | { kind: 'zoomIn' }
+  | { kind: 'zoomOut' }
+  | { kind: 'fit' }
+  /** Um so viel wandert der Inhalt auf dem Bildschirm. */
+  | { kind: 'pan'; dx: number; dy: number }
 
 const ARROWS: Record<string, [number, number]> = {
   ArrowLeft: [-1, 0],
@@ -55,8 +70,26 @@ export function keyAction(input: KeyInput, context: KeyContext): KeyAction | und
   if (!context.active || context.typing) return undefined
   if ((input.ctrlKey || input.metaKey) && !input.altKey) return commandAction(input, context)
   if (input.key === 'Escape') return context.hasSelection ? { kind: 'clearSelection' } : undefined
-  if (!context.editable || !context.hasSelection || input.altKey) return undefined
-  return selectionAction(input)
+  return input.altKey ? undefined : plainAction(input, context)
+}
+
+/** Eine Taste ohne Strg, Cmd und Alt: das Element mit Fokus wählen, sonst die Auswahl, sonst den Ausschnitt ändern. */
+function plainAction(input: KeyInput, context: KeyContext): KeyAction | undefined {
+  if (context.onItem && (input.key === 'Enter' || input.key === ' ')) return { kind: 'toggle' }
+  const change = context.editable && context.hasSelection ? selectionAction(input) : undefined
+  return change ?? (context.onSurface ? viewAction(input) : undefined)
+}
+
+/** Eine Taste ohne Strg und Cmd für den Ausschnitt; sie ändert nie das Dokument. */
+function viewAction(input: KeyInput): KeyAction | undefined {
+  if (input.key === '+' || (input.key === '=' && !input.shiftKey)) return { kind: 'zoomIn' }
+  if (input.key === '-') return { kind: 'zoomOut' }
+  if (input.key === '0') return { kind: 'fit' }
+  const arrow = ARROWS[input.key]
+  if (!arrow) return undefined
+  const step = input.shiftKey ? PAN_STEP_FINE : PAN_STEP
+  // `|| 0`: Der Pfeil nach rechts zeigt, was rechts liegt, der Inhalt wandert nach links; ohne -0.
+  return { kind: 'pan', dx: -arrow[0] * step || 0, dy: -arrow[1] * step || 0 }
 }
 
 /** Strg oder Cmd mit einem Buchstaben: alles wählen, Rückgängig, Wiederholen. */
@@ -115,6 +148,9 @@ export const TEXT_NODE_SIZE = { width: 250, height: 60 }
 export const FILE_NODE_SIZE = { width: 400, height: 300 }
 export const LINK_NODE_SIZE = { width: 300, height: 90 }
 export const GROUP_NODE_SIZE = { width: 400, height: 300 }
+/** Eine Haftnotiz: quadratischer als Text, in Gelb wie in Obsidian (Preset 3). */
+export const STICKY_NODE_SIZE = { width: 220, height: 160 }
+export const STICKY_COLOR = '3'
 
 /** Ein Rechteck dieser Größe um `center`. */
 export function centeredBox(size: { width: number; height: number }, center: Point): Box {
@@ -197,7 +233,12 @@ export function conflictLabel(doc: CanvasDoc, conflict: MergeConflict): string {
   if (conflict.kind === 'edge') return doc.edges.find((e) => e.id === conflict.id)?.label || conflict.id
   const node = doc.nodes.find((n) => n.id === conflict.id)
   if (!node) return conflict.id
-  return CONTENT_LABEL[node.type]?.(node) ?? (node.label || conflict.id)
+  return nodeName(node) ?? conflict.id
+}
+
+/** Wie Hinweise, Listen und Inspektor einen Knoten nennen: sein Inhalt, sonst sein Name; ohne beides keiner. */
+export function nodeName(node: CanvasNode): string | undefined {
+  return CONTENT_LABEL[node.type]?.(node) ?? (node.label || undefined)
 }
 
 /** So viele Zeichen der ersten Zeile nennt der Hinweis bei einem Textknoten. */
@@ -237,6 +278,17 @@ export function keyBelongsHere(
 ): boolean {
   return target instanceof Node && (target === body || scope.contains(target))
 }
+
+/** Was auf der Fläche selbst den Fokus nimmt; Leisten, Textfelder und Knöpfe in Karten gehören nicht dazu. */
+const SURFACE_FOCUS = '.vue-flow, .vue-flow__node, .vue-flow__edge, .stroke-choice'
+
+/** Ob der Fokus auf der Fläche liegt: auf ihr selbst oder auf einer Karte, einer Kante oder einem Strich. */
+export const isOnSurface = (target: EventTarget | null): boolean =>
+  target instanceof Element && target.matches(SURFACE_FOCUS)
+
+/** Die Karte, die selbst den Fokus hat, nicht ein Knopf oder Textfeld in ihr. */
+export const focusedCard = (target: EventTarget | null): string | undefined =>
+  target instanceof HTMLElement && target.matches('.vue-flow__node') ? target.dataset['id'] : undefined
 
 /** Die Bereiche, in denen ein Doppelklick keinen Textknoten anlegt: Knoten, Kanten, Auswahl und die Leisten. */
 const DOUBLE_CLICK_EXCLUDED =

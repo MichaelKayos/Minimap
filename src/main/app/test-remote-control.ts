@@ -38,11 +38,22 @@ async function runProbe(window: BrowserWindow, title: string, t: ReturnType<type
     list: async () => [{ id, title: t.test, project: 'Minimap', kind: 'native', provider: '', status: 'free' }],
     read: async (key) => (key === id ? { status: 'free', writable: true, sequence, turns } : undefined),
     async send(key, prompt, version) {
-      if (key !== id || !current() || version !== sequence) return false
+      if (key !== id || !current() || version !== sequence) return { reason: 'changed' }
       sequence++
       turns.splice(0, 1, { prompt, answer: t.received })
-      return true
-    }
+      return { value: true }
+    },
+    // Die Probe hat weder Verlauf noch Projekte oder Pull Requests; hier nimmt sie nichts an und liefert nichts.
+    earlier: async () => undefined,
+    act: async () => ({ reason: 'unsuited' }),
+    starts: { projects: () => [], offer: async () => undefined, start: async () => ({ reason: 'closed' }) },
+    pulls: {
+      available: () => false,
+      list: async () => ({ rows: [], projects: [] }),
+      read: async () => undefined,
+      sessions: async () => undefined
+    },
+    watch: () => ({ dispose: () => {} })
   })
   const stop = () => {
     if ('dispose' in share) {
@@ -74,12 +85,12 @@ async function runProbe(window: BrowserWindow, title: string, t: ReturnType<type
 }
 type Share = import('../ports/remote-control').RemoteShare
 type Show = (message: string, content?: string) => Promise<void>
-function networkStatus(info: ReturnType<NonNullable<Share['details']>> | undefined, t: ReturnType<typeof remoteText>) {
-  return info?.firewall === 'blocked' ? t.blocked : t.checked
+function networkStatus(info: ReturnType<Share['details']>, t: ReturnType<typeof remoteText>) {
+  return info.firewall === 'blocked' ? t.blocked : t.checked
 }
 function showScan(share: Share, show: Show, t: ReturnType<typeof remoteText>) {
   const svg = renderSVG(share.url + '/#' + share.code, { border: 4, ecc: 'M' })
-  const info = share.details?.()
+  const info = share.details()
   const check = networkStatus(info, t)
   return show(
     t.scan,
@@ -91,7 +102,7 @@ function showScan(share: Share, show: Show, t: ReturnType<typeof remoteText>) {
       '</p><details><summary>' +
       t.fingerprint +
       '</summary><small style="overflow-wrap:anywhere">' +
-      (info?.fingerprint ?? '') +
+      info.fingerprint +
       '</small></details>'
   )
 }

@@ -2,7 +2,7 @@
  * Alt allein öffnet das App-Menü (app-rahmen/28), wie die Menüleiste unter
  * Windows: Alt drücken und loslassen, ohne eine andere Taste oder die Maus
  * dazwischen. Nicht bei AltGr: Windows meldet es als Strg+Alt oder als
- * `AltGraph`, etwa AltGr+Q für @. Verlässt der Fokus das Fenster (Alt+Tab),
+ * `AltGraph`, etwa AltGr+Q für `@`. Verlässt der Fokus das Fenster (Alt+Tab),
  * zählt der Druck nicht mehr.
  */
 

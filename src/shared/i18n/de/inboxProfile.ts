@@ -1,10 +1,11 @@
 /** Die beiden Vorgaben der Rollenwahl liest die Inbox aus dem Kern (`agentDefaults`, erweiterungen/26). */
 import { agentDefaults } from './agentDefaults'
+import { inboxProfileLink } from './inbox-profile-link'
 export const inboxProfile = {
+  ...inboxProfileLink,
   reviewRoles: 'Rollen prüfen',
   waitingRoles: (count: number) =>
     count === 1 ? 'Eine Rolle wartet auf Freigabe.' : count + ' Rollen warten auf Freigabe.',
-  roles: 'Rollenfreigaben',
   reviewHint: 'Geänderte Rollen und Anbieter unter Kommunikation für die Ausführung freigeben.',
   reviewed: 'Keine ungeprüften Rollen.',
   reviewFailed: 'Rollen konnten nicht bestätigt werden. Bitte neu laden.',
@@ -13,7 +14,6 @@ export const inboxProfile = {
   includeOpen: 'Diese Rechte auch für offene Aufträge übernehmen',
   approveRole: 'Rolle freigeben',
   none: 'Keine Vorlage',
-  external: 'Extern · MCP',
   mailbox: 'Nur Postfach',
   continue: 'Profil bearbeiten',
   advanced: 'Modell und Vorlage',
@@ -74,7 +74,6 @@ export const inboxProfile = {
   description: 'Beschreibung',
   prompt: 'Rollenprompt',
   provider: 'Anbieter',
-  claude: 'Claude Code',
   providerModel: (provider: string, model: string) => `${provider} · ${model}`,
   model: 'Modell',
   effort: 'Aufwand',

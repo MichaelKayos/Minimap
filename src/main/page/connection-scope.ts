@@ -45,6 +45,17 @@ export class ConnectionScope extends Scope {
   }
 }
 
+/** Führt `run` mit einem Signal aus, das mit dem Bereich endet; danach hält der Bereich nichts mehr davon. */
+export async function whileOpen<T>(scope: ConnectionScope, run: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  const controller = new AbortController()
+  const end = scope.own({ dispose: () => controller.abort() })
+  try {
+    return await run(controller.signal)
+  } finally {
+    scope.disown(end)
+  }
+}
+
 /**
  * Ein Zustand, den jede Verbindung höchstens einmal hat, etwa ihre Datei-Wächter. Er endet mit seiner Verbindung
  * oder für alle zugleich mit `dispose`, etwa wenn die Erweiterung abgeschaltet wird, der er gehört (erweiterungen/07).
@@ -83,6 +94,11 @@ export class WindowPart<D extends Disposable> implements Disposable {
 
   find(scope: ConnectionScope): D | undefined {
     return scope.alive && !this.ended ? this.values.get(scope) : undefined
+  }
+
+  /** Die Teile aller Verbindungen, die gerade leben. */
+  all(): D[] {
+    return [...this.live.values()].flatMap((scope) => this.find(scope) ?? [])
   }
 
   dispose(): void {

@@ -5,7 +5,7 @@ import { usePrMessages } from '../../composables/use-pr-messages'
 import { usePrRanking } from '../../composables/use-pr-ranking'
 import { usePullRequestsStore } from '../../stores/pull-requests'
 import { useWorkContextsStore } from '../../stores/work-contexts'
-import { active, matchesFilter, nameOf } from '../../pull-requests/list'
+import { active, matchesFilter, matchesRequest } from '../../pull-requests/list'
 import PrListItem from './PrListItem.vue'
 import PrFilters from './PrFilters.vue'
 
@@ -31,8 +31,7 @@ function matches(p: PullRequest) {
 }
 function matchesSearch(p: PullRequest) {
   if (!matchesFilter(p, store.filter, store.snapshot?.login ?? null)) return false
-  const text = [nameOf(p), ...p.assignees, contextName(p), p.branch, p.github?.repository].join(' ')
-  return text.toLowerCase().includes(store.query.trim().toLowerCase())
+  return matchesRequest(p, store.query, contextName(p))
 }
 const rows = computed(() => {
   const items = store.items.filter(matches)
@@ -59,6 +58,7 @@ const scope = computed(() => {
     ? m.value.restricted
     : ''
 })
+const noAccount = computed(() => store.filter === 'mine' && !!store.snapshot?.syncedAt && store.snapshot.login === null)
 function reset() {
   store.filter = 'all'
   store.query = ''
@@ -70,6 +70,7 @@ function reset() {
 </script>
 <template>
   <PrFilters :names="names" />
+  <p v-if="noAccount" role="status">{{ m.noAccount }}</p>
   <p v-if="!store.items.length" role="status">{{ m.empty }}</p>
   <div v-else-if="!rows.length" class="pr-row">
     <p role="status">{{ m.noResults }}</p>

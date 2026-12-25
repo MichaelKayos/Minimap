@@ -9,12 +9,15 @@ import type { Language } from '../i18n'
 import { newTicketText, type NewTicket } from './apply-change'
 import { nextNumber } from './board'
 import { featureSpecMarkdown, setSpecEpic } from './epics'
-import { autopilotSpec } from './feature-autopilot'
+import { markedSpec } from './feature-marks'
 import { sniffImageType, TICKET_ASSETS, ticketImageName } from './images'
 import { editFeatureSpec, featureInfo, ISSUE_FILE, removeField, setField, ticketLocation } from './markdown'
-import { MAX_TICKET_IMAGE_BYTES, MAX_TICKET_IMAGES, type TicketImage } from './model'
+import { FEATURE_MARKS, MAX_TICKET_IMAGE_BYTES, MAX_TICKET_IMAGES, type FeatureMark, type TicketImage } from './model'
 import { relativePath } from './paths'
 import { fileHeadings, firstTickets, sunsetNotes } from './prompt'
+
+/** Die Markierungen, die ein Schreiben ändert; was fehlt, bleibt, wie es ist. */
+export type FeatureMarkChanges = { [mark in FeatureMark]?: boolean | undefined }
 
 /** Ein Ticket im Basisordner, relativ zur Umgebung; `undefined`, wenn `path` keines ist. */
 export function ticketTarget(root: string, path: string): EntryPath | undefined {
@@ -105,16 +108,19 @@ export function sunsetNote(language: Language, date: string, previousStatus: str
 
 /**
  * Die neue `spec.md` für „Feature bearbeiten“; `current`: der Text der Datei, `undefined` ohne sie.
- * `epic` und `autopilot` (always-on-agents/20): ohne Angabe bleibt die Zeile, wie sie ist.
+ * `epic` und die Markierungen (`FEATURE_MARKS`): ohne Angabe bleibt die Zeile, wie sie ist.
  */
 export function editedFeatureSpec(
   current: string | undefined,
   feature: { title: string },
-  input: { title: string; description: string; epic?: string | undefined; autopilot?: boolean | undefined },
+  input: { title: string; description: string; epic?: string | undefined } & FeatureMarkChanges,
   language: Language
 ): string {
   const marked = (text: string): string =>
-    input.autopilot === undefined ? text : (autopilotSpec(text, input, input.autopilot, language) ?? text)
+    FEATURE_MARKS.reduce((spec, mark) => {
+      const on = input[mark]
+      return on === undefined ? spec : (markedSpec(spec, input, mark, on, language) ?? spec)
+    }, text)
   if (current === undefined) {
     return marked(
       featureSpecMarkdown({

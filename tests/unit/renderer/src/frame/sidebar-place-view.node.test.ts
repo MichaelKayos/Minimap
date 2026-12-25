@@ -80,3 +80,20 @@ describe('placeListView', () => {
     ])
   })
 })
+
+describe('Zweige und Knopf am Abschnitt (whiteboards/04)', () => {
+  it('gibt einer Zeile mit `expanded` einen Pfeil mit Namen, anderen keinen', () => {
+    const rows = [row('a', { expanded: false, toggleLabel: 'A aufklappen' }), row('b')]
+    const [branch, leaf] = placeListView({ rows }, frame)[0]!.rows
+    expect(branch?.toggle).toEqual({ expanded: false, label: 'A aufklappen' })
+    expect(leaf?.toggle).toBeUndefined()
+  })
+
+  it('reicht den Knopf eines Abschnitts weiter', () => {
+    const [group] = placeListView(
+      { groups: [{ key: 'g', heading: 'Gruppen', action: { label: 'Neu' }, rows: [row('a')] }] },
+      frame
+    )
+    expect(group?.action).toEqual({ label: 'Neu' })
+  })
+})

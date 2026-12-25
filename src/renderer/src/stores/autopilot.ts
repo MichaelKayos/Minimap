@@ -14,7 +14,7 @@ import type { PrOptionRequest } from '../../../shared/autopilot/pr-options'
 import type { PrBatch } from '../../../shared/autopilot/pull-request'
 import type { AutopilotConfig } from '../../../shared/autopilot/config'
 import type { AutopilotView } from '../../../shared/autopilot/runs'
-import type { RetryOutcome } from '../../../shared/autopilot/watch'
+import type { RetryOutcome } from '../../../shared/autopilot/retry'
 import { followValue } from '../../../shared/contract/follow-value'
 import { api } from '../app/api'
 import { appliedConfig, type AutopilotDraft } from '../autopilot/autopilot-settings'
@@ -71,15 +71,16 @@ export const useAutopilotStore = defineStore('autopilot', () => {
     config.value = next
   }
 
-  /** „Einschalten“ und „Ausschalten“, sofort (Q39). Einschalten nach „angehalten“ setzt auch fort. */
+  /** „Einschalten“ und „Ausschalten“, sofort (Q39). Einschalten setzt auch fort, was auf den Nutzer wartet: „angehalten“ und ein Limit ohne Zeitpunkt. */
   function switchTo(on: boolean): Promise<AutopilotOutcome> {
     return outcomeOf(async () => {
       await save((saved) => ({ ...saved, on }))
-      if (on && view.value?.paused) await api.autopilot.resume()
+      const { paused, limit } = view.value ?? {}
+      if (on && (paused || (limit && limit.until === undefined))) await api.autopilot.resume()
     })
   }
 
-  /** „Fortsetzen“: hebt „angehalten“ auf (Q14). */
+  /** „Fortsetzen“: hebt „angehalten“ (Q14) und das Warten auf ein Limit ohne Zeitpunkt auf. */
   function resume(): Promise<AutopilotOutcome> {
     return outcomeOf(() => api.autopilot.resume())
   }

@@ -27,6 +27,8 @@ export const nativeReason = v.picklist([
   'missing',
   'unavailable',
   'invalid',
+  // Ein Eintrag `minimap` in der Codex-Konfiguration des Projekts verhindert den Start (agenten-zugriff/27).
+  'server-conflict',
   // Die Enden eines Laufs der eigenen Schleife (ollama-integration/06): Schrittgrenze (G27), Kontext voll (G7),
   // der lokale Server brach weg (G18).
   'step-limit',

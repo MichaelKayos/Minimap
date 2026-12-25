@@ -1,11 +1,13 @@
 /** Der ganze Vertrag zwischen Oberfläche und Hauptprozess, je Bereich. */
 import type { HostInfo } from '../host'
 import type { Language } from '../i18n'
+import { accounts } from './accounts'
 import { agentAccess } from './agent-access'
 import { agentDoor } from './agent-door'
 import { app } from './app'
 import { browser } from './browser'
 import { autopilot } from './autopilot'
+import { autopilotProposals } from './autopilot-proposals'
 import { workflowAssistant } from './workflow-assistant'
 import { clientTokens } from './client-tokens'
 import { clipboard } from './clipboard'
@@ -34,6 +36,8 @@ import { templateVariables } from './template-variables'
 import { providers } from './providers'
 import { outsideImport } from './outside-import'
 import { recent } from './recent'
+import { releases } from './releases'
+import { sandbox } from './sandbox'
 import { search } from './search'
 import { sessions } from './sessions'
 import { settings } from './settings'
@@ -43,6 +47,7 @@ import { projectMap } from './project-map'
 import { terminal } from './terminal'
 import { userExtensions } from './user-extensions'
 import { view } from './view'
+import { whiteboards } from './whiteboards'
 import { workflow } from './workflow'
 import { workflowRuns } from './workflow-runs'
 import { workflowImport } from './workflow-import'
@@ -70,6 +75,7 @@ const coreContract = {
   native,
   ollama,
   providers,
+  accounts,
   newSession,
   terminal,
   shell,
@@ -86,6 +92,7 @@ const coreContract = {
   workflows,
   workflowRuns,
   workflowImport,
+  sandbox,
   setup,
   mcpEndpoint,
   environmentFile,
@@ -93,9 +100,12 @@ const coreContract = {
   settings,
   projectMap,
   autopilot,
+  autopilotProposals,
   outsideImport,
   recent,
+  releases,
   view,
+  whiteboards,
   agentAccess,
   agentDoor,
   clientTokens,

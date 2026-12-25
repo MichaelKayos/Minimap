@@ -10,12 +10,12 @@ fileOptions:
     - package.json
     # Vorlage und Typenpaket für `scaffold_extension` (erweiterungen/17); der MCP-Prozess liest sie im asar-Archiv.
     - packages/extension-api/**
-    - "!packages/extension-api/template/{node_modules,dist}/**"
+    - '!packages/extension-api/template/{node_modules,dist}/**'
     # Das Agent SDK bringt ein eigenes claude mit (rund 370 MB). Minimap listet
     # damit nur Sessions auf und startet das lokal installierte Claude Code.
-    - "!node_modules/@anthropic-ai/claude-agent-sdk-*/**"
+    - '!node_modules/@anthropic-ai/claude-agent-sdk-*/**'
     # node-pty bringt fertige Binärdateien mit.
-    - "!node_modules/node-pty/{deps,src,scripts,third_party,typings}/**"
+    - '!node_modules/node-pty/{deps,src,scripts,third_party,typings}/**'
 # Natives Modul samt spawn-helper: aus dem asar-Archiv heraus startet nichts.
 # Ebenso ripgrep für die Textsuche (suche/06, ADR 0021): Das Programm liegt im
 # Paket für das jeweilige System (`@vscode/ripgrep-<system>-<arch>`), npm legt
@@ -60,19 +60,19 @@ mac:
       - out/**
       - package.json
       - packages/extension-api/**
-      - "!packages/extension-api/template/{node_modules,dist}/**"
-      - "!node_modules/@anthropic-ai/claude-agent-sdk-*/**"
-      - "!node_modules/node-pty/{deps,src,scripts,third_party,typings}/**"
-      - "!node_modules/node-pty/prebuilds/{win32-*,linux-*,darwin-x64}/**"
-      - "!node_modules/node-pty/build/**"
-      - "!node_modules/**/*.{pdb,map}"
-      - "!node_modules/node-pty/lib/**/*.test.js"
+      - '!packages/extension-api/template/{node_modules,dist}/**'
+      - '!node_modules/@anthropic-ai/claude-agent-sdk-*/**'
+      - '!node_modules/node-pty/{deps,src,scripts,third_party,typings}/**'
+      - '!node_modules/node-pty/prebuilds/{win32-*,linux-*,darwin-x64}/**'
+      - '!node_modules/node-pty/build/**'
+      - '!node_modules/**/*.{pdb,map}'
+      - '!node_modules/node-pty/lib/**/*.test.js'
   target:
     - target: dir
       arch: arm64
   sign:
     # "-" signiert ad-hoc (kein Apple-Entwicklerkonto, keine Notarisierung).
-    identity: "-"
+    identity: '-'
     hardenedRuntime: false
 win:
   icon: build/icon.png
@@ -81,15 +81,15 @@ win:
       - out/**
       - package.json
       - packages/extension-api/**
-      - "!packages/extension-api/template/{node_modules,dist}/**"
-      - "!node_modules/@anthropic-ai/claude-agent-sdk-*/**"
-      - "!node_modules/node-pty/{deps,src,scripts,third_party,typings}/**"
-      - "!node_modules/node-pty/prebuilds/{darwin-*,linux-*,win32-arm64}/**"
+      - '!packages/extension-api/template/{node_modules,dist}/**'
+      - '!node_modules/@anthropic-ai/claude-agent-sdk-*/**'
+      - '!node_modules/node-pty/{deps,src,scripts,third_party,typings}/**'
+      - '!node_modules/node-pty/prebuilds/{darwin-*,linux-*,win32-arm64}/**'
       # ConPTY nur einmal: Geladen wird es neben conpty.node in prebuilds/win32-x64.
-      - "!node_modules/node-pty/build/**"
+      - '!node_modules/node-pty/build/**'
       # Symbole, Quell-Karten und Tests braucht das Paket nicht.
-      - "!node_modules/**/*.{pdb,map}"
-      - "!node_modules/node-pty/lib/**/*.test.js"
+      - '!node_modules/**/*.{pdb,map}'
+      - '!node_modules/node-pty/lib/**/*.test.js'
     # Lizenz der mitgelieferten Schrift und der gebündelten Pakete (Q14).
     extraResources:
       - from: build/licenses
@@ -131,13 +131,13 @@ linux:
       - out/**
       - package.json
       - packages/extension-api/**
-      - "!packages/extension-api/template/{node_modules,dist}/**"
-      - "!node_modules/@anthropic-ai/claude-agent-sdk-*/**"
-      - "!node_modules/node-pty/{deps,src,scripts,third_party,typings}/**"
-      - "!node_modules/node-pty/prebuilds/{darwin-*,win32-*}/**"
-      - "!node_modules/node-pty/build/**"
-      - "!node_modules/**/*.{pdb,map}"
-      - "!node_modules/node-pty/lib/**/*.test.js"
+      - '!packages/extension-api/template/{node_modules,dist}/**'
+      - '!node_modules/@anthropic-ai/claude-agent-sdk-*/**'
+      - '!node_modules/node-pty/{deps,src,scripts,third_party,typings}/**'
+      - '!node_modules/node-pty/prebuilds/{darwin-*,win32-*}/**'
+      - '!node_modules/node-pty/build/**'
+      - '!node_modules/**/*.{pdb,map}'
+      - '!node_modules/node-pty/lib/**/*.test.js'
     extraResources:
       - from: build/licenses
         to: licenses

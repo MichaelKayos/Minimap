@@ -40,7 +40,8 @@ export async function resolveSession(parts: ConsentParts, request: PromptRequest
     title: session.title,
     cwd: session.cwd,
     location: session.location,
-    lastActivity: session.lastActivity
+    lastActivity: session.lastActivity,
+    account: session.account ?? session.providerId
   }
 }
 
@@ -63,7 +64,7 @@ export async function confirmSession(parts: ConsentParts, request: PromptRequest
     t.reuseTask + ' · ' + runId + ' / ' + nodeId + ' / ' + invocationId,
     t.session + ' · ' + (session.title ? session.title + ' · ' : '') + session.id,
     t.reuseFolder + ' · ' + session.cwd,
-    t.rights + ' · ' + t.choices.full,
+    t.rights + ' · ' + t.levels.full,
     '',
     t.instructions,
     prompt

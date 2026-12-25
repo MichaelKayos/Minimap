@@ -23,7 +23,7 @@ describe('Antworten von Ollama', () => {
   it('lässt unbekannte Fähigkeiten weg und ungültige Einträge fallen', () => {
     const body = {
       models: [
-        { name: 'neu:1b', size: 1, capabilities: ['completion', 'vision', 'tools', 7, 'tools'] },
+        { name: 'neu:1b', size: 1, capabilities: ['completion', 'vision', 'tools', 'audio', 7, 'tools'] },
         { name: '--gefährlich', size: 1 },
         { name: 'alt:1b' },
         { size: 3 },
@@ -31,7 +31,7 @@ describe('Antworten von Ollama', () => {
       ]
     }
     expect(parseTags(body)).toEqual([
-      { name: 'neu:1b', size: 1, capabilities: ['completion', 'tools'] },
+      { name: 'neu:1b', size: 1, capabilities: ['completion', 'vision', 'tools'] },
       { name: 'alt:1b', size: 0 }
     ])
     expect(parseTags({ modelle: [] })).toBeUndefined()
@@ -47,6 +47,28 @@ describe('Antworten von Ollama', () => {
       contextLength: 131072
     })
     expect(parseShow(fixture('show-gemma3_1b.json'))).toEqual({ capabilities: ['completion'], contextLength: 32768 })
+  })
+
+  it('erkennt ein Modell, das immer denkt, an den Werten für `think`; ohne Angabe nicht', () => {
+    expect(parseShow(fixture('show-qwen3_4b.json'))).toEqual({
+      capabilities: ['completion', 'tools', 'thinking'],
+      contextLength: 262144,
+      thinksAlways: true
+    })
+    for (const thinking of [undefined, null, 'an', {}, { values: [] }, { values: 'true' }, { values: [true, false] }])
+      expect(parseShow({ capabilities: ['thinking'], thinking })).toEqual({ capabilities: ['thinking'] })
+  })
+
+  it('erkennt ein Modell der Ollama-Cloud an seinem entfernten Server, auch unter eigenem Namen', () => {
+    const remote = { remote_model: 'gpt-oss:120b', remote_host: 'https://ollama.com:443' }
+    expect(parseTags({ models: [{ name: 'meins', size: 300, ...remote }] })).toEqual([
+      { name: 'meins', size: 300, cloud: true }
+    ])
+    expect(parseShow({ ...remote, capabilities: ['completion'] })).toEqual({
+      capabilities: ['completion'],
+      cloud: true
+    })
+    expect(parseTags({ models: [{ name: 'lokal', size: 1, remote_host: '' }] })).toEqual([{ name: 'lokal', size: 1 }])
   })
 
   it('setzt ohne Familie oder gültigen Kontext keine Länge und ohne Fähigkeiten keine', () => {

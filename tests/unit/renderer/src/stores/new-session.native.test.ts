@@ -17,7 +17,6 @@ beforeEach(() => {
       folder: null,
       last: null,
       remember: true,
-      direct: true,
       disabled: [],
       file: null,
       policy: null
@@ -51,7 +50,6 @@ describe('„Neue Session“ bei nativem Standard (Ticket 58, D47)', () => {
         folder: null,
         last: null,
         remember: true,
-        direct: true,
         disabled: [],
         file: null,
         policy: null

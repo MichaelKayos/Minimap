@@ -5,7 +5,13 @@ import { delays, dueTime } from '../../agent-inbox/due-time'
 import { useInboxAttentionStore } from '../../stores/inbox-attention'
 import ModalDialog from '../ui/ModalDialog.vue'
 import AppIcon from '../ui/AppIcon.vue'
-const props = defineProps<{ threadId: string; messageId: string; until?: number | undefined }>()
+const props = defineProps<{
+  threadId: string
+  messageId: string
+  /** Vertagt diese Zustellung statt der Frage. */
+  deliveryId?: string | undefined
+  until?: number | undefined
+}>()
 const attention = useInboxAttentionStore()
 const t = useMessages()
 const words = computed(() => t.value.inbox.searchTools)
@@ -32,7 +38,8 @@ function open() {
 async function set(until: number | null) {
   if (busy.value) return
   busy.value = true
-  failed.value = !(await attention.defer({ threadId: props.threadId, messageId: props.messageId, until }))
+  const { threadId, messageId, deliveryId } = props
+  failed.value = !(await attention.defer({ threadId, messageId, ...(deliveryId ? { deliveryId } : {}), until }))
   busy.value = false
   if (!failed.value) opened.value = false
 }

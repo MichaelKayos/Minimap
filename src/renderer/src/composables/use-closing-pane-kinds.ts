@@ -8,10 +8,12 @@
  */
 import { watch } from 'vue'
 import type { Plugin } from '../../../shared/plugins/define'
+import { messagesOfPlugin } from '../../../shared/plugins/messages'
 import { paneKindOf } from '../../../shared/plugins/registry'
 import { useNoticesStore } from '../stores/notices'
 import { usePluginRegisterStore } from '../stores/plugin-register'
-import { useViewStore } from '../stores/view'
+import { useViewPanesStore } from '../stores/view-panes'
+import { useViewTabsStore } from '../stores/view-tabs'
 import { currentLanguage, m } from './use-i18n'
 
 /**
@@ -19,10 +21,10 @@ import { currentLanguage, m } from './use-i18n'
  * dem Abschalten, sonst fände `paneKindOf` die eben abgeschaltete nicht mehr. Ohne solches Feld kein Hinweis.
  */
 export function closePaneKindPanes(list: readonly Plugin[], id: string, name: string): void {
-  const view = useViewStore()
+  const viewPanes = useViewPanesStore()
   const shows = (path: string): boolean => paneKindOf(list, path)?.plugin === id
-  if (![...view.filesInPanes].some(shows)) return
-  view.closeDeletedFiles(shows)
+  if (![...useViewTabsStore().filesInPanes].some(shows)) return
+  viewPanes.closeDeletedFiles(shows)
   useNoticesStore().showNotice(m().extensions.panesClosed(name))
 }
 
@@ -37,7 +39,7 @@ export function useClosingUserPanes(): void {
         // Noch im Register, aber nicht mehr laufend: aus oder „braucht X“; ein Fehlschlag fiel aus dem Register.
         const off = !running.has(plugin.id) && plugins.some(({ id }) => id === plugin.id)
         if (plugin.origin !== 'user' || !off) continue
-        closePaneKindPanes(shown, plugin.id, plugin.title?.(plugin.messages[currentLanguage()]) ?? plugin.id)
+        closePaneKindPanes(shown, plugin.id, plugin.title?.(messagesOfPlugin(plugin)[currentLanguage()]) ?? plugin.id)
       }
     }
   )

@@ -41,7 +41,6 @@ export function exportWordsOf(
   >
 ): ExportDocumentWords {
   const { document, limitsLabel, limits, active, activeWithheld } = exportWords
-  const { elementKind, viewKind, assumption, stepped } = words.architecture
   const { view, evidenceHeading, findingsHeading, evidence, kinds, revision } = words.architectureReview
   return {
     document,
@@ -53,10 +52,7 @@ export function exportWordsOf(
     version: words.version,
     untitled: words.questionName(),
     architecture: {
-      elementKind,
-      viewKind,
-      assumption,
-      stepped,
+      ...words.architecture,
       view,
       evidenceHeading,
       findingsHeading,

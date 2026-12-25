@@ -101,6 +101,19 @@ describe('Aufträge aus einem Pull Request', () => {
     expect(await select(ENV, async () => ({ reason: 'inactive' }), batch)).toEqual({ reason: 'inactive' })
     expect(w.start).not.toHaveBeenCalled()
   })
+  it.each([
+    ['held', 'workflow'],
+    ['journal', 'journal']
+  ] as const)('meldet ein nicht reserviertes Ticket (%s) nicht als Fehlstart', async (claim, reason) => {
+    const w = setup()
+    w.deps.claimTicket = () => ({ reason: claim })
+    expect(await w.autopilot.selectPr(ENV, check, batch)).toEqual({
+      started: [],
+      failed: [],
+      held: [{ path: path('02'), reason }]
+    })
+    expect(w.start).not.toHaveBeenCalled()
+  })
   it('prüft eine Pause vor dem Aufruf des Agenten erneut', async () => {
     const w = setup()
     let paused = false

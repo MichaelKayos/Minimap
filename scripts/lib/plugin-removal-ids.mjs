@@ -13,6 +13,9 @@ export const PLUGIN_LISTS = [SHARED_LIST, 'src/main/ipc/plugins/index.ts', 'src/
  */
 export const CONTRACT_LIST = 'src/shared/plugins/contracts.ts'
 
+/** Die fünfte Liste: ihre Texte nach `id` (`coreMessages`), je Erweiterung aus `./<id>/messages`; fehlt sie, wie oben. */
+export const MESSAGES_LIST = 'src/shared/plugins/messages.ts'
+
 /** Wo ein Kommentar ab `at` endet (Index nach ihm), sonst `at`. */
 function afterComment(text, at) {
   if (text.startsWith('//', at)) {

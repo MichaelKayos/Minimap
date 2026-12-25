@@ -35,7 +35,7 @@ it('erwartet die Rückmeldung des gewählten Profils', () => {
 
 it('die Vorschau zeigt thread/start je Profil', () => {
   const thread = (profile: ProfileId) => {
-    const preview = previewCall('codex.chat', {}, undefined, { id: profile })
+    const preview = previewCall('codex.chat', {}, { id: profile })
     if ('reason' in preview) throw new Error(preview.reason)
     return [preview.rpc?.['thread/start.sandbox'], preview.rpc?.['thread/start.approvalPolicy']]
   }

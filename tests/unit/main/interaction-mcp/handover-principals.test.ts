@@ -42,8 +42,8 @@ async function twoAgents(memory: Memory) {
   const controller = controllerOn(memory)
   const harness = await startHarness(controller)
   harnesses.push(harness)
-  const a = await harness.agent(writer.sessionId, 'run-a', harness.root, writer.principal)
-  const b = await harness.agent(reviewer.sessionId, 'run-b', harness.root, reviewer.principal)
+  const a = await harness.agent(writer.sessionId, 'run-a', writer.principal)
+  const b = await harness.agent(reviewer.sessionId, 'run-b', reviewer.principal)
   return { controller, harness, a, b }
 }
 

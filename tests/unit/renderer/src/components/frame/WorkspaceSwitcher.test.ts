@@ -5,6 +5,9 @@ import { workspaceShapes } from '@src/renderer/src/frame/workspace-switcher'
 import { useDialogsStore } from '@src/renderer/src/stores/dialogs'
 import { useEditingStore } from '@src/renderer/src/stores/editing'
 import { useViewStore } from '@src/renderer/src/stores/view'
+import { useViewTabsStore } from '@src/renderer/src/stores/view-tabs'
+import { useViewPanesStore } from '@src/renderer/src/stores/view-panes'
+import { useViewOpenStore } from '@src/renderer/src/stores/view-open'
 import { useWorkspaceLibraryStore } from '@src/renderer/src/stores/workspace-library'
 import { useWorkspaceSwitcherStore } from '@src/renderer/src/stores/workspace-switcher'
 import { mountWithApp } from '@tests/unit/mount'
@@ -89,15 +92,19 @@ describe('Workspace-Umschalter (app-rahmen/60)', () => {
   it('übernimmt mehr Inhalte, als die Vorlage Plätze hat, in zusätzliche Felder', async () => {
     const { wrapper } = await setup()
     const main = useViewStore()
-    await main.open({ kind: 'file', path: 'a.md' })
-    await main.open({ kind: 'file', path: 'b.md' })
+    const mainTabs = useViewTabsStore()
+    const mainOpen = useViewOpenStore()
+    const mainPanes = useViewPanesStore()
+    await mainTabs.showWorkspace()
+    await mainOpen.open({ kind: 'file', path: 'a.md' })
+    await mainOpen.open({ kind: 'file', path: 'b.md' })
     const choice = wrapper.findAll('.workspace-row-choice').find((row) => row.text().includes(preset.name))
     await choice!.trigger('click')
     expect(wrapper.find('.workspace-capacity-message').exists()).toBe(false)
     expect(wrapper.get('.workspace-apply .primary').text()).toBe('Inhalte übernehmen')
     await wrapper.get('.workspace-apply .primary').trigger('click')
     await flushPromises()
-    expect(main.arrangementPanes.map(({ content }) => content)).toEqual([
+    expect(mainPanes.arrangementPanes.map(({ content }) => content)).toEqual([
       { kind: 'file', path: 'a.md' },
       { kind: 'file', path: 'b.md' }
     ])
@@ -122,7 +129,10 @@ describe('Workspace-Umschalter (app-rahmen/60)', () => {
   it('übernimmt das belegte Feld in eine Vorlage und behält es beim Abbruch ihres Ersetzens', async () => {
     const { wrapper, api, library } = await setup()
     const main = useViewStore()
-    await main.open({ kind: 'file', path: 'arbeit.md' })
+    const mainTabs = useViewTabsStore()
+    const mainOpen = useViewOpenStore()
+    await mainTabs.showWorkspace()
+    await mainOpen.open({ kind: 'file', path: 'arbeit.md' })
     const pane = main.activePane
 
     await entry(wrapper, preset.name, 'presets').trigger('click')
@@ -212,11 +222,12 @@ describe('Workspace-Umschalter (app-rahmen/60)', () => {
 
   it('speichert den Workspace mit Datei und Ordnerbezug als Ansicht', async () => {
     const { wrapper, api, library } = await setup()
-    await useViewStore().open({ kind: 'file', path: 'prüfung.md' })
+    await useViewTabsStore().showWorkspace()
+    await useViewOpenStore().open({ kind: 'file', path: 'prüfung.md' })
     await wrapper.findAll('.workspace-picker-actions button').at(-1)!.trigger('click')
 
     const preview = wrapper.get('.workspace-name-preview')
-    expect(preview.text()).toContain('Aktuelle Anordnung')
+    expect(preview.text()).toContain('Workspace')
     expect(preview.text()).toContain('Ordner Nordlicht')
     expect(preview.text()).toContain('1 von 1 belegt')
     await submitName(wrapper, 'Prüfung')

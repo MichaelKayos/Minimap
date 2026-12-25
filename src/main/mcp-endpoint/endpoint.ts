@@ -230,8 +230,10 @@ export function createMcpEndpoint(parts: McpEndpointParts): McpEndpoint {
       const observed = monitor.observe(name, server)
       servers.set(name, observed)
       monitor.touch()
+      const watched = server.onToolsChanged?.(() => monitor.touch())
       return {
         dispose() {
+          watched?.dispose()
           if (servers.get(name) !== observed) return
           servers.delete(name)
           monitor.touch()

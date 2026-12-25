@@ -14,6 +14,7 @@ import {
   overviewPlacesOf,
   pageOptions,
   pagesOf,
+  pageTitleOf,
   settingsOf
 } from '@src/shared/plugins/registry'
 
@@ -29,7 +30,8 @@ describe('Systemmonitor als Kern-Erweiterung (erweiterungen/04)', () => {
     expect(overviewPlacesOf(corePlugins)).toHaveProperty('system-monitor', { area: 'general', before: 'app-search' })
     expect(iconsOf(corePlugins)).toHaveProperty('system-monitor', 'list')
     expect(pagesOf(corePlugins)).toContain('monitor')
-    expect(pageOptions(corePlugins, 'monitor')).toEqual({ hidden: true })
+    expect(pageOptions(corePlugins, 'monitor')).toMatchObject({ hidden: true })
+    expect(pageTitleOf(corePlugins, 'monitor', messagesFor('de'))).toBe('Systemmonitor')
     expect(settingsOf([systemMonitorPlugin])).toEqual({})
   })
 

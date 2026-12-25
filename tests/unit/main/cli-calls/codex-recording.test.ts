@@ -12,11 +12,15 @@ import { dirname, join, resolve } from 'node:path'
 import { PassThrough } from 'node:stream'
 import { tmpdir } from 'node:os'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { agentPrograms } from '@src/main/adapters/agent-programs'
+import { codexCalls } from '@tests/fakes/codex-calls'
+import { FAKE_HOME, FOLDER_SERVER } from '@tests/fakes/codex-turn-server'
+import { programsOver } from '@tests/fakes/programs'
 import { localServer } from '@src/main/adapters/codex/process'
 import { probeProtocol } from '@src/main/adapters/codex/protocol'
+import { codexTurns } from '@src/main/adapters/codex/agent-turns'
 import { codexTerminal } from '@src/main/adapters/codex/terminal'
 import { codexQuota } from '@src/main/adapters/quota/codex'
-import type { PlatformId } from '@src/main/ports/host-platform'
 
 const { access, mkdir, mkdtemp, stat, rm, readFile, execFile, spawn } = vi.hoisted(() => ({
   access: vi.fn(),
@@ -28,7 +32,15 @@ const { access, mkdir, mkdtemp, stat, rm, readFile, execFile, spawn } = vi.hoist
   execFile: vi.fn(),
   spawn: vi.fn()
 }))
-vi.mock('node:fs/promises', () => ({ access, mkdir, mkdtemp, stat, rm, readFile }))
+vi.mock('node:fs/promises', () => ({
+  access,
+  mkdir,
+  mkdtemp,
+  stat,
+  rm,
+  readFile,
+  realpath: async (path: string) => path
+}))
 vi.mock('node:child_process', () => ({ execFile, spawn }))
 
 /** Vor dem Ersatz von `process` gelesen. */
@@ -48,6 +60,7 @@ const inherited = {
   LC_ALL: 'de_DE.UTF-8',
   OPENAI_API_KEY: 'fremd',
   ACCESS_TOKEN: 'fremd',
+  CLAUDE_CODE_SESSION_ID: 'fremd',
   HOME: '/home/nutzer'
 }
 const endpoint = { MINIMAP_MCP_TOKEN: 'mcp-token', MINIMAP_MCP_PORT: '4711' }
@@ -61,6 +74,7 @@ function placeholders(text: string) {
     [codex, '<codex>'],
     [bin, '<bin>'],
     [root, '<root>'],
+    [FAKE_HOME, '<start>'],
     [tmpdir(), '<tmp>']
   ]
   return known.reduce((result, [value, name]) => result.split(JSON.stringify(value).slice(1, -1)).join(name), text)
@@ -95,12 +109,15 @@ function child() {
 }
 
 beforeEach(() => {
-  vi.stubGlobal('process', Object.create(process, { arch: { value: 'x64' }, env: { value: { ...inherited } } }))
+  // Kein Signal an eine Prozessgruppe erreicht einen echten Prozess: Die Kinder hier sind erfunden.
+  const own = { arch: { value: 'x64' }, env: { value: { ...inherited } }, kill: { value: () => true } }
+  vi.stubGlobal('process', Object.create(process, own))
   access.mockImplementation(async (file: string) => {
     if (file !== codex) throw new Error('fehlt')
   })
   stat.mockResolvedValue({ ino: 1, size: 100, mtimeMs: 1, ctimeMs: 1, isFile: () => true })
   execFile.mockImplementation((_file, _args, _options, done) => done(null, { stdout: 'codex-cli 0.175.0\r\n' }))
+  mkdir.mockResolvedValue(undefined)
   spawn.mockImplementation(() => child())
 })
 
@@ -109,23 +126,31 @@ afterEach(() => {
   vi.resetAllMocks()
 })
 
+/** Der Startdienst über dem Programm dieser Aufzeichnung; geerbt wird die Umgebung des Prozesses. */
+const calls = (parts: Parameters<typeof codexCalls>[0] = {}) =>
+  codexCalls({ file: codex, environment: () => process.env, ...parts })
+
 /** Prüft die Installation wie heute; die Protokollprobe liefert ohne Schemadateien „blocked“, also ein Ersatz. */
-async function server(version = '0.175.0', session = false) {
+async function server(release = '0.175.0', session = false) {
   execFile.mockImplementation((_file, args: string[], _options, done) => {
-    if (args[0] === '--version') return done(null, { stdout: 'codex-cli ' + version + '\r\n' })
+    if (args[0] === '--version') return done(null, { stdout: 'codex-cli ' + release + '\r\n' })
     done(null, { stdout: '' })
   })
   mkdtemp.mockResolvedValue(schema)
   readFile.mockImplementation(async (path: string) => JSON.stringify(protocolDocument(path)))
-  const agentApi = () => ({ server: minimap, variables: agentVariables, end: vi.fn() })
+  const agentApi = { issue: () => ({ server: minimap, variables: agentVariables, end: vi.fn() }) }
+  const platform = {
+    id: 'win32' as const,
+    shellVariables: async () => ({}),
+    locateClaude: async () => undefined,
+    agentEnvironment: async () => ({ ...process.env })
+  }
+  const { version, help } = agentPrograms(platform, undefined, root)
   const checked = await localServer(
     'win32',
     root,
-    async () => codex,
-    'approval',
-    undefined,
-    () => endpoint,
-    session ? agentApi : undefined
+    calls({ programs: programsOver({ find: async () => ({ file: codex }), version, help }) }),
+    { environment: () => endpoint, ...(session && { agentApi }) }
   )()
   if ('reason' in checked) throw new Error(checked.reason)
   return checked
@@ -200,8 +225,8 @@ it('Probe der Version und des Protokolls wie aufgezeichnet', async () => {
   const [version, protocol] = execFile.mock.calls
   expectRecorded('codex-probe/version', recorded(version))
   expectRecorded('codex-probe/protokoll', recorded(protocol))
-  expect(await probeProtocol(codex, root, { Path: bin })).toBe('approval')
-  expect(execFile.mock.calls.at(-1)?.[2].env).toEqual({ Path: bin, CODEX_HOME: schema })
+  expect(await probeProtocol(calls({ environment: () => ({ Path: bin }) }), codex, root)).toBe('approval')
+  expect(execFile.mock.calls.at(-1)?.[2].env).toEqual({ Path: bin, CODEX_HOME: schema, ACCESS_TOKEN: '' })
 })
 
 it.each([
@@ -220,28 +245,71 @@ it.each([
   expectRecorded('codex-chat/' + name, recorded(spawn.mock.calls[0]))
 })
 
+it.each(['read-only', 'workspace', 'full'] as const)(
+  'App Server eines Agenten-Turns mit %s wie aufgezeichnet',
+  async (capabilityProfile) => {
+    const programs = programsOver({ find: async () => ({ file: codex }), version: async () => 'codex-cli 0.175.0' })
+    const turns = codexTurns({
+      calls: calls({ programs }),
+      platform: 'win32',
+      home: FAKE_HOME,
+      folderServer: FOLDER_SERVER,
+      inboxProgram: async () => 'C:\\Minimap\\minimap-inbox.exe'
+    })
+    const abort = new AbortController()
+    const id = '00000000-0000-4000-8000-000000000001' as never
+    const events = turns.startTurn(
+      {
+        ...{ cwd: 'C:\\Repo\\Projekt' as never, threadId: 't', agentId: 'a', deliveryId: 'd', runId: 'r' },
+        ...{ session: { kind: 'new', id }, prompt: 'Prüfe', capabilityProfile, deadline: Date.now() + 60_000 },
+        managedMcp: { handle: 'a'.repeat(64) }
+      },
+      abort.signal
+    )
+    const ended = (async () => {
+      for await (const _event of events);
+    })()
+    await vi.waitFor(() => expect(spawn).toHaveBeenCalledOnce())
+    expectRecorded('codex-turn/' + capabilityProfile, recorded(spawn.mock.calls[0]))
+    abort.abort()
+    spawn.mock.results[0]?.value.emit('exit')
+    await ended
+  }
+)
+
 it.each([
-  ['ohne-prompt', ''],
-  ['mit-prompt', ' Bitte ändere -c x=y 🛠️ ']
-])('Terminal %s wie aufgezeichnet', async (name, prompt) => {
+  ['ohne-prompt', '', false],
+  ['mit-prompt', ' Bitte ändere -c x=y 🛠️ ', false],
+  ['server', 'Los jetzt', true]
+])('Terminal %s wie aufgezeichnet', async (name, prompt, withServer) => {
   const terminal = codexTerminal(
     () => ({ enabled: true }),
-    async () => ({ value: codex }),
-    () => ({ ...inherited, CODEX_HOME: 'C:\\Nutzer\\.codex' })
+    calls({ environment: () => ({ ...inherited, CODEX_HOME: 'C:\\Nutzer\\.codex' }) }),
+    'win32',
+    () => (withServer ? { server: minimap, door: 'TUER' } : undefined)
   )
-  const launched = await terminal.launch(resolve('projekt') as never, {}, prompt)
+  const folder = resolve('projekt')
+  const launched = await terminal.launch(folder as never, {}, prompt)
   if ('reason' in launched) throw new Error(launched.reason)
-  const { file, args, env } = launched.value
+  const { file, env } = launched.value
+  // Der Ordner der Session hängt vom Rechner ab.
+  const args = launched.value.args.map((arg) => arg.replace(JSON.stringify(folder), '"PROJEKT"'))
   expectRecorded('codex-terminal/' + name, { file, args, env: sorted(env) })
 })
 
-it('Kontingent wie aufgezeichnet: erbt die ganze Umgebung, Anfragen auf stdin', async () => {
+it('Kontingent wie aufgezeichnet: erbt die Umgebung ohne fremde Kennungen, Anfragen auf stdin', async () => {
   const quota = child()
   spawn.mockReturnValueOnce(quota)
   const signal = new AbortController()
-  const answer = codexQuota(codex, signal.signal, process.platform as PlatformId)
+  const answer = codexQuota(calls(), signal.signal)
+  await vi.waitFor(() => expect(spawn).toHaveBeenCalledOnce())
   const stdin = String(quota.stdin.read())
   signal.abort()
   expect(await answer).toEqual([])
-  expectRecorded('codex-quota/konto', { ...recorded(spawn.mock.calls[0]), stdin })
+  // Der Start nennt die geerbte Umgebung jetzt ausdrücklich (cli-aufrufe/52); aufgezeichnet ist sie als „erbt alles“;
+  // die Kennung einer fremden Session fehlt (security/12).
+  const { env, ...rest } = recorded(spawn.mock.calls[0])
+  const { CLAUDE_CODE_SESSION_ID: _foreign, ...own } = inherited
+  expect(env).toEqual(sorted(own))
+  expectRecorded('codex-quota/konto', { ...rest, inheritsAll: true, stdin })
 })

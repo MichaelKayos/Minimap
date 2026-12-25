@@ -10,7 +10,7 @@ import {
   type LineTarget
 } from '../preview/line-target'
 
-/** Ein Sprung, der auf das Feld wartet (`useViewStore().jumpOf`). */
+/** Ein Sprung, der auf das Feld wartet (`useViewOpenStore().jumpOf`). */
 type Jump = LineTarget & { path: string }
 
 /** Der Inhalt der Vorschau (`FilePreviewContent`), soweit ein Sprung ihn braucht. */

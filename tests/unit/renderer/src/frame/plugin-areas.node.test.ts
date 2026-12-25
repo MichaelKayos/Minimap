@@ -17,6 +17,7 @@ import { de } from '@src/shared/i18n/de'
 import type { RibbonArea } from '@src/shared/ribbon-areas'
 
 vi.mock('@src/shared/plugins', async () => (await import('@tests/support/ribbon-probe')).withBothProbes())
+vi.mock('@src/shared/plugins/messages', async () => (await import('@tests/support/ribbon-probe')).withProbeTexts())
 
 // Mit leerer Liste der Kern-Erweiterungen kennt der Typ die Probe nicht.
 const probe = 'probe' as RibbonArea

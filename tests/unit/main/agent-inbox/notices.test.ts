@@ -70,4 +70,31 @@ describe('Desktop-Hinweise für die Inbox', () => {
     observer.dispose()
     expect(vi.getTimerCount()).toBe(0)
   })
+  it('zeigt in der Ruhezeit nur dringende Hinweise, auch wenn sie erst beim Anzeigen beginnt', () => {
+    const { observe } = setup()
+    const asked = (id: number, priority: 'urgent' | 'normal') =>
+      message(id, {
+        kind: 'question',
+        from: 'agent:tester',
+        to: ['human:owner'],
+        question: { reason: 'Grund', options: [], priority }
+      })
+    memory.notices = { enabled: true, kinds: ['question'] }
+    memory.quiet = { enabled: true, from: '22:00', to: '07:00' }
+    vi.setSystemTime(new Date(2026, 11, 24, 23, 0))
+    observe(asked(1, 'normal'))
+    vi.advanceTimersByTime(2000)
+    expect(show).not.toHaveBeenCalled()
+    observe(asked(1, 'normal'), asked(2, 'urgent'))
+    vi.advanceTimersByTime(2000)
+    expect(show.mock.calls).toEqual([[1]])
+    vi.setSystemTime(new Date(2026, 11, 25, 21, 59, 59, 900))
+    observe(asked(1, 'normal'), asked(2, 'urgent'), asked(3, 'normal'))
+    vi.advanceTimersByTime(2000)
+    expect(show).toHaveBeenCalledTimes(1)
+    vi.setSystemTime(new Date(2026, 11, 26, 7, 0))
+    observe(asked(1, 'normal'), asked(2, 'urgent'), asked(3, 'normal'), asked(4, 'normal'))
+    vi.advanceTimersByTime(2000)
+    expect(show).toHaveBeenCalledTimes(2)
+  })
 })

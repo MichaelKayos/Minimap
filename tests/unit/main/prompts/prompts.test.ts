@@ -43,17 +43,17 @@ describe('Prompttexte aus userData/prompts.json (cli-aufrufe/15)', () => {
   it('kaputte Datei: Vorgaben und prompts.invalid; Speichern sichert sie und schreibt neu', () => {
     fixture('kaputt.json')
     const prompts = service()
-    expect(prompts.text('mail.summary')).toBe(texts.en['mail.summary'])
+    expect(prompts.filled('mail.summary')).toBe(texts.en['mail.summary'])
     expect(log.info).toHaveBeenCalledWith('prompts.invalid', { reason: 'corrupt' })
     expect(prompts.setOverride('mail.summary', 'en', 'Kurz.')).toEqual({ saved: true })
     expect(readdirSync(folder).some((name) => name.startsWith('prompts.json.corrupt-'))).toBe(true)
-    expect(prompts.text('mail.summary')).toBe('Kurz.')
+    expect(prompts.filled('mail.summary')).toBe('Kurz.')
   })
 
   it('Datei einer neueren Fassung: Vorgaben, prompts.invalid, und nichts wird geschrieben', () => {
     fixture('neuer.json')
     const prompts = service()
-    expect(prompts.text('mail.summary')).toBe(texts.en['mail.summary'])
+    expect(prompts.filled('mail.summary')).toBe(texts.en['mail.summary'])
     expect(log.info).toHaveBeenCalledWith('prompts.invalid', { reason: 'unsupported-version' })
     expect(prompts.setOverride('mail.summary', 'en', 'Kurz.')).toEqual({ reason: 'unsaved' })
     expect(prompts.resetOverride('mail.summary', 'en')).toEqual({ reason: 'unsaved' })
@@ -63,11 +63,11 @@ describe('Prompttexte aus userData/prompts.json (cli-aufrufe/15)', () => {
   it('ungültige Einträge fallen auf die Vorgabe und stehen ohne Text im Protokoll; der Rest wirkt', () => {
     fixture('gemischt.json')
     const prompts = service()
-    expect(prompts.text('mail.summary')).toBe('Summarize briefly.')
+    expect(prompts.filled('mail.summary')).toBe('Summarize briefly.')
     expect(view(prompts, 'mail.summary', 'en')?.state).toBe('overridden')
     expect(view(prompts, 'delivery.rework', 'en')).toMatchObject({ state: 'default-changed' })
-    expect(prompts.text('mail.summary', 'de')).toBe(texts.de['mail.summary'])
-    expect(prompts.text('delivery.rework', 'de')).toBe(texts.de['delivery.rework'])
+    expect(prompts.filled('mail.summary', 'de')).toBe(texts.de['mail.summary'])
+    expect(prompts.filled('delivery.rework', 'de')).toBe(texts.de['delivery.rework'])
     expect(log.info.mock.calls).toEqual([
       ['prompts.invalid', { id: 'mail.summary', language: 'de', reason: 'shape' }],
       ['prompts.invalid', { id: 'delivery.rework', language: 'de', reason: 'placeholder-missing' }],
@@ -76,8 +76,8 @@ describe('Prompttexte aus userData/prompts.json (cli-aufrufe/15)', () => {
   })
 
   it('nicht lesbare Datei: Vorgaben ohne prompts.invalid, Speichern meldet unsaved', () => {
-    const prompts = service(failingAppData({ read: new Error('EIO'), write: new Error('EIO') }))
-    expect(prompts.text('mail.summary')).toBe(texts.en['mail.summary'])
+    const prompts = service(failingAppData({ read: 'io', write: 'io' }))
+    expect(prompts.filled('mail.summary')).toBe(texts.en['mail.summary'])
     expect(log.warn).toHaveBeenCalledWith('prompts.read', { reason: 'io' })
     expect(prompts.setOverride('mail.summary', 'en', 'Kurz.')).toEqual({ reason: 'unsaved' })
   })
@@ -101,8 +101,8 @@ describe('Überschreiben und Zurücksetzen je Text und Sprache', () => {
     })
     expect(changed).toHaveBeenCalledWith({ id: 'mail.summary', language: 'en' })
     expect(prompts.resetOverride('mail.summary', 'en')).toEqual({ saved: true })
-    expect(prompts.text('mail.summary', 'en')).toBe(texts.en['mail.summary'])
-    expect(prompts.text('mail.summary', 'de')).toBe('Knapp.')
+    expect(prompts.filled('mail.summary', 'en')).toBe(texts.en['mail.summary'])
+    expect(prompts.filled('mail.summary', 'de')).toBe('Knapp.')
     expect(changed).toHaveBeenCalledTimes(3)
   })
 
@@ -128,7 +128,7 @@ describe('Neue Vorgabe in einer neuen Fassung', () => {
     const next = createPrompts({ file: jsonCallFiles(data).prompts, language: () => language, log, catalogue })
     expect(view(next, 'mail.summary', 'en')).toMatchObject({ text: 'Kurz.', default: 'New.', state: 'default-changed' })
     expect(view(next, 'mail.summary', 'de')).toMatchObject({ text: 'Neu.', state: 'default' })
-    expect(next.text('mail.summary', 'de')).toBe('Neu.')
+    expect(next.filled('mail.summary', 'de')).toBe('Neu.')
   })
 })
 
@@ -137,10 +137,10 @@ describe('Sprache der App', () => {
     const prompts = service()
     prompts.setOverride('mail.summary', 'de', 'Knapp.')
     expect(prompts.texts().language).toBe('en')
-    expect(prompts.text('mail.summary')).toBe(texts.en['mail.summary'])
+    expect(prompts.filled('mail.summary')).toBe(texts.en['mail.summary'])
     language = 'de'
     expect(prompts.texts().language).toBe('de')
-    expect(prompts.text('mail.summary')).toBe('Knapp.')
+    expect(prompts.filled('mail.summary')).toBe('Knapp.')
   })
 })
 

@@ -43,6 +43,7 @@ export const useGitSyncStore = defineStore('git-sync', () => {
 
   const fetchedAt = ref<number | null>(null)
   const remotes = ref<string[]>([])
+  const shallow = ref(false)
   const failure = shallowRef<SyncFailure>()
   const remotePicker = shallowRef<RemotePicker>()
   let resolveRemote: ((remote: string | undefined) => void) | undefined
@@ -57,6 +58,7 @@ export const useGitSyncStore = defineStore('git-sync', () => {
       if (!current() || !answer.ok) return
       fetchedAt.value = answer.fetchedAt
       remotes.value = answer.remotes
+      shallow.value = !!answer.shallow
     } catch (error) {
       reportError('Sync-Stand der Git-Leiste lesen', error)
     }
@@ -115,9 +117,9 @@ export const useGitSyncStore = defineStore('git-sync', () => {
   }
 
   /** Fetch nur auf Klick (I7), ohne Session-Rückfrage (I4). */
-  async function fetch(): Promise<boolean> {
+  async function fetch(source?: { remote: string; unshallow: boolean }): Promise<boolean> {
     failure.value = undefined
-    const action: VisibleAction = { kind: 'fetch' }
+    const action: VisibleAction = { kind: 'fetch', ...(source && { source }) }
     const result = await actions.run(action)
     reloadAfterSync()
     if (!result.ok) recordFailure(action, result)
@@ -196,14 +198,19 @@ export const useGitSyncStore = defineStore('git-sync', () => {
   }
 
   /** Ein abgewiesener Push endet hier. Für einen neuen Auftrag muss das Ziel erneut geprüft werden. */
-  async function push(options: { afterCommit?: boolean } = {}): Promise<boolean> {
+  async function push(options: { afterCommit?: boolean; through?: string } = {}): Promise<boolean> {
     failure.value = undefined
     const state = working.read.kind === 'read' ? working.read.state : undefined
+    if (options.through && (!state?.review?.push || !state.upstream)) return false
     if (state?.branch && state.upstream === null) return pushWithUpstream(state, options.afterCommit)
 
     const source = state?.review?.push?.choices ? await selectTarget(state.review) : state?.review
     if (state?.review && !source) return false
-    const action: VisibleAction = { kind: 'push', ...(source && { source }) }
+    const action: VisibleAction = {
+      kind: 'push',
+      ...(source && { source }),
+      ...(options.through && { through: options.through })
+    }
     const result = await actions.run(action)
     reloadAfterSync()
     if (result.ok) return true
@@ -213,6 +220,7 @@ export const useGitSyncStore = defineStore('git-sync', () => {
 
   return {
     fetchedAt,
+    shallow,
     remotes,
     failure,
     remotePicker,

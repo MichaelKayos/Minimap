@@ -3,7 +3,8 @@ import { catalogueTexts } from '@src/shared/prompts/text-of'
 import { createCommitSuggest as createWithCalls } from '@src/main/git/commit-suggest'
 import type { ClaudeProcess } from '@src/main/ports/claude-cli'
 import { cliCallsOver } from '@tests/fakes/cli-calls'
-import type { ClaudePrintOptions, ClaudePrintResult } from '@src/main/ports/claude-cli'
+import type { AgentCliResult } from '@src/main/ports/agent-cli'
+import type { ClaudePrintOptions } from '@src/main/ports/claude-cli'
 import type { GitFiles } from '@src/main/ports/git-files'
 import { absolutePath } from '@src/shared/brands'
 import { fakeGitCli, gitOutput } from '@tests/fakes/git-cli'
@@ -21,11 +22,19 @@ const worktreeFiles: GitFiles = {
 /** Der echte Startdienst über `print` (`claude -p`), wie ihn der Zusammenbau gibt (cli-aufrufe/03). */
 type Parts = Omit<Parameters<typeof createWithCalls>[0], 'calls'> & { print?: ClaudeProcess['printClaude'] }
 const createCommitSuggest = ({ print, ...parts }: Parts) =>
-  createWithCalls({ ...parts, calls: print && cliCallsOver(print) })
+  createWithCalls({ ...parts, calls: print && (() => cliCallsOver(print)) })
 
 const SAMPLE_DIFF = 'diff --git a/a.ts b/a.ts\n+export const ok = true\n'
 
 describe('createCommitSuggest (git-integration/07)', () => {
+  it('nennt ein im Projekt ausgeschaltetes Standardkonto als Grund und liest keinen Diff (mehrere-konten/18)', async () => {
+    const cli = fakeGitCli({ stagedDiff: gitOutput(SAMPLE_DIFF) })
+    const calls = () => ({ reason: 'account-off' as const })
+    const suggest = createWithCalls({
+      ...{ cli, files: repoFiles, calls, platform: 'posix', promptText: catalogueTexts('de') }
+    })
+    expect(await suggest.suggest(absolutePath('/repo'), 1, 1)).toEqual({ ok: false, reason: 'account-off' })
+  })
   it('liest den vorgemerkten Diff, ruft claude -p auf und liefert die bereinigte Nachricht', async () => {
     const calls: { args: readonly string[]; options: ClaudePrintOptions }[] = []
     const suggest = createCommitSuggest({
@@ -112,7 +121,7 @@ describe('createCommitSuggest (git-integration/07)', () => {
       cli: fakeGitCli({ stagedDiff: gitOutput(SAMPLE_DIFF) }),
       files: repoFiles,
       print: (_args, options) =>
-        new Promise<ClaudePrintResult>((resolve) => {
+        new Promise<AgentCliResult>((resolve) => {
           seenSignal = options.signal
           options.signal.addEventListener('abort', () => resolve({ reason: 'canceled' }), { once: true })
         }),
@@ -130,12 +139,12 @@ describe('createCommitSuggest (git-integration/07)', () => {
   })
 
   it('meldet busy bei parallelem Aufruf im selben Ordner', async () => {
-    let finish!: (result: ClaudePrintResult) => void
+    let finish!: (result: AgentCliResult) => void
     const suggest = createCommitSuggest({
       cli: fakeGitCli({ stagedDiff: gitOutput(SAMPLE_DIFF) }),
       files: repoFiles,
       print: (_args, _options, stdout) =>
-        new Promise<ClaudePrintResult>((resolve) => {
+        new Promise<AgentCliResult>((resolve) => {
           finish = (res) => {
             stdout('Nachricht')
             resolve(res)
@@ -191,7 +200,7 @@ describe('createCommitSuggest (git-integration/07)', () => {
       cli: fakeGitCli({ stagedDiff: gitOutput(SAMPLE_DIFF) }),
       files: repoFiles,
       print: (_args, options) =>
-        new Promise<ClaudePrintResult>((resolve) => {
+        new Promise<AgentCliResult>((resolve) => {
           signals.push(options.signal)
           options.signal.addEventListener('abort', () => resolve({ reason: 'canceled' }), { once: true })
         }),

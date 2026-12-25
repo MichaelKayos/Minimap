@@ -1,11 +1,10 @@
 /**
  * Die Dienste der Interaktionsseiten (agent-driven-interactions/04), gebaut im Haupt-Teil der Erweiterung: der
- * Controller v1 über dem Speicher aus 06, das Gateway und die Vorbereitung je Lauf aus 02 für den nativen
- * Claude-Adapter, und der App-Rahmen mit dem eigenen Browser-Host aus 03. Die Aktivierung je Umgebung bleibt aus,
+ * Controller v1 über dem Speicher aus 06, der Weg der Agenten davor (`agentController`, gerufen von den Operationen des
+ * Servers `minimap`) und der App-Rahmen mit dem eigenen Browser-Host aus 03. Die Aktivierung je Umgebung bleibt aus,
  * bis der Nutzer sie einschaltet: je Umgebung oder als Vorgabe für alle (Q75, Q92, Ticket 10).
  */
-import { randomBytes, randomUUID } from 'node:crypto'
-import type { AbsolutePath } from '../../../../shared/brands'
+import { randomUUID } from 'node:crypto'
 import type { GuestProposal } from '../../../../shared/interactions/guest-bridge'
 import type { SavedGuestState } from '../../../../shared/interactions/guest-checkpoint'
 import * as v from 'valibot'
@@ -26,8 +25,6 @@ import {
 } from '../../../interaction-frame'
 import {
   followDeliveries,
-  createInteractionGateway,
-  createInteractionLaunch,
   createInteractionSettings,
   createPublication,
   repeatsInController,
@@ -38,12 +35,11 @@ import {
   createDocs,
   createLiveState,
   createStoredController,
-  environmentOfRun,
   type Publication,
-  type RunPlaces,
   type StoredController,
   type TemplateLibrary
 } from '../../../interaction-mcp'
+import type { LiveRun } from '../../../agent-api'
 import type { ScopeOf } from '../../../page/connection-scope'
 import type { InteractionProfile } from '../../../ports/interaction-profile'
 import type { BrowserHost } from '../../../ports/browser-host'
@@ -59,19 +55,15 @@ import { NO_REACH } from '../../../ports/interaction-reach'
 import type { ExportFiles, ExportRenderer } from '../../../ports/interaction-export'
 import type { Logger } from '../../../ports/logger'
 import type { WindowConnection } from '../../../ports/connection'
-import type { LocalToolHost } from '../../../ports/studio-tool'
 import type { NetworkTransport } from '../../../ports/network-transport'
 import type { PluginScope } from '../define'
+import { interactionRuns } from './agent-runs'
 
 /**
  * Die Ports der Interaktionsseiten: Nur sie braucht sie, darum stehen sie im Bündel der Erweiterungen
  * (`AppParts.pluginPorts`, erweiterungen/05).
  */
 export interface InteractionPorts {
-  /** Der Pfad in kanonischer Form (realpath), ohne ihn `undefined`; das Gateway vergleicht Ordner so. */
-  canonicalPath(path: string): Promise<string | undefined>
-  /** Pipe und Dateien für `--mcp-config` des Servers `minimap-interactions`; ohne bleibt die Fähigkeit aus. */
-  interactionsTool?(appFiles: AppFiles): LocalToolHost
   /**
    * Der Browser-Host der Interaktionsseiten (Policy aus 03); `proposals` bekommt, was ein Gast vorschlägt,
    * `copies` liefert die freigegebenen Dateikopien je Gast (Ticket 10).
@@ -110,23 +102,7 @@ type Own = PluginScope['own']
 /** Eine Kennung nach `ID_PATTERN` aus einer zufälligen UUID, mit Vorsilbe. */
 const fresh = (prefix: string): string => `${prefix}${randomUUID().replaceAll('-', '')}`
 
-/** Woher die Umgebungen eines Laufs kommen: offene Fenster, die Liste der letzten und ihre Worktrees. */
-interface PlaceSources {
-  registry: { environmentPages(): readonly { environment: { path: AbsolutePath } }[] }
-  opener: { recentEnvironments(): readonly { path: AbsolutePath }[] }
-  worktrees: { rootsOf(environmentPath: string): readonly string[] }
-}
-
-/** Die Umgebungen, unter denen ein Lauf seine sucht (`environmentOfRun`). */
-export const placesOf = ({ registry, opener, worktrees }: PlaceSources): RunPlaces => ({
-  environments: [
-    ...registry.environmentPages().map(({ environment }) => environment.path),
-    ...opener.recentEnvironments().map(({ path }) => path)
-  ],
-  rootsOf: (environmentPath) => worktrees.rootsOf(environmentPath)
-})
-
-/** Controller, Gateway und Vorbereitung je Lauf; vor den Anbietern gebaut, weil der native Claude-Adapter sie braucht. */
+/** Controller, der Weg der Agenten und die Läufe, die ihn gerade haben. */
 export function composeInteractions(
   parts: InteractionPorts & { platform: Pick<HostPlatform, 'id'> },
   {
@@ -134,9 +110,8 @@ export function composeInteractions(
     appFiles,
     log,
     own,
-    places,
+    runs,
     globalDefault,
-    skill,
     library
   }: {
     /** Die Dateien der Erweiterung im Profil (`Profile.interactions`). */
@@ -144,12 +119,10 @@ export function composeInteractions(
     appFiles: AppFiles
     log: Logger
     own: Own
-    /** Die Umgebungen und ihre Worktrees; erst beim Start eines Laufs gefragt. */
-    places: () => RunPlaces
+    /** Die Läufe mit gültigem Token der Agenten-API (`SessionTokens.runs`). */
+    runs: () => readonly LiveRun[]
     /** Die globale Vorgabe der Aktivierung (Einstellung `interactionsDefault`, Ticket 10); ohne aus. */
     globalDefault?: () => boolean
-    /** Der Skill `minimap-interactions` (Einstellung `interactionsSkill`, Ticket 14); ohne aus. */
-    skill?: () => boolean
     /** Die eigenen Vorlagen der Umgebungen (Ticket 23); ohne kennt der Katalog nur die der App. */
     library?: TemplateLibrary
   }
@@ -181,7 +154,6 @@ export function composeInteractions(
   const publication =
     packages && createPublication({ controller, drafts: packages, repeats: repeatsInController(controller) })
   const settings = createInteractionSettings(profile.settings, globalDefault)
-  const host = parts.interactionsTool?.(appFiles)
   // Eigene Komponenten (Ticket 59): je Umgebung in den App-Daten, nur über define_component geschrieben.
   const components = createComponentLibrary({
     stored: profile.components,
@@ -189,48 +161,25 @@ export function composeInteractions(
   })
   // Live-Freigaben einzelner Felder nur im Speicher (Ticket 18): get_state liest sie, der Rahmen setzt sie.
   const live = createLiveGrants()
-  // Endet die Erweiterung, verliert jeder Lauf seinen Grant (`dispose`).
-  const gateway = own(
-    createInteractionGateway({
-      // Ausschalten wirkt auch auf laufende Läufe (Ticket 10); `settings` steht schon oben.
-      enabled: (environmentId) => settings.enabled(environmentId),
-      now: Date.now,
-      token: () => randomBytes(32).toString('base64url'),
-      platform,
-      canonical: (path) => parts.canonicalPath(path),
-      // Doku (Ticket 14), eigene Komponenten (Ticket 59) und Katalog (Ticket 13) stehen vorn; Custom-Seiten gehen erst durch die
-      // Veröffentlichungsprüfung (Ticket 12).
-      controller: createLiveState({
-        controller: createDocs({
-          controller: createComponents({
-            // Verwendungen eigener Komponenten (Ticket 60) bekommen ihre Definition hinter dem Katalog, damit auch
-            // create_from_template und update_interaction sie durchlaufen.
-            controller: createCatalog({
-              controller: createComponentUses({ controller: publication ?? controller, library: components }),
-              library
-            }),
-            library: components
-          })
+  // Der Weg jedes Agenten über die Operationen des Servers `minimap` (agenten-zugriff/26): Doku
+  // (Ticket 14), eigene Komponenten (Ticket 59) und Katalog (Ticket 13) stehen vorn; Custom-Seiten gehen erst durch die
+  // Veröffentlichungsprüfung (Ticket 12).
+  const agentController = createLiveState({
+    controller: createDocs({
+      controller: createComponents({
+        // Verwendungen eigener Komponenten (Ticket 60) bekommen ihre Definition hinter dem Katalog, damit auch
+        // create_from_template und update_interaction sie durchlaufen.
+        controller: createCatalog({
+          controller: createComponentUses({ controller: publication ?? controller, library: components }),
+          library
         }),
-        live,
-        interactionOf: (id) => controller.book().interactions[id]
+        library: components
       })
-    })
-  )
-  const launch =
-    host &&
-    own(
-      createInteractionLaunch({
-        environmentOf: (cwd) => environmentOfRun(cwd, places(), platform),
-        enabled: settings.enabled,
-        ...(skill && { skill }),
-        host,
-        gateway,
-        principal: 'claude',
-        sessionFiles: profile.sessions,
-        log
-      })
-    )
+    }),
+    live,
+    interactionOf: (id) => controller.book().interactions[id]
+  })
+  const agentRuns = interactionRuns({ runs, enabled: settings.enabled, platform, now: Date.now })
   // Freigaben für Dateikopien stehen nur im Speicher: Ein Neustart beginnt ohne (Ticket 10).
   const fileCopies = parts.interactionFileCopies?.(appFiles)
   const fileGrants = fileCopies && createFileGrants(fileCopies)
@@ -259,8 +208,8 @@ export function composeInteractions(
   }
   return {
     controller,
-    gateway,
-    launch,
+    agentController,
+    agentRuns,
     frame,
     settings,
     fileGrants,

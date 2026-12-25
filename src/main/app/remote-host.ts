@@ -1,10 +1,11 @@
 import { platform } from '../adapters/platform'
 import { nativeImage } from 'electron'
 import icon from '../../../build/icon.png?asset'
-import { serveRemote } from '../adapters/remote-control'
-import type { RemoteControl } from '../ports/remote-control'
+import { serveRemote, type RemotePlace } from '../adapters/remote-control'
+import type { RemoteChat, RemoteControl } from '../ports/remote-control'
 
-export const remoteHost: RemoteControl = (chat) => {
+/** `place`: eigener Ordner, eigene Adresse und eigener Port; nur der E2E-Bau gibt ihn an, die App nimmt die Vorgaben. */
+export function remoteHost(chat: RemoteChat, place?: Partial<RemotePlace>): ReturnType<RemoteControl> {
   const source = nativeImage.createFromPath(icon)
-  return serveRemote(chat, (size) => source.resize({ width: size, height: size }).toPNG(), platform.id)
+  return serveRemote(chat, (size) => source.resize({ width: size, height: size }).toPNG(), platform.id, place)
 }

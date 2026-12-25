@@ -91,3 +91,56 @@ Datei: `offene-umgebung-nach-vorn.e2e.mjs` (übernommen von testing/44 aus `02-u
 3. „Ordner öffnen“, Nordlicht wählen → die App holt das Fenster von Nordlicht nach vorn.
 4. Fenster → nur Nordlicht, dasselbe Fenster wie vorher.
 5. → im Fenster weiter das Raster von Nordlicht.
+
+## 5. Sandbox-Projekt anlegen
+
+Datei: `sandbox-anlegen.e2e.mjs` (sandbox-projekt/02, [ADR 0048](../../../../docs/adr/0048-sandbox-projekte-im-eigenen-ordner.md))
+
+- **Auslöser:** „Sandbox-Projekt“ auf der Startseite oder im Ordnerumschalter der Titelzeile.
+- **Ergebnis:** Eine eingerichtete Sandbox liegt im Sandbox-Ordner des Profils und steht in einem eigenen Fenster; weitere stehen daneben.
+- **Grenzen:** Dateisystem (Einrichtung, Markierung, Umbenennen), Fenster, Git (nachgebaut).
+- **Aufräumen:** `afterAll` nimmt die Sandboxes aus „Zuletzt geöffnet“ und löscht den Sandbox-Ordner des Testprofils.
+
+### Journey: Zwei Sandboxes stehen nebeneinander, jede eingerichtet in ihrem eigenen Fenster
+
+1. Startseite → „Sandbox-Projekt“ sichtbar.
+2. „Sandbox-Projekt“ → neues Fenster „Sandbox · <Datum> <Uhrzeit>“ mit einem eingerichteten Ordner.
+3. Fenster → nur dieses, die Startseite hat sich geschlossen.
+4. Ordnerumschalter → „Sandbox-Projekt“ → zweites Fenster mit einem anderen Ordner.
+5. Fenster → beide offen, das erste zeigt weiter seinen Ordner.
+6. Platte → im Sandbox-Ordner liegen genau diese beiden.
+
+## 6. Sandbox-Projekte nach einem Absturz
+
+Datei: `sandbox-aufraeumen.e2e.mjs` (sandbox-projekt/06, [ADR 0048](../../../../docs/adr/0048-sandbox-projekte-im-eigenen-ordner.md))
+
+- **Auslöser:** Minimap startet, nachdem es mit offenen Sandboxes abgestürzt ist.
+- **Ergebnis:** Unveränderte Sandboxes sind fort. Geänderte stehen zuerst unter „Zuletzt geöffnet“, als „Verwaist“, zum Behalten oder Löschen.
+- **Grenzen:** Absturz und Neustart, Sperre der Instanz, Dateisystem (Löschen), Git (nachgebaut).
+- **Aufräumen:** wie Use Case 5.
+
+### Journey: Die unveränderte ist fort, die geänderte ist „Verwaist“ und lässt sich löschen
+
+1. Startseite → zwei Sandboxes anlegen, beide liegen im Sandbox-Ordner.
+2. In die zweite eine Datei legen, Absturz, Neustart → nur die zweite liegt noch da.
+3. Startseite → sie steht zuerst, als „Verwaist“ mit „1 Änderung“.
+4. „Löschen“ → Rückfrage mit den Änderungen, der Fokus liegt auf „Abbrechen“.
+5. „Löschen“ in der Rückfrage → Karte und Ordner sind fort.
+
+## 7. Sandbox-Projekt löschen
+
+Datei: `sandbox-loeschen.e2e.mjs` (sandbox-projekt/08, [ADR 0048](../../../../docs/adr/0048-sandbox-projekte-im-eigenen-ordner.md))
+
+- **Auslöser:** „Sandbox löschen …“ im Ordnerumschalter der Sandbox oder an ihrer Karte auf der Startseite.
+- **Ergebnis:** Nach der Rückfrage ist das Fenster der Sandbox zu, die Startseite steht da, Ordner und Karte sind fort.
+- **Grenzen:** Fenster (auch das letzte), Dateisystem (Löschen), Git (nachgebaut).
+- **Aufräumen:** wie Use Case 5.
+
+### Journey: Aus dem Umschalter und von der Karte: Fenster zu, Startseite da, Ordner fort
+
+1. Sandbox anlegen, eine Datei hineinlegen → nur ihr Fenster ist offen.
+2. Ordnerumschalter → „Sandbox löschen …“ → Rückfrage mit „1 Änderung“, der Fokus liegt auf „Abbrechen“.
+3. „Löschen“ → das Fenster ist zu, die Startseite steht da, Ordner und Karte sind fort.
+4. Neue Sandbox anlegen, Startseite daneben öffnen → ihre Karte steht da.
+5. „Sandbox löschen …“ an der Karte → Rückfrage, auch ohne Änderungen.
+6. „Löschen“ → nur die Startseite ist offen, Ordner und Karte sind fort.

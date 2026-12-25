@@ -16,10 +16,18 @@ function setup(preset?: DialogPreset, selected: ProviderTarget = terminal) {
     kind: ref('claude'),
     native: ref(selected.kind === 'native'),
     chatBlocked: ref(false),
+    signingIn: ref(false),
+    readiness: ref<'ready' | 'sign-in' | 'blocked'>('ready'),
     ready: ref(true),
-    agent: ref({ canStart: true, accepted: false, locked: false, profile: 'p', start: vi.fn() })
+    agent: ref({ canStart: true, accepted: false, locked: false, profile: 'p', start: vi.fn(), check: vi.fn() })
   }
-  const services = { launchDirect: vi.fn(), remember: vi.fn(), showAgent: vi.fn(), start: vi.fn(), close: vi.fn() }
+  const services = {
+    launchDirect: vi.fn(),
+    remember: vi.fn(),
+    showAgent: vi.fn(),
+    start: vi.fn(),
+    close: vi.fn()
+  }
   const start = useNewSessionStart(
     {
       preset,
@@ -31,6 +39,15 @@ function setup(preset?: DialogPreset, selected: ProviderTarget = terminal) {
       invalidChoice: false,
       directLink: false,
       chatBlocked: state.chatBlocked,
+      account: {
+        id: 'claude',
+        readiness: state.readiness,
+        located: (target) => target,
+        account: undefined,
+        signingIn: state.signingIn,
+        signInDone: () => true,
+        reason: undefined
+      },
       moveTicket: false,
       link: undefined,
       agent: () => state.agent.value,
@@ -54,6 +71,19 @@ describe('useNewSessionStart (ob und wie der Dialog startet)', () => {
     const label = start.startLabel.value
     state.agent.value = { ...state.agent.value, accepted: true }
     expect(start.startLabel.value).not.toBe(label)
+  })
+
+  it('meldet erst das Konto an und startet mit einem gesperrten nichts (mehrere-konten/08)', () => {
+    const { start, state, services } = setup()
+    const label = start.startLabel.value
+    state.readiness.value = 'sign-in'
+    expect(start.startLabel.value).toBe(m().accounts.signIn)
+    start.submit()
+    expect(state.signingIn.value).toBe(true)
+    state.readiness.value = 'blocked'
+    expect([start.startBlocked.value, start.startLabel.value]).toEqual([true, label])
+    start.submit()
+    expect(services.start).not.toHaveBeenCalled()
   })
 
   it('ohne Vorlage startet das Terminal, sobald es bereit ist', () => {

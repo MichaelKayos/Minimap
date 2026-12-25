@@ -4,6 +4,8 @@ import { describe, expect, it, vi } from 'vitest'
 import { useDialogsStore } from '@src/renderer/src/stores/dialogs'
 import { useExplorerStore } from '@src/renderer/src/stores/explorer'
 import { useViewStore } from '@src/renderer/src/stores/view'
+import { useViewTabsStore } from '@src/renderer/src/stores/view-tabs'
+import { useViewOpenStore } from '@src/renderer/src/stores/view-open'
 import { useWorkflowDialogsStore } from '@src/renderer/src/stores/workflow-dialogs'
 import { useWorkflowNavigationStore } from '@src/renderer/src/stores/workflow-navigation'
 import { useWorkspaceSwitcherStore } from '@src/renderer/src/stores/workspace-switcher'
@@ -22,6 +24,7 @@ describe('Kopfzeile je Bereich: Name und genau seine Aktionen (app-rahmen/66)', 
     ['features', 'Feature Backlog', ['Neues Feature …']],
     ['inbox', 'Inbox', []],
     ['workflows', 'Workflows', ['Neuer Workflow']],
+    [registeredArea('whiteboards').id, 'Whiteboards', ['Whiteboards und Gruppen suchen', 'Neues Whiteboard …']],
     ['explorer', 'Dateien', ['Alle zuklappen']],
     [registeredArea('studio').id, 'Studio', ['Prototyp hinzufügen']]
   ] as const)('„%s“: h2 „%s“ benennt die Region, Aktionen %j', async (area, name, actions) => {
@@ -65,13 +68,18 @@ describe('Kopfzeile: die Aktionen öffnen dasselbe wie vorher (app-rahmen/66)', 
     library.ready = true
     const plus = heading(wrapper, 'workspace').get('[data-action="plus"]')
     expect(plus.attributes('aria-label')).toBe('Neuer Workspace …')
-    expect(plus.attributes('title')).toBe('Neuer Workspace …: aktuelle Anordnung unter neuem Namen speichern')
+    expect(plus.attributes('title')).toBe('Neuer Workspace …: vorderen Workspace-Tab unter neuem Namen speichern')
     expect(plus.attributes('aria-haspopup')).toBe('dialog')
     // Den Anker für das Kürzel des Umschalters trägt der aktive Workspace neben dem Namen.
     expect(plus.attributes('data-workspace-side')).toBeUndefined()
     expect(plus.attributes('disabled')).toBeDefined()
 
-    await useViewStore().open({ kind: 'file', path: 'docs/plan.md' })
+    // Eine Datei allein im losen Tab ist keine Anordnung (app-rahmen/92); erst der Workspace-Tab.
+    await useViewOpenStore().open({ kind: 'file', path: 'docs/plan.md' })
+    await flushPromises()
+    expect(plus.attributes('disabled')).toBeDefined()
+    await useViewTabsStore().showWorkspace()
+    await useViewOpenStore().open({ kind: 'file', path: 'docs/plan.md' })
     await flushPromises()
     expect(plus.attributes('disabled')).toBeUndefined()
     const save = vi.spyOn(library, 'saveView').mockResolvedValue({ ok: true })
@@ -84,26 +92,28 @@ describe('Kopfzeile: die Aktionen öffnen dasselbe wie vorher (app-rahmen/66)', 
     await body.get('.workspace-name input').setValue('Umsetzung')
     await body.get('.workspace-name form').trigger('submit')
     await flushPromises()
-    expect(save).toHaveBeenCalledWith('Umsetzung')
+    expect(save).toHaveBeenCalledWith('Umsetzung', useViewTabsStore().arrangementTab!.id)
     expect(body.find('.workspace-name').exists()).toBe(false)
   })
 
   it('Workspace: neben dem Namen steht der aktive Workspace mit Chevron und öffnet den Umschalter', async () => {
     const wrapper = await panel('workspace')
-    // Auch ohne Anordnung steht die Arbeitsanordnung neben dem Namen: der Weg zu allen Workspaces.
-    expect(heading(wrapper, 'workspace').get('.workspace-trigger .workspace-current').text()).toBe('Aktuelle Anordnung')
-    await useViewStore().open({ kind: 'file', path: 'docs/plan.md' })
+    // Auch ohne Workspace-Tab steht ein Name daneben: der Weg zu allen Workspaces (app-rahmen/93).
+    expect(heading(wrapper, 'workspace').get('.workspace-trigger .workspace-current').text()).toBe('Workspace')
+    await useViewOpenStore().open({ kind: 'file', path: 'docs/plan.md' })
     await flushPromises()
     const trigger = heading(wrapper, 'workspace').get('button.workspace-trigger')
-    expect(trigger.get('.workspace-current').text()).toBe('Aktuelle Anordnung')
+    expect(trigger.get('.workspace-current').text()).toBe('Workspace')
     expect(trigger.find('svg').exists()).toBe(true)
-    expect(trigger.attributes('aria-label')).toBe('Workspace: Aktuelle Anordnung, wechseln')
+    expect(trigger.attributes('aria-label')).toBe('Workspace: Workspace, wechseln')
     expect(trigger.attributes('data-workspace-side')).toBe('')
     // Die Region heißt weiter nur „Workspace“.
     expect(heading(wrapper, 'workspace').get('#sidebar-heading-name-workspace').text()).toBe('Workspace')
     const library = useWorkspaceLibraryStore()
     library.views = [{ id: 'v1', name: 'Umsetzung', layout: workspaceShapes[1].layout }]
-    library.activeId = 'v1'
+    // Der vordere Workspace-Tab gehört zu „Umsetzung“ (app-rahmen/93).
+    await useViewTabsStore().newWorkspaceTab()
+    useViewTabsStore().linkTab(useViewTabsStore().frontTab!.id, 'v1')
     await flushPromises()
     expect(trigger.get('.workspace-current').text()).toBe('Umsetzung')
     expect(trigger.attributes('aria-expanded')).toBe('false')
@@ -179,7 +189,7 @@ describe('Kopfzeile: der Name führt zur Übersicht (app-rahmen/66, Entscheidung
 
   it('Sessions: mit offener Session der Pfeil zurück vor dem Namen, „Zurück zu Sessions“', async () => {
     const wrapper = await panel('sessions')
-    await useViewStore().open({ kind: 'session', id: 'a' as SessionId, reading: false })
+    await useViewOpenStore().open({ kind: 'session', id: 'a' as SessionId, reading: false })
     await flushPromises()
     const back = link(wrapper, 'sessions')
     expect(back.find('svg').exists()).toBe(true)
@@ -227,6 +237,7 @@ describe('Kopfzeile: der Name führt zur Übersicht (app-rahmen/66, Entscheidung
 
   it.each([
     ['inbox', 'inbox'],
+    [registeredArea('whiteboards').id, 'whiteboards'],
     [registeredArea('studio').id, 'studio']
   ] as const)('„%s“: ein Klick zeigt die Seite, dann `aria-current`, nie ein Pfeil', async (area, kind) => {
     const wrapper = await panel(area)

@@ -12,8 +12,8 @@
 import * as v from 'valibot'
 import { asObject, isRecord } from '../util/as-object'
 import { CLI_CALL_PATHS, cliCallPath } from './catalog'
-import { entryProblem, extraProblems, variableProblem } from './compose'
-import { profileEntryProblem, profileKey, profileTable } from './profile-overrides'
+import { entryProblem, extraProblems, storedVariableProblem } from './compose'
+import { profileEntryProblem, profileKey, profileRow, profileTable } from './profile-overrides'
 import {
   PROFILE_IDS,
   type CallPath,
@@ -26,6 +26,7 @@ import {
   type ProfileKey,
   type ProfileOverrides
 } from './types'
+import { sameValue } from './values'
 
 export type StoredPaths = Readonly<Record<string, PathOverrides>>
 
@@ -84,7 +85,7 @@ function readEnv(pathId: string, stored: unknown, invalid: Invalid): readonly Ex
   if (!Array.isArray(stored)) return void invalid.push({ path: pathId, part: 'env', reason: 'shape' })
   const kept: ExtraVariable[] = []
   for (const item of stored) {
-    const problem = v.is(variable, item) ? variableProblem(item) : 'shape'
+    const problem = v.is(variable, item) ? storedVariableProblem(item) : 'shape'
     if (problem) invalid.push({ path: pathId, part: 'env', reason: problem })
     else kept.push(item)
   }
@@ -255,6 +256,27 @@ export function withProfileEntry(
   const { [entry]: _old, ...others } = current ?? {}
   const next = value === undefined ? others : { ...others, [entry]: value }
   return { ...overrides, profiles: Object.keys(next).length ? { ...profiles, [key]: next } : profiles }
+}
+
+/** Ein neuer Wert: der eines Richtlinieneintrags oder einer Zeile der Profilabbildung. */
+export type ValueChange =
+  | { part: 'entry'; entry: string; value: CallValue }
+  | { part: 'profile'; profile: ProfileId; entry: string; value: CallValue; shell?: boolean | undefined }
+
+/**
+ * Ändert einen Wert eines Wegs. Gleich der Vorgabe heißt zurücksetzen, für Werte und Profile nur hier (cli-aufrufe/55):
+ * Gespeichert wird nie eine Abweichung, die keine ist.
+ */
+export function withValue(pathId: string, overrides: PathOverrides | undefined, change: ValueChange): PathOverrides {
+  const { rows, entries } = profileTable(pathId)
+  const fallback =
+    change.part === 'entry'
+      ? entries.find((entry) => entry.id === change.entry)?.default
+      : profileRow(rows, change.profile, change.entry, change.shell)?.value
+  const value = fallback !== undefined && sameValue(change.value, fallback) ? undefined : change.value
+  return change.part === 'entry'
+    ? withEntry(overrides, change.entry, value)
+    : withProfileEntry(overrides, change.profile, change.entry, value, change.shell)
 }
 
 /** Setzt ein Profil zurück, beide Zeilen (Q42). */

@@ -4,16 +4,16 @@ import { computed, onBeforeUnmount, onMounted } from 'vue'
 import type { GitDiffTarget } from '../../../../shared/git/git-bar'
 import { useGitBarRefresh } from '../../composables/use-git-bar-refresh'
 import { useMessages } from '../../composables/use-i18n'
+import PluginPageLink from '../frame/PluginPageLink.vue'
 import { gitDiffOf } from '../../frame/main-view'
 import { branchOutcomeText } from '../../git-bar/branch-rules'
 import { openConflictOperation } from '../../git-bar/conflict-rules'
 import { useGitBarStore } from '../../stores/git-bar'
 import { useGitBranchesStore } from '../../stores/git-branches'
-import { useGitCheckoutStore } from '../../stores/git-checkout'
 import { useGitConflictsStore } from '../../stores/git-conflicts'
 import { useGitHistoryStore } from '../../stores/git-history'
 import { useGitSyncStore } from '../../stores/git-sync'
-import { useGitWorkingStore } from '../../stores/git-working'
+import { useRepositoryState } from '../../composables/use-repository-state'
 import { useViewStore } from '../../stores/view'
 import LoadingNotice from '../ui/LoadingNotice.vue'
 import GitBarDialogs from './GitBarDialogs.vue'
@@ -32,9 +32,8 @@ import './git-bar-shared.css'
 const t = useMessages()
 const bar = useGitBarStore()
 const branches = useGitBranchesStore()
-const checkout = useGitCheckoutStore()
 const conflicts = useGitConflictsStore()
-const working = useGitWorkingStore()
+const { working: state, workingReason: reason, operation } = useRepositoryState()
 const history = useGitHistoryStore()
 const sync = useGitSyncStore()
 const view = useViewStore()
@@ -48,9 +47,7 @@ onBeforeUnmount(() => {
   conflicts.clear()
 })
 
-const state = computed(() => (working.read.kind === 'read' ? working.read.state : undefined))
-const openOperation = computed(() => openConflictOperation(checkout.checkout?.operation))
-const reason = computed(() => (working.read.kind === 'failed' ? working.read.reason : undefined))
+const openOperation = computed(() => openConflictOperation(operation.value))
 const branchOutcome = computed(() => {
   const now = branches.outcome
   return now ? { word: branchOutcomeText(now.reason), detail: now.gitMessage } : undefined
@@ -80,6 +77,7 @@ const open = (target: GitDiffTarget): void => history.openDiff(target)
         <GitSyncActions :state="state" />
       </template>
     </GitBarHeader>
+    <PluginPageLink v-if="state" page="gitControlCenter" class="center-link" @opened="bar.close()" />
     <GitRunBar v-if="state" />
     <GitOutcomeBanner
       v-if="branchOutcome"
@@ -113,6 +111,9 @@ const open = (target: GitDiffTarget): void => history.openDiff(target)
 </template>
 
 <style scoped>
+.center-link {
+  margin: 6px 12px;
+}
 .git-bar {
   flex: 1;
   display: flex;

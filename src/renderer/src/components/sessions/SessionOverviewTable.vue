@@ -10,7 +10,7 @@ import { tileWorktree } from '../../sessions/worktree-facts'
 import { contextLine, type SessionOverviewRow as OverviewRow } from '../../sessions/overview-rows'
 import { useNoticesStore } from '../../stores/notices'
 import { useTerminalsStore } from '../../stores/terminals'
-import { useViewStore } from '../../stores/view'
+import { useViewPanesStore } from '../../stores/view-panes'
 import OverviewTableHead from './OverviewTableHead.vue'
 import SessionOverviewRow from './SessionOverviewRow.vue'
 
@@ -19,7 +19,7 @@ const emit = defineEmits<{ open: [tile: RasterTile] }>()
 const t = useMessages()
 const words = computed(() => t.value.environment.view.sessionsLayout)
 const terminalStore = useTerminalsStore()
-const view = useViewStore()
+const viewPanes = useViewPanesStore()
 const notices = useNoticesStore()
 
 type RowStatus = Pick<OverviewRow, 'status' | 'statusTitle' | 'statusClass' | 'busy' | 'failed' | 'dot'>
@@ -57,7 +57,7 @@ const rows = computed(() =>
       ...statusOf(session, build),
       openable: provisional || openable(session, terminalStore.openIds),
       menu: isSettled(session, provisional) ? session : undefined,
-      inWorkspace: !!session.id && view.sessionsInArrangement.has(session.id),
+      inWorkspace: !!session.id && viewPanes.sessionsInArrangement.has(session.id),
       worktree,
       model,
       context: contextLine(worktree, model),

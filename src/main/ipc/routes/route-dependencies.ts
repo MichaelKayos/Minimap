@@ -5,6 +5,7 @@ import type { InventoryRoutes } from '../../page/runtime-inventory'
  */
 import type { NativeExtensions } from '../../ports/native-extensions'
 import type { CliCalls } from '../../ports/agent-cli'
+import type { AbsolutePath } from '../../../shared/brands'
 import type { AppFiles, SystemHost } from '../../host'
 import type { ChatPreview, PreviewGuests } from '../../chat-preview'
 import type { StudioToolCalls } from '../../ports/local-tools'
@@ -12,6 +13,7 @@ import type { ExplorerWatch, FileSearch, PreviewWatch, TextSearches } from '../.
 import type { ClaudeReady, ClaudeStatusKeeper, ProviderStatusKeeper } from '../../claude-check'
 import type { AppLanguage } from '../../i18n'
 import type { EnvironmentFile, EnvironmentOpener } from '../../environment'
+import type { Releases } from '../../releases'
 import type { ProfileRoutes } from '../profile-routes'
 import type { ClaudeCli } from '../../ports/claude-cli'
 import type { ClaudeData } from '../../ports/claude-data'
@@ -37,9 +39,12 @@ import type { AgentProvider } from '../../ports/agent-provider'
 import type { Capabilities } from '../plugins/capabilities'
 import type { SessionToolsRegister } from '../../sessions'
 import type { CoreContributions } from '../plugins/contributions'
+import type { LiveRun } from '../../agent-api'
+import type { SessionServerFiles } from '../../ports/session-server-files'
 import type { ExtensionToolAnswers } from '../plugins/extension-tool-answers'
 import type { CoreApiClient } from '../plugins/core-context'
 import type { ProviderRegistry, ProviderPolicy, ProviderPreferencesPort } from '../../providers'
+import type { UnattendedAccount } from '../../ports/unattended-account'
 import type { Imports } from '../../outside-file-sync'
 import type { McpAccess, WorkContexts } from '../../work-contexts'
 import type { UserExtensions } from '../plugins/user-extensions'
@@ -48,6 +53,7 @@ import type { EventSink } from '../../ports/event-sink'
 import type { LocalEvents } from '../../page/local-events'
 import type { EventJournal } from '../../ports/event-journal'
 import type { Board } from '../../workflow'
+import type { routeSandbox } from './sandbox'
 import type { AppWindowShell } from './app'
 import type { PluginPorts } from '../plugins'
 import type { NewSessionRouteDependencies } from './new-session'
@@ -58,7 +64,9 @@ import type { ImportSources } from './workflow-import'
 import type { HostRoutes } from './user-extensions'
 import type { routeMcpEndpoint } from './mcp-endpoint'
 import type { routeExtensionHost } from './extension-host'
+import type { ClaimTicket } from '../../ports/ticket-claims'
 import type { AgentAccessDependencies } from './agent-access'
+import type { AutopilotProposalDependencies } from './autopilot-proposals'
 import type { ClientTokensDependencies } from './client-tokens'
 import type { AgentDoorDependencies } from './agent-door'
 
@@ -73,6 +81,7 @@ export interface RouteDependencies
     InventoryRoutes,
     AgentAccessDependencies,
     ClientTokensDependencies,
+    AutopilotProposalDependencies,
     AgentDoorDependencies {
   /** Die Abos der Ereignisse des Katalogs je Verbindung (erweiterungen/14). */
   liveEvents: Pick<LiveEvents, 'subscribe' | 'ack'>
@@ -110,7 +119,10 @@ export interface RouteDependencies
   pty: PtyPort
   /** Die Terminals und der Zugang zu den Sessions (sessions/48). */
   terminals: Terminals
-  sessions: Omit<SessionsDependencies, 'list' | 'registry' | 'terminals' | 'menus' | 'scopes' | 'log' | 'quit'>
+  sessions: Omit<
+    SessionsDependencies,
+    'list' | 'registry' | 'terminals' | 'menus' | 'scopes' | 'log' | 'quit' | 'promptText'
+  >
   windows: AppWindowShell
   /** Befehle des App-Menüs aus der Suche (suche/02). */
   commands: AppCommands
@@ -139,6 +151,8 @@ export interface RouteDependencies
   explorers: ExplorerWatch
   /** `ENVIRONMENT.md` je Fenster (ADR 0038). */
   environmentFile: EnvironmentFile
+  /** Die Release-Dateien des Boards je Fenster (ADR 0042). */
+  releases: Releases
   previews: PreviewWatch
   images: ImageResources
   searches: FileSearch
@@ -153,13 +167,19 @@ export interface RouteDependencies
   appFiles: AppFiles
   nativeSessions: NativeSessions
   providers: ProviderRegistry
+  /** Das Konto für Starts ohne Wahl im Dialog (mehrere-konten/08): das Standardkonto des Ordners. */
+  unattendedAccount: UnattendedAccount
   policy: ProviderPolicy
   ownership: import('../../providers').SessionOwnership
   preferences: ProviderPreferencesPort
+  /** Die Konten der Anbieter (mehrere-konten/02). */
+  accounts: import('./accounts').Accounts
   /** Zustand und Modelle von Ollama für die Einstellungen (ollama-integration/09); fehlt: „nicht installiert“. */
   ollama?: import('../../ports/ollama-api').OllamaProbe | undefined
   list: Sessions
   opener: EnvironmentOpener
+  /** Sandbox-Projekte (ADR 0048). */
+  sandboxes: Parameters<typeof routeSandbox>[1]
   language: AppLanguage
   /** Die Prompttexte in der Sprache der App (cli-aufrufe/15, 17): derselbe Dienst wie für die Wege, die sie nehmen. */
   prompts: import('../../prompts').Prompts
@@ -184,6 +204,8 @@ export interface RouteDependencies
   tray: { available(): boolean; refresh(): void }
   /** Die Wächter des Autopilots je Ordner (always-on-agents/04). */
   autopilot: Autopilot
+  /** Reserviert ein Ticket gegen den Autopiloten, bevor ein Workflow-Auslöser darauf startet (workflows/28). */
+  claimTicket(environment: AbsolutePath, ticket: string): ReturnType<ClaimTicket>
   /** Die Gäste des Kerns (erweiterungen/30): Browser-Tabs der Chat-Vorschau; das Studio meldet sich an (36). */
   guests: Pick<PreviewGuests, 'register' | 'studio' | 'isChat'> & Partial<Pick<PreviewGuests, 'activeMarking'>>
   /** Minimaps eigene Werkzeuge für Ollama: Das Studio bietet seines an, solange es läuft (erweiterungen/36). */
@@ -210,4 +232,8 @@ export interface RouteDependencies
    * Fähigkeiten. Start, Inbox und Autopilot lesen nur diese.
    */
   sessionTools: SessionToolsRegister
+  /** Der Server `minimap` für Sessions aus `claude --bg` (agenten-zugriff/27): beim ersten Start und vor jedem Wecken. */
+  sessionServerFiles?: SessionServerFiles | undefined
+  /** Die Läufe mit gültigem Token der Agenten-API (`SessionTokens.runs`). */
+  agentRuns?: () => readonly LiveRun[]
 }

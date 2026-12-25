@@ -17,7 +17,7 @@ interface EscapeServices {
   back: () => void
   /** Verlässt die Lese-Fokusansicht; `true`, wenn sie offen war (`useDocumentFocusStore().exit`). */
   exitFocus: () => boolean
-  /** Stellt ein vergrößertes Feld zurück; `true`, wenn eins vergrößert war (`useViewStore().restore`). */
+  /** Stellt ein vergrößertes Feld zurück; `true`, wenn eins vergrößert war (`useViewPanesStore().restore`). */
   restore: () => boolean
 }
 

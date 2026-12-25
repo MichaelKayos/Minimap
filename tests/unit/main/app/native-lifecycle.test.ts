@@ -209,12 +209,10 @@ it('zeigt die Chat-Vorschau auf den Gästen des Kerns ohne Anmeldung des Studios
   const rect = { x: 0, y: 0, width: 500, height: 400 }
   const host = fakeBrowserHost()
   const appData = {
-    inspect: vi.fn(),
     removeHistoryVersion: vi.fn(),
-    read: vi.fn(),
-    readChecked: vi.fn(),
-    setKey: vi.fn(),
-    update: vi.fn()
+    read: vi.fn(() => ({ ok: true, value: undefined }) as const),
+    setKey: vi.fn(() => ({ ok: true }) as const),
+    update: vi.fn(() => ({ ok: true }) as const)
   }
   const log = { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() }
   const { scopeOf } = createConnectionScopes(vi.fn())

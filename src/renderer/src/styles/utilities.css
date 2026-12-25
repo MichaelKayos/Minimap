@@ -74,6 +74,12 @@
   }
 }
 
+/* Die Stelle, die ein Agent dem Nutzer zeigt (agenten-zugriff/10): ein ruhiger Rahmen, ohne Bewegung, für ein paar Sekunden. */
+[data-agent-mark] {
+  outline: 2px solid var(--accent) !important;
+  outline-offset: -2px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   /* Global: Übergänge und Animationen enden sofort, auch wo eine Komponente keine eigene Regel hat. */
   *,

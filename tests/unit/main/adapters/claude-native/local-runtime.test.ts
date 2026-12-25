@@ -157,8 +157,6 @@ function adapter(file: string) {
     environmentFiles,
     undefined,
     undefined,
-    undefined,
-    undefined,
     cliCallsOver(print)
   )
 }

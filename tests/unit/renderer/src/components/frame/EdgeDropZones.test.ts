@@ -5,6 +5,8 @@ import { openView } from '@tests/unit/builders'
 import { startFileDrag, startSessionDrag } from '@src/renderer/src/explorer/file-drag'
 import { useDragStore } from '@src/renderer/src/stores/drag'
 import { useViewStore } from '@src/renderer/src/stores/view'
+import { useViewPanesStore } from '@src/renderer/src/stores/view-panes'
+import { useViewOpenStore } from '@src/renderer/src/stores/view-open'
 import EdgeDropZones from '@src/renderer/src/components/frame/EdgeDropZones.vue'
 import PaneDropZones from '@src/renderer/src/components/frame/PaneDropZones.vue'
 import { sid } from '@tests/fakes/session-id'
@@ -85,8 +87,8 @@ describe('PaneDropZones: die vier Randzonen eines Feldes (app-rahmen/38)', () =>
   })
 
   it('gibt die Randzone nur beim Verlassen derselben Kante frei', () => {
-    const { wrapper, mainView, hoverEdge } = mountZones(PaneDropZones)
-    mainView.hover({ pane: 'p1', edge: 'left' })
+    const { wrapper, hoverEdge } = mountZones(PaneDropZones)
+    useViewPanesStore().hover({ pane: 'p1', edge: 'left' })
     drag('dragleave', wrapper.get('.zone.right').element, fileData())
     expect(hoverEdge).not.toHaveBeenCalled()
     drag('dragleave', wrapper.get('.zone.left').element, fileData())
@@ -132,7 +134,7 @@ describe('EdgeDropZones: der äußere Rand des Hauptbereichs (app-rahmen/38)', (
       bottom: 600,
       toJSON: () => ({})
     })
-    mounted.mainView.measured({ width: 1000, height: 600 })
+    useViewPanesStore().measured({ width: 1000, height: 600 })
     return mounted
   }
 
@@ -155,8 +157,8 @@ describe('EdgeDropZones: der äußere Rand des Hauptbereichs (app-rahmen/38)', (
   })
 
   it('die Vorschau zeigt den Anteil, den das neue Feld bekäme: ohne Teilung die Hälfte', async () => {
-    const { wrapper, mainView } = sized()
-    mainView.hover({ pane: 'root', edge: 'right' })
+    const { wrapper } = sized()
+    useViewPanesStore().hover({ pane: 'root', edge: 'right' })
     await wrapper.vm.$nextTick()
     const target = wrapper.get('.edge-target')
     expect(target.attributes('data-target')).toBe('outer-right')
@@ -168,8 +170,8 @@ describe('EdgeDropZones: der äußere Rand des Hauptbereichs (app-rahmen/38)', (
     const { wrapper, mainView } = sized()
     void mainView.navigate({ type: 'split', edge: 'right' })
     void mainView.navigate({ type: 'split', edge: 'right' })
-    mainView.balancePanes()
-    mainView.hover({ pane: 'root', edge: 'left' })
+    useViewPanesStore().balancePanes()
+    useViewPanesStore().hover({ pane: 'root', edge: 'left' })
     await wrapper.vm.$nextTick()
     expect(wrapper.get('.edge-target').attributes('style')).toContain('width: 250px')
   })
@@ -182,7 +184,7 @@ describe('EdgeDropZones: der äußere Rand des Hauptbereichs (app-rahmen/38)', (
     try {
       dragStore.fileDragStarted('a.md')
       vi.runOnlyPendingTimers()
-      mainView.hover({ pane: 'root', edge: 'right' })
+      useViewPanesStore().hover({ pane: 'root', edge: 'right' })
       await wrapper.vm.$nextTick()
       expect(wrapper.get('.edge-target').attributes('style')).toContain('width: 304px')
       expect(mainView.panes.map(({ id }) => id)).toEqual(['p1', 'p2', 'p3'])
@@ -196,10 +198,10 @@ describe('EdgeDropZones: der äußere Rand des Hauptbereichs (app-rahmen/38)', (
 
   it('zeichnet auch am Feldrand den Platz nach der Mindestgröße der Nachbarn', async () => {
     const { wrapper, mainView } = sized()
-    mainView.measured({ width: 760, height: 600 })
+    useViewPanesStore().measured({ width: 760, height: 600 })
     void mainView.navigate({ type: 'split', edge: 'right' })
-    mainView.moveDivider([], 0, 20, () => 0)
-    mainView.hover({ pane: 'p1', edge: 'right' })
+    useViewPanesStore().moveDivider([], 0, 20, () => 0)
+    useViewPanesStore().hover({ pane: 'p1', edge: 'right' })
     await wrapper.vm.$nextTick()
     const preview = wrapper.get('.zone-target')
     expect(preview.attributes('style')).toContain('left: 240px')
@@ -208,16 +210,16 @@ describe('EdgeDropZones: der äußere Rand des Hauptbereichs (app-rahmen/38)', (
 
   it('verwendet beim Detail die Geometrie nach der Rückkehr in den Workspace', async () => {
     const { wrapper, mainView, dragStore } = sized()
-    await mainView.showDetail({ kind: 'file', path: 'detail.md' })
+    await useViewOpenStore().showAlone({ kind: 'file', path: 'detail.md' })
     const target = { pane: mainView.activePane!, edge: 'bottom' } as const
     vi.useFakeTimers()
     try {
       dragStore.fileDragStarted('notiz.md')
       vi.runOnlyPendingTimers()
-      mainView.hover(target)
+      useViewPanesStore().hover(target)
       await wrapper.vm.$nextTick()
       const preview = wrapper.get('.zone-target')
-      const committedPane = mainView.splitAt(target, { kind: 'file', path: 'notiz.md' })
+      const committedPane = useViewPanesStore().splitAt(target, { kind: 'file', path: 'notiz.md' })
       const committed = arrange(mainView.layout!.root, { width: 1000, height: 600 }).panes.get(committedPane!)!
       for (const [property, value] of Object.entries(boxStyle(committed))) {
         expect(preview.attributes('style')).toContain(property + ': ' + value)

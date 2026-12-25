@@ -1,5 +1,6 @@
 // Prüft die App für Apple Silicon nach build:mac (infrastructure/11 und security/08), dazu
-// ripgrep außerhalb des asar-Archivs, das auf einem Mac mit `--version` startet (suche/06).
+// ripgrep außerhalb des asar-Archivs, das auf einem Mac mit `--version` startet (suche/06), und
+// die Handyseite von Remote Control im Archiv.
 // node scripts/package/check-mac-package.mjs [Pfad zu Minimap.app]
 import { accessSync, constants, existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -8,6 +9,7 @@ import {
   inboxPackageProblems,
   macProgramPath,
   nodePtyVersionProblem,
+  phonePageProblem,
   ripgrepProgram,
   ripgrepRunProblem
 } from '../lib/package-check.mjs'
@@ -40,6 +42,8 @@ if (existsSync(program)) problems.push(...fuseProblems(program))
 requireFile(join(resources, 'app.asar'))
 for (const name of ['THIRD-PARTY-LICENSES.txt', 'CascadiaMono-OFL.txt']) requireFile(join(resources, 'licenses', name))
 
+const phonePage = phonePageProblem(resources)
+if (phonePage) problems.push(phonePage)
 const versionProblem = nodePtyVersionProblem(nodePty, wanted)
 if (versionProblem) problems.push(versionProblem)
 requireFile(join(native, 'pty.node'))

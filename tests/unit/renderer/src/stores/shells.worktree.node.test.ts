@@ -5,6 +5,7 @@ import { shell as shellContract } from '@src/shared/contract/shell'
 import { single, split, type Content } from '@src/renderer/src/frame/layout'
 import { useShellsStore } from '@src/renderer/src/stores/shells'
 import { useViewStore } from '@src/renderer/src/stores/view'
+import { useViewOpenStore } from '@src/renderer/src/stores/view-open'
 import { useEnvironmentStore } from '@src/renderer/src/stores/environment'
 import { useRightSidebarStore } from '@src/renderer/src/stores/right-sidebar'
 import { tid } from '@tests/fakes/terminal-id'
@@ -14,10 +15,12 @@ import { tid } from '@tests/fakes/terminal-id'
 const shell = (id: string): Content => ({ kind: 'shell', shell: id })
 
 let view: ReturnType<typeof useViewStore>
+let viewOpen: ReturnType<typeof useViewOpenStore>
 let shells: ReturnType<typeof useShellsStore>
 beforeEach(() => {
   setActivePinia(createPinia())
   view = useViewStore()
+  viewOpen = useViewOpenStore()
   shells = useShellsStore()
 })
 
@@ -79,10 +82,10 @@ describe('„Neues Terminal“ für die gezeigte Ansicht (worktree-management/22
   it('über dem Diff aus der Ansicht im selben Worktree, über dem der Git-Leiste im Hauptordner', async () => {
     await view.navigate({ type: 'worktree', path: worktree })
     const target = { worktree, comparison: { kind: 'uncommitted' as const }, path: 'x.md' }
-    await view.showOverlay({ kind: 'worktreeDiff', target })
+    await viewOpen.showOverlay({ kind: 'worktreeDiff', target })
     shells.openHere()
     await view.navigate({ type: 'worktree', path: worktree })
-    await view.showOverlay({ kind: 'gitDiff', target: { kind: 'unstaged', path: 'x.md', from: null } })
+    await viewOpen.showOverlay({ kind: 'gitDiff', target: { kind: 'unstaged', path: 'x.md', from: null } })
     shells.openHere()
     expect(starts()).toEqual([worktree, undefined])
   })
@@ -99,8 +102,9 @@ describe('„Neues Terminal“ für die gezeigte Ansicht (worktree-management/22
     await view.switchWorkspace({ ...split(single('p1', shell('x')), 'p1', 'right', 'p2'), durable: true })
     const empty = view.panes[1]!.id
     await view.navigate({ type: 'worktree', path: worktree })
-    // In der Ansicht eines Worktrees gibt es keine Anordnung: weder daneben noch ins leere Feld eine Shell.
-    expect(view.arrangementPanes).toEqual([])
+    // In der Ansicht eines Worktrees steht keine Anordnung vorn (der Workspace-Tab wartet dahinter, app-rahmen/92):
+    // weder daneben noch ins leere Feld eine Shell.
+    expect(view.panes).toEqual([])
     shells.openAt({ pane: 'root', edge: 'left' })
     shells.openInto(empty)
     expect(starts()).toEqual([])

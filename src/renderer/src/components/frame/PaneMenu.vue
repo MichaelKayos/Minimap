@@ -30,10 +30,13 @@ import { useSessionMenuStore } from '../../stores/session-menu'
 import { useShellsStore } from '../../stores/shells'
 import { useTerminalsStore } from '../../stores/terminals'
 import { useViewStore } from '../../stores/view'
+import { useViewTabsStore } from '../../stores/view-tabs'
+import { useViewPanesStore } from '../../stores/view-panes'
 import { shellOf } from '../../frame/main-view'
 import AppIcon from '../ui/AppIcon.vue'
 import ContextMenu from '../ui/ContextMenu.vue'
 import MovePaneDialog from './MovePaneDialog.vue'
+import MoveToTabMenu from './MoveToTabMenu.vue'
 
 const props = withDefaults(
   defineProps<{
@@ -53,6 +56,8 @@ const props = withDefaults(
 )
 const emit = defineEmits<{ native: [command: NativePaneCommand, trigger: HTMLElement | null] }>()
 const view = useViewStore()
+const viewPanes = useViewPanesStore()
+const viewTabs = useViewTabsStore()
 const drag = useDragStore()
 const terminals = useTerminalsStore()
 const dialogs = useDialogsStore()
@@ -64,15 +69,18 @@ const t = useMessages()
 const button = useTemplateRef('button')
 const at = ref<{ x: number; y: number }>()
 const moving = ref<PaneId>()
+/** Das Feld, für das „In Tab verschieben …“ seine Ziele zeigt (app-rahmen/100). */
+const tabMoving = ref<PaneId>()
 
 const items = computed(() => {
   const { pane, session, popup } = props
   const shell = shellOf(view.contentOf(pane))
   const state: PaneMenuState = {
-    locked: view.isPaneLocked(pane),
+    locked: viewPanes.isPaneLocked(pane),
     inPane: pane !== undefined,
     session: !!session,
     shell: shell !== undefined,
+    movableToTab: viewTabs.canMoveToTab(pane),
     canMoveToSidebar:
       pane !== undefined &&
       (shell !== undefined ? sidebar.canMoveShell(shell) : !!session && sidebar.canMoveSession(session)),
@@ -80,8 +88,8 @@ const items = computed(() => {
     stoppable: !!session && props.stoppable,
     stopping: !!session && notices.pendingStops.has(session.id),
     popup,
-    closable: view.canClosePane(pane),
-    maximized: view.maximized === pane,
+    closable: viewPanes.canClosePane(pane),
+    maximized: viewPanes.maximized === pane,
     native: props.native
   }
   const native = (command: NativePaneCommand) => () => emit('native', command, button.value)
@@ -108,13 +116,14 @@ const items = computed(() => {
       if (shell !== undefined) sidebar.showShell(shell)
       else if (session) void sidebar.showSession(session)
     },
-    'pane-split-right': () => view.splitPane('right', pane),
-    'pane-split-down': () => view.splitPane('bottom', pane),
+    'pane-split-right': () => viewPanes.splitPane('right', pane),
+    'pane-split-down': () => viewPanes.splitPane('bottom', pane),
     'pane-move': () => (moving.value = pane),
-    'pane-balance': () => view.balancePanes(),
-    'pane-maximize': () => view.toggleMaximized(pane),
+    'pane-move-tab': () => (tabMoving.value = pane),
+    'pane-balance': () => viewPanes.balancePanes(),
+    'pane-maximize': () => viewPanes.toggleMaximized(pane),
     'pane-close': () => pane !== undefined && void terminals.closePane(pane),
-    'pane-lock': () => pane !== undefined && view.setPaneLocked(pane, !state.locked),
+    'pane-lock': () => pane !== undefined && viewPanes.setPaneLocked(pane, !state.locked),
     'pane-close-shell': () => shell !== undefined && void shells.close(shell)
   })
 })
@@ -161,6 +170,7 @@ defineExpose({ openAt })
   <Teleport v-if="at" to="body">
     <ContextMenu :items="items" :x="at.x" :y="at.y" :label="t.environment.pane.menu" @close="close" />
   </Teleport>
+  <MoveToTabMenu v-if="tabMoving !== undefined" :pane="tabMoving" :anchor="button" @close="tabMoving = undefined" />
   <Teleport v-if="moving !== undefined" to="body">
     <MovePaneDialog :pane="moving" @close="closeMove" />
   </Teleport>

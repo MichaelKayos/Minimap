@@ -69,6 +69,11 @@ describe('App-Rahmen einer Custom-Seite', () => {
     expect(api.interactions.close).toHaveBeenCalledWith({ interactionId: 'i1' })
   })
 
+  it('Codex im Terminal steht nicht in der Liste der Sessions: Dann nennt der Rahmen den Anbieter', () => {
+    const { wrapper } = mountFrame({ ...base, principal: 'codex' })
+    expect(wrapper.get('[data-test="origin"]').text()).toBe('Codex')
+  })
+
   it('lässt Senden ohne lokale Auswahl aus und zeigt die Auswahl als Vorschau', async () => {
     const { wrapper } = mountFrame()
     await flushPromises()

@@ -27,6 +27,13 @@ export const agentAccess = {
     decline: 'Ablehnen',
     ofCount: (index: number, count: number) => `${index} von ${count}`
   },
+  /** Der Vorschlag einer Aktion, wenn der Nutzer gerade arbeitet (agenten-zugriff/10, E5). */
+  suggestion: {
+    wants: (name: string, target: string) => `${name} möchte öffnen: ${target}`,
+    ticket: 'Ticket',
+    open: 'Öffnen',
+    dismiss: 'Verwerfen'
+  },
   terms: { '15m': '15 Min.', '1h': '1 Std.', app: 'Bis zum Beenden' },
   /** Restzeit eines Zugriffs. */
   left: (minutes: number) => (minutes >= 60 ? `noch ${Math.round(minutes / 60)} Std.` : `noch ${minutes} Min.`),

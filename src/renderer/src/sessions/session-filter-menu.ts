@@ -8,9 +8,17 @@ import type { Session, SessionStatus } from '../../../shared/session'
 import type { Messages } from '../../../shared/i18n'
 import { targets } from '../../../shared/provider-settings'
 import type { SessionTreeGrouping } from '../../../shared/settings'
-import { matchesSession, providerName, providerOf, type Selection, type StatusChoice } from './session-identity'
+import {
+  accountChoice,
+  matchesSession,
+  providerGroupOf,
+  providerName,
+  type AccountNames,
+  type Selection,
+  type StatusChoice
+} from './session-identity'
 
-type Identity = Pick<Session, 'kind' | 'status' | 'providerId' | 'accountNumber'>
+type Identity = Pick<Session, 'kind' | 'status' | 'providerId' | 'account' | 'accountNumber'>
 
 /** Die Status im Menü, in dieser Reihenfolge: braucht dich, läuft, frei, beendet. */
 const menuStatuses: readonly SessionStatus[] = ['needs-you', 'running', 'free', 'ended']
@@ -35,13 +43,17 @@ interface IdentityGroup {
 interface FilterMenu {
   statuses: MenuEntry<SessionStatus>[]
   groups: IdentityGroup[]
+  /** Die Kontonamen, mit denen das Menü gezählt hat und die seine Einträge nennen. */
+  names: AccountNames
 }
 
+const noNames: AccountNames = new Map()
+
 const ALL: Record<IdentityKey, IdentityValue> = { provider: '', kind: '', account: 0 }
-const valueOf: Record<IdentityKey, (item: Identity) => IdentityValue> = {
-  provider: providerOf,
+const valueOf: Record<IdentityKey, (item: Identity, names: AccountNames) => IdentityValue> = {
+  provider: providerGroupOf,
   kind: (item) => item.kind ?? 'terminal',
-  account: (item) => item.accountNumber ?? -1
+  account: accountChoice
 }
 const providerOrder = [targets.background.instanceId, targets.chat.instanceId]
 const kindOrder = ['terminal', 'native']
@@ -51,19 +63,29 @@ function rankIn(order: readonly IdentityValue[], value: IdentityValue): number {
   return at < 0 ? order.length : at
 }
 
-/** Die vorkommenden Werte einer Gruppe; Konto „Unbekannt“ (`-1`) vor den Nummern. */
-function presentValues(key: IdentityKey, sessions: readonly Identity[]): IdentityValue[] {
-  const values = [...new Set(sessions.map(valueOf[key]))]
-  if (key === 'account') return (values as number[]).sort((a, b) => a - b)
+/** Die vorkommenden Konten: die mit Namen in der Folge des Eintragens, dann „Unbekannt“ (`-1`) und die Nummern. */
+export function presentAccounts(sessions: readonly Identity[], names: AccountNames): IdentityValue[] {
+  const values = new Set(sessions.map((item) => accountChoice(item, names)))
+  const numbers = [...values].filter((value) => typeof value === 'number')
+  return [...[...names.keys()].filter((id) => values.has(id)), ...numbers.sort((a, b) => a - b)]
+}
+
+/** Die vorkommenden Werte einer Gruppe. */
+function presentValues(key: IdentityKey, sessions: readonly Identity[], names: AccountNames): IdentityValue[] {
+  if (key === 'account') return presentAccounts(sessions, names)
+  const values = [...new Set(sessions.map((item) => valueOf[key](item, names)))]
   const order = key === 'provider' ? providerOrder : kindOrder
   return values.sort((a, b) => rankIn(order, a) - rankIn(order, b) || String(a).localeCompare(String(b)))
 }
 
 /** Die Gruppen Anbieter, Art und Konto, die im Menü stehen: nur mit mindestens zwei vorkommenden Werten. */
-export function shownGroups(sessions: readonly Identity[]): Map<IdentityKey, IdentityValue[]> {
+export function shownGroups(
+  sessions: readonly Identity[],
+  names: AccountNames = noNames
+): Map<IdentityKey, IdentityValue[]> {
   const keys: IdentityKey[] = ['provider', 'kind', 'account']
   return new Map(
-    keys.map((key) => [key, presentValues(key, sessions)] as const).filter(([, values]) => values.length > 1)
+    keys.map((key) => [key, presentValues(key, sessions, names)] as const).filter(([, values]) => values.length > 1)
   )
 }
 
@@ -82,9 +104,10 @@ function counter<S extends Identity>(
   sessions: readonly S[],
   selection: Selection,
   skip: IdentityKey | 'status',
-  inTree: InTree<S>
+  inTree: InTree<S>,
+  names: AccountNames
 ) {
-  const others = sessions.filter((item) => matchesSession(item, without(selection, skip)))
+  const others = sessions.filter((item) => matchesSession(item, without(selection, skip), names))
   return (test: (item: Identity) => boolean) => inTree(others.filter(test)).length
 }
 
@@ -96,17 +119,18 @@ function counter<S extends Identity>(
 export function filterMenu<S extends Identity>(
   sessions: readonly S[],
   selection: Selection,
-  inTree: InTree<S> = (list) => list
+  inTree: InTree<S> = (list) => list,
+  names: AccountNames = noNames
 ): FilterMenu {
-  const byStatus = counter(sessions, selection, 'status', inTree)
+  const byStatus = counter(sessions, selection, 'status', inTree, names)
   const chosen = selection.status ?? []
   const statuses = menuStatuses.map((value) => ({
     value,
     checked: chosen.includes(value),
     count: byStatus((item) => item.status === value)
   }))
-  const groups = [...shownGroups(inTree(sessions))].map(([key, values]): IdentityGroup => {
-    const count = counter(sessions, selection, key, inTree)
+  const groups = [...shownGroups(inTree(sessions), names)].map(([key, values]): IdentityGroup => {
+    const count = counter(sessions, selection, key, inTree, names)
     const current = selection[key] || ALL[key]
     return {
       key,
@@ -115,12 +139,12 @@ export function filterMenu<S extends Identity>(
         ...values.map((value) => ({
           value,
           checked: current === value,
-          count: count((item) => valueOf[key](item) === value)
+          count: count((item) => valueOf[key](item, names) === value)
         }))
       ]
     }
   })
-  return { statuses, groups }
+  return { statuses, groups, names }
 }
 
 /**
@@ -144,25 +168,31 @@ export const identityFiltered = (selection: Selection): boolean =>
 const statusWord = (status: StatusChoice, words: Messages): string =>
   status === 'unknown' ? words.providerSettings.unknown : words.status.session[status]
 
-/** Das Wort eines Eintrags im Menü; `chip` nennt beim Konto ohne Nummer „Konto unbekannt“. */
-function entryWord(key: IdentityKey, value: IdentityValue, words: Messages, chip = false): string {
-  const labels = words.providerSettings
-  const filterWords = words.sessionFilters
-  if (value === ALL[key]) return filterWords.all
-  if (key === 'provider') return providerName(String(value), labels)
-  if (key === 'kind') return labels[value === 'native' ? 'native' : 'terminal']
-  if (value === -1) return chip ? filterWords.accountUnknown : labels.unknown
-  return filterWords.accountNumber(Number(value))
+/** Das Wort eines Kontos: sein Name, sonst „Konto N“. Eine Kennung ohne Namen heißt „Unbekannt“, sie steht nie da. */
+export function accountWord(value: IdentityValue, words: Messages, names: AccountNames): string {
+  if (typeof value === 'string') return names.get(value) ?? words.providerSettings.unknown
+  return value === -1 ? words.providerSettings.unknown : words.sessionFilters.accountNumber(value)
 }
 
-/** Die gesetzten Werte in der Reihenfolge des Menüs, für den Chip „Filter aktiv: …“. */
-export function activeFilterWords(selection: Selection, words: Messages): string[] {
+/** Das Wort eines Eintrags im Menü. */
+function entryWord(key: IdentityKey, value: IdentityValue, words: Messages, names: AccountNames): string {
+  const labels = words.providerSettings
+  if (value === ALL[key]) return words.sessionFilters.all
+  if (key === 'provider') return providerName(String(value), labels)
+  if (key === 'kind') return labels[value === 'native' ? 'native' : 'terminal']
+  return accountWord(value, words, names)
+}
+
+/** Die gesetzten Werte in der Reihenfolge des Menüs, für den Chip „Filter aktiv: …“; `-1` heißt dort „Konto unbekannt“. */
+export function activeFilterWords(selection: Selection, words: Messages, names: AccountNames = noNames): string[] {
+  const wordOf = (key: IdentityKey, value: IdentityValue) =>
+    value === -1 ? words.sessionFilters.accountUnknown : entryWord(key, value, words, names)
   const chosen = selection.status ?? []
   const statuses = [...menuStatuses, 'unknown' as const].filter((status) => chosen.includes(status))
   const keys: IdentityKey[] = ['provider', 'kind', 'account']
   return [
     ...statuses.map((status) => statusWord(status, words)),
-    ...keys.flatMap((key) => (selection[key] ? [entryWord(key, selection[key], words, true)] : []))
+    ...keys.flatMap((key) => (selection[key] ? [wordOf(key, selection[key])] : []))
   ]
 }
 
@@ -224,7 +254,7 @@ export function menuSections(
       items: group.entries.map((entry): MenuItem => ({
         key: String(entry.value),
         role: 'menuitemradio',
-        word: entryWord(group.key, entry.value, words),
+        word: entryWord(group.key, entry.value, words, view.names),
         count: entry.count,
         checked: entry.checked,
         pick: () => actions.choose(group.key, entry.value)

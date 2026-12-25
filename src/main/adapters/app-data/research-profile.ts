@@ -8,28 +8,19 @@ const reasons = { io: 'failed', corrupt: 'corrupt', 'unsupported-version': 'newe
 /** Die private Kopie darf nur den Stand ersetzen, aus dem sie entstanden ist. */
 export function jsonResearch(data: AppData): ResearchProfile {
   function snapshot<T>(file: AppFile, schema: v.GenericSchema<unknown, T>, empty: T) {
-    const read = data.readChecked(file)
+    const read = data.read(file)
     if (!read.ok) return { reason: reasons[read.reason] }
     const parsed = v.safeParse(schema, read.value ?? empty)
     if (!parsed.success) return { reason: 'corrupt' } as const
     const before = read.value
     function save(): 'saved' | 'conflict' | 'failed' {
       if (!parsed.success || !v.is(schema, parsed.output)) return 'failed'
-      let saved = false
-      try {
-        data.update(
-          file,
-          (current) => {
-            if (!isDeepStrictEqual(current, before)) return undefined
-            saved = true
-            return parsed.output
-          },
-          { onCorrupt: 'preserve' }
-        )
-      } catch {
-        return 'failed'
-      }
-      return saved ? 'saved' : 'conflict'
+      const written = data.update(file, (current) => (isDeepStrictEqual(current, before) ? parsed.output : undefined), {
+        onCorrupt: 'preserve'
+      })
+      if (written.ok) return 'saved'
+      // Seit dem Lesen kaputt oder von einer neueren Fassung ersetzt: ein anderer Stand.
+      return written.reason === 'io' ? 'failed' : 'conflict'
     }
     return { value: parsed.output, save }
   }

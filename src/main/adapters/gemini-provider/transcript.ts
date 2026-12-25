@@ -257,13 +257,13 @@ export function watchGeminiTranscripts(
         () => true,
         () => false
       )
-      if (!exists) return []
-      await authorize?.()
+      if (!exists) return { reason: 'missing' }
+      if (authorize && !(await authorize())) return { reason: 'denied' }
       try {
         const content = await readFile(filePath, 'utf8')
-        return parseTranscriptEntries(content)
+        return { value: parseTranscriptEntries(content) }
       } catch {
-        return []
+        return { reason: 'unreadable' }
       }
     },
     jobOf: () => Promise.resolve(undefined),

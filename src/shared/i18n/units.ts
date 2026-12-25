@@ -1,5 +1,5 @@
 /**
- * Einheiten, die in beiden Sprachen gleich lauten (SI-Zeichen): Dauer als „2 h 5 min“, „40 s“, „< 1 s“ (kosten/12).
+ * Einheiten, die in beiden Sprachen gleich lauten (SI-Zeichen): Dauer als „2 h 5 min“, „40 s“, `< 1 s` (kosten/12).
  * Die Kataloge `de/costs.ts` und `en/costs.ts` übernehmen sie, statt sie zu wiederholen.
  */
 export const durationUnits = {

@@ -14,7 +14,7 @@ import { useInboxChatOpenStore } from '@src/renderer/src/stores/inbox-chat-open'
 import { useSessionsStore } from '@src/renderer/src/stores/sessions'
 import { useShellsStore } from '@src/renderer/src/stores/shells'
 import { useStartupStore } from '@src/renderer/src/stores/startup'
-import { useViewStore } from '@src/renderer/src/stores/view'
+import { useViewOpenStore } from '@src/renderer/src/stores/view-open'
 import { useWorkflowDialogsStore } from '@src/renderer/src/stores/workflow-dialogs'
 import { useWorkflowNavigationStore } from '@src/renderer/src/stores/workflow-navigation'
 import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
@@ -104,10 +104,10 @@ describe('AppSearch: Sessions, Tickets, Chats und Terminals (suche/03)', () => {
 
   it('Enter öffnet die Session im Hauptbereich', async () => {
     const mounted = mountSearch('sessions')
-    const showDetail = vi.spyOn(useViewStore(), 'showDetail').mockResolvedValue(false)
+    const showAlone = vi.spyOn(useViewOpenStore(), 'showAlone').mockResolvedValue(false)
     press(mounted.field, 'Enter')
     await flushPromises()
-    expect(showDetail).toHaveBeenCalledWith({ kind: 'session', id: 'neu', reading: true })
+    expect(showAlone).toHaveBeenCalledWith({ kind: 'session', id: 'neu', reading: true })
     mounted.wrapper.unmount()
   })
 
@@ -146,7 +146,7 @@ describe('AppSearch: Sessions, Tickets, Chats und Terminals (suche/03)', () => {
 
   it('Strg+Enter öffnet ein Terminal daneben', async () => {
     const mounted = mountSearch()
-    const open = vi.spyOn(useViewStore(), 'open').mockResolvedValue(false)
+    const open = vi.spyOn(useViewOpenStore(), 'open').mockResolvedValue(false)
     await type(mounted, 'shell')
     press(mounted.field, 'Enter', { ctrlKey: true })
     await flushPromises()

@@ -9,7 +9,7 @@ import type { ClaudePrintOptions, ClaudeProcess } from '@src/main/ports/claude-c
 import type { TurnInput } from '@src/shared/agent-provider'
 import { absolutePath } from '@src/shared/brands'
 import { sid } from '@tests/fakes/session-id'
-import { createCliCalls } from '@src/main/cli-calls'
+import { agyCalls } from '@tests/fakes/agy-calls'
 
 const variables = () => ({ MINIMAP_MCP_TOKEN: 'mm_neu', MINIMAP_MCP_PORT: '47615' })
 
@@ -79,14 +79,12 @@ describe('Variablen des Endpunkts für Agenten ohne Terminal', () => {
     const seen: GeminiPrintOptions['env'][] = []
     let token = 'mm_eins'
     const turns = geminiTurns({
-      launch: createCliCalls,
-      findBinary: async () => '/usr/bin/agy',
-      authStatus: async () => 'signed-in',
-      environment: () => ({ MINIMAP_MCP_TOKEN: token }),
-      print: async (_binary, _args, options) => {
+      calls: agyCalls({}, async (_binary, _args, options) => {
         seen.push(options.env)
         return { reason: 'failed' }
-      }
+      }),
+      access: async () => 'signed-in',
+      environment: () => ({ MINIMAP_MCP_TOKEN: token })
     })
     const input: TurnInput = {
       cwd: absolutePath('/work'),

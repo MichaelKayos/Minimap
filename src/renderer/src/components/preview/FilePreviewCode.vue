@@ -25,6 +25,8 @@ const props = defineProps<{
   /** Eingefärbt und maskiert, siehe `preview/highlight.ts`. */
   html: string | undefined
   editable: boolean
+  /** Die Zeile, die ein Agent gerade markiert (agenten-zugriff/10). */
+  marked?: number | undefined
 }>()
 const emit = defineEmits<{ input: [text: string]; cursor: [cursor: FileCursor] }>()
 
@@ -121,11 +123,16 @@ const editorSize = computed(() => ({
   '--lines': editorLines(props.text ?? ''),
   '--cols': longestLine(props.text ?? '')
 }))
+/** Wo die markierte Zeile steht; eine Zeile hinter dem Ende gibt es nicht. */
+const markedTop = computed(() =>
+  props.marked !== undefined && props.marked <= editorLines(props.text ?? '') ? `${lineTop(props.marked)}px` : undefined
+)
 </script>
 
 <template>
   <div class="numbered" :style="{ ...metrics, '--digits': digits }">
     <pre class="gutter" aria-hidden="true">{{ numbers }}</pre>
+    <div v-if="markedTop" class="marked-line" :style="{ top: markedTop }" data-agent-mark></div>
     <!--
       Der Editor ist ein durchsichtiges Textfeld über der eingefärbten
       Darstellung und deckt sie genau. Das HTML ist maskiert, siehe
@@ -154,11 +161,22 @@ const editorSize = computed(() => ({
 <style scoped>
 /* Nummern und Code nebeneinander, Zeile für Zeile auf gleicher Höhe. */
 .numbered {
+  position: relative;
   display: flex;
   width: max-content;
   min-width: 100%;
   min-height: 100%;
   background: var(--base);
+}
+
+/* Über dem Text, damit der Grund des Codes sie nicht deckt; Klicks gehen hindurch. */
+.marked-line {
+  position: absolute;
+  z-index: 2;
+  right: 0;
+  left: 0;
+  height: var(--code-line);
+  pointer-events: none;
 }
 
 .gutter,

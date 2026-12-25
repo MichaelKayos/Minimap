@@ -7,6 +7,8 @@ import { feature, session, snapshot, ticket } from '@tests/unit/builders'
 import { useSessionsStore } from '@src/renderer/src/stores/sessions'
 import { useSettingsStore } from '@src/renderer/src/stores/settings'
 import { useViewStore } from '@src/renderer/src/stores/view'
+import { useViewTabsStore } from '@src/renderer/src/stores/view-tabs'
+import { useViewOpenStore } from '@src/renderer/src/stores/view-open'
 import { useWorkflowNavigationStore } from '@src/renderer/src/stores/workflow-navigation'
 import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
 import { useWorkspaceLibraryStore } from '@src/renderer/src/stores/workspace-library'
@@ -46,22 +48,26 @@ const savedView = { id: '00000000-0000-4000-8000-000000000004', name: 'Umsetzung
 const key = (event: string, target: Element) =>
   target.dispatchEvent(new KeyboardEvent('keydown', { key: event, bubbles: true, cancelable: true }))
 
-/** Zwei Sessions und eine Datei in der Anordnung, danach das Raster: Die Anordnung ist behalten. */
+/** Zwei Sessions und eine Datei im Workspace-Tab, danach das Raster: Der Workspace-Tab bleibt dahinter. */
 async function arrangement() {
   useSessionsStore().sessions = [
     session({ id: 'a', title: 'Spec schreiben', status: 'needs-you' }),
     session({ id: 'b', title: 'Tests', status: 'ended' })
   ]
   const view = useViewStore()
-  await view.open({ kind: 'session', id: 'a' as SessionId, reading: false })
-  await view.open({ kind: 'session', id: 'b' as SessionId, reading: false })
-  await view.open({ kind: 'file', path: 'docs/plan.md' })
-  await view.navigate([{ type: 'park' }, { type: 'grid' }])
+  const viewTabs = useViewTabsStore()
+  const viewOpen = useViewOpenStore()
+  // Im Workspace-Tab (app-rahmen/92): Im losen Tab ersetzte jede Öffnung die vorige.
+  await viewTabs.showWorkspace()
+  await viewOpen.open({ kind: 'session', id: 'a' as SessionId, reading: false })
+  await viewOpen.open({ kind: 'session', id: 'b' as SessionId, reading: false })
+  await viewOpen.open({ kind: 'file', path: 'docs/plan.md' })
+  await view.navigate({ type: 'grid' })
   await flushPromises()
   return view
 }
 
-describe('Seitenleiste Workspace: die Workspaces und die Felder des aktiven (app-rahmen/70)', () => {
+describe('Seitenleiste Workspace: die Workspaces und die Felder des aktiven (app-rahmen/70, 93)', () => {
   const titles = (wrapper: Panel) => rowsOf(wrapper, 'workspace').map((row) => row.get('.title').text())
   const row = (wrapper: Panel, title: string) =>
     rowsOf(wrapper, 'workspace').find((item) => item.get('.title').text() === title)!
@@ -75,15 +81,15 @@ describe('Seitenleiste Workspace: die Workspaces und die Felder des aktiven (app
     return { store, openView }
   }
 
-  it('die Arbeitsanordnung mit der Zahl ihrer Felder, darunter eingerückt je Feld Titel und Statuswort', async () => {
+  it('der unbenannte Workspace-Tab mit „offen“ und der Zahl seiner Felder, darunter eingerückt je Feld Titel und Statuswort', async () => {
     const wrapper = await panel('workspace')
     await arrangement()
     library()
     await flushPromises()
-    expect(titles(wrapper)).toEqual(['Aktuelle Anordnung', 'Spec schreiben', 'Tests', 'plan.md', 'Umsetzung'])
+    expect(titles(wrapper)).toEqual(['Workspace', 'Spec schreiben', 'Tests', 'plan.md', 'Umsetzung'])
     const rows = rowsOf(wrapper, 'workspace')
-    // Das Raster steht im Hauptbereich: Die Anordnung ist behalten, aber nicht offen.
-    expect(rows[0]!.get('.meta').text()).toBe('3 Felder')
+    // Das Raster steht im Hauptbereich: Der Workspace-Tab ist dahinter offen, aber nicht vorn.
+    expect(rows[0]!.get('.meta').text()).toBe('offen · 3 Felder')
     expect(rows[0]!.attributes('aria-current')).toBeUndefined()
     expect(rows[1]!.get('.meta').text()).toBe('braucht dich')
     expect(rows[1]!.get('.meta').classes()).toContain('status-needs-you')
@@ -110,7 +116,7 @@ describe('Seitenleiste Workspace: die Workspaces und die Felder des aktiven (app
     await flushPromises()
     expect(view.view.kind).toBe('open')
     expect(`pane:${view.activePane}`).toBe(second.attributes('data-key'))
-    expect(row(wrapper, 'Aktuelle Anordnung').attributes('aria-current')).toBe('true')
+    expect(row(wrapper, 'Workspace').attributes('aria-current')).toBe('true')
   })
 
   it('Enter macht das Feld mit dem Fokus aktiv', async () => {
@@ -123,27 +129,47 @@ describe('Seitenleiste Workspace: die Workspaces und die Felder des aktiven (app
     expect(`pane:${view.activePane}`).toBe(first.attributes('data-key'))
   })
 
-  it('ein Klick auf einen Workspace wechselt dorthin wie im Umschalter', async () => {
+  it('ein Klick auf einen Workspace öffnet ihn wie im Umschalter, einer auf einen unbenannten Tab zeigt ihn', async () => {
     const wrapper = await panel('workspace')
+    await arrangement()
     const { store, openView } = library()
     await flushPromises()
     await row(wrapper, 'Umsetzung').trigger('click')
     await flushPromises()
     expect(openView).toHaveBeenCalledExactlyOnceWith(savedView.id)
-    await row(wrapper, 'Aktuelle Anordnung').trigger('click')
+    await row(wrapper, 'Workspace').trigger('click')
     await flushPromises()
-    expect(openView).toHaveBeenLastCalledWith(null)
+    expect(useViewTabsStore().frontTab?.kind).toBe('workspace')
+    expect(openView).toHaveBeenCalledTimes(1)
     // Solange die Bibliothek schreibt, wechselt ein Klick nicht.
     store.pending = true
     await row(wrapper, 'Umsetzung').trigger('click')
-    expect(openView).toHaveBeenCalledTimes(2)
+    expect(openView).toHaveBeenCalledTimes(1)
   })
 
-  it('eine gespeicherte Ansicht hat ein Kontextmenü, die Arbeitsanordnung nicht', async () => {
+  it('offene Workspaces sagen „offen“, auch ein zweiter unbenannter Tab steht als eigene Zeile', async () => {
     const wrapper = await panel('workspace')
+    await arrangement()
+    library()
+    useViewTabsStore().linkTab(useViewTabsStore().arrangementTab!.id, savedView.id)
+    await useViewTabsStore().newWorkspaceTab()
+    await flushPromises()
+    expect(titles(wrapper)[0]).toBe('Workspace 2')
+    expect(titles(wrapper).at(-1)).toBe('Umsetzung')
+    const saved = row(wrapper, 'Umsetzung')
+    expect(saved.get('.meta').text()).toBe('offen')
+    expect(saved.attributes('aria-current')).toBeUndefined()
+    const fresh = row(wrapper, 'Workspace 2')
+    expect(fresh.get('.meta').text()).toBe('offen · 1 Feld')
+    expect(fresh.attributes('aria-current')).toBe('true')
+  })
+
+  it('eine gespeicherte Ansicht hat ein Kontextmenü, ein unbenannter Tab nicht', async () => {
+    const wrapper = await panel('workspace')
+    await arrangement()
     library()
     await flushPromises()
-    await row(wrapper, 'Aktuelle Anordnung').trigger('contextmenu')
+    await row(wrapper, 'Workspace').trigger('contextmenu')
     expect(wrapper.find('[role="menu"]').exists()).toBe(false)
     await row(wrapper, 'Umsetzung').trigger('contextmenu')
     expect(wrapper.get('[role="menu"]').attributes('aria-label')).toContain('Umsetzung')
@@ -173,13 +199,15 @@ describe('Seitenleiste Workspace: die Workspaces und die Felder des aktiven (app
     expect(document.activeElement).not.toBe(saved.element)
   })
 
-  it('ohne Anordnung steht die Arbeitsanordnung mit 0 Feldern; auf Englisch aus dem Katalog', async () => {
+  it('ohne Workspace-Tab und ohne gespeicherte Ansicht ist die Liste leer; „Aktuelle Anordnung“ gibt es nicht mehr', async () => {
     const wrapper = await panel('workspace')
-    expect(titles(wrapper)).toEqual(['Aktuelle Anordnung'])
-    expect(rowsOf(wrapper, 'workspace')[0]!.get('.meta').text()).toBe('0 Felder')
+    expect(titles(wrapper)).toEqual([])
     mounted?.unmount()
     const english = await panel('workspace', 'en')
-    expect(titles(english)).toEqual(['Current layout'])
+    await useViewTabsStore().newWorkspaceTab()
+    await flushPromises()
+    expect(titles(english)).toEqual(['Workspace', 'Empty pane'])
+    expect(rowsOf(english, 'workspace')[0]!.get('.meta').text()).toBe('open · 1 pane')
   })
 })
 

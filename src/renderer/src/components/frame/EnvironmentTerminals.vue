@@ -22,7 +22,7 @@ const drawer = useDrawerStore()
 
 function targetOf(id: SessionId): HTMLElement | undefined {
   if (sidebar.terminalId === id) return props.sidebarStage ?? undefined
-  const pane = view.paneOfTerminal(id)
+  const pane = view.shownPaneOfTerminal(id)
   return pane === undefined ? props.tileSlots.get(id) : props.paneStages.get(pane)
 }
 
@@ -41,7 +41,7 @@ function shellTargetOf(id: string): HTMLElement | undefined {
       v-for="id in terminals.openIds"
       :key="`${id}#${terminals.attempts.get(id) ?? 0}`"
       :session-id="id"
-      :fullscreen="view.paneOfTerminal(id) !== undefined || sidebar.terminalId === id"
+      :fullscreen="view.shownPaneOfTerminal(id) !== undefined || sidebar.terminalId === id"
       :sidebar-active="
         sidebar.terminalId === id
           ? drawer.rightContent === 'standard' && drawer.rightExpanded && !sidebar.followsTab

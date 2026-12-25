@@ -1,6 +1,6 @@
 # Skills des Wertstroms
 
-46 Skills unter `.claude/skills/`: 31 kamen nicht aus dem Wertstrom, 15 sind neu. Neue entstanden nur, wo kein vorhandener die Fähigkeit abdeckte.
+47 Skills unter `.claude/skills/`: 32 kamen nicht aus dem Wertstrom, 15 sind neu. Neue entstanden nur, wo kein vorhandener die Fähigkeit abdeckte.
 
 ## Vertrag
 
@@ -42,6 +42,7 @@ Ihre Dateien sind unverändert. Der Vertrag steht hier, soweit die Kette ihn bra
 | `live-check` | Ansehen in der echten App | Änderung | Bilder | eigenes Profil |
 | `integration-review` | Zusammenspiel, unabhängig | Commitbereich | Befunde | ändert nichts am Produkt; in der Kette „nur im Chat“ |
 | `product-review` | Nutzersicht und Politur | Feature | Korrekturen | vor den Prüfungen |
+| `final-check` | Aufbau einer fertigen Änderung prüfen: Abstraktionen, Schnittstellen, Doppeltes, Erweiterbarkeit | Pull Request, Branch oder Pfad | Befunde, gewählte gleich umgesetzt | vor `prepare-pr-review`; Fehler sucht `code-review`, Zusammenspiel `integration-review` |
 | `prepare-pr-review`, `prove-pr-done` | Übergabe, unabhängiger Beleg | Pull Request | CI, Urteil | Mensch mergt |
 | `pr-retro` | Retro eines Pull Requests | Pull Request | `docs/retros/` | ein PR |
 | `foundation-review`, `design-system-audit` | Wiederkehrende Prüfung des Ganzen | Repo | Bericht, Tickets | laufend, keine Phase |

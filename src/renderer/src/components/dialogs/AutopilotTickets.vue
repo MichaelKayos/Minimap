@@ -9,26 +9,29 @@
  * oben nicht schon stehen. Eine Zeile ist keine Aktion, nur ihr Knopf.
  */
 import { computed, ref } from 'vue'
+import type { RunQuestion } from '../../../../shared/autopilot/run-waits'
 import type { Session } from '../../../../shared/session'
 import { ticketSections, columnTitleOf } from '../../autopilot/autopilot-view'
 import { useMessages } from '../../composables/use-i18n'
 import { useNow } from '../../composables/use-now'
 import { useAutopilotStore } from '../../stores/autopilot'
 import { useSessionsStore } from '../../stores/sessions'
+import { useWorkflowRunsStore } from '../../stores/workflow-runs'
 import { useWorkflowStateStore } from '../../stores/workflow-state'
 import AutopilotRemoteGroup from './AutopilotRemoteGroup.vue'
 import AutopilotBlockedGroup from './AutopilotBlockedGroup.vue'
+import AutopilotNextGroup from './AutopilotNextGroup.vue'
 import AutopilotRecentRow from './AutopilotRecentRow.vue'
 import AutopilotStuckGroup from './AutopilotStuckGroup.vue'
 import AutopilotTicketGroup from './AutopilotTicketGroup.vue'
-import AutopilotTicketRow from './AutopilotTicketRow.vue'
 import AutopilotWorkingRow from './AutopilotWorkingRow.vue'
 
-const emit = defineEmits<{ open: [session: Session] }>()
+const emit = defineEmits<{ open: [session: Session]; question: [question: RunQuestion] }>()
 
 const autopilot = useAutopilotStore()
 const board = useWorkflowStateStore()
 const sessions = useSessionsStore()
+const runs = useWorkflowRunsStore()
 const t = useMessages()
 
 /** Die Uhr für „gerade“ unter „In Arbeit“ (Q45): Das Wort geht auch ohne neuen Stand weg. */
@@ -37,6 +40,7 @@ const sections = computed(() =>
   autopilot.view
     ? ticketSections(autopilot.view, board.tickets, sessions.sessions ?? [], {
         now: now.value,
+        halted: runs.stack?.haltedTickets,
         doneInMain: board.snapshot?.doneInMain
       })
     : undefined
@@ -78,20 +82,11 @@ const toggleOutput = (path: string): void => {
         :key="row.label.path"
         :row="row"
         @open="(session) => emit('open', session)"
+        @question="(question) => emit('question', question)"
       />
     </AutopilotTicketGroup>
 
-    <AutopilotTicketGroup
-      v-if="column"
-      name="next"
-      :title="t.autopilot.tickets.next(column)"
-      :count="sections.next.length"
-      :rows="sections.next.length"
-      :empty="t.autopilot.columnEmpty(column)"
-      scroll
-    >
-      <AutopilotTicketRow v-for="label in sections.next" :key="label.path" :label="label" />
-    </AutopilotTicketGroup>
+    <AutopilotNextGroup v-if="column" :column="column" :next="sections.next" :held="sections.heldByWorkflow" />
 
     <AutopilotBlockedGroup v-if="sections.blocked.length" :rows="sections.blocked" />
 

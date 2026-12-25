@@ -14,6 +14,7 @@ import { useMessages } from '../../composables/use-i18n'
 import { useSidebarActions } from '../../composables/use-sidebar-actions'
 import { featureRows } from '../../frame/sidebar-lists'
 import { useViewStore } from '../../stores/view'
+import { useViewTabsStore } from '../../stores/view-tabs'
 import { useWorkflowNavigationStore } from '../../stores/workflow-navigation'
 import { useWorkflowSessionsStore } from '../../stores/workflow-sessions'
 import { useWorkflowStateStore } from '../../stores/workflow-state'
@@ -29,6 +30,7 @@ const board = useWorkflowStateStore()
 const navigation = useWorkflowNavigationStore()
 const boardSessions = useWorkflowSessionsStore()
 const view = useViewStore()
+const viewTabs = useViewTabsStore()
 const actions = useSidebarActions()
 const list = useTemplateRef('list')
 const queue = useTemplateRef('queue')
@@ -55,6 +57,12 @@ function visit(path: string) {
 function open(key: string) {
   if (board.reviewTickets.some((ticket) => ticket.path === key)) visit(key)
   else actions.openFeature(key)
+}
+/** Mod+Klick und Mittelklick (app-rahmen/92): das Board des Features in einem neuen Tab; ein Ticket zur Prüfung nicht. */
+function openInNewTab(key: string): void {
+  if (board.reviewTickets.some((ticket) => ticket.path === key)) return visit(key)
+  drawer.close()
+  void viewTabs.openInNewTab({ view: { kind: 'board', feature: key } })
 }
 function expandKey(event: KeyboardEvent) {
   if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
@@ -113,6 +121,7 @@ defineExpose({ focusList: () => (queue.value ?? list.value)?.focusList() })
     @keydown="expandKey"
     :label="t.sidebar.lists.features"
     :empty="t.sidebar.lists.noFeatures"
+    :open-in-new-tab="openInNewTab"
     @open="open"
   >
     <template #prefix="{ row }">

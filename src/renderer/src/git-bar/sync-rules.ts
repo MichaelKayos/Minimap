@@ -83,6 +83,8 @@ export function actionCommandText(action: VisibleAction): string {
       return `git push -u ${action.remote} ${action.branch}`
     case 'force-push':
       return 'git push --force-with-lease'
+    case 'publish-tag':
+      return 'git push ' + action.remote + ' refs/tags/' + action.name
     case 'delete-remote-branch':
       return `git push ${action.remote} --delete ${action.branch}`
   }

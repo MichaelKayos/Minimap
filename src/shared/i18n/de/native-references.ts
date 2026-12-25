@@ -8,6 +8,7 @@ export const nativeReferences = {
   add: 'Datei hinzufügen',
   close: 'Auswahl schließen',
   empty: 'Keine Treffer',
+  unreadable: 'Kopf unlesbar',
   loading: 'Wird geladen …',
   remove: 'Bezug entfernen',
   attachment: 'Externer Anhang',

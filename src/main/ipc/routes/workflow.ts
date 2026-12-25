@@ -68,7 +68,7 @@ import { environmentPathIn } from './window'
 import type { IndependentState, IndependentSwitch } from '../../../shared/workflow/independent-review'
 import { quickRoutes } from './quick-accept'
 import { reviewAssetRoutes } from './review-assets'
-import { featureAutopilotRoutes } from './feature-autopilot'
+import { featureMarkRoutes } from './feature-marks'
 import type { Connection } from '../../ports/connection'
 
 /** Was die Routen des Boards brauchen. Kommt aus dem Zusammenbau (`app/compose.ts`). */
@@ -160,7 +160,7 @@ export function routeWorkflow(router: AppRouter, parts: WorkflowParts): Disposab
     setReviewHistory: (enabled, sender) => history?.set(environmentPathOf(sender), enabled) ?? null,
     ...quickRoutes(parts, notes, serial, notesRoot, boardWriteOf),
     ...reviewAssetRoutes(parts, environmentPathOf, boardWriteOf),
-    ...featureAutopilotRoutes(parts, environmentPathOf, boardWriteOf),
+    ...featureMarkRoutes(parts, environmentPathOf, boardWriteOf),
     extraChoices: (scope, sender) => extras.read(environmentPathOf(sender), scope),
     chooseExtra: (input, sender) => {
       const root = environmentPathOf(sender)

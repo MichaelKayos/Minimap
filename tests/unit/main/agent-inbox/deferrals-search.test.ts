@@ -4,6 +4,7 @@ import { absolutePath } from '@src/shared/brands'
 import { fakeAppData } from '@tests/fakes/app-data'
 import { createDeferrals, readInboxDeferrals } from '@src/main/agent-inbox/deferrals'
 import { createInboxSearch } from '@src/main/agent-inbox/search'
+import { defaultDeliverySettings, type Delivery } from '@src/shared/agent-inbox/delivery'
 import { inboxAttention } from '@src/shared/agent-inbox/questions'
 import { message, snapshot, uid } from './delivery-fixture'
 
@@ -24,9 +25,10 @@ function stored() {
   const values: Record<string, unknown> = {}
   return {
     ...fakeAppData(),
-    read: () => values,
+    read: () => ({ ok: true, value: values }) as const,
     setKey: (_file: string, key: string, value: unknown) => {
       values[key] = value
+      return { ok: true } as const
     }
   }
 }
@@ -76,6 +78,42 @@ describe('Wiedervorlage ohne Modellaufruf', () => {
     expect(reminders.change(root, done, { ...action, until })).toBe(false)
     vi.advanceTimersByTime(61000)
     expect(inboxAttention(done, undefined, watcher.read().entries)).toEqual([])
+    watcher.dispose()
+    reminders.dispose()
+  })
+  it('vertagt eine gescheiterte Zustellung bis zur Frist und vergisst sie, sobald sie niemanden mehr braucht', () => {
+    vi.useFakeTimers()
+    const data = stored()
+    const reminders = createDeferrals(jsonInbox(data))
+    const watcher = reminders.watch(root, vi.fn())
+    const row = {
+      id: uid(70),
+      ...action,
+      recipient: 'tester',
+      status: 'failed',
+      attempt: 1,
+      updatedAt: 1
+    } satisfies Delivery
+    const state = (status: Delivery['status'], journalAvailable = true) => ({
+      deliveries: [{ ...row, status }],
+      settings: defaultDeliverySettings,
+      pausedThreads: [],
+      journalAvailable
+    })
+    const command = { ...action, deliveryId: row.id, until: Date.now() + 60000 }
+    const kinds = () => inboxAttention(input, state('failed'), watcher.read().entries).map((item) => item.kind)
+    expect(reminders.change(root, input, command)).toBe(false)
+    expect(reminders.change(root, input, command, state('failed'))).toBe(true)
+    expect(kinds()).toEqual(['decision_request'])
+    // Ohne lesbares Journal bleibt die Frist, auch über einen Neustart.
+    reminders.reconcile(root, input)
+    reminders.reconcile(root, input, { ...state('failed', false), deliveries: [] })
+    expect(readInboxDeferrals(jsonInbox(data), root, Date.now())).toEqual({ [row.id]: command.until })
+    vi.advanceTimersByTime(60001)
+    expect(kinds()).toContain('failed')
+    reminders.change(root, input, { ...command, until: Date.now() + 60000 }, state('failed'))
+    reminders.reconcile(root, input, state('completed'))
+    expect(watcher.read().entries).toEqual({})
     watcher.dispose()
     reminders.dispose()
   })

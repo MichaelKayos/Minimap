@@ -13,25 +13,17 @@ import {
   readAgents,
   versionOf
 } from '../../../shared/claude/claude-cli'
-import { AUTOPILOT_PATH, DEFAULT_AUTOPILOT_PROFILE, unattendedMode } from '../../../shared/autopilot/autopilot-profile'
+import { AUTOPILOT_PATH, DEFAULT_AUTOPILOT_PROFILE } from '../../../shared/autopilot/autopilot-profile'
 import { backgroundStartCall } from '../../../shared/cli-calls/claude-runs'
-import type { CallRequest, CallValues } from '../../../shared/cli-calls/types'
+import { backgroundReply } from '../../../shared/prompts/encode/terminal'
+import type { PerCall, CallValues } from '../../../shared/cli-calls/types'
 import { Failed, failureOf } from '../../../shared/failure'
 import { refusalFailure } from '../../../shared/cli-calls/refusal'
 import type { SessionResult } from '../../ports/agent-provider'
 import type { AgentRunOptions, CliCalls } from '../../ports/agent-cli'
 import { messages } from '../../../shared/i18n/current'
-import { environmentContext } from '../../../shared/template-variables/environment'
 import { stripVTControlCharacters } from '../../../shared/terminal/vt-control'
-import type {
-  AttachId,
-  Backgrounded,
-  ClaudeCli,
-  ListedAgent,
-  ShellResult,
-  StartInput,
-  TerminalCommand
-} from '../../ports/claude-cli'
+import type { AttachId, Backgrounded, ClaudeCli, ListedAgent, ShellResult, StartInput } from '../../ports/claude-cli'
 
 export type { AttachId } from '../../ports/claude-cli'
 
@@ -42,12 +34,9 @@ export function checkedAttachId(value: string): AttachId {
   return attachId
 }
 
-type Calls = Pick<CliCalls, 'run' | 'terminal' | 'profile'>
+type Calls = Pick<CliCalls, 'run' | 'profile'> & Partial<Pick<CliCalls, 'checkStart' | 'prepare'>>
 /** Den Startprompt weist nur Überlänge ab (Schutzsatz, cli-aufrufe/20); dann startet nichts. */
-const promptRefused = (): SessionResult<Backgrounded> => ({
-  ok: false,
-  failure: { kind: 'too-large', message: messages().failures.newSession.promptTooLong }
-})
+const promptRefused = (): SessionResult<Backgrounded> => ({ ok: false, failure: refusalFailure('too-large') })
 
 /**
  * Ein Befehl der Sessions (`claude.sessions`), einmal mit der Umgebung der Plattform. Lässt er sich nicht
@@ -93,15 +82,18 @@ export function claudeCli(calls: Calls): ClaudeCli {
       return result.exitCode === 0 ? versionOf(result.stdout) : undefined
     },
     listAgents,
+    ...(calls.checkStart && { checkStart: calls.checkStart }),
     startInBackground(input, cwd, env) {
       if (input.unattended) return startUnattended(calls, input, cwd, env)
       const call = backgroundStartCall(input)
       if ('reason' in call) return Promise.resolve(promptRefused())
       return runInBackground(calls, call, cwd, commandNames.start, env)
     },
-    async resumeInBackground(sessionId, cwd, env) {
-      const resume = { values: { resume: { value: sessionId } }, input: { kind: 'argument', value: '' } } as const
-      const started = await runInBackground(calls, resume, cwd, commandNames.resume, env)
+    async resumeInBackground(sessionId, cwd, env, prompt) {
+      const started =
+        prompt === undefined
+          ? await runInBackground(calls, resumeCall(sessionId, ''), cwd, commandNames.resume, env)
+          : await resumeUnattended(calls, sessionId, prompt, cwd, env)
       if (!started.ok) return started
       const { value } = started
       return { ok: true, value: { ...value, copy: announcedCopy(value.output) === value.attachId } }
@@ -113,21 +105,8 @@ export function claudeCli(calls: Calls): ClaudeCli {
 }
 
 /**
- * Wie eine PTY `claude attach` startet (`claude.terminal`). Das Wie kommt von der Plattform. `cwd`: der Ordner der
- * PTY, die Umgebung für Vorlagenvariablen in den Zusätzen (cli-aufrufe/35, Q26); Branch und Basis kennt das Anhängen
- * nicht, ein Argument nur aus ihnen fällt weg.
- */
-export function attachCommand(calls: Pick<CliCalls, 'terminal'>, attachId: AttachId, cwd?: string): TerminalCommand {
-  const values = { attach: { value: [checkedAttachId(attachId)] } }
-  const template = cwd ? { template: { environment: environmentContext(cwd) } } : {}
-  const command = calls.terminal('claude.terminal', { values, input: { kind: 'argument', value: '' }, ...template })
-  if ('reason' in command) throw new Failed(refusalFailure(command.reason))
-  return command
-}
-
-/**
- * Der Start ohne Klick (Q45): über `claude.autopilot` mit seinem Profil (ab Werk `workspace`, also `auto`); der Modus
- * des wirksamen Aufrufs nie `bypassPermissions` und ohne `auto`, wenn Claude es ausblendet (`unattendedMode`).
+ * Der Start ohne Klick (Q45): über `claude.autopilot` mit seinem Profil (ab Werk `workspace`, also `auto`). Welchen
+ * Modus er nie nimmt, sagt die Regel des Wegs (`CallPath.unattended`); von hier kommt nur, ob Claude `auto` ausblendet.
  */
 function startUnattended(
   calls: Calls,
@@ -135,26 +114,56 @@ function startUnattended(
   cwd: string,
   env: Readonly<Record<string, string>> | undefined
 ): Promise<SessionResult<Backgrounded>> {
-  const profile = input.profile ?? DEFAULT_AUTOPILOT_PROFILE
-  const mode = calls.profile(AUTOPILOT_PATH, { id: profile })?.['permission-mode']
-  const effective = typeof mode === 'object' && typeof mode.value === 'string' ? mode.value : undefined
-  const call = backgroundStartCall({ ...input, profile }, unattendedMode(effective, !!input.unattended?.autoHidden))
+  const call = backgroundStartCall({ ...input, profile: input.profile ?? DEFAULT_AUTOPILOT_PROFILE })
   if ('reason' in call) return Promise.resolve(promptRefused())
-  return runInBackground(calls, call, cwd, commandNames.start, env, AUTOPILOT_PATH)
+  const request = { ...call, hiddenModes: input.unattended?.autoHidden ? ['auto'] : [] }
+  return runInBackground(calls, request, cwd, commandNames.start, env, AUTOPILOT_PATH)
+}
+
+const resumeCall = (sessionId: string, prompt: string): PerCall => ({
+  values: { resume: { value: sessionId } },
+  input: { kind: 'argument', value: prompt }
+})
+
+/**
+ * Weckt eine Session ohne Nutzer mit einem Auftrag (workflows/84). Sie nimmt ihre gespeicherten Rechte mit; jedes
+ * weitere Argument startete stattdessen eine Kopie mit anderen. Darum muss der vorbereitete Aufruf genau dieser sein.
+ */
+async function resumeUnattended(
+  calls: Calls,
+  sessionId: string,
+  prompt: string,
+  cwd: string,
+  env: Readonly<Record<string, string>> | undefined
+): Promise<SessionResult<Backgrounded>> {
+  const reply = backgroundReply(prompt)
+  if ('reason' in reply) return promptRefused()
+  const request = resumeCall(sessionId, reply.value)
+  const plan = await calls.prepare?.('claude.background', { ...request, ...(env && { worktree: env }) }, cwd)
+  if (!plan) return { ok: false, failure: refusalFailure('path-unsupported') }
+  if ('reason' in plan) return { ok: false, failure: refusalFailure(plan.reason) }
+  const exact = ['--bg', '--resume', sessionId, '--', reply.value]
+  if (plan.args.length !== exact.length || plan.args.some((arg, index) => arg !== exact[index]))
+    return { ok: false, failure: refusalFailure('flag-locked') }
+  return runInBackground(calls, request, cwd, commandNames.resume, env, 'claude.background', true)
 }
 
 /** Führt ein `claude --bg …` aus und liest die kurze ID der Session. `name` nennt den Befehl in der Fehlermeldung. */
 async function runInBackground(
   calls: Calls,
-  request: CallRequest,
+  request: PerCall,
   cwd: string,
   name: string,
-  env?: Readonly<Record<string, string>>,
-  path = 'claude.background'
+  worktree?: Readonly<Record<string, string>>,
+  path = 'claude.background',
+  unattended = path === AUTOPILOT_PATH
 ): Promise<SessionResult<Backgrounded>> {
   let result
   try {
-    const ran = await calls.run(path, { ...request, ...(env && { env }) }, { cwd, timing: 'bg' })
+    // Das Konto in genau dieser Umgebung (mehrere-konten/04, D14); ohne Nutzer muss es angemeldet sein.
+    const failure = await calls.checkStart?.({ path, cwd, unattended })
+    if (failure) return { ok: false, failure }
+    const ran = await calls.run(path, { ...request, ...(worktree && { worktree }) }, { cwd, timing: 'bg' })
     if ('reason' in ran) return { ok: false, failure: refusalFailure(ran.reason) }
     result = ran
   } catch (error) {

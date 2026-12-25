@@ -55,7 +55,8 @@ export const workflowCanvas = {
     invalidReference: 'Invalid reference',
     missingName: 'Missing name',
     multipleStarts: 'Only one start event is allowed per process',
-    unsupportedCompletion: 'Prompt tasks require explicit confirmation as their sole completion rule',
+    unsupportedCompletion: 'Prompt tasks end with confirmation or checked conditions',
+    factsCompletion: 'Checked conditions are incomplete or do not fit the step',
     missingStart: 'Missing start',
     missingEnd: 'Missing end',
     unreachable: 'Unreachable',
@@ -65,6 +66,10 @@ export const workflowCanvas = {
     missingCompletion: 'Missing completion rule',
     invalidCondition: 'Invalid condition',
     typeMismatch: 'Type mismatch',
-    unwatchedPath: 'The path is outside the environment watcher'
+    unwatchedPath: 'The path is outside the environment watcher',
+    triggerInputs: 'An input from the event does not fit its start field',
+    commandPrompt: 'The prompt starts with / or ! and will not be sent. Choose the skill in its own field',
+    sessionRights: 'New session: “Edit” at most. Existing session: “Full access” only',
+    blockedJoin: 'Not all inputs can arrive. Split the paths in parallel first or merge them exclusively'
   }
 }

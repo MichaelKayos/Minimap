@@ -6,6 +6,7 @@
  */
 import { realpath } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
+import { absolutePath, type AbsolutePath } from '../../../shared/brands'
 
 /** Der Weg bis zum tiefsten Ordner, den es gibt, aufgelöst; der Rest wird angehängt. `undefined`: nichts aufzulösen. */
 export async function resolvedThroughLinks(path: string): Promise<string | undefined> {
@@ -20,3 +21,7 @@ export async function resolvedThroughLinks(path: string): Promise<string | undef
     at = parent
   }
 }
+
+/** Ein Ordner nach dem Auflösen aller Verweise; lässt er sich nicht auflösen, wie er genannt ist. */
+export const realFolder = (folder: AbsolutePath): Promise<AbsolutePath> =>
+  realpath(folder).then(absolutePath, () => folder)

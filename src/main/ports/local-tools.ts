@@ -6,6 +6,7 @@
 import type { AbsolutePath, EntryPath, SessionId } from '../../shared/brands'
 import type { ExtensionToolAnswer, ExtensionToolName } from '../../shared/extension-tools/tools'
 import type { Refused } from '../../shared/file-problem'
+import type { McpFileImage } from '../../shared/mcp/tool-content'
 import type { PromptTextOf } from '../../shared/prompts/text-of'
 import type { ToolApproval, ToolReason, ToolSource } from '../../shared/local-agent/tools'
 import type { StudioRefusal } from '../../shared/studio/studio-refusal'
@@ -13,9 +14,10 @@ import type { MailToolAction, NativeReply } from './native-agent-provider'
 
 /**
  * Was ein Werkzeug ans Modell zurückgibt: Text, oder ein Grund. `failed`: Das Werkzeug lief und meldet einen Fehler
- * als Text (wie `isError` bei MCP), etwa `refused: no-folder` aus dem Werkzeugsatz „extensions“.
+ * als Text (wie `isError` bei MCP), etwa `refused: no-folder` aus dem Werkzeugsatz „extensions“. `images`: Bilder aus
+ * `view_image`, nur bei den Ordnerwerkzeugen eines Agenten-Turns.
  */
-export type ToolResult = { text: string; failed?: true } | Refused<ToolReason>
+export type ToolResult = { text: string; failed?: true; images?: readonly McpFileImage[] } | Refused<ToolReason>
 
 /** Was die Freigabe zeigt: die Datei und ihr Diff (G14, Clickdummy: Diff offen im Chat). */
 export interface ChangePreview {
@@ -38,7 +40,11 @@ export type ToolStep =
 /** Wogegen ein Aufruf läuft: der Arbeitsordner der Session (Umgebung oder Worktree), aufgelöst; und ein Abbruch. */
 export interface ToolContext {
   folder: AbsolutePath
+  /** Derselbe Ordner, wie ihn der Auftrag nennt, wenn er hinter einem Verweis liegt; volle Pfade gelten in beiden. */
+  alias?: AbsolutePath | undefined
   signal?: AbortSignal | undefined
+  /** So viele Zeichen darf das Ergebnis haben; ein lokales Modell hat nur ein kleines Fenster (agent-inbox/61). */
+  maxChars?: number | undefined
   /** Die Kennung des Aufrufs beim Modell; die Mail-Werkzeuge erkennen damit eine Wiederholung. */
   callId?: string | undefined
   /** Die Prompttexte für Hinweise im Ergebnis (cli-aufrufe/42), in der Sprache des Laufs; ohne die englischen Vorgaben. */
@@ -53,6 +59,8 @@ export interface ToolListing {
   inputSchema: object
   source: ToolSource
   approval: ToolApproval
+  /** Es ändert Dateien; ohne Angabe liest es nur. */
+  writes?: true | undefined
 }
 
 export interface ToolRegistry {
@@ -99,3 +107,29 @@ export interface LocalToolSources {
   extensions?: ExtensionToolCalls | undefined
   studio?: StudioToolCalls | undefined
 }
+
+/**
+ * Die Ordner aus `core.hooksPath`, relativ zum Arbeitsordner und mit `/`, wie genannt und am Ziel eines Verweises; leer
+ * ohne eigenen Ordner darin.
+ */
+export type HooksFolders = (folder: AbsolutePath) => Promise<string[]>
+
+/**
+ * Was ein Agenten-Turn der eigenen Schleife an Werkzeugen braucht (agent-inbox/61); `handle`: der Beleg der Inbox in V2.
+ * `signal` bricht auch den Start ab.
+ */
+interface TurnToolRun {
+  folder: AbsolutePath
+  writes: boolean
+  handle?: string | undefined
+  signal: AbortSignal
+}
+
+/** Die Werkzeuge eines Turns; `close` beendet, was dafür läuft. Ohne Rückfrage: Ein Werkzeug wirkt gleich oder gar nicht. */
+interface TurnTools {
+  registry: ToolRegistry
+  close(): Promise<void>
+}
+
+/** Baut die Werkzeuge je Turn; `invalid-input` ohne das Programm der Inbox, `failed`, wenn es nicht antwortet. */
+export type TurnToolSource = (run: TurnToolRun) => Promise<TurnTools | Refused<'invalid-input' | 'failed' | 'aborted'>>

@@ -1,5 +1,5 @@
 import { it, expect, vi } from 'vitest'
-import { cleanupOwned } from '@src/main/autopilot/cleanup'
+import { cleanupOwned, withoutHalted } from '@src/main/autopilot/cleanup'
 import { ENV, path, worktreeOf, world } from './watcher-world'
 import { sid } from '@tests/fakes/session-id'
 import { session } from '../../builders'
@@ -33,4 +33,25 @@ it('räumt nur eigene gemergte Worktrees ohne Session auf und merkt die Entfernu
   expect(runs.runs(ENV).filter((run) => run.cleanedAt)).toMatchObject([{ ticket: path('04') }])
   await cleanupOwned(ENV, trees, runs, 'posix', async () => undefined, clean)
   expect(clean).toHaveBeenCalledTimes(1)
+})
+
+it('lässt den Worktree eines Tickets stehen, dessen Session für eine Fastlane ruht', async () => {
+  const {
+    deps: { runs }
+  } = world()
+  const trees = ['01', '02'].map(worktreeOf)
+  for (const tree of trees)
+    Object.assign(tree, { automaticBranch: tree.branch, state: { kind: 'merged', squash: true } })
+  const run = (number: string) => ({
+    start: 1,
+    ticket: path(number),
+    worktree: worktreeOf(number).path,
+    result: 'running' as const,
+    sessionId: sid(number)
+  })
+  runs.update(ENV, () => [{ ...run('01'), halt: { phase: 'halted', at: 2 } }, run('02')])
+  const clean = vi.fn(async () => true)
+  await cleanupOwned(ENV, trees, runs, 'posix', async () => [], clean)
+  expect(clean.mock.calls).toEqual([[trees[1]]])
+  expect(withoutHalted(trees, runs.runs(ENV), 'posix')).toEqual([trees[1]])
 })

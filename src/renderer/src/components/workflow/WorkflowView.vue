@@ -5,6 +5,7 @@
  * Ticket-Details stehen neben dem Board; bei schmaler Ansicht darüber.
  */
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, watch } from 'vue'
+import { useViewStore } from '../../stores/view'
 import { useWorkflowStateStore } from '../../stores/workflow-state'
 import { useWorkflowNavigationStore } from '../../stores/workflow-navigation'
 import { useWorkflowDialogsStore } from '../../stores/workflow-dialogs'
@@ -14,6 +15,8 @@ import EpicDialogs from './EpicDialogs.vue'
 import FeatureList from './FeatureList.vue'
 import NewFeatureDialog from './NewFeatureDialog.vue'
 import NewTicketDialog from './NewTicketDialog.vue'
+import ReleaseDialogs from './releases/ReleaseDialogs.vue'
+import ReleasesView from './releases/ReleasesView.vue'
 import StartQuestionDialog from './StartQuestionDialog.vue'
 import SunsetFeatureDialog from './SunsetFeatureDialog.vue'
 import TicketDetails from './TicketDetails.vue'
@@ -25,6 +28,7 @@ defineProps<{ environmentPath?: string | undefined }>()
 const RequirementsImport = defineAsyncComponent(() => import('./RequirementsImport.vue'))
 
 const board = useWorkflowStateStore()
+const mainView = useViewStore()
 const navigation = useWorkflowNavigationStore()
 const workflowDialogs = useWorkflowDialogsStore()
 const workflow = useWorkflowBoardStore()
@@ -34,12 +38,15 @@ onBeforeUnmount(workflowDialogs.close)
 
 // Ein Wechsel der Ansicht setzt den Fokus auf ihre Überschrift. In der Übersicht wählt
 // „Feature bearbeiten“ ein Feature, ohne dass sich die Ansicht ändert: kein Sprung.
-// Das Öffnen und Verlassen eines Epics ist ein Wechsel (ein Epic ist eine eigene Seite).
+// Das Öffnen und Verlassen eines Epics ist ein Wechsel (ein Epic ist eine eigene Seite), ebenso der Releases und
+// der Seite eines Releases, nicht aber „Offen | Abgeschlossen“ (releases/04).
 watch(
-  () => [
-    board.view,
-    board.view === 'board' ? board.featureId : undefined,
-    board.view === 'features' ? navigation.backEpic?.id : undefined
+  [
+    () => board.view,
+    () => (board.view === 'board' ? board.featureId : undefined),
+    () => (board.view === 'features' ? navigation.backEpic?.id : undefined),
+    () => !!mainView.releasePlace,
+    () => mainView.releasePlace?.fileName
   ],
   async () => {
     await nextTick()
@@ -52,7 +59,8 @@ watch(
 
 <template>
   <div class="workflow" :class="{ 'with-details': board.view === 'board' && !!board.ticketPath }">
-    <FeatureList v-if="board.view === 'features'" :environment-path="environmentPath" />
+    <ReleasesView v-if="mainView.releasePlace" />
+    <FeatureList v-else-if="board.view === 'features'" :environment-path="environmentPath" />
     <template v-else-if="board.view === 'board'">
       <WorkflowBoard />
       <TicketDetails />
@@ -64,6 +72,7 @@ watch(
     <EditFeatureDialog v-else-if="dialog === 'edit-feature'" @close="workflowDialogs.close" />
     <RequirementsImport v-else-if="dialog === 'import'" @close="workflowDialogs.close" />
     <EpicDialogs />
+    <ReleaseDialogs />
     <StartQuestionDialog
       v-if="workflow.startQuestion"
       :key="workflow.startQuestion.path"

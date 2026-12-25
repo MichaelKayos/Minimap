@@ -14,14 +14,18 @@ export const useLeaveGuardsStore = defineStore('leaveGuards', () => {
   const editing = useEditingStore()
   // Seiten ohne Feld, etwa der Workflow-Editor, haben keinen PaneId.
   type PageGuard = (next: View) => Promise<boolean> | undefined
-  const pageGuards = new Set<PageGuard>()
-  function guardPage(guard: PageGuard) {
-    pageGuards.add(guard)
+  /** Je Wächter, ob er gerade etwas zu schützen hat. */
+  const pageGuards = new Map<PageGuard, () => boolean>()
+  /** `protects`: ob es gerade etwas zu schützen gibt; ein Wächter darf auch ohne angemeldet bleiben. */
+  function guardPage(guard: PageGuard, protects: () => boolean) {
+    pageGuards.set(guard, protects)
     return () => pageGuards.delete(guard)
   }
+  /** Könnte ein Wechsel der Seite gerade fragen oder sichern, ohne ihn auszulösen? */
+  const pageGuarded = (): boolean => [...pageGuards.values()].some((protects) => protects())
   function confirmPage(next: View) {
     let result: Promise<boolean> | undefined
-    for (const guard of pageGuards) {
+    for (const guard of pageGuards.keys()) {
       result = result ? result.then((allowed) => allowed && (guard(next) ?? true)) : guard(next)
     }
     return result
@@ -100,6 +104,7 @@ export const useLeaveGuardsStore = defineStore('leaveGuards', () => {
   return {
     guardPage,
     confirmPage,
+    pageGuarded,
     hasUnsaved,
     confirm,
     prepare,
@@ -116,6 +121,7 @@ export function useNavigationGuards() {
     hasUnsaved: guards.hasUnsaved,
     confirm: guards.confirm,
     prepare: guards.prepare,
-    confirmPage: guards.confirmPage
+    confirmPage: guards.confirmPage,
+    pageGuarded: guards.pageGuarded
   }
 }

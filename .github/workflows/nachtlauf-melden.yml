@@ -1,15 +1,16 @@
 name: Nachtlauf melden
 
-# Ein roter geplanter Lauf auf main (Prüfungen, Electron E2E, Flake-Lauf) wird zu GitHub-Issues (testarchitektur/66): je
+# Ein roter geplanter Lauf auf main (der Nachtlauf „Electron E2E“ und der wöchentliche Flake-Lauf) wird zu GitHub-Issues (testarchitektur/66): je
 # gescheitertem Fall höchstens ein offenes Issue mit dem Label `nachtlauf`, ein weiterer roter Lauf ergänzt es als
 # Kommentar; viele neue Fälle mit derselben Meldung teilen sich ein Issue (testarchitektur/86). `npm run nachtlauf:tickets` übernimmt die Issues lokal als Ticket nach .scratch/testarchitektur/issues/
-# (docs/electron-testing.md, „Flakes und Quarantäne“). Kein Pull Request und kein Schreibrecht auf Branches.
+# (docs/electron-testing.md, „Flakes und Quarantäne“). Auch ein grüner Lauf wird gelesen: Eingriffe des Gerüsts, etwa ein
+# wiederholter App-Start, machen keinen Fall rot. Sie stehen in der Zusammenfassung, gehäufte werden ein Issue (testarchitektur/96). Kein Pull Request und kein Schreibrecht auf Branches.
 # Läuft vom Stand auf main (workflow_run) und checkt nur diesen aus, nie den Code des gemeldeten Laufs. Die Fälle
 # liest scripts/nachtlauf/melden.mjs aus den Artefakten des Laufs; Titel und Meldungen der Tests gehen nur als
 # Argument und über stdin an `gh`, nie in die Shell.
 on:
   workflow_run:
-    workflows: [Prüfungen, Electron E2E, Flake-Lauf]
+    workflows: [Electron E2E, Flake-Lauf]
     types: [completed]
 
 permissions:
@@ -23,14 +24,14 @@ jobs:
     if: >-
       github.event.workflow_run.event == 'schedule' &&
       github.event.workflow_run.head_branch == 'main' &&
-      github.event.workflow_run.conclusion == 'failure' &&
+      (github.event.workflow_run.conclusion == 'failure' || github.event.workflow_run.conclusion == 'success') &&
       github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 10
     # Auf dem Job, nicht dem Workflow: Ein übersprungener Lauf zu einem Pull Request verdrängt so keine Meldung.
     # Nacheinander, damit zwei Meldungen zugleich kein Issue doppelt anlegen. Grenze: GitHub hält je Gruppe nur einen
     # wartenden Lauf; enden zwei weitere rote Läufe, während ein Melder noch läuft, verdrängt der dritte den zweiten,
-    # und dessen Meldung fehlt bis zum nächsten roten Lauf (selten: Die Zeitpläne liegen gut 40 Minuten auseinander).
+    # und dessen Meldung fehlt bis zum nächsten roten Lauf (selten: ein Lauf je Nacht und einer je Woche).
     # Eine Gruppe je Workflow löst das nicht: Derselbe Fall (Datei und Titel) kann in Electron E2E und im Flake-Lauf
     # scheitern, und zwei Melder zugleich legten sein Issue doppelt an.
     concurrency:

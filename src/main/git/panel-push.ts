@@ -7,11 +7,14 @@ import { lastOutputLine, pushRejected } from '../../shared/git/action-outcome'
 import type { GitActionOutcome } from '../../shared/git/git-actions'
 import { isFullHash } from '../../shared/git/history'
 import { isSafeRefName } from '../../shared/git/ref-name'
+import { configuredRemoteNames } from '../../shared/git/remotes'
 import { stripVTControlCharacters } from '../../shared/terminal/vt-control'
 import { failure, output, readHead, type PanelRun } from './panel-run'
 
 type PushReader = Pick<GitCli, 'pushUrls' | 'pushConfig' | 'pushTargets'>
 interface Destination {
+  /** Beim Teil-Push bleibt der ausgecheckte Stand getrennt von der übertragenen Spitze. */
+  checkoutHead?: string
   branch: string
   remote: string
   target: string
@@ -51,12 +54,7 @@ export async function firstPublication(cli: Pick<GitCli, 'pushRemotes' | 'pushCo
   if (text === undefined) return
   const mode = await configuration(cli, repo)
   if (!mode) return
-  const names = new Set(
-    text
-      .split(/\r?\n/)
-      .map((line) => line.split('\t')[0])
-      .filter((name): name is string => !!name && safe(name))
-  )
+  const names = configuredRemoteNames(text)
   const firstTargets = []
   for (const remote of names) {
     const specs = await configuration(cli, repo, remote)
@@ -149,7 +147,7 @@ async function unchanged(run: PanelRun, to: Destination, head: string) {
   const raw = output(await run.cli.status(run.target.root))
   if (to.first && raw?.split('\0').some((line) => line.startsWith('# branch.upstream '))) return false
   const local = readHead(raw)
-  return local?.branch === to.branch && local.head === head && run.current()
+  return local?.branch === to.branch && local.head === (to.checkoutHead ?? head) && run.current()
 }
 
 /** Die Spitze nach Ablehnung ausdrücklich lesen. Ein abweichendes Fetch-Ziel
@@ -185,7 +183,7 @@ async function send(run: PanelRun, to: Destination, head: string, lease?: string
   if ('reason' in end) return failure(publicationFailure(end.reason))
   if (!end.exitCode) return { ok: true }
   if (!pushRejected(end.output)) return failure('failed', lastOutputLine(end.output))
-  if (lease || !run.current()) return failure('rejected')
+  if (lease || to.checkoutHead || !run.current()) return failure('rejected')
   const retry = await retryWithLease(run, to, head)
   return !retry.ok && retry.reason === 'rejected' ? failure('rejected', lastOutputLine(end.output)) : retry
 }
@@ -202,6 +200,27 @@ async function relevantReviews(run: PanelRun, head: string) {
     if (!result.exitCode) selected.push(commit)
   }
   return selected
+}
+
+export async function publishThrough(
+  run: PanelRun,
+  to: Destination,
+  head: string,
+  through: string
+): Promise<GitActionOutcome> {
+  if (to.first || !isFullHash(through) || !isFullHash(head)) return failure('refused')
+  const ancestor = await run.cli.containsCommit(run.target.root, through, head)
+  if ('reason' in ancestor || ancestor.exitCode !== 0 || !(await unchanged(run, to, head))) return failure('refused')
+  const words = messages().gitSync.through
+  if (
+    !(await run.confirm({
+      title: words.title,
+      action: words.action,
+      body: words.body(through, to.remote + '/' + to.target)
+    }))
+  )
+    return failure('cancelled')
+  return publishCommit(run, { ...to, checkoutHead: head }, through)
 }
 
 export async function publishCommit(run: PanelRun, to: Destination, head: string): Promise<GitActionOutcome> {

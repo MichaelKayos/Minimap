@@ -8,7 +8,7 @@
  */
 export type PromptUnit = 'chars' | 'bytes'
 
-export const CLIP_MARK = '\n[…]\n'
+const CLIP_MARK = '\n[…]\n'
 
 /** Größe eines Codepunkts; eine einzelne Hälfte eines Ersatzpaars kodiert UTF-8 als U+FFFD mit drei Bytes. */
 function sizeOf(point: string, unit: PromptUnit): number {

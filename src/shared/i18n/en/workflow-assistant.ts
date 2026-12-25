@@ -1,3 +1,5 @@
+import { callRefusals } from './call-refusals'
+
 export const workflowAssistant = {
   title: 'Workflow assistant',
   instructions: 'Instructions',
@@ -28,7 +30,7 @@ export const workflowAssistant = {
     auth: 'Sign in to the provider first.',
     sensitive: 'Sensitive information detected.',
     invalid: 'Invalid request or response.',
-    'too-large': 'Prompt too long',
+    ...callRefusals,
     failed: 'AI request failed.',
     cancelled: 'AI request cancelled.'
   },

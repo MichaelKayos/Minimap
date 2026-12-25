@@ -39,8 +39,8 @@ interactionStoreConformance('Adapter über den App-Daten', (): StoreHarness => {
     return {
       ...real,
       update(file, change) {
-        if (failing) throw new Error('ENOSPC')
-        real.update(file, change)
+        if (failing) return { ok: false, reason: 'io' }
+        return real.update(file, change)
       }
     }
   }

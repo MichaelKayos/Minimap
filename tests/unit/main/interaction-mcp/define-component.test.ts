@@ -252,9 +252,6 @@ describe('define_component (Ticket 59)', () => {
         `${error.path} ${error.rule}`
       ).toBe(true)
     }
-    const { tools } = await agent.client.listTools()
-    const define = tools.find((tool) => tool.name === 'define_component')!
-    expect(define.inputSchema.required).toEqual(['requestKey', 'action', 'definition'])
   })
 
   it('kennt kein Ziel und keine Herkunft in der Eingabe: keine Schreibrechte außerhalb des lokalen Bereichs', async () => {

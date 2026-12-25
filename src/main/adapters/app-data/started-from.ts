@@ -2,6 +2,7 @@ import type { StartedFromStore } from '../../ports/session-origins'
 import * as v from 'valibot'
 import type { StartedFromPairs } from '../../../shared/sessions/started-from'
 import { APP_FILES, type AppData } from '../../ports/app-data'
+import { usableContent, writeFailure } from '../../ports/stored-content'
 import { sessionIdFrom } from '../../../shared/brands'
 
 /** So viele Paare bleiben gespeichert. Die ältesten fallen weg. */
@@ -37,14 +38,9 @@ export function createStartedFromStore(data: AppData, kept = STARTED_FROM_KEPT):
 
   function load(): StartedFromPairs | undefined {
     if (pairs) return pairs
-    let stored: unknown
-    try {
-      stored = data.read(APP_FILES.startedFrom)
-    } catch {
-      // Der Port wirft, wenn die Datei nicht lesbar ist (`AppData.read`): Nicht lesbar heißt nicht leer.
-      return undefined
-    }
-    pairs = pairsFrom(stored)
+    const stored = usableContent(data.read(APP_FILES.startedFrom))
+    if (stored.reason) return undefined
+    pairs = pairsFrom(stored.value)
     return pairs
   }
 
@@ -58,16 +54,7 @@ export function createStartedFromStore(data: AppData, kept = STARTED_FROM_KEPT):
       // Neu Gefundenes ans Ende, damit das Kürzen zuerst die ältesten Paare trifft.
       const rest = Object.entries(known).filter(([child]) => !fresh.some(([key]) => key === child))
       const next = Object.fromEntries([...rest, ...fresh].slice(-kept))
-      let saved = false
-      try {
-        data.update(APP_FILES.startedFrom, () => {
-          saved = true
-          return next
-        })
-      } catch {
-        return { reason: 'storage' }
-      }
-      if (!saved) return { reason: 'storage' }
+      if (writeFailure(data.update(APP_FILES.startedFrom, () => next))) return { reason: 'storage' }
       pairs = next
       return true
     }

@@ -32,10 +32,13 @@ export function ollamaCommand(state: OllamaStartState): string | undefined {
 /** Ob mit dem Zustand eine Session starten kann: Ein Modell ohne Werkzeuge startet als „Nur Chat“ (G6). */
 export const ollamaStartable = (state: OllamaStartState) => state === 'ready' || state === 'no-tools'
 
-/** Das Modell vorwählen: die bisherige Wahl, sonst die Vorgabe für den Ordner (G23), sonst das erste. */
+/**
+ * Das Modell vorwählen: die bisherige Wahl, sonst die Vorgabe für den Ordner (G23), sonst das erste auf diesem Rechner.
+ * Eines aus der Cloud wählt nur der Nutzer selbst.
+ */
 export function ollamaPick(models: readonly OllamaModel[], current: string, preferred: string | null): string {
   const known = (name: string | null) => name !== null && models.some((model) => model.name === name)
   if (known(current)) return current
   if (known(preferred)) return preferred ?? ''
-  return models[0]?.name ?? ''
+  return models.find((model) => !model.cloud)?.name ?? ''
 }

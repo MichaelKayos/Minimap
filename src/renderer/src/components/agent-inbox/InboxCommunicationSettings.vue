@@ -10,9 +10,9 @@ import InboxRoleReview from './InboxRoleReview.vue'
 import InboxTeamDialog from './InboxTeamDialog.vue'
 import InboxGrantRow from './InboxGrantRow.vue'
 import SettingsRow from '../settings/SettingsRow.vue'
-import { useMessages } from '../../composables/use-i18n'
+import { useInboxProfileMessages } from '../../composables/use-inbox-profile-messages'
 import { useInboxAccess } from '../../stores/inbox-access'
-const messages = useMessages()
+const messages = useInboxProfileMessages()
 const text = computed(() => messages.value.inboxAccess)
 const access = useInboxAccess()
 const { snapshot, busy, failed } = storeToRefs(access)

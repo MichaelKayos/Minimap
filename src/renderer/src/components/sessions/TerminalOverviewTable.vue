@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, useTemplateRef } from 'vue'
-import { useItemDetail } from '../../composables/use-item-detail'
+import { useShowAlone } from '../../composables/use-show-alone'
 import { useMessages } from '../../composables/use-i18n'
 import { useSidebarDragSource } from '../../composables/use-sidebar-drag-source'
 import { useDialogsStore } from '../../stores/dialogs'
@@ -16,7 +16,7 @@ const t = useMessages()
 const words = computed(() => t.value.environment.view.sessionsLayout)
 const shells = useShellsStore()
 const dialogs = useDialogsStore()
-const { focus } = useItemDetail()
+const { focus } = useShowAlone()
 const table = useTemplateRef('table')
 const menu = useTemplateRef('menu')
 const sidebarDrag = useSidebarDragSource()

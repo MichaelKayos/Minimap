@@ -3,6 +3,7 @@ import type { AbsolutePath } from '../../shared/brands'
 import { relativePath } from '../../shared/workflow/paths'
 import type { PrRefusal } from '../../shared/autopilot/pull-request'
 import type { PrParts, createPullRequests } from './index'
+import { linkSession } from './place'
 import { loadState } from './state'
 import type { IncrementPlan, IncrementReader } from '../ports/increment-plan'
 
@@ -54,12 +55,8 @@ export async function prTarget(parts: PrParts, prs: Service, root: AbsolutePath,
     binding: { id, contextId, branch, head },
     paths: pr.tickets,
     async link(session: string) {
-      const latest = await prs.list(root)
-      if ('reason' in latest) return false
-      const currentPr = latest.value.items.find((p) => p.id === id)
-      if (!currentPr || currentPr.contextId !== contextId || currentPr.branch !== branch) return false
-      const linked = await prs.change(root, latest.value.revision, { kind: 'link-session', id, session })
-      return 'value' in linked && !!linked.value.items.find((p) => p.id === id)?.sessions?.includes(session)
+      const same = (now: PullRequest) => now.contextId === contextId && now.branch === branch
+      return !(await linkSession(prs, root, { id, session }, same))
     },
     async verify(path: string, hash: string) {
       const entry = relativePath(path)

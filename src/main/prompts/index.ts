@@ -3,13 +3,8 @@
  * Abweichungen aus `userData/prompts.json` (Form und Prüfung in `src/shared/prompts/prompt-file.ts`). Die Sprache
  * kommt bei jeder Frage aus den Einstellungen (`language`, `system` → Sprache des Systems).
  *
- * Gelesen wird erst, wenn jemand fragt, und dann einmal, wie die Preise (`costs/prices.ts`). Ist die Datei kaputt, von
- * einer neueren Fassung oder sind Einträge ungültig, gelten dafür die Vorgaben, und das Protokoll sagt es als
- * `prompts.invalid`, mit Kennung, Sprache und Grund, nie mit dem Text. Ist sie nur gerade nicht lesbar, gelten die
- * Vorgaben ohne Hinweis, und der nächste Aufruf liest erneut.
- *
- * Schreiben geht in einem Zug über `StoredFile.update`. Läuft die Änderung nicht (neuere Fassung) oder wirft der Port,
- * ist das Ergebnis `unsaved`.
+ * Lesen, Merken, Melden und Schreiben macht `createStoredState` (`stored-file/`, cli-aufrufe/56). Im Protokoll stehen
+ * nur Kennung, Sprache und Grund, nie der Text.
  */
 import type { Language } from '../../shared/i18n'
 import {
@@ -30,8 +25,8 @@ import { withBlocks } from '../../shared/prompts/text-of'
 import type { PromptTextId } from '../../shared/prompts/texts/ids'
 import type { StoredFile } from '../ports/call-files'
 import type { Logger } from '../ports/logger'
+import { createStoredState, type Saved } from '../stored-file'
 
-type Saved = { saved: true } | { reason: 'unsaved' }
 type Change = { id: PromptTextId; language: Language }
 
 export function createPrompts({
@@ -48,54 +43,32 @@ export function createPrompts({
   /** Nur für Tests: ein Katalog mit anderen Vorgaben. */
   catalogue?: PromptCatalogue
 }) {
-  let overrides: PromptOverrides | undefined
+  const store = createStoredState({
+    name: 'prompts',
+    file,
+    log,
+    parse(content) {
+      const { overrides, invalid } = readPromptFile(content, catalogue)
+      return { value: overrides, invalid }
+    }
+  })
   const listeners = new Set<(change: Change) => void>()
 
-  function load(): PromptOverrides {
-    const stored = file.read()
-    if (!stored.ok && stored.reason === 'io') {
-      log.warn('prompts.read', { reason: stored.reason })
-      return {}
-    }
-    if (!stored.ok) {
-      log.info('prompts.invalid', { reason: stored.reason })
-      overrides = {}
-      return overrides
-    }
-    const read = readPromptFile(stored.value, catalogue)
-    for (const invalid of read.invalid) log.info('prompts.invalid', { ...invalid })
-    overrides = read.overrides
-    return overrides
-  }
-
-  const current = (): PromptOverrides => overrides ?? load()
+  const current = (): PromptOverrides => store.read() ?? {}
 
   function write(change: Change, next: (content: unknown) => Record<string, unknown>): Saved {
-    let written = false
-    try {
-      file.update((content) => {
-        written = true
-        return next(content)
-      })
-    } catch {
-      written = false
-    }
-    overrides = undefined
-    if (!written) {
-      log.warn('prompts.write', { reason: 'unsaved' })
-      return { reason: 'unsaved' }
-    }
-    listeners.forEach((listener) => listener(change))
-    return { saved: true }
+    const result = store.write(next)
+    if ('saved' in result) listeners.forEach((listener) => listener(change))
+    return result
   }
 
   return {
     /** Jeder Text in jeder Sprache mit Vorgabe und Zustand, dazu die Sprache der App. */
     texts: () => ({ language: language(), texts: promptTextViews(catalogue, current()) }),
-    /** Der Text, der wirkt, in der Sprache der App oder in `lang`. */
-    text: (id: PromptTextId, lang: Language = language()): string =>
-      effectivePromptText(catalogue, current(), id, lang),
-    /** Wie `text`, mit eingesetzten Bausteinen: was ein Weg als `PromptTextOf` bekommt (cli-aufrufe/22). */
+    /**
+     * Der Text, der wirkt, in der Sprache der App oder in `lang`, mit eingesetzten Bausteinen: was ein Weg als
+     * `PromptTextOf` bekommt (cli-aufrufe/22). Den rohen Text sieht nur das Fenster (`texts`).
+     */
     filled(id: PromptTextId, lang: Language = language()): string {
       const overrides = current()
       return withBlocks((part) => effectivePromptText(catalogue, overrides, part, lang))(id)

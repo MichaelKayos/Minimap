@@ -9,11 +9,15 @@
  * rollt; ein neues oder aktiv gewordenes Feld wird ins Bild gerollt. Ein
  * vergrößertes Feld (app-rahmen/42) füllt den sichtbaren Ausschnitt; die übrigen
  * bleiben, wo und wie groß sie sind, nur unsichtbar, damit ihre Terminals und
- * Dateien weiterleben. Verdeckt das Raster die Anordnung (app-rahmen/43), bleibt
- * sie ebenso stehen, nur unsichtbar und ohne Tastatur: So behalten Dateien ihre
- * ungespeicherten Änderungen und eine Canvas ihren Stand.
+ * Dateien weiterleben. Montiert sind die Anordnung des vorderen Tabs und die des
+ * zuletzt benutzten Workspace-Tabs dahinter (app-rahmen/92, Entscheidung 20): Diese
+ * bleibt stehen, nur unsichtbar und ohne Tastatur, solange eine Seite oder der lose
+ * Tab vorn steht. So behalten Dateien ihre ungespeicherten Änderungen und eine Canvas
+ * ihren Stand, und zurück im Workspace baut sich nichts neu auf.
  */
-import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import type { ComponentPublicInstance } from 'vue'
+import { panes as panesOf } from '../../frame/layout'
 import type { Session } from '../../../../shared/session'
 import { announce } from '../../composables/use-announcer'
 import { useMessages } from '../../composables/use-i18n'
@@ -23,8 +27,9 @@ import { useDragStore } from '../../stores/drag'
 import { useTerminalsStore } from '../../stores/terminals'
 import { useShellsStore } from '../../stores/shells'
 import { useViewStore } from '../../stores/view'
+import { useViewTabsStore } from '../../stores/view-tabs'
+import { useViewPanesStore } from '../../stores/view-panes'
 import LayoutPane from './LayoutPane.vue'
-import ItemDetailView from './ItemDetailView.vue'
 import SplitDivider from './SplitDivider.vue'
 
 /**
@@ -39,12 +44,14 @@ const props = defineProps<{ sessions: Session[] }>()
 const emit = defineEmits<{ back: []; stage: [pane: string, stage: HTMLElement | undefined] }>()
 
 const mainView = useViewStore()
+const mainViewTabs = useViewTabsStore()
+const mainViewPanes = useViewPanesStore()
 const drag = useDragStore()
 const terminals = useTerminalsStore()
 const shells = useShellsStore()
 const t = useMessages()
-const scroller = useTemplateRef('scroller')
-const detailView = useTemplateRef('detailView')
+/** Der Ausschnitt des vorderen Tabs; steht eine Seite vorn, der des Workspace dahinter (gleich groß). */
+const scroller = shallowRef<HTMLElement>()
 const viewport = ref({ width: 0, height: 0 })
 const scroll = ref({ x: 0, y: 0 })
 
@@ -52,16 +59,22 @@ function trackScroll(): void {
   if (scroller.value) scroll.value = { x: scroller.value.scrollLeft, y: scroller.value.scrollTop }
 }
 
-const arrangement = computed(() =>
-  mainView.arrangement ? arrange(mainView.arrangement.root, viewport.value) : undefined
+/** Wo jedes Feld je montiertem Tab liegt. */
+const arranged = computed(
+  () => new Map(mainViewTabs.mountedTabs.map((tab) => [tab.id, arrange(tab.layout.root, viewport.value)] as const))
 )
-/** Raster, Liste oder Board liegen vorn; die Anordnung wartet dahinter. */
-const away = computed(() => mainView.view.kind !== 'open')
+/** Eine Seite steht vorn; der Workspace-Tab wartet dahinter. */
+const away = computed(() => !mainView.layout)
+
+/** Merkt sich den Ausschnitt des vorderen Tabs, sonst den des einzigen montierten. */
+function holdScroller(front: boolean, element: Element | ComponentPublicInstance | null): void {
+  if (element instanceof HTMLElement && (front || mainViewTabs.mountedTabs.length === 1)) scroller.value = element
+}
 
 /** Wohin der Hauptbereich beim Vergrößern gerollt war: Das vergrößerte Feld deckt genau diesen Ausschnitt. */
 const scrolled = ref({ x: 0, y: 0 })
 watch(
-  () => mainView.maximized,
+  () => mainViewPanes.maximized,
   (pane) => {
     if (pane !== undefined && scroller.value)
       scrolled.value = { x: scroller.value.scrollLeft, y: scroller.value.scrollTop }
@@ -70,10 +83,9 @@ watch(
 )
 
 /** Wo das Feld liegt: an seiner Stelle in der Anordnung, vergrößert auf dem ganzen Ausschnitt. */
-function boxOf(id: string): Box | undefined {
-  if (mainView.detail?.id === id) return undefined
-  if (mainView.maximized === id) return { ...scrolled.value, ...viewport.value }
-  return arrangement.value?.panes.get(id)
+function boxOf(tab: { id: number; front: boolean }, id: string): Box | undefined {
+  if (tab.front && mainViewPanes.maximized === id) return { ...scrolled.value, ...viewport.value }
+  return arranged.value.get(tab.id)?.panes.get(id)
 }
 
 function measure(): void {
@@ -83,7 +95,7 @@ function measure(): void {
   if (size.width === viewport.value.width && size.height === viewport.value.height) return
   viewport.value = size
   // Wohin ein neues Feld kommt, hängt an der Größe (terminal/35).
-  mainView.measured(viewport.value)
+  mainViewPanes.measured(viewport.value)
 }
 
 let observer: ResizeObserver | undefined
@@ -100,6 +112,12 @@ onMounted(() => {
     })
   })
   if (scroller.value) observer.observe(scroller.value)
+})
+// Ein anderer Ausschnitt nach einem Wechsel des Tabs: Der Beobachter folgt ihm.
+watch(scroller, (now, before) => {
+  if (before) observer?.unobserve(before)
+  if (now) observer?.observe(now)
+  measure()
 })
 onBeforeUnmount(() => {
   observer?.disconnect()
@@ -128,39 +146,40 @@ usePaneAnnouncer({
 </script>
 
 <template>
-  <div class="layout-area" :class="{ inactive: away && !mainView.detail }">
-    <ItemDetailView v-show="mainView.detail" ref="detailView" />
+  <div class="layout-area" :class="{ inactive: away }">
+    <!-- Je montiertem Tab ein Ausschnitt, nach seiner ID: Der Workspace dahinter bleibt dieselbe Ansicht. -->
     <div
-      ref="scroller"
+      v-for="tab in mainViewTabs.mountedTabs"
+      :key="tab.id"
+      :ref="(element) => holdScroller(tab.front, element)"
       class="arrangement"
-      @scroll.passive="trackScroll"
-      :class="{ away, maximized: mainView.maximized !== undefined }"
-      :inert="away"
-      :aria-hidden="away || undefined"
+      @scroll.passive="tab.front && trackScroll()"
+      :class="{ away: !tab.front, maximized: tab.front && mainViewPanes.maximized !== undefined }"
+      :inert="!tab.front"
+      :aria-hidden="!tab.front || undefined"
       role="group"
       :aria-label="t.environment.pane.workspace"
     >
       <div
         class="canvas"
-        :style="arrangement && { width: `${arrangement.width}px`, height: `${arrangement.height}px` }"
+        :style="
+          arranged.get(tab.id) && {
+            width: `${arranged.get(tab.id)!.width}px`,
+            height: `${arranged.get(tab.id)!.height}px`
+          }
+        "
       >
-        <!-- Dasselbe Feld behält Vorschau und Terminal, wenn sein Inhalt allein gezeigt wird. -->
-        <Teleport
-          v-for="pane in mainView.retainedPanes"
+        <LayoutPane
+          v-for="pane in panesOf(tab.layout)"
           :key="pane.id"
-          :to="detailView?.surface ?? 'body'"
-          :disabled="mainView.detail?.id !== pane.id || !detailView?.surface"
-        >
-          <LayoutPane
-            :pane="pane"
-            :box="boxOf(pane.id)"
-            :sessions="sessions"
-            @back="emit('back')"
-            @stage="(id, stage) => emit('stage', id, stage)"
-          />
-        </Teleport>
+          :pane="pane"
+          :box="boxOf(tab, pane.id)"
+          :sessions="sessions"
+          @back="emit('back')"
+          @stage="(id, stage) => emit('stage', id, stage)"
+        />
         <SplitDivider
-          v-for="divider in mainView.maximized === undefined ? arrangement?.dividers : []"
+          v-for="divider in tab.front && mainViewPanes.maximized === undefined ? arranged.get(tab.id)?.dividers : []"
           :key="divider.key"
           :divider="divider"
         />

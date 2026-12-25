@@ -29,7 +29,7 @@ async function openExtensions() {
   await expect(byRole('heading', 'Erweiterungen')).toBeFocused()
 }
 
-nordlicht(({ openProject }) => {
+nordlicht(({ openProject, restartAndOpenProject }) => {
   test.describe('Minimap einstellen › Eine Erweiterung stürzt ab', () => {
     useStartState()
     test.afterEach(async () => {
@@ -65,8 +65,7 @@ nordlicht(({ openProject }) => {
       })
 
       await test.step('Abgesicherter Start über den Schalter', async () => {
-        await restartApp({ args: ['--safe-mode'] })
-        await openProject()
+        await restartAndOpenProject({ args: ['--safe-mode'] })
         // Das leise Wort der Statusleiste, als sichtbarer Text.
         await expect(page().getByText('ohne Erweiterungen', { exact: true })).toBeVisible()
         await expect(notice('Gestartet ohne Erweiterungen von Nutzern')).toHaveCount(1)

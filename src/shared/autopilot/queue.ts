@@ -31,6 +31,7 @@ import {
 } from '../workflow/board'
 import { priorityOrder } from '../workflow/priority'
 import type { Feature, Ticket, WorkflowConfig } from '../workflow/model'
+import { ticketClaim } from '../workflow/ticket-claim'
 import { triggerColumn, type AutopilotConfig, type TriggerColumn } from './config'
 import { autopilotEntryOf } from './unattended-start'
 
@@ -88,6 +89,8 @@ export interface QueueInput {
  * - `unknown`: Die verknüpfte Session fehlt oder ihr Ende ist ungewiss.
  * - `worktree-missing`: Sein Worktree fehlt, Git führt den Eintrag noch; erst Aufräumen oder Entfernen gibt es frei (Q37).
  * - `blocked`: Ein `Blocked by` ist im Hauptordner nicht `resolved` oder fehlt (Q2, Q50).
+ * - `workflow`: Ein Workflow hält es (workflows/28); das ergänzt erst der Wächter (`watchState`).
+ * - `journal`: Das Laufjournal der Workflows ist nicht lesbar, einer könnte es halten; auch das ergänzt der Wächter.
  */
 export const HOLD_REASONS = [
   'closed',
@@ -97,7 +100,9 @@ export const HOLD_REASONS = [
   'live',
   'unknown',
   'worktree-missing',
-  'blocked'
+  'blocked',
+  'workflow',
+  'journal'
 ] as const
 
 export type HoldReason = (typeof HOLD_REASONS)[number]
@@ -148,6 +153,8 @@ export interface AutopilotQueue {
   unpicked: UnpickedTicket[]
   claimed: WorktreeTicket[]
   stuck: WorktreeTicket[]
+  /** Abholbar, aber der letzte Lauf endete an der Grenze (`holdAtLimit`, laufgrenzen/05); ergänzt erst der Wächter. */
+  atLimit?: PickableTicket[]
 }
 
 type FeatureFacts = QueueInput['features'][number]
@@ -177,23 +184,6 @@ export function isWorkingSession(session: QueueSession): boolean {
 }
 
 type FindSession = (id: string) => QueueSession | undefined
-
-/** Ein abgerissener Chat hat weder Ort noch Status. Nur ein bestätigtes Ende gibt sein Ticket frei. */
-function holdsTicket(session: QueueSession) {
-  if (session.archived) return false
-  return session.status !== 'ended' || session.location !== 'nowhere'
-}
-
-/** Dieselbe Zuordnung für Auswahl, letzte Startprüfung, erneuten Versuch und Einstieg im Dialog. */
-export function ticketClaim<T extends QueueSession>(
-  ticket: Pick<Ticket, 'sessions'>,
-  find: (id: string) => T | undefined
-): { reason: 'live' | 'unknown'; session?: T } | undefined {
-  const session = linkedSessions(ticket, find).find(holdsTicket)
-  if (session) return { reason: isLiveSession(session) && session.status ? 'live' : 'unknown', session }
-  if (ticket.sessions.some((id) => !find(id))) return { reason: 'unknown' }
-  return undefined
-}
 
 type TicketState =
   | { kind: 'pickable'; worktree?: string }
@@ -256,14 +246,25 @@ function ticketState(ticket: Ticket, input: QueueInput, column: string | undefin
   return stateOf(ticket, { input, column, worktree, claim, working })
 }
 
-/** Neuester Anspruch zuerst. Mit Worktree gilt der lokale Stand (Q108). */
-function remoteTicket(input: QueueInput, ticket: Ticket, queue: AutopilotQueue) {
-  if (!input.claims || !isOpenWork(ticket)) return false
-  const claim = input.claims.find(
+/**
+ * Der fremde Anspruch auf das Ticket (ADR 0029 „Der Autopilot holt und spult vor“), auch für den Workflow-Auslöser
+ * (`ticketHeld`): sein Branch auf dem Remote. Neuester zuerst. Mit Worktree gilt der lokale Stand (Q108).
+ */
+export function remoteClaimOn(
+  ticket: Ticket,
+  { claims, worktrees }: Pick<QueueInput, 'claims' | 'worktrees'>
+): RemoteClaim | undefined {
+  if (!claims || !isOpenWork(ticket)) return undefined
+  return claims.find(
     ({ feature, number, branch }) =>
       ownsTicket({ kind: 'ticket', feature, number }, ticket) &&
-      !input.worktrees.some((tree) => tree.branch === branch && tree.state?.kind !== 'missing')
+      !worktrees.some((tree) => tree.branch === branch && tree.state?.kind !== 'missing')
   )
+}
+
+/** Ordnet ein Ticket mit fremdem Anspruch ein: *auf anderem Rechner*, nach sieben Tagen abgelaufen. */
+function remoteTicket(input: QueueInput, ticket: Ticket, queue: AutopilotQueue) {
+  const claim = remoteClaimOn(ticket, input)
   if (!claim) return false
   const until = claim.time + 7 * 24 * 60 * 60 * 1000 + 1
   if (until <= (input.now ?? 0)) (queue.expired ??= []).push(ticket.path)

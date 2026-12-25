@@ -1,16 +1,18 @@
 import { describe, expect, it } from 'vitest'
-import { isVariableName } from '@src/shared/template-variables/grammar'
+import { placeholderPattern } from '@src/shared/template-variables/grammar'
 import { substitute } from '@src/shared/template-variables/substitute'
 
 const worktree = { name: 'wt', branch: 'feature/x', base: 'main' }
 
+const matches = (name: string) => `{{${name}}}`.match(placeholderPattern())
+
 describe('Grammatik der Namen', () => {
   it.each(['datei', 'file', 'feature-ordner', 'a1', 'baustein:claude-md-zuerst'])('%s ist ein Name', (name) =>
-    expect(isVariableName(name)).toBe(true)
+    expect(matches(name)).toEqual([`{{${name}}}`])
   )
 
   it.each(['Datei', 'foo_bar', '1a', '-a', 'start.ticket', 'baustein:', 'x:y', ''])('%s ist kein Name', (name) =>
-    expect(isVariableName(name)).toBe(false)
+    expect(matches(name)).toBeNull()
   )
 
   it('lässt einen Namen außerhalb der Grammatik als Text stehen und nennt ihn nicht', () => {

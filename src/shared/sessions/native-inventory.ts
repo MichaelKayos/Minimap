@@ -1,10 +1,11 @@
 import * as v from 'valibot'
 import { filledEntry } from '../contract/values'
+import { isClaudeInstance } from '../accounts/instance'
 import { targets } from '../provider-settings'
 
 export const inventoryProvider = v.pipe(
   v.string(),
-  v.check((id) => id === targets.claudeChat.instanceId || id === targets.chat.instanceId)
+  v.check((id) => isClaudeInstance(id) || id === targets.chat.instanceId)
 )
 export type InventoryProvider = v.InferOutput<typeof inventoryProvider>
 

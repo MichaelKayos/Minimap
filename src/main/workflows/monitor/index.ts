@@ -1,22 +1,33 @@
 import { createServiceTests } from './service-tests'
-import { runningReview, type RepeatInput } from '../../../shared/workflow/repeat-check'
-import { createTriggers, assigned } from '../triggers'
+import type { RepeatInput } from '../../../shared/workflow/repeat-check'
+import { createTriggers } from '../triggers'
+import { assigned } from '../triggers/verify'
 import { createActivations } from '../triggers/storage'
 import { waitExecutor } from '../triggers/wait'
 import { automaticQuestion } from '../../../shared/workflows/triggers'
+import { createFactsWait, type FactSources } from '../triggers/facts-wait'
+import type { ClaimSource } from '../triggers/pull-claim'
 import { decisionExecutor, manualRelease, waitsForDecision, type DecisionSource } from '../triggers/decision-wait'
+import { claimedControl } from '../triggers/ticket-runs'
 import type { TriggerSources } from '../triggers/sources'
 import type { AbsolutePath } from '../../../shared/brands'
-import type { RunControl, RunStart, RunReason, MonitoredRun } from '../../../shared/contract/workflow-runs'
+import type { CalledWorkflow, RunControl, RunStart, MonitoredRun } from '../../../shared/contract/workflow-runs'
+import type { WorkflowDefinition } from '../../../shared/workflows/model'
 import type { EffectPlan } from '../../../shared/workflows/effects'
 import { inputs } from './inputs'
+import { knownCheck } from './known-check'
 import { ruleBasis } from './rule-basis'
 import { createChildCalls } from './children'
-import type { EngineEvent } from '../../../shared/workflows/engine'
+import { controlEvent } from './control-event'
+import type { Seat } from '../fastlane'
+import { createHalts } from '../halts'
+import type { HaltSessions } from '../../ports/halt-sessions'
+import { createConsent, type Refusal as Problem } from './consent'
 import type { CoreEvent } from '../../../shared/contract/events'
 import type { WindowConnection } from '../../ports/connection'
 import type { WorkflowProfile } from '../../ports/workflow-profile'
 import type { EventSink } from '../../ports/event-sink'
+import type { ClaimTicket } from '../../ports/ticket-claims'
 import type { WorkflowCipher } from '../../ports/workflow-cipher'
 import type { PrepareWorkspace, WorkflowExecutor } from '../executor'
 import type { createWorkflowLibrary } from '../library'
@@ -25,23 +36,34 @@ import { createSecretGuard } from '../policy/secret-guard'
 import { sensitive } from '../runs/storage'
 import type { WorkflowAuthority } from '../policy/plan'
 import { createWorkflowRuns, runTrigger } from '../runs'
+import { rootOf } from '../runs/family'
 import { createDispatch } from './dispatch'
 import { createGates, skipped, skippedBefore, type RunSubject } from '../intercept/gate'
 import type { Interceptors } from '../intercept/registry'
 import { intercepted, type WorkflowRun } from '../../../shared/workflows/journal'
 
-interface Parts {
+type Library = ReturnType<typeof createWorkflowLibrary>
+interface Parts extends FactSources, ClaimSource {
   manualRepeat?: (path: string) => void
   triggers?: TriggerSources
+  claimTicket: ClaimTicket
   /** Die Entscheidungen der Interaktionsseiten (agent-driven-interactions/22); abgeschaltet keine. */
   decisions?: DecisionSource | undefined
   data: WorkflowProfile
   environment: AbsolutePath
   owns?: (page: WindowConnection | undefined) => boolean
-  library: Pick<ReturnType<typeof createWorkflowLibrary>, 'version'>
+  library: Pick<Library, 'version' | 'list'>
   cipher?: WorkflowCipher | undefined
   authority: WorkflowAuthority
   prepareWorkspace?: PrepareWorkspace | undefined
+  /** Ob alle Agentenschritte dieser Definitionen ohne Menschen starten können (workflows/74). */
+  unattended?: ((definitions: readonly WorkflowDefinition[]) => boolean) | undefined
+  /** Ob die Anbieter noch geprüft werden (workflows/74): Bis dahin sagt eine fehlende Freigabe nichts. */
+  checking?: (() => boolean) | undefined
+  /** Beendet und weckt die Sessions angehaltener Läufe (workflows/84); ohne sie hält kein Lauf an. */
+  haltSessions?: HaltSessions | undefined
+  /** Der Platz dieser Umgebung an der Fastlane des Rechners (workflows/88). */
+  lane?: Seat | undefined
   executors: WorkflowExecutor[]
   changed: (runId: string) => void
   /** Ereignisse der Läufe, Aufgaben und Aktivierungen (architecture/128). */
@@ -49,49 +71,24 @@ interface Parts {
   /** Die Eingreifer der App vor Lauf und Aufgabe (architecture/136); ohne sie fragt niemand. */
   interceptors?: Interceptors | undefined
 }
-type Problem = { reason: RunReason }
 type Changed = { runId: string } | Problem
 
-function controlEvent(input: RunControl, revision: number): EngineEvent | undefined {
-  const address = { runId: input.runId, revision }
-  switch (input.kind) {
-    case 'compensate':
-      return { ...address, kind: 'compensate', targetId: input.targetId }
-    case 'fork':
-    case 'restart':
-    case 'intercept':
-      return undefined
-    case 'answer':
-      return {
-        ...address,
-        kind: 'answer',
-        invocationId: input.invocationId,
-        questionId: input.questionId,
-        answer: input.answer
-      }
-    case 'reconcile':
-      return { ...address, kind: 'reconcile', invocationId: input.invocationId, outcome: input.outcome }
-    case 'retry':
-      return { ...address, kind: 'retry', invocationId: input.invocationId, safeToRepeat: true }
-    case 'pause':
-    case 'resume':
-    case 'stop':
-    case 'cancel':
-      return { ...address, kind: input.kind }
-  }
-}
-
-/** Ohne Quelle, Vorkommnis und Prüfung (Plätze in `runs.start`). */
-const none = [undefined, undefined, undefined] as const
+/** Eine Fassung eines Workflows, auf Wunsch mit der Datei, in der sie stehen muss. */
+type VersionRef = { id: string; version: string; file?: string }
 
 export function createRunMonitor(parts: Parts) {
   const { data, environment, library } = parts
   const source = parts.triggers ?? { now: Date.now, read: async () => undefined }
   const decisions: DecisionSource = () => parts.decisions?.()
-  const executors = [decisionExecutor(decisions), waitExecutor(source), ...parts.executors]
+  const facts = createFactsWait(parts, () => source.now())
+  const executors = [decisionExecutor(decisions), waitExecutor(source), ...parts.executors.map(facts.guard)]
   const actors = createActivations(data, environment)
   const secrets = createSecretGuard(data, environment, parts.cipher)
-  const runs = createWorkflowRuns(data, environment, { containsSecret: secrets.contains, events: parts.events })
+  const runs = createWorkflowRuns(data, environment, {
+    now: () => source.now(),
+    containsSecret: secrets.contains,
+    events: parts.events
+  })
   const policy = createWorkflowPolicy({
     ...parts,
     runs,
@@ -103,11 +100,9 @@ export function createRunMonitor(parts: Parts) {
         : { allowed: false, connected: false, level: 'read-only' }
   })
   const rules = ruleBasis(environment, runs, library, policy)
-  const gates = createGates({
-    interceptors: parts.interceptors,
-    environment,
-    secret: (text) => sensitive(text, secrets.contains)
-  })
+  /** Ob in Eingaben oder Text ein Geheimnis steht; dieselbe Prüfung für jeden Start. */
+  const secret = (value: unknown) => sensitive(value, secrets.contains)
+  const gates = createGates({ interceptors: parts.interceptors, environment, secret })
   /**
    * Die eine Stelle vor dem Start eines Laufs, nach allen Prüfungen und vor dem ersten Prüfpunkt (architecture/128,
    * 136): Start, Wiederholung einer Prüfung, Auslöser, Aufruf aus einem anderen Lauf, Neustart und Abzweigung fragen
@@ -129,8 +124,8 @@ export function createRunMonitor(parts: Parts) {
     executors,
     callChild: children.invoke,
     gates,
-    changed: (id) => {
-      children.observe(id)
+    changed: (id, page) => {
+      children.observe(id, page)
       parts.changed(id)
     }
   })
@@ -148,11 +143,7 @@ export function createRunMonitor(parts: Parts) {
     return policy.saveSecret(name, value)
   }
 
-  async function preview(version: {
-    id: string
-    version: string
-    file?: string
-  }): Promise<{ plan: EffectPlan } | Problem> {
+  async function ownPlan(version: VersionRef): Promise<{ plan: EffectPlan } | Problem> {
     await ready
     if (!secrets.available()) return { reason: 'unavailable' }
     const doc = await library.version(version)
@@ -167,6 +158,17 @@ export function createRunMonitor(parts: Parts) {
     if (!decisions() && doc.definition.nodes.some(waitsForDecision)) return { reason: 'unavailable' }
     return policy.preview({ ...version, file: doc.file })
   }
+  const consent = createConsent({ library, policy, plan: ownPlan })
+
+  /** Der Plan einer Fassung samt den Workflows, die sie aufruft (workflows/64). */
+  async function preview(version: VersionRef): Promise<{ plan: EffectPlan; calls: CalledWorkflow[] } | Problem> {
+    const own = await ownPlan(version)
+    if ('reason' in own) return own
+    const doc = await library.version(version)
+    if ('reason' in doc || doc.file !== own.plan.file) return { reason: 'changed' }
+    const called = await consent.calls(doc.definition)
+    return 'reason' in called ? called : { plan: own.plan, calls: called.calls }
+  }
 
   async function start(input: RunStart, page?: WindowConnection): Promise<Changed> {
     const { id, version } = input.plan
@@ -178,24 +180,13 @@ export function createRunMonitor(parts: Parts) {
     if ('reason' in doc || doc.file !== ready.plan.file) return { reason: 'changed' }
     const fields = inputs(doc.definition, input.values)
     if (!fields) return { reason: 'inputs' }
-    if (sensitive(fields, secrets.contains)) return { reason: 'sensitive' }
-    const grant = await policy.approve(ready.plan, input.keys)
+    if (secret(fields)) return { reason: 'sensitive' }
+    const grant = await consent.approve(ready.plan, ready.calls, input)
     if ('reason' in grant) return grant
     const runId = crypto.randomUUID()
     const subject = { definition: doc.definition, runId, origin: 'start', trigger: 'manual', values: fields } as const
     const { values, gate } = await beforeRun(subject)
-    return delivery.accept(runs.start(doc.definition, runId, values, undefined, ready.plan, ...none, gate), page)
-  }
-
-  function existing(input: RepeatInput, automatic: boolean): Changed | undefined {
-    const journal = runs.list()
-    if ('reason' in journal) return journal
-    for (const run of journal.runs.reverse()) {
-      if (run.source || !run.review) continue
-      if (!sameCheck(run.review, input)) continue
-      if (automatic || runningReview(run, input.path)) return { runId: run.runId }
-    }
-    return
+    return delivery.accept(runs.start(doc.definition, runId, { values, approved: ready.plan, gate }), page)
   }
 
   /** Eine Wiederholung darf nie selbst Freigaben erteilen. Nach der letzten
@@ -210,23 +201,24 @@ export function createRunMonitor(parts: Parts) {
     const readyPlan = await preview({ id, version })
     if ('reason' in readyPlan) return readyPlan
     const { plan } = readyPlan
-    if (!policy.granted(plan)) return { reason: 'denied' }
+    const open = readyPlan.calls.find((item) => !item.granted)
+    if (!policy.granted(plan) || open) return { reason: 'denied', workflow: open?.definition.name }
     const doc = await library.version({ id, version })
     if ('reason' in doc || doc.file !== plan.file || doc.definition.id !== id || doc.definition.version !== version)
       return { reason: 'changed' }
     const fields = inputs(doc.definition, {})
     if (!fields) return { reason: 'inputs' }
-    if (sensitive(fields, secrets.contains)) return { reason: 'sensitive' }
+    if (secret(fields)) return { reason: 'sensitive' }
     const runId = crypto.randomUUID()
     const subject = { definition: doc.definition, runId, origin: 'start', trigger: 'manual', values: fields } as const
     const { values, gate } = await beforeRun(subject)
     if (!(await current())) return { reason: 'changed' }
     if (!policy.granted(plan)) return { reason: 'denied' }
     // Lesen und Reservieren im selben synchronen Abschnitt, auch über Fenster hinweg.
-    const known = existing(input, automatic)
+    const known = knownCheck(runs, input, automatic)
     if (known) return known
     const started = delivery.accept(
-      runs.start(doc.definition, runId, values, undefined, plan, undefined, undefined, input, gate),
+      runs.start(doc.definition, runId, { values, approved: plan, review: input, gate }),
       page
     )
     if ('runId' in started) rules.remember(started.runId, doc.definition)
@@ -254,7 +246,9 @@ export function createRunMonitor(parts: Parts) {
       if (automaticQuestion(input.questionId)) return { reason: 'denied' }
     }
     if (manualRelease(input, runs)) return { reason: 'denied' }
-    return applyControl(input, page)
+    const current = runs.get(input.runId)
+    const run = 'run' in current ? current.run : undefined
+    return claimedControl(parts.claimTicket, input.kind, run, () => applyControl(input, page))
   }
 
   function interruption(kind: RunControl['kind'], run: MonitoredRun['run']): Problem | undefined {
@@ -364,32 +358,69 @@ export function createRunMonitor(parts: Parts) {
     const blocked = interruption(kind, current.run)
     if (blocked) return blocked
     if (kind === 'restart') return restart(current.run, sequence, page)
-    const event = controlEvent(input, last.state.revision)
+    const woken = kind === 'resume' ? await resumeHalted(runId, page) : undefined
+    return woken ?? applyEvent(input, last.state.revision, page)
+  }
+
+  /** Setzt einen Lauf fort, den Minimap anhielt (workflows/84); ohne Wert hielt es ihn nicht an. */
+  async function resumeHalted(runId: string, page?: WindowConnection): Promise<Changed | undefined> {
+    const listed = runs.list()
+    // Angehalten ist immer die ganze Familie; die Fastlane kennt sie unter dem ersten Aufrufer.
+    parts.lane?.spare('reason' in listed ? runId : rootOf(runId, listed.runs))
+    const resumed = await halts.resume(runId, page, true)
+    if (!('reason' in resumed) || resumed.reason === 'failed') return { runId }
+    return resumed.reason === 'not-halted' ? undefined : { reason: 'unavailable' }
+  }
+
+  /** Schreibt, was der Mensch wählte, und gibt es an die Aufträge des Laufs weiter. */
+  function applyEvent(input: RunControl, revision: number, page?: WindowConnection): Changed {
+    const { runId, sequence, kind } = input
+    const event = controlEvent(input, revision)
     if (!event) return { reason: 'invalidTransition' }
     const changed = delivery.accept(runs.apply(event, sequence), page)
-    if ('runId' in changed) {
-      if (kind === 'resume') delivery.resume(runId, page)
-      if (kind === 'stop' || kind === 'cancel') delivery.stop(runId)
-    }
+    if ('reason' in changed) return changed
+    if (kind === 'resume') delivery.resume(runId, page)
+    if (kind === 'stop' || kind === 'cancel') delivery.stop(runId)
     return changed
   }
   const triggers = createTriggers({
     ...parts,
     source,
     decisions,
+    resumeFacts: facts.resume,
     runs,
     preview,
     policy,
+    approve: consent.approve,
     accept: delivery.accept,
     ready,
-    beforeRun
+    beforeRun,
+    secret
   })
+  const halts = createHalts({
+    environment,
+    runs,
+    delivery,
+    sessions: parts.haltSessions,
+    sessionActivity: parts.sessionActivity,
+    now: () => source.now(),
+    usable: (page) => (!parts.owns || parts.owns(page)) && !parts.checking?.(),
+    catchUp: triggers.open
+  })
+  const attach = () => parts.lane?.attach({ drain: triggers.drain, halts })
+  if (ready) void ready.then(attach)
+  else attach()
   return {
     triggers,
+    /** Läufe der Autopiloten anhalten und fortsetzen (workflows/84); der Halt steht im Laufjournal. */
+    halts: { halt: halts.halt, resume: halts.resume, list: halts.list },
     ready,
     tick: async (page?: WindowConnection) => {
       await ready
-      if (secrets.available()) await triggers.tick(page)
+      if (!secrets.available()) return
+      await halts.tick(page)
+      await triggers.tick(page)
+      await parts.lane?.settle()
     },
     /** Ein Ereignis des Katalogs weckt Auslöser und Warteknoten (architecture/129). */
     wake: async (event: CoreEvent, page?: WindowConnection) => {
@@ -399,8 +430,12 @@ export function createRunMonitor(parts: Parts) {
     /** Ein Fenster zeigt die Umgebung (wieder): einmal nachlesen und vergleichen. */
     open: async (page?: WindowConnection) => {
       await ready
-      if (secrets.available()) await triggers.open(page)
+      if (!secrets.available()) return
+      if (!parts.owns || parts.owns(page)) children.reattach(page)
+      await triggers.open(page)
     },
+    /** Die Sessions sind neu gelesen: Auslöser, die auf ihren Status warten, versuchen es noch einmal (workflows/28). */
+    listed: triggers.listed,
     list,
     preview,
     start,
@@ -411,15 +446,4 @@ export function createRunMonitor(parts: Parts) {
     saveSecret,
     revoke: policy.revoke
   }
-}
-
-function sameCheck(left: RepeatInput, right: RepeatInput) {
-  return (
-    left.path === right.path &&
-    left.hash === right.hash &&
-    left.index === right.index &&
-    left.id === right.id &&
-    left.version === right.version &&
-    left.head === right.head
-  )
 }

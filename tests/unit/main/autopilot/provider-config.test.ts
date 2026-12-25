@@ -117,6 +117,19 @@ describe('Autopilot-Konfiguration mit Anbieter-Wahl', () => {
     expect(messagesFor('de').autopilot.tickets.causes['flag-unknown']).toBe('Flag unbekannt')
   })
 
+  it('nennt am Ticket ein fehlendes Programm des Anbieters (cli-aufrufe/53)', async () => {
+    const { deps } = startDependencies(vi.fn<ClaudeProcess['runClaude']>(started))
+    deps.turnsFor = () => ({
+      async *startTurn() {
+        yield { kind: 'failure', reason: 'not-installed' }
+      }
+    })
+    const result = await startTicketUnattended(deps, environment, TICKET, { provider: 'gemini' })
+    expect(result).toEqual({ reason: 'start-failed', failure: 'not-installed', worktree })
+    expect(startCause({ reason: 'start-failed', failure: 'not-installed' })).toBe('not-installed')
+    expect(messagesFor('de').autopilot.tickets.causes['not-installed']).toBe('Programm fehlt')
+  })
+
   it('jeder andere Grund des Turns bleibt ein gescheiterter Aufruf', async () => {
     const { deps } = startDependencies(vi.fn<ClaudeProcess['runClaude']>(started))
     deps.turnsFor = () => ({

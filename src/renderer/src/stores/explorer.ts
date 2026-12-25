@@ -90,7 +90,7 @@ export const useExplorerStore = defineStore('explorer', () => {
     const drawer = useDrawerStore()
     const view = useViewStore()
     sidebar.setArea(environment.path, 'explorer')
-    if (view.page === 'settings') void view.navigate([{ type: 'grid' }, { type: 'unpark' }])
+    if (view.page === 'settings') void view.navigate(view.arrangement ? { type: 'workspace' } : { type: 'grid' })
     if (drawer.narrow) drawer.show('toggle')
     else sidebar.setCollapsed(false)
     reveal(path, folder)

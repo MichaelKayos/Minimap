@@ -2,8 +2,8 @@
 import { useTemplateRef } from 'vue'
 import type { RecentEnvironment } from '../../../../shared/environment'
 import type { WindowNotice } from '../../../../shared/contract/app'
-import { useMessages } from '../../composables/use-i18n'
-import type { ActionFailure } from '../../start/start-page'
+import { useStartMessages } from '../../composables/use-start-i18n'
+import { failureText, type ActionFailure } from '../../start/start-page'
 import ErrorDetails from '../ui/ErrorDetails.vue'
 import LoadingNotice from '../ui/LoadingNotice.vue'
 
@@ -15,10 +15,12 @@ defineProps<{
   forgotten: RecentEnvironment | undefined
   overviewFailed: boolean
   busy: boolean
+  /** Es entsteht gerade ein Sandbox-Projekt; nur mit `busy`. */
+  creatingSandbox: boolean
 }>()
 defineEmits<{ closeNotice: []; closeFailure: []; undo: []; retry: [] }>()
 
-const t = useMessages()
+const t = useStartMessages()
 const undoButton = useTemplateRef<HTMLButtonElement>('undoButton')
 /** Nach dem letzten entfernten Eintrag landet der Fokus hier. */
 defineExpose({
@@ -38,8 +40,8 @@ defineExpose({
       </button>
     </div>
     <div v-if="actionFailure" class="notice error" role="alert">
-      <p>{{ t.start[actionFailure.action](actionFailure.error.text) }}</p>
-      <ErrorDetails :error="actionFailure.error" />
+      <p>{{ failureText(t, actionFailure) }}</p>
+      <ErrorDetails v-if="actionFailure.error" :error="actionFailure.error" />
       <button type="button" class="button quiet" @click="$emit('closeFailure')">
         {{ t.environment.view.closeNotice }}
       </button>
@@ -54,7 +56,7 @@ defineExpose({
     </p>
   </div>
   <!-- Neben dem Kasten, nicht darin: Nur für Vorleser, die Liste darf dabei nicht rutschen. -->
-  <LoadingNotice v-if="busy" class="visually-hidden" :label="t.start.opening" />
+  <LoadingNotice v-if="busy" class="visually-hidden" :label="creatingSandbox ? t.sandbox.creating : t.start.opening" />
 </template>
 
 <style scoped>

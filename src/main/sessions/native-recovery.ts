@@ -1,6 +1,6 @@
 import type { NativeAgentProvider, NativeReply } from '../ports/native-agent-provider'
 import type { NativeEvent, NativeSnapshot } from '../../shared/sessions/native-session'
-import { permittedNativeProfiles, type NativeAnswer } from '../../shared/sessions/native-provider'
+import { permittedNativeProfiles, type NativeAnswer, type NativeResume } from '../../shared/sessions/native-provider'
 import type { NativeDraft } from '../../shared/contract/native'
 import type { NativeReason } from '../../shared/sessions/native-values'
 import { grantFor } from '../../shared/sessions/native-grants'
@@ -13,12 +13,31 @@ export function claimReason(reason: NativeReason): NativeReason {
 
 type Active = Extract<NativeSnapshot, { phase: 'active' }>
 
-export function sameThread(before: NativeSnapshot, after: NativeSnapshot) {
+/**
+ * Setzt den Thread über den Anbieter fort, wenn Anbieter und Konto noch passen. `empty`: Minimap kennt keinen Auftrag
+ * (cli-aufrufe/58). Ob die Antwort zum Gespräch gehört, prüft `sameThread`.
+ */
+export async function resumeThread(
+  provider: NativeAgentProvider,
+  before: NativeSnapshot,
+  { cwd, empty }: { cwd: NativeResume['cwd']; empty: boolean },
+  emit: (event: NativeEvent) => void
+): Promise<NativeReply<NativeSnapshot>> {
+  const { providerId, accountId, threadId, sessionId, sequence, lastRun } = before
+  if (providerId !== provider.id) return { reason: 'unsupported' }
+  const access = await provider.connection()
+  if (access.state !== 'ready') return { reason: access.reason }
+  if (accountId !== access.accountId) return { reason: 'wrong-account' }
+  return provider.resume({ accountId, threadId, sessionId, sequence, lastRun, cwd, ...(empty && { empty }) }, emit)
+}
+
+/** `empty`: Ein Gespräch ohne Auftrag darf der Anbieter auf einem neuen Thread fortsetzen (cli-aufrufe/58). */
+export function sameThread(before: NativeSnapshot, after: NativeSnapshot, empty = false) {
   return (
     before.sessionId === after.sessionId &&
     before.providerId === after.providerId &&
     before.accountId === after.accountId &&
-    before.threadId === after.threadId &&
+    (empty || before.threadId === after.threadId) &&
     before.sequence === after.sequence
   )
 }

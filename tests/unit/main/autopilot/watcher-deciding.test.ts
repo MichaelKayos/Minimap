@@ -67,4 +67,21 @@ describe('Wächter: Lauf wartet auf eine Entscheidung (Q94)', () => {
     expect(lastRun(w)).toMatchObject({ result: 'needs-you' })
     expect(lastRun(w)?.end).toBeUndefined()
   })
+
+  it('nennt den Grund, wenn die freigegebene Entscheidung nicht hinausging, auch hängengeblieben, bis die Session arbeitet', async () => {
+    const w = await runningTicket()
+    const look = async () => {
+      await w.listed()
+      await settled()
+      return lastRun(w)
+    }
+    w.idle('01')
+    w.deciding.push('s-01')
+    await look()
+    w.deciding.length = 0
+    w.unsent.push({ id: 'release-1', sessionId: 's-01', failure: 'flag-unknown' })
+    expect(await look()).toMatchObject({ result: 'needs-you', failure: 'flag-unknown' })
+    w.refresh()
+    expect(await look()).toMatchObject({ result: 'stuck', failure: 'flag-unknown' })
+  })
 })

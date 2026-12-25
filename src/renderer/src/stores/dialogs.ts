@@ -3,7 +3,7 @@ import { computed, shallowRef } from 'vue'
 import { renameBlock, type Session } from '../../../shared/session'
 import { api } from '../app/api'
 import { followOnce } from '../composables/use-followers'
-import { m } from '../composables/use-i18n'
+import { startText } from '../composables/use-start-i18n'
 import { useOverlay } from '../composables/use-overlay'
 import type { DialogPreset } from '../sessions/dialog-preset'
 import { followCommands } from '../menus/window-commands'
@@ -17,6 +17,24 @@ export type BoardDialog =
   | { kind: 'new-ticket' | 'new-bug' | 'sunset' | 'edit-feature' }
   /** „Anforderungen importieren …“ aus der Kopfzeile des Feature Backlogs oder der Suche (workflow-board/62). */
   | { kind: 'import' }
+  /** „Neues Release …“ (releases/04). */
+  | { kind: 'new-release' }
+  /** „Speichern …“ auf der Planungsfläche: der Diff der betroffenen Release-Dateien (releases/07). */
+  | { kind: 'save-releases' }
+  /** „Speichern …“ auf der Seite eines Releases: der Diff dieser Datei (releases/08). */
+  | { kind: 'save-release'; fileName: string }
+  /** „Veröffentlichen …“ auf der Seite eines offenen Releases (releases/05). */
+  | { kind: 'publish-release'; fileName: string }
+  /** „Neues Ticket …“ auf der Bahn eines Releases (releases/09). */
+  | { kind: 'new-release-ticket'; fileName: string }
+  /** „Kriterium hinzufügen …“ im Reiter „Freigabe“ eines Releases (releases/10). */
+  | { kind: 'add-criterion'; fileName: string }
+  /** „Entwurf erzeugen“ und „Neu erzeugen …“ im Reiter „Release Notes“: der Diff des Abschnitts (releases/11). */
+  | { kind: 'release-notes'; fileName: string }
+  /** „Meldung zuordnen …“ im Reiter „Meldungen“ eines veröffentlichten Releases (releases/12). */
+  | { kind: 'assign-follow-up'; fileName: string }
+  /** Eine Meldung entfernen: der Diff ohne `ticket` (`<bereich>/NN`, releases/12). */
+  | { kind: 'remove-follow-up'; fileName: string; ticket: string }
   /** „Neues Feature“, in `epic` (⋯-Menü der Epic-Karte); sonst im geöffneten Epic. */
   | { kind: 'new-feature'; epic?: string | undefined }
   | { kind: 'epic'; epic: EpicDialog }
@@ -76,6 +94,10 @@ export interface ConfirmQuestion {
   body?: string | undefined
   /** Der Knopf für Ja, etwa „Beenden“. */
   action: string
+  /** Der längste Text, den `action` noch bekommt: So viel Platz hat der Knopf von Anfang an, und keiner rückt. */
+  actionRoom?: string | undefined
+  /** Die Erklärung kommt noch: Ja ist gesperrt, vorgewählt ist „Abbrechen“, und die fertige wird vorgelesen. */
+  pending?: boolean | undefined
   /** Ja zerstört etwas: Der Knopf ist rot, vorgewählt ist „Abbrechen“. Sonst ist Ja vorgewählt. */
   destructive?: boolean | undefined
   /** Eine Kennung als Klasse am Dialog, etwa `stop-question` (Stile, E2E). */
@@ -129,7 +151,7 @@ export const useDialogsStore = defineStore('dialogs', () => {
 
   /** Öffnet den Dialog „Umbenennen“, wenn das bei der Session gerade geht. */
   function openRename(session: Session): void {
-    if (!renameBlock(session, m())) show({ kind: 'rename', sessionId: session.id })
+    if (!renameBlock(session, startText())) show({ kind: 'rename', sessionId: session.id })
   }
 
   /**
@@ -202,7 +224,7 @@ export const useDialogsStore = defineStore('dialogs', () => {
       void confirm({
         title: message,
         body: detail,
-        action: m().sessionDialogs.stop.stop,
+        action: startText().sessionDialogs.stop.stop,
         destructive: true,
         name: 'stop-question'
       }).then((confirmed) => api.sessions.answerStop({ requestId, confirmed }))

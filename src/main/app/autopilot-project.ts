@@ -17,11 +17,12 @@ export function trustedProject(input: unknown, roots: string[], platform: PathPl
   )
 }
 
-export async function trust(parts: AppParts, root: string) {
+/** `folder`: der Ordner eines weiteren Kontos; dort liegt seine eigene `.claude.json`. Ohne gilt das erste Konto. */
+export async function trust(parts: AppParts, root: string, folder?: string) {
   const { platform } = parts
   const main = await gitStartChecks(parts, root).mainFolder()
   if (!main) return false
-  const configured = (await platform.shellVariables(['CLAUDE_CONFIG_DIR'])).CLAUDE_CONFIG_DIR
+  const configured = folder ?? (await platform.shellVariables(['CLAUDE_CONFIG_DIR'])).CLAUDE_CONFIG_DIR
   const path = join(configured || homedir(), '.claude.json')
   const raw: unknown = JSON.parse(await readFile(path, 'utf8'))
   return trustedProject(raw, [root, main], pathPlatformFor(platform.id))

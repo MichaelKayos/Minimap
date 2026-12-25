@@ -1,15 +1,17 @@
 import { describe, expect, it } from 'vitest'
 import type { HistoryEntry } from '@src/shared/session'
 import {
+  besideRequest,
   canTakeOver,
   groupHistory,
   awayFromEnd,
   isAtEnd,
-  liveLine,
   mergeRendered,
+  readingPlace,
   toolLabel,
   toolSummary,
-  topLineIndex
+  topLineIndex,
+  waitingRequest
 } from '@src/renderer/src/sessions/reading'
 
 describe('canTakeOver', () => {
@@ -18,6 +20,45 @@ describe('canTakeOver', () => {
     expect(canTakeOver({ location: 'terminal', hostApp: 'vscode' })).toBe(false)
     expect(canTakeOver({ location: 'background', hostApp: undefined })).toBe(false)
     expect(canTakeOver(undefined)).toBe(false)
+  })
+})
+
+describe('waitingRequest (remote-control/06)', () => {
+  const question = { question: 'Wann?', options: [{ label: 'Nachts' }] }
+  const asked: HistoryEntry[] = [
+    { kind: 'message', role: 'assistant', text: 'Eine Vorgabe fehlt.' },
+    { kind: 'tool', name: 'AskUserQuestion', subagent: false, questions: [question] }
+  ]
+  const waits = { status: 'needs-you', waitingFor: 'permission prompt' } as const
+
+  it('nennt die offenen Fragen aller Aufrufe', () => {
+    expect(waitingRequest(waits, [...asked, asked[1]!])?.questions).toEqual([question, question])
+  })
+
+  it('nennt ohne Frage nur den Grund, auch einen unbekannten', () => {
+    const plain = asked.slice(0, 1)
+    expect(waitingRequest(waits, plain)).toEqual({
+      questions: [],
+      reason: 'wartet auf deine Erlaubnis',
+      answerable: true
+    })
+    expect(waitingRequest({ ...waits, waitingFor: 'rate-limited' }, plain)?.answerable).toBe(false)
+    expect(waitingRequest({ ...waits, waitingFor: 'plan review' }, plain)?.reason).toBe('wartet auf: plan review')
+    expect(waitingRequest({ status: 'needs-you' }, plain)).toBeUndefined()
+  })
+
+  it('gilt nur, solange die Session wartet', () => {
+    for (const status of ['running', 'free', 'ended'] as const) {
+      expect(waitingRequest({ ...waits, status }, asked)).toBeUndefined()
+    }
+    expect(waitingRequest(undefined, asked)).toBeUndefined()
+  })
+
+  it('nimmt aus dem Verlauf, was die Karte fragt, und nur das', () => {
+    const read: HistoryEntry = { kind: 'tool', name: 'Read', subagent: false }
+    const history = [...asked, read]
+    expect(besideRequest(history, waitingRequest(waits, history))).toEqual([asked[0], read])
+    expect(besideRequest(history, undefined)).toBe(history)
   })
 })
 
@@ -121,7 +162,12 @@ describe('mergeRendered', () => {
 
 describe('groupHistory', () => {
   const message = (text: string): HistoryEntry => ({ kind: 'message', role: 'assistant', text })
-  const tool = (name: string, subagent = false): HistoryEntry => ({ kind: 'tool', name, subagent })
+  const tool = (name: string, subagent = false, target?: string): HistoryEntry => ({
+    kind: 'tool',
+    name,
+    subagent,
+    target
+  })
 
   it('fasst Werkzeuge hintereinander zu einer Zeile zusammen und zählt sie je Name', () => {
     const rows = groupHistory([tool('Read'), tool('Edit'), tool('Read', true), message('x'), tool('Bash')])
@@ -141,6 +187,28 @@ describe('groupHistory', () => {
   it('stellt Werkzeuge von MCP-Servern hinter die eingebauten', () => {
     const [row] = groupHistory([tool('mcp__ccd_turn__update_plan'), tool('Read'), tool('Edit')])
     expect(row).toMatchObject({ tools: [{ name: 'Read' }, { name: 'Edit' }, { name: 'mcp__ccd_turn__update_plan' }] })
+  })
+
+  it('behält jeden Aufruf mit seinem Ziel in der Reihenfolge der Aufrufe (remote-control/05)', () => {
+    const [row] = groupHistory([
+      tool('mcp__plan__update', false, 'eins'),
+      tool('Read', false, 'a.ts'),
+      tool('Edit'),
+      tool('Read', false, 'a.ts')
+    ])
+    expect(row).toMatchObject({
+      calls: [
+        { name: 'mcp__plan__update', target: 'eins' },
+        { name: 'Read', target: 'a.ts' },
+        { name: 'Edit' },
+        { name: 'Read', target: 'a.ts' }
+      ],
+      tools: [{ name: 'Read', count: 2 }, { name: 'Edit' }, { name: 'mcp__plan__update' }]
+    })
+  })
+
+  it('zählt die Schlüssel ab der Stelle des Ausschnitts, damit Älteres davor sie nicht verschiebt', () => {
+    expect(groupHistory([message('a'), tool('Read')], 7).map((row) => row.key)).toEqual([7, 8])
   })
 
   it('lässt Nachrichten unberührt und gibt für nichts nichts', () => {
@@ -170,16 +238,17 @@ describe('toolLabel und toolSummary', () => {
   })
 })
 
-describe('liveLine (infrastructure/24)', () => {
-  it('nennt am Ende, was die Session tut; bei „braucht dich“, worauf sie wartet', () => {
-    expect(liveLine({ status: 'running' }, true, 'Antworte dort.')).toMatchObject({ status: 'running' })
-    const waiting = liveLine({ status: 'needs-you', waitingFor: 'Freigabe' }, true, 'Antworte dort.')
-    expect(waiting?.detail).toMatch(/^[A-ZÄÖÜ].*\. Antworte dort\.$/)
+describe('readingPlace', () => {
+  it('nennt den Ort einer Session, in die Minimap nicht schreibt', () => {
+    expect(readingPlace({ location: 'terminal', status: 'running', hostApp: undefined })).toBe('terminal')
+    expect(readingPlace({ location: 'terminal', status: 'free', hostApp: 'vscode' })).toBe('vscode')
+    expect(readingPlace({ location: 'background', status: 'free', hostApp: undefined })).toBe('background')
+    expect(readingPlace({ location: 'app', status: 'free', hostApp: undefined })).toBe('background')
   })
 
-  it('fehlt bei beendeten Sessions und ohne gezeigten Verlauf', () => {
-    expect(liveLine({ status: 'ended' }, true, '')).toBeUndefined()
-    expect(liveLine({ status: 'running' }, false, '')).toBeUndefined()
-    expect(liveLine(undefined, true, '')).toBeUndefined()
+  it('sagt „beendet“, wenn sie nirgends läuft, auch ohne bekannten Status; ohne Ort nichts', () => {
+    expect(readingPlace({ location: 'nowhere', status: undefined, hostApp: undefined })).toBe('ended')
+    expect(readingPlace({ location: undefined, status: 'ended', hostApp: undefined })).toBe('ended')
+    expect(readingPlace({ location: undefined, status: 'running', hostApp: undefined })).toBeUndefined()
   })
 })

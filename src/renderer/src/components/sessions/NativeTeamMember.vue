@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import type { TeamMember, TeamEvidence } from '../../../../shared/sessions/native-team'
+import { isProjectStop } from '../../../../shared/cli-calls/types'
 import { useMessages } from '../../composables/use-i18n'
 import { providerName } from '../../sessions/session-identity'
 import { api } from '../../app/api'
@@ -9,6 +10,11 @@ const props = defineProps<{ member: TeamMember; disabled: boolean }>()
 defineEmits<{ open: []; stop: []; pick: [items: string[]] }>()
 const messages = useMessages()
 const t = computed(() => messages.value.nativeTeam)
+const failure = computed(() => {
+  const { failure: reason } = props.member
+  if (isProjectStop(reason)) return messages.value.failures.refusals[reason]
+  return reason === 'busy' ? t.value.conflict : t.value.failed
+})
 const proof = ref<TeamEvidence>()
 const loading = ref(false)
 const failed = ref(false)
@@ -42,7 +48,7 @@ async function inspect() {
     <p>{{ providerName(member.providerId, messages.providerSettings) }} · <bdi>{{ member.cwd }}</bdi></p>
     <p v-if="member.pending">{{ t.pending }} · {{ member.pending }}</p>
     <p v-if="member.activity" class="truncate" :title="member.activity">{{ member.activity }}</p>
-    <p v-if="member.failure" role="alert">{{ member.failure === 'busy' ? t.conflict : t.failed }}</p>
+    <p v-if="member.failure" role="alert">{{ failure }}</p>
     <details v-if="member.result">
       <summary>{{ t.result }}</summary>
       <pre>{{ member.result }}</pre>

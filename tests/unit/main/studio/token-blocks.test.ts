@@ -53,9 +53,9 @@ describe('Token-Blöcke verknüpfter Prototypen (design-systems/08, D16, D20, D2
     return blocks
   }
 
-  async function putPrototype(fields: Partial<Prototype> = {}): Promise<void> {
+  async function putPrototype(fields: Partial<Prototype> = {}, id = proto): Promise<void> {
     const prototype: Prototype = {
-      id: proto,
+      id,
       name: 'Kundenliste',
       createdAt: '2026-12-18T09:00:00Z',
       source: { kind: 'file', path: source },
@@ -64,7 +64,7 @@ describe('Token-Blöcke verknüpfter Prototypen (design-systems/08, D16, D20, D2
     }
     const folder = join(env, '.minimap', 'studio', 'prototypes')
     await mkdir(folder, { recursive: true })
-    await writeFile(join(folder, `${proto}.json`), prototypeText(prototype)!)
+    await writeFile(join(folder, `${id}.json`), prototypeText(prototype)!)
   }
 
   async function putSource(text: string, root: string = env): Promise<void> {
@@ -241,6 +241,71 @@ describe('Token-Blöcke verknüpfter Prototypen (design-systems/08, D16, D20, D2
     status = 'free'
     await new Promise((resolve) => setTimeout(resolve, 80))
     expect(await sourceOf()).toBe(before)
+  })
+
+  /**
+   * Zwei Prototypen warten auf `newer`; die Session wird frei, und der Versuch für den ersten steht bei der
+   * Frage, ob sie frei ist, bis `release`. `updated` nennt je fertigem
+   * Schreibversuch die Datei und ob er schrieb.
+   */
+  async function heldAttempt() {
+    const second = { id: 'pr-01m9fh5nt0garhjtdj', path: 'proto/zwei.html' }
+    await putPrototype({ source: { kind: 'file', path: second.path } }, second.id)
+    await writeFile(join(env, second.path), page(tokenBlock(ds, css)))
+    assigned = { [proto]: session, [second.id]: session }
+    status = 'running'
+    // Das Nachsehen beginnt erst, wenn beide warten: Es versucht den ersten und hat den zweiten noch vor sich.
+    let lookNow = () => {}
+    const looking = new Promise<void>((resolve) => (lookNow = resolve))
+    const listedNow = async () => {
+      await looking
+      return { status: 'free' as const }
+    }
+    let release = () => {}
+    const gate = new Promise<void>((resolve) => (release = resolve))
+    let held = false
+    const listedAfresh = async () => {
+      if (status !== 'free') return { status: 'running' as const }
+      held = true
+      await gate
+      return { status: 'free' as const }
+    }
+    const updated: { entry: string; written: boolean }[] = []
+    const files: EnvironmentFiles = {
+      ...environmentFiles,
+      update: (async (...given: Parameters<EnvironmentFiles['update']>) => {
+        const result = await environmentFiles.update(...given)
+        updated.push({ entry: given[1], written: 'written' in result && result.written })
+        return result
+      }) as EnvironmentFiles['update']
+    }
+    const own = create({ files, listedAfresh, listedNow })
+    expect(await own.sync(env, tokens())).toEqual([proto, second.id])
+    status = 'free'
+    lookNow()
+    await vi.waitFor(() => expect(held).toBe(true), settled)
+    return { own, release, updated, secondOf: () => readFile(join(env, second.path), 'utf8') }
+  }
+
+  it('verlieren die Tokens ihre Gültigkeit, während ein Versuch läuft, schreibt er nicht mehr (14)', async () => {
+    const { own, release, updated, secondOf } = await heldAttempt()
+    expect(await own.sync(env, new Map())).toEqual([])
+    release()
+    // `changed` meldet das Nachsehen erst, wenn es mit beiden Wartenden fertig ist.
+    await vi.waitFor(() => expect(changed).toHaveBeenCalledWith(env), settled)
+    expect(await sourceOf()).toBe(page(tokenBlock(ds, css)))
+    expect(await secondOf()).toBe(page(tokenBlock(ds, css)))
+    expect(updated).toEqual([{ entry: source, written: false }])
+  })
+
+  it('kommen neuere gültige Tokens, während ein Versuch läuft, stehen danach sie in der Datei (14)', async () => {
+    const { own, release, secondOf } = await heldAttempt()
+    const newest = css.replace('#2e86de', '#aa0055')
+    const synced = own.sync(env, tokens(newest))
+    release()
+    expect(await synced).toEqual([])
+    expect(await sourceOf()).toBe(page(tokenBlock(ds, newest)))
+    expect(await secondOf()).toBe(page(tokenBlock(ds, newest)))
   })
 
   it('„Tokens warten“ übersteht einen Neustart: abgeleitet aus dem Block in der Datei', async () => {

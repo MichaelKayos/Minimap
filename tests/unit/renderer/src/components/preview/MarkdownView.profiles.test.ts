@@ -3,7 +3,7 @@ import { flushPromises } from '@vue/test-utils'
 import { createFakeApi } from '@tests/unit/fake-api'
 import { mountWithApp } from '@tests/unit/mount'
 import MarkdownView from '@src/renderer/src/components/preview/MarkdownView.vue'
-import { renderMessageMarkdown } from '@src/renderer/src/preview/markdown'
+import { renderMessageMarkdown } from '@src/renderer/src/preview/markdown-message'
 import { runJob } from '@src/renderer/src/preview/run-job'
 
 const hint = '> [!WARNING]- <script>Test</script>\n> Inhalt'

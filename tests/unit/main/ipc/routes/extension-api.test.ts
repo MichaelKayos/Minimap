@@ -34,7 +34,7 @@ function setup(focused: typeof window | null = window) {
     'CLAUDE.md': 'regeln',
     '.minimap/extension-settings/andere.json': '{}'
   })
-  // Verweise kennt der Fake nicht: Jeder Eintrag ist sein eigenes Ziel. Links prüft `extension-api-links.test.ts`.
+  // Verweise kennt der Fake nicht: Jeder Eintrag ist sein eigenes Ziel. Links prüft `extension-api-links.platform.test.ts`.
   const files = {
     ...memory,
     resolve: async (_at: AbsolutePath, entry: unknown) => ({

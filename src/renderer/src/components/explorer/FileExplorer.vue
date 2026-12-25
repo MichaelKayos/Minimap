@@ -11,10 +11,13 @@ import { entryMention } from '../../terminal/mention'
 import { isWithin } from '../../../../shared/explorer-delete'
 import { useDeletingStore } from '../../stores/deleting'
 import { useExplorerStore } from '../../stores/explorer'
+import { useAgentMarksStore } from '../../stores/agent-marks'
 import { useStartReportStore } from '../../stores/start-report'
 import { useDragStore } from '../../stores/drag'
 import { useEntryMenuStore } from '../../stores/entry-menu'
 import { useViewStore } from '../../stores/view'
+import { useViewTabsStore } from '../../stores/view-tabs'
+import { useViewOpenStore } from '../../stores/view-open'
 import { siblingPlaces } from '../../explorer/explorer-keys'
 import ExplorerEntryRow from './ExplorerEntryRow.vue'
 import ExplorerHeader from './ExplorerHeader.vue'
@@ -33,7 +36,10 @@ const startReport = useStartReportStore()
 const drag = useDragStore()
 const entryMenu = useEntryMenuStore()
 const mainView = useViewStore()
+const mainViewOpen = useViewOpenStore()
+const mainViewTabs = useViewTabsStore()
 const deleting = useDeletingStore()
+const marks = useAgentMarksStore()
 const t = useMessages()
 /** macOS wählt mit Cmd einzeln dazu und löscht mit Cmd+Rücktaste, die anderen mit Strg und Entf. */
 const isMac = api.host.id === 'darwin'
@@ -71,11 +77,20 @@ const { clicked, pointed, dragStarted } = explorerPointer(
   {
     focusTree: () => tree.value?.focus({ preventScroll: true }),
     toggle: (path) => store.toggle(path),
-    showFile: (path) => mainView.showDetail({ kind: 'file', path }),
+    showFile: (path) => mainViewOpen.showAlone({ kind: 'file', path }),
     opened: (path) => emit('open-file', path),
     fileDragStarted: (path) => drag.fileDragStarted(path)
   }
 )
+/**
+ * Ein Mittelklick auf eine Datei öffnet sie in einem neuen Tab (app-rahmen/92). Mod+Klick bleibt hier Auswahl
+ * (`explorerPointer`), darum nur der Mittelklick und „In neuem Tab öffnen“ im Menü.
+ */
+function middleClicked(event: MouseEvent, row: { path: string; kind: 'file' | 'folder' }): void {
+  if (event.button !== 1 || row.kind !== 'file') return
+  event.preventDefault()
+  void mainViewTabs.openInNewTab({ content: { kind: 'file', path: row.path } })
+}
 const { navigate, showMenu } = useExplorerKeys(viewport, choice, {
   rows: () => store.rows,
   entryPaths: () => entryPaths.value,
@@ -119,7 +134,7 @@ function mentionOf(row: EntryRow): string | undefined {
 
 /** Die Datei steht schon in einem Feld: Sie bleibt dort, ein Klick macht das Feld aktiv. */
 function inField(row: EntryRow): boolean {
-  return row.kind === 'file' && mainView.filesInPanes.has(row.path)
+  return row.kind === 'file' && mainViewTabs.filesInPanes.has(row.path)
 }
 
 const titleOf = (row: EntryRow): string => rowTitle(row, t.value.files.explorer)
@@ -192,6 +207,7 @@ defineExpose({ focusTree: () => tree.value?.focus() })
             :aria-expanded="expandedState(row)"
             :aria-description="inField(row) ? t.files.explorer.inFieldHint : undefined"
             :title="titleOf(row)"
+            :data-agent-mark="marks.file(row.path)"
             :style="{ height: `${ROW_HEIGHT}px`, '--depth': row.depth }"
             :draggable="isDraggable(row)"
             :name="row.name"
@@ -207,6 +223,7 @@ defineExpose({ focusTree: () => tree.value?.focus() })
             @dragstart="dragStarted($event, row)"
             @dragend="drag.fileDragEnded"
             @click="pointed($event, row)"
+            @auxclick="middleClicked($event, row)"
             @contextmenu.prevent="showMenu(row)"
           />
         </template>

@@ -72,6 +72,36 @@ describe('autopilotSummary', () => {
     expect(summary).toMatchObject({ tone: 'paused', reason: '3 Starts gescheitert' })
   })
 
+  it('angehalten nach Grenzstopps nennt die Läufe (laufgrenzen/05)', () => {
+    const summary = autopilotSummary(view({ paused: { reason: 'limit-stops', at: 1 } }), columns)
+    expect(summary).toMatchObject({ tone: 'paused', reason: '3 Läufe an Grenze gestoppt' })
+  })
+
+  it('wartet auf das Limit des Kontos statt die Spalte zu nennen, ohne Zeitpunkt bis „Fortsetzen“ (mehrere-konten/10)', () => {
+    const until = new Date().setHours(23, 59, 0, 0)
+    const waiting = view({ limit: { until }, running: 1, pickable: [{ ticket: path('02') }] })
+    expect(autopilotSummary(waiting, columns)).toEqual({
+      tone: 'on',
+      running: '1 von 1 läuft',
+      queue: 'wartet · Limit bis 23:59',
+      reason: undefined
+    })
+    expect(autopilotSummary(view({ limit: {} }), columns)).toMatchObject({
+      queue: 'wartet · Limit erreicht',
+      held: true
+    })
+    expect(autopilotSummary(view({ on: false, limit: {} }), columns)?.queue).toBeUndefined()
+  })
+
+  it('nennt, was das Konto vom Nutzer braucht, statt der Spalte (mehrere-konten/04, 08)', () => {
+    const summary = autopilotSummary(view({ account: 'signed-out', pickable: [{ ticket: path('02') }] }), columns)
+    expect(summary).toMatchObject({ tone: 'on', queue: 'braucht dich · Abgemeldet' })
+    expect(summary?.held).toBeUndefined()
+    expect(autopilotSummary(view({ account: 'account-missing', limit: {} }), columns)?.queue).toBe(
+      'braucht dich · Konto fehlt'
+    )
+  })
+
   it('aus geht vor „angehalten“', () => {
     expect(autopilotSummary(view({ on: false, paused: { reason: 'start-failures', at: 1 } }), columns)?.tone).toBe(
       'off'
@@ -166,6 +196,17 @@ describe('ticketSections', () => {
       expect.objectContaining({ result: 'prepare-failed', at: 50, output: 'npm ci\nExit 1', worktree: '/w/alpha-02' }),
       expect.objectContaining({ result: 'stuck', at: undefined, output: undefined, worktree: '/w/alpha-03' })
     ])
+  })
+
+  it.each([
+    ['account-missing', 'Konto fehlt'],
+    ['account-duplicate', 'Konto doppelt'],
+    ['signed-out', 'Abgemeldet'],
+    ['rate-limited', 'Limit erreicht']
+  ] as const)('hielt das Konto den Start an (%s), braucht der Lauf dich, mit dem Grund', (failure, cause) => {
+    const failed = { ticket: path('02'), reason: 'start-failed' as const, failure, at: 50 }
+    const { stuck } = ticketSections(view({ stuck: [{ ticket: path('02'), worktree: '/w/alpha-02', failed }] }), [], [])
+    expect(stuck).toEqual([expect.objectContaining({ result: 'needs-you', cause })])
   })
 
   it('Tickets, deren Worktree fehlt, stehen unter Hängengeblieben, einmal je Ticket, ohne ihre Läufe unter Letzte Läufe', () => {

@@ -18,7 +18,9 @@ const model = v.object({
   size: v.number(),
   tools: v.boolean(),
   thinking: v.boolean(),
-  contextLength: v.nullable(v.number())
+  thinksAlways: v.optional(v.literal(true)),
+  contextLength: v.nullable(v.number()),
+  cloud: v.optional(v.literal(true))
 })
 
 const status = schemaOf<OllamaStatus>()(

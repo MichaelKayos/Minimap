@@ -10,6 +10,7 @@ import { useNoticesStore } from '../../stores/notices'
 import { stopOption, useTerminalsStore } from '../../stores/terminals'
 import { useSessionsStore } from '../../stores/sessions'
 import { useViewStore } from '../../stores/view'
+import { useViewPanesStore } from '../../stores/view-panes'
 import AppIcon from '../ui/AppIcon.vue'
 import MaximizeButton from '../frame/MaximizeButton.vue'
 import PaneMenu from '../frame/PaneMenu.vue'
@@ -35,14 +36,13 @@ const props = defineProps<{
   /** In welchem Feld des Hauptbereichs die Kopfzeile steht. */
   pane?: PaneId | undefined
   reading?: boolean
-  takeOver?: boolean
 }>()
-defineEmits<{ 'take-over': [] }>()
 
 const terminals = useTerminalsStore()
 const inventory = useSessionsStore()
 
 const mainView = useViewStore()
+const mainViewPanes = useViewPanesStore()
 const notices = useNoticesStore()
 const slots = usePluginSlotsStore()
 const t = useMessages()
@@ -117,10 +117,8 @@ const active = computed(() => mainView.isSplit && props.pane !== undefined && ma
           :session-id="sessionId"
         />
         <NativeTerminalLink :id="sessionId" />
-        <button v-if="takeOver" type="button" class="button take-over" @click="$emit('take-over')">
-          {{ t.environment.sessionHeader.takeOver }}
-        </button>
-        <ResumeButton :session="session" />
+        <!-- In der Leseansicht steht „Fortsetzen“ unter dem Verlauf (ReadingDock.vue). -->
+        <ResumeButton v-if="!reading" :session="session" />
         <SplitSessionButton v-if="showSplit" :pane="pane" :disabled="!sessionId" />
         <MaximizeButton :pane="pane" />
         <!-- Bis die Session bekannt ist, steht ⋯ schon da, ausgegraut. -->
@@ -141,7 +139,11 @@ const active = computed(() => mainView.isSplit && props.pane !== undefined && ma
           :stoppable="stoppable"
           :popup="!!sessionId"
         />
-        <PaneCloseButton :pane="pane" :show-close="mainView.canClosePane(pane)" @close="terminals.closePane(pane)" />
+        <PaneCloseButton
+          :pane="pane"
+          :show-close="mainViewPanes.canClosePane(pane)"
+          @close="terminals.closePane(pane)"
+        />
       </div>
     </div>
   </header>
@@ -250,16 +252,6 @@ const active = computed(() => mainView.isSplit && props.pane !== undefined && ma
   padding: 3px 7px;
   font-size: var(--text-s);
   white-space: nowrap;
-}
-
-/*
- * „Übernehmen“ hat kein Zeichen: Im schmalen Feld fällt es weg, damit das Statuswort ganz bleibt.
- * Dasselbe Kopieren von `/bg` bietet die Leseansicht darunter (HandoverPanel.vue).
- */
-@container (max-width: 520px) {
-  .actions .take-over {
-    display: none;
-  }
 }
 
 /* „Fortsetzen“ nur noch als Zeichen: Der Name verdrängt sonst den Titel. */

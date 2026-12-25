@@ -8,7 +8,7 @@
  * (`&#58;` statt `:`, gezeigt wird derselbe Doppelpunkt).
  */
 import { folderSlug, headingText } from '../new-markdown'
-import { IMPORTED_BUCKET } from './existing'
+import { IMPORTED_BUCKET } from './bucket'
 import type { PlannedFeature, PlannedTicket } from './plan-model'
 import type { ImportOriginField } from './source'
 import { IMPORTED_FROM, SOURCE_ID } from './existing'

@@ -58,3 +58,6 @@ export function pathProblem(value: string): 'outside' | 'unsupported' | undefine
 
 /** Klein, Ziffern und Bindestriche. Der Ideenordner darf kein unsichtbares Feature werden. */
 export const FEATURE_SLUG = /^(?!ideen$)[a-z0-9]+(?:-[a-z0-9]+)*$/
+
+/** Der Ordner des Features, zu dem ein Ticket unter `<Feature>/issues/` gehört. */
+export const featureFolderOf = (ticket: string): string => ticket.split('/').slice(0, -2).join('/')

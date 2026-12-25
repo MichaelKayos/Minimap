@@ -15,3 +15,5 @@ Das Risiko: Eine Alpha darf ihr Verhalten ohne Ankündigung ändern, und ein Feh
 Bis dahin prüft niemand von selbst, ob es die stabile Fassung schon gibt; wer ein Paket baut, schaut vorher nach (`npm view electron-builder dist-tags`).
 
 Entschieden am 9. Dezember 2026.
+
+**Nachtrag, 23. Dezember 2026.** Die Alpha ist bei `npm audit` nicht mehr sauber: `plist` 3.1.0 (GHSA-rwwr-mcmf-whxp) und `semver` 7.7 (GHSA-rfgr-cjwv-66j6) kamen als Funde dazu. `semver` behebt ein Override. `plist` bleibt, weil die betroffene Funktion in 3.1.0 fehlt; auch 27.0.0-alpha.18 nutzt noch 3.1.0. Einzelheiten stehen unter [Offene Funde](../abhaengigkeiten-aktualisieren.md#offene-funde).

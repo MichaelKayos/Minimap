@@ -28,8 +28,8 @@ async function interrupted() {
     const pending = Object.values((memory.files.get(file) as Record<string, unknown>) ?? {}).some(
       (value) => !!value && typeof value === 'object' && 'pending' in value
     )
-    if (failFinish && file === APP_FILES.reviewNotes && pending) throw Error('Schreibfehler')
-    update(file, change)
+    if (failFinish && file === APP_FILES.reviewNotes && pending) return { ok: false, reason: 'io' } as const
+    return update(file, change)
   })
   const sender = fakePage(2)
   const parts = {

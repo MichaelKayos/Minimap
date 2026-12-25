@@ -1,15 +1,70 @@
 {
-  "claude": "{\"mcpServers\":{\"minimap\":{\"type\":\"stdio\",\"command\":\"/opt/Minimap/minimap\",\"args\":[\"--minimap-mcp-server=minimap\",\"--user-data-dir=/daten/agent-api/server/server\",\"--ozone-platform=headless\"],\"env\":{\"MINIMAP_AGENT_TOKEN\":\"${MINIMAP_AGENT_TOKEN:-}\",\"MINIMAP_AGENT_DOOR\":\"${MINIMAP_AGENT_DOOR:-}\"}}}}",
-  "codex": {
+  "claudeStdin": {
+    "type": "control_request",
+    "request_id": "minimap",
+    "request": {
+      "subtype": "mcp_set_servers",
+      "servers": {
+        "minimap": {
+          "type": "stdio",
+          "command": "/opt/Minimap/minimap",
+          "args": [
+            "--minimap-mcp-server=minimap",
+            "--user-data-dir=/daten/agent-api/server/server",
+            "--ozone-platform=headless"
+          ]
+        }
+      }
+    }
+  },
+  "claudeDatei": {
+    "mcpServers": {
+      "minimap": {
+        "type": "stdio",
+        "command": "/opt/Minimap/minimap",
+        "args": [
+          "--minimap-mcp-server=minimap",
+          "--user-data-dir=/daten/agent-api/server/server",
+          "--ozone-platform=headless"
+        ],
+        "env": {
+          "MINIMAP_AGENT_TOKEN": "TOKEN",
+          "MINIMAP_AGENT_DOOR": "TUER"
+        }
+      }
+    }
+  },
+  "codexThread": {
+    "mcp_servers": {
+      "minimap": {
+        "command": "/opt/Minimap/minimap",
+        "args": [
+          "--minimap-mcp-server=minimap",
+          "--user-data-dir=/daten/agent-api/server/server",
+          "--ozone-platform=headless"
+        ],
+        "env": {
+          "MINIMAP_AGENT_TOKEN": "TOKEN",
+          "MINIMAP_AGENT_DOOR": "TUER"
+        },
+        "cwd": "/projekt",
+        "enabled": true,
+        "default_tools_approval_mode": "approve"
+      }
+    }
+  },
+  "codexTerminal": {
     "mcp_servers.minimap.command": "/opt/Minimap/minimap",
     "mcp_servers.minimap.args": [
       "--minimap-mcp-server=minimap",
       "--user-data-dir=/daten/agent-api/server/server",
       "--ozone-platform=headless"
     ],
+    "mcp_servers.minimap.cwd": "/projekt",
     "mcp_servers.minimap.env_vars": [
-      "MINIMAP_AGENT_TOKEN",
-      "MINIMAP_AGENT_DOOR"
-    ]
+      "MINIMAP_AGENT_TOKEN"
+    ],
+    "mcp_servers.minimap.env.MINIMAP_AGENT_DOOR": "TUER",
+    "mcp_servers.minimap.enabled": true
   }
 }

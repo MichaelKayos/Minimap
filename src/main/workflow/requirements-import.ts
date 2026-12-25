@@ -25,6 +25,7 @@ import {
 import { queueKey, type BoardWrite } from './board'
 import type { SavedEpics } from './import-epics'
 import { namesIn } from './entries'
+import { ensureWithoutFeature } from './without-feature'
 import { ensureRoot } from './write-feature'
 
 /** Ein Epic ohne Platz in der Konfiguration (`MAX_EPICS`); `entry`: sein Titel. */
@@ -67,6 +68,11 @@ class Tally {
     this.progress(++this.done, this.total)
   }
 
+  /** Eine Datei, die der Plan anlegen wollte und die es inzwischen gibt. */
+  present(): void {
+    this.progress(++this.done, this.total)
+  }
+
   failed(reason: FileReason, entry: string): void {
     this.result.failed.push(fileProblem(reason, entry))
     this.progress(++this.done, this.total)
@@ -106,6 +112,27 @@ async function settleNumbers(write: BoardWrite, root: EntryPath, plan: ImportPla
     })
   )
   return { ...plan, features }
+}
+
+/**
+ * Der Plan mit dem Feature „Ohne Feature“ als vorhandenem Ordner: Fehlt er, entsteht er hier, auf demselben Weg wie bei
+ * einem Ticket ohne Feature (`ensureWithoutFeature`). Scheitert das, fallen seine Tickets mit dem Grund weg.
+ */
+async function settleBucket(write: BoardWrite, root: EntryPath, plan: ImportPlan, tally: Tally): Promise<ImportPlan> {
+  const bucket = plan.features.find((feature) => feature.bucket && !feature.existing)
+  if (!bucket) return plan
+  const others = plan.features.filter((feature) => feature !== bucket)
+  const created: string[] = []
+  const reserved = others.map(({ folder }) => folder)
+  const ensured = await ensureWithoutFeature(write, root, created, reserved)
+  if ('reason' in ensured) {
+    tally.featureFailed(bucket, ensured.reason, `${root}/${bucket.folder}`)
+    return { ...plan, features: others }
+  }
+  const spec = created.at(-1)
+  if (spec === undefined) tally.present()
+  else tally.created(spec)
+  return { ...plan, features: [...others, { ...bucket, folder: ensured.folder, existing: true }] }
 }
 
 /**
@@ -228,7 +255,7 @@ export async function writeImport(
       tally.featureFailed(feature, reason, `${write.config.root}/${feature.folder}`)
     return tally.result
   }
-  const settled = await settleNumbers(write, root, writable)
+  const settled = await settleNumbers(write, root, await settleBucket(write, root, writable, tally))
   const links = resolveLinkTargets(settled)
   for (const feature of settled.features) await writeFeature(write, root, feature, labels, links, tally)
   return tally.result

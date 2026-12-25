@@ -1,3 +1,4 @@
+import { savedDiff } from '../../shared/sessions/native-diff'
 import * as v from 'valibot'
 import { transferState } from '../../shared/sessions/native-handoff'
 import { savedDraft } from '../../shared/sessions/native-draft'
@@ -10,6 +11,11 @@ import { cwd, identifier, nativeReason } from '../../shared/sessions/native-valu
 import type { NativeReply } from './native-agent-provider'
 
 export const nativeHistoryEntry = v.strictObject({
+  omittedDiffs: v.optional(
+    v.fallback(v.optional(v.array(v.pipe(v.number(), v.safeInteger(), v.minValue(0)))), undefined)
+  ),
+  verifiedDiffs: v.optional(v.fallback(v.optional(v.array(savedDiff)), undefined)),
+  retainedThrough: v.optional(v.pipe(v.number(), v.safeInteger(), v.minValue(0))),
   mailTools: v.optional(v.literal(true)),
   /** Archiviert (native-agent-sessions/81); ohne Angabe oder bei ungültiger Angabe nicht. */
   archived: v.optional(v.fallback(v.optional(v.literal(true)), undefined)),

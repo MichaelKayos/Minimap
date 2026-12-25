@@ -7,7 +7,7 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { byRole, e2eRoot, expect, page, restartApp, test } from '../../support/harness.mjs'
 import { nordlicht } from '../../support/nordlicht.mjs'
-import { removeDecisions, seedQuiz, useStartState } from './ausgangslage.mjs'
+import { openDecisionsAfterRestart, removeDecisions, seedQuiz, useStartState } from './ausgangslage.mjs'
 
 const main = () => page().getByRole('main')
 const quiz = () => byRole('region', 'Quiz', main())
@@ -38,8 +38,7 @@ nordlicht(({ restartAndOpenProject }) => {
 
     /** Nordlicht öffnen, „Entscheidungen“, das Quiz wählen. */
     async function openQuiz() {
-      await restartAndOpenProject()
-      await byRole('button', 'Entscheidungen', main()).click()
+      await openDecisionsAfterRestart(restartAndOpenProject)
       await byRole('navigation', 'Fragen', main())
         .getByRole('button', { name: /^Fragen im Rahmen/ })
         .click()

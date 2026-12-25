@@ -160,7 +160,7 @@ it('Strg+F fokussiert auf dem Reiter „Aufträge“ das eigene Suchfeld, solang
   expect(search.attributes('aria-keyshortcuts')).toBe('Control+F')
   expect(wrapper.get('.search-field kbd').text()).toBe('Ctrl+F')
   expect(usePageFiltersStore(pinia).has('inbox')).toBe(true)
-  await useViewStore(pinia).navigate([{ type: 'park' }, { type: 'page', kind: 'inbox' }])
+  await useViewStore(pinia).navigate({ type: 'page', kind: 'inbox' })
   const field = document.createElement('input')
   document.body.append(field)
   const event = new KeyboardEvent('keydown', { key: 'f', ctrlKey: true, bubbles: true, cancelable: true })

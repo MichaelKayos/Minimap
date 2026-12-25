@@ -16,14 +16,15 @@ import { guardInput, guardText, USER_TEXT, type GuardRules } from '../guards'
 import type { PromptInput } from '../input'
 import type { PromptReason } from '../reasons'
 import { fillPlaceholders, type PromptTextOf } from '../text-of'
+import type { PromptTextId } from '../texts/ids'
 import type { WireReference } from './references'
 
 export interface OllamaSystem {
   cwd: string
   /** Die Namen der angebotenen Werkzeuge; leer bei einem Modell ohne Werkzeuge (G6). */
   tools: readonly string[]
-  /** Ob Schreiben angeboten ist: nur im Profil mit Einzelfreigabe. */
-  writes: boolean
+  /** Ob Schreiben angeboten ist: gar nicht, mit Einzelfreigabe (`asked`) oder im Agenten-Turn ohne Rückfrage (`free`). */
+  writes: 'none' | 'asked' | 'free'
   /** `AGENTS.md` des Arbeitsordners, wie gelesen; fehlt sie, ohne. */
   agents?: string | undefined
 }
@@ -34,11 +35,17 @@ export interface OllamaSystem {
  */
 const AGENTS_RULES: GuardRules = { limit: 16_000, unit: 'chars', overflow: 'clip', controls: 'strip' }
 
+const WRITE_TEXTS = {
+  none: 'ollama.tools.read-only',
+  asked: 'ollama.tools.approval',
+  free: 'ollama.tools.workspace'
+} as const satisfies Record<OllamaSystem['writes'], PromptTextId>
+
 function toolLines({ tools, writes }: OllamaSystem, text: PromptTextOf): string {
   if (!tools.length) return text('ollama.tools.none')
   return [
     fillPlaceholders(text('ollama.tools.offered'), { names: tools.join(', ') }),
-    text(writes ? 'ollama.tools.approval' : 'ollama.tools.read-only'),
+    text(WRITE_TEXTS[writes]),
     text('ollama.tools.excerpts')
   ].join('\n')
 }

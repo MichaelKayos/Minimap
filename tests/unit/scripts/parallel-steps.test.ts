@@ -2,11 +2,13 @@
 // fertig ist, und scheitern, wenn einer scheitert.
 import { describe, expect, it } from 'vitest'
 import {
-  checkFastSteps,
+  checkFastLanes,
   checkPhases,
   runLane,
+  runLanes,
   runPhases,
   runSteps,
+  skippedLines,
   typecheckSteps
 } from '../../../scripts/lib/parallel-steps.mjs'
 
@@ -77,9 +79,9 @@ describe('typecheckSteps', () => {
   })
 })
 
-describe('checkFastSteps', () => {
+describe('checkFastLanes', () => {
   it('nimmt Typprüfung, oxlint und die betroffenen Tests der Projekte node, node-io, dom, renderer-node, ssr und clickdummy', () => {
-    const steps = checkFastSteps('node', '/r', ['--changed', 'main'])
+    const steps = checkFastLanes('node', '/r', ['--changed', 'main']).flat(2)
     expect(steps.map(({ name }) => name)).toEqual([
       ...typecheckSteps('node', '/r').map(({ name }) => name),
       'oxlint',
@@ -104,6 +106,34 @@ describe('checkFastSteps', () => {
       'clickdummy'
     ])
   })
+
+  it('lässt die Typprüfung aus, wenn kein Code geändert ist, und startet die Tests, die geänderte Doku lesen', () => {
+    const lanes = checkFastLanes('node', '/r', ['--changed'], { code: false, readers: ['tests/unit/a.test.ts'] })
+    const steps = lanes.flat(2)
+    // Zwei Bahnen: Die beiden Vitest-Läufe folgen aufeinander.
+    expect(lanes).toHaveLength(2)
+    expect(steps.map(({ name }) => name)).toEqual([
+      'oxlint',
+      'Vitest (betroffene Tests)',
+      'Vitest (Tests, die geänderte Doku lesen)'
+    ])
+    expect(steps.at(-1)?.args.slice(1, 4)).toEqual(['run', '--passWithNoTests', 'tests/unit/a.test.ts'])
+  })
+
+  it('fährt auf einem kleinen Rechner alles nacheinander, ohne vue-tsc, und nennt es übersprungen (testarchitektur/101)', () => {
+    const lanes = checkFastLanes('node', '/r', ['--changed'], { small: true })
+    expect(lanes).toHaveLength(1)
+    expect(lanes.flat(2).map(({ name }) => name)).toEqual([
+      'Typen: Hauptprozess und Skripte der Tests',
+      'Typen: E2E',
+      'Typen: scripts/',
+      'oxlint',
+      'Vitest (betroffene Tests)'
+    ])
+    expect(skippedLines(['Typen: Oberfläche (vue-tsc)'])).toBe(
+      'Typen: Oberfläche (vue-tsc): übersprungen, prüft die CI\n'
+    )
+  })
 })
 
 describe('checkPhases', () => {
@@ -118,7 +148,7 @@ describe('checkPhases', () => {
   })
 })
 
-describe('runLane und runPhases', () => {
+describe('runLane, runPhases und runLanes', () => {
   const step = (name: string) => ({ name, file: 'node', args: [] })
   const codes: Record<string, number> = { rot: 1 }
   const run = (ran: string[]) => async (s: { name: string }) => {
@@ -152,5 +182,22 @@ describe('runLane und runPhases', () => {
     })
     expect(outcome).toEqual({ ok: true, failed: [] })
     expect(ran.sort()).toEqual(['a', 'b', 'c'])
+  })
+
+  it('fährt mit runLanes jedes Glied trotz eines roten davor, aber nicht den Rest des roten Glieds', async () => {
+    const ran: string[] = []
+    const outcome = await runLanes(
+      [
+        [[step('rot'), step('b')], [step('c')]],
+        [[step('d')], [step('rot')]]
+      ],
+      run(ran),
+      {
+        log: () => {},
+        now: () => 0
+      }
+    )
+    expect(outcome).toEqual({ ok: false, failed: ['rot → b', 'rot'] })
+    expect(ran.sort()).toEqual(['c', 'd', 'rot', 'rot'])
   })
 })

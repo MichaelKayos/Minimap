@@ -108,7 +108,7 @@ function isEntry(node, names) {
 
 /**
  * Nimmt Import und Eintrag der Erweiterung `id` aus dem Text einer Liste: den Import aus `./<id>` (oder `./<id>/contract`,
- * die Liste samt Vertrag) und jedes Element
+ * die Liste samt Vertrag, oder `./<id>/messages`, die Texte) und jedes Element
  * eines Array-Literals (auch als Argument eines Aufrufs wie `checkedPlugins([...])`) oder jede Eigenschaft eines
  * Objekt-Literals nach `id` (`'system-monitor': systemMonitorMain`), die eine Bindung des Imports nennt.
  */
@@ -121,7 +121,7 @@ export function withoutPlugin(text, id) {
     if (
       ts.isImportDeclaration(statement) &&
       ts.isStringLiteral(statement.moduleSpecifier) &&
-      [`./${id}`, `./${id}/contract`].includes(statement.moduleSpecifier.text)
+      [`./${id}`, `./${id}/contract`, `./${id}/messages`].includes(statement.moduleSpecifier.text)
     ) {
       imports += 1
       ranges.push(importRange(text, statement))

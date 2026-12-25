@@ -24,3 +24,4 @@
 
 - 2026-12-20: Gegrillt. Z3 zuerst „eigene Schleife“, nach dem Hinweis zu Abos umentschieden auf Anbieter-Sessions mit kurzen eigenen Modellaufrufen (M3). Kriterium 1 bleibt offen, bis #115 gemergt ist und dort der Nachtrag zu H1, H2 und Ticket 04 steht; die Antworten selbst stehen in M1–M4 und M10.
 - 2026-12-20: `npm run check` (mit `MINIMAP_TEST_WORKERS=4`) scheiterte am ersten Schritt (Abhängigkeiten): In diesem Worktree fehlt `node_modules`, `npm error missing: happy-dom@21.0.4 … vue@3.5.47`, Exitcode 1. Die Änderung ist nur Markdown; die Kriterien sind manuell belegt. Kein CI-Lauf, nichts gepusht.
+- 2026-12-23: Der Nachtrag zu H1, H2 und Ticket 04 ist in PR #115 geschrieben ([Spec](../../agent-harness/spec.md#entscheidungen-grilling-19-dezember-2026), [04](../../agent-harness/issues/04-gemeinsame-bausteine.md)). Kriterium 1 bleibt offen: #115 ist noch nicht gemergt, und die Bestätigung steht dem Nutzer zu.

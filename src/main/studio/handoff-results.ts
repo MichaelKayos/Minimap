@@ -83,6 +83,7 @@ async function markInReview(files: EnvironmentFiles, environment: AbsolutePath, 
 
 class HandoffsOfEnvironment implements Disposable {
   private watches = new Map<AbsolutePath, FileWatch>()
+  private closed = false
   private shown: HandoffView[] = []
   /** Aufträge, deren Hash sich nicht setzen ließ (`changed`), mit der Zahl der Versuche; das Nachsehen liest dann neu. */
   private readonly hashFailures = new Map<string, number>()
@@ -210,6 +211,8 @@ class HandoffsOfEnvironment implements Disposable {
 
   /** Beobachtet `handoffs/` in genau diesen Ordnern, Tiefe 0. */
   private watch(roots: readonly AbsolutePath[]): void {
+    // Schloss das Fenster, während `read` noch las, hielte ein neuer Wächter den Ordner fest, bis die App endet.
+    if (this.closed) return
     for (const [root, watch] of this.watches)
       if (!roots.includes(root)) {
         watch.close()
@@ -227,6 +230,7 @@ class HandoffsOfEnvironment implements Disposable {
   }
 
   dispose(): void {
+    this.closed = true
     this.snapshot.close()
     this.runs.close()
     for (const watch of this.watches.values()) watch.close()

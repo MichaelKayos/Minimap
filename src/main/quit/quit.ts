@@ -7,21 +7,39 @@
  * wird in einem Fenster (app-rahmen/27, siehe quit-question.ts).
  */
 import type { SessionId } from '../../shared/brands'
+import type { QuitSandbox, QuitSandboxAnswer } from '../../shared/sandbox/quitting'
 import { failureOf, type Failure } from '../../shared/failure'
 import { runsInBackground, type Session } from '../../shared/session'
 import { sessionTitle } from '../../shared/session-title'
 import type { Leave } from '../windows'
-import type { QuitQuestionHost, QuitQuestions } from './quit-question'
+import type { WindowConnection } from '../ports/connection'
+import type { QuitQuestionHost, QuitQuestions, QuitReply } from './quit-question'
 import { messages } from '../../shared/i18n/current'
 import { runningOf, stopRunning, type StopDependencies } from './stop'
 import type { Logger } from '../ports/logger'
 import type { WindowRegistry } from '../ports/window-registry'
+
+/** Die Sandbox-Projekte beim Beenden (sandbox-projekt/09, `sandbox/at-quit.ts`). Gelöscht wird erst in den Schritten. */
+interface QuitSandboxes {
+  /** Sieht nach; zu den laufenden Sessions dann die Zeilen und die Sessions, über die keine Zeile entscheidet. */
+  look(): Promise<(running: readonly Session[]) => { rows: QuitSandbox[]; outside: Session[] }>
+  /**
+   * Merkt sich die Antwort und fragt für jede behaltene nach dem Ort. `false`: abgebrochen oder der Ort geht nicht;
+   * geändert ist nichts. Ohne `answers` stimmte der Nutzer nichts zu.
+   */
+  choosePlaces(answers: readonly QuitSandboxAnswer[] | undefined, page: WindowConnection | null): Promise<boolean>
+  /** Schließt die Fenster der behaltenen und verschiebt sie. `false`: Eine blieb, der Nutzer kennt den Grund. */
+  moveKept(transition: symbol): Promise<boolean>
+}
 
 export type QuitDependencies = StopDependencies &
   QuitQuestionHost & {
     /** Die Rückfragen, mit ihrem Zustand aus dem Zusammenbau. */
     leave: Pick<Leave, 'askToLeave' | 'stillAllowed'>
     quitQuestion: Pick<QuitQuestions, 'askQuit'>
+    sandboxes?: QuitSandboxes
+    /** Der Nutzer hat geantwortet und will beenden; ab hier fragt ein weiteres Beenden nicht noch einmal. */
+    decided?(): void
     /** Die Sessions aller offenen Umgebungs-Fenster. */
     openSessions(): Promise<Session[]>
     /** Wie viele Shells aller Fenster gerade ein Programm laufen lassen (terminal/44); sie enden mit der App. */
@@ -120,15 +138,32 @@ export async function mayQuit(deps: QuitDependencies): Promise<boolean> {
   const transition = Symbol()
   if (!(await noUnsavedChanges(deps, transition))) return false
   const valid = () => deps.windows.environmentPages().every(({ page }) => deps.leave.stillAllowed(page, transition))
-  return (await finishQuit(deps, valid)) && valid()
+  return (await finishQuit(deps, valid, transition)) && valid()
 }
 
-async function finishQuit(deps: QuitDependencies, valid: () => boolean): Promise<boolean> {
-  // Sonst endete die App vielleicht vor einem schon verlangten `claude stop`.
-  // Scheitert es, bleibt sie offen; die Meldung kommt vom Fenster.
-  if (!(await deps.terminals.stopsSucceeded())) return false
+/** Was beim Beenden läuft oder ansteht. */
+interface Pending {
+  running: Session[]
+  /** Die Sessions, über die keine Zeile einer Sandbox entscheidet. */
+  outside: Session[]
+  rows: QuitSandbox[]
+  shells: number
+  work: readonly string[]
+  native: number
+}
+
+/** Eine Rückfrage für alles; `undefined`: Es gibt nichts zu fragen. */
+async function askOnce(deps: QuitDependencies, pending: Pending): Promise<QuitReply | undefined> {
+  const { running, outside, rows, shells, work, native } = pending
+  const something = running.length || shells || work.length || native || rows.some(({ stays }) => !stays)
+  if (!something) return undefined
+  const counted = { running: running.length, outside: outside.length, shells, work, native, sandboxes: rows }
+  return deps.quitQuestion.askQuit(counted, deps)
+}
+
+async function pendingOf(deps: QuitDependencies): Promise<Pending> {
   // Ohne Stand keine Rückfrage: Mit der App endet keine Session von selbst.
-  const [running, shells] = await Promise.all([
+  const [running, shells, rowsFor] = await Promise.all([
     runningSessions(deps).catch((error: unknown) => {
       deps.log.error('Laufende Sessions vor dem Beenden lesen', error)
       return []
@@ -137,16 +172,28 @@ async function finishQuit(deps: QuitDependencies, valid: () => boolean): Promise
     deps.runningShells().catch((error: unknown) => {
       deps.log.error('Laufende Programme in Terminals vor dem Beenden lesen', error)
       return 0
-    })
+    }),
+    deps.sandboxes?.look()
   ])
-  const work = deps.runningWork?.() ?? []
-  const native = deps.runningNative?.() ?? 0
-  if (!running.length && !shells && !work.length && !native) return true
-  const choice = await (native
-    ? deps.quitQuestion.askQuit(running.length, deps, shells, work, native)
-    : work.length
-      ? deps.quitQuestion.askQuit(running.length, deps, shells, work)
-      : deps.quitQuestion.askQuit(running.length, deps, shells))
-  if (choice === 'stop') return valid() && stopAll(deps, running)
-  return choice === 'keep'
+  const { rows, outside } = rowsFor?.(running) ?? { rows: [], outside: running }
+  return { running, outside, rows, shells, work: deps.runningWork?.() ?? [], native: deps.runningNative?.() ?? 0 }
+}
+
+async function finishQuit(deps: QuitDependencies, valid: () => boolean, transition: symbol): Promise<boolean> {
+  // Sonst endete die App vielleicht vor einem schon verlangten `claude stop`.
+  // Scheitert es, bleibt sie offen; die Meldung kommt vom Fenster.
+  if (!(await deps.terminals.stopsSucceeded())) return false
+  const pending = await pendingOf(deps)
+  const reply = await askOnce(deps, pending)
+  if (!reply) return true
+  if (reply.choice === 'cancel') return false
+  deps.decided?.()
+  // Zuerst alle Orte: „Abbrechen“ im Ordnerdialog lässt Sessions und Sandboxes, wie sie sind.
+  const { sandboxes } = deps
+  if (sandboxes && !(await sandboxes.choosePlaces(reply.sandboxes, deps.windows.focusedPage()))) return false
+  if (!valid()) return false
+  // Das System nannte alle Sessions, das Fenster nur die ohne Zeile.
+  if (reply.choice === 'stop' && !(await stopAll(deps, reply.sandboxes ? pending.outside : pending.running)))
+    return false
+  return !sandboxes || (valid() && (await sandboxes.moveKept(transition)))
 }

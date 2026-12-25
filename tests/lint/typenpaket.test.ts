@@ -51,6 +51,10 @@ const ALLOWED = [
 const written = () =>
   new Map(files(folder).map((file) => [relative(folder, file).split(sep).join('/'), readFileSync(file, 'utf8')]))
 
+/** Steht in der Meldung, damit sie den Ausweg nennt (infrastructure/31). */
+const stale =
+  'veraltet, neu schreiben mit `MINIMAP_API_TYPES=write npx vitest run --project lint tests/lint/typenpaket.test.ts`'
+
 describe('Typenpaket ohne Repository', () => {
   const types = extensionApiTypes(root)
 
@@ -65,8 +69,8 @@ describe('Typenpaket ohne Repository', () => {
   it('die Deklarationen unter packages/extension-api/types/ sind auf dem Stand von src/shared/', () => {
     // Einmal lesen: je Datei neu gelesen dauert der Vergleich auf einem ausgelasteten Rechner länger als die Zeitgrenze.
     const actual = written()
-    expect([...actual.keys()].sort()).toEqual([...types.keys()].sort())
-    for (const [path, text] of types) expect(actual.get(path), path).toBe(text)
+    expect([...actual.keys()].sort(), stale).toEqual([...types.keys()].sort())
+    for (const [path, text] of types) expect(actual.get(path), `${path} ${stale}`).toBe(text)
   })
 
   it('nur die Deklarationen der Erlaubnisliste: jede weitere Datei lässt den Test scheitern (erweiterungen/34)', () => {

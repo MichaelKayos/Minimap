@@ -8,6 +8,8 @@ import {
   createInboxDispatch,
   createInboxAccess,
   createInboxDelivery,
+  inboxBundling,
+  type BundlePolicy,
   createInboxReadModel,
   createInboxThreadWriter,
   watchInboxAttention
@@ -17,7 +19,7 @@ import type { ProfileProvider } from '../../../../shared/agent-profiles/model'
 import type { AbsolutePath, SessionId } from '../../../../shared/brands'
 import type { AppFiles } from '../../../host'
 import type { AgentProvider } from '../../../ports/agent-provider'
-import type { AutopilotQuestionRuns } from '../../../ports/autopilot-questions'
+import type { AutopilotQuestionRun, AutopilotQuestionRuns } from '../../../ports/autopilot-questions'
 import type { WorkflowDecisions } from '../../../ports/workflow-decisions'
 import type { AutopilotDecisionRuns } from '../../../ports/autopilot-decisions'
 import type { EnvironmentFiles } from '../../../ports/environment-files'
@@ -34,11 +36,14 @@ import type { Terminals } from '../../../terminal'
 import type { Prompts } from '../../../prompts'
 import { appAutopilotDecisions, appAutopilotQuestions } from './autopilot'
 import type { ProviderRegistry, ProviderPolicy } from '../../../providers'
+import type { UnattendedAccount } from '../../../ports/unattended-account'
 import { inboxTurnContext } from './turn-context'
 
 import type { InboxProfile } from '../../../ports/inbox-profile'
 
 type Parts = {
+  /** Kürzere Fenster für den Testbuild; sonst gilt `inboxBundling`. */
+  bundling?: BundlePolicy | undefined
   policy: ProviderPolicy
   data: InboxProfile
   focused: () => AbsolutePath | undefined
@@ -52,14 +57,17 @@ type Parts = {
   appFiles: AppFiles
   agentProvider: AgentProvider
   providers?: ProviderRegistry | undefined
+  unattendedAccount?: UnattendedAccount | undefined
   platform: PlatformId
-  terminals: Pick<Terminals, 'isAttached' | 'withBackgroundLease'>
+  terminals: Pick<Terminals, 'isAttached' | 'withBackgroundLease' | 'stopSession' | 'closeTerminal' | 'isTyping'>
   /** Vor dem Fortsetzen einer gestoppten Session: neues Token für das Studio-Werkzeug (design-studio/24). */
   wake?: ((session: SessionId) => Promise<void>) | undefined
   /** Rahmen und Abschnitte der Turns in der Sprache der App, bei jedem Turn gefragt (cli-aufrufe/18). */
   prompts: Pick<Prompts, 'filled'>
   /** Die Entscheidungen der Interaktionsseiten für wartende Autopilot-Läufe (agent-driven-interactions/22). */
   decisions?: (() => WorkflowDecisions | undefined) | undefined
+  /** Ist der Lauf des Autopiloten zu einer Rückfrage zu Ende (agent-inbox/13)? */
+  ended?: ((root: AbsolutePath, run: AutopilotQuestionRun) => boolean) | undefined
   /** Die Entscheidungsläufe des Autopiloten im Profil (`AutopilotProfile.decisions`). */
   decisionRuns: AutopilotDecisionRuns
 }
@@ -108,7 +116,7 @@ export function createAppInbox(
   parts: Parts,
   openJournal: OpenInboxJournal,
   sessions: () => Sessions,
-  runs?: AutopilotQuestionRuns
+  runs: AutopilotQuestionRuns
 ) {
   const { files, watcher, log, gitFiles, appFiles, agentProvider, terminals } = parts
   /** Der volle HEAD, sobald er feststeht: `undefined` solange nicht, `null` außerhalb eines Repositorys. */
@@ -151,8 +159,8 @@ export function createAppInbox(
   const wrapTurns = (provider: Pick<AgentProvider, 'id' | 'turns' | 'authStatus'>) =>
     provider.turns ? { ...provider, turns: parts.policy.turns(provider.turns, provider.id) } : provider
   const providerFor = parts.providers
-    ? (kind: ProfileProvider) => {
-        const id = inboxProviderId(kind)
+    ? (kind: ProfileProvider, account?: string) => {
+        const id = account ?? inboxProviderId(kind)
         const found = id ? parts.providers?.agent(id) : undefined
         return found ? wrapTurns(found) : undefined
       }
@@ -164,10 +172,13 @@ export function createAppInbox(
     watchInbox: inbox.subscribe,
     provider: wrapTurns(agentProvider),
     ...(providerFor ? { providerFor } : {}),
+    accounts: parts.unattendedAccount,
     ...turnContext,
     promptText: (id) => parts.prompts.filled(id),
+    bundling: parts.bundling ?? inboxBundling,
     sessionBusy: async (id) => terminals.isAttached(id) || Boolean(await sessions().listedAfresh(id)),
     now: Date.now,
+    elapsed: () => performance.now(),
     uuid: () => crypto.randomUUID(),
     log
   })
@@ -177,12 +188,14 @@ export function createAppInbox(
     runs,
     sessions,
     providerSessions: agentProvider.sessions,
+    accountStop: parts.policy.accountStop,
     automation: parts.policy.automation
   })
   const autopilotDecisions = appAutopilotDecisions({
     ...parts,
     sessions,
     providerSessions: agentProvider.sessions,
+    accountStop: parts.policy.accountStop,
     automation: parts.policy.automation,
     decisionRuns: parts.decisionRuns,
     decisions: () => parts.decisions?.()

@@ -10,7 +10,8 @@ import type { NativeReply } from '../ports/native-agent-provider'
 import type { NativeSessions } from './native-sessions'
 import type { NativeConversation } from './native-conversation'
 import type { AutomationStore, StoredAutomation } from '../ports/automation-store'
-import { authorized, permitted, progress, runCheck, type ReadyTickets } from './automation-run'
+import { isProjectStop } from '../../shared/cli-calls/types'
+import { authorized, heldBy, permitted, progress, runCheck, type ReadyTickets } from './automation-run'
 
 type Parts = {
   sessions: NativeSessions
@@ -62,7 +63,9 @@ function schedule(
 function active(job: Automation) {
   return job.last?.state === 'running' || job.last?.state === 'waiting'
 }
-function stop(state: AutomationReport['state']) {
+/** Was die Prüfung ausschaltet. Ein Konto, das im Projekt nicht gilt, lässt sie nur warten (D26). */
+function stops({ state, reason }: AutomationReport) {
+  if (isProjectStop(reason)) return false
   return state === 'waiting' || state === 'failed' || state === 'uncertain'
 }
 function changed(row: StoredAutomation, patch: Partial<Automation>) {
@@ -79,13 +82,14 @@ export function createNativeAutomations(parts: Parts) {
     const found = sessions.find(row.root, row.job.sessionId)
     if ('value' in found && bound(row, found.value)) return found.value
   }
+  const held = (row: StoredAutomation) => heldBy(sessions, row)
   function allows(row: StoredAutomation) {
     const parent = current(row)
     if (disposed || !parts.active(row.root) || !parent || !permitted(sessions, row)) return false
     return row.job.config.kind !== 'ci' || sessions.gitAllowed(parent, false)
   }
   async function claimed<T>(row: StoredAutomation, act: () => Promise<NativeReply<T>>): Promise<NativeReply<T>> {
-    if (!allows(row)) return denied
+    if (!allows(row)) return { reason: held(row) ?? denied.reason }
     const lease = await sessions.claimFolder(row.root, row.folder, false)
     if ('reason' in lease) return lease
     try {
@@ -98,11 +102,17 @@ export function createNativeAutomations(parts: Parts) {
   function list(source: NativeConversation): Result {
     const all = store.read()
     if ('reason' in all) return all
-    return { value: all.value.filter((row) => bound(row, source)).map((row) => row.job) }
+    const own = all.value.filter((row) => bound(row, source))
+    return {
+      value: own.map((row) => {
+        const hold = held(row)
+        return hold ? { ...row.job, hold } : row.job
+      })
+    }
   }
   function publish(row: StoredAutomation, result: AutomationReport, previous?: AutomationReport) {
     const { job } = row
-    const next = changed(row, { last: result, enabled: job.enabled && !stop(result.state) })
+    const next = changed(row, { last: result, enabled: job.enabled && !stops(result) })
     const saved = store.write(next, job.revision)
     if ('reason' in saved) return saved
     if (shouldNotify(previous, result))
@@ -135,6 +145,9 @@ export function createNativeAutomations(parts: Parts) {
   async function run(row: StoredAutomation) {
     const { job } = row
     if (!job.enabled || active(job) || running.has(job.id)) return busy
+    // Bleibt fällig und läuft einmal nach, sobald das Konto wieder gilt.
+    const hold = held(row)
+    if (hold) return { reason: hold }
     const now = Date.now()
     const last: AutomationReport = { id: randomUUID(), at: now, state: 'running', items: [], partial: false }
     // Vor jedem externen Aufruf die Fälligkeit dauerhaft verbrauchen. Ein
@@ -146,8 +159,16 @@ export function createNativeAutomations(parts: Parts) {
     try {
       const result = await execute(reserved, last).catch(() => ({ reason: 'failed' }) as const)
       if (disposed) return denied
+      const off = 'reason' in result ? held(reserved) : undefined
+      // Unterwegs ausgeschaltet, bevor ein Chat entstand: Die Prüfung bleibt fällig, als hätte sie nicht begonnen.
+      if (off) {
+        const waiting = store.write(changed(reserved, { last: job.last, next: job.next }), reserved.job.revision)
+        return 'reason' in waiting ? waiting : { reason: off }
+      }
       const outcome = 'value' in result ? result.value : { ...last, state: 'failed' as const, reason: result.reason }
-      return publish(reserved, outcome, job.last)
+      // Der Chat entstand noch, bekam aber keinen Auftrag mehr: Auch dann bleibt die Prüfung fällig.
+      const due = isProjectStop(outcome.reason) ? { ...reserved, job: { ...reserved.job, next: job.next } } : reserved
+      return publish(due, outcome, job.last)
     } finally {
       running.delete(job.id)
     }
@@ -192,7 +213,7 @@ export function createNativeAutomations(parts: Parts) {
     const permit = () => live() && allows(row)
     const result = await claimed(row, () => authorized(sessions, source, row, permit))
     if ('reason' in result) return result
-    if (!permit()) return denied
+    if (!permit()) return { reason: held(row) ?? denied.reason }
     return store.write(row, input.revision)
   }
   async function command(source: NativeConversation, input: AutomationCommand, live: () => boolean): Promise<Result> {

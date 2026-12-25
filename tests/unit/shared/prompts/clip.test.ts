@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { CLIP_MARK, clip, measure } from '@src/shared/prompts/clip'
+import { clip, measure } from '@src/shared/prompts/clip'
 
+/** Die sichtbare Marke zwischen Kopf und Ende. */
+const MARK = '\n[…]\n'
 const bytes = (text: string) => new TextEncoder().encode(text).length
 /** Keine einzelne Hälfte eines Ersatzpaars. */
 const wellFormed = (text: string) =>
@@ -21,10 +23,10 @@ describe('Kürzen an Zeichengrenzen', () => {
     const text = 'Auftrag: ' + 'x'.repeat(200) + ' Nächster Schritt: prüfen'
     const clipped = clip(text, 100, 'chars')
     expect(clipped.length).toBeLessThanOrEqual(100)
-    expect(clipped).toContain(CLIP_MARK)
+    expect(clipped).toContain(MARK)
     expect(clipped.startsWith('Auftrag: ')).toBe(true)
     expect(clipped.endsWith('prüfen')).toBe(true)
-    const [head, tail] = clipped.split(CLIP_MARK)
+    const [head, tail] = clipped.split(MARK)
     expect(head!.length).toBeGreaterThan(tail!.length)
   })
 
@@ -33,7 +35,7 @@ describe('Kürzen an Zeichengrenzen', () => {
     const clipped = clip(text, limit, 'chars')
     expect(clipped.length).toBeLessThanOrEqual(limit)
     expect(wellFormed(clipped)).toBe(true)
-    const [head, tail] = clipped.split(CLIP_MARK)
+    const [head, tail] = clipped.split(MARK)
     expect(head!.length % 2).toBe(0)
     expect(tail!.length % 2).toBe(0)
     expect(tail!.length).toBeGreaterThan(0)
@@ -46,7 +48,7 @@ describe('Kürzen an Zeichengrenzen', () => {
     expect(wellFormed(clipped)).toBe(true)
     expect(new TextDecoder('utf-8', { fatal: true }).decode(new TextEncoder().encode(clipped))).toBe(clipped)
     expect(clipped.startsWith('ä')).toBe(true)
-    expect(clipped).toContain(CLIP_MARK)
+    expect(clipped).toContain(MARK)
   })
 
   it('zählt eine einzelne Hälfte eines Ersatzpaars als drei Bytes wie der Kodierer', () => {

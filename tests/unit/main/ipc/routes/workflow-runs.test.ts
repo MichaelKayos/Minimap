@@ -1,3 +1,4 @@
+import { freeTickets } from '@tests/fakes/ticket-claims'
 import { createActivityLedger } from '@src/shared/registration'
 import { jsonBoardConfig } from '@src/main/adapters/app-data/board-config'
 import { jsonWorkflows } from '@src/main/adapters/app-data/workflow-profile'
@@ -14,6 +15,8 @@ import type { Disposable } from '@src/main/ports/disposable'
 import { createWorkflowLibrary, type WorkflowExecutor } from '@src/main/workflows'
 import { absolutePath } from '@src/shared/brands'
 import { workflowRuns } from '@src/shared/contract/workflow-runs'
+import type { PullRequestFacts } from '@src/main/ports/pull-request-facts'
+import { pull } from '@tests/fakes/watched-pulls'
 import type { WorkflowDefinition } from '@src/shared/workflows/model'
 import { routeHarness } from '@tests/support/route-harness'
 import { fakePage } from '@tests/fakes/connection'
@@ -55,6 +58,7 @@ function windows() {
     pageShown: () => true,
     windowPresence: () => ({ visible: true, minimized: false, focused: true }),
     reportView: vi.fn(),
+    answerSteering: vi.fn(),
     closePage: vi.fn(),
     setProgress: vi.fn(),
     showAttention: vi.fn()
@@ -66,17 +70,22 @@ function windows() {
   return { sender, peer, other, root, registry, switchProject }
 }
 const box = { x: 0, y: 0, width: 40, height: 30 }
-async function bind(kind: 'human' | 'prompt' | 'wait' | 'decision', decisions?: WorkflowDecisions) {
+async function bind(
+  kind: 'human' | 'prompt' | 'wait' | 'decision',
+  decisions?: WorkflowDecisions,
+  facts?: { completion: object; port: PullRequestFacts },
+  start?: Record<string, unknown>
+) {
   const { root, registry, sender, peer, other, switchProject } = windows()
   const files = memoryFiles({ '.minimap/workflows/README.md': 'Test' })
   const docs = createWorkflowLibrary(files, root.path)
   const definition: WorkflowDefinition = {
     id: 'review',
     name: 'Review',
-    settings: { budget: { cost: 1, tokens: 10 } },
+    settings: facts ? {} : { budget: { cost: 1, tokens: 10 } },
     lanes: [],
     nodes: [
-      { ...box, id: 'start', kind: 'start' },
+      { ...box, id: 'start', kind: 'start', ...(start && { settings: start }) },
       kind === 'wait' || kind === 'decision'
         ? {
             ...box,
@@ -90,7 +99,12 @@ async function bind(kind: 'human' | 'prompt' | 'wait' | 'decision', decisions?: 
                   : { kind: 'decision', interactionId: 'release-1', approve: ['yes'] }
             }
           }
-        : { ...box, id: 'reviewer', kind, settings: { completion: 'confirmation', prompt: 'Prüfen' } },
+        : {
+            ...box,
+            id: 'reviewer',
+            kind,
+            settings: { completion: facts?.completion ?? 'confirmation', prompt: 'Prüfen' }
+          },
       { ...box, id: 'end', kind: 'end' }
     ],
     flows: [
@@ -109,6 +123,7 @@ async function bind(kind: 'human' | 'prompt' | 'wait' | 'decision', decisions?: 
   const { call } = routeHarness<Page>((router) => {
     const data = createAppData((name) => join(folder, name))
     bound = routeWorkflowRuns(router, {
+      claimTicket: freeTickets,
       trackActivity: activity.start,
       boardConfig: jsonBoardConfig(data),
       registry,
@@ -117,7 +132,11 @@ async function bind(kind: 'human' | 'prompt' | 'wait' | 'decision', decisions?: 
       git: { workflow: { head: async () => ({ reason: 'failed' }) } },
       workflowActors:
         kind === 'wait' ? undefined : { executors: [{ available: () => true, execute }], authority: () => authority },
-      contributions: { workflowDecisions: () => decisions }
+      contributions: {
+        workflowDecisions: () => decisions,
+        pullRequestFacts: () => facts?.port,
+        pullRequestClaims: () => undefined
+      }
     })
   })
   const source = { id: definition.id, version: 'v1', file: published.file }
@@ -153,6 +172,45 @@ it('teilt einen Monitor je Projekt, trennt fremde Fenster und meldet gemessene l
   })
   expect(await call(workflowRuns.revoke, { file: input.plan.file }, peer)).toEqual({ ok: true })
 }, 10000)
+
+it('prüft die Bedingungen eines Schritts mit dem Stand, den die Erweiterung beiträgt (workflows/73)', async () => {
+  const opened = pull(8, { createdAt: 5 })
+  let at = 0
+  const port = {
+    latest: () => (at ? { at, until: Infinity, pulls: [opened], login: 'kim' } : undefined),
+    read: vi.fn(async () => {
+      at = Date.now()
+      return true
+    })
+  }
+  const completion = { kind: 'facts', minutes: 1, conditions: [{ kind: 'opened', branch: opened.branch }] }
+  const { call, sender, execute, source } = await bind('prompt', undefined, { completion, port })
+  // Die Frist ist schon um: Der nächste Takt liest und entscheidet.
+  execute.mockImplementation(async ({ command: { runId, revision, invocationId, nodeId } }) => ({
+    value: {
+      kind: 'ask',
+      questionId: JSON.stringify({
+        ...{ facts: true, runId, revision, invocationId, nodeId },
+        ...{ sessionId: 'abc', since: 1, due: 2 }
+      })
+    }
+  }))
+  const { plan } = checked(await call(workflowRuns.preview, source, sender))
+  checked(await call(workflowRuns.start, { plan, keys: plan.permissions.map((p) => p.key), values: {} }, sender))
+  const status = async () =>
+    checked(await call(workflowRuns.list, undefined, sender)).items[0]?.run.checkpoints.at(-1)?.state.status
+  await vi.waitFor(async () => expect(await status()).toBe('completed'), { timeout: 20_000, interval: 200 })
+  expect(port.read).toHaveBeenCalledOnce()
+  expect(execute).toHaveBeenCalledOnce()
+}, 25_000)
+
+it('schaltet einen Agentenschritt nicht ein, wenn niemand sagt, ob er ohne Menschen startet', async () => {
+  const timed = { trigger: { kind: 'schedule', minutes: 1, missed: 'latest', limit: 1 } }
+  const { call, sender, source } = await bind('prompt', undefined, undefined, timed)
+  const { plan } = checked(await call(workflowRuns.preview, source, sender))
+  const input = { plan, keys: plan.permissions.map((p) => p.key), values: {} }
+  expect(await call(workflowRuns.activate, input, sender)).toEqual({ reason: 'unattended' })
+})
 
 it('verweigert den Start nach Entzug der zuvor geprüften Rechte', async () => {
   const { call, sender, input, authority, execute, items } = await setup()
@@ -205,12 +263,14 @@ it('verweigert ohne lokale Rechte auch den eingebauten Warteauftrag und beendet 
     const { call, source, sender, registry } = await bind('wait')
     const pages = vi.spyOn(registry, 'environmentPages')
     expect(await call(workflowRuns.preview, source, sender)).toEqual({ reason: 'denied' })
+    const before = pages.mock.calls.length
     await vi.advanceTimersByTimeAsync(5000)
-    expect(pages).toHaveBeenCalledTimes(2)
+    const polled = pages.mock.calls.length
+    expect(polled).toBeGreaterThan(before)
     bound?.dispose()
     bound = undefined
     await vi.advanceTimersByTimeAsync(10000)
-    expect(pages).toHaveBeenCalledTimes(2)
+    expect(pages).toHaveBeenCalledTimes(polled)
     await expect(call(workflowRuns.list, undefined, sender)).rejects.toThrow()
   } finally {
     vi.useRealTimers()

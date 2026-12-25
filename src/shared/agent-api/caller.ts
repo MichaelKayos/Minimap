@@ -28,8 +28,22 @@ export const clientIdSchema = v.pipe(
 )
 export type ClientId = v.InferOutput<typeof clientIdSchema>
 
+/** Der Anbieter eines Laufs; mit der Session nennt er den Besitzer einer Interaktionsseite (`claude:<Session>`). */
+export type RunProvider = 'claude' | 'codex'
+
+/**
+ * Der Lauf, für den Minimap ein Token je Session vergab (agenten-zugriff/25): ein Turn von Claude nativ, ein App
+ * Server von Codex oder eine Session im Terminal (`claude --bg`, Codex). Die Operationen eines Laufs gelten nur aus
+ * seinem Arbeitsordner.
+ */
+export interface CallerRun {
+  readonly provider: RunProvider
+  readonly workdir: AbsolutePath
+  readonly runId: string
+}
+
 export type Caller =
-  | { kind: 'minimap-agent'; agentId: AgentId; sessionId?: SessionId; environment: AbsolutePath }
+  | { kind: 'minimap-agent'; agentId: AgentId; sessionId?: SessionId; environment: AbsolutePath; run?: CallerRun }
   | { kind: 'external'; client: ClientId; connection: string; environment: AbsolutePath }
 
 /** Woran ein Zugriff hängt: der Agent oder das Client-Token, nie eine Session. */

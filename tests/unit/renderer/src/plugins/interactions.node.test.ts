@@ -39,7 +39,7 @@ describe('Interaktionsseiten mit dem Schalter der Liste', () => {
     const slots = usePluginSlotsStore()
     const filled = () => ({
       follows: slots.followers.some(([id]) => id === 'interactions'),
-      buttons: slots.overviewButtons.length
+      buttons: slots.overviewButtons.filter((button) => interactionsRenderer.overviewButtons?.includes(button)).length
     })
     expect(filled()).toEqual({ follows: true, buttons: 1 })
 

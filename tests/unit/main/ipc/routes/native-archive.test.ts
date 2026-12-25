@@ -24,9 +24,7 @@ describe('Archiv der Agenten-Sessions am Router', () => {
     const id = draft.sessionId
     await call(native.start, draft, a)
     await call(native.close, id, a)
-    vi.spyOn(data, 'update').mockImplementationOnce(() => {
-      throw Error('Speicher')
-    })
+    vi.spyOn(data, 'update').mockReturnValueOnce({ ok: false, reason: 'io' })
     expect(await call(native.archive, id, a)).toEqual({ reason: 'storage' })
     expect(await call(native.overview, undefined, a)).toMatchObject({ sessions: [{ id, archived: false }] })
     expect(await call(native.archive, id, a)).toEqual({ value: true })

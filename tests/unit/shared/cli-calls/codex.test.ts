@@ -14,8 +14,8 @@ const chat = cliCallPath('codex.chat')!
 const rpcItems = { kind: 'rpc-items', value: '' } as const
 const onWindows = { values: codexServerValues(true), input: rpcItems, system: 'win32-x64' }
 
-it('führt die vier Wege von Codex', () => {
-  for (const id of ['codex.chat', 'codex.probe', 'codex.terminal', 'codex.quota'])
+it('führt die Wege von Codex', () => {
+  for (const id of ['codex.chat', 'codex.probe', 'codex.terminal', 'codex.quota', 'codex.account', 'codex.sign-in'])
     expect(cliCallPath(id), id).toMatchObject({ provider: 'codex' })
 })
 
@@ -28,7 +28,12 @@ it('führt jeden -c-Schlüssel als eigenen Eintrag mit Rolle, app-server --liste
   expect(role('features.shell_snapshot')).toBe('policy')
   expect(role('shell_environment_policy.exclude')).toBe('protocol')
   expect(role('features.shell_tool')).toBe('call')
-  expect(role('mcp_servers.minimap.command')).toBe('call')
+  // Der Server `minimap` steht im `config` des Threads (agenten-zugriff/27), nicht hinter `-c`.
+  expect(config.filter((entry) => entry.name.startsWith('mcp_servers'))).toEqual([])
+  expect(chat.entries.find((entry) => entry.name === 'thread/start.config')).toMatchObject({
+    kind: 'rpc',
+    role: 'call'
+  })
   expect(chat.entries.slice(0, 2)).toMatchObject([
     { kind: 'argument', name: 'app-server', role: 'protocol', default: { value: ['app-server'] }, help: false },
     { kind: 'flag', name: '--listen', role: 'protocol', default: { value: 'stdio://' } }
@@ -138,14 +143,14 @@ it('setzt den Prompt des Terminals nach die Zusatzargumente und lässt ihn leer 
 it('erbt je Weg: Allowlist ohne Rücksicht auf die Schreibung, im Kontingent und Terminal alles', () => {
   const source = { Path: 'bin', ComSpec: 'cmd', OPENAI_API_KEY: 'k', HOME: 'h', LEER: undefined }
   const env = { CODEX_HOME: 'p', ACCESS_TOKEN: 't' }
-  expect(launchEnvironment({ path: 'codex.chat', env }, source)).toEqual({ Path: 'bin', ComSpec: 'cmd', ...env })
-  expect(launchEnvironment({ path: 'codex.quota', env: {} }, source)).toEqual({
+  expect(launchEnvironment({ path: 'codex.chat', env }, source, true)).toEqual({ Path: 'bin', ComSpec: 'cmd', ...env })
+  expect(launchEnvironment({ path: 'codex.quota', env: {} }, source, true)).toEqual({
     Path: 'bin',
     ComSpec: 'cmd',
     OPENAI_API_KEY: 'k',
     HOME: 'h'
   })
-  expect(launchEnvironment({ path: 'unbekannt', env }, source)).toEqual(env)
+  expect(launchEnvironment({ path: 'unbekannt', env }, source, true)).toEqual(env)
 })
 
 it('erkennt in der Hilfe auch Flags mit Ziffern', () => {

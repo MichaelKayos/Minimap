@@ -6,6 +6,8 @@ import { useSidebarActions } from '../../composables/use-sidebar-actions'
 import { usePullRequestsStore } from '../../stores/pull-requests'
 import { usePrRanking } from '../../composables/use-pr-ranking'
 import { usePrDraftsStore } from '../../stores/pr-drafts'
+import { isFastlane } from '../../../../shared/pr-labels'
+import { githubOf } from '../../../../shared/pr-platform'
 import type { PullRequest } from '../../../../shared/pull-requests'
 import AppIcon from '../ui/AppIcon.vue'
 import { nameOf } from '../../pull-requests/list'
@@ -77,7 +79,13 @@ async function show(id?: string) {
           <AppIcon name="grip" />
         </button>
         <button class="entry" :aria-current="store.id === pr.id ? 'page' : undefined" @click="show(pr.id)">
-          {{ nameOf(pr) }}<small>{{ stateOf(pr) }}</small>
+          {{ nameOf(pr)
+          }}<small
+            >{{ stateOf(pr)
+            }}<template v-if="isFastlane(githubOf(pr)?.labels ?? [])">
+              · {{ t.workflow.features.fastlane }}</template
+            ></small
+          >
         </button>
         <button
           v-if="ready(pr)"

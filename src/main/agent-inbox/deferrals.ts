@@ -1,25 +1,31 @@
 import type { AbsolutePath } from '../../shared/brands'
 import type { InboxSnapshot } from '../../shared/agent-inbox/model'
-import { openQuestions } from '../../shared/agent-inbox/questions'
+import type { DeliverySnapshot } from '../../shared/agent-inbox/delivery'
+import { deferralKey, inboxAttention } from '../../shared/agent-inbox/questions'
 import type { DeferralSnapshot, DeferCommand } from '../../shared/agent-inbox/inbox-search'
 import type { InboxProfile } from '../ports/inbox-profile'
 
 type Entries = DeferralSnapshot['entries']
 type Listener = (snapshot: DeferralSnapshot) => void
+/** Der Stand der Inbox mit ihren Zustellungen; ohne lesbares Journal bleiben deren Fristen bestehen. */
+type Deliveries = Pick<DeliverySnapshot, 'deliveries' | 'journalAvailable'>
 
 export function readInboxDeferrals(data: InboxProfile, root: AbsolutePath, now: number): Entries {
   return Object.fromEntries(Object.entries(data.deferrals(root)).filter(([, until]) => until > now))
 }
 
-function activeQuestions(snapshot: InboxSnapshot) {
-  return new Map(
-    snapshot.threads
-      .filter((t) => t.lifecycle === 'open')
-      .flatMap((thread) => openQuestions(thread.messages).map((m) => [m.id, thread.id] as const))
-  )
+function activeItems(snapshot: InboxSnapshot, deliveries?: Deliveries) {
+  return new Map(inboxAttention(snapshot, deliveries).map((item) => [deferralKey(item), item]))
 }
 
-/** Nur der lokale Lesedienst weckt die Frage. Der Zusteller erhält keine Nachricht. */
+/** Welche vertagten Einträge es noch gibt. Über Zustellungen entscheidet nur ein lesbares Journal. */
+function stillWaiting(snapshot: InboxSnapshot, deliveries?: Deliveries) {
+  const active = activeItems(snapshot, deliveries)
+  const messages = new Set(snapshot.threads.flatMap((thread) => thread.messages.map((message) => message.id)))
+  return (key: string) => active.has(key) || (!deliveries?.journalAvailable && !messages.has(key))
+}
+
+/** Nur der lokale Lesedienst weckt den Eintrag. Der Zusteller erhält keine Nachricht. */
 class Reminders {
   readonly listeners = new Set<Listener>()
   private timer: ReturnType<typeof setTimeout> | undefined
@@ -55,11 +61,11 @@ class Reminders {
     this.schedule()
     for (const listener of this.listeners) listener(this.current)
   }
-  refresh(input?: InboxSnapshot) {
+  refresh(input?: InboxSnapshot, deliveries?: Deliveries) {
     const entries = Object.entries(this.current.entries)
     if (!entries.length) return
-    const active = input ? activeQuestions(input) : undefined
-    const keep = entries.filter(([id, until]) => until > Date.now() && (!active || active.has(id)))
+    const waits = input ? stillWaiting(input, deliveries) : () => true
+    const keep = entries.filter(([key, until]) => until > Date.now() && waits(key))
     if (keep.length === entries.length) {
       this.schedule()
       return
@@ -68,11 +74,13 @@ class Reminders {
     this.store(updated)
     this.emit(updated)
   }
-  change(snapshot: InboxSnapshot, command: DeferCommand) {
-    if (activeQuestions(snapshot).get(command.messageId) !== command.threadId) return false
+  change(snapshot: InboxSnapshot, command: DeferCommand, deliveries?: Deliveries) {
+    const key = deferralKey(command)
+    const item = activeItems(snapshot, deliveries).get(key)
+    if (item?.threadId !== command.threadId || item.messageId !== command.messageId) return false
     const entries = { ...this.current.entries }
-    if (command.until === null) delete entries[command.messageId]
-    else if (command.until > Date.now()) entries[command.messageId] = command.until
+    if (command.until === null) delete entries[key]
+    else if (command.until > Date.now()) entries[key] = command.until
     else return false
     if (!this.store(entries)) return false
     this.emit(entries)
@@ -103,8 +111,10 @@ export function createDeferrals(data?: InboxProfile) {
         }
       }
     },
-    change: (root: AbsolutePath, snapshot: InboxSnapshot, command: DeferCommand) => get(root).change(snapshot, command),
-    reconcile: (root: AbsolutePath, snapshot: InboxSnapshot) => environments.get(root)?.refresh(snapshot),
+    change: (root: AbsolutePath, snapshot: InboxSnapshot, command: DeferCommand, deliveries?: Deliveries) =>
+      get(root).change(snapshot, command, deliveries),
+    reconcile: (root: AbsolutePath, snapshot: InboxSnapshot, deliveries?: Deliveries) =>
+      environments.get(root)?.refresh(snapshot, deliveries),
     read: (root: AbsolutePath) => get(root).read().entries,
     dispose() {
       for (const entry of environments.values()) entry.stop()

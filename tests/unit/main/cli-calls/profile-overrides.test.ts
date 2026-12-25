@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createAppData } from '@src/main/adapters/app-data'
-import { createCliCallOverrides, createCliCalls, withStoredOverrides } from '@src/main/cli-calls'
+import { createCliCallOverrides, createCliCalls, createCliCallStore } from '@src/main/cli-calls'
 import type { AgentCli } from '@src/main/ports/agent-cli'
 import { APP_FILES, type AppData } from '@src/main/ports/app-data'
 import { pipeOnly } from '@tests/fakes/cli-calls'
@@ -27,7 +27,7 @@ beforeEach(() => {
 })
 afterEach(() => rmSync(folder, { recursive: true, force: true }))
 
-const service = () => createCliCallOverrides({ file: jsonCallFiles(data).cliCalls, log })
+const service = () => createCliCallOverrides({ store: createCliCallStore(jsonCallFiles(data).cliCalls, log) })
 const stored = () => JSON.parse(readFileSync(join(folder, APP_FILES.cliCalls), 'utf8')) as Record<string, unknown>
 const mode = (value: string) =>
   ({ part: 'profile', profile: 'workspace', entry: 'permission-mode', value: { value } }) as const
@@ -178,17 +178,6 @@ describe('Wirkung auf den nächsten Start (cli-aufrufe/29)', () => {
     expect(calls.profile('claude.chat', { id: 'workspace' })?.['permission-mode']).toEqual({ value: 'dontAsk' })
     await calls.start('claude.chat', chat('read-only'), options, () => {})
     expect(modeOf(spawn.mock.calls[2]![0].args)).toBe('default')
-  })
-
-  it('auch über die nachgereichten Abweichungen des Zusammenbaus und mit eigenen des Aufrufs', async () => {
-    const overrides = service()
-    overrides.set('claude.chat', mode('dontAsk'))
-    const spawn = vi.fn<AgentCli['spawn']>(async () => ({ exitCode: 0, stderr: '' }))
-    const calls = withStoredOverrides(createCliCalls(pipeOnly(spawn)), (path) => overrides.of(path))
-    expect(calls.profile('claude.chat', { id: 'workspace' })?.['permission-mode']).toEqual({ value: 'dontAsk' })
-    const own = { ...chat('workspace'), overrides: { entries: { 'no-chrome': 'absent' } } } as const
-    await calls.start('claude.chat', own, options, () => {})
-    expect(modeOf(spawn.mock.calls[0]![0].args)).toBe('dontAsk')
   })
 })
 

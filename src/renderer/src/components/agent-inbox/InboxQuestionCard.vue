@@ -1,16 +1,19 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import type { InboxMessage } from '../../../../shared/agent-inbox/model'
 import type { AgentProfile } from '../../../../shared/agent-profiles/model'
-import { personalApproval, forwardTargets, type QuestionAction } from '../../../../shared/agent-inbox/questions'
+import { personalApproval, forwardTargets } from '../../../../shared/agent-inbox/questions'
 import { referenceKey, type InboxThread } from '../../agent-inbox/threads'
 import { useMessages } from '../../composables/use-i18n'
 import { useInboxAttentionStore } from '../../stores/inbox-attention'
 import InboxQuestionFacts from './InboxQuestionFacts.vue'
+import InboxQuestionOptions from './InboxQuestionOptions.vue'
 import InboxQuestionActionDialog from './InboxQuestionActionDialog.vue'
 
 import AppIcon from '../ui/AppIcon.vue'
 import { useInboxPopover } from '../../composables/use-inbox-popover'
+import { useQuestionAction } from '../../composables/use-question-action'
+import { useQuestionKeys } from '../../composables/use-question-keys'
 import { useInboxDelivery } from '../../stores/inbox-delivery'
 import InboxSnooze from './InboxSnooze.vue'
 import { useInboxDeferrals } from '../../stores/inbox-deferrals'
@@ -25,9 +28,12 @@ const notes = ref('')
 const option = ref<number>()
 type Dialog = 'forward' | 'dismiss' | 'advice'
 const dialog = ref<Dialog>()
-const busy = ref(false)
-const failed = ref(false)
-const finished = ref(false)
+const { busy, failed, runEnded, finished, act } = useQuestionAction(
+  () => ({ threadId: props.thread.id, messageId: props.message.id }),
+  () => {
+    dialog.value = undefined
+  }
+)
 const options = computed(() => props.message.question?.options ?? [])
 const references = computed(() =>
   [...props.message.references, ...props.thread.references].filter(
@@ -48,7 +54,10 @@ const answerLabel = computed(() => (isDecision.value ? words.value.decide : word
 const canDelegate = computed(
   () => recipients.value.length > 0 && !personalApproval(props.message, delivery.snapshot.deliveries)
 )
-const actionFailed = computed(() => failed.value && !dialog.value)
+const actionFailed = computed(() => {
+  if (!failed.value || dialog.value) return undefined
+  return runEnded.value ? words.value.runEnded : t.value.inbox.chatWrites.failed
+})
 
 function show(next: Dialog): void {
   close()
@@ -61,26 +70,22 @@ function answer(next: boolean) {
   void act({ kind: 'answer', option: own.value ? undefined : option.value, note: notes.value }, next)
 }
 
-async function act(action: QuestionAction['action'], next = false): Promise<void> {
-  if (busy.value || finished.value) return
-  busy.value = true
-  failed.value = false
-  const result = await attention.act({ threadId: props.thread.id, messageId: props.message.id, action })
-  failed.value = 'reason' in result
-  if (!failed.value) {
-    dialog.value = undefined
-    finished.value = action.kind !== 'advice'
-    if (action.kind === 'answer') {
-      attention.continueReview = next
-      if (next) attention.nextAction(props.message.id)
-    }
-  }
-  busy.value = false
-}
 const priority = computed(() => props.message.question?.priority)
 const nextLabel = computed(() => (isDecision.value ? words.value.decideNext : words.value.answerNext))
 const noteLabel = computed(() => (own.value ? words.value.own : words.value.note))
 const choices = computed(() => (isDecision.value ? options.value : [...options.value, words.value.own]))
+const notesField = useTemplateRef('notesField')
+useQuestionKeys(useTemplateRef('card'), {
+  count: () => (options.value.length ? choices.value.length : 0),
+  async choose(index) {
+    if (busy.value) return
+    option.value = index
+    if (!own.value) return
+    await nextTick()
+    notesField.value?.focus()
+  },
+  send: () => answer(attention.continueReview)
+})
 </script>
 
 <template>
@@ -90,7 +95,7 @@ const choices = computed(() => (isDecision.value ? options.value : [...options.v
     :message-id="message.id"
     :until="reminders.entries[message.id]"
   />
-  <section v-else-if="!finished" class="inbox-question">
+  <section v-else-if="!finished" ref="card" class="inbox-question">
     <header class="ask-head">
       <strong>{{ heading }}</strong>
       <span v-if="priority">{{ words.priority[priority] }}</span>
@@ -100,13 +105,15 @@ const choices = computed(() => (isDecision.value ? options.value : [...options.v
       </span>
     </header>
     <InboxQuestionFacts :question="message.question" :references="references" />
-    <fieldset v-if="options.length" :aria-label="words.options" class="options">
-      <label class="option" v-for="(label, index) in choices" :key="index">
-        <input v-model="option" type="radio" :name="'question-' + message.id" :value="index" :disabled="busy" />
-        <span>{{ label }}</span>
-      </label>
-    </fieldset>
+    <InboxQuestionOptions
+      v-if="options.length"
+      v-model="option"
+      :name="'question-' + message.id"
+      :choices="choices"
+      :disabled="busy"
+    />
     <textarea
+      ref="notesField"
       v-model="notes"
       rows="2"
       maxlength="8000"
@@ -166,7 +173,7 @@ const choices = computed(() => (isDecision.value ? options.value : [...options.v
         </div>
       </div>
     </div>
-    <p v-if="actionFailed" role="status">{{ t.inbox.chatWrites.failed }}</p>
+    <p v-if="actionFailed" role="status">{{ actionFailed }}</p>
     <InboxQuestionActionDialog
       v-if="dialog"
       :kind="dialog"
@@ -176,7 +183,7 @@ const choices = computed(() => (isDecision.value ? options.value : [...options.v
       :busy="busy"
       :failed="failed"
       @close="dialog = undefined"
-      @send="act"
+      @send="act($event)"
     />
   </section>
 </template>
@@ -199,22 +206,6 @@ const choices = computed(() => (isDecision.value ? options.value : [...options.v
 .ask-head {
   justify-content: space-between;
 }
-.options {
-  display: grid;
-  gap: 6px;
-  padding: 0;
-  margin: 10px 0;
-  border: 0;
-}
-.option {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  padding: 6px 8px;
-  background: var(--inset);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-m);
-}
 textarea {
   width: 100%;
   margin-top: 8px;
@@ -234,13 +225,6 @@ p {
 .question-menu {
   border: 1px solid var(--line);
 }
-.option:has(:checked) {
-  background: var(--selected);
-  border-color: var(--line-accent);
-}
-.option:has(:focus-visible) {
-  outline: 2px solid var(--accent);
-}
 .ask-actions > .button {
   font-size: var(--text-m);
   padding: 4px 8px;
@@ -249,14 +233,6 @@ p {
   .inbox-question {
     margin-top: 8px;
     padding: 10px;
-  }
-  .options {
-    margin: 8px 0;
-    min-width: 0;
-  }
-  .option {
-    overflow-wrap: anywhere;
-    padding-block: 5px;
   }
   textarea {
     display: block;

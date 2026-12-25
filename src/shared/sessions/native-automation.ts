@@ -55,7 +55,9 @@ export const automation = v.strictObject({
   config,
   enabled: v.boolean(),
   next: sequence,
-  last: v.optional(outcome)
+  last: v.optional(outcome),
+  /** Worauf eine eingeschaltete Prüfung wartet (mehrere-konten/23); nie gespeichert. */
+  hold: v.optional(v.picklist(['account-off', 'project-unknown']))
 })
 export const automationList = v.pipe(v.array(automation), v.maxLength(100))
 export type Automation = v.InferOutput<typeof automation>

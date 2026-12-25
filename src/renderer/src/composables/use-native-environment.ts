@@ -17,7 +17,7 @@ import { useEnvironmentStore } from '../stores/environment'
 import { useExplorerStore } from '../stores/explorer'
 import { useGitBarStore } from '../stores/git-bar'
 import { useGitBranchStore } from '../stores/git-branch'
-import { useViewStore } from '../stores/view'
+import { useViewTabsStore } from '../stores/view-tabs'
 import { useWorktreesStore } from '../stores/worktrees'
 import { deskKey } from './use-native-desk'
 import { useOpenFile } from './use-open-file'
@@ -179,7 +179,7 @@ export function useNativeEnvironment(props: Inputs) {
       added.value = path
       await openFile(path)
       // Kein Feld zeigt die Datei: Sonst bliebe sie „neu“, bis ein anderes Feld sie zufällig öffnet.
-      if (!useViewStore().paneOfFile(path)) edits.forgetNewFile(path)
+      if (!useViewTabsStore().paneOfFile(path)) edits.forgetNewFile(path)
     },
     async openMemory() {
       memoryFailed.value = (await valueOf(api.native.openMemory(props.snapshot.sessionId))) === undefined

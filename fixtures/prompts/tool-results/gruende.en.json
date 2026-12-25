@@ -20,6 +20,8 @@
   "no-change": "Error: old and new are the same.",
   "search-unavailable": "Error: Search is not available on this machine.",
   "not-granted": "Error: This tool is not available in this session.",
+  "protected": "Error: This file is protected and is not changed unattended. Ask a person if the task needs it.",
+  "not-an-image": "Error: The file is not a PNG, JPEG, GIF or WebP image.",
   "server-unavailable": "Error: The MCP server of this tool could not be started or reached.",
   "server-exited": "Error: The MCP server of this tool has stopped.",
   "aborted": "Error: The tool call was stopped.",

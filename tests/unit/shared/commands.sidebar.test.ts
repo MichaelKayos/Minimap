@@ -25,6 +25,7 @@ describe('Menü einer Session mit Platz in der rechten Seitenleiste (testing/44)
       menuEntries(sessionMenuCommands, de, session({ canMoveToSidebar: true }), 'win32').map(({ label }) => label)
     ).toEqual([
       'Öffnen',
+      'In neuem Tab öffnen',
       'Daneben öffnen',
       'In rechte Seitenleiste verschieben',
       'Umbenennen …',

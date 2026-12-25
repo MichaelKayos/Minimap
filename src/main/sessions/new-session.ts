@@ -4,7 +4,7 @@
  */
 import type { Disposable } from '../ports/disposable'
 import { reserveSessionFolder, type SessionFolderUse } from './session-folder'
-import { DEFAULT_PROVIDER_ID, type AgentProviderId } from '../../shared/agent-provider'
+import { DEFAULT_PROVIDER_ID } from '../../shared/agent-provider'
 import type { AbsolutePath, SessionId } from '../../shared/brands'
 import type { DirectTerminalSessions } from '../ports/agent-provider'
 import type { BranchReads } from '../ports/git-reads'
@@ -29,6 +29,7 @@ import { launch } from './launch-background'
 import type { TerminalCall } from '../../shared/claude/claude-cli'
 import { startTools, type StartToolParts, type StartTools } from './start-tools'
 import { launchDirect, type DirectStartOutcome } from './direct-start'
+import { startRefusal } from './start-gate'
 import { fillStartInput } from './start-context'
 import { backgroundWriter, type ManualWriter } from './background-writer'
 import { resolveFolder } from '../environment'
@@ -52,11 +53,11 @@ export interface NewSessionDependencies extends ManualWriter, StartToolParts {
   /** Bei verwalteten Starts unmittelbar vor dem CLI-Aufruf erneut prüfen. */
   canLaunch?: () => Promise<boolean>
   /** Direkter PTY-Start für Anbieter ohne Hintergrund-Attach. */
-  directTerminalFor?: ((providerId?: AgentProviderId) => DirectTerminalSessions | undefined) | undefined
+  directTerminalFor?: ((providerId?: string) => DirectTerminalSessions | undefined) | undefined
   /** Erzeugt eine eindeutige Session-ID für direkte PTY-Starts (Standard: UUID). */
   createSessionId?: (() => SessionId) | undefined
   platform: Pick<HostPlatform, 'id'>
-  cli: Pick<ClaudeCli, 'startInBackground'>
+  cli: Pick<ClaudeCli, 'startInBackground' | 'noteStarted' | 'accountStop'>
   data: Pick<ClaudeData, 'startedSessionId' | 'bypassDisclaimerAccepted'>
   /** Prüft den Startordner. */
   files: EnvironmentFiles
@@ -132,13 +133,14 @@ export interface NewSessionDependencies extends ManualWriter, StartToolParts {
 /**
  * `claude` in einem Terminal, das das Fenster zeigt (start-terminal.ts), mit dem Aufruf des Wegs `claude.terminal`
  * (cli-aufrufe/03). `stop` beendet den Prozess vorzeitig; `env` kommt zu den Variablen der Plattform
- * dazu (worktree-management/07).
+ * dazu (worktree-management/07), `account` nennt das Konto (mehrere-konten/04).
  */
 export type RunInTerminal = (
   call: TerminalCall,
   cwd: string,
   stop?: AbortSignal,
-  env?: Readonly<Record<string, string>>
+  env?: Readonly<Record<string, string>>,
+  account?: string
 ) => Promise<ShellResult & { failure?: Failure }>
 
 /** Die Meldung einer gescheiterten Vorbereitung, als Text der Oberfläche. */
@@ -362,12 +364,9 @@ async function start(
   if (!cwd) {
     return { failure: { kind: 'invalid-input', message: messages().failures.newSession.notAFolder(input.folder) } }
   }
-  const allowed = () =>
-    !dependencies.terminalAllowed || dependencies.terminalAllowed(environmentPath, cwd, input.model, input.providerId)
-  const denied = () => ({
-    failure: { kind: 'invalid-input' as const, message: messages().failures.common.executionDenied }
-  })
-  if (!allowed()) return denied()
+  const refusal = () => startRefusal(dependencies, environmentPath, input, cwd)
+  const refused = refusal()
+  if (refused) return refused
   // Was der Agent über seinen Worktree erfährt: die Variablen des Starts (cli-aufrufe/36) und die Umgebungsvariablen.
   const env = worktree && worktreeEnvironment(worktree)
   const filled = await fillStartInput(dependencies, input, { environmentPath, cwd, worktree })
@@ -381,7 +380,8 @@ async function start(
       const lease = await dependencies.reserveManual(cwd)
       if (!lease) return { failure: { kind: 'busy', message: messages().nativeChat.writer.busy } }
       reservation = backgroundWriter(dependencies, cwd, lease)
-      if (!allowed()) return denied()
+      const late = refusal()
+      if (late) return late
     }
     const started = await launchPrepared(dependencies, filled, cwd, env, {
       configs: tools.configs,
@@ -438,20 +438,9 @@ export function startNewSession(
   signal?: AbortSignal,
   copyNote: (note: CopyNote) => void = () => {}
 ): Promise<StartSessionResult> {
-  const allowed = dependencies.terminalAllowed
-  if (
-    allowed &&
-    !allowed(
-      environmentPath,
-      worktree?.kind === 'existing' ? worktree.path : environmentPath,
-      input.model,
-      input.providerId
-    )
-  )
-    return Promise.resolve({
-      ok: false,
-      failure: { kind: 'invalid-input', message: messages().failures.common.executionDenied }
-    })
+  const target = worktree?.kind === 'existing' ? worktree.path : environmentPath
+  const refused = startRefusal(dependencies, environmentPath, input, target)
+  if (refused) return Promise.resolve({ ok: false, ...refused })
   // Vor dem ersten `await`: Anhängen in der Umgebung und am Ort des Worktrees wartet ab jetzt.
   const done = dependencies.terminals.beginStart(
     owner,

@@ -25,9 +25,9 @@ function watched(existing: string[] = ['/repo', WORKTREE]) {
   })
   const stored = { '/repo': { [WORKTREE]: { prepared: false } } }
   const appData = {
-    read: (file: string) => (file === APP_FILES.worktrees ? stored : undefined),
-    setKey: vi.fn(),
-    update: vi.fn()
+    read: (file: string) => ({ ok: true, value: file === APP_FILES.worktrees ? stored : undefined }),
+    setKey: vi.fn(() => ({ ok: true })),
+    update: vi.fn(() => ({ ok: true }))
   } as unknown as AppData
   const scopes = createConnectionScopes(vi.fn())
   const worktrees = createWorktrees({

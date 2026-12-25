@@ -23,6 +23,8 @@ export interface NativePaneMenu {
 /** Was das ⋯-Menü in der Kopfzeile eines Feldes weiß (app-rahmen/38). */
 export interface PaneMenuState {
   canMoveToSidebar?: boolean
+  /** Das Feld kann in einen anderen Tab umziehen (app-rahmen/100): Es zeigt etwas und steht nicht in einem Overlay. */
+  movableToTab?: boolean
   locked?: boolean
   /** Die Kopfzeile steht in einem Feld der Anordnung; sonst gibt es nur die Einträge der Session. */
   inPane: boolean
@@ -107,6 +109,13 @@ export const paneMenuCommands = {
   'pane-move': {
     title: (m) => m.environment.pane.move.action,
     visible: (s) => s.inPane && s.closable,
+    enabled: (s) => !s.locked,
+    section: 'layout'
+  },
+  // Ein Workspace-Tab oder ein neuer als Ziel (app-rahmen/100); auch allein im Tab.
+  'pane-move-tab': {
+    title: (m) => m.tabs.moveToTab,
+    visible: (s) => s.inPane && !!s.movableToTab,
     enabled: (s) => !s.locked,
     section: 'layout'
   },

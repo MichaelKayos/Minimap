@@ -29,6 +29,7 @@ function setup(cliVersion?: () => Promise<string | undefined>, account?: () => P
     revision: 'a'.repeat(40),
     head: 'a'.repeat(40)
   }))
+  const reviewer: { id: string | undefined } = { id: 'claude' }
   const finding = vi.fn()
   const make = () =>
     createAutomaticReview({
@@ -37,6 +38,7 @@ function setup(cliVersion?: () => Promise<string | undefined>, account?: () => P
       material,
       notify: vi.fn(),
       finding,
+      provider: () => reviewer.id,
       now: () => time,
       ...(cliVersion ? { cliVersion } : {}),
       ...(account ? { account } : {})
@@ -44,7 +46,7 @@ function setup(cliVersion?: () => Promise<string | undefined>, account?: () => P
   const service = make()
   const observe = (item = ready) => service.observe(root, [item], config)
   const later = (ms: number) => (time += ms)
-  return { service, make, review, material, observe, finding, appData, files, later }
+  return { service, reviewer, make, review, material, observe, finding, appData, files, later }
 }
 
 it.each(['accept', 'return'] as const)('zählt nur eine tatsächlich beanstandete Fassung (%s)', async (verdict) => {
@@ -240,7 +242,7 @@ it('liest die Einstellung im Ausgabestrom höchstens alle 500 ms', async () => {
   const { service, observe, review, appData, later } = setup()
   service.set(root, true)
   await observe(build)
-  const reads = vi.spyOn(appData, 'readChecked')
+  const reads = vi.spyOn(appData, 'read')
   review.mockImplementationOnce(async (_root, input) => {
     reads.mockClear()
     for (let part = 0; part < 100; part++) input.allowed()
@@ -273,7 +275,7 @@ it('entfernt alte Ansprüche und lange unberührte Einträge beim Schreiben', as
 })
 it('meldet einen nicht lesbaren Schalter mit Grund', () => {
   const { service, appData } = setup()
-  vi.spyOn(appData, 'readChecked').mockReturnValue({ ok: false, reason: 'io' })
+  vi.spyOn(appData, 'read').mockReturnValue({ ok: false, reason: 'io' })
   expect(service.set(root, true)).toEqual({ reason: 'unreadable' })
 })
 it('nennt nicht gezeigte binäre Dateien immer als ungeprüft', async () => {
@@ -286,4 +288,17 @@ it('nennt nicht gezeigte binäre Dateien immer als ungeprüft', async () => {
     state: 'incomplete',
     report: { unchecked: ['logo.png: binary'] }
   })
+})
+
+it('prüft im Standardkonto des Ordners und ohne eins gar nicht (mehrere-konten/08)', async () => {
+  const { service, reviewer, observe, review } = setup()
+  service.set(root, true)
+  reviewer.id = undefined
+  await observe(build)
+  await observe()
+  expect(review).not.toHaveBeenCalled()
+  reviewer.id = 'claude:arbeit'
+  await observe(build)
+  await observe()
+  expect(review.mock.calls.map(([, input]) => input.providerId)).toEqual(['claude:arbeit'])
 })

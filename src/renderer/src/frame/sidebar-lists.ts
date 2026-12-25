@@ -15,7 +15,7 @@ import { paneFacts, type PaneFacts } from './pane-announcement'
 type SideListTone = Exclude<SessionStatus, 'ended'>
 
 /** Ein Symbol nach `AppIcon` vor dem Titel. */
-type SideListIcon = 'terminal' | 'file' | 'workflow' | 'panel'
+type SideListIcon = 'terminal' | 'file' | 'workflow' | 'panel' | 'cards' | 'folder' | 'canvas' | 'layers'
 
 /** Eine Zeile einer Liste der Seitenleiste. */
 export interface SideListRow {
@@ -31,6 +31,12 @@ export interface SideListRow {
   current?: boolean
   /** Eingerückt unter dem Eintrag davor, etwa ein Lauf unter seinem Workflow (app-rahmen/71). */
   depth?: number
+  /**
+   * Ein Zweig mit Pfeil (whiteboards/04): aufgeklappt oder zu. Nur der Pfeil und ←/→ klappen;
+   * Klick und Enter auf die Zeile öffnen sie weiterhin. `toggleLabel` benennt den Pfeil.
+   */
+  expanded?: boolean
+  toggleLabel?: string
 }
 
 /**
@@ -42,6 +48,15 @@ export interface SideListGroup {
   heading?: string
   tone?: SideListTone
   rows: SideListRow[]
+  /** Ein Knopf neben der Überschrift, etwa „Neue Gruppe“ (whiteboards/04); er meldet `action`. */
+  action?: { label: string }
+  /** Das Wort unter der Überschrift, solange der Abschnitt keine Zeile hat, etwa „Keine angeheftet“ (whiteboards/05). */
+  empty?: string
+  /**
+   * Fest so viele Zeilen hoch, ob leer oder voll; weitere rollen im Abschnitt selbst. So rückt
+   * nichts darunter, etwa die Gruppen unter „Angeheftet“ (whiteboards/08, Spec Entscheidung 13).
+   */
+  fixedRows?: number
 }
 
 /** Was die Liste der Felder über Sessions, Shells und Worktrees wissen muss. */

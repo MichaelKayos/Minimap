@@ -10,7 +10,7 @@ import { appShortcut as shortcut } from '../../app/shortcut'
 import type { PaneId } from '../../../../shared/pane'
 import { useMessages } from '../../composables/use-i18n'
 import { usePaneHandle } from '../../composables/use-pane-handle'
-import { useViewStore } from '../../stores/view'
+import { useViewPanesStore } from '../../stores/view-panes'
 import PaneMenu from '../frame/PaneMenu.vue'
 import MaximizeButton from '../frame/MaximizeButton.vue'
 import PaneCloseButton from '../frame/PaneCloseButton.vue'
@@ -48,8 +48,8 @@ const showSource = defineModel<boolean>('showSource', { required: true })
 const mode = defineModel<'read' | 'split' | 'source'>('mode', { default: 'read' })
 const handle = usePaneHandle(() => props.pane)
 const t = useMessages()
-const mainView = useViewStore()
-const showClose = computed(() => props.split || mainView.canClosePane(props.pane))
+const mainViewPanes = useViewPanesStore()
+const showClose = computed(() => props.split || mainViewPanes.canClosePane(props.pane))
 const showSaveStatus = computed(() => props.markdown && props.editable)
 const saveStatus = computed(() => {
   const labels = t.value.files.editing

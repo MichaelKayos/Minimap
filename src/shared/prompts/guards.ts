@@ -84,7 +84,7 @@ export function guardInput(input: PromptInput, rules: GuardRules): PromptInput |
 /**
  * Ein Prompt als Argument (Claude `--bg`, Codex-Terminal, `agy -i`): hinter `--` ist auch ein Text mit `-` am
  * Anfang kein Schalter. Ein einzelnes Wort wie „update“ wäre trotzdem ein Unterbefehl (`claude -- mcp`); mit einem
- * Leerzeichen dahinter ist es keiner (wie `newSessionArguments` in `shared/claude/claude-cli.ts`).
+ * Leerzeichen dahinter ist es keiner (wie `backgroundStartCall` in `shared/cli-calls/claude-runs.ts`).
  */
 export function endOfOptions(prompt: string): readonly ['--', string] {
   return ['--', /\s/u.test(prompt) ? prompt : prompt + ' ']

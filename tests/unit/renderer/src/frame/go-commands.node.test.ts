@@ -20,6 +20,17 @@ const state = (more: Partial<GoState> = {}): GoState => ({
 })
 
 describe('Gehe zu: Befehle aus dem Menü und über Kürzel', () => {
+  it('die Tabs (app-rahmen/98): Wechsel, neuer Tab, Schließen und Verschieben; unter einem Dialog nichts', () => {
+    expect(planGo('nextTab', state())).toEqual({ do: 'tab', action: 'next' })
+    expect(planGo('previousTab', state())).toEqual({ do: 'tab', action: 'previous' })
+    expect(planGo('lastTab', state())).toEqual({ do: 'tab', action: 'last' })
+    expect(planGo('newTab', state())).toEqual({ do: 'tab', action: 'new' })
+    expect(planGo('closeTab', state())).toEqual({ do: 'tab', action: 'close' })
+    expect(planGo('moveTabLeft', state())).toEqual({ do: 'tab', action: { move: -1 } })
+    expect(planGo('moveTabRight', state())).toEqual({ do: 'tab', action: { move: 1 } })
+    expect(planGo('closeTab', state({ covered: true }))).toEqual({ do: 'nothing' })
+  })
+
   it('„Zurück zu den Sessions“, „Features“ und „Session wechseln“ führen aus, was ihr Name sagt', () => {
     expect(planGo('backToGrid', state())).toEqual({ do: 'backToGrid' })
     // Strg+Umschalt+F, E und S wählen ihren Bereich im Ribbon (app-rahmen/65): das Feature

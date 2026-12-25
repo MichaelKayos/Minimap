@@ -134,8 +134,9 @@ export const BASE_ERRORS = {
     { path: '/content/elements/<i>/parent', rule: 'known_option', when: 'parent is no element' },
     { path: '/content/elements/<i>/parent', rule: 'invalid_value', when: 'parent on the wrong level or a cycle' },
     { path: '/content/elements/<i>/technology', rule: 'required', when: 'container or node without technology' },
-    { path: '/content/elements/<i>/source', rule: 'pattern', when: 'source not "src/…:line"' },
+    { path: '/content/elements/<i>/source', rule: 'pattern', when: 'source not "path/in/project:line"' },
     { path: '/content/relations/<i>/from', rule: 'known_option', when: 'relation from an unknown element' },
+    { path: '/content/relations/<i>/source', rule: 'pattern', when: 'source not "path/in/project:line"' },
     { path: '/content/views/<i>/scope', rule: 'invalid_value', when: 'scope does not fit the view kind' },
     { path: '/content/views/<i>/members/<i>', rule: 'known_option', when: 'member is no element' },
     { path: '/content/views/<i>/links/<i>', rule: 'known_option', when: 'link is no relation' }

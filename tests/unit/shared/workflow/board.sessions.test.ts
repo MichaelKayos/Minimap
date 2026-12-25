@@ -146,7 +146,8 @@ describe('Bauen und Nachprüfen', () => {
     epic: '',
     sessions: [],
     specHash: '',
-    autopilot: false
+    autopilot: false,
+    fastlane: false
   }
   const real = { ...config, prompt: defaultPrompts.de }
 

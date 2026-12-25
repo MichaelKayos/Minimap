@@ -1,6 +1,7 @@
 import * as v from 'valibot'
 import { FILE_REASONS } from '../file-problem'
 import { workflowDefinitionSchema } from '../workflows/model'
+import { triggerSchema } from '../workflows/triggers'
 import type { BpmnMetadata } from '../workflows/bpmn'
 import { none, request, schemaOf } from './define'
 import { name, path } from './values'
@@ -44,7 +45,9 @@ const summary = v.object({
   id: v.string(),
   name: v.string(),
   version: v.optional(v.string()),
-  archived: v.boolean()
+  archived: v.boolean(),
+  /** Der Auslöser am Start; `undefined`, wenn er sich nicht lesen lässt. Die Ansicht „Autopiloten“ braucht ihn (workflows/76). */
+  trigger: v.optional(triggerSchema)
 })
 const listing = v.object({ items: v.array(summary), problems: v.array(problem) })
 const outcome = v.union([document, problem])

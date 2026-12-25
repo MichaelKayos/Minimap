@@ -54,7 +54,7 @@ type RowOpen<S extends TreeSession> =
   | { kind: 'toggle' }
 
 /**
- * Eine Session geht im Vollbild auf, ein Terminal in der Detailansicht, Überschriften klappen.
+ * Eine Session geht im Vollbild auf, ein Terminal allein im losen Tab, Überschriften klappen.
  * Der Pfeil einer Session (`onChevron`, nur beim Klick) klappt nur.
  */
 export function rowOpenAction<S extends TreeSession>(node: TreeNode<S>, onChevron: boolean): RowOpen<S> {

@@ -43,6 +43,7 @@ export function summarizeTranscript(text: string): TranscriptSummary {
     const found = messageLine(lines[i]!)
     if (!found) continue
     ending ??= turnEnd(found)
+    if (!Number.isNaN(found.at)) summary.lastMessageAt ??= found.at
     spoken = takeMessage(summary, recentMessages, found) || spoken
   }
   if (recentMessages.length) summary.recentMessages = recentMessages

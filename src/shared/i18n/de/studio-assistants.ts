@@ -1,3 +1,4 @@
+import { callRefusals } from './call-refusals'
 import { personaMessages } from './studio-personas'
 import { insight } from './studio-insight'
 import { interviewMessages } from './studio-interview'
@@ -91,7 +92,7 @@ export const studioAssistants = {
       missing: 'Ausgangsversion fehlt',
       sensitive: 'Vertrauliche Angaben entfernen',
       invalid: 'Ungültiger Entwurf oder ungültige Eingabe',
-      'too-large': 'Prompt zu lang',
+      ...callRefusals,
       unavailable: 'Modell nicht verfügbar',
       'design-system-too-large': 'Designsystem zu groß',
       'design-system-invalid': 'Designsystem: Tokens ungültig'

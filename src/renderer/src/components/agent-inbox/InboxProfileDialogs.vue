@@ -5,7 +5,7 @@ import { inboxProfileId } from '../../../../shared/agent-inbox/profile-edit'
 import { agentProfileDir, agentProfileFile } from '../../../../shared/agent-profiles/files'
 import { mergeTemplates } from '../../../../shared/workflow/templates'
 import { profileProblem, profileTargets } from '../../agent-inbox/profiles'
-import { useMessages } from '../../composables/use-i18n'
+import { useInboxProfileMessages } from '../../composables/use-inbox-profile-messages'
 import { useInboxProfileEditor } from '../../composables/use-inbox-profile-editor'
 import { useOpenFile } from '../../composables/use-open-file'
 import { useInboxStore } from '../../stores/inbox'
@@ -21,7 +21,7 @@ import InboxProfilePreset from './InboxProfilePreset.vue'
 const props = defineProps<{ initial: 'list' | 'new'; editId?: string | undefined; grant?: InboxGrant | undefined }>()
 const emit = defineEmits<{ close: [] }>()
 
-const t = useMessages()
+const t = useInboxProfileMessages()
 const inbox = useInboxStore()
 const templatesStore = useWorkflowTemplatesStore()
 const openFile = useOpenFile()

@@ -5,12 +5,13 @@ import { messagesFor } from '@src/shared/i18n'
 import { corePlugins } from '@src/shared/plugins'
 import { corePluginsWithContract } from '@src/shared/plugins/contracts'
 import { canvasPlugin } from '@src/shared/plugins/canvas'
+import { coreMessages } from '@src/shared/plugins/messages'
 import { contractOf, paneKindOf, settingsOf } from '@src/shared/plugins/registry'
 
 describe('Canvas als Kern-Erweiterung (erweiterungen/08)', () => {
   it('steht in der Liste der Kern-Erweiterungen, mit Namen für die Liste der Einstellungen', () => {
     expect(corePlugins.map(({ id }) => id)).toContain('canvas')
-    expect(canvasPlugin.title?.(canvasPlugin.messages.de)).toBe('Canvas')
+    expect(canvasPlugin.title?.(coreMessages.canvas.de)).toBe('Canvas')
   })
 
   it('Bereich und Texte kommen aus ihrem Eintrag, unter den alten Kanälen; keine Einstellungen', () => {

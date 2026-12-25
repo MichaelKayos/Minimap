@@ -10,17 +10,20 @@
  */
 import * as v from 'valibot'
 import { CLI_CALL_PATHS } from '../cli-calls/catalog'
+import { PROGRAM_PROVIDERS } from '../cli-calls/overrides'
 import { PROFILE_CONSEQUENCES } from '../cli-calls/profile-loosening'
+import { CLI_PROVIDERS, type CliProviderId } from '../cli-calls/providers'
+import { SAFE_MODE_STATES } from '../cli-calls/safe-mode'
 import { CLI_CALL_REASONS, PROFILE_IDS } from '../cli-calls/types'
-import { event, request } from './define'
+import { event, none, request } from './define'
 
 const MAX_ITEMS = 64
 const MAX_TEXT = 8192
 
 const pathId = v.picklist(CLI_CALL_PATHS.map((path) => path.id))
 const profileId = v.picklist(PROFILE_IDS)
-const provider = v.picklist(['claude', 'codex', 'antigravity', 'minimap'])
-const programProvider = v.picklist(['claude', 'codex', 'antigravity'])
+const provider = v.picklist(Object.keys(CLI_PROVIDERS) as CliProviderId[])
+const programProvider = v.picklist(PROGRAM_PROVIDERS)
 const text = v.pipe(v.string(), v.maxLength(MAX_TEXT))
 const words = v.pipe(v.array(text), v.maxLength(MAX_ITEMS))
 const callValue = v.union([
@@ -146,20 +149,36 @@ export const cliCalls = {
   /**
    * Das Programm eines Anbieters (cli-aufrufe/07): `read` sucht es (gewählt und geprüft, sonst automatisch), `choose`
    * öffnet den Dateidialog des Fensters, `reset` kehrt zu automatisch zurück. `chosen`: ein Pfad ist gewählt;
-   * `version`: die Version des Programms, wenn `--version` sie lesbar nennt (cli-aufrufe/10).
+   * `version`: die Version des Programms, wenn `--version` sie lesbar nennt (cli-aufrufe/10). `unanswered`: Es lief
+   * nicht durch; als Grund, wenn es darum nicht gewählt wurde.
    */
   program: request('cli-calls.program', {
     in: v.object({ provider: programProvider, action: v.picklist(['read', 'choose', 'reset']) }),
     out: v.union([
-      v.object({ file: v.string(), chosen: v.boolean(), version: v.optional(v.string()) }),
       v.object({
-        reason: v.picklist(['program-missing', 'program-incompatible', 'unsaved', 'canceled']),
+        file: v.string(),
+        chosen: v.boolean(),
+        version: v.optional(v.string()),
+        unanswered: v.optional(v.literal(true))
+      }),
+      v.object({
+        reason: v.picklist(['program-missing', 'program-incompatible', 'unanswered', 'unsaved', 'canceled']),
         chosen: v.boolean()
       })
     ])
   }),
+  /** Der Schalter „abgesicherter Modus“ von Claude über alle seine Wege; `mixed`: nur auf einem Teil an. */
+  safeMode: request('cli-calls.safe-mode', {
+    in: none,
+    out: v.object({ state: v.picklist(SAFE_MODE_STATES) }),
+    reads: true
+  }),
+  /**
+   * Ändert einen Teil eines Wegs oder mit `scope: 'safe-mode'` den abgesicherten Modus auf allen seinen Wegen zugleich
+   * (cli-aufrufe/55). Ein Wert gleich der Vorgabe setzt zurück.
+   */
   setOverride: request('cli-calls.overrides.set', {
-    in: v.object({ path: pathId, change }),
+    in: v.union([v.object({ path: pathId, change }), v.object({ scope: v.literal('safe-mode'), on: v.boolean() })]),
     out: v.union([done, refused])
   }),
   resetOverride: request('cli-calls.overrides.reset', { in: reset, out: v.union([done, refused]) }),

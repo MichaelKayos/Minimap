@@ -3,6 +3,7 @@ import {
   MAX_CONCURRENCY,
   fetchMinutesSchema,
   reviewLimitSchema,
+  timeLimitSchema,
   type AutopilotConfig
 } from '../../shared/autopilot/config'
 import { autopilotProfileOfMode, autopilotProfiles } from '../../shared/autopilot/autopilot-profile'
@@ -12,6 +13,7 @@ const options = v.strictObject({
   concurrency: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(MAX_CONCURRENCY))),
   fetchMinutes: v.optional(fetchMinutesSchema),
   reviewLimit: v.optional(reviewLimitSchema),
+  timeLimit: v.optional(timeLimitSchema),
   model: v.optional(sessionModelSchema),
   profile: v.optional(v.picklist(autopilotProfiles)),
   effort: v.optional(v.picklist(efforts)),
@@ -38,6 +40,9 @@ function assign(flags: Record<string, unknown>, name: string, value: string) {
       break
     case '--fetch':
       flags['fetchMinutes'] = decimal(value.replace(/m$/, ''))
+      break
+    case '--time-limit':
+      flags['timeLimit'] = decimal(value.replace(/m$/, ''))
       break
     case '--model':
       flags['model'] = value

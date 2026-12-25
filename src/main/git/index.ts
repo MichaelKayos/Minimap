@@ -23,6 +23,8 @@ export {
   readBranches,
   readCommit,
   readHistory,
+  readInspection,
+  readComparison,
   readPatch,
   readStashes,
   readStashFiles,

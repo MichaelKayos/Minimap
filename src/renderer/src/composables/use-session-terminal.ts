@@ -70,7 +70,7 @@ export function useSessionTerminal(props: SessionTerminalProps) {
     },
     {
       existing: (entries) => api.explorer.existingFiles(entries),
-      open: useOpenFile(),
+      open: useOpenFile({ fromTerminal: true }),
       // Erst wenn der Dialog weg ist: Solange er modal offen ist, nimmt das Terminal keinen Fokus an.
       answered: () => void focus.afterMove(),
       internal: () => {

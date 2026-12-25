@@ -9,7 +9,9 @@
 import { createUnattendedStart, type UnattendedStart, type UnattendedStartDependencies } from '../autopilot'
 import type { AppFiles } from '../host'
 import { processLanguage } from '../../shared/i18n/current'
-import type { SessionId } from '../../shared/brands'
+import { startInstance } from '../../shared/autopilot/unattended-start'
+import type { AbsolutePath, SessionId } from '../../shared/brands'
+import type { InstanceId } from '../../shared/sessions/provider-target'
 import { pathPlatformFor, sameFolder } from '../../shared/path-containment'
 import type { BoardConfig } from '../ports/board-config'
 import type { ClaudeData } from '../ports/claude-data'
@@ -31,6 +33,8 @@ export interface UnattendedStartParts extends Omit<
   registry: Pick<WindowRegistry, 'environmentPages'>
   /** Der eine Dienst der Prompttexte (cli-aufrufe/17): Bausteine der Vorlage mit den Abweichungen (23). */
   prompts: NonNullable<UnattendedStartDependencies['prompts']>
+  /** Das Standardkonto des Ordners (mehrere-konten/08, Q3); `undefined`: nicht lesbar, dann startet nichts. */
+  accountOf(environmentPath: AbsolutePath): InstanceId | undefined
   /** Merkt die Session als „automatisch“ (`markAutomatic` der Sessions-Daten); wirft nie. */
   markAutomatic(sessionId: SessionId): void
 }
@@ -41,6 +45,7 @@ export function unattendedStartOf({
   registry,
   local,
   markAutomatic,
+  accountOf,
   ...parts
 }: UnattendedStartParts): UnattendedStart {
   const { files, platform, data } = parts
@@ -56,14 +61,17 @@ export function unattendedStartOf({
       registry.environmentPages().find(({ environment }) => sameFolder(environment.path, environmentPath, pathPlatform))
         ?.page,
     // Mit den Variablen der Login-Shell, wie „Standard (Wert)“ im Dialog: `CLAUDE_CONFIG_DIR` kann dort stehen.
-    autoModeHidden: async (startFolder) =>
-      data.autoModeHidden(startFolder, await platform.shellVariables(data.settingsVariables))
+    autoModeHidden: async (startFolder, account) =>
+      data.autoModeHidden(startFolder, await platform.shellVariables(data.settingsVariables), account)
   })
   return {
     // Hier gemerkt, nicht im Wächter: So trägt jeder Start ohne Klick das Zeichen, auch der aus dem E2E-Einstieg.
     // Auch nach `link-failed`: Die Session läuft und gehört dem Autopiloten (Q76).
     async start(environmentPath, ticketPath, settings) {
-      const result = await unattended.start(environmentPath, ticketPath, settings)
+      const account = accountOf(environmentPath)
+      if (startInstance(settings ?? {}, account) === undefined)
+        return { reason: 'start-failed', failure: 'account-missing' }
+      const result = await unattended.start(environmentPath, ticketPath, { ...settings, account })
       if (result.sessionId !== undefined) markAutomatic(result.sessionId)
       return result
     }

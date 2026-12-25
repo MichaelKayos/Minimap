@@ -39,7 +39,7 @@ function textsOf(value: unknown): string[] {
 
 describe('get_docs', () => {
   it('kennt jeden Pfad der Werkzeugliste und nennt Vertrag und Fassung der Doku', () => {
-    expect(valueOf()).toMatchObject({ contract: 1, docs: 25, path: 'index', paths: DOC_PATHS })
+    expect(valueOf()).toMatchObject({ contract: 1, docs: 26, path: 'index', paths: DOC_PATHS })
     for (const path of DOC_PATHS) expect(valueOf(path), path).toMatchObject({ contract: 1, path })
     expect(v.safeParse(interactionInputSchemas.get_docs, { path: 'nirgends' }).success).toBe(false)
     expect(readDoc('nirgends')).toEqual({ reason: 'unsupported', path: '/path' })

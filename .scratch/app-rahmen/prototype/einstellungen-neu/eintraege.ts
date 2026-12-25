@@ -31,7 +31,6 @@ export function settingEntries(t: Messages, w: Words): SettingEntry[] {
       setting: `history-${key}`
     })),
     { label: p.remember, section: 'providers', setting: 'remember' },
-    { label: p.direct, section: 'providers', setting: 'direct' },
     { label: w.rules, section: 'providers', setting: 'policy' },
     { label: p.managed, section: 'providers', setting: 'managed' },
     ...Object.entries(fields).map(([key, label]) => ({

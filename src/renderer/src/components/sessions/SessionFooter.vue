@@ -7,15 +7,17 @@ import { footerOrigin, sessionOf, subagentCount, subagentTooltip } from '../../s
 import { originTitle } from '../../sessions/status'
 import { providerOf } from '../../sessions/session-identity'
 import { knownWorktreePath, sessionWorktree } from '../../sessions/worktree-facts'
+import { useAccountsStore } from '../../stores/accounts'
 import { useWorkflowStateStore } from '../../stores/workflow-state'
 import { useWorktreesStore } from '../../stores/worktrees'
 import TicketLink from '../workflow/TicketLink.vue'
+import AccountOff from './AccountOff.vue'
 import ProviderBadge from './ProviderBadge.vue'
 import SessionWorktree from './SessionWorktree.vue'
 
 /**
  * Die Fußzeile unter dem Terminal einer Session (sessions/65), aufgebaut wie
- * die Statuszeile von Claude Code: Anbieter, Worktree mit Zustand, Model,
+ * die Statuszeile von Claude Code: Anbieter, bei mehreren Konten der Kontoname, Worktree mit Zustand, Model,
  * Herkunft, Subagents und das verknüpfte Ticket, getrennt durch „│“. Eine
  * fehlende Angabe fehlt ganz. Die Zeile steht vom ersten Bild an in fester
  * Höhe da, auch ohne Angaben: So ändert das Terminal seine Größe nicht, wenn
@@ -31,8 +33,11 @@ const props = defineProps<{
 
 const worktrees = useWorktreesStore()
 const workflow = useWorkflowStateStore()
+const accounts = useAccountsStore()
 const t = useMessages()
 const session = computed(() => sessionOf(props.sessions, props.sessionId))
+/** Der Kontoname, nur bei mehr als einem Konto des Anbieters (mehrere-konten/14). */
+const account = computed(() => session.value && accounts.nameOf(session.value))
 /** Der Worktree der Session: Name, Zustand als Wort und Branch (worktree-management/08). */
 const worktree = computed(() => sessionWorktree(session.value, worktrees.worktrees, workflow.ticketProgressOf))
 /** Ein Worktree, den Git noch nennt, hat eine Ansicht: Der Name führt zu ihr (worktree-management/22). */
@@ -54,6 +59,10 @@ const agentList = computed(() => subagentTooltip(session.value?.subagents))
   >
     <template v-if="session">
       <ProviderBadge class="item provider" :provider-id="providerOf(session)" compact />
+      <span v-if="account" class="item account" :title="`${t.providerSettings.account}: ${account}`"
+        ><span class="visually-hidden">{{ t.providerSettings.account }}: </span>{{ account }}</span
+      >
+      <AccountOff class="item" :session="session" />
       <SessionWorktree v-if="worktree" class="item" :worktree="worktree" :path="worktreePath" />
       <span v-if="session.model" class="item model" :title="t.environment.sessionFooter.model">{{
         session.model
@@ -118,7 +127,7 @@ const agentList = computed(() => subagentTooltip(session.value?.subagents))
 }
 
 /*
- * Wird es eng, kürzen Model, Herkunft, Subagents und Worktree mit „…“, damit das Ticket sichtbar
+ * Wird es eng, kürzen Kontoname, Model, Herkunft, Subagents und Worktree mit „…“, damit das Ticket sichtbar
  * bleibt; das Ticket gibt erst danach nach, am Namen des Features. Im Worktree kürzen Name und
  * Zustand je für sich (SessionWorktree.vue), so schmal wie deren Mindestbreiten, nicht schmaler.
  * Regeln für Kinder anderer Komponenten beginnen mit `.session-footer`: So gewinnen sie gegen deren
@@ -158,6 +167,7 @@ const agentList = computed(() => subagentTooltip(session.value?.subagents))
   flex: none;
 }
 
+.account,
 .model,
 .origin,
 .subagent-count {
@@ -167,6 +177,13 @@ const agentList = computed(() => subagentTooltip(session.value?.subagents))
 
 .model {
   flex: 0 6 auto;
+}
+
+/* Höchstens ein Drittel der Zeile; im schmalen Feld bleibt der Anfang des Namens, der Tooltip nennt ihn ganz. */
+.account {
+  flex: 0 5 auto;
+  min-width: calc(17px + 3ch);
+  max-width: 33cqi;
 }
 
 /* Vom Strich davor und vom Anfang des Worts bleibt etwas stehen. */
@@ -213,14 +230,16 @@ const agentList = computed(() => subagentTooltip(session.value?.subagents))
     display: none;
   }
 
-  /* Was davor stand, ist weg: Der Zustand beginnt die Zeile, ohne Strich und ohne „·“. */
-  .session-footer > .item.session-worktree::before,
+  /* Der Kontoname beginnt dann die Zeile. */
+  .session-footer > .account::before,
+  /* Was davor stand, ist weg: Ohne Kontoname beginnt der Zustand die Zeile, ohne Strich und ohne „·“. */
+  .session-footer:not(:has(> .account)) > .item.session-worktree::before,
   .session-footer > .session-worktree :deep(.worktree-state)::before {
     content: none;
   }
 
-  /* Ohne Zustand eines Worktrees davor beginnt das Ticket die Zeile. */
-  .session-footer:not(:has(> .session-worktree:not(.stateless))) > .ticket::before {
+  /* Ohne Kontoname und Zustand eines Worktrees davor beginnt das Ticket die Zeile. */
+  .session-footer:not(:has(> .account, > .session-worktree:not(.stateless))) > .ticket::before {
     content: none;
   }
 }

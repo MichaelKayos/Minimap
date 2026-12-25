@@ -1,12 +1,13 @@
-// Meldet einen roten Nachtlauf als GitHub-Issue (testarchitektur/66, .github/workflows/nachtlauf-melden.yml).
+// Meldet einen roten Nachtlauf als GitHub-Issue (testarchitektur/66, .github/workflows/nachtlauf-melden.yml), dazu aus jedem
+// Nachtlauf, auch einem grünen, die Eingriffe des Gerüsts (testarchitektur/96, scripts/lib/nachtlauf-eingriffe.mjs).
 //
 //   node scripts/nachtlauf/melden.mjs --run=<id> --dir=<artefakte> [--attempt=<n>] [--repo=<besitzer/name>] [--dry-run]
 // Liest die Berichte unter `--dir` (je Artefakt ein Ordner, wie `gh run download` sie anlegt: `*-result.json` und
-// `*-verdict.json` der E2E-Teile, `flakes-<system>.json` des Flake-Laufs) und die Jobs des Laufs, plant mit
+// `*-verdict.json` der E2E-Teile, `flakes-<system>.json` und `*-eingriffe.json` des Flake-Laufs) und die Jobs des Laufs, plant mit
 // scripts/lib/nachtlauf.mjs je Fall ein Issue oder einen Kommentar und führt den Plan über `gh` aus. `--dry-run`
 // gibt den Plan nur aus und schreibt nichts. Ohne `--attempt` gilt der letzte Versuch des Laufs. `gh` braucht `GH_TOKEN` (im Workflow `issues: write`, `actions: read`).
 import { execFileSync } from 'node:child_process'
-import { readdir, readFile } from 'node:fs/promises'
+import { appendFile, readdir, readFile } from 'node:fs/promises'
 import { join, sep } from 'node:path'
 import {
   LABEL,
@@ -19,6 +20,11 @@ import {
   planIssues,
   runInfoFrom
 } from '../lib/nachtlauf.mjs'
+import {
+  findingsFromInterventions,
+  interventionMarkdown,
+  interventionsFromReports
+} from '../lib/nachtlauf-eingriffe.mjs'
 import { parseJson } from '../lib/ci-failures.mjs'
 
 const option = (name) => process.argv.find((arg) => arg.startsWith(`--${name}=`))?.slice(`--${name}=`.length)
@@ -47,9 +53,14 @@ const { workflow, attempt } = runInfo
 // Je Artefakt ein Ordner: Bericht und Urteil der E2E-Teile, die Flake-Listen; die übrigen Dateien liest es nicht.
 const files = (await readdir(dir, { recursive: true }).catch(() => []))
   .map((path) => path.split(sep).join('/'))
-  .filter((path) => /-(?:result|verdict)\.json$|(?:^|\/)flakes-[a-z]+\.json$/.test(path))
+  .filter((path) => /-(?:result|verdict|eingriffe)\.json$|(?:^|\/)flakes-[a-z]+\.json$/.test(path))
 const reports = await Promise.all(files.map(async (path) => ({ path, data: await readJson(join(dir, path)) })))
 const { findings, covered } = findingsFromReports(reports, workflow)
+const interventions = interventionsFromReports(reports)
+findings.push(...findingsFromInterventions(interventions, workflow))
+const report = interventionMarkdown(interventions)
+if (report) console.log(report)
+if (report && process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, report)
 
 const jobs = jobsFrom(
   gh([

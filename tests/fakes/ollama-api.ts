@@ -27,6 +27,7 @@ export interface FakeOllamaOptions extends Pick<OllamaServerOptions, 'models' | 
 
 const shows: Record<string, string> = {
   'qwen3:1.7b': 'show-qwen3_1.7b.json',
+  'qwen3:4b': 'show-qwen3_4b.json',
   'llama3.2:1b': 'show-llama3.2_1b.json',
   'gemma3:1b': 'show-gemma3_1b.json'
 }

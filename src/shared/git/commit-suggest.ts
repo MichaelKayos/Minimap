@@ -12,6 +12,9 @@ import { MAX_MESSAGE_CHARS } from './action-args'
 /** Alle Gründe, warum ein Vorschlag nicht gelang; die Oberfläche zeigt jeden als Wort. */
 export const COMMIT_SUGGEST_REASONS = [
   'claude-missing',
+  // Das Standardkonto ist in diesem Projekt aus (mehrere-konten/18).
+  'account-off',
+  'project-unknown',
   'no-repo',
   'worktree',
   'nothing-staged',

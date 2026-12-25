@@ -26,6 +26,14 @@ const emit = defineEmits<{ change: [options: Omit<RemoteSettings, 'enabled'>] }>
           @change="emit('change', { device: phone.id, control: !phone.control })"
         />{{ t.allow }}</label
       >
+      <label
+        ><input
+          type="checkbox"
+          :checked="phone.start"
+          :disabled="pending"
+          @change="emit('change', { device: phone.id, start: !phone.start })"
+        />{{ t.allowStart }}</label
+      >
     </div>
     <small v-if="details.devices.length >= 16">{{ t.limit }}</small>
     <button

@@ -5,6 +5,7 @@ import { onWindowNotice } from '../frame/window-notices'
 import { followCommands } from '../menus/window-commands'
 import { useBrowserMarkingStore } from '../stores/browser-marking'
 import { useBrowserTabsStore } from '../stores/browser-tabs'
+import { useAgentSteeringStore } from '../stores/agent-steering'
 import { useAutopilotStore } from '../stores/autopilot'
 import { useDeletingStore } from '../stores/deleting'
 import { useDialogsStore } from '../stores/dialogs'
@@ -12,6 +13,8 @@ import { useEditingStore } from '../stores/editing'
 import { useEntryMenuStore } from '../stores/entry-menu'
 import { useGitActionsStore } from '../stores/git-actions'
 import { useNewSessionStore } from '../stores/new-session'
+import { reportError } from '../errors/report-error'
+import { useProviderSettingsStore } from '../stores/provider-settings'
 import { useNoticesStore } from '../stores/notices'
 import { useSessionMenuStore } from '../stores/session-menu'
 import { useNativeAutomations } from '../stores/native-automations'
@@ -81,8 +84,20 @@ function workflowFollower() {
   return { follow: () => runs.follow() }
 }
 
+/** Welche Konten im Projekt an sind, brauchen Kachel, Fußzeile und Chat von Anfang an (mehrere-konten/19). */
+function providerSettingsFollower() {
+  const settings = useProviderSettingsStore()
+  return {
+    follow: () => {
+      settings.load().catch((error: unknown) => reportError('Vorgaben der Anbieter lesen', error))
+      return () => undefined
+    }
+  }
+}
+
 function laterFollowers() {
   return [
+    providerSettingsFollower(),
     useEntryMenuStore(),
     useWorkflowBoardStore(),
     workflowFollower(),
@@ -129,7 +144,9 @@ function laterFollowers() {
     // Markieren im Studio: Esc aus dem Gast, zweistufig wie Esc in der App (design-studio/13).
     useBrowserMarkingStore(),
     // Die Ansicht des Fensters für die Agenten-API (agenten-zugriff/05).
-    usePageContextStore()
+    usePageContextStore(),
+    // Was ein Agent mit der Stufe Steuern hier zeigen will (agenten-zugriff/10).
+    useAgentSteeringStore()
     // Die Stores des Studios folgen über seine Erweiterung (`plugins/design-studio/followers.ts`, erweiterungen/36).
   ]
 }

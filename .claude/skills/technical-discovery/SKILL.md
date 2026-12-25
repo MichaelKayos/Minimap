@@ -17,7 +17,7 @@ The result is a decision, not code. Code written here is a probe and is thrown a
 | Optional input | Clickdummy, dossier, time box |
 | Tools | Code search, `docs/architecture.md`, `docs/howto/`, read-only subagents; `mattpocock-skills:research` when installed |
 | Allowed | Edit Entwurf and Entscheidungen of the plan, add an ADR; probes only in the scratch directory or a throwaway worktree. Not: `src/` on the work's branch |
-| Output | Chosen option with reasons, affected contracts, risks with a check each, build order |
+| Output | Chosen option with reasons, affected contracts, risks with a check each, newly used capabilities with their trial run, build order |
 | Artifacts | The plan, for a bare question `## Answer` of a `research` ticket; `docs/adr/NNNN-<slug>.md` for a hard-to-undo decision |
 | Quality | At least one serious alternative, including "change nothing"; claims about the code cite file:line |
 | Stop | The time box ends: report what is known and what is still open |
@@ -41,7 +41,14 @@ Done when: you can say in one sentence why the others lose.
 
 Only what reading cannot settle. State the question and the expected observation before you run it. Keep the numbers and the command, delete the code.
 
-Done when: each risky assumption is confirmed, refuted or listed as open with its consequence.
+**Newly used capabilities.** List in the plan's Entwurf, under `Neu genutzte Fähigkeiten`, every capability of the app the work builds on that nobody has used this way yet (a step type, a trigger, a permission level, a provider feature, a port in a new role). Tests and reading do not show that it carries. Each entry has one of two things:
+
+- a **trial run** in the real app, the smallest one that uses the capability the way the work will (`live-check`, throwaway environment): what was run, the result, `trägt` or `trägt nicht`;
+- the reason why none is needed, such as a run that already used it this way, with its evidence.
+
+A capability that fails its trial run becomes a ticket for the gap (`bug` or `task`), and every ticket that needs the capability names it in **Blocked by:**. When tickets are not cut yet, the entry names the gap ticket, and `slice-tickets` sets the blockers from it. A trial run you cannot do yourself (login, cost, the user's sessions) stays `offen` and is named to the user.
+
+Done when: each risky assumption is confirmed, refuted or listed as open with its consequence, and each newly used capability has a result, a reason or is named as `offen`.
 
 ## 4. Decide and record
 

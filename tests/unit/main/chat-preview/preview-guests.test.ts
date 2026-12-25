@@ -22,15 +22,13 @@ function setup() {
   const page = fakePage(1)
   const host = fakeBrowserHost()
   const captureStore = fakeCaptureStore()
-  const update = vi.fn((_file: string, change: (current: unknown) => unknown) => void change(undefined))
-  const read = vi.fn(() => ({ [root]: stored }))
+  const setKey = vi.fn(() => ({ ok: true }) as const)
+  const read = vi.fn(() => ({ ok: true, value: { [root]: stored } }) as const)
   const appData = {
     read,
-    inspect: vi.fn(),
     removeHistoryVersion: vi.fn(),
-    readChecked: vi.fn(),
-    setKey: vi.fn(),
-    update
+    setKey,
+    update: vi.fn(() => ({ ok: true }) as const)
   }
   const log = { error: vi.fn() }
   const guests = previewGuests({
@@ -47,12 +45,12 @@ function setup() {
   })
   const studioTab = { tabId: 'studio', source: studioSource, prototypeId: 'pr-1' }
   const chatTab = { tabId: 'chat', source: chatSource, prototypeId: sessionId, check: true, chat: true }
-  return { page, host, captureStore, update, guests, resolve, studioTab, chatTab }
+  return { page, host, captureStore, setKey, guests, resolve, studioTab, chatTab }
 }
 
 describe('Gäste des Kerns (erweiterungen/30)', () => {
   it('öffnen ohne Anmeldung des Studios Chat-Tabs und nehmen auf, Studio-Tabs nicht', async () => {
-    const { page, host, guests, studioTab, chatTab, update } = setup()
+    const { page, host, guests, studioTab, chatTab, setKey } = setup()
     const { studio } = guests
     expect(await studio.openTab(page, studioTab)).toEqual({ reason: 'blocked-origin' })
     guests.allow(page, sessionId, root, chatSource.origin, () => true)
@@ -61,14 +59,14 @@ describe('Gäste des Kerns (erweiterungen/30)', () => {
     expect(await studio.capture(page, root, { tabId: 'chat', documentEpoch: 1, rect })).toHaveProperty('captureId')
     // Die Tabs des Studios merkt und liest nur ein angemeldetes Studio.
     expect(studio.save(root, stored)).toBe(false)
-    expect(update).not.toHaveBeenCalled()
+    expect(setKey).not.toHaveBeenCalled()
     expect(studio.restore(root).tabs).toEqual([])
     expect(host.tabs().map(({ tabId }) => tabId)).toEqual(['chat'])
     guests.dispose()
   })
 
   it('öffnen Studio-Tabs erst nach `register`; `dispose` der Anmeldung schließt nur sie', async () => {
-    const { page, host, guests, studioTab, chatTab, resolve, captureStore, update } = setup()
+    const { page, host, guests, studioTab, chatTab, resolve, captureStore, setKey } = setup()
     const { studio } = guests
     const registration = guests.register({ resolve, captureStore })
     guests.allow(page, sessionId, root, chatSource.origin, () => true)
@@ -78,7 +76,7 @@ describe('Gäste des Kerns (erweiterungen/30)', () => {
     expect(await studio.capture(page, root, { tabId: 'studio', documentEpoch: 1, rect })).toHaveProperty('captureId')
     expect(captureStore.saved(root)).toHaveLength(1)
     expect(studio.save(root, stored)).toBe(true)
-    expect(update).toHaveBeenCalledOnce()
+    expect(setKey).toHaveBeenCalledOnce()
     expect(studio.restore(root).tabs).toHaveLength(1)
 
     registration.dispose()

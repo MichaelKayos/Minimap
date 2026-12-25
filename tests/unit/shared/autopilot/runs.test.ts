@@ -46,6 +46,7 @@ function look(fields: Partial<RunObservation> = {}): RunObservation {
   }
 }
 
+const now = (at: number) => ({ now: at, manual: false })
 const live = (number: string, status: Session['status']) => session({ id: `s-${number}`, status })
 
 describe('Verlauf der Läufe: Schreiben beim Start', () => {
@@ -57,7 +58,14 @@ describe('Verlauf der Läufe: Schreiben beim Start', () => {
       { now: 100, manual: false }
     )
     expect(runs).toEqual([
-      { ticket: path('01'), sessionId: 's-01', worktree: '/wt/f-01', start: 100, result: 'running' }
+      {
+        ticket: path('01'),
+        sessionId: 's-01',
+        worktree: '/wt/f-01',
+        start: 100,
+        result: 'running',
+        clock: { worked: 0, at: 100, working: true }
+      }
     ])
   })
 
@@ -126,7 +134,15 @@ describe('Verlauf der Läufe: Schreiben beim Start', () => {
     expect(runs).toEqual([
       { ...running('01'), result: 'stuck', end: 300 },
       running('02'),
-      { ticket: path('01'), sessionId: 's-01b', worktree: '/wt/f-01', start: 300, result: 'running', manual: true }
+      {
+        ticket: path('01'),
+        sessionId: 's-01b',
+        worktree: '/wt/f-01',
+        start: 300,
+        result: 'running',
+        clock: { worked: 0, at: 300, working: true },
+        manual: true
+      }
     ])
   })
 
@@ -135,6 +151,16 @@ describe('Verlauf der Läufe: Schreiben beim Start', () => {
     const runs = startedRun(many, path('02'), { reason: 'start-failed' }, { now: 999, manual: false })
     expect(runs).toHaveLength(MAX_RUNS)
     expect(runs[0]?.start).toBe(1)
+    expect(runs.at(-1)?.ticket).toBe(path('02'))
+  })
+
+  it('verdrängt nie einen offenen Lauf, auch nicht durch zurückhaltende Grenzstopps', () => {
+    const stops = Array.from({ length: MAX_RUNS }, (_, at) =>
+      running(String(at + 10), { start: at, result: 'limit-stopped', end: at })
+    )
+    const runs = startedRun([running('01', { start: 0 }), ...stops], path('02'), { reason: 'start-failed' }, now(999))
+    expect(runs).toHaveLength(MAX_RUNS)
+    expect(runs[0]).toEqual(running('01', { start: 0 }))
     expect(runs.at(-1)?.ticket).toBe(path('02'))
   })
 })
@@ -274,9 +300,28 @@ describe('Verlauf der Läufe: Ergebnis aus dem Beobachteten', () => {
     expect(observedRuns(before, look({ pending: [path('01')] }))).toBe(before)
   })
 
-  it('lässt einen Lauf offen, dessen Ticket das Board nicht kennt', () => {
-    const before = [running('09')]
-    expect(observedRuns(before, look())).toBe(before)
+  describe('Ticket nicht mehr im Board', () => {
+    it.each([
+      ['fort', []],
+      ['beendet', [live('09', 'ended')]]
+    ])('endet als hängengeblieben, wenn die Session %s ist', (_case, sessions) => {
+      expect(observedRuns([running('09')], look({ sessions }))).toEqual([
+        running('09', { result: 'stuck', end: 2_000 })
+      ])
+    })
+
+    it.each(['running', 'needs-you', 'free', undefined] as const)('bleibt offen bei Status %s', (status) => {
+      const before = [running('09')]
+      expect(observedRuns(before, look({ sessions: [live('09', status)] }))).toBe(before)
+    })
+
+    it('bleibt offen, solange die Lesung es noch nicht wissen kann oder eine Entscheidung wartet', () => {
+      const before = [running('09')]
+      expect(observedRuns(before, look({ pending: [path('09')] }))).toBe(before)
+      expect(observedRuns(before, look({ deciding: ['s-09'] }))).toBe(before)
+      const later = [running('09', { start: 1_500 })]
+      expect(observedRuns(later, look())).toBe(later)
+    })
   })
 
   it('ändert abgeschlossene Läufe sonst nicht mehr', () => {

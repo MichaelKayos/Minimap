@@ -27,17 +27,17 @@ const workflow = v.object({
 const { on, permissions, jobs } = v.parse(workflow, read('nachtlauf-melden.yml'))
 const name = (file: string) => v.parse(v.object({ name: v.string() }), read(file)).name
 
-it('hört auf die drei nächtlichen Workflows unter ihrem Namen', () => {
-  expect(on.workflow_run.workflows).toEqual([name('checks.yml'), name('electron-e2e.yml'), name('flakes.yml')])
+it('hört auf den Nachtlauf und den Wochenlauf unter ihrem Namen', () => {
+  expect(on.workflow_run.workflows).toEqual([name('electron-e2e.yml'), name('flakes.yml')])
   expect(on.workflow_run.types).toEqual(['completed'])
 })
 
-it('meldet nur rote geplante Läufe auf main aus diesem Repository', () => {
+it('liest nur beendete geplante Läufe auf main aus diesem Repository, wegen der Eingriffe auch grüne', () => {
   const condition = jobs.melden.if
   for (const part of [
     "github.event.workflow_run.event == 'schedule'",
     "github.event.workflow_run.head_branch == 'main'",
-    "github.event.workflow_run.conclusion == 'failure'",
+    "(github.event.workflow_run.conclusion == 'failure' || github.event.workflow_run.conclusion == 'success')",
     'github.event.workflow_run.head_repository.full_name == github.repository'
   ])
     expect(condition).toContain(part)

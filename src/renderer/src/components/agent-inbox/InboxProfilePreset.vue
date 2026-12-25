@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { profilePresets, type ProfilePreset } from '../../../../shared/agent-inbox/profile-presets'
 import type { InboxProfileFields } from '../../../../shared/agent-inbox/profile-edit'
-import { useMessages } from '../../composables/use-i18n'
-const t = useMessages()
+import { useInboxProfileMessages } from '../../composables/use-inbox-profile-messages'
+const t = useInboxProfileMessages()
 const fields = defineModel<InboxProfileFields>({ required: true })
 const preset = defineModel<ProfilePreset | ''>('preset', { required: true })
 </script>
@@ -24,7 +24,9 @@ const preset = defineModel<ProfilePreset | ''>('preset', { required: true })
       >{{ t.inboxProfile.provider
       }}<select name="agent-provider" v-model="fields.provider" @change="fields.model = 'default'">
         <option value="claude-code">{{ t.inboxProfile.claude }}</option>
+        <option value="codex">{{ t.providerSettings.codex }}</option>
         <option value="gemini">{{ t.providerSettings.gemini }}</option>
+        <option value="ollama">{{ t.providerSettings.ollama }}</option>
         <option value="mailbox">{{ t.inboxProfile.external }}</option>
       </select></label
     >

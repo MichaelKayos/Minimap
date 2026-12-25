@@ -6,6 +6,7 @@ import { useFakeApi } from '@tests/unit/api-module'
 import { createFakeApi } from '@tests/unit/fake-api'
 import { useShellsStore } from '@src/renderer/src/stores/shells'
 import { useViewStore } from '@src/renderer/src/stores/view'
+import { useViewOpenStore } from '@src/renderer/src/stores/view-open'
 import ShellTerminal from '@src/renderer/src/components/terminal/ShellTerminal.vue'
 import { xterm } from './xterm.testutil'
 import { coreOpen, laterApi, opened, output, shellEnd } from './shell-core.testutil'
@@ -167,7 +168,7 @@ describe('ShellTerminal (terminal/42)', () => {
 
   it('auf der Kachel bekommt es keine Tastatur', async () => {
     const { wrapper } = mountShell(false)
-    void useViewStore().park()
+    void useViewStore().navigate({ type: 'grid' })
     await flushPromises()
     expect(xterm.instances[0]!.focused).toBe(false)
     wrapper.unmount()
@@ -225,7 +226,7 @@ describe('ShellTerminal (terminal/42)', () => {
         })
       )
       await useShellsStore().restore()
-      void useViewStore().open({ kind: 'shell', shell: '1' })
+      void useViewOpenStore().open({ kind: 'shell', shell: '1' })
       const mounted = mountWithApp(ShellTerminal, {
         props: { shellId: '1', fullscreen: true },
         api,

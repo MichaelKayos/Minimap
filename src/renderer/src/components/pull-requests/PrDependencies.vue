@@ -64,7 +64,7 @@ async function apply(request: PrDependency) {
   <details v-if="editable" @toggle="branches">
     <summary>{{ words.heading }}</summary>
     <p>{{ words.impact }}</p>
-    <p v-if="pr.github">{{ words.remote }}</p>
+    <p v-if="pr.platform">{{ words.remote }}</p>
     <form v-else @submit.prevent="apply(retarget)" class="pr-row">
       <label>{{ words.base }} <input v-model="base" :list="listId" required maxlength="512" /></label>
       <datalist :id="listId"><option v-for="name in options" :key="name" :value="name" /></datalist>

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mountWithApp } from '@tests/unit/mount'
 import SidebarPlaceList from '@src/renderer/src/components/frame/SidebarPlaceList.vue'
 
@@ -8,11 +8,12 @@ afterEach(() => {
   mounted = undefined
 })
 
-function list() {
+function list(openInNewTab?: (key: string) => void) {
   const { wrapper } = mountWithApp(SidebarPlaceList, {
     props: {
+      openInNewTab,
       rows: [
-        { key: 'workspace:current', title: 'Aktuelle Anordnung' },
+        { key: 'tab:1', title: 'Workspace' },
         { key: 'workspace:v1', title: 'Umsetzung' }
       ],
       label: 'Workspaces',
@@ -50,8 +51,8 @@ describe('SidebarPlaceList: Kontextmenü an einer Zeile', () => {
     press(row, { key: 'F10', shiftKey: true, altKey: true })
     press(row, { key: 'F10' })
     expect(wrapper.emitted('menu')).toEqual([
-      ['workspace:current', row],
-      ['workspace:current', row]
+      ['tab:1', row],
+      ['tab:1', row]
     ])
   })
 
@@ -59,7 +60,89 @@ describe('SidebarPlaceList: Kontextmenü an einer Zeile', () => {
     const { wrapper, rows } = list()
     press(rows[1]!.element, { key: 'Enter' })
     await rows[0]!.trigger('click')
-    expect(wrapper.emitted('open')).toEqual([['workspace:v1'], ['workspace:current']])
+    expect(wrapper.emitted('open')).toEqual([['workspace:v1'], ['tab:1']])
     expect(wrapper.emitted('menu')).toBeUndefined()
+  })
+})
+
+describe('SidebarPlaceList: in neuem Tab öffnen (app-rahmen/92)', () => {
+  it('Mod+Klick und Mittelklick geben die Zeile an `openInNewTab`, ohne `open`', async () => {
+    const opened = vi.fn()
+    const { wrapper, rows } = list(opened)
+    await rows[0]!.trigger('click', { button: 0, ctrlKey: true, metaKey: true })
+    await rows[1]!.trigger('auxclick', { button: 1 })
+    expect(opened.mock.calls).toEqual([['tab:1'], ['workspace:v1']])
+    expect(wrapper.emitted('open')).toBeUndefined()
+  })
+
+  it('ohne `openInNewTab` öffnet Mod+Klick wie ein Klick, und der Mittelklick tut nichts', async () => {
+    const { wrapper, rows } = list()
+    await rows[0]!.trigger('click', { button: 0, ctrlKey: true, metaKey: true })
+    await rows[1]!.trigger('auxclick', { button: 1 })
+    expect(wrapper.emitted('open')).toEqual([['tab:1']])
+  })
+})
+
+describe('SidebarPlaceList: Tasten an einer Zeile', () => {
+  function tree() {
+    const { wrapper } = mountWithApp(SidebarPlaceList, {
+      props: {
+        rows: [
+          { key: 'offen', title: 'Offen', expanded: true, toggleLabel: 'Zuklappen' },
+          { key: 'zu', title: 'Zu', expanded: false, toggleLabel: 'Aufklappen' },
+          { key: 'blatt', title: 'Blatt' }
+        ],
+        label: 'Gruppen',
+        empty: 'Keine'
+      },
+      attach: true
+    })
+    mounted = wrapper
+    const [open, closed, leaf] = wrapper.findAll<HTMLElement>('li[data-key]').map((row) => row.element)
+    return { wrapper, open: open!, closed: closed!, leaf: leaf! }
+  }
+
+  it('← klappt einen offenen Zweig zu, → einen geschlossenen auf; die andere Richtung und ein Blatt melden nichts', () => {
+    const { wrapper, open, closed, leaf } = tree()
+    expect(press(open, { key: 'ArrowLeft' }).defaultPrevented).toBe(true)
+    expect(press(closed, { key: 'ArrowRight' }).defaultPrevented).toBe(true)
+    press(open, { key: 'ArrowRight' })
+    press(closed, { key: 'ArrowLeft' })
+    press(leaf, { key: 'ArrowRight' })
+    expect(wrapper.emitted('toggle')).toEqual([['offen'], ['zu']])
+    expect(wrapper.emitted('open')).toBeUndefined()
+  })
+
+  it('mit Alt, Strg, Meta oder Umschalt bleiben Enter und Pfeile ohne Wirkung', () => {
+    const { wrapper, open } = tree()
+    for (const modifier of ['altKey', 'ctrlKey', 'metaKey', 'shiftKey'])
+      for (const key of ['Enter', 'ArrowLeft'])
+        expect(press(open, { key, [modifier]: true }).defaultPrevented, `${modifier} ${key}`).toBe(false)
+    expect(wrapper.emitted()).not.toHaveProperty('open')
+    expect(wrapper.emitted()).not.toHaveProperty('toggle')
+  })
+
+  it('↑/↓, Pos1 und Ende wandern durch die Zeilen', () => {
+    const { open, closed, leaf } = tree()
+    open.focus()
+    press(open, { key: 'ArrowDown' })
+    expect(document.activeElement).toBe(closed)
+    press(closed, { key: 'End' })
+    expect(document.activeElement).toBe(leaf)
+    press(leaf, { key: 'ArrowUp' })
+    expect(document.activeElement).toBe(closed)
+    press(closed, { key: 'Home' })
+    expect(document.activeElement).toBe(open)
+  })
+
+  it('Tasten am Pfeil eines Zweigs gehören nicht der Zeile; ein Klick darauf klappt um, ohne zu öffnen', async () => {
+    const { wrapper } = tree()
+    const arrow = wrapper.get('li[data-key="zu"] .branch')
+    expect(press(arrow.element, { key: 'Enter' }).defaultPrevented).toBe(false)
+    press(arrow.element, { key: 'ContextMenu' })
+    expect(wrapper.emitted('menu')).toBeUndefined()
+    await arrow.trigger('click')
+    expect(wrapper.emitted('toggle')).toEqual([['zu']])
+    expect(wrapper.emitted('open')).toBeUndefined()
   })
 })

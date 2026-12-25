@@ -36,48 +36,6 @@ afterEach(async () => {
 const idOf = (structured: Record<string, unknown>): InteractionId => interactionIdFrom(structured['interactionId'])!
 
 describe('Kurzformat choice über MCP', () => {
-  it('beschreibt in der Werkzeugliste das Kurzformat und nur die Typen mit Handler', async () => {
-    const agent = await harness.agent()
-    const { tools } = await agent.client.listTools()
-    const create = tools.find((tool) => tool.name === 'create_interaction')!
-    expect(create.description).toContain('{optionId}')
-    expect(create.inputSchema.required).toEqual(['requestKey', 'content'])
-    expect(create.inputSchema.properties?.['content']).toEqual({
-      type: 'object',
-      required: ['type'],
-      properties: {
-        type: {
-          enum: [
-            'custom',
-            'choice',
-            'compose',
-            'budget',
-            'scope',
-            'sources',
-            'matrix',
-            'batch',
-            'bug',
-            'handoff',
-            'style',
-            'architecture',
-            'quiz',
-            'api',
-            'grilling',
-            'report',
-            'database',
-            'failure',
-            'impact',
-            'access',
-            'adr',
-            'component'
-          ]
-        }
-      },
-      additionalProperties: true
-    })
-    expect(agent.client.getServerVersion()).toMatchObject({ name: 'minimap-interactions', version: '1.62.0' })
-  })
-
   it('legt aus nur requestKey und content eine blockierende Entscheidung an und meldet die Typen mit Handler', async () => {
     const agent = await harness.agent()
     const created = await agent.call('create_interaction', quick.example)

@@ -6,6 +6,7 @@ import { setting } from '../../../workflows/forms'
 import WorkflowServiceOptions from './WorkflowServiceOptions.vue'
 import WorkflowExternal from './WorkflowExternal.vue'
 import WorkflowGitFields from './WorkflowGitFields.vue'
+import WorkflowDecisionRow from './WorkflowDecisionRow.vue'
 import WorkflowServicePreview from './WorkflowServicePreview.vue'
 
 const props = defineProps<ServiceFieldProps>()
@@ -72,8 +73,9 @@ function choose(next: string) {
       ><span class="caption">{{ labels.cwd }}</span>
       <input :value="setting(raw, 'cwd')" @change="update('cwd', ($event.target as HTMLInputElement).value)" />
     </label>
+    <WorkflowDecisionRow v-if="kind === 'file'" :node="node" :doc="doc" @change="emit('patch', { action: $event })" />
     <label v-if="content" class="field"
-      ><span class="caption">{{ labels.text }}</span>
+      ><span class="caption">{{ raw['decision'] ? labels.row : labels.text }}</span>
       <textarea
         rows="3"
         :value="setting(raw, 'text')"

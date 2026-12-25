@@ -1,23 +1,22 @@
 /**
- * Prüfstand für `minimap-interactions` ohne Modell: ein MCP-Client des SDK an
- * dem echten MCP-Prozess (`runInteractionsServer`, im Test im selben Prozess
- * über `InMemoryTransport`), dieser an der echten Pipe des Adapters, dahinter
- * das Gateway mit einem Controller nach Wahl (Fake oder Buch aus 01).
+ * Prüfstand für die Werkzeuge der Interaktionsseiten ohne Modell: Aufrufe wie die der Operationen
+ * (`src/main/ipc/plugins/interactions/operations.ts`), geprüft mit denselben Schemas, vor einem Controller nach Wahl
+ * (Fake oder Buch aus 01). Den Weg davor, Token, Tür und Hülle, prüft `ipc/plugins/interactions/operations.test.ts`.
  */
-import { mkdtempSync, mkdirSync, rmSync } from 'node:fs'
-import { realpath } from 'node:fs/promises'
+import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { Client } from '@modelcontextprotocol/sdk/client/index.js'
-import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
+import * as v from 'valibot'
+import { agentRefusal } from '@src/main/interaction-mcp'
+import type {
+  InteractionAnswer,
+  InteractionCaller,
+  InteractionController
+} from '@src/main/ports/interaction-controller'
 import { absolutePath } from '@src/shared/brands'
-import { INTERACTIONS_PIPE_VARIABLE, INTERACTIONS_TOKEN_VARIABLE } from '@src/shared/interactions/mcp'
-import { pathPlatformFor } from '@src/shared/path-containment'
-import { interactionsToolHost } from '@src/main/adapters/interactions-mcp/host'
-import { runInteractionsServer } from '@src/main/adapters/interactions-mcp/server-run'
-import { createInteractionGateway, type InteractionGrant } from '@src/main/interaction-mcp'
-import type { InteractionController } from '@src/main/ports/interaction-controller'
-import type { StudioPipeListener } from '@src/main/ports/studio-tool'
+import { docsPathOf } from '@src/shared/interactions/docs/paths'
+import { interactionRequestSchema } from '@src/shared/interactions/mcp'
+import { inputBreach } from '@src/shared/interactions/reasons'
 import { sid } from '../../../fakes/session-id'
 
 export const sessionA = sid('11111111-1111-4111-8111-111111111111')
@@ -31,85 +30,54 @@ interface ToolReply {
 }
 
 interface Agent {
-  client: Client
-  grant: InteractionGrant
+  caller: InteractionCaller
+  /** Ein abgebrochener Aufruf scheitert wie am MCP-Client; sein Ergebnis sieht der Agent nicht mehr. */
   call(name: string, args?: Record<string, unknown>, signal?: AbortSignal): Promise<ToolReply>
-  close(): Promise<void>
+  /** Der Lauf endet: Offene Aufrufe brechen ab, ihr Ergebnis kommt noch an. */
+  close(): void
 }
 
-export async function startHarness(controller: InteractionController) {
-  const folder = mkdtempSync(join(tmpdir(), 'minimap-interactions-'))
-  const root = absolutePath(join(folder, 'projekt'))
-  mkdirSync(root)
-  let tokens = 0
-  const gateway = createInteractionGateway({
-    now: () => 1_000,
-    token: () => `token-${++tokens}`,
-    platform: pathPlatformFor(process.platform),
-    canonical: (path) => realpath(path).catch(() => undefined),
-    controller
-  })
-  const host = interactionsToolHost({
-    folder: absolutePath(join(folder, 'configs')),
-    packaged: false,
-    system: process.platform,
-    execPath: process.execPath,
-    entry: 'index.js'
-  })
-  const listening = await host.listen(() => gateway.connect())
-  if ('reason' in listening) throw new Error('Pipe geht nicht auf')
-  const listener: StudioPipeListener = listening
+/** Eine neue leere Umgebung. */
+const newRoot = () => absolutePath(mkdtempSync(join(tmpdir(), 'minimap-interactions-')))
+
+/** Ruft den Controller wie das Tor; `root` ist die Umgebung, ohne Angabe eine neue. */
+export async function startHarness(controller: InteractionController, root = newRoot()) {
   const agents: Agent[] = []
 
-  /** Ein MCP-Prozess mit diesem Token in diesem Ordner, verbunden mit einem SDK-Client. */
-  async function agentWith(token: string | undefined, grant: InteractionGrant, cwd: string = root): Promise<Agent> {
-    const [clientSide, serverSide] = InMemoryTransport.createLinkedPair()
-    const env: Record<string, string | undefined> = {
-      [INTERACTIONS_PIPE_VARIABLE]: listener.address,
-      [INTERACTIONS_TOKEN_VARIABLE]: token
-    }
-    const ended = runInteractionsServer({ env, transport: serverSide, pid: 99, ppid: 42, cwd })
-    const client = new Client({ name: 'test', version: '1.0.0' })
-    await client.connect(clientSide)
-    const agent: Agent = {
-      client,
-      grant,
-      async call(name, args = {}, signal) {
-        const result = await client.callTool({ name, arguments: args }, undefined, signal ? { signal } : {})
-        const content = result.content as { type: string; text: string }[]
-        return {
-          isError: result.isError === true,
-          structured: result.structuredContent as Record<string, unknown>,
-          text: content[0]!.text
-        }
-      },
-      async close() {
-        await client.close()
-        await ended
-      }
-    }
-    agents.push(agent)
-    return agent
+  /** Prüft die Eingabe wie das Tor und ruft den Controller. */
+  function answerOf(caller: InteractionCaller, tool: string, input: object, signal: AbortSignal) {
+    const read = v.safeParse(interactionRequestSchema, { tool, input })
+    if (read.success) return agentRefusal(read.output) ?? controller.call(caller, read.output, signal)
+    const refusal = inputBreach(read.issues)
+    return { ...refusal, path: refusal.path?.replace(/^\/input/, '') ?? '' }
   }
 
-  /** Ein neuer Lauf: Grant für Session, Lauf und Principal, Token eingelöst vom MCP-Prozess. */
-  async function agent(
-    sessionId = sessionA,
-    runId = 'run-1',
-    cwd: string = root,
-    principal = 'claude'
-  ): Promise<Agent> {
-    const { token, grant } = gateway.issue({ environmentId: root, root, principal, sessionId, runId })
-    return agentWith(token, grant, cwd)
+  /** Ein Lauf mit Session, Lauf und Principal, wie sie sonst aus seinem Token kommen. */
+  async function agent(sessionId = sessionA, runId = 'run-1', principal = 'claude'): Promise<Agent> {
+    const ended = new AbortController()
+    const made: Agent = {
+      caller: { environmentId: root, workdir: root, principal, sessionId, runId },
+      async call(name, args = {}, signal) {
+        const stop = signal ? AbortSignal.any([signal, ended.signal]) : ended.signal
+        const reply: InteractionAnswer = await answerOf(made.caller, name, args, stop)
+        if (signal?.aborted) throw new Error('abgebrochen')
+        const refused = 'reason' in reply
+        const docs = refused ? docsPathOf(name, args, reply) : undefined
+        const structured: Record<string, unknown> = refused ? { ...reply, ...(docs && { docs }) } : { ...reply.value }
+        return { isError: refused, structured, text: JSON.stringify(structured) }
+      },
+      close: () => ended.abort()
+    }
+    agents.push(made)
+    return made
   }
 
   async function dispose() {
-    for (const each of agents.splice(0)) await each.close().catch(() => undefined)
-    listener.dispose()
-    rmSync(folder, { recursive: true, force: true })
+    for (const each of agents.splice(0)) each.close()
+    rmSync(root, { recursive: true, force: true })
   }
 
-  return { gateway, root, address: listener.address, agent, agentWith, dispose }
+  return { root, agent, dispose }
 }
 
 export type Harness = Awaited<ReturnType<typeof startHarness>>
@@ -127,7 +95,7 @@ export const choice = (requestKey: string, extra: Record<string, unknown> = {}) 
   ...extra
 })
 
-/** Wartet, bis `ready()` gilt; für Zustände, die über Pipe und Prozessgrenze laufen. */
+/** Wartet, bis `ready()` gilt; für Zustände, die sich nebenher einstellen. */
 export async function until(ready: () => boolean, ms = 2_000): Promise<void> {
   const end = Date.now() + ms
   while (!ready()) {

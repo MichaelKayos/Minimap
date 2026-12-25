@@ -79,6 +79,7 @@ export const nativeOptions = {
   systemPrompt: 'System prompt',
   facts: {
     local: 'local',
+    cloud: 'Cloud',
     chatOnly: 'Chat only',
     tokens: (input: string, output: string) => `${input} in · ${output} out`
   },

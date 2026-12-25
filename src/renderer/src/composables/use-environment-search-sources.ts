@@ -9,7 +9,7 @@ import { usePluginSlotsStore } from '../stores/plugin-slots'
 import { useSessionsStore } from '../stores/sessions'
 import { useShellsStore } from '../stores/shells'
 import { useTerminalsStore } from '../stores/terminals'
-import { useViewStore } from '../stores/view'
+import { useViewOpenStore } from '../stores/view-open'
 import { useWorkflowNavigationStore } from '../stores/workflow-navigation'
 import { useWorkflowStateStore } from '../stores/workflow-state'
 import { shellStateWord } from '../terminal/shell-facts'
@@ -31,7 +31,7 @@ export function useEnvironmentSearchSources(): readonly SearchSource[] {
   const workflow = useWorkflowStateStore()
   const navigation = useWorkflowNavigationStore()
   const shells = useShellsStore()
-  const view = useViewStore()
+  const viewOpen = useViewOpenStore()
   const drawer = useDrawerStore()
   const sidebar = useSidebarActions()
   const pluginSources = usePluginSlotsStore().searchSources.flatMap((make) => make())
@@ -87,7 +87,7 @@ export function useEnvironmentSearchSources(): readonly SearchSource[] {
         })),
       // Daneben: ein neues Feld neben dem aktiven; steht die Shell schon in einem, wird es aktiv.
       open: (id, mode) =>
-        void (mode === 'beside' ? view.open({ kind: 'shell', shell: id }) : shells.show(id)).then(toWorkspace)
+        void (mode === 'beside' ? viewOpen.open({ kind: 'shell', shell: id }) : shells.show(id)).then(toWorkspace)
     })
   ]
 }

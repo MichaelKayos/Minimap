@@ -1,9 +1,8 @@
 /**
  * Der Haupt-Teil der Interaktionsseiten (wie die Inbox, erweiterungen/08): Er steht in `mainPlugins`, baut seine
- * Dienste selbst (`provides`), meldet den Bereich `interactions` an und gibt dem Kern die Vorbereitung eines Laufs
- * für `minimap-interactions` und die Frage nach seinen Gästen (`contributes`). Abgeschaltet bekommt kein Lauf den
- * Server, eine schon verbundene Session ruft ins Leere, und die gespeicherten Fragen bleiben unberührt; wieder
- * eingeschaltet sind sie da.
+ * Dienste selbst (`provides`), meldet den Bereich `interactions` an, gibt den Läufen seine Operationen und dem Kern
+ * die Frage nach seinen Gästen (`contributes`). Abgeschaltet hat kein Lauf die Operationen, und die gespeicherten
+ * Fragen bleiben unberührt; wieder eingeschaltet sind sie da.
  */
 import { jsonSettings } from '@src/main/adapters/app-data/settings'
 import { describe, expect, it, vi } from 'vitest'
@@ -20,11 +19,11 @@ import { absolutePath as at } from '@src/shared/brands'
 import { messages } from '@src/shared/i18n/current'
 import { interactionAccess } from '@src/shared/contract/interaction-access'
 import { interactions } from '@src/shared/contract/interactions'
-import { INTERACTIONS_SERVER, INTERACTIONS_TOKEN_VARIABLE } from '@src/shared/interactions/mcp'
+import { AGENT_TOKEN_VARIABLE } from '@src/shared/agent-api/caller-tokens'
+import { createContributedOperations, createSessionTokens, sessionVariables } from '@src/main/agent-api'
 import { contractOf } from '@src/shared/plugins/registry'
 import { fakeAppData, memoryAppData } from '@tests/fakes/app-data'
 import { fakePage } from '@tests/fakes/connection'
-import { fakeLocalToolHost } from '@tests/fakes/local-tool-host'
 import { sid } from '@tests/fakes/session-id'
 import { routeHarness } from '@tests/support/route-harness'
 import { fakeBrowserHost } from '@tests/fakes/browser-host'
@@ -34,7 +33,7 @@ import { fakePackageDrafts } from '@tests/fakes/package-drafts'
 import { memoryFiles } from '@tests/fakes/memory-files'
 import { interactionProfileOf } from '@tests/fakes/interaction-profile'
 
-const run = { cwd: at('/projekt'), sessionId: sid('11111111-1111-4111-8111-111111111111'), runId: 'r1' }
+const SESSION = sid('11111111-1111-4111-8111-111111111111')
 
 /** Eine Auswahlfrage als Custom-Seite. */
 const question = {
@@ -53,19 +52,16 @@ const question = {
 }
 
 /**
- * Die Umgebung `/projekt` ist offen und für den MCP-Server eingeschaltet; der Speicher der Fragen ist der echte über
- * App-Daten im Speicher. Mit `tool` kann der Build den Server starten. Der Schalter der Liste wie im Zusammenbau.
+ * Die Umgebung `/projekt` ist offen und eingeschaltet; der Speicher der Fragen ist der echte über App-Daten im
+ * Speicher. Der Schalter der Liste wie im Zusammenbau.
  */
-function setUp({ tool = true, enabled = true, extra = {} as Record<string, unknown> } = {}) {
+function setUp({ enabled = true, extra = {} as Record<string, unknown>, core = {} as object } = {}) {
   const { appData, files } = memoryAppData({ [APP_FILES.interactionSettings]: { '/projekt': { enabled } } })
-  const host = fakeLocalToolHost()
+  const tokens = createSessionTokens()
+  const operations = createContributedOperations()
   const log = { error: vi.fn(), warn: vi.fn(), info: vi.fn() }
   const parts = {
-    ports: {
-      canonicalPath: async (path: string) => path,
-      ...(tool && { interactionsTool: () => host }),
-      ...extra
-    },
+    ports: extra,
     platform: { id: 'linux' },
     interactionProfile: interactionProfileOf(appData, log, 'posix'),
     // Die Teamvorlagen (Ticket 23) liest der Katalog aus dem Projekt; hier gibt es keine.
@@ -77,8 +73,8 @@ function setUp({ tool = true, enabled = true, extra = {} as Record<string, unkno
       pages: () => [],
       environmentOf: () => ({ path: at('/projekt') })
     },
-    opener: { recentEnvironments: () => [] },
-    worktrees: { rootsOf: () => [] },
+    agentRuns: tokens.runs,
+    ...core,
     scopes: createConnectionScopes(() => {})
   } as unknown as Parameters<typeof interactionsMain.routes>[1]['core']
   const contributions = createPluginContributions({ error: vi.fn() })
@@ -87,22 +83,31 @@ function setUp({ tool = true, enabled = true, extra = {} as Record<string, unkno
   // Zusammenbau (`RouteDependencies.contributions`).
   Object.assign(parts, { settings, contributions })
   const route = routeHarness((router) =>
-    switchMainPlugins([interactionsMain], router, parts, log, { settings, contributions })
+    switchMainPlugins([interactionsMain], router, parts, log, { settings, contributions, operations })
   )
-  return { contributions, route, settings, files, host }
+  return { contributions, route, settings, files, tokens, operations }
 }
 
-/** Ein Lauf mit Server: die Pipe, eingelöst mit dem Token aus seinem Eintrag des Servers. */
-async function connectedRun(given: ReturnType<typeof setUp>, asked: object = question) {
-  const prepared = await given.contributions.interactionLaunch(run)
-  const token = prepared?.servers[INTERACTIONS_SERVER]?.env[INTERACTIONS_TOKEN_VARIABLE]
-  const pipe = given.host.connect()
-  expect(await pipe.send({ id: 1, op: 'redeem', token, pid: 1, ppid: 2, cwd: '/projekt' })).toEqual({
-    id: 1,
-    value: { bound: true }
-  })
-  const ask = (id: number) => pipe.send({ id, op: 'call', tool: 'create_interaction', input: asked })
-  return { prepared, ask, pipe }
+/** Ein Lauf der Session, der die Agenten-API schon fragte, und sein Weg zu den Operationen der Erweiterung. */
+function connectedRun({ tokens, operations }: ReturnType<typeof setUp>, asked: object = question) {
+  const issued = sessionVariables(tokens, () => at('/projekt'))({
+    ...{ cwd: '/projekt', sessionId: SESSION, provider: 'claude' }
+  })!
+  const { hold: _hold, ...bound } = tokens.recognize(issued.variables[AGENT_TOKEN_VARIABLE]!)!
+  const caller = { kind: 'minimap-agent' as const, ...bound }
+  const call = async (id: string, input: object) => {
+    const handler = operations.handlerFor(id, at('/projekt'))
+    if (!handler) return { reason: 'extension-off' }
+    const reply = await handler.run({ caller, input, signal: new AbortController().signal } as never)
+    return reply as { ok: true; value: Record<string, unknown> } | { reason: string }
+  }
+  return { call, ask: () => call('interactions.create', asked), end: issued.end }
+}
+
+/** Die ID der Frage aus der Antwort auf `interactions.create`. */
+const idOf = (created: Awaited<ReturnType<ReturnType<typeof connectedRun>['ask']>>) => {
+  if (!('value' in created)) throw new Error(JSON.stringify(created))
+  return String(created.value['interactionId'])
 }
 
 describe('Haupt-Teil der Interaktionsseiten', () => {
@@ -121,82 +126,67 @@ describe('Haupt-Teil der Interaktionsseiten', () => {
     for (const channel of channels) expect(route.registered.get(channel)).toBe(1)
   })
 
-  it('bereitet eingeschaltet einen Lauf vor; seine Frage steht im Fenster der Umgebung', async () => {
+  it('eingeschaltet hat ein Lauf die Werkzeuge; seine Frage steht im Fenster der Umgebung', async () => {
     const given = setUp()
-    const { prepared, ask, pipe } = await connectedRun(given)
-    expect(prepared?.servers).toHaveProperty(INTERACTIONS_SERVER)
-    // Ein Lauf bekommt den Server als Daten, keine Datei (B22).
-    expect(given.host.configs.size).toBe(0)
-    expect(await ask(2)).toMatchObject({ id: 2, value: expect.any(Object) })
+    const { ask, call } = connectedRun(given)
+    expect(await ask()).toMatchObject({ ok: true })
     const items = await given.route.call(interactions.items, undefined, fakePage(1))
     expect(items.map((item) => item.state)).toEqual(['pending'])
     // Der Katalog (Ticket 13) steht im Zusammenbau vor dem Controller.
-    const found = await pipe.send({ id: 3, op: 'call', tool: 'list_templates', input: { query: 'quiz' } })
-    expect(found).toMatchObject({ id: 3, value: { recommended: { id: 'quiz' } } })
-    await prepared?.release()
+    expect(await call('interactions.templates', { query: 'quiz' })).toMatchObject({
+      value: { recommended: { id: 'quiz' } }
+    })
   })
 
   it('meldet jedes Warten einer Session auf ihre Seite an den Behälter (Ticket 22, Q94)', async () => {
     const given = setUp()
     const decisionWaits = vi.fn()
     given.contributions.add('probe', { decisionWaits })
-    const { ask, prepared, pipe } = await connectedRun(given)
-    const asked = (await ask(2)) as { value: { interactionId: string } }
-    const input = { interactionId: asked.value.interactionId, afterSequence: 0, waitMs: 20 }
-    await pipe.send({ id: 3, op: 'call', tool: 'wait_for_response', input })
+    const { ask, call } = connectedRun(given)
+    const interactionId = idOf(await ask())
+    await call('interactions.wait', { interactionId, afterSequence: 0, waitMs: 20 })
     expect(decisionWaits).toHaveBeenCalledWith(
       expect.objectContaining({
         kind: 'waiting',
-        caller: expect.objectContaining({ environmentId: '/projekt', sessionId: run.sessionId }),
-        interaction: expect.objectContaining({ id: asked.value.interactionId })
+        caller: expect.objectContaining({ environmentId: '/projekt', sessionId: SESSION }),
+        interaction: expect.objectContaining({ id: interactionId })
       })
     )
-    await prepared?.release()
   })
 
   it('bietet wartenden Workflow-Zweigen den Stand ihrer Fragen, abgeschaltet nicht (Ticket 22)', async () => {
     const given = setUp()
-    const { ask, prepared } = await connectedRun(given)
-    const asked = (await ask(2)) as { value: { interactionId: string } }
+    const interactionId = idOf(await connectedRun(given).ask())
     const decisions = given.contributions.workflowDecisions()
     const release = { field: 'optionId', values: ['a'] }
-    expect(await decisions?.verdict(at('/projekt'), asked.value.interactionId, release)).toEqual({
-      kind: 'open',
-      cause: 'pending'
-    })
-    expect(await decisions?.verdict(at('/anderes'), asked.value.interactionId, release)).toEqual({
-      kind: 'open',
-      cause: 'missing'
-    })
+    expect(await decisions?.verdict(at('/projekt'), interactionId, release)).toEqual({ kind: 'open', cause: 'pending' })
+    expect(await decisions?.verdict(at('/anderes'), interactionId, release)).toEqual({ kind: 'open', cause: 'missing' })
     given.settings.set('pluginSwitches', { interactions: 'off' })
     expect(given.contributions.workflowDecisions()).toBeUndefined()
-    await prepared?.release()
   })
 
-  it('ohne MCP-Prozess im Build bietet sie keine Vorbereitung, nur ihre Gäste', async () => {
-    const { contributions } = setUp({ tool: false })
-    expect(await contributions.interactionLaunch(run)).toBeUndefined()
-    expect(contributions.isGuest({ pageId: 1 })).toBe(false)
+  it.each([true, false])('nennt die Werkzeuge verfügbar, wenn der Build den Server starten kann: %s', async (can) => {
+    const { route } = setUp({ core: can ? { sessionServerFiles: { start: vi.fn() } } : {} })
+    expect(await route.call(interactionAccess.state, undefined, fakePage(1))).toMatchObject({ available: can })
   })
 
-  it('abgeschaltet bekommt kein Lauf den Server, ein verbundener ruft ins Leere, die Fragen bleiben unberührt', async () => {
+  it('abgeschaltet hat kein Lauf die Werkzeuge, und die Fragen bleiben unberührt', async () => {
     const given = setUp()
-    const { ask } = await connectedRun(given)
-    await ask(2)
+    const { ask } = connectedRun(given)
+    await ask()
     const kept = structuredClone(given.files.get(APP_FILES.interactions))
     expect(kept).toBeDefined()
 
     given.settings.set('pluginSwitches', { interactions: 'off' })
-    expect(await given.contributions.interactionLaunch(run)).toBeUndefined()
     expect(given.contributions.isGuest({ pageId: 1 })).toBe(false)
-    expect(await ask(3)).toEqual({ id: 3, reason: 'unauthorized' })
+    expect(await ask()).toEqual({ reason: 'extension-off' })
     expect(given.files.get(APP_FILES.interactions)).toEqual(kept)
 
     // Wieder eingeschaltet liest die Erweiterung die gespeicherte Frage neu.
     given.settings.set('pluginSwitches', { interactions: 'on' })
     const items = await given.route.call(interactions.items, undefined, fakePage(1))
     expect(items.map((item) => item.state)).toEqual(['pending'])
-    expect(await given.contributions.interactionLaunch(run)).toBeDefined()
+    expect(await ask()).toMatchObject({ ok: true })
   })
 
   it('fragt vor dem Abschalten, solange eine Session verbunden ist; ohne Lauf und beim Beenden nicht', async () => {
@@ -204,21 +194,24 @@ describe('Haupt-Teil der Interaktionsseiten', () => {
     const { contributions } = given
     expect(contributions.runningWorkOf('interactions')).toEqual([])
 
-    const { prepared } = await connectedRun(given)
+    // Gefragt wird, sobald eine Session die Seiten nutzt: Vorher verlöre sie beim Abschalten nichts.
+    const { end, ask } = connectedRun(given)
+    await ask()
     expect(contributions.runningWorkOf('interactions')).toEqual([messages().interactions.closing(1)])
     // Beim Beenden fragt der Kern schon nach der Session selbst: keine zweite Zeile, kein Anhalten.
     expect(contributions.runningWork()).toEqual([])
     expect(contributions.running()).toBe(0)
 
-    await prepared?.release()
+    end()
     expect(contributions.runningWorkOf('interactions')).toEqual([])
   })
 
   it('Rangfolge (Ticket 10, Q92): die Wahl der Umgebung schlägt die Vorgabe für alle, „wie für alle“ folgt ihr', async () => {
-    const given = setUp({ enabled: false })
+    const given = setUp({ enabled: false, core: { sessionServerFiles: { start: vi.fn() } } })
     const page = fakePage(1)
     given.settings.set('interactionsDefault', true)
-    expect(await given.contributions.interactionLaunch(run)).toBeUndefined()
+    const { ask } = connectedRun(given)
+    expect(await ask()).toEqual({ reason: 'extension-off' })
     expect(await given.route.call(interactionAccess.state, undefined, page)).toMatchObject({
       choice: 'off',
       globalDefault: true,
@@ -229,11 +222,9 @@ describe('Haupt-Teil der Interaktionsseiten', () => {
       active: true,
       source: 'default'
     })
-    const prepared = await given.contributions.interactionLaunch(run)
-    expect(prepared).toBeDefined()
-    await prepared?.release()
+    expect(await ask()).toMatchObject({ ok: true })
     // Ein- und Ausschalten schreibt nur die App-Daten, nie eine Konfiguration von Claude.
-    expect([...given.files.keys()].sort()).toEqual([APP_FILES.interactionSettings])
+    expect([...given.files.keys()].sort()).toEqual([APP_FILES.interactionSettings, APP_FILES.interactions].sort())
   })
 
   it('vermittelt mit Transport einen freigegebenen Netzaufruf beim Öffnen des Gastes, ohne Transport keinen (Ticket 35)', async () => {
@@ -261,11 +252,11 @@ describe('Haupt-Teil der Interaktionsseiten', () => {
       }
     })
     const stand = { id: 'stand', purpose: 'Stand zeigen', method: 'GET', url: 'https://api.example.com/stand' }
-    const { prepared, ask } = await connectedRun(given, {
+    const { ask } = connectedRun(given, {
       ...question,
       content: { ...question.content, network: [stand] }
     })
-    await ask(2)
+    await ask()
     const page = fakePage(1)
     const [item] = await given.route.call(interactions.items, undefined, page)
     const interactionId = item!.interactionId
@@ -279,15 +270,13 @@ describe('Haupt-Teil der Interaktionsseiten', () => {
     expect('tabId' in opened && network?.of(opened.tabId)).toEqual({
       stand: { ok: true, status: 200, format: 'json', body: '{"gruen":true}', stale: false }
     })
-    await prepared?.release()
 
     const without = setUp()
-    const other = await connectedRun(without, { ...question, content: { ...question.content, network: [stand] } })
-    await other.ask(2)
+    const other = connectedRun(without, { ...question, content: { ...question.content, network: [stand] } })
+    await other.ask()
     const [plain] = await without.route.call(interactions.items, undefined, page)
     expect(await without.route.call(interactionAccess.network, { interactionId: plain!.interactionId }, page)).toEqual({
       reason: 'unavailable'
     })
-    await other.prepared?.release()
   })
 })

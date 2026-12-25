@@ -11,6 +11,11 @@ import { useCostsStore } from '../../stores/costs'
 import AppIcon from '../ui/AppIcon.vue'
 import ModalDialog from '../ui/ModalDialog.vue'
 
+const { title, field: caption } = defineProps<{
+  /** Außerhalb der Kosten (workflows/90) heißt der Dialog anders und kommt ohne Einleitung aus. */
+  title?: string | undefined
+  field?: string | undefined
+}>()
 const emit = defineEmits<{ close: [] }>()
 const t = useMessages()
 const store = useCostsStore()
@@ -36,15 +41,15 @@ async function submit(): Promise<void> {
   <ModalDialog
     class="modal-dialog form-dialog cost-machine-dialog"
     aria-labelledby="cost-machine-title"
-    aria-describedby="cost-machine-intro"
+    :aria-describedby="title ? undefined : 'cost-machine-intro'"
     return-focus
     :busy="pending"
     @close="emit('close')"
   >
     <header class="dialog-heading">
       <div>
-        <h1 id="cost-machine-title">{{ t.costs.machine.title }}</h1>
-        <p id="cost-machine-intro" class="subtitle">{{ t.costs.machine.intro }}</p>
+        <h1 id="cost-machine-title">{{ title ?? t.costs.machine.title }}</h1>
+        <p v-if="!title" id="cost-machine-intro" class="subtitle">{{ t.costs.machine.intro }}</p>
       </div>
       <button
         type="button"
@@ -58,7 +63,7 @@ async function submit(): Promise<void> {
     <form @submit.prevent="submit">
       <div class="fields">
         <label class="field">
-          <span class="caption">{{ t.costs.machine.field }}</span>
+          <span class="caption">{{ caption ?? t.costs.machine.field }}</span>
           <input
             ref="field"
             v-model="label"

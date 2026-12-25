@@ -30,7 +30,8 @@ export function managedPrompt(
     expects_response: message.expectsResponse,
     context: message.context,
     references: message.references,
-    question: message.question
+    question: message.question,
+    priority: message.priority
   }
   return managedInboxPrompt(
     {

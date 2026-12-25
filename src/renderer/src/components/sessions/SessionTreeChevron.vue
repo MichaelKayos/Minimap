@@ -1,8 +1,8 @@
 <script setup lang="ts">
 /**
- * Die Pfeilspalte einer Zeile im Session-Baum (`SessionTreeRow.vue`): der Pfeil auf- oder
- * zugeklappt, leer bei einer Zeile ohne Kinder. Ein Klick darauf klappt die Zeile
- * (`SessionTree.vue` sucht `.chevron`).
+ * Die Pfeilspalte einer Zeile im Session-Baum (`SessionTreeRow.vue`), auch in der Liste der Work Items
+ * (`AzureBacklogRow.vue`): der Pfeil auf- oder zugeklappt, leer bei einer Zeile ohne Kinder. Ein Klick darauf klappt die
+ * Zeile (`SessionTree.vue` sucht `.chevron`).
  */
 defineProps<{
   /** Der Pfad des Pfeils; fehlt bei einer Zeile ohne Kinder. */

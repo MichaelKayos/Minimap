@@ -6,15 +6,9 @@
 import { expect, it } from 'vitest'
 import type { TurnInput } from '@src/shared/agent-provider'
 import { absolutePath } from '@src/shared/brands'
-import { CLAUDE_SAFE_MODE } from '@src/shared/cli-calls/claude'
+import { CLAUDE_SAFE_MODE } from '@tests/fakes/safe-mode'
 import { MAX_PROMPT } from '@src/shared/contract/values'
-import {
-  backgroundStartCall as startCall,
-  claudeTurnCall,
-  CLAUDE_RUN_PATHS,
-  respawnModes
-} from '@src/shared/cli-calls/claude-runs'
-import { effectiveProfile } from '@src/shared/cli-calls/profile-overrides'
+import { backgroundStartCall as startCall, claudeTurnCall, CLAUDE_RUN_PATHS } from '@src/shared/cli-calls/claude-runs'
 import { CLI_CALL_PATHS, cliCallPath } from '@src/shared/cli-calls/catalog'
 import { composeCall } from '@src/shared/cli-calls/compose'
 import { terminalCall } from '@src/shared/claude/claude-cli'
@@ -98,6 +92,7 @@ it('nennt je Weg seine Art und was der Prozess erbt: die Allowlist von `claude -
     'claude.background-answer': 'run Allowlist',
     'claude.terminal': 'terminal alles',
     'claude.sessions': 'run alles',
+    'claude.sign-in': 'terminal alles',
     'claude.probe': 'run Allowlist',
     'claude.quota': 'run Allowlist',
     'claude.commit-suggestion': 'run Allowlist'
@@ -160,11 +155,4 @@ it('gibt den Kontext des Starts an den Aufruf von --bg und der PTY weiter (cli-a
   expect('reason' in call ? call : call.template).toBe(template)
   const terminal = terminalCall({ folder: '', template })
   expect('reason' in terminal ? terminal : terminal.template).toBe(template)
-})
-
-it('die Modi für die Antwort an Hintergrund-Sessions kommen aus dem wirksamen Aufruf von claude.turn (Q28)', () => {
-  expect(respawnModes((path, chosen) => effectiveProfile(path, chosen, {}))).toEqual(['plan', 'dontAsk'])
-  const full = { profiles: { full: { 'permission-mode': { value: 'acceptEdits' } } } }
-  expect(respawnModes((path, chosen) => effectiveProfile(path, chosen, full))).toEqual(['plan', 'acceptEdits'])
-  expect(respawnModes(() => undefined)).toEqual([])
 })

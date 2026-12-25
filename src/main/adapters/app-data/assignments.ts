@@ -11,6 +11,7 @@ import { sessionIdSchema, type AbsolutePath, type SessionId } from '../../../sha
 import { isStudioId } from '../../../shared/studio/ids'
 import { isRecord } from '../../../shared/util/as-object'
 import { APP_FILES, type AppData } from '../../ports/app-data'
+import { contentOf, writeFailure } from '../../ports/stored-content'
 
 /** So viele Zuordnungen je Umgebung merkt sich die App höchstens. */
 const MAX_ASSIGNMENTS = 1_000
@@ -27,12 +28,7 @@ function readAssignments(value: unknown): Record<string, SessionId> {
 
 export function createStudioAssignments(appData: AppData): StudioAssignments {
   function of(environment: AbsolutePath): Record<string, SessionId> {
-    try {
-      const all = appData.read(APP_FILES.studio)
-      return readAssignments(isRecord(all) ? all[environment] : undefined)
-    } catch {
-      return {}
-    }
+    return readAssignments(contentOf(appData.read(APP_FILES.studio))?.[environment])
   }
 
   function assign(
@@ -42,7 +38,7 @@ export function createStudioAssignments(appData: AppData): StudioAssignments {
     expected?: SessionId | null
   ): 'assigned' | 'changed' | 'failed' {
     let outcome: 'assigned' | 'changed' | 'failed' = 'failed'
-    appData.update(APP_FILES.studio, (current) => {
+    const written = appData.update(APP_FILES.studio, (current) => {
       const all = isRecord(current) ? current : {}
       const own = readAssignments(all[environment])
       // Die Reparatur darf eine neue Zuordnung auch aus einem anderen Fenster nicht ersetzen.
@@ -55,7 +51,7 @@ export function createStudioAssignments(appData: AppData): StudioAssignments {
       else own[prototype] = session
       return { ...all, [environment]: Object.keys(own).length ? own : undefined }
     })
-    return outcome
+    return writeFailure(written) ? 'failed' : outcome
   }
 
   return { of, assign }

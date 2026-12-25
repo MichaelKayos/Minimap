@@ -1,10 +1,6 @@
-// Ticket 14: get_docs über den echten MCP-Prozess, das Gateway, Doku, Katalog, Veröffentlichungsprüfung und den
-// Controller über dem Speicher. Jedes Beispiel je Stufe und jeder Prüffall des Skills läuft mit genau den
-// dokumentierten Aufrufen; der Skill steht nur eingeschaltet in der Anweisung des Servers.
-import { Client } from '@modelcontextprotocol/sdk/client/index.js'
-import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
+// Ticket 14: get_docs mit Doku, Katalog, Veröffentlichungsprüfung und dem Controller über dem Speicher. Jedes Beispiel
+// je Stufe und jeder Prüffall des Skills läuft mit genau den dokumentierten Aufrufen.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { runInteractionsServer, SERVER_INSTRUCTIONS } from '@src/main/adapters/interactions-mcp/server-run'
 import {
   createCatalog,
   createDocs,
@@ -16,7 +12,6 @@ import {
 import { LEVEL_EXAMPLES, type DocCall } from '@src/shared/interactions/docs/examples'
 import { SKILL_CASES } from '@src/shared/interactions/docs/skill'
 import { eventIdFrom, interactionIdFrom, type InteractionId } from '@src/shared/interactions/ids'
-import { INTERACTIONS_SKILL_VARIABLE } from '@src/shared/interactions/mcp'
 import { memoryInteractionStore } from '../../../fakes/interaction-store'
 import { fakePackageDrafts } from '../../../fakes/package-drafts'
 import { startHarness, type Harness } from './harness'
@@ -59,12 +54,9 @@ function filled(call: DocCall, id: string, sequence: number): Record<string, unk
   )
 }
 
-describe('get_docs über MCP', () => {
+describe('get_docs', () => {
   it('liefert das Verzeichnis und einzelne Themen, weist fremde Pfade und Hauptversionen ab', async () => {
     const agent = await harness.agent()
-    const { tools } = await agent.client.listTools()
-    const docs = tools.find((tool) => tool.name === 'get_docs')!
-    expect(docs.inputSchema.properties?.['path']).toMatchObject({ enum: expect.arrayContaining(['skill']) })
     const index = await agent.call('get_docs')
     expect(index).toMatchObject({ isError: false, structured: { contract: 1, path: 'index' } })
     expect((await agent.call('get_docs', { path: 'events' })).structured).toMatchObject({ path: 'events' })
@@ -103,26 +95,5 @@ describe('get_docs über MCP', () => {
       const created = await agent.call(each.call.name, each.call.arguments)
       expect(created.isError, `${each.id}: ${created.text}`).toBe(false)
     }
-  })
-})
-
-describe('Skill in der Anweisung des Servers', () => {
-  async function instructionsWith(env: Record<string, string | undefined>) {
-    const [clientSide, serverSide] = InMemoryTransport.createLinkedPair()
-    const ended = runInteractionsServer({ env, transport: serverSide, pid: 7, ppid: 3, cwd: '/projekt' })
-    const client = new Client({ name: 'test', version: '1.0.0' })
-    await client.connect(clientSide)
-    const instructions = client.getInstructions()
-    await client.close()
-    await ended
-    return instructions
-  }
-
-  it('nennt den Skill nur eingeschaltet; ausgeschaltet bleibt die Anweisung wie ohne Skill', async () => {
-    const on = await instructionsWith({ [INTERACTIONS_SKILL_VARIABLE]: '1' })
-    expect(on).toContain(SERVER_INSTRUCTIONS)
-    expect(on).toContain('get_docs {"path":"skill"}')
-    expect(await instructionsWith({})).toBe(SERVER_INSTRUCTIONS)
-    expect(await instructionsWith({ [INTERACTIONS_SKILL_VARIABLE]: '0' })).toBe(SERVER_INSTRUCTIONS)
   })
 })

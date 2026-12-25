@@ -1,5 +1,6 @@
 /**
- * Die Daten der Kern-Erweiterung `interactions` samt ihrem Vertrag, für Haupt, Preload und `src/shared/contract/index.ts`.
+ * Die Daten der Kern-Erweiterung `interactions` samt ihrem Vertrag und ihren Operationen der Agenten-API
+ * (agenten-zugriff/26), für Haupt, Preload und `src/shared/contract/index.ts`.
  * Getrennt von `./index.ts`, damit die Schemas nicht im Einstieg der Oberfläche landen (`npm run budget`).
  */
 import { interactionAccess } from '../../contract/interaction-access'
@@ -13,10 +14,13 @@ import { interactionExport } from '../../contract/interaction-export'
 import { interactions } from '../../contract/interactions'
 import { studioExchange } from '../../contract/studio-exchange'
 import { styleRules } from '../../contract/style-rules'
-import { withContract } from '../define'
+import { definePlugin, withContract } from '../define'
 import { interactionsPlugin } from './index'
+import { interactionOperations } from './operations'
 
-export const interactionsWithContract = withContract(interactionsPlugin, {
+const plugin = definePlugin({ ...interactionsPlugin, operations: interactionOperations })
+
+export const interactionsWithContract = withContract(plugin, {
   interactions,
   interactionAccess,
   interactionLinks,

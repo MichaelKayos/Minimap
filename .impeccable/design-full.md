@@ -209,6 +209,7 @@ A low-contrast blue-gray night palette, with four status hues and one cool accen
 ### Hierarchy
 
 - **Display** (700, 29px, 1.2, -0.035em): page headings such as a feature name on the board, the start page, the ended-sessions list.
+- **Page** (700, 20px, 1.25, `--text-page`): page headings on the Remote Control phone page only, where Display is too wide; the header of an opened session or pull request there uses Title.
 - **Title** (700, 16px, 1.35): dialog titles and section headings.
 - **Body** (400, 14px, 1.5): the default for UI text and Markdown.
 - **Body Small** (400, 13px, 1.5): card titles (at 620 weight), secondary lines, list rows.

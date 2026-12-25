@@ -18,7 +18,7 @@ export interface CanvasFilePreview {
 /** So viele Dateiknoten einer Canvas hält die App höchstens aktuell. */
 export const MAX_CANVAS_FILES = 50
 
-const canvasState = schemaOf<CanvasState>()(
+export const canvasState = schemaOf<CanvasState>()(
   v.variant('kind', [
     v.object({ kind: v.literal('text'), text: v.string(), hash: v.string() }),
     v.object({ kind: v.literal('tooLarge') }),
@@ -28,7 +28,7 @@ const canvasState = schemaOf<CanvasState>()(
 
 const canvasUpdate = schemaOf<CanvasUpdate>()(v.object({ slot, path: v.string(), state: canvasState }))
 
-const canvasSaveResult = schemaOf<CanvasSaveResult>()(
+export const canvasSaveResult = schemaOf<CanvasSaveResult>()(
   v.variant('kind', [
     v.object({ kind: v.literal('saved'), hash: v.string() }),
     v.object({ kind: v.literal('changed'), state: canvasState }),
@@ -36,7 +36,7 @@ const canvasSaveResult = schemaOf<CanvasSaveResult>()(
   ])
 )
 
-const canvasFilePreview = schemaOf<CanvasFilePreview>()(v.object({ path: v.string(), preview: filePreview }))
+export const canvasFilePreview = schemaOf<CanvasFilePreview>()(v.object({ path: v.string(), preview: filePreview }))
 
 export const canvas = {
   /**

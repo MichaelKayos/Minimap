@@ -75,6 +75,8 @@ interface Book {
   links: Record<string, SessionLinks>
   rebuiltAt?: string
   dirty: boolean
+  /** Der Ordner ist weg (`forget`): Auch ein Lesen, das noch läuft, schreibt nichts mehr. */
+  forgotten?: true
   savedAt?: number
   /** Das Lesen, das als nächstes beginnt; Aufrufe bis dahin bekommen es. */
   next?: Promise<CostBookRead>
@@ -142,7 +144,7 @@ export function createCostBook(parts: CostBookParts) {
   }
 
   function save(book: Book): void {
-    if (book.status !== 'stored' || !book.dirty) return
+    if (book.forgotten || book.status !== 'stored' || !book.dirty) return
     const result = costProfile.saveBook(book.environment, {
       sessions: book.state.sessions,
       links: book.links,
@@ -224,6 +226,14 @@ export function createCostBook(parts: CostBookParts) {
       for (const [id, entry] of changed) book.links[id] = structuredClone(entry)
       book.dirty = true
       saveWhenDue(book)
+    },
+    /** Die Daten dieser Ordner verschwinden gerade (sandbox-projekt): Keine Datei entsteht durch spätes Schreiben neu. */
+    forget(inside: (environment: string) => boolean): void {
+      for (const [key, book] of books) {
+        if (!inside(book.environment)) continue
+        book.forgotten = true
+        books.delete(key)
+      }
     },
     /** Schreibt, was noch nicht gespeichert ist; auch beim Abbau. */
     flush,

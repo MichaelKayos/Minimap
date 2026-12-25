@@ -234,5 +234,64 @@
       "--user-data-dir=/daten/server",
       "--ozone-platform=headless"
     ]
+  },
+  {
+    "kind": "folder",
+    "system": "win32",
+    "entry": null,
+    "args": [
+      "--minimap-mcp-server=folder",
+      "--user-data-dir=/daten/server"
+    ]
+  },
+  {
+    "kind": "folder",
+    "system": "win32",
+    "entry": "/repo/out/main/index.js",
+    "args": [
+      "/repo/out/main/index.js",
+      "--minimap-mcp-server=folder",
+      "--user-data-dir=/daten/server"
+    ]
+  },
+  {
+    "kind": "folder",
+    "system": "darwin",
+    "entry": null,
+    "args": [
+      "--minimap-mcp-server=folder",
+      "--user-data-dir=/daten/server"
+    ]
+  },
+  {
+    "kind": "folder",
+    "system": "darwin",
+    "entry": "/repo/out/main/index.js",
+    "args": [
+      "/repo/out/main/index.js",
+      "--minimap-mcp-server=folder",
+      "--user-data-dir=/daten/server"
+    ]
+  },
+  {
+    "kind": "folder",
+    "system": "linux",
+    "entry": null,
+    "args": [
+      "--minimap-mcp-server=folder",
+      "--user-data-dir=/daten/server",
+      "--ozone-platform=headless"
+    ]
+  },
+  {
+    "kind": "folder",
+    "system": "linux",
+    "entry": "/repo/out/main/index.js",
+    "args": [
+      "/repo/out/main/index.js",
+      "--minimap-mcp-server=folder",
+      "--user-data-dir=/daten/server",
+      "--ozone-platform=headless"
+    ]
   }
 ]

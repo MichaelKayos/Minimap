@@ -87,7 +87,7 @@ it('begrenzt Bilder und verweigert manipulierte Vorschaudaten', async () => {
 })
 it('meldet einen Schreibfehler der Ablage statt Erfolg', async () => {
   const store = createPointEvidence(
-    jsonReviews(failingAppData({ write: new Error() })),
+    jsonReviews(failingAppData({ write: 'io' })),
     environmentFiles,
     {},
     absolutePath(join(root, 'repo')),

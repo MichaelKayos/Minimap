@@ -165,7 +165,8 @@ describe('Ein unterbrochenes Schreiben lässt den letzten gültigen Stand heil',
           throw new Error('Beendet vor dem Ersetzen')
         })
     }
-    expect(storeOver(crashing).commit(ENV, write)).toEqual({ reason: 'unavailable' })
+    // Kein Grund des Speichers: Was in der Änderung selbst wirft, bleibt eine Ausnahme.
+    expect(() => storeOver(crashing).commit(ENV, write)).toThrow('Beendet vor dem Ersetzen')
     expect(readFileSync(file(), 'utf8')).toBe(before)
     expect(storeOver().pending(ENV)).toEqual([])
   })

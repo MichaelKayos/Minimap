@@ -4,16 +4,18 @@
  */
 import { expect, it } from 'vitest'
 import { bind } from '@src/main/adapters/codex/runtime'
+import { absolutePath } from '@src/shared/brands'
 import type { Rpc } from '@src/main/adapters/codex/rpc'
 import { CODEX_THREAD_POLICY, codexThreadAnswer, codexThreadPolicy } from '@src/shared/cli-calls/codex'
 
 const CODEX_THREAD_ANSWER = codexThreadAnswer(CODEX_THREAD_POLICY)
 
-const cwd = 'C:/code'
+const cwd = absolutePath('C:/code')
 const thread = { id: 'thread', modelProvider: 'openai_chatgpt_plan' }
 
-function rpcAnswering(answer: object, sent: unknown[] = []): Rpc {
-  const fake: Pick<Rpc, 'call' | 'claim'> = {
+function rpcAnswering(answer: object, sent: unknown[] = [], minimap?: Rpc['minimap']): Rpc {
+  const fake: Pick<Rpc, 'call' | 'claim' | 'minimap'> = {
+    minimap,
     call: async (_method, params) => {
       sent.push(params)
       return { value: answer }
@@ -47,3 +49,28 @@ it('bindet den Thread mit Sandbox und Freigaben des Profils und prüft deren Rü
     reason: 'invalid-result'
   })
 })
+
+it.each([undefined, 'alt'])(
+  'nennt minimap im config des Threads, neu wie fortgesetzt (%s); ohne Server kein config',
+  async (id) => {
+    const answer = { cwd, ...CODEX_THREAD_ANSWER, thread: { ...thread, id: id ?? 'thread' } }
+    const minimap = {
+      server: { command: 'minimap', args: ['--minimap-mcp-server=minimap'] },
+      variables: { MINIMAP_AGENT_TOKEN: 'mma_x', MINIMAP_AGENT_DOOR: 'tuer' }
+    }
+    const sent: object[] = []
+    await bind(rpcAnswering(answer, sent, minimap), cwd, id)
+    expect(sent[0]).toMatchObject({
+      config: {
+        mcp_servers: {
+          minimap: {
+            ...minimap.server,
+            ...{ env: minimap.variables, cwd, enabled: true, default_tools_approval_mode: 'approve' }
+          }
+        }
+      }
+    })
+    await bind(rpcAnswering(answer, sent), cwd, id)
+    expect(sent[1]).not.toHaveProperty('config')
+  }
+)

@@ -7,13 +7,15 @@
  * - **Anfrage:** `{ apiVersion, operation, input, tokens: { agent?, client? }, folder? }`. Die Tokens kommen aus der
  *   Umgebung der CLI (`MINIMAP_AGENT_TOKEN`, `MINIMAP_CLIENT_TOKEN`); `folder` ist `--folder` oder der Arbeitsordner.
  *   Er ändert die Umgebung des Aufrufers nicht: Die kommt aus dem Token (Ticket 15).
- * - **Antwort:** die Hülle `{ apiVersion, ok, result | reason }` wie auf der CLI und im MCP-Gesicht, dazu die
+ * - **Liste:** `{ apiVersion, list, tokens }` fragt, welche Operationen der Aufrufer sieht (`./door-list.ts`).
+ * - **Antwort:** die Hülle `{ apiVersion, ok, result | reason, detail? }` wie auf der CLI und im MCP-Gesicht, dazu die
  *   Textfassung (`text`) und, ab Ticket 09, Bilder (`images`). `--json` gibt nur die Hülle aus.
  * - **Fassung:** Eine andere Hauptnummer ergibt `api-version-mismatch`, bevor der Rest des Rahmens zählt.
  */
 import * as v from 'valibot'
 import { AGENT_API_VERSION, type AgentApiReason } from './define-operation'
 import { agentApiReply, type AgentApiAnswer } from './mcp-face'
+import { readRefusalDetail, refusalFields, type RefusalDetail } from './refusal-detail'
 
 /** Die Datei mit der Adresse der Tür, relativ zu den Nutzerdaten der App; Ordner 0700, Datei 0600. */
 export const AGENT_DOOR_FILE = ['agent-api', 'door.json'] as const
@@ -45,16 +47,26 @@ const doorRequestSchema = v.object({
 })
 type DoorRequest = v.InferOutput<typeof doorRequestSchema>
 
+/** Die Frage nach den Operationen des Aufrufers (`./door-list.ts`). */
+const doorListSchema = v.object({
+  list: v.object({ known: v.optional(v.pipe(v.array(v.string()), v.maxLength(1_000))) }),
+  tokens: v.optional(v.object({ agent: token, client: token }), {})
+})
+
 /** Nur die Fassung: Sie wird vor dem Rest gelesen. */
 const versionOnly = v.object({ apiVersion: v.string() })
 
 type FrameReason = Extract<AgentApiReason, 'api-version-mismatch' | 'invalid-input'>
 
 /** Die Anfrage, `api-version-mismatch` bei anderer Hauptnummer, sonst `invalid-input`. */
-export function readDoorRequest(frame: unknown): DoorRequest | { reason: FrameReason } {
+export function readDoorRequest(
+  frame: unknown
+): DoorRequest | v.InferOutput<typeof doorListSchema> | { reason: FrameReason } {
   const version = v.safeParse(versionOnly, frame)
   if (!version.success) return { reason: 'invalid-input' }
   if (!sameMajor(version.output.apiVersion)) return { reason: 'api-version-mismatch' }
+  const list = v.safeParse(doorListSchema, frame)
+  if (list.success) return list.output
   const request = v.safeParse(doorRequestSchema, frame)
   return request.success ? request.output : { reason: 'invalid-input' }
 }
@@ -70,9 +82,18 @@ const doorReplySchema = v.variant('ok', [
     text: v.optional(v.string()),
     images: v.optional(v.array(imageSchema))
   }),
-  v.object({ apiVersion: v.string(), ok: v.literal(false), reason: v.pipe(v.string(), v.maxLength(128)) })
+  v.object({
+    apiVersion: v.string(),
+    ok: v.literal(false),
+    reason: v.pipe(v.string(), v.maxLength(128)),
+    // Roh: Was davon lesbar ist, sagt `readRefusalDetail`; eine unlesbare Einzelheit macht die Antwort nie ungültig.
+    detail: v.optional(v.unknown())
+  })
 ])
-export type DoorReply = v.InferOutput<typeof doorReplySchema>
+type RawReply = v.InferOutput<typeof doorReplySchema>
+export type DoorReply =
+  | Extract<RawReply, { ok: true }>
+  | { apiVersion: string; ok: false; reason: string; detail?: RefusalDetail }
 
 /**
  * Die Hülle allein, wie `--json` sie ausgibt: ohne Textfassung und Bilder. Der Grund bleibt ein freier Text (bis 128
@@ -81,23 +102,25 @@ export type DoorReply = v.InferOutput<typeof doorReplySchema>
  */
 type AgentApiEnvelope =
   | { apiVersion: string; ok: true; result: unknown }
-  | { apiVersion: string; ok: false; reason: string }
+  | { apiVersion: string; ok: false; reason: string; detail?: RefusalDetail }
 
 export function envelopeOfReply(reply: DoorReply): AgentApiEnvelope {
   return reply.ok
     ? { apiVersion: reply.apiVersion, ok: true, result: reply.result }
-    : { apiVersion: reply.apiVersion, ok: false, reason: reply.reason }
+    : { apiVersion: reply.apiVersion, ok: false, ...refusalFields(reply) }
 }
 
 /** Ein Grund als Antwort, mit der Fassung dieser Seite. */
-export function refusedReply(reason: string): DoorReply {
-  return { apiVersion: AGENT_API_VERSION, ok: false, reason }
+export function refusedReply(reason: string, detail?: RefusalDetail): DoorReply {
+  return { apiVersion: AGENT_API_VERSION, ok: false, ...refusalFields({ reason, detail }) }
 }
 
 /** Die Antwort auf einen Aufruf, mit derselben Obergrenze wie das MCP-Gesicht (`agentApiReply`). */
 export function doorReplyOf(answer: AgentApiAnswer): DoorReply {
   const reply = agentApiReply(answer)
-  if (reply.isError) return refusedReply(String(reply.structured['reason']))
+  if (reply.isError) {
+    return refusedReply(String(reply.structured['reason']), readRefusalDetail(reply.structured['detail']))
+  }
   const images = reply.images ?? []
   return {
     apiVersion: AGENT_API_VERSION,
@@ -116,12 +139,15 @@ export function doorReplyOfAsked(asked: DoorAsked): DoorReply {
   if ('reason' in asked)
     return refusedReply(asked.reason === 'app-not-running' ? 'app-not-running' : 'operation-failed')
   const reply = v.safeParse(doorReplySchema, asked.reply)
-  return reply.success ? reply.output : refusedReply('operation-failed')
+  if (!reply.success) return refusedReply('operation-failed')
+  if (reply.output.ok) return reply.output
+  const { apiVersion, reason, detail } = reply.output
+  return { apiVersion, ok: false, ...refusalFields({ reason, detail: readRefusalDetail(detail) }) }
 }
 
 /** Die Antwort der Tür wieder als Antwort einer Operation, so wie der stdio-Server `minimap` sie ausgibt. */
 export function answerOfDoorReply(reply: DoorReply): AgentApiAnswer {
-  if (!reply.ok) return { reason: reply.reason }
+  if (!reply.ok) return refusalFields(reply)
   return {
     ok: true,
     value: reply.result,

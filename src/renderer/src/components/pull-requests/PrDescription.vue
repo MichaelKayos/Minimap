@@ -8,6 +8,8 @@ const props = defineProps<{ pr: PullRequest }>()
 const store = usePullRequestsStore()
 const t = usePrMessages()
 const m = computed(() => t.value.pullRequests)
+/** Die Liste der Plattform kürzt; die Details bringen den vollen Text. */
+const description = computed(() => (props.pr.local ? undefined : store.inspection?.description) ?? props.pr.description)
 const editing = ref(false)
 const source = ref('')
 const title = ref('')
@@ -51,7 +53,7 @@ async function save() {
     <button class="button primary" :disabled="busy || !title.trim()">{{ m.save }}</button>
     <button type="button" class="button" @click="editing = false">{{ m.cancel }}</button>
   </form>
-  <p v-else class="description">{{ pr.description || '–' }}</p>
+  <p v-else class="description">{{ description || '–' }}</p>
 </template>
 <style scoped>
 .description {

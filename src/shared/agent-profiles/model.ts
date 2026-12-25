@@ -16,7 +16,7 @@ export const profileIdSchema = v.pipe(text(100), v.regex(slug))
 export const participantSchema = v.pipe(text(106), v.regex(/^(?:human|agent):[a-z0-9]+(?:-[a-z0-9]+)*$/))
 export const participantsSchema = v.pipe(v.array(participantSchema), v.maxLength(100), v.check(unique))
 
-export const profileProviders = ['claude-code', 'gemini', 'mailbox'] as const
+export const profileProviders = ['claude-code', 'codex', 'gemini', 'ollama', 'mailbox'] as const
 export type ProfileProvider = (typeof profileProviders)[number]
 
 const schemaVersion = v.optional(v.literal(2))

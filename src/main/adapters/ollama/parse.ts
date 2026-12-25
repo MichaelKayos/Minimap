@@ -5,7 +5,7 @@
 import * as v from 'valibot'
 import type { OllamaCapability, OllamaShow, OllamaTag } from '../../ports/ollama-api'
 
-const known = v.picklist(['completion', 'tools', 'thinking'])
+const known = v.picklist(['completion', 'tools', 'thinking', 'vision'])
 const count = v.pipe(v.number(), v.safeInteger(), v.minValue(0))
 const length = v.pipe(v.number(), v.safeInteger(), v.minValue(1))
 // Namen wie `qwen3:1.7b` oder `hf.co/nutzer/modell:q4`; nichts, was als Option oder Pfad gelesen werden könnte.
@@ -27,9 +27,15 @@ export function parseVersion(body: unknown): string | undefined {
   return parsed.success ? parsed.output.version : undefined
 }
 
+/** Ein Modell der Ollama-Cloud: Der lokale Server reicht die Anfrage an `remote_host` weiter. */
+const remote = { remote_host: v.optional(v.unknown()), remote_model: v.optional(v.unknown()) }
+const isCloud = (item: { remote_host?: unknown; remote_model?: unknown }): boolean =>
+  Boolean(item.remote_host ?? item.remote_model)
+
 const tag = v.object({
   name: modelName,
   size: v.optional(count, 0),
+  ...remote,
   capabilities: v.optional(v.unknown()),
   details: v.optional(v.object({ context_length: v.optional(v.unknown()) }))
 })
@@ -45,7 +51,15 @@ function tagOf(item: unknown): OllamaTag[] {
   const { name, size, details } = parsed.output
   const found = capabilities(parsed.output.capabilities)
   const context = contextLength(details?.context_length)
-  return [{ name, size, ...(found && { capabilities: found }), ...(context && { contextLength: context }) }]
+  return [
+    {
+      name,
+      size,
+      ...(found && { capabilities: found }),
+      ...(context && { contextLength: context }),
+      ...(isCloud(parsed.output) && { cloud: true as const })
+    }
+  ]
 }
 
 export function parseTags(body: unknown): OllamaTag[] | undefined {
@@ -54,9 +68,19 @@ export function parseTags(body: unknown): OllamaTag[] | undefined {
 }
 
 const show = v.object({
+  ...remote,
   capabilities: v.optional(v.unknown()),
-  model_info: v.optional(v.record(v.string(), v.unknown()))
+  model_info: v.optional(v.record(v.string(), v.unknown())),
+  thinking: v.optional(v.unknown())
 })
+
+/** Die Werte, die das Modell für `think` kennt: `true`, `false` oder Stufen. Ältere Server nennen sie nicht. */
+const thinkingValues = v.object({ values: v.pipe(v.array(v.unknown()), v.nonEmpty()) })
+
+function thinksAlways(thinking: unknown): boolean {
+  const parsed = v.safeParse(thinkingValues, thinking)
+  return parsed.success && !parsed.output.values.includes(false)
+}
 
 export function parseShow(body: unknown): OllamaShow | undefined {
   const parsed = v.safeParse(show, body)
@@ -64,5 +88,10 @@ export function parseShow(body: unknown): OllamaShow | undefined {
   const info = parsed.output.model_info ?? {}
   const family = info['general.architecture']
   const context = typeof family === 'string' ? contextLength(info[`${family}.context_length`]) : undefined
-  return { capabilities: capabilities(parsed.output.capabilities) ?? [], ...(context && { contextLength: context }) }
+  return {
+    capabilities: capabilities(parsed.output.capabilities) ?? [],
+    ...(context && { contextLength: context }),
+    ...(isCloud(parsed.output) && { cloud: true as const }),
+    ...(thinksAlways(parsed.output.thinking) && { thinksAlways: true as const })
+  }
 }

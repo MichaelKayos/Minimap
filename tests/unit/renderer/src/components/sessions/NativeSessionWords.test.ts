@@ -38,6 +38,15 @@ describe('Wörter der Session unter dem Eingabefeld (ollama-integration/08)', ()
     expect(text()).toEqual(['Nur Chat', 'lokal'])
   })
 
+  it('„Cloud“ statt „lokal“: aus der Laufkonfiguration, vom Server oder am Namen (agent-inbox/61)', async () => {
+    const fromRun = await words({ providerId: 'ollama', model: 'meins', tools: true, cloud: true })
+    expect(fromRun.text()).toEqual(['Cloud'])
+    const named = await words({ providerId: 'ollama', model: 'gpt-oss:120b-cloud', tools: true })
+    expect(named.text()).toEqual(['Cloud'])
+    const told = { ...status, models: [{ ...status.models[0]!, name: 'kopie', cloud: true as const }] }
+    expect((await words({ providerId: 'ollama', model: 'kopie' }, 'de', told)).text()).toEqual(['Cloud'])
+  })
+
   it('andere Anbieter fragen Ollama nicht und zeigen nur die Erlaubnis', async () => {
     const { text, api } = await words({ providerId: 'codex', model: 'gpt', grants: [{ kind: 'file' }] })
     expect(text()).toEqual(['Bearbeiten erlaubt'])

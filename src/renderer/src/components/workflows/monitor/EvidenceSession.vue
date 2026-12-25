@@ -2,16 +2,16 @@
 import { computed } from 'vue'
 import { useMessages } from '../../../composables/use-i18n'
 import { useSessionsStore } from '../../../stores/sessions'
-import { useViewStore } from '../../../stores/view'
+import { useViewOpenStore } from '../../../stores/view-open'
 import type { SessionId } from '../../../../../shared/brands'
 import { type evidenceAt, knownSession } from '../../../workflows/run-evidence'
 defineProps<{ entry: ReturnType<typeof evidenceAt>[number] }>()
 const sessions = useSessionsStore()
-const view = useViewStore()
+const viewOpen = useViewOpenStore()
 const t = useMessages()
 const l = computed(() => t.value.workflows.evidence)
 function open(id: SessionId) {
-  if (knownSession(sessions.sessions ?? [], id)) void view.showDetail({ kind: 'session', id, reading: true })
+  if (knownSession(sessions.sessions ?? [], id)) void viewOpen.showAlone({ kind: 'session', id, reading: true })
 }
 </script>
 <template>

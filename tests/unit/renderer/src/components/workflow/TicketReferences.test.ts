@@ -1,4 +1,4 @@
-import { useViewStore } from '@src/renderer/src/stores/view'
+import { useViewOpenStore } from '@src/renderer/src/stores/view-open'
 import { flushPromises } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 import { mountWithApp } from '@tests/unit/mount'
@@ -53,7 +53,7 @@ describe('TicketReferences', () => {
 
   it('öffnet eine Referenz in der Vorschau', async () => {
     const { wrapper } = await mountReferences()
-    const show = vi.spyOn(useViewStore(), 'showFile').mockImplementation(() => undefined as never)
+    const show = vi.spyOn(useViewOpenStore(), 'showFile').mockImplementation(() => undefined as never)
     await wrapper.get('button.reference').trigger('click')
     expect(show).toHaveBeenCalledWith('README.md')
   })

@@ -62,11 +62,7 @@ describe('Speicher der Entscheidungsläufe', () => {
   })
 
   it('meldet bei nicht schreibbaren App-Daten keinen Lauf an', async () => {
-    const store = createAutopilotDecisionStore(
-      failingAppData({ write: new Error('voll') }),
-      { error: vi.fn() },
-      'posix'
-    )
+    const store = createAutopilotDecisionStore(failingAppData({ write: 'io' }), { error: vi.fn() }, 'posix')
     expect(await store.register(root, request)).toBe('unavailable')
   })
 })

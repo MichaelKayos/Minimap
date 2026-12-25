@@ -144,3 +144,15 @@ describe('Worauf eine Session wartet (E1)', () => {
     expect(sessionStatusTitle({})).toBeUndefined()
   })
 })
+
+it('nennt am Limit des Kontos den Zeitpunkt, sonst nur das Limit (mehrere-konten/10)', () => {
+  const at = new Date()
+  at.setHours(23, 59, 0, 0)
+  const session = { status: 'needs-you', waitingFor: 'rate-limited', limitUntil: at.getTime() } as const
+  expect(waitingWord(session)).toBe('Limit bis 23:59')
+  expect(sessionStatusTitle(session)).toMatch(/\nLimit bis 23:59$/)
+  at.setDate(at.getDate() + 2)
+  expect(waitingWord({ ...session, limitUntil: at.getTime() })).toMatch(/^Limit bis \d+\. .+23:59$/)
+  expect(waitingWord({ status: 'needs-you', waitingFor: 'rate-limited' })).toBe('Limit erreicht')
+  expect(waitingWord({ ...session, status: 'free' })).toBeUndefined()
+})

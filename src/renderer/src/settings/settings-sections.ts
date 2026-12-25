@@ -11,7 +11,7 @@ export const SETTINGS_GROUPS = {
   general: ['general'],
   documents: ['documents'],
   'environment-file': ['environment-file'],
-  providers: ['providers', 'connections', 'calls', 'ollama'],
+  providers: ['providers', 'accounts', 'connections', 'calls', 'ollama'],
   inbox: ['inbox-messages', 'inbox-execution', 'inbox-communication', 'inbox-connections'],
   /** Die Aktivierung der Entscheidungen in diesem Ordner (agent-driven-interactions/10). */
   interactions: ['interactions'],

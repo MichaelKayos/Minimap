@@ -1,7 +1,7 @@
 // Job 03 „Mit einer Session arbeiten“, Use Case 12 (job.md): im nativen Chat über das Plus-Menü um eine interaktive
 // Darstellung bitten (agent-driven-interactions/46, Kriterium 3). Die App läuft mit dem Ersatzkonto aus Job 09
-// (`MINIMAP_E2E_MAIL=1` mit `MINIMAP_E2E_INTERACTIONS=1`, tests/e2e/build/mail-provider.ts), das den Server
-// `minimap-interactions` nennt, aber keinen bindet: Geprüft werden Absicht, Vorschau und die Nachricht, die ankommt.
+// (`MINIMAP_E2E_MAIL=1` mit `MINIMAP_E2E_INTERACTIONS=1`, tests/e2e/build/mail-provider.ts), das die
+// Interaktionsseiten am Server `minimap` nennt, aber keinen bindet: Geprüft werden Absicht, Vorschau und die Nachricht, die ankommt.
 // Eine offene Frage der Session liegt im Interaktionsspeicher des Profils (`interactions.json`); Sessions und Layouts
 // liegen in eigenen Dateien.
 import { readFile, rm } from 'node:fs/promises'

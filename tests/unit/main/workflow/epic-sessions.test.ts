@@ -49,16 +49,14 @@ describe('Sessions an Epics in den App-Daten', () => {
   })
 
   it('nicht lesbar heißt keine Sessions; scheitert das Schreiben, sagt das Ergebnis es', () => {
-    const broken = failingAppData({ read: new Error('EBUSY'), write: new Error('ENOSPC') })
+    const broken = failingAppData({ read: 'io', write: 'io' })
     expect(createEpicSessions(broken, 'posix').of(alpha)).toEqual({})
     expect(createEpicSessions(broken, 'posix').link(alpha, 'kosten', sid('s1'))).toEqual({ kind: 'failed' })
   })
 
   it('eine kaputte oder neuere Datei liest als leer, ohne Wurf', () => {
     for (const reason of ['corrupt', 'unsupported-version'] as const)
-      expect(
-        createEpicSessions(fakeAppData({ readChecked: () => ({ ok: false, reason }) }), 'posix').of(alpha)
-      ).toEqual({})
+      expect(createEpicSessions(fakeAppData({ read: () => ({ ok: false, reason }) }), 'posix').of(alpha)).toEqual({})
   })
 
   describe('mit dem echten Adapter', () => {

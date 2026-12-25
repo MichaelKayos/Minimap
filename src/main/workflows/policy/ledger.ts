@@ -1,6 +1,7 @@
 import type * as v from 'valibot'
 import type { policies } from '../../ports/workflow-profile'
 import type { AbsolutePath } from '../../../shared/brands'
+import { stillValid } from '../../../shared/workflows/confirmation'
 import { type WorkflowUsage, type TaskEffect } from '../../../shared/workflows/effects'
 import type { WorkflowProfile } from '../../ports/workflow-profile'
 
@@ -117,8 +118,15 @@ export function createLedger(data: WorkflowProfile, environment: AbsolutePath) {
 
 export function permitted(ledger: Ledger, file: string, keys: string[], testRun?: string) {
   const granted = ledger.grants.find((item) => item.file === file && item.testRun === testRun)
-  if (granted?.expiresAt !== undefined && granted.expiresAt <= Date.now()) return false
-  return !!granted && keys.length > 0 && keys.every((key) => granted.keys.includes(key))
+  if (!granted) return false
+  const { expiresAt } = granted
+  return (
+    'ok' in
+    stillValid(
+      { target: granted.file, rights: granted.keys, expiresAt },
+      { target: file, rights: keys, now: Date.now() }
+    )
+  )
 }
 export function ciphertext(ledger: Ledger, name: string) {
   return ledger.secrets.find((secret) => secret.name === name)?.ciphertext

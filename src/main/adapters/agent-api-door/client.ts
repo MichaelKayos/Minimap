@@ -5,18 +5,19 @@
  *
  * Die Adresse kommt aus `MINIMAP_AGENT_DOOR`, wenn gesetzt, sonst aus der Datei der Tür in den Nutzerdaten der App
  * (`<Profil>/Minimap/agent-api/door.json`, dieselben Ordner wie bei Electron und beim Programm `inbox`).
+ *
+ * Jede Frage hat ihre eigene Verbindung; ein Abbruch schließt sie, und die App bricht den Aufruf ab (agenten-zugriff/30).
+ * Das geht auch gegen eine ältere App, die `id` und `cancel` nicht kennt.
  */
 import { readFile } from 'node:fs/promises'
 import { connect } from 'node:net'
 import { homedir } from 'node:os'
 import { isAbsolute, join } from 'node:path'
 import * as v from 'valibot'
+import { doorAnswerWithin } from '../../../shared/agent-api/door-connection'
 import { AGENT_DOOR_FILE, AGENT_DOOR_MAX_LINE } from '../../../shared/agent-api/door-frames'
 import type { AgentDoorClient } from '../../ports/agent-api-door'
 import type { PlatformId } from '../../ports/host-platform'
-
-/** So lange wartet der Client auf die Antwort einer laufenden App. */
-const ANSWER_WITHIN_MS = 30_000
 
 const doorFileSchema = v.object({ address: v.pipe(v.string(), v.nonEmpty(), v.maxLength(1024)) })
 
@@ -51,22 +52,26 @@ interface AgentDoorClientOptions {
   /** Die Adresse selbst (`MINIMAP_AGENT_DOOR`), oder die Datei, aus der sie kommt. */
   address?: string | undefined
   file?: string | undefined
+  /** Die Frist über die längste Wartezeit der Operation hinaus. */
   answerWithinMs?: number
 }
 
 type Asked = { reply: unknown } | { reason: 'app-not-running' | 'no-answer' }
 
 /** Eine Zeile hin, eine zurück. Ein Fehler vor der Verbindung heißt: keine App. */
-function exchange(address: string, frame: object, within: number): Promise<Asked> {
+function exchange(address: string, frame: object, within: number, signal?: AbortSignal): Promise<Asked> {
   return new Promise((done) => {
     let buffer = ''
     let connected = false
     const socket = connect(address)
     const finish = (asked: Asked) => {
       clearTimeout(timer)
+      signal?.removeEventListener('abort', given)
       socket.destroy()
       done(asked)
     }
+    const given = () => finish({ reason: 'no-answer' })
+    signal?.addEventListener('abort', given, { once: true })
     const timer = setTimeout(() => finish({ reason: connected ? 'no-answer' : 'app-not-running' }), within)
     socket.setEncoding('utf8')
     socket.on('error', () => finish({ reason: connected ? 'no-answer' : 'app-not-running' }))
@@ -94,10 +99,11 @@ function parsed(line: string): unknown {
 
 export function agentDoorClient(options: AgentDoorClientOptions): AgentDoorClient {
   return {
-    async ask(frame) {
+    async ask(frame, { signal, longestWaitMs } = {}) {
       const address = options.address || (options.file === undefined ? undefined : await doorAddressOf(options.file))
       if (!address) return { reason: 'app-not-running' }
-      return exchange(address, frame, options.answerWithinMs ?? ANSWER_WITHIN_MS)
+      if (signal?.aborted) return { reason: 'no-answer' }
+      return exchange(address, frame, doorAnswerWithin(longestWaitMs, options.answerWithinMs), signal)
     }
   }
 }

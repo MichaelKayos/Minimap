@@ -105,7 +105,8 @@ export function createMcpMonitor(): McpMonitor {
       return {
         name: handler.name,
         version: handler.version,
-        tools: () => handler.tools(),
+        tools: (asker) => handler.tools(asker),
+        ...(handler.onToolsChanged && { onToolsChanged: (listener) => handler.onToolsChanged!(listener) }),
         closed: (client) => handler.closed?.(client),
         async call(call) {
           const at = Date.now()

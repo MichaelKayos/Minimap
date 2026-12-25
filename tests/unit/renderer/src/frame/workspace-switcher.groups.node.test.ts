@@ -11,9 +11,7 @@ const draft = { id: 'd1', name: 'Entwurf', presetId: 'p1', initial: layout, layo
 function groups(patch: Partial<PickerSources> = {}) {
   return pickerGroups({
     titles: de.workspace,
-    remembered: null,
-    arrangement: undefined,
-    activeId: null,
+    open: new Set(),
     draft: null,
     views: [view],
     presets: [preset],
@@ -24,36 +22,32 @@ function groups(patch: Partial<PickerSources> = {}) {
 }
 
 describe('pickerGroups: Gruppen der Workspace-Auswahl (app-rahmen/60, infrastructure/24)', () => {
-  it('ordnet Arbeitsanordnung, Entwurf, Ansichten und Vorlagen und lässt leere Gruppen weg', () => {
+  it('ordnet Entwurf, Ansichten und Vorlagen ohne „Aktuelle Anordnung“ und lässt leere Gruppen weg (app-rahmen/93)', () => {
     expect(groups().map(({ key, title }) => [key, title])).toEqual([
-      ['currentGroup', de.workspace.currentGroup],
       ['views', de.workspace.views],
       ['presets', de.workspace.presets]
     ])
-    expect(groups({ draft }).map(({ key }) => key)).toEqual(['currentGroup', 'drafts', 'views', 'presets'])
+    expect(groups({ draft }).map(({ key }) => key)).toEqual(['drafts', 'views', 'presets'])
   })
 
   it('markiert Ansichten und Vorlagen zum Verwalten, nur Vorlagen tragen ihre Vorlage', () => {
-    const [, views, presets] = groups()
+    const [views, presets] = groups()
     expect(views!.rows[0]).toMatchObject({ key: 'v1', manage: 'view' })
     expect(views!.rows[0]!.preset).toBeUndefined()
     expect(presets!.rows[0]).toMatchObject({ key: 'p1', manage: 'preset', preset })
     expect(presets!.rows[0]!.layout).toBeDefined()
   })
 
-  it('gibt auch der ungespeicherten Ansicht ein Menü, nur der Arbeitsanordnung keines', () => {
-    const [current, drafts] = groups({ draft })
+  it('gibt auch der ungespeicherten Ansicht ein Menü', () => {
+    const [drafts] = groups({ draft })
     expect(drafts!.rows[0]).toMatchObject({ key: 'd1', manage: 'draft' })
-    expect(current!.rows[0]!.manage).toBeUndefined()
   })
 
-  it('zeigt mit offenem Workspace die behaltene Anordnung, sonst die im Hauptbereich', () => {
-    const arrangement = { kind: 'pane', id: 'p1' } as unknown as PickerSources['arrangement']
-    expect(groups({ arrangement })[0]!.rows[0]).toMatchObject({ key: 'current', id: null, layout: arrangement })
-    const remembered = groups({ arrangement, activeId: 'v1', remembered: layout })[0]!.rows[0]!.layout
-    expect(remembered).toBeDefined()
-    expect(remembered).not.toBe(arrangement)
-    expect(groups({ arrangement, activeId: 'v1' })[0]!.rows[0]!.layout).toBeUndefined()
+  it('markiert, was als Workspace-Tab offen ist, Entwurf wie Ansicht', () => {
+    const [drafts, views] = groups({ draft, open: new Set(['v1', 'd1']) })
+    expect(drafts!.rows[0]!.open).toBe(true)
+    expect(views!.rows[0]!.open).toBe(true)
+    expect(groups()[0]!.rows[0]!.open).toBe(false)
   })
 
   it('filtert nach dem Suchtext ohne Groß- und Kleinschreibung', () => {

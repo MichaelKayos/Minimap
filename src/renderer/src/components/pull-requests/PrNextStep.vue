@@ -43,7 +43,7 @@ const selected = ref<(typeof choices)[number]>(suggested.value)
 const participants = computed(() => [
   ...new Set([
     ...(props.pr.contributors ?? []),
-    ...(props.pr.github?.labels ?? []).filter((s) => s.startsWith('contributor:')).map((s) => s.slice(12))
+    ...(props.pr.platform?.labels ?? []).filter((s) => s.startsWith('contributor:')).map((s) => s.slice(12))
   ])
 ])
 function prepare() {
@@ -58,7 +58,7 @@ function prepare() {
 </script>
 <template>
   <p v-if="participants.length">{{ m.participants }} · {{ participants.join(', ') }}</p>
-  <p v-if="pr.github?.labels.includes('done')">{{ m.completed }}</p>
+  <p v-if="pr.platform?.labels.includes('done')">{{ m.completed }}</p>
   <details v-if="pr.local && pr.worktree && pr.contextId && !pr.closed">
     <summary>{{ m.sessionStep }} · {{ suggested }}</summary>
     <p>{{ pr.worktree }} · {{ pr.branch }} → {{ pr.base }}</p>

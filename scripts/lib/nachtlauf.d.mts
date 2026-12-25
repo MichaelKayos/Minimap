@@ -6,6 +6,7 @@ export interface Finding {
   system: string
   detail: string
   message: string
+  intervention?: boolean
 }
 export interface RunInfo {
   id: string

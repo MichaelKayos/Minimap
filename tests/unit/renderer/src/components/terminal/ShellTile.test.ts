@@ -5,6 +5,7 @@ import { mountWithApp } from '@tests/unit/mount'
 import { useDragStore } from '@src/renderer/src/stores/drag'
 import { useShellsStore, type ShellEntry } from '@src/renderer/src/stores/shells'
 import { useViewStore } from '@src/renderer/src/stores/view'
+import { useViewTabsStore } from '@src/renderer/src/stores/view-tabs'
 import ShellPane from '@src/renderer/src/components/terminal/ShellPane.vue'
 import ShellTile from '@src/renderer/src/components/terminal/ShellTile.vue'
 
@@ -27,18 +28,35 @@ describe('ShellTile (terminal/42)', () => {
     expect(wrapper.find('.status-word').exists()).toBe(false)
   })
 
-  it('trägt „in der Anordnung“ und öffnet die Shell per Klick in der Detailansicht', async () => {
+  it('trägt „in der Anordnung“ und bringt per Klick den Workspace-Tab mit der Shell nach vorn (app-rahmen/92)', async () => {
     const { wrapper } = mountWithApp(ShellTile, { props: { shell: entry } })
     expect(wrapper.get('.in-layout').attributes('hidden')).toBeDefined()
     const view = useViewStore()
-    void view.navigate({ type: 'show', content: { kind: 'shell', shell: '1' } })
-    void view.park()
+    const viewTabs = useViewTabsStore()
+    void view.navigate([{ type: 'workspace' }, { type: 'open', content: { kind: 'shell', shell: '1' }, edge: 'right' }])
+    void view.navigate({ type: 'grid' })
     await wrapper.vm.$nextTick()
     expect(wrapper.get('.in-layout').attributes('hidden')).toBeUndefined()
     expect(wrapper.get('.in-layout').text()).toBe('in der Anordnung')
     await wrapper.get('.open-session').trigger('click')
-    expect(view.view.kind).toBe('detail')
+    expect(viewTabs.frontTab?.kind).toBe('workspace')
     expect(view.contentOf(view.activePane)).toEqual({ kind: 'shell', shell: '1' })
+  })
+
+  it('öffnet bei Mittelklick und Mod+Klick in einem festen Tab, der lose bleibt beim Raster (app-rahmen/92)', async () => {
+    const { wrapper } = mountWithApp(ShellTile, { props: { shell: entry } })
+    useShellsStore().shells = [entry]
+    const view = useViewStore()
+    const viewTabs = useViewTabsStore()
+    await wrapper.trigger('auxclick', { button: 1 })
+    await vi.waitFor(() => expect(viewTabs.tabList.map(({ kind }) => kind)).toEqual(['loose', 'kept']))
+    expect(viewTabs.tabList[0]!.view).toEqual({ kind: 'grid' })
+    expect(view.contentOf(view.activePane)).toEqual({ kind: 'shell', shell: '1' })
+    // Ein zweites Mal kommt derselbe Tab nach vorn (ein Zuhause).
+    await viewTabs.showTab(viewTabs.tabList[0]!.id)
+    await wrapper.get('.open-session').trigger('click', { button: 0, ctrlKey: true, metaKey: true })
+    await vi.waitFor(() => expect(viewTabs.frontTab?.kind).toBe('kept'))
+    expect(viewTabs.tabList).toHaveLength(2)
   })
 
   it('meldet die Stelle für sein Terminal', async () => {
@@ -83,7 +101,10 @@ describe('ShellPane (terminal/42)', () => {
     const { wrapper } = mountWithApp(ShellPane, { props: { shellId: '1', pane: 'p2', current: true } })
     const shells = useShellsStore()
     const view = useViewStore()
-    void view.navigate({ type: 'show', content: { kind: 'file', path: 'a.md' } })
+    void view.navigate([
+      { type: 'workspace' },
+      { type: 'open', content: { kind: 'file', path: 'a.md' }, edge: 'right' }
+    ])
     shells.openNew()
     shells.opened('1', { ok: true, shell: 'pwsh', folder: 'C:\\arbeit\\minimap' })
     await wrapper.vm.$nextTick()
@@ -94,8 +115,9 @@ describe('ShellPane (terminal/42)', () => {
     expect(wrapper.get('.folder').attributes('title')).toBe('C:\\arbeit\\minimap')
     expect(wrapper.find('.maximize-pane').exists()).toBe(true)
     // „Daneben“ wie bei einer Session: das Raster-Popup neben diesem Feld (Entscheidung 21).
+    await wrapper.setProps({ pane: shells.paneOf('1')! })
     await wrapper.get('.split-session').trigger('click')
-    expect(useDragStore().pickerFor).toMatchObject({ pane: 'p2' })
+    expect(useDragStore().pickerFor).toMatchObject({ pane: shells.paneOf('1') })
     expect(wrapper.find('.pane-more').exists()).toBe(true)
     expect(wrapper.get('button.close-pane').attributes('aria-label')).toBe('Feld schließen')
     expect(wrapper.find('.reopen').exists()).toBe(false)
@@ -110,6 +132,9 @@ describe('ShellPane (terminal/42)', () => {
     api.answer(contract.shell.program, () => ({ running: false }))
     const shells = useShellsStore()
     const view = useViewStore()
+    const viewTabs = useViewTabsStore()
+    // Im Workspace-Tab (app-rahmen/92); allein im losen Tab ginge das Feld mit.
+    await viewTabs.showWorkspace()
     shells.openNew()
     await nextTick()
     expect(view.isSplit).toBe(false)

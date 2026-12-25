@@ -24,7 +24,7 @@ export declare const kernelEvents: readonly [CoreEventEntry<"session.status-chan
     provider?: (string & v.Brand<"NativeProviderId">) | undefined;
 }>, CoreEventEntry<"session.run-finished", {
     environment?: (string & v.Brand<"AbsolutePath">) | undefined;
-    result: "unknown" | "failed" | "interrupted" | "completed";
+    result: "failed" | "unknown" | "interrupted" | "completed";
     sessionId: string & v.Brand<"SessionId">;
     kind: "native" | "cli";
     provider?: (string & v.Brand<"NativeProviderId">) | undefined;
@@ -85,7 +85,7 @@ export declare const kernelEvents: readonly [CoreEventEntry<"session.status-chan
 }>, CoreEventEntry<"workflow.run-ended", {
     by?: (string & v.Brand<"InterceptorId">) | undefined;
     reason?: (string & v.Brand<"RejectReason">) | undefined;
-    outcome: "unknown" | "failed" | "cancelled" | "stopped" | "rejected" | "completed";
+    outcome: "failed" | "cancelled" | "unknown" | "stopped" | "rejected" | "completed";
     limit?: "steps" | "budget" | undefined;
     environment?: (string & v.Brand<"AbsolutePath">) | undefined;
     run: string & v.Brand<"RunId">;
@@ -98,7 +98,7 @@ export declare const kernelEvents: readonly [CoreEventEntry<"session.status-chan
     by?: (string & v.Brand<"InterceptorId">) | undefined;
     reason?: (string & v.Brand<"RejectReason">) | undefined;
     task: string & v.Brand<"WorkflowTaskId">;
-    outcome: "unknown" | "failed" | "rejected" | "skipped" | "completed";
+    outcome: "failed" | "unknown" | "rejected" | "skipped" | "completed";
     environment?: (string & v.Brand<"AbsolutePath">) | undefined;
     run: string & v.Brand<"RunId">;
 }>, CoreEventEntry<"workflow.activation-changed", {
@@ -151,7 +151,7 @@ export declare const coreEvents: (CoreEventEntry<"git.branch-changed", {
     environment: string & v.Brand<"AbsolutePath">;
     checkout: string & v.Brand<"CheckoutId">;
 }> | CoreEventEntry<"git.status-changed", {
-    state: "conflict" | "clean" | "changes" | "operation";
+    state: "conflict" | "changes" | "clean" | "operation";
     environment: string & v.Brand<"AbsolutePath">;
     checkout: string & v.Brand<"CheckoutId">;
 }> | CoreEventEntry<"git.upstream-changed", {
@@ -178,7 +178,46 @@ export declare const coreEvents: (CoreEventEntry<"git.branch-changed", {
     environment: string & v.Brand<"AbsolutePath">;
     checkout: string & v.Brand<"CheckoutId">;
     branch: string & v.Brand<"BranchName">;
-}> | (CoreEventEntry<"interactions.changed", Record<never, never>> | CoreEventEntry<"interactions.access-changed", Record<never, never>> | CoreEventEntry<"interactions.library-changed", Record<never, never>> | CoreEventEntry<"interactions.links-changed", Record<never, never>> | CoreEventEntry<"interactions.pins-changed", Record<never, never>>) | CoreEventEntry<"session.status-changed", {
+}> | (CoreEventEntry<"interactions.changed", Record<never, never>> | CoreEventEntry<"interactions.access-changed", Record<never, never>> | CoreEventEntry<"interactions.library-changed", Record<never, never>> | CoreEventEntry<"interactions.links-changed", Record<never, never>> | CoreEventEntry<"interactions.pins-changed", Record<never, never>>) | CoreEventEntry<"pull-requests.label-added", {
+    label: string & v.Brand<"LabelName">;
+    environment: string & v.Brand<"AbsolutePath">;
+    number: string & v.Brand<"PullRequestNumber">;
+    branch: string & v.Brand<"BranchName">;
+    base: string & v.Brand<"BranchName">;
+    commit: string & v.Brand<"CommitHash">;
+}> | CoreEventEntry<"pull-requests.opened", {
+    environment: string & v.Brand<"AbsolutePath">;
+    number: string & v.Brand<"PullRequestNumber">;
+    branch: string & v.Brand<"BranchName">;
+    base: string & v.Brand<"BranchName">;
+    commit: string & v.Brand<"CommitHash">;
+}> | CoreEventEntry<"pull-requests.ready-for-review", {
+    environment: string & v.Brand<"AbsolutePath">;
+    number: string & v.Brand<"PullRequestNumber">;
+    branch: string & v.Brand<"BranchName">;
+    base: string & v.Brand<"BranchName">;
+    commit: string & v.Brand<"CommitHash">;
+}> | CoreEventEntry<"pull-requests.checks-finished", {
+    result: "failed" | "passed";
+    environment: string & v.Brand<"AbsolutePath">;
+    number: string & v.Brand<"PullRequestNumber">;
+    branch: string & v.Brand<"BranchName">;
+    base: string & v.Brand<"BranchName">;
+    commit: string & v.Brand<"CommitHash">;
+}> | CoreEventEntry<"pull-requests.review-submitted", {
+    verdict: "approved" | "changes";
+    environment: string & v.Brand<"AbsolutePath">;
+    number: string & v.Brand<"PullRequestNumber">;
+    branch: string & v.Brand<"BranchName">;
+    base: string & v.Brand<"BranchName">;
+    commit: string & v.Brand<"CommitHash">;
+}> | CoreEventEntry<"pull-requests.merged", {
+    environment: string & v.Brand<"AbsolutePath">;
+    number: string & v.Brand<"PullRequestNumber">;
+    branch: string & v.Brand<"BranchName">;
+    base: string & v.Brand<"BranchName">;
+    commit: string & v.Brand<"CommitHash">;
+}> | CoreEventEntry<"session.status-changed", {
     status: "running" | "needs-you" | "free";
     environment?: (string & v.Brand<"AbsolutePath">) | undefined;
     parent?: (string & v.Brand<"SessionId">) | undefined;
@@ -187,7 +226,7 @@ export declare const coreEvents: (CoreEventEntry<"git.branch-changed", {
     provider?: (string & v.Brand<"NativeProviderId">) | undefined;
 }> | CoreEventEntry<"session.run-finished", {
     environment?: (string & v.Brand<"AbsolutePath">) | undefined;
-    result: "unknown" | "failed" | "interrupted" | "completed";
+    result: "failed" | "unknown" | "interrupted" | "completed";
     sessionId: string & v.Brand<"SessionId">;
     kind: "native" | "cli";
     provider?: (string & v.Brand<"NativeProviderId">) | undefined;
@@ -248,7 +287,7 @@ export declare const coreEvents: (CoreEventEntry<"git.branch-changed", {
 }> | CoreEventEntry<"workflow.run-ended", {
     by?: (string & v.Brand<"InterceptorId">) | undefined;
     reason?: (string & v.Brand<"RejectReason">) | undefined;
-    outcome: "unknown" | "failed" | "cancelled" | "stopped" | "rejected" | "completed";
+    outcome: "failed" | "cancelled" | "unknown" | "stopped" | "rejected" | "completed";
     limit?: "steps" | "budget" | undefined;
     environment?: (string & v.Brand<"AbsolutePath">) | undefined;
     run: string & v.Brand<"RunId">;
@@ -261,7 +300,7 @@ export declare const coreEvents: (CoreEventEntry<"git.branch-changed", {
     by?: (string & v.Brand<"InterceptorId">) | undefined;
     reason?: (string & v.Brand<"RejectReason">) | undefined;
     task: string & v.Brand<"WorkflowTaskId">;
-    outcome: "unknown" | "failed" | "rejected" | "skipped" | "completed";
+    outcome: "failed" | "unknown" | "rejected" | "skipped" | "completed";
     environment?: (string & v.Brand<"AbsolutePath">) | undefined;
     run: string & v.Brand<"RunId">;
 }> | CoreEventEntry<"workflow.activation-changed", {

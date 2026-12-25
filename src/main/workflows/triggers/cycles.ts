@@ -1,6 +1,7 @@
 import type { WorkflowDefinition, WorkflowNode } from '../../../shared/workflows/model'
 import type { WorkflowRun } from '../../../shared/workflows/journal'
 import { triggerOf, type Trigger } from '../../../shared/workflows/triggers'
+import { carriesPull } from '../../../shared/workflows/trigger-events'
 import { serviceAction } from '../../../shared/workflows/service'
 import { gitAction } from '../../../shared/workflows/git'
 import { asObject } from '../../../shared/util/as-object'
@@ -47,6 +48,8 @@ function causes(source: WorkflowDefinition, target: WorkflowDefinition) {
   if (trigger.kind === 'completion') return source.id === trigger.workflowId
   // Ereignisse der Läufe tragen ihren Lauf; die Herkunftskette prüft `ancestry` zur Laufzeit.
   if (trigger.kind === 'event' && trigger.event.startsWith('workflow.')) return false
+  // Was ein Agent an einem Pull Request auslöst, sieht aus wie vom Menschen: Zur Laufzeit begrenzt es `admission.ts`.
+  if (trigger.kind === 'event' && carriesPull(trigger.event)) return false
   return source.nodes.some((node) => writes(node, trigger))
 }
 

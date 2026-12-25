@@ -6,14 +6,16 @@ import { altAlone } from '../../terminal/alt-alone'
 import { api } from '../../app/api'
 import { useDomEvent } from '../../composables/use-dom-event'
 import { useWindowKey } from '../../composables/use-window-key'
-import { useMessages } from '../../composables/use-i18n'
+import { useStartMessages } from '../../composables/use-start-i18n'
 import { useDialogsStore } from '../../stores/dialogs'
+import { useWhiteboardStore } from '../../stores/whiteboard'
 import { keyLabel } from '../../../../shared/command-keys'
 import { commandKeys } from '../../../../shared/commands'
 import AppIcon from '../ui/AppIcon.vue'
 defineProps<{ environment?: Environment | undefined; drawerOpen?: boolean; sidebarClosed?: boolean }>()
-const t = useMessages()
+const t = useStartMessages()
 const dialogs = useDialogsStore()
+const whiteboard = useWhiteboardStore()
 /** Die Lupe: nur der Name und das Kürzel, keine Erklärung (suche/02). */
 const searching = computed(() => dialogs.open?.kind === 'app-search')
 const searchTitle = computed(() => t.value.search.openTitle(keyLabel(commandKeys(api.host.id, 'app-search'))))
@@ -71,7 +73,8 @@ if (!mac) {
       inactive: !active,
       mac,
       'in-environment': !!environment,
-      'side-closed': sidebarClosed
+      'side-closed': sidebarClosed,
+      'over-whiteboard': whiteboard.shown
     }"
   >
     <div class="side">
@@ -91,6 +94,35 @@ if (!mac) {
       <slot name="side" />
     </div>
     <slot />
+    <!-- Das Whiteboard (app-whiteboards/02), auch auf der Startseite. Der Fokus bleibt beim Klick, wo er ist. -->
+    <button
+      type="button"
+      class="bar-button whiteboard-toggle"
+      :class="{ alone: !environment }"
+      :aria-label="t.whiteboard.overApp"
+      :title="t.whiteboard.overApp"
+      :aria-pressed="whiteboard.shown && !whiteboard.blank"
+      :disabled="whiteboard.blank"
+      :inert="drawerOpen"
+      @mousedown.prevent
+      @click="whiteboard.toggle()"
+    >
+      <AppIcon name="drawOver" />
+    </button>
+    <!-- Ohne Ordner gibt es keinen Ort zum Speichern (app-whiteboards/05). -->
+    <button
+      v-if="environment"
+      type="button"
+      class="bar-button whiteboard-create"
+      :aria-label="t.whiteboard.create"
+      :title="t.whiteboard.create"
+      :disabled="whiteboard.blank"
+      :inert="drawerOpen"
+      @mousedown.prevent
+      @click="whiteboard.openBlank()"
+    >
+      <AppIcon name="newWhiteboard" />
+    </button>
     <!-- Die Suche (suche/02): direkt vor der rechten Seitenleiste, auch auf der Startseite. -->
     <button
       type="button"
@@ -100,6 +132,7 @@ if (!mac) {
       :title="searchTitle"
       aria-haspopup="dialog"
       :aria-expanded="searching"
+      :disabled="whiteboard.blocking"
       :inert="drawerOpen"
       @click="dialogs.openAppSearch()"
     >
@@ -173,13 +206,30 @@ if (!mac) {
   cursor: default;
 }
 
-/* Ohne Ordner fehlt die Mitte, die sie nach rechts schiebt, und die rechte Seitenleiste dahinter. */
+.whiteboard-toggle,
+.whiteboard-create,
 .app-search-toggle {
   align-self: center;
 }
 
+/* Ohne Ordner fehlt die Mitte, die beide nach rechts schiebt, und die rechte Seitenleiste dahinter. */
+.whiteboard-toggle.alone {
+  margin-inline-start: auto;
+}
+
 .app-search-toggle.alone {
-  margin-inline: auto 8px;
+  margin-inline-end: 8px;
+}
+
+.title-bar .whiteboard-toggle[aria-pressed='true'] {
+  color: var(--accent);
+  background: var(--selected);
+}
+
+/* Die Menüs der Titelzeile, etwa der Umschalter des Ordners, liegen über dem Whiteboard (`WhiteboardSurface.vue`). */
+.over-whiteboard {
+  position: relative;
+  z-index: 101;
 }
 
 .app-search-toggle[aria-expanded='true'] {

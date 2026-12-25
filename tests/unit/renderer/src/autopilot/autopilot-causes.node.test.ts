@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { causeWord, refusalWord, ticketSections } from '@src/renderer/src/autopilot/autopilot-view'
 import { setLanguage } from '@src/renderer/src/composables/use-i18n'
 import type { AutopilotView } from '@src/shared/autopilot/runs'
+import { messages } from '@src/shared/i18n/current'
 import type { FailedStart } from '@src/shared/autopilot/watch'
 
 /** Gründe gescheiterter Starts als Wort aus dem Katalog (Q78), Ablehnungen von „Erneut starten“ (Q75, Q77). */
@@ -65,10 +66,41 @@ describe('Hängengeblieben mit Ursache (Q78)', () => {
   })
 })
 
+describe('Freigegebene Entscheidung ging nicht hinaus (cli-aufrufe/53)', () => {
+  const view = (result: 'needs-you' | 'stuck' | 'check-red', stuck: AutopilotView['stuck'] = []): AutopilotView => ({
+    known: true,
+    on: true,
+    concurrency: 1,
+    running: 0,
+    trigger: { kind: 'set', column: 'ready' },
+    starting: [],
+    pickable: [],
+    held: [],
+    claimed: [],
+    stuck,
+    runs: [{ ticket: path, start: 1, result, failure: 'flag-unknown', ...(result !== 'needs-you' && { end: 2 }) }]
+  })
+
+  it('der Grund steht als Wort in Arbeit und danach unter Hängengeblieben', () => {
+    setLanguage('de')
+    const word = messages().failures.refusals['flag-unknown']
+    expect(ticketSections(view('needs-you'), [], []).working).toEqual([expect.objectContaining({ cause: word })])
+    expect(ticketSections(view('stuck', [{ ticket: path }]), [], []).stuck[0]?.cause).toBe(word)
+  })
+
+  it('ein Fehlstart nennt seine eigene Ursache, ein roter Check keine', () => {
+    setLanguage('de')
+    const again = [{ ticket: path, failed: failed({ reason: 'no-move' }) }]
+    expect(ticketSections(view('stuck', again), [], []).stuck[0]?.cause).toBe('Ticket rückt nicht weiter')
+    expect(ticketSections(view('check-red', [{ ticket: path }]), [], []).stuck[0]?.cause).toBeUndefined()
+  })
+})
+
 describe('refusalWord (Q75, Q77)', () => {
   it('unbekannter Status und fehlender Worktree-Ordner sind Ablehnungen mit Wort', () => {
     expect(refusalWord({ reason: 'unknown' })).toBe('unknown')
     expect(refusalWord({ reason: 'worktree-missing' })).toBe('worktree-missing')
+    expect(refusalWord({ reason: 'diverged' })).toBe('diverged')
     expect(refusalWord({ reason: 'link-failed' })).toBeUndefined()
   })
 })

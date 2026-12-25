@@ -30,8 +30,7 @@ export interface Refused<R extends string = FileReason> {
 }
 
 /** Ein Dateifehler über den Vertrag: der Grund und der Eintrag, relativ zur Umgebung (bei Vorlagen der App: zu ihrem Ordner). */
-export interface FileProblem {
-  reason: FileReason
+export interface FileProblem extends Refused {
   entry: string
 }
 

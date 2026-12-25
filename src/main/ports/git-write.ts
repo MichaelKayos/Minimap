@@ -15,6 +15,10 @@ import type { ShellResult } from '../../shared/claude/claude-cli'
 type WriteRun = ShellResult | { reason: GitRunReason }
 
 export interface GitWriteCommands {
+  interactiveRebase(repo: string, edit: import('../../shared/git/rebase-plan').RebaseEdit): Promise<WriteRun>
+  applySelection(repo: string, selection: import('../../shared/git/partial-index').IndexSelection): Promise<WriteRun>
+  /** Bestätigte lokale Bearbeitung mit festem Ausgangsstand (ADR 0045). */
+  editRevision(repo: string, edit: import('../../shared/git/revision-edit').RevisionEdit): Promise<WriteRun>
   /** `git --literal-pathspecs add -- <dateien>`: ganze Dateien vormerken, auch eine Konfliktdatei als gelöst (I10, I23). */
   stage(repo: string, paths: readonly string[]): Promise<WriteRun>
   /** `git --literal-pathspecs restore --staged -- <dateien>`. */

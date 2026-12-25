@@ -13,6 +13,7 @@ import { settingDefaults } from '@src/shared/settings'
 async function withProbe() {
   vi.resetModules()
   vi.doMock('@src/shared/plugins', async () => (await import('@tests/support/ribbon-probe')).withRibbonProbe())
+  vi.doMock('@src/shared/plugins/messages', async () => (await import('@tests/support/ribbon-probe')).withProbeTexts())
   const { ribbonProbeRenderer } = await import('@tests/support/ribbon-probe-renderer')
   const { slotsByPlugin } = await import('@src/renderer/src/plugins/define')
   return {
@@ -38,6 +39,7 @@ afterEach(() => {
   mounted.splice(0).forEach((wrapper) => wrapper.unmount())
   document.body.replaceChildren()
   vi.doUnmock('@src/shared/plugins')
+  vi.doUnmock('@src/shared/plugins/messages')
 })
 
 const api = {

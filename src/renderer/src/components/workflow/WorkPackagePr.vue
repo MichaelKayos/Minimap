@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { prReference } from '../../../../shared/pr-platform'
 import { openRequests } from '../../pull-requests/page'
 import { computed } from 'vue'
 import { usePrMessages } from '../../composables/use-pr-messages'
@@ -22,7 +23,7 @@ async function open() {
         {{ t.workflow.features.workPackage.showPr }} · {{ current.title }}
       </button>
       <small
-        >{{ current.github ? '#' + current.github.number : t.pullRequests.unpublished }} · {{ current.branch }} →
+        >{{ current.platform ? prReference(current.platform) : t.pullRequests.unpublished }} · {{ current.branch }} →
         {{ current.base }}</small
       >
     </div>

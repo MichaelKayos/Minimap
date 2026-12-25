@@ -15,7 +15,7 @@ it('zeigt bei abgelaufener Anmeldung den Rat zum Anbieter', () => {
     reusable: true
   })
   const { wrapper } = mountWithApp(NativeActivity, { props: { event, provider: 'claude' } })
-  expect(wrapper.text()).toContain('claude auth login --claudeai')
+  expect(wrapper.text()).toContain('Einstellungen → Konten')
   wrapper.unmount()
 })
 

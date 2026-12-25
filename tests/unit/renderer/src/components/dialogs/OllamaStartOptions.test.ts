@@ -101,6 +101,16 @@ describe('Ollama im Dialog „Neue Session“ (ollama-integration/08)', () => {
     expect(wrapper.get('.chat-only').text()).toBe('Nur Chat')
   })
 
+  it('nennt ein Modell der Cloud und wählt es nicht vor', async () => {
+    const { wrapper, model: chosen } = options(ready([{ ...model('gpt-oss:120b-cloud', true), cloud: true }]))
+    await flushPromises()
+    expect(chosen.value).toBe('')
+    expect(wrapper.findAll('option').at(-1)!.text()).toBe('gpt-oss:120b-cloud — Werkzeuge · Cloud')
+    await wrapper.get('select').setValue('gpt-oss:120b-cloud')
+    await flushPromises()
+    expect(wrapper.get('.model-facts').text()).toContain('Cloud')
+  })
+
   it('Englisch aus dem Katalog', async () => {
     const { wrapper } = options(ready([model('gemma3:1b', false)]), null, 'en')
     await flushPromises()

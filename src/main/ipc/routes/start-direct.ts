@@ -5,6 +5,7 @@ import type { CheckoutWriter, NativeFolders } from '../../ports/native-folders'
 import { randomUUID } from 'node:crypto'
 import type * as v from 'valibot'
 import { ROOT_ENTRY, sessionIdFrom, type AbsolutePath } from '../../../shared/brands'
+import { isCallRefusal } from '../../../shared/cli-calls/types'
 import type { shell } from '../../../shared/contract/shell'
 import type { WindowConnection } from '../../ports/connection'
 import type { ProviderPolicy, ProviderRegistry, SessionOwnership } from '../../providers'
@@ -91,7 +92,8 @@ export async function startDirect(
   const launch = async () => {
     if (!allowed()) return denied
     const reply = await terminal.launch(cwd, {}, input.prompt)
-    if ('reason' in reply || reply.value.startMarker !== null) return unavailable
+    if ('reason' in reply) return isCallRefusal(reply.reason) ? { reason: reply.reason } : unavailable
+    if (reply.value.startMarker !== null) return unavailable
     if ((await choose()) !== cwd) return missing
     if (handoff && !(await handoff.recheck())) return denied
     return reply
@@ -112,6 +114,7 @@ export async function startDirect(
     const reply = await launch()
     if ('reason' in reply) return reply
     if (!allowed()) return denied
+    const { agentRun, ...command } = reply.value
     let taken = false
     parts.terminals.openShell(
       page,
@@ -120,7 +123,9 @@ export async function startDirect(
       {
         cwd,
         agent,
-        command: { ...reply.value, name: agent },
+        command: { ...command, name: agent },
+        // Die Kennung steht vor dem Start fest: Das Token ist damit gleich gebunden (agenten-zugriff/29).
+        ...(agentRun && { agentRun: { sessionId: id, provider: agentRun } }),
         takeFolderUse: () => {
           taken = true
           if (handoff) use = handoff.takeWriter(owner)

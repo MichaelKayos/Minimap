@@ -2,7 +2,7 @@
 // `workspace-library.json` im Profil; die Shells sind `tests/e2e/fixtures/fake-shell.cjs`.
 import { Key, byRole, expect, find, findAll, inPage, keys, page, test } from '../../support/harness.mjs'
 import { nordlicht } from '../../support/nordlicht.mjs'
-import { sidebarTab } from '../../support/shared.mjs'
+import { sidebarTab, tabNamed } from '../../support/shared.mjs'
 import { useStartState, editorIn, keptShells, note, openWorkspace, second } from './ausgangslage.mjs'
 
 const preset = 'Review-Aufteilung'
@@ -16,6 +16,19 @@ const field = (index) => fields().nth(index)
 const activeField = () => find('.arrangement:not(.away) section.active[data-pane]')
 // ohne Namen: Der Name der Anordnung im Umschalter der Seitenleiste steht ohne eigenen Namen da.
 const currentName = () => find('#sidebar-panel-workspace .workspace-current')
+// ohne Namen: Die Liste der Workspaces hat ihren Namen nur in der Region des Bereichs.
+const workspaceList = () => find('#sidebar-panel-workspace')
+/** Eine Zeile der Liste der Workspaces nach Titel und Wort („Review breit, offen“). */
+const listRow = (name) => byRole('listitem', name, workspaceList())
+/** Die Namen der gespeicherten Ansichten, wie der Hauptprozess sie aus `workspace-library.json` liest. */
+const savedNames = () =>
+  inPage(async () => {
+    const read = await window.minimap.app.workspaceLibrary()
+    return read.ok ? read.library.views.map(({ name }) => name) : []
+  })
+/** Ein Workspace-Tab nach seinem Titel, wo er auch steht; „Workspace“ allein steht im Namen nur einmal. */
+const workspaceTab = (title) =>
+  tabNamed(new RegExp(title === 'Workspace' ? '^Workspace, \\d' : `^${title}, Workspace, `))
 // ohne Namen: Das Feld einer Shell hat keinen Namen, nur ihr Terminal.
 const shellPane = (within) => find('.shell-pane', within)
 
@@ -134,21 +147,89 @@ nordlicht(({ openProject, restartAndOpenProject, startPage }) => {
         compact = await boxes()
       })
 
-      await test.step(`${wideView} wählen`, async () => {
+      await test.step(`${wideView} wählen → wie gespeichert`, async () => {
         await chooseLayout(wideView)
+        await expect(byRole('heading', note, field(0))).toBeVisible()
         await expect(byRole('heading', 'Leeres Feld', field(2))).toBeVisible()
         await expect(shellPane(activeField())).toBeVisible()
         expect(await boxes()).toEqual(roomy)
       })
 
-      await test.step(`${compactView} wählen`, async () => {
+      await test.step(`${compactView} wählen → Datei und Shell sind umgezogen, ihre Felder hier leer`, async () => {
         await chooseLayout(compactView)
         await expect(byRole('heading', second, activeField())).toBeVisible()
         expect(await boxes()).toEqual(compact)
+        await expect(byRole('heading', 'Leeres Feld', field(0))).toBeVisible()
+        await expect(byRole('heading', 'Leeres Feld', field(1))).toBeVisible()
       })
 
       await test.step('Shells im Hauptprozess: dieselbe eine', async () => {
         expect(await keptShells()).toEqual(shells)
+      })
+    })
+
+    /*
+     * 1. Umgebung Nordlicht öffnen, Gehe zu › Workspace → der Tab „Workspace“ vorn, ein leeres Feld.
+     * 2. „Datei wählen“, notiz.txt; Kontextmenü des Tabs, „Als Workspace speichern …“, „Review breit“ → der Tab heißt so.
+     * 3. „Neuer Workspace-Tab“ → „Workspace 2“ vorn, ein leeres Feld; „Review breit“ bleibt in der Leiste.
+     * 4. „Datei wählen“, zweite-notiz.md; „Als Ansicht speichern …“, „Review kompakt“ → der Tab heißt so.
+     * 5. Klick auf den Tab „Review breit“ → notiz.txt; Klick auf „Review kompakt“ → zweite-notiz.md.
+     * 6. Kontextmenü des Tabs „Review breit“, „Tab schließen“ → der Tab ist weg; die Seitenleiste nennt ihn ohne „offen“.
+     * 7. „Review breit“ in der Seitenleiste → sein Tab vorn mit notiz.txt; die Bibliothek im Hauptprozess kennt beide.
+     */
+    test('Zwei Workspaces stehen als eigene Tabs nebeneinander; ein geschlossener öffnet aus der Seitenleiste wieder', async () => {
+      test.setTimeout(120_000)
+
+      await test.step('Umgebung Nordlicht öffnen, Gehe zu › Workspace', async () => {
+        await openProject()
+        await openWorkspace()
+        await expect(workspaceTab('Workspace')).toHaveAttribute('aria-selected', 'true')
+        await expect(fields()).toHaveCount(1)
+      })
+
+      await test.step(`„Datei wählen“, ${note}; „Als Workspace speichern …“ am Tab, ${wideView}`, async () => {
+        await chooseFile(0, note)
+        await workspaceTab('Workspace').click({ button: 'right' })
+        await byRole('menuitem', 'Als Workspace speichern …').click()
+        await nameIt('Als Ansicht speichern', wideView)
+        await expect(workspaceTab(wideView)).toHaveAttribute('aria-selected', 'true')
+      })
+
+      await test.step('„Neuer Workspace-Tab“', async () => {
+        await byRole('button', 'Neuer Workspace-Tab').click()
+        await expect(workspaceTab('Workspace 2')).toHaveAttribute('aria-selected', 'true')
+        await expect(byRole('heading', 'Leeres Feld', field(0))).toBeVisible()
+        await expect(workspaceTab(wideView)).toHaveAttribute('aria-selected', 'false')
+      })
+
+      await test.step(`„Datei wählen“, ${second}; „Als Ansicht speichern …“, ${compactView}`, async () => {
+        await chooseFile(0, second)
+        await saveView(compactView)
+        await expect(workspaceTab(compactView)).toHaveAttribute('aria-selected', 'true')
+      })
+
+      await test.step('Zwischen den Tabs wechseln', async () => {
+        await workspaceTab(wideView).click()
+        await expect(byRole('heading', note, field(0))).toBeVisible()
+        await workspaceTab(compactView).click()
+        await expect(byRole('heading', second, field(0))).toBeVisible()
+      })
+
+      await test.step(`„Tab schließen“ am Tab ${wideView}`, async () => {
+        await workspaceTab(wideView).click({ button: 'right' })
+        await byRole('menuitem', 'Tab schließen').click()
+        await expect(workspaceTab(wideView)).toHaveCount(0)
+        await sidebarTab('workspace').click()
+        await expect(listRow(wideView)).toBeVisible()
+        await expect(listRow(`${compactView}, offen · 1 Feld`)).toBeVisible()
+      })
+
+      await test.step(`${wideView} in der Seitenleiste`, async () => {
+        await listRow(wideView).click()
+        await expect(workspaceTab(wideView)).toHaveAttribute('aria-selected', 'true')
+        await expect(byRole('heading', note, field(0))).toBeVisible()
+        await expect(listRow(`${wideView}, offen · 1 Feld`)).toBeVisible()
+        expect(await savedNames()).toEqual(expect.arrayContaining([wideView, compactView]))
       })
     })
 

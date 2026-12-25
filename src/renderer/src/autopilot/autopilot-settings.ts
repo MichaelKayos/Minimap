@@ -8,6 +8,7 @@
  * Reine Funktionen.
  */
 import {
+  DEFAULT_TIME_LIMIT,
   isFeaturePicked,
   isTriggerColumn,
   targetRefusal,
@@ -45,6 +46,7 @@ function normalized(draft: AutopilotDraft): string {
     provider: draft.provider,
     concurrency,
     fetchMinutes: draft.fetchMinutes,
+    timeLimit: draft.timeLimit,
     scope:
       scope.kind === 'all' ? scope : { ...scope, features: [...scope.features].sort(), epics: [...scope.epics].sort() },
     ticket: templates['auto-ticket'],
@@ -63,6 +65,14 @@ export function isDraftDirty(draft: AutopilotDraft, saved: AutopilotConfig): boo
 /** Was der Abschnitt speichert: der Entwurf mit dem Schalter, wie er gespeichert ist. */
 export function appliedConfig(draft: AutopilotDraft, saved: AutopilotConfig): AutopilotConfig {
   return { ...draft, on: saved.on }
+}
+
+/** Die Zeitgrenzen zur Wahl in Minuten (laufgrenzen/05); feste Werte, damit kein halb getippter einen Lauf stoppt. */
+const TIME_LIMITS = [30, 60, 90, 120, 180, 240, 480]
+
+/** Die geltende Zeitgrenze und die Auswahl; ein anderer Wert, etwa von der Kommandozeile, steht dazwischen. */
+export function timeLimitChoice({ timeLimit: value = DEFAULT_TIME_LIMIT }: Pick<AutopilotDraft, 'timeLimit'>) {
+  return { value, choices: [...new Set([...TIME_LIMITS, value])].sort((a, b) => a - b) }
 }
 
 /** Die Spalten, die als Auslöserspalte taugen (Q35): links der Zielspalte, ohne Triage. */

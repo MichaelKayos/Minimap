@@ -56,7 +56,8 @@ export const interactionArchitecture = {
   link: (from: string, to: string, label: string, protocol: string) => `${from} → ${to}: ${label} · ${protocol}`,
   legend: 'Legende',
   legendBoundary: 'Grenze',
-  legendLink: 'Verbindung: Aktion · Protokoll'
+  legendLink: 'Verbindung: Aktion · Protokoll',
+  legendAssumedLink: 'Verbindung ohne Beleg'
 }
 
 export type InteractionArchitectureMessages = typeof interactionArchitecture

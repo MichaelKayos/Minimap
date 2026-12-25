@@ -1,5 +1,7 @@
 import { messages } from '../../shared/i18n/current'
 import { runsView, type AutopilotRun } from '../../shared/autopilot/runs'
+import { runWord } from '../../shared/autopilot/run-word'
+import { limitMinutes } from '../../shared/autopilot/run-limit'
 import { DEFAULT_REVIEW_LIMIT, type AutopilotConfig } from '../../shared/autopilot/config'
 import type { AutopilotLocks } from '../ports/autopilot-locks'
 
@@ -14,13 +16,14 @@ export function statusLine(
   const locked = locks?.busy(root) ?? false
   const runs = runsView(history)
   if (json) return JSON.stringify({ version: 1, root, config, locked, runs })
-  const { autopilotCli: words, autopilotRun } = messages().status
+  const { status } = messages()
+  const words = status.autopilotCli
   const options = optionLine(config)
   return [
     [config.on ? words.on : words.off, locked ? words.locked : words.free, singleLine(root)].join(' · '),
     options,
     ...runs.map((run) =>
-      [new Date(run.start).toJSON(), singleLine(run.ticket), autopilotRun[run.result], run.cleanedAt && words.cleaned]
+      [new Date(run.start).toJSON(), singleLine(run.ticket), runWord(status, run), run.cleanedAt && words.cleaned]
         .filter(Boolean)
         .join(' · ')
     )
@@ -33,6 +36,8 @@ function optionLine(config: AutopilotConfig) {
     config.concurrency,
     '--review-limit',
     config.reviewLimit ?? DEFAULT_REVIEW_LIMIT,
+    '--time-limit',
+    limitMinutes(config) + 'm',
     config.fetchMinutes && '--fetch ' + config.fetchMinutes + 'm',
     config.model && '--model ' + config.model,
     config.effort && '--effort ' + config.effort,

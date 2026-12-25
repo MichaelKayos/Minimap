@@ -21,7 +21,7 @@ const contents = (): (Content | undefined)[] => view.panes.map(({ content }) => 
 
 describe('„Zeigen“ im Systemmonitor (systemmonitor/02)', () => {
   it('`shell.show` öffnet das Feld der Shell über navigate; eine unbekannte öffnet nichts', async () => {
-    void view.navigate({ type: 'show', content: file('a.md') })
+    void view.navigate([{ type: 'workspace' }, { type: 'open', content: file('a.md'), edge: 'right' }])
     shells.openNew()
     void view.navigate({ type: 'activate', pane: view.panes[0]!.id })
     shells.follow()

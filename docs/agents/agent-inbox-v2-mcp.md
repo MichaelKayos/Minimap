@@ -77,6 +77,10 @@ Ein Anspruch gilt ab `claim_delivery` für `lease_ms`, ohne Angabe 60 Sekunden. 
 
 Ohne Anspruch antwortet `reply` standardmäßig passiv auf die Elternnachricht. Für den Abschluss eines übernommenen Auftrags die Ergebnis-ID der eigenen Veröffentlichung verwenden. Die Auskunft unterstützt alternativ `message_id`. Bei `conflict`, `expired`, `revoked` oder `uncertain` den Stand prüfen, bevor weitere Arbeit beginnt. Eine verlorene Bestätigung rechtfertigt keine zweite Ausführung. Zugriff und Abgleich benötigen keine dauernde Abfrageschleife.
 
+## Priorität
+
+`send_message`, `delegate` und `ask_human` nehmen optional `priority`: `urgent`, `normal` oder `low`. Ohne Angabe gilt `normal`. Ein dringender Auftrag startet seinen Empfänger ohne Ruhefenster und steht in „Braucht dich“ vorn. `list_messages` und `read_thread` nennen `priority`, wenn sie gesetzt ist, bei `ask_human` unter `question`.
+
 ## Begrenzt auf eine Antwort warten
 
 V2.1 bietet externen Teilnehmern optional `wait_for_reply`. Für `parent_id` die eigene Nachrichten-ID angeben. Ohne Zeitangabe endet der Aufruf spätestens nach fünf Sekunden. Zulässig sind 1 bis 20.000 Millisekunden. Je Verbindung ist ein Warteaufruf gleichzeitig möglich. Weitere Warteaufrufe melden `busy`. Währenddessen bleiben andere Befehle auf derselben Verbindung verfügbar. Das Ergebnis enthält die Nachrichten- und die Unterhaltungs-ID der Antwort. Bei Fristablauf gilt `expired`. Widerruf, Ablauf der Freigabe und Trennung beenden den Vorgang ebenfalls. Es entsteht kein Modellaufruf. Für längere Wartezeiten die Arbeit abgeben und später das Postfach lesen.

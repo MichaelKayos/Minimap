@@ -8,6 +8,7 @@ import { readDoc } from '@src/shared/interactions/docs'
 import { eventIdFrom, interactionIdFrom, type InteractionId } from '@src/shared/interactions/ids'
 import { memoryInteractionStore } from '../../../fakes/interaction-store'
 import { quickRenderer } from '../../../fakes/quick-renderer'
+import { TOOL_DESCRIPTIONS } from '@src/shared/interactions/tool-descriptions'
 import { startHarness, type Harness } from './harness'
 
 const T0 = Date.parse('2026-12-19T10:00:00Z')
@@ -83,8 +84,7 @@ describe('access über MCP', () => {
     const agent = await harness.agent()
     const capabilities = await agent.call('get_capabilities')
     expect(capabilities.structured).toMatchObject({ contentTypes: expect.arrayContaining(['access']) })
-    const { tools } = await agent.client.listTools()
-    expect(tools.find((tool) => tool.name === 'create_interaction')?.description).toContain('access (')
+    expect(TOOL_DESCRIPTIONS.create_interaction).toContain('access (')
     expect(readDoc('quick/access')).toMatchObject({
       value: { returns: expect.stringContaining('{grants:[{roleId,resourceId,access:"none"|"read"|"write"}]') }
     })

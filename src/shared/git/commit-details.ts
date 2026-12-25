@@ -1,7 +1,7 @@
 /**
  * Details eines Commits in der Git-Leiste (git/06, ADR 0022): Nachricht, Autor,
- * Zeit, Hash und Eltern aus `git show -s`, die Dateien aus `git show --raw
- * --numstat` (gelesen wie in `worktree-details.ts`). Die Ansicht eines Worktrees liest
+ * Zeit, Hash und Eltern aus `git show -s`, die Dateien aus
+ * `git show --raw --numstat` (gelesen wie in `worktree-details.ts`). Die Ansicht eines Worktrees liest
  * einen Commit genauso (worktree-management/34). Fälle in `fixtures/git/history.json`.
  */
 import type { GitAnswer } from './git-availability'

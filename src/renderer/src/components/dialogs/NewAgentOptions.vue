@@ -24,7 +24,7 @@ const {
   words,
   claude,
   authenticated,
-  ownsLogin,
+  accessAction,
   connection,
   models,
   model,
@@ -72,14 +72,6 @@ const modelLabel = computed(() =>
   fileApproval.value ? words.value.model : words.value.model + ' · ' + words.value.readOnly
 )
 const modelLocked = computed(() => locked.value || props.requirement?.mode === 'configured')
-const accessAction = computed(() => {
-  if (!claude && connection.value === 'sign-in-required')
-    return { method: 'signIn' as const, label: words.value.signIn }
-  if (ownsLogin.value) return { method: 'cancelSignIn' as const, label: words.value.cancel }
-  if (connection.value && connection.value !== 'ready')
-    return { method: 'connection' as const, label: words.value.retry }
-  return undefined
-})
 const showRoles = computed(() => props.allowRoles && connection.value === 'ready')
 const missingFolder = computed(() => connection.value === 'ready' && !folder.value)
 const alert = computed(() => (missingFolder.value ? words.value.missingFolder : error.value))
@@ -89,7 +81,7 @@ const checkLocked = computed(() => accessAction.value?.method === 'connection' &
 const canDisconnect = computed(
   () => !claude && authenticated.value && (connection.value === 'ready' || connection.value === 'unavailable')
 )
-defineExpose({ start, canStart, locked, accepted, profile })
+defineExpose({ start, check, canStart, locked, accepted, profile })
 </script>
 <template>
   <div class="agent-options">

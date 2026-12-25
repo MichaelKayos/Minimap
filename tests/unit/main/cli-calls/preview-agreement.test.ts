@@ -2,20 +2,23 @@
  * Vorschau und Start stimmen in den Zusätzen überein (cli-aufrufe/35, Nachtrag Q26): Für jeden Weg des Katalogs
  * (außer Minimaps eigenen) sind die gefüllten Zusatzargumente und Zusatzvariablen der Vorschau, wie die Einstellungen
  * sie zeigen (`previewCall` mit `previewTemplate`), dieselben wie im Aufruf, den der echte Einstieg des Wegs
- * zusammensetzt (Startdienst, `codexCall`, Terminal von `agy`, Kontingent). Kennt ein Weg eine Variable nicht, nennt
+ * zusammensetzt (Startdienst, vorbereiteter Aufruf für Codex, Terminal und Proben von `agy`). Kennt ein Weg eine Variable nicht, nennt
  * die Vorschau sie, und der Start lehnt ab. Die Werte, die erst der Start kennt, haben hier die Form der Platzhalter.
  */
 import { describe, expect, it } from 'vitest'
 import { createCliCalls, type ReadBranches } from '@src/main/cli-calls'
-import { codexCall } from '@src/main/adapters/codex/call'
+import { createGeminiCli } from '@src/main/adapters/gemini-provider/cli'
 import { createGeminiDirectTerminal } from '@src/main/adapters/gemini-provider/interactive'
-import type { AgentCli } from '@src/main/ports/agent-cli'
+import type { PlatformId } from '@src/main/ports/host-platform'
+import type { AgentCli, CliCalls } from '@src/main/ports/agent-cli'
+import { agyCalls } from '@tests/fakes/agy-calls'
+import { codexCalls } from '@tests/fakes/codex-calls'
+import { programsOver } from '@tests/fakes/programs'
 import { CLI_CALL_PATHS } from '@src/shared/cli-calls/catalog'
-import { composeCall } from '@src/shared/cli-calls/compose'
 import { inheritance } from '@src/shared/cli-calls/environment'
 import { previewCall } from '@src/shared/cli-calls/preview'
-import { callTemplate, previewTemplate } from '@src/shared/cli-calls/template'
-import type { CallEntry, CallPath, CallPlan, CallRequest, CallValues, PathOverrides } from '@src/shared/cli-calls/types'
+import { previewTemplate } from '@src/shared/cli-calls/template'
+import type { CallEntry, CallPath, CallPlan, PerCall, CallValues, PathOverrides } from '@src/shared/cli-calls/types'
 import { processLanguage } from '@src/shared/i18n/current'
 import { isoDay } from '@src/shared/template-variables/app'
 import { environmentContext } from '@src/shared/template-variables/environment'
@@ -43,9 +46,9 @@ function placeholderValues(path: CallPath): CallValues {
   )
 }
 
-function requestOf(path: CallPath, overrides: PathOverrides): CallRequest {
+function requestOf(path: CallPath): PerCall {
   const input = path.input && { kind: path.input, value: '<prompt>', schema: '<schema>' }
-  return { values: placeholderValues(path), ...(input && { input }), overrides }
+  return { values: placeholderValues(path), ...(input && { input }) }
 }
 
 /** Ein Port, der den Aufruf festhält, statt zu starten. */
@@ -57,16 +60,27 @@ function capturing(plans: CallPlan[]): AgentCli {
   }
 }
 
+/** Vorbereitet, dann als Befehl der PTY, für jeden Weg `terminal` (`claude.terminal`, `claude.sign-in`). */
+async function viaTerminal(calls: CliCalls, path: string, request: PerCall) {
+  const prepared = await calls.prepare(path, request)
+  return 'reason' in prepared ? prepared : calls.terminal(prepared)
+}
+
 /** Über den Startdienst, je Art des Wegs; die Wege der PTY mit dem Kontext des Starts. */
 async function viaService(path: CallPath, overrides: PathOverrides): Promise<Composed> {
   const plans: CallPlan[] = []
-  const calls = createCliCalls(capturing(plans), () => ({}), branches)
-  const request = requestOf(path, overrides)
+  const calls = createCliCalls(
+    capturing(plans),
+    () => overrides,
+    branches,
+    programsOver({ find: async () => ({ file: '/bin/cli' }) })
+  )
+  const request = requestOf(path)
   const options = { cwd, deadline: Date.now() + 1000, signal: new AbortController().signal }
   const viaRun = path.mode === 'run' && typeof inheritance(path.id) !== 'object'
   const result =
     path.mode === 'terminal'
-      ? calls.terminal(path.id, { ...request, template: startContext })
+      ? await viaTerminal(calls, path.id, { ...request, template: startContext })
       : viaRun
         ? await calls.run(path.id, request, { cwd })
         : await calls.start(path.id, request, options, () => {})
@@ -74,21 +88,15 @@ async function viaService(path: CallPath, overrides: PathOverrides): Promise<Com
   return 'reason' in result ? result : plans.at(-1)!
 }
 
+/** Codex startet selbst und nimmt den vorbereiteten Aufruf (cli-aufrufe/52). */
 async function viaCodex(path: CallPath, overrides: PathOverrides): Promise<Composed> {
-  const [platform] = (path.systems?.[0] ?? 'linux-x64').split('-')
-  const system = { ...requestOf(path, overrides) }
-  const id = path.id as Parameters<typeof codexCall>[0]
-  // Das Programm gibt es hier nicht: Ohne lesbare Hilfe gilt „nicht prüfbar“.
-  return codexCall(id, '/nicht/da/codex', system, platform!, { cwd, branches })
+  const [id = 'linux'] = (path.systems?.[0] ?? 'linux-x64').split('-') as [PlatformId]
+  // Ohne lesbare Hilfe gilt „nicht prüfbar“.
+  return codexCalls({ id, branches, stored: () => overrides }).prepare(path.id, requestOf(path), cwd)
 }
 
 async function viaAgyTerminal(_path: CallPath, overrides: PathOverrides): Promise<Composed> {
-  const terminal = createGeminiDirectTerminal(
-    async () => '/bin/agy',
-    () => '/daten',
-    'linux',
-    { overrides: () => overrides, branches }
-  )
+  const terminal = createGeminiDirectTerminal(agyCalls({ stored: () => overrides, branches }), () => '/daten', 'linux')
   const input = { prompt: '<prompt>', model: '<model>', template: startContext } as unknown as StartInput
   const started = await terminal.startCommand(input, cwd as AbsolutePath)
   if (!started.ok) return { reason: 'value-invalid' }
@@ -104,20 +112,27 @@ async function viaAgyTerminal(_path: CallPath, overrides: PathOverrides): Promis
   }
 }
 
-/** Kontingent und Proben ohne Startdienst: wie `quota/index.ts`, mit Datum und Sprache der App. */
-async function viaApp(path: CallPath, overrides: PathOverrides): Promise<Composed> {
-  const { overrides: given = {}, ...perCall } = requestOf(path, overrides)
-  return composeCall(path.id, given, { ...perCall, template: callTemplate(undefined) })
+/** Eine Probe von `agy` über den echten Runner bis zum Prozess, den der Test festhält. */
+async function viaAgyProbe(path: CallPath, overrides: PathOverrides): Promise<Composed> {
+  let started: Composed = { reason: 'value-invalid' }
+  const cli = createGeminiCli(agyCalls({ stored: () => overrides }), {
+    run: async (_binary, args, options) => {
+      started = { path: path.id, provider: path.provider, mode: path.mode, args, env: { ...options.env }, stdin: '' }
+      return { ok: true, stdout: '', stderr: '', exitCode: 0 }
+    }
+  })
+  await cli.authStatus()
+  return started
 }
 
 const ENTRY: Record<string, (path: CallPath, overrides: PathOverrides) => Promise<Composed>> = {
   'codex.chat': viaCodex,
+  'codex.turn': viaCodex,
   'codex.terminal': viaCodex,
   'codex.quota': viaCodex,
   'codex.probe': viaCodex,
   'antigravity.terminal': viaAgyTerminal,
-  'antigravity.quota': viaApp,
-  'antigravity.probe': viaApp
+  'antigravity.probe': viaAgyProbe
 }
 
 const between = (args: readonly string[]) => args.slice(args.indexOf('ANFANG') + 1, args.lastIndexOf('ENDE'))
@@ -146,7 +161,7 @@ describe.each([
       env: texts.map((value, index) => ({ name: 'ZUSATZ_' + index, value }))
     }
     const template = previewTemplate(environment, { date: isoDay(new Date()), language: processLanguage() })
-    const preview = previewCall(path.id, overrides, undefined, undefined, template)
+    const preview = previewCall(path.id, overrides, undefined, template)
     const started = await (ENTRY[path.id] ?? viaService)(path, overrides)
     if ('reason' in preview) throw new Error(preview.reason)
     if (preview.unavailable) {

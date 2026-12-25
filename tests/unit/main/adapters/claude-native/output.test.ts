@@ -35,20 +35,16 @@ const line = (data: unknown) => JSON.stringify(data) + '\n'
 function setup(profile: 'read-only' | 'approval' = 'read-only', shell = false, agentApi = false) {
   const trace: string[] = []
   const calls: v.InferOutput<typeof tool>[] = []
-  const initialized = vi.fn(() => {
-    trace.push('init')
-  })
-  const control = vi.fn((_data: unknown) => {
-    trace.push('control')
-  })
-  const result = vi.fn(() => {
-    trace.push('result')
-  })
+  const initialized = vi.fn(() => trace.push('init'))
+  const control = vi.fn((_data: unknown) => trace.push('control'))
+  const result = vi.fn(() => trace.push('result'))
   const denied = vi.fn((_id: string) => false)
   const serverMissing = vi.fn()
   const send = vi.fn()
   const stop = vi.fn()
+  const consumption = vi.fn()
   const output = readOutput(session_id, send, stop, {
+    consumption,
     profile,
     shell,
     agentApi,
@@ -66,9 +62,44 @@ function setup(profile: 'read-only' | 'approval' = 'read-only', shell = false, a
   function write(...items: unknown[]) {
     for (const item of items) output.read(line(item))
   }
-  return { output, write, send, stop, initialized, control, result, calls, trace, denied, serverMissing }
+  return { output, write, send, stop, initialized, control, result, calls, trace, denied, serverMissing, consumption }
 }
+it('übernimmt nur Kosten und Tokenzahlen des bestätigten Ergebnisses', () => {
+  const { write, output, consumption } = setup()
+  write(init, {
+    ...terminal,
+    usage: { input_tokens: 30, output_tokens: 15 },
+    total_cost_usd: 0.012,
+    modelUsage: { demo: { costUSD: 0.012 } }
+  })
+  expect(consumption).not.toHaveBeenCalled()
+  expect(output.end(exit)).toEqual({ kind: 'completed' })
+  expect(consumption).toHaveBeenCalledWith(30, 15, 0.012, { calls: [], models: [{ model: 'demo', costUSD: 0.012 }] })
+})
 const bashInit = { ...editInit, tools: [...editInit.tools, 'Bash'] }
+it('misst nur abgeschlossene Modellaufrufe und verwirft Unteragenten und fremde Preise', () => {
+  const { write, output, consumption } = setup()
+  const stream = (type: string, model: string, parent_tool_use_id: string | null = null) => ({
+    type: 'stream_event',
+    session_id,
+    parent_tool_use_id,
+    event: { type, message: { model } }
+  })
+  write(
+    init,
+    stream('message_start', 'demo'),
+    stream('message_start', 'child', 'sub'),
+    stream('message_stop', 'child', 'sub'),
+    stream('message_stop', 'demo'),
+    stream('message_start', 'open'),
+    { ...terminal, usage: { input_tokens: 30, output_tokens: 15 }, modelUsage: { demo: { costUSD: -1 }, bad: 'bad' } }
+  )
+  expect(output.end(exit)).toEqual({ kind: 'completed' })
+  expect(consumption).toHaveBeenCalledWith(30, 15, undefined, {
+    calls: [{ model: 'demo', at: expect.any(Number), duration: expect.any(Number) }],
+    models: []
+  })
+})
 it('erkennt die abgelaufene Anmeldung nur bei einem bestätigten CLI-Fehler', () => {
   const result = 'Failed to authenticate: OAuth session expired and could not be refreshed'
   const failed = setup()

@@ -64,6 +64,7 @@ describe('Abschnitt Autopilot: Zeilen statt Dialog (app-rahmen/89)', () => {
     expect(wrapper.findAll('.settings-row-label').map((one) => one.text())).toEqual([
       'Aus Spalte',
       'Gleichzeitig',
+      'Zeitgrenze je Lauf',
       'Features',
       'Aufgabe',
       'Bug',
@@ -80,7 +81,7 @@ describe('Abschnitt Autopilot: Zeilen statt Dialog (app-rahmen/89)', () => {
     for (const frame of ['.autopilot-dialog', '.form-dialog', '.config-sections', '.pair', '.triple', '.field'])
       expect(wrapper.find(frame).exists(), frame).toBe(false)
     expect(wrapper.element.querySelector('[style*="width"]')).toBeNull()
-    expect(wrapper.findAll('.settings-row').length).toBe(9)
+    expect(wrapper.findAll('.settings-row').length).toBe(10)
   })
 
   it('jeder Eintrag des Filters findet seine Zeile im Abschnitt', async () => {
@@ -115,6 +116,13 @@ describe('Abschnitt Autopilot: sofort speichern (app-rahmen/89, Entscheidung 4)'
     expect(api.autopilot.saveConfig).toHaveBeenCalledOnce()
     expect(main.config).toEqual({ ...DEFAULT_AUTOPILOT, on: true, concurrency: 2, profile: 'read-only' })
     expect(wrapper.find('[role="status"]').exists()).toBe(false)
+  })
+
+  it('schreibt eine geänderte Zeitgrenze nach der Frist, ohne „Übernehmen“ (laufgrenzen/05)', async () => {
+    const { wrapper, main } = await mountSection()
+    await wrapper.get('select.time-limit').setValue('60')
+    await afterDelay()
+    expect(main.config).toEqual({ ...DEFAULT_AUTOPILOT, timeLimit: 60 })
   })
 
   it('wer den Abschnitt verlässt, schreibt eine wartende Änderung sofort', async () => {

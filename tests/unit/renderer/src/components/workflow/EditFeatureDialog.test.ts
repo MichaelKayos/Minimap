@@ -164,7 +164,9 @@ describe('EditFeatureDialog: Schalter „Autopilot“ (workflow-board/62)', () =
     expect(autopilot(wrapper).element.checked).toBe(true)
     const field = wrapper.get('[data-field="autopilot"]')
     expect(field.text()).toBe('Autopilot')
-    expect(field.element.nextElementSibling?.querySelector('.path')).not.toBeNull()
+    const next = field.element.nextElementSibling
+    expect(next?.getAttribute('data-field')).toBe('fastlane')
+    expect(next?.nextElementSibling?.querySelector('.path')).not.toBeNull()
   })
 
   it('zählt als Änderung: Speichern geht, wenn er die einzige ist, und schreibt nur ihn dazu', async () => {
@@ -224,5 +226,30 @@ describe('EditFeatureDialog: Schalter „Autopilot“ (workflow-board/62)', () =
   it('fehlt bei einem eingestellten Feature', () => {
     const { wrapper } = mountDialog({ sunset: true })
     expect(wrapper.find('[data-field="autopilot"]').exists()).toBe(false)
+  })
+})
+
+describe('EditFeatureDialog: „Fastlane“ (workflows/87)', () => {
+  const fastlane = (wrapper: Wrapper) => wrapper.get<HTMLInputElement>('[data-field="fastlane"] input')
+
+  it('zeigt den gespeicherten Wert und schreibt nur die geänderte Markierung', async () => {
+    const { wrapper, api } = mountDialog({ autopilot: true, fastlane: true })
+    expect(fastlane(wrapper).element.checked).toBe(true)
+    expect(wrapper.get('[data-field="fastlane"]').text()).toBe('Fastlane')
+    await fastlane(wrapper).setValue(false)
+    await wrapper.get('form').trigger('submit')
+    await settle()
+    expect(api.workflow.editFeature).toHaveBeenCalledWith({
+      feature: 'alpha',
+      hash: 'h1',
+      title: 'Alpha',
+      description: 'Erstes Feature.',
+      fastlane: false
+    })
+  })
+
+  it('fehlt bei einem eingestellten Feature', () => {
+    const { wrapper } = mountDialog({ sunset: true })
+    expect(wrapper.find('[data-field="fastlane"]').exists()).toBe(false)
   })
 })

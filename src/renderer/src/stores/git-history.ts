@@ -17,6 +17,19 @@ export type CommitRead =
   | { kind: 'read'; details: CommitDetails }
   | { kind: 'failed'; reason: GitBarReason }
 
+/** Gleiche Commitdetails für Leiste und Hauptseite, jeweils mit eigener Auswahl. */
+export async function readGitCommit(hash: string): Promise<CommitRead> {
+  let answer: CommitRead
+  try {
+    const result = await api.gitBar.commit({ hash })
+    answer = result.ok ? { kind: 'read', details: result } : { kind: 'failed', reason: result.reason }
+  } catch (error) {
+    reportError('Commit der Git-Leiste lesen', error)
+    answer = { kind: 'failed', reason: 'git' }
+  }
+  return answer
+}
+
 /**
  * „Verlauf“ der Git-Leiste (git/06, G4): die Linie des aktuellen Branches mit
  * dem, was ihre Merges hereinholten, welche Merges gegen die Ansicht auf- oder
@@ -73,14 +86,7 @@ export const useGitHistoryStore = defineStore('git-history', () => {
       return
     }
     selected.value = { hash, read: { kind: 'reading' } }
-    let answer: CommitRead
-    try {
-      const result = await api.gitBar.commit({ hash })
-      answer = result.ok ? { kind: 'read', details: result } : { kind: 'failed', reason: result.reason }
-    } catch (error) {
-      reportError('Commit der Git-Leiste lesen', error)
-      answer = { kind: 'failed', reason: 'git' }
-    }
+    const answer = await readGitCommit(hash)
     if (current()) selected.value = { hash, read: answer }
   }
 

@@ -1,4 +1,4 @@
-import type { InboxAttentionItem } from '../../../shared/agent-inbox/questions'
+import { compareAttention, type InboxAttentionItem } from '../../../shared/agent-inbox/questions'
 import type { Delivery } from '../../../shared/agent-inbox/delivery'
 import { matchesFilter, type InboxRow, type InboxFilter } from './threads'
 
@@ -65,8 +65,7 @@ function sortActions(lists: Record<InboxFilter, ListRow[]>, deferred: InboxAtten
         latest: row.thread.messages.find((m) => m.id === action.messageId)
       })
   }
-  const priority = { urgent: 0, normal: 1, low: 2 }
-  lists.needs.sort((a, b) => priority[a.action?.priority ?? 'normal'] - priority[b.action?.priority ?? 'normal'])
+  lists.needs.sort((a, b) => (a.action && b.action ? compareAttention(a.action, b.action) : 0))
 }
 export function inboxLists(
   rows: InboxRow[],

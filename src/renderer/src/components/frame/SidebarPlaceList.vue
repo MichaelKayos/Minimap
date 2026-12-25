@@ -12,13 +12,22 @@
  * (app-rahmen/71). Über alle Abschnitte bleibt es ein Tabstopp.
  *
  * Rechtsklick, die Kontextmenütaste und Umschalt+F10 an einer Zeile melden `menu`, etwa für
- * Umbenennen und Löschen eines gespeicherten Workspace; wer kein Menü hat, hört nicht hin.
+ * Umbenennen und Löschen eines gespeicherten Workspace; wer kein Menü hat, hört nicht hin. Mod+Klick und Mittelklick
+ * öffnen in einem neuen Tab, wo der Bereich `openInNewTab` mitgibt (app-rahmen/92).
+ *
+ * Eine Zeile mit `expanded` ist ein Zweig (whiteboards/04, Spec Entscheidung 13): Nur ihr Pfeil
+ * und →/← an der Zeile melden `toggle`; Klick und Enter auf die Zeile öffnen sie wie sonst. Der
+ * Pfeil ist kein eigener Tabstopp. Ein Abschnitt mit `action` hat neben der Überschrift einen
+ * Knopf, der `action` meldet, etwa „Neue Gruppe“. Ein Abschnitt mit `fixedRows` ist fest so
+ * hoch und rollt für sich (whiteboards/08); auch das Wort für leer steht in dieser Höhe.
  */
 import { computed, ref, useId, useTemplateRef } from 'vue'
 import type { SideListGroup, SideListRow } from '../../frame/sidebar-lists'
 import { placeListView } from '../../frame/sidebar-place-view'
+import { useNewTabClick } from '../../composables/use-new-tab-click'
 import { focusNextEntry } from '../../menus/roving-focus'
 import AppIcon from '../ui/AppIcon.vue'
+import SidebarPlaceRow from './SidebarPlaceRow.vue'
 
 const props = defineProps<{
   rows?: readonly SideListRow[]
@@ -27,10 +36,32 @@ const props = defineProps<{
   empty: string
   /** Was `aria-current` am offenen Eintrag sagt; die Gliederung der Einstellungen nennt `location` (app-rahmen/75). */
   currentToken?: 'true' | 'location'
+  /**
+   * Mod+Klick und Mittelklick auf eine Zeile (app-rahmen/92): ihr Ziel in einem neuen Tab. Ohne öffnet Mod+Klick
+   * wie ein Klick, und der Mittelklick tut nichts.
+   */
+  openInNewTab?: ((key: string) => void) | undefined
 }>()
-const emit = defineEmits<{ open: [key: string]; menu: [key: string, opener: HTMLElement] }>()
+const emit = defineEmits<{
+  open: [key: string]
+  menu: [key: string, opener: HTMLElement]
+  toggle: [key: string]
+  action: [group: string, opener: HTMLElement]
+}>()
 
 const list = useTemplateRef('list')
+const newTabClick = useNewTabClick()
+
+function clicked(event: MouseEvent, key: string): void {
+  if (props.openInNewTab && newTabClick(event)) props.openInNewTab(key)
+  else if (event.button === 0) emit('open', key)
+}
+
+function auxclicked(event: MouseEvent, key: string): void {
+  if (event.button !== 1 || !props.openInNewTab) return
+  event.preventDefault()
+  props.openInNewTab(key)
+}
 const id = useId()
 
 /** Zuletzt fokussiert: trägt die eine Tab-Stelle, solange es den Eintrag gibt (`frame/sidebar-place-view.ts`). */
@@ -62,6 +93,12 @@ function onKeydown(event: KeyboardEvent): void {
     return
   }
   if (!item.matches('li[data-key]') || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+  const expanded = item.dataset['expanded']
+  if (expanded !== undefined && event.key === (expanded === 'true' ? 'ArrowLeft' : 'ArrowRight')) {
+    event.preventDefault()
+    emit('toggle', item.dataset['key']!)
+    return
+  }
   if (event.key === 'Enter') {
     event.preventDefault()
     emit('open', item.dataset['key']!)
@@ -82,24 +119,41 @@ defineExpose({ focusList })
   <div ref="list" class="scroller" @keydown="onKeydown" @focusin="rememberFocus">
     <p v-if="!shown.length" class="side-empty">{{ empty }}</p>
     <template v-for="group in shown" :key="group.key">
-      <h3 v-if="group.heading" :id="group.heading.id" class="side-section" :class="group.heading.class">
+      <div v-if="group.heading && group.action" class="section-head">
+        <h3 :id="group.heading.id" class="side-section" :class="group.heading.class">{{ group.heading.text }}</h3>
+        <button
+          type="button"
+          class="icon-button section-action"
+          :title="group.action.label"
+          :aria-label="group.action.label"
+          @click="emit('action', group.key, $event.currentTarget as HTMLElement)"
+        >
+          <AppIcon name="plus" class="small" />
+        </button>
+      </div>
+      <h3 v-else-if="group.heading" :id="group.heading.id" class="side-section" :class="group.heading.class">
         {{ group.heading.text }}
       </h3>
-      <ul class="side-items" v-bind="group.list">
-        <li
-          v-for="row in group.rows"
-          :key="row.key"
-          class="row side-row"
-          v-bind="row.attrs"
-          @click="emit('open', row.key)"
-          @contextmenu.prevent="emit('menu', row.key, $event.currentTarget as HTMLElement)"
-        >
-          <slot name="prefix" :row="row" />
-          <AppIcon v-if="row.icon" :name="row.icon" class="small" />
-          <span class="title">{{ row.title }}</span>
-          <span v-if="row.meta" class="meta" :class="row.metaClass">{{ row.meta }}</span>
-        </li>
-      </ul>
+      <div
+        :class="{ 'fixed-rows': group.fixedRows }"
+        :style="group.fixedRows ? { '--rows': group.fixedRows } : undefined"
+        :data-group="group.key"
+      >
+        <ul class="side-items" v-bind="group.list">
+          <SidebarPlaceRow
+            v-for="row in group.rows"
+            :key="row.key"
+            :row="row"
+            @click="clicked($event, row.key)"
+            @auxclick="auxclicked($event, row.key)"
+            @contextmenu.prevent="emit('menu', row.key, $event.currentTarget as HTMLElement)"
+            @toggle="emit('toggle', row.key)"
+          >
+            <template #prefix><slot name="prefix" :row="row" /></template>
+          </SidebarPlaceRow>
+        </ul>
+        <p v-if="group.empty" class="side-group-empty">{{ group.empty }}</p>
+      </div>
     </template>
   </div>
 </template>
@@ -111,6 +165,25 @@ defineExpose({ focusList })
   overflow: auto;
 }
 
+/* Ein leerer Abschnitt (whiteboards/05): das Wort eingerückt wie die Titel der Zeilen. */
+.side-group-empty {
+  margin: 0;
+  padding: 4px 16px 8px;
+  color: var(--muted);
+  font-size: var(--text-s);
+}
+
+/*
+ * Ein Abschnitt fester Höhe (whiteboards/08): so viele Zeilen hoch wie `--rows`, auch leer;
+ * weitere Zeilen rollen hier, ohne dass sich darunter etwas verschiebt.
+ */
+.fixed-rows {
+  height: calc(var(--rows) * 32px + 10px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
 /* Wie die anderen leeren Listen der Seitenleiste: ein Wort auf der Linie bei 16 px. */
 .side-empty {
   margin: 0;
@@ -119,40 +192,16 @@ defineExpose({ focusList })
   font-size: var(--text-m);
 }
 
-/* Darstellung der Zeile: gemeinsame Regel in styles/components.css; Text bei 16 px. */
-.row {
-  --depth: 0;
-  height: 30px;
-}
-
-.row :deep(.ui-icon) {
-  flex: none;
-  color: var(--muted);
-}
-
-.title {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.meta {
-  flex: none;
-  color: var(--muted);
-  font-size: var(--text-s);
+/* Überschrift mit Knopf daneben, etwa „Neue Gruppe“ (whiteboards/04). */
+.section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-right: 8px;
 }
 
 /* Die Überschrift eines Abschnitts als Statuswort, etwa „Braucht dich“ in Amber. */
 .side-section.status-needs-you {
   color: var(--status-color);
-}
-
-/* Das Statuswort in seiner Farbe (`sessions/status.css`), immer mit Wort. */
-.meta.status-needs-you,
-.meta.status-running,
-.meta.status-free {
-  color: var(--status-color);
-  font-weight: 600;
 }
 </style>

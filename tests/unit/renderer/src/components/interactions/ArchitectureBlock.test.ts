@@ -106,7 +106,7 @@ describe('Baustein architecture', () => {
       'host',
       'runtime'
     ])
-    expect(element(mounted, 'ui1').text()).toContain('Führt Chat aus')
+    expect(element(mounted, 'ui1').text()).toContain('Instanz: Chat')
     expect(transmitted(mounted)).toBe(false)
   })
 
@@ -115,12 +115,15 @@ describe('Baustein architecture', () => {
     await mounted.wrapper.get<HTMLSelectElement>('[data-test="c4-view-select"]').setValue('dynamic')
     const drawn = mounted.wrapper
       .findAll('[data-test="c4-link"]')
-      .map((label) => [label.get('.clamp').text(), label.get('.clamp-one').text()])
+      .map((label) => [
+        label.get('[data-test="c4-link-action"]').text().replace(/\s+/g, ' '),
+        label.get('[data-test="c4-link-protocol"]').text()
+      ])
     expect(drawn).toEqual([
-      ['1. ruft native.answer', '[IPC]'],
-      ['2. ordnet Anfrage zu', '[Aufruf]'],
-      ['3. leitet weiter', '[Port]'],
-      ['4. schreibt Antwort', '[stdio]']
+      ['1. ruft native.answer', 'IPC'],
+      ['2. ordnet Anfrage zu', 'Aufruf'],
+      ['3. leitet weiter', 'Port'],
+      ['4. schreibt Antwort', 'stdio']
     ])
     const names = mounted.wrapper.findAll('[data-test="c4-element"] strong').map((name) => name.text())
     await press(mounted.wrapper.get('[data-test="c4-display-text"]'))
@@ -139,19 +142,19 @@ describe('Baustein architecture', () => {
     await mounted.wrapper.get<HTMLSelectElement>('[data-test="c4-view-select"]').setValue('container')
     const lines = element(mounted, 'main')
       .findAll(':scope > span, :scope > strong')
-      .map((line) => line.text())
+      .map((line) => line.text().replace(/\s+/g, ' '))
     expect(lines).toEqual([
       'Container',
       'Hauptprozess',
-      '[Node.js]',
+      'Node.js',
       'Prüft die aktive Anfrage und vermittelt die Antwort.'
     ])
     // Ohne Technik fehlt nur diese Zeile; die Person bleibt als Elementart lesbar.
-    const person = element(mounted, 'user').text()
+    const person = element(mounted, 'user').text().replace(/\s+/g, ' ')
     expect(person).toContain('Person')
     expect(person).toContain('Entwicklerin')
     expect(person).toContain('Beantwortet eine Frage zu ihrer laufenden Session.')
-    expect(element(mounted, 'user').find('strong + .clamp-one').exists()).toBe(false)
+    expect(element(mounted, 'user').find('.note').exists()).toBe(false)
   })
 
   it('öffnet einen Beleg an der Zeile und markiert quellenlose Angaben als Annahme', async () => {
@@ -184,21 +187,37 @@ describe('Baustein architecture', () => {
     expect(legend().element.tagName).toBe('UL')
     expect(legend().attributes('aria-label')).toBe('Legende')
     // Kontext: Person und Systeme, eine Verbindung mit Aktion und Protokoll, der Nutzer ohne Beleg ist eine Annahme.
-    expect(words()).toEqual(['Person', 'System', 'Verbindung: Aktion · Protokoll', 'Annahme'])
+    expect(words()).toEqual(['Person', 'System', 'Verbindung: Aktion · Protokoll', 'Verbindung ohne Beleg', 'Annahme'])
     const select = mounted.wrapper.get<HTMLSelectElement>('[data-test="c4-view-select"]')
     await select.setValue('container')
-    expect(words()).toEqual(['Person', 'Container', 'System', 'Grenze', 'Verbindung: Aktion · Protokoll', 'Annahme'])
+    expect(words()).toEqual([
+      'Person',
+      'Container',
+      'System',
+      'Grenze',
+      'Verbindung: Aktion · Protokoll',
+      'Verbindung ohne Beleg',
+      'Annahme'
+    ])
     // Im Code sind alle Angaben belegt: Die Legende nennt keine Annahme, die es in der Sicht nicht gibt.
     await select.setValue('code')
-    expect(words()).toEqual(['Code', 'Grenze', 'Verbindung: Aktion · Protokoll'])
+    expect(words()).toEqual(['Code', 'Grenze', 'Verbindung: Aktion · Protokoll', 'Verbindung ohne Beleg'])
     // Die Farbe ist nur Beigabe: Muster und Pfeil sind verborgen, die Farbe ist dieselbe Klasse wie im Diagramm.
     for (const mark of legend().findAll('.swatch, .arrow')) expect(mark.attributes('aria-hidden')).toBe('true')
     expect(legend().get('.swatch').classes()).toContain('c4-kind-code')
     expect(element(mounted, 'entry').classes()).toContain('c4-kind-code')
     // In der Textansicht bleibt die Legende stehen.
     await press(mounted.wrapper.get('[data-test="c4-display-text"]'))
-    expect(words()).toEqual(['Code', 'Grenze', 'Verbindung: Aktion · Protokoll'])
+    expect(words()).toEqual(['Code', 'Grenze', 'Verbindung: Aktion · Protokoll', 'Verbindung ohne Beleg'])
     expect(transmitted(mounted)).toBe(false)
+  })
+
+  it('öffnet auch den Beleg einer Verbindung des gewählten Elements', async () => {
+    const mounted = mount()
+    await press(element(mounted, 'user'))
+    await press(mounted.wrapper.get('[data-test="c4-open-link-source"]'))
+    expect(mounted.api.explorer.existingFiles).toHaveBeenCalledWith(['src/main/ipc/routes/native.ts'])
+    expect(opened).toHaveBeenCalledWith(expect.any(String), { line: 12 })
   })
 
   it('meldet eine Belegdatei außerhalb der Umgebung als Wort', async () => {

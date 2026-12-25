@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { useMessages } from '../../composables/use-i18n'
+import { useInboxProfileMessages } from '../../composables/use-inbox-profile-messages'
 import type { InboxProfileWrite } from '../../../../shared/agent-inbox/profile-edit'
 defineProps<{ prepared: InboxProfileWrite[] }>()
-const t = useMessages()
+const t = useInboxProfileMessages()
 const words = computed(() => t.value.inboxProfile)
 </script>
 <template>

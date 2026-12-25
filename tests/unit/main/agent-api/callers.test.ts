@@ -9,7 +9,7 @@ import {
   createCallerOf,
   createClientTokens,
   createSessionTokens,
-  innermostEnvironment,
+  environmentOfRun,
   minimapAgentCaller,
   sessionVariables
 } from '@src/main/agent-api'
@@ -50,9 +50,8 @@ function parts(open: readonly AbsolutePath[] = [U, V]) {
     now: () => 5_000,
     newClientId: () => `client-${++ids}`
   })
-  const variables = sessionVariables(
-    sessions,
-    innermostEnvironment(() => open, 'posix')
+  const variables = sessionVariables(sessions, (cwd) =>
+    environmentOfRun(cwd, { environments: open, rootsOf: () => [] }, 'posix')
   )
   return { events, access, file, sessions, clients, variables, callerOf: createCallerOf({ sessions, clients }) }
 }

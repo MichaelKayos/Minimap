@@ -2,11 +2,13 @@
 import { computed, ref, watch } from 'vue'
 import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'
+import { useProviderSettingsStore } from '../../stores/provider-settings'
 import { usePrDraft } from '../../composables/use-pr-draft'
 import { canApprove } from '../../sessions/native-options'
 import { targets } from '../../../../shared/provider-settings'
 const props = defineProps<{ draftKey: string; planning: boolean; branch?: string | null | undefined }>()
 const draft = usePrDraft(() => props.draftKey)
+const settings = useProviderSettingsStore()
 const messages = useMessages()
 const words = computed(() => messages.value.workContexts.prDraft)
 const models = ref<string[]>([])
@@ -19,7 +21,9 @@ watch(
     models.value = []
     approval.value = false
     try {
-      const reply = await api.native.capabilities(provider)
+      const instance = await settings.startInstance(provider)
+      if (version !== pending || !instance) return
+      const reply = await api.native.capabilities(instance)
       if (version !== pending || !('value' in reply)) return
       models.value = reply.value.models.map((model) => model.id)
       approval.value = canApprove(reply.value)

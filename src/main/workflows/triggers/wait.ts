@@ -21,9 +21,11 @@ import { waitsForDecision } from './decision-wait'
 import type { createWorkflowRuns } from '../runs'
 import type { createDispatch } from '../monitor/dispatch'
 import type { WindowConnection } from '../../ports/connection'
+import { haltedFor } from '../../../shared/workflows/halt'
 import type { WorkflowRun } from '../../../shared/workflows/journal'
 import { matchesEvent } from './events'
 import { scanWait } from './wait-journal'
+import { openPoint } from './open-point'
 
 /** Wann ein Warteknoten geprüft wird: von der Uhr, von einem Ereignis oder einmal beim Öffnen. */
 type WaitCheck = { kind: 'tick' } | { kind: 'open' } | { kind: 'event'; event: CoreEvent }
@@ -56,9 +58,18 @@ async function eventReady(
   return false
 }
 
+/** Die Uhr eines Zeitgebers steht still, solange Minimap den Lauf anhält (workflows/84). */
+function elapsed(sources: WaitSources, run: WorkflowRun, minutes: number, id: string) {
+  const parsed = v.safeParse(marker, id)
+  if (!parsed.success) return false
+  const { due } = parsed.output
+  const now = sources.now()
+  return now >= due + haltedFor(run, due - minutes * 60000, now)
+}
+
 async function ready(
   sources: WaitSources,
-  wait: ObservedWait,
+  wait: Exclude<ObservedWait, { kind: 'timer' }>,
   id: string,
   check: WaitCheck,
   key: string,
@@ -66,7 +77,6 @@ async function ready(
 ) {
   const parsed = v.safeParse(marker, id)
   if (!parsed.success) return false
-  if (wait.kind === 'timer') return check.kind === 'tick' && sources.now() >= parsed.output.due
   const { stamp } = parsed.output
   if (wait.kind === 'event') return eventReady(sources, wait, stamp, check, key, all)
   if (check.kind === 'tick') return false
@@ -108,7 +118,7 @@ function waitKey(pending: Pending) {
   return JSON.stringify([pending.runId, pending.invocationId, pending.revision, pending.questionId])
 }
 
-function questionOf(run: WorkflowRun, item: Pending) {
+export function questionOf(run: WorkflowRun, item: Pending) {
   if (item.status !== 'waiting' || !item.questionId || !automaticQuestion(item.questionId)) return
   const node = run.definition.nodes.find((n) => n.id === item.nodeId)
   const wait = v.safeParse(observedWaitSchema, node?.settings?.['wait'])
@@ -156,12 +166,16 @@ export async function resumeWaits(
   page: WindowConnection | undefined,
   check: WaitCheck
 ) {
-  const last = run.checkpoints.at(-1)
-  if (!last || ['paused', 'stopped', 'cancelled', 'completed'].includes(last.state.status)) return
+  const last = openPoint(run)
+  if (!last) return
   for (const [index, pending] of last.state.pending.entries()) {
     const question = questionOf(run, pending)
     if (!question) continue
-    const match = await ready(sources, question.wait, question.id, check, question.key, sources.all ?? [run])
+    const { wait, id, key } = question
+    const match =
+      wait.kind === 'timer'
+        ? check.kind === 'tick' && elapsed(sources, run, wait.minutes, id)
+        : await ready(sources, wait, id, check, key, sources.all ?? [run])
     if (!match || sources.owns?.() === false) continue
     if (typeof match !== 'boolean' && sources.accepts?.(match) === false) continue
     accept(answer(runs, pending, question.id, last.sequence), page)

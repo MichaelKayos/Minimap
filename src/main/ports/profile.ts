@@ -13,14 +13,15 @@ import type { AutopilotProfile } from './autopilot-profile'
 import type { WindowProfile } from './window-profile'
 import type { AutomationStore } from './automation-store'
 import type { SessionChoices } from './session-choices'
-import type { DirectBindings, OriginStores } from './session-origins'
+import type { SessionBindings, OriginStores } from './session-origins'
 import type { Recents } from './recents'
 import type { NativeHistory } from './native-history'
 import type { SettingsStore } from './settings-store'
 
 import type { PullRequestProfile } from './pull-request-profile'
 import type { InteractionProfile } from './interaction-profile'
-import type { CallFiles } from './call-files'
+import type { CallFiles, StoredFile } from './call-files'
+import type { ProfileDocument } from './profile-document'
 
 /** Nur für den Zusammenbau. Fachmodule erhalten jeweils ihre eigenen Ausschnitte. */
 export interface Profile {
@@ -42,9 +43,13 @@ export interface Profile {
   automations: AutomationStore
   sessionChoices: SessionChoices
   origins: OriginStores
-  bindings: DirectBindings
+  bindings: SessionBindings
   history: NativeHistory
   settings: SettingsStore
   recents: Recents
   calls: CallFiles
+  /** Die Konten der Anbieter (mehrere-konten/02). */
+  accounts: StoredFile
+  /** Welche Session aus `claude --bg` welche Datei mit dem Server `minimap` hat (agenten-zugriff/27). */
+  sessionServerFiles: ProfileDocument
 }

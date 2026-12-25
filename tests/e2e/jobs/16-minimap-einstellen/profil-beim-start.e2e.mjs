@@ -21,6 +21,12 @@ const pipeStartArgs = join(e2eRoot, 'pipe-start-args.json')
 const startedWith = () => readFile(startArgs, 'utf8').then(JSON.parse, () => [])
 /** Der Aufruf des ersten Versuchs über Pipes; leer, bis er lief. */
 const pipeStartedWith = () => readFile(pipeStartArgs, 'utf8').then(JSON.parse, () => [])
+/** Der Modus der Abweichung und die Datei der Session mit dem Server `minimap` (agenten-zugriff/27), sonst nichts. */
+const expectedCall = [
+  '--bg',
+  '--permission-mode=dontAsk',
+  expect.stringMatching(/^--mcp-config=.*session-[0-9a-f-]+\.json$/)
+]
 /** Was das Terminal zeigt, in dem Claude Code beim Start nachfragt. */
 // ohne Namen: xterm-Zeilen haben keinen Namen.
 const question = () => inPage(() => document.querySelector('.start-terminal .xterm-rows')?.textContent ?? '')
@@ -50,7 +56,8 @@ nordlicht(({ openProject }) => {
     // 3. „Freigabemodus“ von „Arbeitsordner freigeben“ auf „Nicht fragen“ → Zustand „geändert · 1“.
     // 4. „Sessions“, „Mit Optionen“ → der Dialog „Neue Session“ bietet die Profile, nicht die Wörter der CLI.
     // 5. Profil „Arbeitsordner freigeben“, „Starten“ → Claude Code fragt im Terminal nach dem Vertrauen.
-    // 6. → der Versuch über Pipes und das Terminal starteten `claude --bg --permission-mode=dontAsk` (Q44).
+    // 6. → der Versuch über Pipes und das Terminal starteten `claude --bg --permission-mode=dontAsk` (Q44)
+    //    mit der Datei für den Server `minimap`.
     // 7. „j“ → Claude Code hat die Session angelegt (agents.json).
     test('Die Abweichung eines Profils aus „Aufruf“ steht im Aufruf der gestarteten Session', async () => {
       const dialog = () => byRole('dialog', 'Neue Session')
@@ -93,8 +100,8 @@ nordlicht(({ openProject }) => {
       })
 
       await test.step('Der Aufruf über Pipes und im Terminal trägt den Modus der Abweichung', async () => {
-        await expect.poll(pipeStartedWith).toEqual(['--bg', '--permission-mode=dontAsk'])
-        await expect.poll(startedWith).toEqual(['--bg', '--permission-mode=dontAsk'])
+        await expect.poll(pipeStartedWith).toEqual(expectedCall)
+        await expect.poll(startedWith).toEqual(expectedCall)
       })
 
       await test.step('„j“: die neue Session läuft', async () => {

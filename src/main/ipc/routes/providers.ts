@@ -1,3 +1,4 @@
+import { isFurtherAccount } from '../../../shared/accounts/instance'
 import { providers } from '../../../shared/contract/providers'
 import type { ScopeOf } from '../../page/connection-scope'
 import type { Connection } from '../../ports/connection'
@@ -23,11 +24,11 @@ export function routeProviders(
   }
   return router.area(providers, {
     quotaIds: (_, page) => (rootOf(page) ? registry.quota.ids() : []),
-    quota: async ({ instanceId, force }, page) => {
+    quota: async ({ instanceId, age }, page) => {
       const root = rootOf(page)
       const empty = { instanceId, source: 'unavailable' as const, windows: [] }
       if (!root) return empty
-      const result = await registry.quota.read(instanceId, force)
+      const result = await registry.quota.read(instanceId, age)
       return root === rootOf(page) ? result : empty
     },
     preferences: (_, page) => {
@@ -51,7 +52,9 @@ export function routeProviders(
     },
     targets: (which, page) => {
       if (!rootOf(page)) return []
-      return which === 'all' && preferences ? preferences.registered() : registry.targets()
+      const targets = which === 'all' && preferences ? preferences.registered() : registry.targets()
+      // Ein Ziel nennt den Anbieter; sein Konto wählt der Startdialog oder das Standardkonto (mehrere-konten/08).
+      return targets.filter(({ instanceId }) => !isFurtherAccount(instanceId))
     },
     offer: async (input, page) => {
       const root = rootOf(page)

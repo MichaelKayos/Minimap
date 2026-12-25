@@ -4,6 +4,7 @@
  * über den Helfer in `adapters/node-pty/win32/`). Signatur aus dem Review,
  * Abschnitt C (`docs/review/tauri-readiness.md`).
  */
+import type { RunProvider } from '../../shared/agent-api/caller'
 import type { SessionId } from '../../shared/brands'
 import type { PtyExit } from '../../shared/terminal'
 import type { Disposable } from './disposable'
@@ -30,10 +31,21 @@ export interface PtySpawnRequest {
   rows: number
   tree: PtyProcessTree
   /**
-   * Die Session, die selbst in dieser PTY läuft (direkte Sessions wie Codex im Terminal); dann bekommt sie ein Token
+   * Die Session, die selbst in dieser PTY läuft (direkte Sessions wie Gemini im Terminal); dann bekommt sie ein Token
    * je Session (`withSessionTokens`, agenten-zugriff/15). Der Adapter sieht das Feld nie.
    */
   agentSession?: SessionId
+  /**
+   * Der Lauf eines Agenten, der als Shell in dieser PTY startet und den Server `minimap` bekam (Codex im Terminal,
+   * agenten-zugriff/29): Sein Token je Session gilt auch für die Interaktionsseiten. Der Adapter sieht das Feld nie.
+   */
+  agentRun?: TerminalRun
+}
+
+/** Die Kennung, die Minimap dem Terminal beim Start gab, und der Anbieter des Laufs darin. */
+export interface TerminalRun {
+  readonly sessionId: SessionId
+  readonly provider: RunProvider
 }
 
 /**

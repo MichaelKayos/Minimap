@@ -11,6 +11,7 @@ import {
   TOOL_VARIABLES,
   type EnvEntry
 } from '@src/shared/env-catalog'
+import { MCP_PORT_VARIABLE, MCP_TOKEN_VARIABLE } from '@src/shared/mcp/endpoint'
 
 /** Ein kleiner Katalog mit einem Geheimnis, dessen Schema streng ist. */
 const catalog = {
@@ -171,5 +172,12 @@ describe('Katalog der Umgebungsvariablen', () => {
     expect(ENV_HANDOFFS.MINIMAP_WORKTREE.secret).toBe(false)
     expect(ENV_HANDOFFS.MINIMAP_AGENT_TOKEN.secret).toBe(true)
     expect(ENV_HANDOFFS.MINIMAP_CLIENT_TOKEN.secret).toBe(true)
+  })
+
+  it('kennt die Übergaben des MCP-Endpunkts: das Token als Geheimnis, den Port nicht (security/12)', () => {
+    const handoffs: Record<string, { secret: boolean }> = ENV_HANDOFFS
+    expect(handoffs[MCP_TOKEN_VARIABLE]).toEqual({ secret: true })
+    expect(handoffs[MCP_PORT_VARIABLE]).toEqual({ secret: false })
+    expect(readEnv({ [MCP_TOKEN_VARIABLE]: 'mm_test', [MCP_PORT_VARIABLE]: '47615' }).notes).toEqual([])
   })
 })

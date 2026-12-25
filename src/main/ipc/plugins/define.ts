@@ -24,6 +24,8 @@ import type { Logger } from '../../ports/logger'
 import type { OwnEventSink } from '../../page/event-sink'
 import type { AppRouter } from '../sender'
 import type { MainContributions } from './contributions'
+import { lazyOperations, type OperationFactory, type OperationsOn, type OperationsPart } from './core-operations'
+import type { ContributedOperations } from '../../agent-api'
 import {
   capabilityStandIn,
   lazyContributions,
@@ -112,6 +114,10 @@ interface MainPlugin<P extends Plugin, Core, Provided, U> {
    * 26): eine Regel für Beiträge und Fähigkeiten.
    */
   readonly idle?: Idle<Core>
+  /** Je Operation der Agenten-API aus den Daten ihr Handler (agenten-zugriff/24, `./core-operations.ts`). */
+  readonly operations?: OperationFactory<Own<Provided, U>>
+  /** Für welche Umgebung ihre Operationen an sind; ohne für jede, solange sie läuft. */
+  readonly operationsOn?: OperationsOn<Core>
 }
 
 export function defineMainPlugin<
@@ -121,7 +127,9 @@ export function defineMainPlugin<
   const U extends { readonly [K in UsesOf<P>]: AnyMainPlugin } = { readonly [K in UsesOf<P>]: AnyMainPlugin }
 >(
   plugin: P,
-  part: Omit<MainPlugin<P, Core, Provided, U>, 'plugin' | 'capabilities'> & OfferedPart<P, Own<Provided, U>>
+  part: Omit<MainPlugin<P, Core, Provided, U>, 'plugin' | 'capabilities' | 'operations' | 'operationsOn'> &
+    OfferedPart<P, Own<Provided, U>> &
+    OperationsPart<P, Own<Provided, U>, Core>
 ): MainPlugin<P, Core, Provided, U> {
   return { plugin, ...part }
 }
@@ -171,6 +179,8 @@ export interface StartOptions {
   parent?: ParentScope | undefined
   contributions?: ContributionSink | undefined
   capabilities?: CapabilitySink | undefined
+  /** Wohin die Operationen der Agenten-API gehen (agenten-zugriff/24). */
+  operations?: Pick<ContributedOperations, 'add'> | undefined
   /** Ein Start beim ersten Gebrauch schlug fehl (erweiterungen/19): Der Schalter gleicht ab. */
   onFailed?: ((id: string, failure: FailureReason) => void) | undefined
   /** Der Client der API v1 der Kern-Erweiterungen (`context.api`, erweiterungen/19); ohne scheitert erst der Zugriff. */
@@ -209,6 +219,7 @@ export function mainPluginStarter<L extends readonly AnyMainPlugin[]>(
     parent,
     contributions,
     capabilities,
+    operations,
     onFailed,
     coreApi,
     events,
@@ -353,6 +364,18 @@ export function mainPluginStarter<L extends readonly AnyMainPlugin[]>(
         )
       if (capabilities)
         for (const offer of standIns(part, started, () => activate()?.own)) scope.own(offer(id, capabilities))
+      if (part.operations && operations)
+        scope.own(
+          operations.add(
+            lazyOperations({
+              operations: part.plugin.operations ?? [],
+              make: part.operations,
+              activate: () => activate()?.own,
+              on: part.operationsOn,
+              core: () => coreFields(parts, part.fields)
+            })
+          )
+        )
       // Wer in Workflows eingreift (architecture/136), startet gleich: Der Eingreifer muss vor dem ersten Lauf stehen,
       // und kein Gebrauch im Fenster fragt ihn vorher.
       if (Object.keys(part.plugin.intercepts ?? {}).length > 0) activate()

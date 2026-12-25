@@ -107,12 +107,10 @@ function setup(depth = 'standard') {
         lanes: []
       },
       'run',
-      undefined,
-      undefined,
-      { ...version, file: 'check.json', permissions: [] },
-      undefined,
-      undefined,
-      { ...version, path, index: 0, head, hash }
+      {
+        approved: { ...version, file: 'check.json', permissions: [] },
+        review: { ...version, path, index: 0, head, hash }
+      }
     )
     if ('reason' in start) throw Error(start.reason)
     const command = start.commands[0]!

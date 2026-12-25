@@ -20,7 +20,8 @@ describe('Codex -c über Tabellen (Q32)', () => {
     ['mit Leerzeichen', ['-c', ' model_provider = "x"']],
     ['--config=', ['--config=model_providers={}']],
     ['-c ohne Leerzeichen', ['-cmodel_provider="x"']],
-    ['Server minimap', ['-c', 'mcp_servers={}']]
+    ['Tabelle über dem Server minimap', ['-c', 'mcp_servers={}']],
+    ['Server minimap', ['-c', 'mcp_servers.minimap.url="x"']]
   ])('%s ist flag-locked', (_case, extra) => {
     expect(first('codex.chat', extra)).toBe('flag-locked')
   })

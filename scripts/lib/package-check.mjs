@@ -1,7 +1,7 @@
 // Sagt, wo das Programm des gebauten Pakets liegt (security/08), und prüft den Stand von node-pty darin.
 // Rein bis auf das Lesen der Dateien, damit ein Test es ohne Paket prüft.
 import { execFileSync } from 'node:child_process'
-import { existsSync, readFileSync } from 'node:fs'
+import { closeSync, existsSync, openSync, readFileSync, readSync } from 'node:fs'
 import { join, posix } from 'node:path'
 
 /** Das Windows-Paket muss genau das für die Terminals gebaute Addon enthalten. */
@@ -68,4 +68,32 @@ export function inboxPackageProblems(resources, program) {
   return [join(resources, 'bin', program), join(resources, 'licenses', 'Node-26.15.0.txt')]
     .filter((path) => !existsSync(path))
     .map((path) => 'Im Paket fehlt ' + path)
+}
+
+/** Der Fehler, wenn im Archiv die Handyseite von Remote Control oder ihr Skript und Stil fehlt; sonst `undefined`. */
+export function phonePageProblem(resources) {
+  const archive = join(resources, 'app.asar')
+  let page
+  try {
+    page = asarHeader(archive).files?.out?.files?.phone?.files
+  } catch {
+    return `${archive} ist nicht lesbar`
+  }
+  const assets = Object.keys(page?.assets?.files ?? {})
+  const complete = page?.['index.html'] && ['.js', '.css'].every((kind) => assets.some((name) => name.endsWith(kind)))
+  return complete ? undefined : `In ${archive} fehlt die Handyseite (out/phone)`
+}
+
+/** Das Verzeichnis eines asar-Archivs: Nach vier Zahlen, die letzte ist seine Länge, steht es als JSON am Anfang. */
+function asarHeader(archive) {
+  const file = openSync(archive, 'r')
+  try {
+    const sizes = Buffer.alloc(16)
+    readSync(file, sizes, 0, 16, 0)
+    const json = Buffer.alloc(sizes.readUInt32LE(12))
+    readSync(file, json, 0, json.length, 16)
+    return JSON.parse(json.toString('utf8'))
+  } finally {
+    closeSync(file)
+  }
 }

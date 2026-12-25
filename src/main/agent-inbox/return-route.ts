@@ -36,7 +36,9 @@ function canReceive(grant: InboxGrant, recipient: string) {
 async function verifiedOrder(context: AbsolutePath, parts: Parts, order: Letter, question: Letter) {
   const log = await parts.claims.list(context, question.from)
   if ('reason' in log) return
-  const claim = log.value.find((c) => c.resultId === question.id && c.state === 'completed' && c.via === 'automatic')
+  const claim = log.value.find(
+    (c) => c.resultId === question.id && !c.bundle && c.state === 'completed' && c.via === 'automatic'
+  )
   if (
     !claim ||
     claim.messageId !== order.id ||

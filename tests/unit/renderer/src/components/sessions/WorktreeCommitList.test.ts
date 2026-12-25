@@ -2,7 +2,7 @@ import { flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import WorktreeDetails from '@src/renderer/src/components/sessions/WorktreeDetails.vue'
-import { useViewStore } from '@src/renderer/src/stores/view'
+import { useViewOpenStore } from '@src/renderer/src/stores/view-open'
 import { useWorktreesStore } from '@src/renderer/src/stores/worktrees'
 import { git } from '@src/shared/contract/git'
 import { worktrees } from '@src/shared/contract/worktrees'
@@ -209,8 +209,8 @@ describe('Ein Commit klappt auf', () => {
 describe('Eine Datei eines Commits', () => {
   it('öffnet sich beim Klick; ± öffnet ihren Diff in diesem Commit und nennt ihn', async () => {
     const { wrapper, toggle } = await open()
-    const opened = vi.spyOn(useViewStore(), 'open').mockResolvedValue(true)
-    const overlay = vi.spyOn(useViewStore(), 'showOverlay').mockResolvedValue(false)
+    const opened = vi.spyOn(useViewOpenStore(), 'open').mockResolvedValue(true)
+    const overlay = vi.spyOn(useViewOpenStore(), 'showOverlay').mockResolvedValue(false)
     await toggle(1)
     const body = wrapper.get('.commit-body')
     await body.get('button.path').trigger('click')

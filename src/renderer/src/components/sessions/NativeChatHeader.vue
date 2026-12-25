@@ -10,6 +10,7 @@ import type { SessionId } from '../../../../shared/brands'
 import type { PaneId } from '../../../../shared/pane'
 import type { NativePaneCommand, NativePaneMenu } from '../../../../shared/pane-menu-commands'
 import { useViewStore } from '../../stores/view'
+import { useViewPanesStore } from '../../stores/view-panes'
 import { useSessionsStore } from '../../stores/sessions'
 import { useTerminalsStore } from '../../stores/terminals'
 import { deskKey } from '../../composables/use-native-desk'
@@ -46,6 +47,7 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ focus: [] }>()
 const view = useViewStore()
+const viewPanes = useViewPanesStore()
 const sessions = useSessionsStore()
 const terminals = useTerminalsStore()
 const desk = inject(deskKey, null)
@@ -106,7 +108,7 @@ function choose(command: NativePaneCommand, trigger: HTMLElement | null) {
       <PaneCloseButton
         v-if="pane"
         :pane="pane"
-        :show-close="view.canClosePane(pane)"
+        :show-close="viewPanes.canClosePane(pane)"
         @close="terminals.closePane(pane)"
       />
     </div>

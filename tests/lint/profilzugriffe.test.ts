@@ -16,12 +16,20 @@ function accesses(source: string) {
   return found
 }
 
+/** Je Datei der eine erlaubte Zugriff: fremde Konfiguration und gemeinsame Projektdatei. */
+const allowed: Record<string, string> = {
+  'shared/extension-tools/api-surface.ts': 'localStorage',
+  // Die Handyseite läuft im Browser des Handys und hat keine App-Daten; nur ihr Zugang liegt dort (remote-control/03).
+  'renderer/src/phone/token-store.ts': 'localStorage',
+  'shared/sessions/native-inventory.ts': 'settings.json',
+  'main/mcp-endpoint/project/gemini-settings.ts': 'settings.json',
+  'shared/workflow/model.ts': 'workflow.json'
+}
+
 function excludeInfrastructure(file: string, hits: Record<string, number>) {
-  // Fremde Konfiguration, gemeinsame Projektdatei und die beiden Einstiegspunkte.
-  if (file === 'shared/extension-tools/api-surface.ts') delete hits['localStorage']
-  if (file === 'shared/sessions/native-inventory.ts' || file === 'main/mcp-endpoint/project/gemini-settings.ts')
-    delete hits['settings.json']
-  if (file === 'shared/workflow/model.ts') delete hits['workflow.json']
+  const name = allowed[file]
+  if (name) delete hits[name]
+  // Die beiden Einstiegspunkte.
   if (file === 'main/app/host-parts.ts' || file === 'main/app/inbox-stdio.ts') {
     for (const name of Object.keys(hits)) if (name.startsWith('adapters/app-data')) delete hits[name]
   }

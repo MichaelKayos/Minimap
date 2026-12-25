@@ -22,7 +22,7 @@ vi.mock('@src/shared/plugins', async () => {
     messages: { de: {}, en: {} },
     settings: {},
     menuCommands: {},
-    pages: {},
+    pages: { tafel: {} },
     paneKinds: { probe: { files: ['.probe'] } }
   })
   return { corePlugins: [probe] }
@@ -80,6 +80,44 @@ describe('Felder vor dem Abschalten abschließen (erweiterungen/08)', () => {
     await vi.waitFor(() => expect(api.app.answerPluginLeaving).toHaveBeenCalledWith({ requestId: 8, allowed: true }))
     expect(save).toHaveBeenCalledOnce()
     scope.stop()
+  })
+
+  it.each([
+    { allowed: true, page: undefined },
+    { allowed: false, page: 'tafel' }
+  ])('eine offene Seite mit Ungespeichertem fragt ihren Wächter; Antwort $allowed (whiteboards)', async (wanted) => {
+    const view = useViewStore()
+    await view.navigate({ type: 'page', kind: 'tafel' as never })
+    const guard = vi.fn(() => Promise.resolve(wanted.allowed))
+    useLeaveGuardsStore().guardPage(guard, () => true)
+    const scope = ask(9)
+    await vi.waitFor(() =>
+      expect(api.app.answerPluginLeaving).toHaveBeenCalledWith({ requestId: 9, allowed: wanted.allowed })
+    )
+    expect(guard).toHaveBeenCalledOnce()
+    expect(api.app.focusWindow).toHaveBeenCalled()
+    expect(view.page).toBe(wanted.page)
+    scope.stop()
+  })
+
+  it('eine Seite ohne Ungespeichertes und eine fremde Seite halten das Abschalten nicht auf', async () => {
+    const view = useViewStore()
+    const guard = vi.fn(() => undefined)
+    useLeaveGuardsStore().guardPage(guard, () => false)
+    await view.navigate({ type: 'page', kind: 'tafel' as never })
+    guard.mockClear()
+    const own = ask(10)
+    await vi.waitFor(() => expect(api.app.answerPluginLeaving).toHaveBeenCalledWith({ requestId: 10, allowed: true }))
+    expect(guard).toHaveBeenCalledOnce()
+    own.stop()
+
+    await view.navigate({ type: 'page', kind: 'projectMap' })
+    guard.mockClear()
+    const other = ask(11)
+    await vi.waitFor(() => expect(api.app.answerPluginLeaving).toHaveBeenCalledWith({ requestId: 11, allowed: true }))
+    expect(guard).not.toHaveBeenCalled()
+    expect(api.app.focusWindow).not.toHaveBeenCalled()
+    other.stop()
   })
 
   it('mit dem Bereich endet das Zuhören', () => {

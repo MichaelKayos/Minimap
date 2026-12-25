@@ -1,7 +1,7 @@
 import * as v from 'valibot'
 import { describe, expect, it } from 'vitest'
-import { AGENT_API_VERSION } from '@src/shared/agent-api/define-operation'
-import { agentApiReply, agentApiTools, envelopeOf, operationOfTool, toolNameOf } from '@src/shared/agent-api/mcp-face'
+import { AGENT_API_VERSION, toolNameOf } from '@src/shared/agent-api/define-operation'
+import { agentApiReply, agentApiTools, envelopeOf, operationOfTool } from '@src/shared/agent-api/mcp-face'
 import { MCP_REPLY_MAX_BYTES } from '@src/shared/mcp/tool-content'
 import { echo, EXAMPLE_OPERATIONS, peek } from '@tests/support/agent-api-example'
 
@@ -21,13 +21,21 @@ describe('MCP-Gesicht der Agenten-API (agenten-zugriff/14)', () => {
       outputSchema: { type: 'object' },
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
     })
+    // Zeigen: `readOnlyHint` fehlt (agenten-zugriff/10).
     expect(peekTool?.annotations).toEqual({
-      readOnlyHint: false,
       destructiveHint: false,
       idempotentHint: true,
       openWorldHint: false
     })
     expect(JSON.stringify(echoTool?.inputSchema)).not.toContain('$schema')
+  })
+
+  it('ein eigenes veröffentlichtes Schema steht in tools/list, das Ausgabeschema bleibt (agenten-zugriff/30)', () => {
+    const publishedInput = { type: 'object', required: ['text'], properties: { text: { description: 'grob' } } }
+    const [own] = agentApiTools([{ ...echo, publishedInput }])
+    const [derived] = agentApiTools([echo])
+    expect(own?.inputSchema).toEqual(publishedInput)
+    expect(own?.outputSchema).toEqual(derived?.outputSchema)
   })
 
   it('die Hülle nimmt Wert und Grund mit Fassung, sonst nichts', () => {

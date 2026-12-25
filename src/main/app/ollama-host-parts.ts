@@ -1,16 +1,20 @@
 /**
- * Ollama im Zusammenbau (ollama-integration/05, 09, 10, 11): nur als Chat, mit Minimaps eigenen Werkzeugen und den
+ * Ollama im Zusammenbau (ollama-integration/05, 09, 10, 11, agent-inbox/61): als Chat und für Aufträge der Inbox, mit Minimaps eigenen Werkzeugen und den
  * selbst eingetragenen MCP-Servern. Aus `host-parts.ts` gelöst, damit dort nur die Wahl der Adapter steht.
  */
 import { ollamaOn } from '../adapters/ollama'
 import { mcpClients } from '../adapters/mcp-client'
+import { hooksFoldersOn } from '../adapters/git-cli/hooks-folders'
+import { realFolder } from '../adapters/node-files/real-folder'
 import { environmentFiles } from '../adapters/node-files/text-files'
+import { inboxProgram } from '../adapters/inbox-program'
+import { ripgrepFolderSearch } from '../adapters/ripgrep/folder-search'
 import { ripgrepTextSearch } from '../adapters/ripgrep/text-search'
-import { createToolRegistry, minimapTools, ownTools, type ForeignServers } from '../local-agent'
+import { createToolRegistry, minimapTools, ownTools, turnTools, type ForeignServers } from '../local-agent'
 import type { Disposable } from '../ports/disposable'
-import type { HostPlatform, PlatformId } from '../ports/host-platform'
+import type { HostPlatform } from '../ports/host-platform'
 import type { LocalToolSources, ToolRun } from '../ports/local-tools'
-import type { SessionId } from '../../shared/brands'
+import { childEntry, ROOT_ENTRY, type AbsolutePath, type SessionId } from '../../shared/brands'
 import type { PromptTextOf } from '../../shared/prompts/text-of'
 import { ollamaSettings } from '../settings'
 
@@ -34,9 +38,9 @@ export function mcpClientsOn(platform: Pick<HostPlatform, 'id' | 'shellVariables
   return mcpClients({ loginPath: () => platform.shellVariables(['PATH']).then((found) => found.PATH) })
 }
 
-/** Ollama nur als Chat (G1, ADR 0029); Port und `num_ctx` je Modell aus den Einstellungen (ollama-integration/09). */
+/** Ollama als Chat (G1, ADR 0029) und für die Inbox (agent-inbox/61); Port und `num_ctx` je Modell aus den Einstellungen (ollama-integration/09). */
 export function ollamaParts(
-  system: PlatformId,
+  platform: Pick<HostPlatform, 'id' | 'runGit'>,
   appFiles: { file(...parts: string[]): string } | undefined,
   settings: Parameters<typeof ollamaSettings>[0] | undefined,
   localTools: (() => LocalToolSources) | undefined,
@@ -47,10 +51,11 @@ export function ollamaParts(
   const stored = settings && ollamaSettings(settings)
   const chat = appFiles && {
     ...ollamaChatParts(appFiles, localTools, foreign),
+    turns: ollamaTurnParts(platform, appFiles),
     contextLength: stored?.contextLength,
     promptText
   }
-  return ollamaOn(system, stored?.port, chat)
+  return ollamaOn(platform.id, stored?.port, chat)
 }
 
 /**
@@ -68,4 +73,29 @@ function ollamaChatParts(
     createToolRegistry([...own, ...(await minimapTools(localTools?.() ?? {}, run)), ...(await foreign.tools(run))])
   const ended = (sessionId: SessionId) => void foreign.end(sessionId)
   return { folder: appFiles.file('ollama'), files: environmentFiles, tools, ended }
+}
+
+/** Ob ein Gespräch der Inbox noch da ist; fehlt schon das Projekt (ein Laufwerk ist weg), bleibt der Verlauf. */
+async function conversationExists(cwd: AbsolutePath, threadId: string): Promise<boolean> {
+  const chats = childEntry(ROOT_ENTRY, '.minimap', 'chats')
+  const chat = childEntry(chats, threadId)
+  if (!chat || (await environmentFiles.kind(cwd, chats)) !== 'folder') return true
+  const found = await environmentFiles.kind(cwd, chat)
+  return typeof found === 'string' || found.reason !== 'missing'
+}
+
+/** Die Agenten-Turns: nur Ordner und Inbox, nie die selbst eingetragenen MCP-Server, denn die fragen bei jedem Aufruf. */
+function ollamaTurnParts(
+  platform: Pick<HostPlatform, 'id' | 'runGit'>,
+  appFiles: { file(...parts: string[]): string }
+) {
+  const tools = turnTools({
+    files: environmentFiles,
+    search: ripgrepFolderSearch,
+    realFolder,
+    hooksFolders: hooksFoldersOn(platform),
+    clients: mcpClients({}),
+    inboxProgram: () => inboxProgram(platform.id)
+  })
+  return { folder: appFiles.file('ollama-turns'), conversation: conversationExists, tools }
 }

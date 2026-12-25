@@ -1,0 +1,307 @@
+/*
+ * Das Aussehen der Code-Dokumentation über dem Standard-Theme von TypeDoc: Farben und Schriften aus
+ * src/renderer/src/styles/tokens.css und DESIGN.md, dazu eine helle Fassung zum langen Lesen.
+ */
+
+@font-face {
+  font-family: 'Inter';
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('fonts/inter-latin-wght-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-weight: 100 800;
+  font-display: swap;
+  src: url('fonts/jetbrains-mono-latin-wght-normal.woff2') format('woff2');
+}
+
+:root {
+  --dark-color-background: #111419;
+  --dark-color-background-secondary: #15191f;
+  --dark-color-background-active: #23344e;
+  --dark-color-accent: #2b333e;
+  --dark-color-text: #ebeff5;
+  --dark-color-contrast-text: #ffffff;
+  --dark-color-text-aside: #a4afbf;
+  --dark-color-icon-background: #111419;
+  --dark-color-link: #b7ceff;
+  --dark-color-focus-outline: #7896ca;
+  --dark-color-ts-keyword: #a2bfff;
+  --dark-color-ts-module: #a4afbf;
+  --dark-color-ts-function: #c6b0ec;
+  --dark-color-ts-variable: #a2bfff;
+  --dark-color-ts-class: #76cdc6;
+  --dark-color-ts-interface: #83d6af;
+  --dark-color-ts-type-alias: #e3a8d5;
+  --dark-color-ts-property: #f0bf78;
+  --dark-color-ts-method: #c6b0ec;
+  --dark-color-ts-type-parameter: #b4cb8e;
+  --dark-color-document: #a4afbf;
+  --dark-doku-inset: #181d25;
+
+  --light-color-background: #fbfbfd;
+  --light-color-background-secondary: #f3f5f9;
+  --light-color-background-active: #dfe8fa;
+  --light-color-accent: #dde2ea;
+  --light-color-text: #1c222c;
+  --light-color-contrast-text: #0b0e13;
+  --light-color-text-aside: #566073;
+  --light-color-icon-background: #fbfbfd;
+  --light-color-link: #2f5bb0;
+  --light-color-focus-outline: #5876ad;
+  --light-color-ts-keyword: #2f5bb0;
+  --light-color-ts-module: #566073;
+  --light-color-ts-function: #6a45b0;
+  --light-color-ts-variable: #2f5bb0;
+  --light-color-ts-class: #12716a;
+  --light-color-ts-interface: #1d7048;
+  --light-color-ts-type-alias: #a03a87;
+  --light-color-ts-property: #8a5510;
+  --light-color-ts-method: #6a45b0;
+  --light-color-ts-type-parameter: #556f22;
+  --light-color-document: #566073;
+  --light-doku-inset: #eef1f6;
+  --doku-inset: var(--light-doku-inset);
+  --doku-measure: 74ch;
+  --dim-toolbar-contents-height: 3.25rem;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --doku-inset: var(--dark-doku-inset);
+  }
+}
+
+:root[data-theme='dark'] {
+  --doku-inset: var(--dark-doku-inset);
+}
+
+:root[data-theme='light'] {
+  --doku-inset: var(--light-doku-inset);
+}
+
+body {
+  font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
+  font-size: 15px;
+  line-height: 1.65;
+}
+
+code,
+pre,
+.tsd-signature {
+  font-family: 'JetBrains Mono', 'Cascadia Mono', Consolas, Menlo, monospace;
+  font-variant-ligatures: none;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  letter-spacing: -0.015em;
+  line-height: 1.3;
+  text-wrap: balance;
+}
+
+.tsd-page-title {
+  padding-top: 1.5rem;
+}
+
+.tsd-page-title h1 {
+  font-size: 1.9rem;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  overflow-wrap: anywhere;
+}
+
+.tsd-page-toolbar a.title {
+  font-weight: 650;
+}
+
+/* Fließtext bleibt in Lesebreite; Tabellen und Signaturen dürfen die ganze Spalte nehmen. */
+.tsd-typography > :is(p, ul, ol, blockquote),
+.tsd-comment > :is(p, ul, ol) {
+  max-width: var(--doku-measure);
+}
+
+.tsd-typography h2 {
+  margin: 2.4rem 0 0.75rem;
+  padding: 0 0 0.35rem;
+  border-bottom: 1px solid var(--color-accent);
+  font-size: 1.35rem;
+}
+
+.tsd-typography h3 {
+  margin-top: 1.8rem;
+  font-size: 1.1rem;
+}
+
+.tsd-typography :not(pre) > code {
+  padding: 0.12em 0.36em;
+  border: 0;
+  border-radius: 4px;
+  background: var(--doku-inset);
+  font-size: 0.88em;
+  overflow-wrap: anywhere;
+}
+
+.tsd-typography a:has(> code) {
+  text-decoration: none;
+}
+
+.tsd-typography a:has(> code):hover > code {
+  text-decoration: underline;
+}
+
+.tsd-typography pre,
+.tsd-signature {
+  border: 1px solid var(--color-accent);
+  border-radius: 7px;
+  background: var(--doku-inset);
+  font-size: 0.85rem;
+  line-height: 1.6;
+}
+
+.tsd-typography table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+  font-size: 0.93em;
+}
+
+.tsd-typography :is(th, td) {
+  padding: 0.55rem 0.9rem 0.55rem 0;
+  border: 0;
+  border-bottom: 1px solid var(--color-accent);
+  background: none;
+  text-align: left;
+  vertical-align: top;
+}
+
+.tsd-typography th {
+  color: var(--color-text-aside);
+  font-size: 0.85em;
+  font-weight: 600;
+}
+
+.tsd-typography tr:nth-child(even),
+.tsd-typography thead {
+  background: none;
+}
+
+/* In den Übersichten der Bereiche steht links nur der Name des Moduls. */
+.tsd-typography td:first-child > a:only-child > code {
+  padding-left: 0;
+  background: none;
+  white-space: nowrap;
+}
+
+pre code {
+  background: none;
+}
+
+.doku-source {
+  color: var(--color-text-aside);
+  font-family: 'JetBrains Mono', 'Cascadia Mono', Consolas, monospace;
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
+/* Ein Mitglied: Name, Signatur, Text; eine Linie trennt es vom nächsten. */
+.tsd-panel.tsd-member {
+  margin-bottom: 0;
+  padding: 1.4rem 0 1.6rem;
+  border-bottom: 1px solid var(--color-accent);
+  background: none;
+}
+
+.tsd-panel.tsd-member > h3 {
+  margin-top: 0;
+  margin-bottom: 0.7rem;
+  font-family: 'JetBrains Mono', 'Cascadia Mono', Consolas, monospace;
+  font-size: 1.05rem;
+  font-weight: 650;
+}
+
+/* Die Herkunft steht am Namen des Moduls und an jedem Mitglied, leise. */
+.tsd-sources {
+  margin: 0.8rem 0 0;
+  color: var(--color-text-aside);
+  font-size: 0.8rem;
+}
+
+.site-menu {
+  font-size: 0.9rem;
+}
+
+.tsd-navigation a {
+  border-radius: 4px;
+}
+
+/* Startseite: je Schicht ihre Bereiche mit der Zahl der Module. */
+.doku-layers {
+  margin-top: 2.5rem;
+}
+
+.doku-layer {
+  padding: 1.6rem 0 1.8rem;
+  border-top: 1px solid var(--color-accent);
+}
+
+.doku-layer h2 {
+  margin: 0;
+  font-size: 1.35rem;
+}
+
+.doku-layer > p {
+  max-width: var(--doku-measure);
+  margin: 0.3rem 0 1rem;
+  color: var(--color-text-aside);
+}
+
+.doku-layer ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: 0.15rem 1.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.doku-layer li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.3rem 0;
+}
+
+.doku-layer li a {
+  overflow-wrap: anywhere;
+}
+
+.doku-layer li span {
+  color: var(--color-text-aside);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+footer {
+  color: var(--color-text-aside);
+  font-size: 0.85rem;
+}
+
+.tsd-member-group > dl,
+.tsd-member-group > .tsd-accordion-summary {
+  margin: 0;
+}
+
+.tsd-accordion-summary h2 {
+  font-size: 1.35rem;
+}
+
+.col-sidebar .tsd-accordion-summary :is(h3, h4) {
+  font-size: 0.95rem;
+}

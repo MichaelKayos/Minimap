@@ -74,6 +74,7 @@ function untouched(invalid: readonly FieldKey[], fields: EnvironmentFields): Fie
   const empty: Record<FieldKey, boolean> = {
     name: fields.name === null,
     backlog: fields.backlog === null,
+    whiteboards: !fields.whiteboards,
     setup: fields.setup.length === 0,
     docs: Object.values(fields.docs).every((value) => !value)
   }
@@ -163,7 +164,7 @@ export function createEnvironmentFile({ files, watcher, scopeOf, log }: Environm
       if (kinds[at] === 'file' || kinds[at] === 'folder') docs[key] = entry
     })
     const backlog = (await files.kind(environment, BACKLOG)) === 'folder' ? BACKLOG : null
-    return { name: folderName(environment) || null, docs, backlog, setup: [] }
+    return { name: folderName(environment) || null, docs, backlog, whiteboards: null, setup: [] }
   }
 
   async function preview(

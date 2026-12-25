@@ -6,6 +6,8 @@ import { usePluginStates } from '@src/renderer/src/composables/use-plugin-states
 import { pluginWindowCommands } from '@src/renderer/src/plugins'
 import { useNoticesStore } from '@src/renderer/src/stores/notices'
 import { useViewStore } from '@src/renderer/src/stores/view'
+import { useViewTabsStore } from '@src/renderer/src/stores/view-tabs'
+import { useViewOpenStore } from '@src/renderer/src/stores/view-open'
 
 beforeEach(() => {
   fakeApi()
@@ -37,18 +39,19 @@ describe('Renderer-Teile mit dem Schalter der Liste (erweiterungen/07, Q11)', ()
   })
 
   it('geht die Canvas aus, schließen ihre offenen Felder mit einem Hinweis als Wort (erweiterungen/08)', async () => {
-    const view = useViewStore()
+    const viewOpen = useViewOpenStore()
+    const viewTabs = useViewTabsStore()
     const owner = effectScope()
     owner.run(() => pluginWindowCommands())
-    await view.showFile('board.canvas')
-    await view.showFileBeside('notizen.md')
-    await vi.waitFor(() => expect(view.paneOfFile('board.canvas')).toBeDefined())
-    await vi.waitFor(() => expect(view.paneOfFile('notizen.md')).toBeDefined())
+    await viewOpen.showFile('board.canvas')
+    await viewOpen.showFileBeside('notizen.md')
+    await vi.waitFor(() => expect(viewTabs.paneOfFile('board.canvas')).toBeDefined())
+    await vi.waitFor(() => expect(viewTabs.paneOfFile('notizen.md')).toBeDefined())
 
     usePluginStates().setEnabled('canvas', false)
     await nextTick()
-    await vi.waitFor(() => expect(view.paneOfFile('board.canvas')).toBeUndefined())
-    expect(view.paneOfFile('notizen.md')).toBeDefined()
+    await vi.waitFor(() => expect(viewTabs.paneOfFile('board.canvas')).toBeUndefined())
+    expect(viewTabs.paneOfFile('notizen.md')).toBeDefined()
     expect(useNoticesStore().notice?.text).toBe('Canvas ist aus: Felder geschlossen')
     owner.stop()
   })
@@ -57,7 +60,7 @@ describe('Renderer-Teile mit dem Schalter der Liste (erweiterungen/07, Q11)', ()
     const view = useViewStore()
     const owner = effectScope()
     owner.run(() => pluginWindowCommands())
-    await view.navigate([{ type: 'park' }, { type: 'worktree', path: '/repo.worktrees/karte' }])
+    await view.navigate({ type: 'worktree', path: '/repo.worktrees/karte' })
     await vi.waitFor(() => expect(view.overviewWorktree).toEqual({ path: '/repo.worktrees/karte' }))
 
     usePluginStates().setEnabled('worktrees', false)

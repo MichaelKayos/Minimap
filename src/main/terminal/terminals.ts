@@ -20,15 +20,14 @@ import { endingOf, type LifecycleEffect, type LifecycleEvent } from '../../share
 import type { Connection, WindowConnection } from '../ports/connection'
 import type { AttachSessionResult, ShellKept, TerminalScreen, TerminalSize } from '../../shared/terminal'
 import { keptShellsOf } from './shell-queries'
-import { shellAccess } from './shell-access'
 import type { AttachId } from '../adapters/claude-cli'
-import type { RenameTerminal } from '../rename'
 import type { Disposable } from '../ports/disposable'
 import type { EventSink } from '../ports/event-sink'
 import { WindowPart, type ScopeOf } from '../page/connection-scope'
 import { attachAdmission, attachAttempt, type AttachSteps, type AttemptRun } from './attach-attempt'
 import { createScreenRequests } from './screen-requests'
 import { createOpenStarts } from './open-starts'
+import { folderWork } from './folder-work'
 import { accessPerformers } from './access-performers'
 import { createBackgroundLeases } from './background-leases'
 import {
@@ -54,6 +53,7 @@ import type { SessionOwnership } from '../providers'
 import { createDirectCommands, type DirectCommand } from './direct-commands'
 import { terminalOwnership, typingAccess } from './terminal-ownership'
 import { terminalControl } from './terminal-control'
+import { createSessionInput } from './session-input'
 import { terminalToShowOf, terminalTreesOf } from './terminal-trees'
 
 /** Ein Fortsetzen, bis sein Ergebnis da ist. */
@@ -130,6 +130,7 @@ export function createTerminals({
     for (const effect of step.effects)
       (perform[effect.kind] as (effect: AccessEffect, spawn?: Spawn) => void)(effect, spawn)
     forgetUnknown(runtimes, state.terminals)
+    input.note(event, step.effects)
     if (event.type !== 'terminal' || event.event.type === 'exit') writers.reconcile()
     return step.effects
   }
@@ -160,6 +161,8 @@ export function createTerminals({
     const open = state.terminals.attached[sessionId]
     return open && runtimes.get(open.pty)
   }
+
+  const input = createSessionInput({ attachedRuntime, screens, dispatchTerminal })
 
   const isAttached = (sessionId: SessionId): boolean => sessionId in state.terminals.attached
   const isDirectTerminal = (sessionId: SessionId): boolean =>
@@ -238,6 +241,8 @@ export function createTerminals({
 
   /** Die offenen Starts mit den Ordnern aus `also` (worktree-management/11, `open-starts.ts`). */
   const openStarts = createOpenStarts()
+  /** Was Minimap in einem Ordner laufen hat und selbst startete (ADR 0048). */
+  const work = folderWork(() => state, runtimes, dispatchTerminal)
 
   /**
    * Ein Start einer neuen Session beginnt. Das Ergebnis beendet ihn; mit
@@ -264,6 +269,7 @@ export function createTerminals({
     })
     const end = (session?: StartedJob & { directCommand?: DirectCommand }): void => {
       openStarts.end(start)
+      if (session?.attachId) work.noteStarted(session.attachId)
       const keep = session && !owner.isClosed() && mayEnter(session.id)
       if (keep && session.directCommand) directCommands.set(session.id, owner.id, session.directCommand)
       dispatch({ type: 'start-done', start, ...(keep && { session }) })
@@ -443,25 +449,7 @@ export function createTerminals({
     terminalScreenReceived(requestId: number, screen: TerminalScreen, from: WindowConnection): void {
       screens.received(requestId, screen, from)
     },
-    /**
-     * Das `attach` der Session für die automatisierte Eingabe. Lesen und Tippen gelten nur diesem:
-     * Ist es durch ein anderes ersetzt, geschieht nichts mehr.
-     */
-    terminalForInput(sessionId: SessionId): (RenameTerminal & { identity?: string }) | undefined {
-      const attachment = attachedRuntime(sessionId)
-      if (!attachment) return undefined
-      const isCurrent = (): boolean => attachedRuntime(sessionId) === attachment
-      return {
-        identity: attachment.terminalId,
-        screen: async () => (isCurrent() ? screens.ask(attachment.owner, sessionId, attachment.connection) : undefined),
-        // Derselbe Weg wie `write` (terminal/76): Ein gehaltenes Terminal (`away`) nimmt nichts an.
-        write(data) {
-          if (!isCurrent()) return false
-          const event = { type: 'write', sessionId, owner: attachment.owner.id, data, automated: true } as const
-          return dispatchTerminal(event).some((effect) => effect.kind === 'write')
-        }
-      }
-    },
+    ...input.access,
 
     terminalsEnded,
     /**
@@ -536,7 +524,7 @@ export function createTerminals({
       return kept ? { shell: kept.shell, folder: kept.folder } : { shell: command.name, folder: cwd }
     },
     shellsOf: keptShells,
-    ...shellAccess(() => state.terminals.shells, runtimes),
+    ...work,
     /** Die offenen Terminals mit den Prozessen darunter, für den Systemmonitor (systemmonitor/02). */
     processTrees: () => terminalTreesOf(state.terminals, runtimes),
     /** Wohin „Zeigen“ im Systemmonitor für dieses Terminal führt. */

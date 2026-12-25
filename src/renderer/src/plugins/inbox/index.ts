@@ -12,7 +12,12 @@ import InboxAttentionLinks from '../../components/agent-inbox/InboxAttentionLink
 import InboxMessageDeliveries from '../../components/agent-inbox/InboxMessageDeliveries.vue'
 import InboxPausedStatus from '../../components/agent-inbox/InboxPausedStatus.vue'
 import SidebarInboxList from '../../components/agent-inbox/SidebarInboxList.vue'
-import { inboxAgentDirectory, inboxFollowers, inboxRibbonCount } from '../../composables/use-inbox-frame'
+import {
+  inboxAgentDirectory,
+  inboxFollowers,
+  inboxRibbonCount,
+  openInboxQuestion
+} from '../../composables/use-inbox-frame'
 import { inboxReviewThreads } from '../../composables/use-inbox-review-threads'
 import { useInboxSearchSources } from '../../composables/use-inbox-search-sources'
 import { defineRendererPlugin } from '../define'
@@ -31,6 +36,7 @@ export const inboxRenderer = defineRendererPlugin(inboxPlugin, {
   sidebarLists: { inbox: SidebarInboxList },
   ribbonCount: { inbox: inboxRibbonCount },
   sessionOverviewItems: [InboxAttentionLinks],
+  openQuestion: openInboxQuestion,
   capabilities: {
     'agent-directory': inboxAgentDirectory,
     'review-threads': { ...inboxReviewThreads, deliveries: InboxMessageDeliveries }

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { DirectRun, LoginShell } from '@src/main/adapters/platform/unix'
 import { createUnixPlatform, loginShellResult, type UnixFlavor } from '@src/main/adapters/platform/unix'
+import { absolutePath } from '@src/shared/brands'
 import table from '@fixtures/platform/unix-launch.json'
 
 // Die Startregel der POSIX-Plattformen als Tabelle (testing/22), auch für eine
@@ -29,7 +30,8 @@ const flavorOf = (shell: string, fallbackLocale: string): UnixFlavor => ({
   resolveScript: RESOLVE,
   fallbackLocale,
   managedSettingsDir: '',
-  desktopSessionsDirs: () => []
+  desktopSessionsDirs: () => [],
+  defaultProfileDirs: () => ({ userData: absolutePath('/daten'), sandboxes: absolutePath('/daten/sandboxes') })
 })
 
 /** Die Ausgabe des Auflösungsskripts, wie `parseClaudeRuntime` sie liest. */
@@ -94,5 +96,48 @@ describe('loginShellResult', () => {
     expect(missing).toBeInstanceOf(Error)
     expect((missing as Error).message).not.toContain('geheim')
     expect(loginShellResult(null, `${marker}${marker}`, `${marker}${marker}`, marker)).toBeInstanceOf(Error)
+  })
+})
+
+describe('Unix-Suche: was gemerkt gilt (cli-aufrufe/07)', () => {
+  const missing = 'claude: none\n\0\n\0PATH=/usr/bin\0'
+  const found = (file: string) => runtimeOutput({ kind: 'command', file, env: { PATH: '/usr/bin' } })
+
+  /** Eine Shell, die der Reihe nach antwortet, dann die letzte Antwort wiederholt; `gone`: verschwundene Dateien. */
+  function setup(...answers: string[]) {
+    const gone = new Set<string>()
+    const shell = vi.fn<LoginShell>(async () => ok(answers.length > 1 ? answers.shift() : answers[0]))
+    const direct = vi.fn<DirectRun>(async () => ok('[]'))
+    const exists = (file: string) => !gone.has(file)
+    const platform = createUnixPlatform(flavorOf('zsh', 'UTF-8'), shell, direct, undefined, exists)
+    return { platform, shell, direct, gone }
+  }
+
+  it('fragt nach einem gemerkten Fehlen neu, Aufrufer zugleich mit einem Lauf der Shell', async () => {
+    const { platform, shell } = setup(missing, found('/opt/claude'))
+    expect(await platform.locateClaude()).toBeUndefined()
+    expect(shell).toHaveBeenCalledOnce()
+    const both = await Promise.all([platform.locateClaude(), platform.locateClaude()])
+    expect(both).toEqual([{ file: '/opt/claude' }, { file: '/opt/claude' }])
+    expect(shell).toHaveBeenCalledTimes(2)
+  })
+
+  it('fragt neu, wenn die gemerkte Datei verschwunden ist, sonst nicht', async () => {
+    const { platform, shell, gone } = setup(found('/alt/claude'), found('/neu/claude'))
+    await platform.locateClaude()
+    expect(await platform.locateClaude()).toEqual({ file: '/alt/claude' })
+    expect(shell).toHaveBeenCalledOnce()
+    gone.add('/alt/claude')
+    expect(await platform.locateClaude()).toEqual({ file: '/neu/claude' })
+    expect(platform.claudeTerminal([]).file).toBe('/neu/claude')
+    expect(shell).toHaveBeenCalledTimes(2)
+  })
+
+  it('die Login-Shell löst nicht bei jedem Start neu auf, auch ohne Claude nicht', async () => {
+    const { platform, shell } = setup(missing)
+    const options = { deadline: Date.now() + 1000, signal: new AbortController().signal }
+    for (let start = 0; start < 3; start++)
+      expect(await platform.printClaude!([], options as never, () => {})).toEqual({ reason: 'not-installed' })
+    expect(shell).toHaveBeenCalledOnce()
   })
 })

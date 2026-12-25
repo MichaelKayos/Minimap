@@ -42,12 +42,12 @@ Die Reihenfolge ist eine Empfehlung. Nach jeder Phase wählt ein Mensch die näc
 
 1. Öffne den Worktree des Pull Requests als Umgebung (`start-pr` legt ihn an). Die Schritte arbeiten im geöffneten Ordner, damit jede Phase die Dateien der vorigen sieht.
 2. Starte unter „Workflows“ die Phase, die ansteht, etwa „Wertstrom: Lieferung“. Eingaben: der Pfad von Plan oder Ticket, das Profil und der Anlass, also warum diese Phase jetzt. Wer Gates auslässt, nennt sie dort mit Grund.
-3. Jeder Schritt öffnet eine Session. Beende sie, wenn sie fertig ist, und bestätige dann den Schritt mit seinen Werten. Solange irgendeine Session im Ordner offen ist, auch eine nur lesende oder dein eigener Chat, startet der nächste schreibende Schritt nicht. Der Lauf steht dann auf „Blockiert“: Session beenden und „Wiederholen“.
+3. Jeder Schritt öffnet eine Session. Beende sie, wenn sie fertig ist, und bestätige dann den Schritt mit seinen Werten. Was der Agent genannt hat, steht als Vorschlag im Dialog; prüfe es. Solange irgendeine Session im Ordner offen ist, auch eine nur lesende oder dein eigener Chat, startet der nächste schreibende Schritt nicht. Der Lauf steht dann auf „Blockiert“: Session beenden und „Wiederholen“.
 4. An einem Gate gibst du Wert und Grund ein. Ein eigener Schritt hält beides samt offenen Befunden fest, bevor es weitergeht. Ein unbekannter Wert führt immer zur selben Frage zurück, nie weiter.
 
-Der Workflow **Wertstrom** verbindet alle Phasen zu einem Lauf. Vor seinem ersten Start muss jede Phase, die er aufruft, einmal selbst gestartet und dabei freigegeben worden sein; sonst weist Minimap den Aufruf ab ([Lücke 1](wertstrom/luecken.md)). Einzelne Phasen brauchen das nicht. Für den Anfang sind sie der einfachere Weg.
+Der Workflow **Wertstrom** verbindet alle Phasen zu einem Lauf. Sein Startdialog zeigt die Rechte jeder Phase, die er aufruft; ohne diese Freigaben startet er nicht. Einzelne Phasen sind für den Anfang der einfachere Weg.
 
-Der Hauptlauf löst sich von seiner Phase, wenn die App neu startet oder ein Schritt der Phase blockiert, scheitert oder abgelehnt wird ([Lücke 2](wertstrom/luecken.md)). Die Phase läuft weiter, der Hauptlauf steht auf „Blockiert“: erst die Phase zu Ende führen, dann beim Aufruf „Ausführung prüfen“ und als erledigt bestätigen.
+Der Hauptlauf wartet auf seine Phase, auch über einen Neustart der App und wiederholte Schritte hinweg. Nur wenn die Phase nach einem Neustart abgebrochen wird, steht er auf „Blockiert“: beim Aufruf „Ausführung prüfen“ und den Ausgang bestätigen.
 
 Profil und Gegenstand gelten für den ganzen Hauptlauf. Ändert sich eines, etwa weil eine kleine Änderung doch einen Vertrag berührt, beende den Lauf und starte neu; der Stand liegt in den Dateien.
 
@@ -114,7 +114,7 @@ Nur Menschen mergen, schließen Tickets, starten Pakete, veröffentlichen und zi
 
 ## Erweitern
 
-**Skill ändern oder ergänzen:** Vertrag wie in [Skills](wertstrom/skills.md#vertrag), dann in die Tabelle dort eintragen. In der Beschreibung keinen Doppelpunkt mit Leerzeichen verwenden, sonst fehlt der Skill in der Auswahl des nativen Chats.
+**Skill ändern oder ergänzen:** Vertrag wie in [Skills](wertstrom/skills.md#vertrag), dann in die Tabelle dort eintragen. Die Beschreibung bleibt einzeilig.
 
 **Workflow ändern:** den Entwurf im Editor bearbeiten, dann
 
@@ -122,7 +122,7 @@ Nur Menschen mergen, schließen Tickets, starten Pakete, veröffentlichen und zi
 2. den Teilworkflow unter neuer Version veröffentlichen,
 3. im Hauptworkflow die Version des Aufrufs setzen und ihn ebenfalls neu veröffentlichen.
 
-Beim Bearbeiten gelten sechs Regeln, die der Test prüft:
+Beim Bearbeiten gelten sechs Regeln, die der Test prüft (die erste und die letzte meldet auch „Prüfen“):
 
 - Keine neue Session verlangt „Voll“: Minimap gibt ihr höchstens „Bearbeiten“, und der ganze Workflow startet sonst nicht.
 - Jede Entscheidung über ein Gate wird festgehalten, bevor sie wirkt.
@@ -131,4 +131,4 @@ Beim Bearbeiten gelten sechs Regeln, die der Test prüft:
 - Feldnamen der Ausgaben sind je Teilworkflow eindeutig.
 - Ein Auftrag beginnt nicht mit `/` oder `!`; Minimap sendet ihn sonst nicht.
 
-**Phase ergänzen:** neuer Teilworkflow mit den Eingaben `gegenstand`, `profil` und `anlass`, Aufruf im Hauptworkflow mit Frist (ohne eigene Frist endet ein Aufruf nach einer Minute), Zeile in `run-value-stream`.
+**Phase ergänzen:** neuer Teilworkflow mit den Eingaben `gegenstand`, `profil` und `anlass`, Aufruf im Hauptworkflow (ohne Frist wartet er unbegrenzt), Zeile in `run-value-stream`.

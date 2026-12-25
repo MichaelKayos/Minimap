@@ -11,3 +11,4 @@ export declare function ripgrepRunProblem(
 ): string | undefined
 export declare function ripgrepProgram(resources: string, target: string): string
 export declare function inboxPackageProblems(resources: string, program: string): string[]
+export declare function phonePageProblem(resources: string): string | undefined

@@ -143,7 +143,7 @@ const own = base.replace('Review independently.', 'Review strictly.')
 function prompts(text: string) {
   const stored = { texts: { 'review.independent': { en: { text, base } } } }
   return createPrompts({
-    file: jsonCallFiles(fakeAppData({ readChecked: () => ({ ok: true, value: stored }) })).prompts,
+    file: jsonCallFiles(fakeAppData({ read: () => ({ ok: true, value: stored }) })).prompts,
     language: () => 'en',
     log: { info: vi.fn(), warn: vi.fn() }
   })

@@ -261,7 +261,7 @@ describe('Rückmeldungen in der Oberfläche (design-studio/15)', () => {
     await useViewStore().navigate({ type: 'workspace' })
     expect(store.placement).toBe('sidebar')
     expect(store.inSidebar).toBe(false)
-    await useViewStore().navigate([{ type: 'park' }, { type: 'page', kind: 'studio' }])
+    await useViewStore().navigate({ type: 'page', kind: 'studio' })
     expect(store.inSidebar).toBe(true)
     store.edit(known)
     expect(store.sidebarTab).toBe('notes')

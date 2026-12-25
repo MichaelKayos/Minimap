@@ -5,7 +5,9 @@
  * Tür in `src/main/agent-api/door.ts`; der Adapter (`src/main/adapters/agent-api-door/`) trägt nur Zeilen.
  *
  * Zusagen (Konformitätssuite `tests/agent-door/conformance.ts`):
- * - Die Antworten einer Verbindung gehen in der Reihenfolge der Anfragen zurück.
+ * - Was auf einer Verbindung nacheinander oder nebeneinander läuft, sagt `doorConnection`
+ *   (`src/shared/agent-api/door-connection.ts`): ohne `id` in der Reihenfolge der Anfragen, mit `id` nebeneinander.
+ * - Schließt der Client die Verbindung (Abbruch, Frist), bricht das `signal` des offenen Aufrufs ab (agenten-zugriff/30).
  * - Eine Zeile, die kein JSON ist, kommt als `undefined` bei `answer` an; eine zu lange beendet die Verbindung.
  * - Lauscht keine App (nie geöffnet, beendet, abgestürzt), antwortet der Client sofort `app-not-running`. Er startet
  *   nie die App.
@@ -14,8 +16,11 @@ import type { AgentDoorClosedReason } from '../../shared/agent-api/door-state'
 import type { Refused } from '../../shared/file-problem'
 import type { Disposable } from './disposable'
 
-/** Was die Tür mit einer gelesenen Zeile tut: ihre Antwort als Objekt, das als Zeile zurückgeht. */
-export type AgentDoorAnswer = (frame: unknown) => Promise<object>
+/**
+ * Was die Tür mit einer gelesenen Zeile tut: ihre Antwort als Objekt, das als Zeile zurückgeht. `signal` bricht ab,
+ * wenn niemand mehr darauf wartet.
+ */
+export type AgentDoorAnswer = (frame: unknown, signal: AbortSignal) => Promise<object>
 
 /** Die Tür, solange sie lauscht. `address`: wie die CLI sie erreicht (Pipe oder Socket). */
 export interface AgentDoorListener extends Disposable {
@@ -39,7 +44,14 @@ export interface AgentDoorHost {
 /** Warum der Client keine Antwort hat: keine App da, oder die App antwortete nicht in der Frist. */
 type AgentDoorClientReason = 'app-not-running' | 'no-answer'
 
+interface AgentDoorAsk {
+  /** Bricht die Frage ab: Die Verbindung schließt, die Antwort ist `no-answer`. */
+  signal?: AbortSignal | undefined
+  /** Die längste Wartezeit der Operation (`AgentOperation.longestWaitMs`); der Client wartet länger. */
+  longestWaitMs?: number | undefined
+}
+
 export interface AgentDoorClient {
   /** Schickt eine Zeile und liest die eine Antwort; was sie bedeutet, prüft der Aufrufer. */
-  ask(frame: object): Promise<{ reply: unknown } | Refused<AgentDoorClientReason>>
+  ask(frame: object, options?: AgentDoorAsk): Promise<{ reply: unknown } | Refused<AgentDoorClientReason>>
 }

@@ -96,13 +96,13 @@ describe('Studio-Stand zur Entscheidung', () => {
   })
 
   it('ohne zugeordnete Session oder ohne ihre Bindung unauthorized', async () => {
-    const { core, exchange, project, assigned } = await exchangeSetup()
+    const { endRun, exchange, project, assigned } = await exchangeSetup()
     prototypeFile(project, ID)
     expect(await exchange.offer(ENV, ID, 'k')).toEqual({ reason: 'unauthorized' })
     assigned.set(ID, sid('22222222-2222-4222-8222-222222222222'))
     expect(await exchange.offer(ENV, ID, 'k')).toEqual({ reason: 'unauthorized' })
     assigned.set(ID, SESSION)
-    core.gateway.dispose()
+    endRun()
     expect(await exchange.offer(ENV, ID, 'k')).toEqual({ reason: 'unauthorized' })
   })
 

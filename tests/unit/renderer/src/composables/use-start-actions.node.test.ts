@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { useStartActions, type StartActionServices } from '@src/renderer/src/composables/use-start-actions'
 import { UNDO_MS } from '@src/renderer/src/start/start-page'
+import type { SandboxReply } from '@src/shared/sandbox/model'
 import type { RecentEnvironment } from '@src/shared/environment'
 
 function deferred<T>() {
@@ -15,6 +16,7 @@ function setup(options: { focus?: boolean } = {}) {
   const timers: { run: () => void; ms: number; cancelled: boolean }[] = []
   const services = {
     choose: vi.fn(async (): Promise<unknown> => undefined),
+    createSandbox: vi.fn(async (): Promise<SandboxReply> => ({ created: true })),
     open: vi.fn(async (_path: string): Promise<unknown> => undefined),
     forget: vi.fn(async (_path: string): Promise<unknown> => undefined),
     restore: vi.fn(async (_path: string): Promise<unknown> => undefined),
@@ -57,6 +59,32 @@ describe('useStartActions: Öffnen auf der Startseite (infrastructure/24)', () =
     await choosing
     expect(actions.choosing.value).toBe(false)
     expect(actions.actionFailure.value?.action).toBe('openFailed')
+  })
+
+  it('teilt den Riegel mit dem Sandbox-Projekt und meldet dessen Grund (ADR 0048)', async () => {
+    const { actions, services } = setup()
+    const created = deferred<SandboxReply>()
+    services.createSandbox.mockReturnValueOnce(created.promise)
+    const creating = actions.createSandbox()
+    expect(actions.creatingSandbox.value).toBe(true)
+    await actions.openRecent('/a')
+    await actions.createSandbox()
+    expect(services.open).not.toHaveBeenCalled()
+    expect(services.createSandbox).toHaveBeenCalledTimes(1)
+    created.resolve({ reason: 'no-git' })
+    await creating
+    expect(actions.creatingSandbox.value).toBe(false)
+    expect(actions.busy.value).toBe(false)
+    expect(actions.actionFailure.value).toEqual({ action: 'sandboxFailed', reason: 'no-git' })
+  })
+
+  it('meldet einen gescheiterten Aufruf des Sandbox-Projekts mit seinem Fehler', async () => {
+    const { actions, services } = setup()
+    services.createSandbox.mockRejectedValueOnce(new Error('weg'))
+    await actions.createSandbox()
+    expect(actions.actionFailure.value).toMatchObject({ reason: 'failed', error: { text: expect.any(String) } })
+    await actions.createSandbox()
+    expect(actions.actionFailure.value).toBeUndefined()
   })
 
   it('löscht den alten Hinweis, sobald etwas Neues beginnt', async () => {

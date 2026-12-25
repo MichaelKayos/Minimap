@@ -1,9 +1,9 @@
-// Job 03 „Mit einer Session arbeiten“, Use Case 10 (job.md). „Codex im Terminal“ ist experimentell und
-// erst nach der Freigabe in den Einstellungen wählbar; die Journey schaltet nur diese Freigabe um. Statt
-// Codex startet der E2E-Build tests/e2e/fixtures/direct-agent.cjs mit denselben Argumenten wie die App
+// Job 03 „Mit einer Session arbeiten“, Use Case 10 (job.md). „Terminal“ steht für Codex ohne Schalter in den
+// Einstellungen zur Wahl, auf jedem System (mehrere-konten/15). Statt Codex startet der E2E-Build tests/e2e/fixtures/direct-agent.cjs mit denselben Argumenten wie die App
 // (tests/e2e/build/main.ts): Es schreibt seine Argumente als `ARGS-<base64>` und je Enter `PTY-<pid>-<n>`.
 import { Key, byRole, expect, find, findAll, inPage, keys, page, test } from '../../support/harness.mjs'
 import { joinedBuffer } from '../../support/terminal-text.mjs'
+import { backToGrid } from '../../support/shared.mjs'
 import { nordlicht } from '../../support/nordlicht.mjs'
 
 // Ein Auftrag, den eine Shell zerlegen oder auswerten würde.
@@ -21,16 +21,6 @@ const kept = () => inPage(() => window.minimap.shell.kept())
 /** Die PID des Prozesses im Terminal, aus seiner ersten Zeile. */
 const pidOf = async () => /PTY-(\d+)-0/.exec(await output())?.[1]
 
-/** Schaltet nur die experimentelle Freigabe von „Codex im Terminal“ um, wie in den Einstellungen. */
-const allowCodexTerminal = (direct) =>
-  inPage(async (direct) => {
-    const api = window.minimap.providers
-    const { value } = await api.preferences()
-    const { file: _file, last: _last, ...expected } = value
-    const result = await api.savePreferences({ ...expected, direct, expected, confirm: true })
-    return 'reason' in result ? result.reason : result.value.direct
-  }, direct)
-
 async function pressEnter() {
   await terminalInput().focus()
   await keys(Key.Enter)
@@ -44,16 +34,14 @@ nordlicht(({ openProject }) => {
       await inPage(async () => {
         for (const { terminalId } of await window.minimap.shell.kept()) window.minimap.terminal.close({ terminalId })
       }).catch(() => undefined)
-      await allowCodexTerminal(false).catch(() => undefined)
     })
 
     test('Codex bekommt den Auftrag als ein Argument, und sein Terminal übersteht das Neuladen', async () => {
       let pid
       let shellId
 
-      await test.step('Umgebung Nordlicht öffnen, „Codex im Terminal“ freigeben', async () => {
+      await test.step('Umgebung Nordlicht öffnen', async () => {
         await openProject()
-        expect(await allowCodexTerminal(true)).toBe(true)
         expect(await kept()).toEqual([])
       })
 
@@ -91,8 +79,15 @@ nordlicht(({ openProject }) => {
         await expect.poll(output).toContain(`PTY-${pid}-1`)
       })
 
-      await test.step('Neu laden: genau eine Kachel mit dem Terminal im Raster', async () => {
+      await test.step('Neu laden: das Terminal steht wieder vorn, mit seiner Ausgabe', async () => {
         await page().reload()
+        // Die Tabs kommen wieder, wie sie waren (app-rahmen/95); das Terminal gehört weiter dem Fenster.
+        await expect(terminalPane()).toBeVisible()
+        await expect.poll(output).toContain(`PTY-${pid}-1`)
+      })
+
+      await test.step('Zurück zum Raster: genau eine Kachel mit dem Terminal', async () => {
+        await backToGrid()
         await expect(byRole('button', /^Beendet \(/)).toBeVisible()
         await expect(terminalTiles()).toHaveCount(1)
       })

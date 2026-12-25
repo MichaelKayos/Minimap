@@ -12,24 +12,19 @@ export function jsonEditor(data: AppData): EditorProfile {
     readDraft: (root, path) => readMarkdownDraft(data, root, path),
     writeDraft: (root, change) => writeMarkdownDraft(data, root, change),
     confirmations(root) {
-      const current = data.inspect(file)
-      if (current.kind === 'unavailable') return undefined
+      const current = data.read(file)
+      if (!current.ok) return undefined
       return (id, version) => {
-        if (current.kind !== 'read') return false
-        const proof = v.safeParse(reviewReference, current.value[JSON.stringify([root, id])])
+        const proof = v.safeParse(reviewReference, current.value?.[JSON.stringify([root, id])])
         return proof.success && proof.output.id === id && proof.output.version === version
       }
     },
     confirm(root, id, version) {
       const key = JSON.stringify([root, id])
-      const current = data.inspect(file)
-      if (current.kind === 'unavailable') return false
-      if (version === undefined && (current.kind !== 'read' || current.value[key] === undefined)) return true
-      try {
-        return data.setKey(file, key, version === undefined ? undefined : { id, version }) !== false
-      } catch {
-        return false
-      }
+      const current = data.read(file)
+      if (!current.ok) return false
+      if (version === undefined && current.value?.[key] === undefined) return true
+      return data.setKey(file, key, version === undefined ? undefined : { id, version }).ok
     }
   }
 }

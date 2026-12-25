@@ -3,7 +3,8 @@
  * darüber liegt, geht nicht an den Anbieter und heißt für Studio und Workflow-Assistent `too-large` (Entscheidung P6),
  * ebenso ein Turn, der den Prompt als zu groß ablehnt.
  */
-import { expect, it } from 'vitest'
+import { CALL_REFUSALS } from '@src/shared/cli-calls/types'
+import { expect, it, vi } from 'vitest'
 import type { TurnEvent } from '@src/shared/agent-provider'
 import { absolutePath } from '@src/shared/brands'
 import { readOnlyReply } from '@src/main/providers/read-only-reply'
@@ -50,3 +51,24 @@ it('lässt Steuerzeichen, die JSON stehen lässt, wie bisher durch: geprüft wir
   expect(result).toEqual({ body: '{}' })
   expect(prompts).toEqual([prompt])
 })
+
+it.each([
+  ...CALL_REFUSALS.map((reason) => [reason, reason] as const),
+  ['signed-out', 'auth'],
+  ['timeout', 'failed']
+] as const)(
+  'gibt %s des Turns als %s an Studio und Assistent weiter, ohne die Anmeldung vorher zu prüfen (cli-aufrufe/53)',
+  async (failure, reason) => {
+    const { ports } = replyCapture()
+    const authStatus = vi.fn(async () => 'signed-out' as const)
+    const turns = {
+      async *startTurn(): AsyncGenerator<TurnEvent> {
+        yield { kind: 'failure', reason: failure }
+      }
+    }
+    const signal = new AbortController().signal
+    const own = { ...ports, provider: { authStatus, turns } }
+    expect(await readOnlyReply(own, absolutePath('/projekt'), 'studio-research', 'Frage', signal)).toEqual({ reason })
+    expect(authStatus).not.toHaveBeenCalled()
+  }
+)

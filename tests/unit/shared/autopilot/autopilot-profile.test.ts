@@ -10,8 +10,7 @@ import {
   DEFAULT_AUTOPILOT_PROFILE,
   autopilotProfile,
   autopilotProfileOfMode,
-  autopilotProfiles,
-  unattendedMode
+  autopilotProfiles
 } from '@src/shared/autopilot/autopilot-profile'
 import { backgroundStartCall } from '@src/shared/cli-calls/claude-runs'
 import { composeCall } from '@src/shared/cli-calls/compose'
@@ -71,18 +70,5 @@ describe('Gespeicherte Wörter als Profil lesen (Q45)', () => {
   it('Fremdes bleibt ohne Profil', () => {
     expect(autopilotProfileOfMode('full')).toBeUndefined()
     expect(autopilotProfileOfMode(3)).toBeUndefined()
-  })
-})
-
-describe('Modus des Starts ohne Klick (always-on-agents Q15)', () => {
-  it('blendet Claude auto aus, nimmt er acceptEdits', () => {
-    expect(unattendedMode('auto', true)).toBe('acceptEdits')
-    expect(unattendedMode('auto', false)).toBeUndefined()
-    expect(unattendedMode('plan', true)).toBeUndefined()
-  })
-
-  it('bypassPermissions nie, auch nicht aus einer Abweichung', () => {
-    expect(unattendedMode('bypassPermissions', false)).toBe('auto')
-    expect(unattendedMode('bypassPermissions', true)).toBe('acceptEdits')
   })
 })

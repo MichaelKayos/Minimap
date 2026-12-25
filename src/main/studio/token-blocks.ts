@@ -23,7 +23,14 @@
  * schreiben nichts und lassen niemanden warten (D20); der letzte gute Block bleibt.
  */
 import * as v from 'valibot'
-import { childEntry, ROOT_ENTRY, type AbsolutePath, type EntryPath, type SessionId } from '../../shared/brands'
+import {
+  absolutePathSchema,
+  childEntry,
+  ROOT_ENTRY,
+  type AbsolutePath,
+  type EntryPath,
+  type SessionId
+} from '../../shared/brands'
 import { sessionByAnyId, type Session } from '../../shared/session'
 import type { ListedNow } from '../../shared/sessions/listed-activity'
 import { TOKENS_FILE, PREVIEW_FILE } from '../../shared/studio/design-system'
@@ -44,8 +51,6 @@ const MAX_PROTOTYPE_BYTES = 4_000_000
 const POLL_MS = 1_000
 /** So oft versucht die App es nach einer Ablehnung von selbst erneut; danach erst beim nächsten *frei*. */
 const RETRIES = 3
-
-const rootSchema = v.pipe(v.string(), v.nonEmpty(), v.brand('AbsolutePath'))
 
 /** Der Text der `tokens.css` je Designsystem mit gültigen Tokens. */
 type TokensById = ReadonlyMap<string, string>
@@ -146,6 +151,11 @@ export function createTokenBlocks(parts: TokenBlockParts) {
   const { files, log } = parts
   /** Wer in diesem Lauf wartet, mit dem Block, den er bekommen soll; nur davon sieht die App nach. */
   const waiting = new Map<string, Target>()
+  /**
+   * Das zuletzt verlangte Ziel je Prototyp, bis es erledigt oder vergessen ist (design-systems/14). Ein
+   * Versuch, der noch mit einem älteren läuft, schreibt nicht mehr und stellt es nicht unter die Wartenden.
+   */
+  const wanted = new Map<string, Target>()
   /** Der laufende Versuch je Prototyp: Nie zwei Schreiber zugleich an einer Datei. */
   const inflight = new Map<string, Promise<TokenBlockOutcome>>()
   /** Abgelehnte Versuche je Prototyp in Folge; sie zeigen sich dem Nachsehen als Änderung, bis `RETRIES`. */
@@ -158,6 +168,8 @@ export function createTokenBlocks(parts: TokenBlockParts) {
   const serially = createSerially()
   let poller: ReturnType<typeof poll> | undefined
   let disposed = false
+
+  const holds = (target: Target): boolean => wanted.get(keyOf(target.environment, target.prototypeId)) === target
 
   /** Die zugeordnete Session unter ihrer heutigen ID; ohne Zuordnung oder unbekannt keine. */
   async function sessionOf(environment: AbsolutePath, prototypeId: string): Promise<SessionFacts | undefined> {
@@ -195,7 +207,7 @@ export function createTokenBlocks(parts: TokenBlockParts) {
   async function placeOf(target: Target) {
     const session = await sessionOf(target.environment, target.prototypeId)
     const place = fileSourceRoot(target.environment, session)
-    const root = v.safeParse(rootSchema, place.root)
+    const root = v.safeParse(absolutePathSchema, place.root)
     const entry = childEntry(ROOT_ENTRY, ...target.path.split('/'))
     const here = root.success && entry && (target.kind === 'block' || place.where === 'session')
     return here ? { session, root: root.output, entry } : undefined
@@ -209,8 +221,9 @@ export function createTokenBlocks(parts: TokenBlockParts) {
     if (typeof planned === 'string') return planned
     const pending = () => parts.handoffPending(target.environment, target.prototypeId, session?.id)
     if (pending() || (session && !(await isFree(session.id)))) return 'waiting'
-    // Unmittelbar vor dem Schreiben, unter der Sperre der Datei, noch einmal: Kam ein Auftrag hinzu, nichts.
-    const written = await files.update(root, entry, () => (pending() ? undefined : planned.text), {
+    // Unmittelbar vor dem Schreiben, unter der Sperre der Datei, noch einmal: Kam ein Auftrag
+    // hinzu oder gilt das Ziel nicht mehr, nichts.
+    const written = await files.update(root, entry, () => (pending() || !holds(target) ? undefined : planned.text), {
       expect: planned.expect,
       maxBytes: MAX_PROTOTYPE_BYTES
     })
@@ -219,14 +232,21 @@ export function createTokenBlocks(parts: TokenBlockParts) {
     return written.written ? 'written' : 'waiting'
   }
 
-  /** Merkt, wer wartet, und gibt das Ergebnis nach außen. */
+  /** Für diesen Prototyp ist nichts mehr zu schreiben. */
+  function forgetKey(key: string): void {
+    wanted.delete(key)
+    waiting.delete(key)
+    refusals.delete(key)
+  }
+
+  /** Merkt, wer wartet, und gibt das Ergebnis nach außen; ein überholtes Ziel ändert daran nichts mehr. */
   function record(target: Target, attempted: Attempted): TokenBlockOutcome {
+    if (!holds(target)) return attempted === 'written' ? 'written' : 'skipped'
     const key = keyOf(target.environment, target.prototypeId)
     const outcome = attempted === 'refused' ? 'waiting' : attempted
     if (attempted === 'refused') refusals.set(key, (refusals.get(key) ?? 0) + 1)
-    else if (attempted !== 'waiting') refusals.delete(key)
     if (outcome === 'waiting') waiting.set(key, target)
-    else waiting.delete(key)
+    else forgetKey(key)
     syncPoller()
     return outcome
   }
@@ -234,6 +254,7 @@ export function createTokenBlocks(parts: TokenBlockParts) {
   /** Ein Versuch nach dem anderen je Prototyp; ein späterer wartet auf den laufenden und liest danach neu. */
   function attempt(target: Target): Promise<TokenBlockOutcome> {
     const key = keyOf(target.environment, target.prototypeId)
+    wanted.set(key, target)
     const before = inflight.get(key)
     const job = (before ?? Promise.resolve())
       .then(() => attemptNow(target))
@@ -266,8 +287,9 @@ export function createTokenBlocks(parts: TokenBlockParts) {
   async function retryWaiting(): Promise<boolean> {
     const touched = new Set<AbsolutePath>()
     for (const [key, target] of [...waiting]) {
-      // Läuft schon ein Versuch, kommt dessen Ergebnis; kein zweiter Schreiber.
-      if (inflight.has(key)) continue
+      // Läuft schon ein Versuch, kommt dessen Ergebnis; kein zweiter Schreiber. Und während der
+      // Versuche davor kann das Ziel vergessen oder ersetzt worden sein.
+      if (inflight.has(key) || waiting.get(key) !== target) continue
       const outcome = await attempt(target)
       if (outcome !== 'waiting') touched.add(target.environment)
     }
@@ -289,21 +311,16 @@ export function createTokenBlocks(parts: TokenBlockParts) {
     }
   }
 
-  /** Vergisst Wartende der Umgebung, die keinen Block mehr bekommen (Verknüpfung weg, Tokens ungültig). */
+  /** Vergisst die Ziele der Umgebung, die keinen Block mehr bekommen (Verknüpfung weg, Tokens ungültig). */
   function forgetOthers(environment: AbsolutePath, kept: ReadonlySet<string>): void {
-    for (const [key, target] of waiting)
-      if (target.environment === environment && !kept.has(target.prototypeId)) {
-        waiting.delete(key)
-        refusals.delete(key)
-      }
+    for (const [key, target] of wanted)
+      if (target.environment === environment && !kept.has(target.prototypeId)) forgetKey(key)
     syncPoller()
   }
 
   /** Vergisst einen Prototyp, der keinen Block mehr bekommt. */
   function forget(environment: AbsolutePath, prototypeId: string): void {
-    const key = keyOf(environment, prototypeId)
-    waiting.delete(key)
-    refusals.delete(key)
+    forgetKey(keyOf(environment, prototypeId))
     syncPoller()
   }
 

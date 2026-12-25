@@ -18,7 +18,7 @@ import { useGitBarStore } from '../../stores/git-bar'
 import { useGitHistoryStore } from '../../stores/git-history'
 import AppIcon from '../ui/AppIcon.vue'
 import GitBarSection from './GitBarSection.vue'
-import GitHistoryGraph from './GitHistoryGraph.vue'
+import GitHistoryGraph from '../git-review/GitHistoryGraph.vue'
 import GitHistoryRow, { type ShownHistoryItem } from './GitHistoryRow.vue'
 
 const props = defineProps<{

@@ -45,14 +45,12 @@ describe('Einstellungen der Interaktionen je Umgebung (Ticket 10)', () => {
     const error = vi.fn()
     const broken = {
       ...appData,
-      update: () => {
-        throw new Error('voll')
-      }
+      update: () => ({ ok: false, reason: 'io' }) as const
     }
     const settings = createInteractionSettings(interactionProfileOf(broken, { error }, 'posix').settings)
     expect(settings.setChoice('/a', 'on')).toEqual({ reason: 'unsaved' })
     expect(settings.choice('/a')).toBe('default')
-    expect(error).toHaveBeenCalledWith('interaction-settings.write', expect.any(Error))
+    expect(error).toHaveBeenCalledWith('interaction-settings.write', 'io')
   })
 })
 
@@ -87,9 +85,7 @@ describe('Stand für das Fenster (Ticket 10)', () => {
     const { appData } = memoryAppData()
     const broken = {
       ...appData,
-      update: () => {
-        throw new Error('voll')
-      }
+      update: () => ({ ok: false, reason: 'io' }) as const
     }
     const changed = vi.fn()
     const settings = createInteractionSettings(interactionProfileOf(broken, { error: vi.fn() }, 'posix').settings)

@@ -5,7 +5,7 @@ import type { NativeDraft } from '../../../shared/contract/native'
 import type { OptionsState } from './native-options'
 
 /**
- * Bietet der Anbieter dieser Session den Server `minimap-interactions` an (agent-driven-interactions/41)? Nur dann
+ * Bietet der Anbieter dieser Session die Interaktionsseiten an (agent-driven-interactions/41)? Nur dann
  * steht „Interaktiv darstellen …“ im Plus-Menü; ohne die Fähigkeit wäre die Bitte an den Agenten wirkungslos.
  */
 export function offersInteractions(capabilities: NativeCapabilities | undefined): boolean {

@@ -5,16 +5,15 @@
  * Sie ist fest (`switch: 'fixed'`): ohne Schalter in der Liste der Erweiterungen, ein gespeichertes „aus“ wirkt nicht.
  * Was Git darf, regeln ADR 0016, 0017 und 0022 bis 0026; daran ändert der Umzug nichts.
  */
-import { gitDe } from '../../i18n/de/git'
-import { gitEn } from '../../i18n/en/git'
-import { definePlugin } from '../define'
+import { catalogType, definePlugin } from '../define'
 import { gitEvents } from './events'
+import type { gitMessages } from './messages'
 
 export const gitPlugin = definePlugin({
   id: 'git',
   title: (m) => m.gitBar.label,
   switch: 'fixed',
-  messages: { de: gitDe, en: gitEn },
+  catalog: catalogType<typeof gitMessages>(),
   settings: {},
   menuCommands: {},
   pages: {},

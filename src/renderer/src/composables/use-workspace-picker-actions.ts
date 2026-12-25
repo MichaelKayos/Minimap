@@ -22,6 +22,8 @@ export interface NameRequest {
   purpose: Purpose
   entry?: Entry | undefined
   layout?: StoredLayout | undefined
+  /** Nur `view`: der Workspace-Tab, der den Namen bekommt (app-rahmen/93); ohne ihn der vordere. */
+  tab?: number | undefined
 }
 
 interface ApplyRequest {
@@ -116,14 +118,14 @@ export function useWorkspacePickerActions(onOpened: () => void) {
     else await openPreset(preset.id, 'empty')
   }
 
-  function askName(purpose: Purpose, entry?: Entry, layout?: StoredLayout): void {
+  function askName(purpose: Purpose, entry?: Entry, layout?: StoredLayout, tab?: number): void {
     suspend()
-    name.value = { purpose, entry, layout }
+    name.value = { purpose, entry, layout, ...(tab !== undefined && { tab }) }
   }
 
   async function storeName(request: NameRequest, value: string, shape: StoredLayout | undefined): Promise<Result> {
     const { entry, purpose } = request
-    if (purpose === 'view') return library.saveView(value)
+    if (purpose === 'view') return library.saveView(value, request.tab)
     if (purpose === 'preset' && main.arrangement)
       return library.createPreset(value, workspaceGeometry(main.arrangement))
     if (purpose === 'new' && shape) return library.createPreset(value, shape)

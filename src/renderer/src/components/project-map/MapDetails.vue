@@ -5,6 +5,7 @@
 import { prLabel, providerName } from '../../project-map/labels'
 import { computed } from 'vue'
 import AppIcon from '../ui/AppIcon.vue'
+import MapPlans from './MapPlans.vue'
 import type { MapNode, MapSessionStatus } from '../../../../shared/project-map'
 import { lineage, statusTone, statusWord, type Index } from '../../project-map/layout'
 import type { MapTexts } from '../../../../shared/i18n/de/project-map'
@@ -48,6 +49,7 @@ const groups = computed(() => sections.value.filter((section) => section.items.l
     <h2>{{ node.title }}</h2>
     <p class="facts"><span class="status-label" :class="tone(node)">{{ word(node) }}</span><span>{{ facts }}</span></p>
     <slot />
+    <MapPlans v-if="node.stage === 'feature' && node.path" :key="node.path" :feature="node.path" :texts="texts" />
     <section v-for="{ part, items } in groups" :key="part">
       <h3>{{ texts.details[part] }}</h3>
       <ul>

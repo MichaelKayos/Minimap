@@ -8,16 +8,13 @@
  * `APP_FILES` und die Art `--minimap-mcp-server=studio`. Die Gäste der Chat-Vorschau und der Bereich `browser.*`
  * bleiben Kern (erweiterungen/30).
  */
-import { studio as de } from '../../i18n/de/studio'
-import { studio as en } from '../../i18n/en/studio'
-import { studioDev as devDe } from '../../i18n/de/studio-dev'
-import { studioDev as devEn } from '../../i18n/en/studio-dev'
-import { definePlugin } from '../define'
+import { catalogType, definePlugin } from '../define'
+import type { designStudioMessages } from './messages'
 
 export const designStudioPlugin = definePlugin({
   id: 'design-studio',
   title: (m) => m.studio.title,
-  messages: { de: { studio: de, studioDev: devDe }, en: { studio: en, studioDev: devEn } },
+  catalog: catalogType<typeof designStudioMessages>(),
   settings: {},
   menuCommands: {},
   uiCommands: {
@@ -30,7 +27,7 @@ export const designStudioPlugin = definePlugin({
     }
   },
   // Die Seite des Studios (design-studio/09): eine native View, die wissen will, ob sie verdeckt ist.
-  pages: { studio: { hidden: true } },
+  pages: { studio: { hidden: true, title: (m) => m.studio.area } },
   // Das Studio meldet nichts, was andere ohne Frage wissen wollen.
   events: [],
   // Die Prüfspalte fragt den Prüftab über `visual-check` (Entscheidung 3).

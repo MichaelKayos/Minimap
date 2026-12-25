@@ -20,11 +20,23 @@ describe('Ribbon: Bereich der Seite im Hauptbereich (app-rahmen/65)', () => {
 
   it('Felder, Worktree, Archiv, Beendete und Einstellungen gehören zu keinem Bereich', () => {
     expect(areaOfPage({ ...grid, kind: 'open', fullscreen: true })).toBeUndefined()
-    expect(areaOfPage({ ...grid, kind: 'detail', workflowView: 'features', fullscreen: true })).toBeUndefined()
+    expect(
+      areaOfPage({ ...grid, kind: 'open', workflowView: 'features', fullscreen: true, tab: 'loose' })
+    ).toBeUndefined()
     expect(areaOfPage({ ...grid, kind: 'worktree' })).toBeUndefined()
     expect(areaOfPage({ ...grid, kind: 'archive', page: 'archive' })).toBeUndefined()
     expect(areaOfPage({ ...grid, kind: 'ended', page: 'ended' })).toBeUndefined()
     expect(areaOfPage({ ...grid, kind: 'settings', page: 'settings' })).toBeUndefined()
+  })
+
+  it('die Seitenleiste folgt dem vorderen Tab: ein Workspace-Tab vorn gehört zum Workspace (app-rahmen/92)', () => {
+    const workspace = { ...grid, kind: 'open', fullscreen: true, tab: 'workspace' } as const
+    expect(areaOfPage(workspace)).toBe('workspace')
+    expect(followedArea('features', areaOfPage(workspace))).toBe('workspace')
+    // Zurück zum losen Tab mit dem Board folgt sie wieder dem Feature Backlog.
+    expect(followedArea('workspace', areaOfPage({ ...grid, kind: 'board', workflowView: 'board', tab: 'loose' }))).toBe(
+      'features'
+    )
   })
 
   it('die Kosten gehören zu keinem Bereich: Man erreicht sie aus dem Raster wie aus dem Feature Backlog (kosten/06)', () => {

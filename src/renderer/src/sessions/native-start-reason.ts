@@ -13,7 +13,10 @@ type Words = Partial<Record<NativeReason, string>>
 function sharedWords(messages: Messages): Words {
   const labels = messages.sessionDialogs.newSession.native
   const protocol = messages.providerSettings.protocol
+  // Fehlt die CLI, nennt der Zustand `missing` des Dialogs den Anbieter dazu.
+  const { 'not-installed': _missing, ...refusals } = messages.failures.refusals
   return {
+    ...refusals,
     'missing-folder': labels.folderUnavailable,
     'permission-required': labels.notPermitted,
     unclear: messages.nativeChat.lost,
@@ -40,6 +43,7 @@ function claudeWords(messages: Messages): Words {
 function accountWords(messages: Messages): Words {
   const labels = messages.sessionDialogs.newSession.native
   return {
+    'server-conflict': labels.serverConflict,
     'not-entitled': labels.noAccess,
     'rate-limited': labels.quota,
     expired: labels.expired,

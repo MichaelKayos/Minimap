@@ -16,6 +16,8 @@ export interface CanvasContext {
   file(path: string): FilePreview | undefined
   /** Das Ziel eines Dateiknotens relativ zur Umgebung, sobald es gemeldet ist. */
   resolved(path: string): string | undefined
+  /** Die Dateien des Projekts, sobald eine Karte sie braucht und die Liste vollständig ist (`use-canvas-project-files.ts`). */
+  projectFiles(): readonly string[] | undefined
   /** Blob-Adresse eines Bildes aus `file`. */
   image(path: string): string | undefined
   /** Öffnet die Datei (wie im Datei-Baum); `resolved` ist der Pfad aus `resolved()`. */

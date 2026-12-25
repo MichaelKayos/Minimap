@@ -17,6 +17,12 @@ export function isTypingTarget(target: { isContentEditable?: boolean; tagName?: 
  */
 const TAKES_TYPING_ATTRIBUTE = 'data-takes-typing'
 
+/** Nimmt das Element getippte Zeichen: ein Feld, ein Editor, ein Terminal oder eine Fläche mit `data-takes-typing`? */
+export function takesTyping(target: EventTarget | null): boolean {
+  const element = target instanceof Element ? target : null
+  return isTypingTarget(element) || !!element?.hasAttribute(TAKES_TYPING_ATTRIBUTE)
+}
+
 /**
  * `?` öffnet die Übersicht der Tastenkürzel nur, wenn der Fokus nicht in einem
  * Textfeld, Editor oder Terminal liegt (hotkeys-anzeigen/04, Spec „Öffnen“); dort
@@ -24,6 +30,5 @@ const TAKES_TYPING_ATTRIBUTE = 'data-takes-typing'
  * mit `data-takes-typing`, deren Zeichen später ans Terminal gehen.
  */
 export function questionMarkOpens(target: EventTarget | null): boolean {
-  const element = target instanceof Element ? target : null
-  return !isTypingTarget(element) && !element?.hasAttribute(TAKES_TYPING_ATTRIBUTE)
+  return !takesTyping(target)
 }

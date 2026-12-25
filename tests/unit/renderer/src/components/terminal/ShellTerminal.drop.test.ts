@@ -54,7 +54,7 @@ describe('ShellTerminal: Dateien und Ordner hineinziehen (terminal/61)', () => {
     })
     useEnvironmentStore().environment = { name: 'Minimap', path: root }
     useShellsStore().openNew()
-    if (!fullscreen) void useViewStore().park()
+    if (!fullscreen) void useViewStore().navigate({ type: 'grid' })
     await flushPromises()
     return { ...mounted, target, terminal: xterm.instances[0]! }
   }

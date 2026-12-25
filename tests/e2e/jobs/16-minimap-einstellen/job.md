@@ -151,7 +151,7 @@ Datei: `erweiterungen-vertrauen.e2e.mjs` (erweiterungen/11)
 - **Ergebnis:** Die Vertrauensfrage nennt Ordner und Erweiterungen, der Fokus steht auf „Nicht starten“. „Vertrauen und starten“ speichert den Hash je Erweiterung für den Ordner, die Erweiterung ist „an“. Ändert sich ihr Inhalt, fragt Minimap beim nächsten Öffnen erneut, mit „geändert“; nach Esc steht sie als „nicht vertraut“.
 - **Grenzen:** Dateien im Ordner der Umgebung, der Hash im Hauptprozess, `extension-trust.json` in den Nutzerdaten über einen Neustart.
 
-Die Journey legt die Erweiterung vor jedem Fall an und löscht danach `.minimap/extensions/` in Nordlicht und `extension-trust.json`. Was darunter liegt: Dialog, Marken, Zeile zum Risiko, Fokus und Esc (`tests/unit/renderer/src/components/extensions/ExtensionTrustDialog.test.ts`), wann das Fenster fragt und Zurücknehmen (`tests/unit/renderer/src/stores/extension-trust.node.test.ts`, `tests/unit/renderer/src/components/settings/SettingsExtensionsGroup.test.ts`), Hash, Speicher, Adressen je Umgebung und Protokoll (`tests/unit/main/ipc/plugins/extension-trust.test.ts`, `tests/unit/shared/extension-api/trust.test.ts`).
+Die Journey legt die Erweiterung vor jedem Fall an und löscht danach `.minimap/extensions/` in Nordlicht und `extension-trust.json`. Was darunter liegt: Dialog, Marken, Zeile zum Risiko, Fokus und Esc (`tests/unit/renderer/src/components/extensions/ExtensionTrustDialog.test.ts`), wann das Fenster fragt und Zurücknehmen (`tests/unit/renderer/src/stores/extension-trust.node.test.ts`, `tests/unit/renderer/src/components/settings/SettingsExtensionsGroup.test.ts`), Hash, Speicher, Adressen je Umgebung und Protokoll (`tests/unit/main/ipc/plugins/extension-trust.platform.test.ts`, `tests/unit/shared/extension-api/trust.test.ts`).
 
 ### Journey: Die Frage kommt beim ersten Öffnen und nach einer Änderung erneut; erst nach dem Vertrauen ist sie an
 
@@ -283,7 +283,7 @@ Die Journey setzt Abweichungen und gemerkte Wahl über die App zurück, stellt `
 3. „Freigabemodus“ von „Arbeitsordner freigeben“ auf „Nicht fragen“ → Zustand „geändert · 1“.
 4. „Sessions“, „Mit Optionen“ → der Dialog „Neue Session“ bietet die Profile, nicht die Wörter der CLI.
 5. Profil „Arbeitsordner freigeben“, „Starten“ → Claude Code fragt im Terminal nach dem Vertrauen.
-6. → der Versuch über Pipes und das Terminal starteten `claude --bg --permission-mode=dontAsk` (Q44).
+6. → der Versuch über Pipes und das Terminal starteten `claude --bg --permission-mode=dontAsk` (Q44) mit der Datei für den Server `minimap` (`--mcp-config`).
 7. „j“ → Claude Code hat die Session angelegt (agents.json).
 
 ## 14. Erweiterung messen
@@ -292,3 +292,76 @@ Die Journey setzt Abweichungen und gemerkte Wahl über die App zurück, stellt `
 
 1. Messprobe im Prüfprofil installieren, neu starten und Nordlicht öffnen.
 2. Unter „Diagnose“ den Systemmonitor öffnen. „Messungen von Erweiterungen“ aufklappen. Die Zeile nennt messprobe, abgleich und Erfolgreich.
+
+## 15. Ein Konto hinzufügen
+
+Datei: `konto-hinzufuegen.e2e.mjs` (mehrere-konten/06)
+
+- **Auslöser:** Im Abschnitt „Anbieter / Konten“ „Konto hinzufügen …“, danach „Standardkonto“ für diesen Ordner und „Entfernen“.
+- **Ergebnis:** Das Konto steht mit Namen und Ordner in der Liste, sein fehlender Ordner ist nach einer Rückfrage leer angelegt; die Wahl des Standardkontos gilt sofort. Entfernen nimmt es aus der Liste, der Ordner bleibt. Als Standardkonto bleibt es gewählt, bis der Nutzer ein anderes nimmt.
+- **Grenzen:** `accounts.json` und `provider-settings.json` im Profil über IPC und Hauptprozess, der Konfigurationsordner auf der Platte.
+
+`useAccountState` entfernt danach jedes weitere Konto über die App und löscht den Ordner. Was darunter liegt: Vorschlag, Gründe je Feld, Umbenennen, laufende Sessions, Tastatur und Fokus (`tests/unit/renderer/src/components/settings/SettingsAccounts.test.ts`), Wörter und Feld je Grund (`tests/unit/renderer/src/settings/accounts.node.test.ts`), Register und Ordnerregeln (`tests/unit/main/providers/accounts.test.ts`), Kontozustand (`tests/unit/main/providers/account-states.test.ts`), Standardkonto und sein Rückfall (`tests/unit/main/providers/preferences.test.ts`).
+
+### Journey: Ein Konto mit neuem Ordner steht in der Liste und lässt sich als Standardkonto wählen; Entfernen lässt den Ordner stehen
+
+1. Umgebung Nordlicht öffnen, „Einstellungen“, „Anbieter“ › „Konten“ → das erste Konto und das von Codex stehen da, ohne Standardkonto.
+2. „Konto hinzufügen …“, Name „E2E Arbeit“ → als Ordner ist „~/.claude-e2e-arbeit“ vorgeschlagen.
+3. Einen Ordner eintragen, den es nicht gibt, „Hinzufügen“ → Minimap fragt, ob es ihn leer anlegt.
+4. „Anlegen“ → das Konto steht in der Liste, der Ordner ist da und leer.
+5. „Standardkonto · Dieser Ordner“ auf „E2E Arbeit“ → gespeichert, ohne Knopf.
+6. „Entfernen“, bestätigen → die Zeile ist weg, der Ordner bleibt; „Dieser Ordner“ steht auf „Entferntes Konto“.
+7. Dort das Konto für alle Ordner wählen → mit einem Konto gibt es kein Standardkonto mehr zu wählen.
+
+## 16. Ein Konto an- und abmelden
+
+Datei: `konto-anmelden.e2e.mjs` (mehrere-konten/07)
+
+- **Auslöser:** In der Zeile eines abgemeldeten Kontos „Anmelden …“, danach „Abmelden …“.
+- **Ergebnis:** Die CLI fragt in einem Terminal unter der Zeile und bekommt, was man dort tippt; mit ihrem Ende schließt es sich, und die Zeile zeigt ohne Neustart den neuen Zustand als Wort.
+- **Grenzen:** Hilfe und Befehl der CLI über den Hauptprozess, die PTY im Ordner des Kontos, der danach neu gelesene Kontozustand.
+
+Was darunter liegt: Hilfe der CLI und Gründe (`tests/unit/shared/claude/auth-help.test.ts`, `tests/unit/main/providers/account-login.test.ts`), laufende Sessions, neue Kontokennung, „doppelt“, Neuladen und dass keine Ausgabe ins Protokoll kommt (`tests/unit/main/app/account-login.test.ts`), Knöpfe, Wahl und Fokus (`tests/unit/renderer/src/components/settings/AccountLogin.test.ts`). Das eine Konto von Codex (mehrere-konten/11) geht denselben Weg mit `codex login`; Stand und Befehl der CLI prüft `tests/unit/main/adapters/codex/account.test.ts`, den ganzen Ablauf `tests/unit/main/app/codex-account.test.ts`.
+
+### Journey: Ein abgemeldetes Konto meldet sich im Terminal an und wieder ab
+
+1. Ein Konto mit einem abgemeldeten Ordner eintragen → die Zeile zeigt „abgemeldet“ und „Anmelden …“.
+2. „Anmelden …“, „Abo“ → die CLI fragt im Terminal nach dem Code, die Zeile zeigt „Anmeldung im Terminal“.
+3. Code tippen, Enter → das Terminal ist weg, die Zeile zeigt „angemeldet“.
+4. „Abmelden …“ → die Zeile zeigt wieder „abgemeldet“.
+
+## 17. Den Namen eines Kontos an den Sessions sehen
+
+Datei: `konto-umbenennen.e2e.mjs` (mehrere-konten/14)
+
+- **Auslöser:** Bei zwei Konten im Abschnitt „Anbieter / Konten“ „Umbenennen“, danach das zweite Konto „Entfernen“.
+- **Ergebnis:** Die Kacheln nennen hinter dem Anbieter den neuen Kontonamen, ohne Neustart. Mit nur noch einem Konto nennen sie wieder nur den Anbieter.
+- **Grenzen:** `accounts.json` über IPC und Hauptprozess, das Ereignis `accounts.changed` an das Fenster.
+
+`useAccountState` gibt dem ersten Konto danach seinen Namen „Claude“ zurück. Was darunter liegt: wann ein Name steht (`tests/unit/renderer/src/stores/accounts.node.test.ts`), Kachel, Leseansicht und Filter (`SessionTile.test.ts`, `ReadingView.test.ts`, `SessionFilterMenu.test.ts` unter `tests/unit/renderer/src/components/sessions/`).
+
+### Journey: Der neue Name steht ohne Neustart auf der Kachel und verschwindet mit dem zweiten Konto
+
+1. Zweites Konto „E2E Arbeit“ eingetragen, Umgebung Nordlicht öffnen, Sessions → die Kachel nennt „Claude“.
+2. Einstellungen › Anbieter › Konten, „Claude“ in „E2E Privat“ umbenennen → die Zeile nennt den neuen Namen.
+3. Zurück zu den Sessions → die Kachel nennt „Claude · E2E Privat“.
+4. „E2E Arbeit“ entfernen → es bleibt ein Konto.
+5. Zurück zu den Sessions → die Kachel nennt nur noch „Claude“.
+
+## 18. Konten für ein Projekt auswählen
+
+Datei: `konten-je-projekt.e2e.mjs` (mehrere-konten/18, 19)
+
+- **Auslöser:** Bei zwei Konten im Abschnitt „Anbieter / Konten“ „Nur ausgewählte Konten“, danach ein Konto abwählen.
+- **Ergebnis:** In diesem Projekt startet das abgewählte Konto nichts mehr. Seine Sessions bleiben auf den Kacheln und nennen „Konto in diesem Projekt aus“. Ohne die Auswahl gelten wieder alle.
+- **Grenzen:** `provider-settings.json` über IPC und Hauptprozess.
+
+`useAccountState` nimmt die Auswahl danach zurück. Was darunter liegt: die Regel mit Unterordnern und Worktrees (`tests/unit/main/providers/policy.accounts.test.ts`), Start und Fortsetzen (`tests/unit/main/sessions/account-off.test.ts`), Chats und die geänderte Anmeldung (`tests/unit/main/sessions/native-account.test.ts`), der Schalter (`SettingsAccounts.test.ts`) und der Dialog (`NewSessionDialog.accounts.test.ts`).
+
+### Journey: Ein abgewähltes Konto startet hier nichts, seine Sessions bleiben sichtbar
+
+1. Zweites Konto „E2E Arbeit“ eingetragen, Umgebung Nordlicht öffnen, „Nur ausgewählte Konten“ → alle Konten sind gewählt.
+2. „Claude“ abwählen → nur „E2E Arbeit“ und Codex gelten.
+3. Sessions → die Kachel bleibt und nennt „Konto in diesem Projekt aus“.
+4. Dialog „Neue Session“ → das Standardkonto steht als aus da, „Starten“ ist gesperrt.
+5. „Nur ausgewählte Konten“ ausschalten → die Kachel nennt den Grund nicht mehr.

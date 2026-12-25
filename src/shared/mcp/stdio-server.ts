@@ -5,7 +5,7 @@
  * `isError` und dem Grund als Wort hinaus, nie als Fehler des Protokolls.
  */
 import { isRecord } from '../util/as-object'
-import { mcpContent, type McpImage, type McpToolAnnotations } from './tool-content'
+import { mcpContent, type McpFileImage, type McpToolAnnotations } from './tool-content'
 
 /** Die Fassung des Protokolls, wenn der Client keine nennt. */
 const PROTOCOL_VERSION = '2025-06-18'
@@ -19,11 +19,18 @@ export interface McpTool {
   readonly annotations?: McpToolAnnotations
 }
 
-/** Die Antwort auf einen Aufruf: ein Wert, wahlweise mit Bildern nach dem Text, oder ein Grund mit Daten dazu. */
+/**
+ * Die Antwort auf einen Aufruf: ein Wert, wahlweise mit Bildern nach dem Text, oder ein Grund mit Daten dazu. `text`
+ * ersetzt den Wert als JSON; bei einem Grund steht er dann zusätzlich in `structuredContent`, damit auch der Client
+ * ihn liest und nicht nur das Modell.
+ */
 type McpCall = (
   tool: string,
   input: unknown
-) => Promise<{ ok: true; result?: unknown; images?: readonly McpImage[] } | { reason: string; detail?: unknown }>
+) => Promise<
+  | { ok: true; result?: unknown; text?: string; images?: readonly McpFileImage[] }
+  | { reason: string; detail?: unknown; text?: string }
+>
 
 /** Was den Server ausmacht: sein Name, seine Werkzeuge und wer die Aufrufe beantwortet. */
 interface McpServer {
@@ -44,9 +51,13 @@ async function callTool(id: Id, params: unknown, call: McpCall) {
   const { name, arguments: input } = isRecord(params) ? params : {}
   if (typeof name !== 'string') return error(id, -32602, 'Missing tool name')
   const answer = await call(name, input ?? {})
-  if ('reason' in answer)
-    return reply(id, { isError: true, content: [{ type: 'text', text: refusalText(answer.reason, answer.detail) }] })
-  return reply(id, { content: mcpContent(JSON.stringify(answer.result ?? { accepted: true }), answer.images) })
+  if ('reason' in answer) {
+    const { reason, detail, text } = answer
+    const content = [{ type: 'text', text: text ?? refusalText(reason, detail) }]
+    return reply(id, { isError: true, content, ...(text !== undefined && { structuredContent: { reason } }) })
+  }
+  const text = answer.text ?? JSON.stringify(answer.result ?? { accepted: true })
+  return reply(id, { content: mcpContent(text, answer.images) })
 }
 
 interface Request {

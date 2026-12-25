@@ -31,11 +31,18 @@ const marker = (text: string): LockedPart => ({ kind: 'marker', text })
 export const PROMPT_TEXT_SPECS = {
   /** Schutz vor eingebetteten Anweisungen, als Baustein `{{block.untrusted}}` (Q14: gesperrt). */
   'block.untrusted': { placeholders: [], fixed: true },
+  /**
+   * Die Grenzen eines unbeaufsichtigten Auftrags an einem Pull Request (workflows/77), als Baustein: fremder Text
+   * erweitert ihn nicht, und kein Merge. Gesperrt, damit eine Abweichung sie nicht verliert.
+   */
+  'block.pull-request': { placeholders: [], fixed: true },
   /** Entscheidung des Agenten-Turns (`composeTurnPrompt`); das Schema geht als `--json-schema` mit (cli-aufrufe/17). */
   'turn.decision': {
     placeholders: [],
     locked: ['reply', 'no_reply', 'delegate', 'request_human'].map(schema)
   },
+  /** Codex wollte `apply_patch` nehmen; schreiben kann der Turn nur mit Minimaps Werkzeugen (agent-inbox/17). */
+  'turn.write-tools': { placeholders: ['server'], locked: ['apply_patch', 'edit_file', 'write_file'].map(schema) },
   // Inbox (cli-aufrufe/18, `shared/prompts/inbox.ts`): Rahmen und Abschnittsnamen; Rolle, Vorlage, Auftrag und Verlauf
   // sind Inhalte des Nutzers, die der Code dahinter setzt.
   /** Werkzeugsatz des verwalteten Turns; die Namen der Werkzeuge braucht das Modell wörtlich. */
@@ -77,6 +84,24 @@ export const PROMPT_TEXT_SPECS = {
     templateVariables: ['datei', 'file'],
     locked: [marker('- Korrektur: <ID>@<')]
   },
+  /** Bitte um die Ausgaben eines Workflow-Auftrags; den Block liest `shared/workflows/proposal.ts` (workflows/63). */
+  'workflow.outputs': { placeholders: ['fields'], locked: [marker('```minimap-values')] },
+  /** Weckt eine angehaltene Session eines Laufs (workflows/84): erst der Stand des Worktrees, dann weiter. */
+  'workflow.resume': { placeholders: [] },
+  // Mitgelieferte Autopiloten an Pull Requests (workflows/77, `shared/plugins/pull-requests/autopilots.ts`). `start.*`
+  // sind Eingaben des Laufs und füllen sich erst beim Start. Gesperrt ist, was Minimap danach selbst prüft.
+  'autopilot.implement': { placeholders: ['start.pr', 'start.branch', 'block.pull-request'] },
+  'autopilot.review': { placeholders: ['start.pr', 'start.branch', 'block.pull-request'], locked: [marker('done')] },
+  'autopilot.retro': {
+    placeholders: ['start.pr', 'start.base', 'block.pull-request'],
+    locked: [marker('retro/pr-{{start.pr}}')]
+  },
+  // Aus einer fremden Session in einen neuen Chat (remote-control/07, `shared/prompts/handover.ts`): Rahmen und Namen
+  // der Teile; die Teile selbst folgen als Zitat mit `> ` je Zeile.
+  'handover.frame': { placeholders: ['block.untrusted'], limit: 2000 },
+  'handover.ask': { placeholders: [], limit: 200 },
+  'handover.latest': { placeholders: [], limit: 200 },
+  'handover.files': { placeholders: [], limit: 200 },
   /** Zusammenfassung der Antworten eines Rats (Mail). */
   'mail.summary': { placeholders: [] },
   // Studio (cli-aufrufe/22): Zeilen der Prompts für Clickdummy, Recherche und Interview; Kopfzeile und Daten setzt der Code.
@@ -166,6 +191,8 @@ export const PROMPT_TEXT_SPECS = {
   /** `{{names}}`: die angebotenen Werkzeuge, mit Komma getrennt. */
   'ollama.tools.offered': { placeholders: ['names'] },
   'ollama.tools.approval': { placeholders: [] },
+  /** Nur im Agenten-Turn der Inbox (agent-inbox/61). */
+  'ollama.tools.workspace': { placeholders: [] },
   'ollama.tools.read-only': { placeholders: [] },
   'ollama.tools.excerpts': { placeholders: [] },
   'ollama.agents': { placeholders: ['agents'] },
@@ -202,6 +229,8 @@ export const PROMPT_TEXT_SPECS = {
   'ollama.result.reason.no-change': { placeholders: [], locked: [schema('old'), schema('new')] },
   'ollama.result.reason.search-unavailable': { placeholders: [] },
   'ollama.result.reason.not-granted': { placeholders: [] },
+  'ollama.result.reason.protected': { placeholders: [] },
+  'ollama.result.reason.not-an-image': { placeholders: [] },
   'ollama.result.reason.server-unavailable': { placeholders: [] },
   'ollama.result.reason.server-exited': { placeholders: [] },
   'ollama.result.reason.aborted': { placeholders: [] },
@@ -215,6 +244,8 @@ export const PROMPT_TEXT_SPECS = {
   'ollama.result.more-entries': { placeholders: ['count'] },
   'ollama.result.empty-folder': { placeholders: [] },
   'ollama.result.no-matches': { placeholders: [] },
+  /** Die Antwort eines Werkzeugs der Inbox war länger, als ins Fenster des Modells passt (agent-inbox/61). */
+  'ollama.result.cut': { placeholders: ['count'] },
   'ollama.result.stopped': { placeholders: ['count'] },
   'ollama.result.edited': { placeholders: ['path'] },
   'ollama.result.created': { placeholders: ['path'] },

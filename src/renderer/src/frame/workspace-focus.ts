@@ -10,10 +10,11 @@ export interface WorkspaceFocusServices {
   overviewHidden: () => boolean
   /** Ein vergrößertes Feld oder ein Dialog liegt über dem Raster, oder die Schublade ist offen. */
   overlaid: () => boolean
-  hasDetail: () => boolean
+  /** Ein Feld allein im losen oder festen Tab, ohne Workspace-Tab vorn. */
+  alone: () => boolean
   restoreOverview: () => void
-  /** Zurück zum Raster: `park` behält die Anordnung, `grid` verlässt eine Seite. */
-  navigate: (type: 'park' | 'grid') => Promise<unknown>
+  /** Zurück zum Raster: `leave` aus einer Anordnung (ein Workspace-Tab bleibt stehen), `grid` verlässt eine Seite. */
+  navigate: (type: 'leave' | 'grid') => Promise<unknown>
   closeDrawers: () => void
   /** Wartet, bis die Oberfläche gezeichnet ist (`nextTick`). */
   rendered: () => Promise<void>
@@ -27,9 +28,10 @@ export function workspaceFocus(services: WorkspaceFocusServices) {
   /** Nach der Schublade: ins aktive Feld oder zurück ins Raster; `false`, wenn es kein Ziel gibt. */
   function focusWorkspace(): boolean {
     const fullscreen = services.fullscreen()
-    const target = workspaceFocusTarget({ fullscreen, hasDetail: services.hasDetail() }).reduce<
-      HTMLElement | undefined
-    >((found, inside) => found ?? services.paneElement(inside), undefined)
+    const target = workspaceFocusTarget({ fullscreen, alone: services.alone() }).reduce<HTMLElement | undefined>(
+      (found, inside) => found ?? services.paneElement(inside),
+      undefined
+    )
     target?.focus({ preventScroll: true })
     // Eine Seite setzt den Fokus selbst auf ihre Überschrift (`MainPages.vue`).
     if (!services.overviewHidden()) services.restoreOverview()
@@ -47,7 +49,7 @@ export function workspaceFocus(services: WorkspaceFocusServices) {
    * einer Seite selbst zurück ins Raster. Der Fokus kommt zurück, wenn das Raster da ist.
    */
   async function backToGrid(): Promise<void> {
-    await services.navigate(services.fullscreen() ? 'park' : 'grid')
+    await services.navigate(services.fullscreen() ? 'leave' : 'grid')
     await services.rendered()
     if (services.overviewHidden() || services.overlaid()) return
     services.restoreOverview()

@@ -16,7 +16,8 @@ Ablauf und Produkt getrennt: Ein schneller Ablauf sagt nichts über den Nutzen. 
 | Escaped Defects | Bug-Tickets zu einer veröffentlichten Version | Tickets, `monitor-release` | von Hand; `npm run metriken` zählt alle Bugs |
 | Requirements Coverage | Anforderungen mit Ticket | `npm run wertstrom:spur` | vorhanden |
 | Acceptance Criteria Coverage | Kriterien mit Beleg | `npm run wertstrom:spur` | vorhanden |
-| Agent Success Rate | Schritte ohne Wiederholung und Ablehnung | Laufjournal | nicht auswertbar, [Lücke 6](luecken.md) |
+| Agent Success Rate | Schritte ohne Wiederholung und Ablehnung | „Kennzahlen“ eines Workflows: Anteil wiederholter Läufe je Schritt | teilweise, Ablehnungen von Hand |
+| Autopilot-Läufe nach Ergebnis | Läufe je Woche und Ergebniswort, davon über 60 Minuten | `autopilot-run-counts.json` in den App-Daten | wird gezählt, noch nicht auswertbar, [laufgrenzen/06](../../.scratch/laufgrenzen/issues/06-zaehlprotokoll-lesen.md) |
 | Human Intervention Rate | Eingriffe außerhalb der Gates | Laufjournal, `npm run pr:sitzungen` | teilweise |
 | Token und Kosten | Verbrauch je Session, Ticket, Epic | Ansicht „Kosten“ | vorhanden |
 | Cost per Delivered Work Item | Kosten der Sessions eines geschlossenen Tickets | „Kosten“ | von Hand |

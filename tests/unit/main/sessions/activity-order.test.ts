@@ -147,7 +147,7 @@ it.each([
   const scopes = createConnectionScopes(vi.fn())
   const terminals = createTerminals({
     pty: ptys.port,
-    attachSession: (id) => ({ file: 'claude', args: ['attach', id], env: {}, startMarker: null }),
+    attachSession: ({ attachId }) => ({ file: 'claude', args: ['attach', attachId!], env: {}, startMarker: null }),
     log: { info: vi.fn() },
     scopeOf: scopes.scopeOf
   })
@@ -226,7 +226,7 @@ it.each([
   const scopes = createConnectionScopes(vi.fn())
   const terminals = createTerminals({
     pty: ptys.port,
-    attachSession: (id) => ({ file: 'claude', args: ['attach', id], env: {}, startMarker: null }),
+    attachSession: ({ attachId }) => ({ file: 'claude', args: ['attach', attachId!], env: {}, startMarker: null }),
     log: { info: vi.fn() },
     scopeOf: scopes.scopeOf
   })

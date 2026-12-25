@@ -34,6 +34,24 @@ describe('Ollama als Anbieter', () => {
     expect(permittedNativeProfiles(reply.value)).toEqual(['read-only', 'approval'])
   })
 
+  it('bietet „Denken“ nicht an, wenn das Modell kein Aus kennt', async () => {
+    const api = fakeOllamaApi()
+    const always = await api.show('qwen3:4b')
+    const chat = {
+      store: contextStore('/nicht-geschrieben'),
+      files: { readText: async () => ({ reason: 'missing' as const }) },
+      tools: async () => fakeToolRegistry().registry,
+      contextLength: () => 8192
+    }
+    const { instance } = ollamaProvider({ api: { ...api, show: async () => always }, installed, chat })
+    const reply = await instance.native?.capabilities()
+    assert(reply && 'value' in reply)
+    expect(reply.value.models.map(({ efforts }) => efforts)).toEqual([[], [], []])
+    const models = await readModels({ ...api, show: async () => always })
+    assert('value' in models)
+    expect(models.value[0]).toMatchObject({ thinking: true, thinksAlways: true })
+  })
+
   it('meldet ohne Gesprächsteile nur die Modelle und bestätigt keinen Weg', async () => {
     const { instance } = ollamaProvider({ api: fakeOllamaApi(), installed })
     expect(await instance.native?.capabilities()).toEqual({

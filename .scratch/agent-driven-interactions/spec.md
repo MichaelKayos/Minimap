@@ -14,6 +14,8 @@ Die [Umsetzung](specs/umsetzung.md#vor-dem-ersten-lauf) umfasst 63 Aufträge in 
 
 ## Pläne
 
+- [Diagramme ohne laufende App](specs/diagramme-ohne-app.md) · [Clickdummy zum Systemkontext](prototype/systemkontext/README.md)
+
 - [Dev-Browser und Agentenzugriff](specs/dev-browser.md) · [Vorschau](prototype/auswahlseiten/dev.html#stil)
 
 - [Sechs Fachkomponenten und wiederverwendbare Agentendefinitionen](specs/komponenten.md) · [Komponentenbaukasten](prototype/auswahlseiten/index.html#baukasten)

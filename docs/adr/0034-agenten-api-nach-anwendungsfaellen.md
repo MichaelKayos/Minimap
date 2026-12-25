@@ -46,3 +46,8 @@ Entschieden im Grilling vom 20. Dezember 2026 (agenten-zugriff Q1–Q17, agents-
 - Neue Zonen für fallow: `agent-api` (shared und main) und `agents` (shared und main).
 - Jede neue Operation folgt dem Rezept „Neue Operation der Agenten-API“ (agenten-zugriff/14).
 - Bezug zu #115 (Epic Agent Harness): Minimaps eigene Werkzeuge stehen in diesem Katalog und im einen Server `minimap`; agentenwerkzeuge/03 behandelt nur von Agenten gebaute und fremde Werkzeuge, agentenwerkzeuge/02 rechnet mit der Stufe des Aufrufers als dessen Recht. Claude nativ startet seine Turns seit dem 2026-12-21 ohne `--safe-mode` (Entscheidung des Nutzers in agenten-zugriff/11; Spike agentenwerkzeuge/01: `--safe-mode` lässt Server aus `--mcp-config` weg) und bekommt so `minimap`; `--setting-sources ''` und `--strict-mcp-config` bleiben. Die Einstellung `claudeSafeMode` (Vorgabe aus) setzt ihn wieder, dann ohne `minimap`. Die Erweiterung von H2 (M4) braucht die Bestätigung in aap/69.
+
+**Nachtrag (24. Dezember 2026, agenten-zugriff/27 bis 29, [ADR 0047](0047-ein-server-minimap-fuer-agenten-api-und-interaktionen.md)).** Zwei Sätze der Folgen gelten nicht mehr so:
+
+- `claudeSafeMode` nimmt `minimap` nicht mehr weg. Claude nativ bekommt den Server über stdin (`mcp_set_servers`), und dieser Weg wirkt auch mit `--safe-mode`.
+- Der Server der Interaktionsseiten, `minimap-interactions`, ist in `minimap` aufgegangen. Seine Werkzeuge sind Operationen `interactions.*` im selben Katalog; nur eigene Sessions sehen sie, freigegeben durch das Einschalten je Ordner statt durch eine Stufe des Zugriffs.

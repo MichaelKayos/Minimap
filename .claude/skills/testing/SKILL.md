@@ -26,11 +26,12 @@ Go down the ladder and stop at the first layer that can observe the result from 
 | Component `dom` | wiring to the API, events, focus, roles and texts in the DOM of one component | `tests/unit/renderer/src/…/<Name>.test.ts` | `mountWithApp()` (`tests/unit/mount.ts`), fake API from the contract (`api.emit(…)`), never `vi.mock` of `app/api` | `npm test` |
 | SSR | markup of a component without a DOM | `<Name>.ssr.test.ts` beside it | `renderHtml` (`tests/unit/renderer/src/components/render.testutil.ts`) | `npm test` |
 | Lint rule | a rule of ESLint or fallow fires and allows what it should | `tests/lint/<regel>.test.ts` | | `npx vitest run --project lint` |
+| Platform | a unit whose result depends on the real OS: file modes, links, paths, watchers, processes, the shell. A test that skips by `process.platform` or `tryFileSymlink` must be here (`tests/lint/plattform-suite.test.ts`); one that only passes a platform id into the code is not | `<Name>.platform.test.ts` beside the others, e.g. `private-file.platform.test.ts` | `skipAllIf` (`tests/support/skip.ts`), `tryFileSymlink` (`tests/file-symlink.ts`) | `npm test`; alone: `npx vitest run --project platform` |
 | Port conformance | every adapter of a port keeps the same contract | `tests/pty/`, `tests/files/`, `tests/file-watcher/`, cases as data under `fixtures/` | | `npm test`; real node-pty: `npm run test:pty` |
 | Web smoke | the renderer runs in Chromium and WebKit against `dev:web` | `tests/web/` | | `npm run test:web` |
 | E2E journey | a user's way across a real boundary: window and focus, IPC, file system and watcher, PTY, system menus and dialogs, restart | `tests/e2e/jobs/<NN>-<job>/`; checks without a user trigger in `tests/e2e/eigenschaften/`, see step 3 | `tests/e2e/support/`, `host.*` from the driver | `npm run test:e2e` |
 
-Platform behaviour (only on Windows or macOS: key bindings, clipboard paste, the stop question, shell quoting, the terminal renderer) is never a journey. It belongs in a unit, component or PTY test, which the CI job "Plattform" runs on macOS and Windows (ADR 0023, testing/64). Journeys run on Linux in every pull request and nightly on macOS and Windows, with the same cases and none skipped. A journey or property never checks the OS (`isMac`, `isWindows`, `process.platform`; ESLint rule `e2e/no-platform-checks`). What the test driver must do differently per OS lives in neutrally named helpers under `tests/e2e/support/` (`system.mjs`, `folders.mjs`), and step names don't branch either.
+Platform behaviour (only on Windows or macOS: key bindings, clipboard paste, the stop question, shell quoting, the terminal renderer) is never a journey. It belongs in a unit, component or PTY test, in a file `*.platform.test.ts` or `*.pty.test.ts`, which the CI job "Plattform" runs on macOS and Windows nightly and on matching paths (ADR 0023, testing/64, testarchitektur/104). Journeys run on Linux in every pull request and nightly on macOS and Windows, with the same cases and none skipped. A journey or property never checks the OS (`isMac`, `isWindows`, `process.platform`; ESLint rule `e2e/no-platform-checks`). What the test driver must do differently per OS lives in neutrally named helpers under `tests/e2e/support/` (`system.mjs`, `folders.mjs`), and step names don't branch either.
 
 Logic belongs in TypeScript beside the component, not in the `.vue` file. If the behaviour lives in a template condition, extract it first and test it as a unit (ADR 0010). What happy-dom cannot show stays E2E: focus after `showModal()`, `:modal`, layout and scrolling.
 
@@ -59,7 +60,8 @@ Run each one that applies:
 | What changed | Command |
 | --- | --- |
 | while working | `npx vitest run <path>`, then `npm run check:fast` |
-| before moving a ticket to review | `npm run check:fast`, `npm run quality:change` and `node tests/e2e/run.mjs --affected` (after `npm run build:e2e`; without hits the core), then push to the (draft) pull request: its green `CI grün` counts; `npm run check` locally only on request or without CI |
+| before moving a ticket to review | `npm run check:fast`, `npm run quality:change` and `node tests/e2e/run.mjs --affected` (after `npm run build:e2e`; without hits the core), then push to the pull request: `Entwurf grün` counts on a draft, `CI grün` on a ready one and for the merge; `npm run check` locally only on request or without CI |
+| before each push | `npm run check:push` |
 | anything under `tests/e2e/` or a journey's path through the app | `MINIMAP_E2E_GREP='<Job> › <Use Case>' npm run test:e2e -- --stage=fake` (whole use case in one profile) |
 | PTY adapter, ConPTY, the packaged app | `npm run test:pty`, `npm run check:full` (only on request) |
 
@@ -71,7 +73,7 @@ CI per push to a pull request (`checks.yml`, ADR 0023): a draft runs everything 
 
 A red E2E case leaves a Playwright trace (`trace.zip`) next to its `error-context.md` under `artifacts/e2e/run-*/playwright-<stage>[-<part>]/` (`MINIMAP_E2E_TRACE=0` turns it off); open it with `npx playwright show-trace <path>`. In CI the first pass runs without trace (`MINIMAP_E2E_TRACE=wiederholung`); each failed case then runs once more alone with trace, for diagnosis only: the job stays red, a case green alone is reported as "Wackelt". For a red CI run, `npm run ci:fehler -- <pr-number|run-id>` downloads the diagnostics of the red jobs to `artifacts/ci/<run>/` and lists each failed case with file, title, first message, context and trace, plus the outcome and trace of its repetition. Details: `docs/electron-testing.md`, "Fehler eingrenzen".
 
-Flaky E2E cases: `retries` stays 0. The nightly flake run (`.github/workflows/flakes.yml`) writes a flake list per case. A case that fails at least twice in ten runs on its system gets a cause ticket and goes into `test.fixme` with the ticket number (`<area>/<NN>`) in the comment right above it (ESLint rule `e2e/fixme-with-ticket`). The ticket takes it out again once the cause is fixed. Details: `docs/electron-testing.md`, "Flakes und Quarantäne".
+Flaky E2E cases: `retries` stays 0. The weekly flake run (`.github/workflows/flakes.yml`) writes a flake list per case. A case that fails at least twice in ten runs on its system gets a cause ticket and goes into `test.fixme` with the ticket number (`<area>/<NN>`) in the comment right above it (ESLint rule `e2e/fixme-with-ticket`). The ticket takes it out again once the cause is fixed. Details: `docs/electron-testing.md`, "Flakes und Quarantäne".
 
 ## Reviewing tests
 

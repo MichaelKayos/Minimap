@@ -2,7 +2,7 @@
 // hier kein Kindprogramm, darum fragt „Terminal schließen“ nicht (der Hauptprozess sieht ihre Prozesse echt).
 import { Key, byRole, expect, keys, test } from '../../support/harness.mjs'
 import { projectName } from '../../fixtures/fixtures.mjs'
-import { backToGrid, sidebarTab } from '../../support/shared.mjs'
+import { sidebarTab } from '../../support/shared.mjs'
 import { nordlicht } from '../../support/nordlicht.mjs'
 import {
   useStartState,
@@ -38,14 +38,11 @@ nordlicht(({ openProject }) => {
         await expect(byRole('heading', title)).toBeVisible()
       })
 
-      await test.step('✕ „Feld schließen“ in der Kopfzeile', async () => {
+      await test.step('✕ „Feld schließen“ in der Kopfzeile: das Raster, die Kachel sagt „offen“', async () => {
+        // Die Shell stand allein im losen Tab (app-rahmen/92): ✕ führt ihn ins Raster zurück, die Shell läuft weiter.
         await byRole('button', 'Feld schließen', shellPane()).click()
-        await expect(byRole('button', 'Session oder Terminal wählen')).toBeVisible()
-      })
-
-      await test.step('Zurück zum Raster: die Kachel sagt „offen“', async () => {
-        await backToGrid()
         await expect(tileOf(title)).toContainText('offen')
+        expect(await kept()).toHaveLength(1)
       })
 
       await test.step('Kachel öffnen', async () => {

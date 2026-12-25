@@ -73,6 +73,10 @@ test('Aktuelles main, privater Arbeitsstand, unveröffentlichter PR und nachträ
   const record = () => parseRecord(readFileSync(join(first.worktree, first.pr), 'utf8'))
   assert.equal(record().meta.arbeitsstand, first.context)
   assert.equal(record().meta.github, null)
+  const description = record().description
+  assert.match(description, /^## Worum es geht\n\n\*\*Was:\*\* Schneller suchen\n\n\*\*Nutzen:\*\*\n\n\*\*Outcome:\*\*\n/)
+  assert.match(description, /<summary>Für Reviewer<\/summary>\n\n- Idee `/)
+  assert.doesNotMatch(description, /<!--/)
   assert.equal(call('list')[0].id, first.id)
   assert.equal(first.links.length, 3)
   const file = join(dir, 'plan.json')

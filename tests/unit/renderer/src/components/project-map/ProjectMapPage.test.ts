@@ -115,7 +115,7 @@ it('öffnet die Ziele über die vorhandenen Wege und lässt eine fehlende Zuordn
     stale: true
   })
   await flushPromises()
-  expect(navigate).toHaveBeenCalledWith([{ type: 'park' }, { type: 'page', kind: 'pullRequests' }])
+  expect(navigate).toHaveBeenCalledWith({ type: 'page', kind: 'pullRequests' })
   expect(requests).toHaveBeenCalledWith('p')
 })
 
@@ -145,7 +145,7 @@ it('öffnet aus der Seitenleiste nur bei bestätigtem Wechsel und weiterhin pass
   expect(nav.target).toBeUndefined()
   await wrapper.get('nav button').trigger('click')
   await flushPromises()
-  expect(navigate).toHaveBeenLastCalledWith([{ type: 'park' }, { type: 'page', kind: 'projectMap' }])
+  expect(navigate).toHaveBeenLastCalledWith({ type: 'page', kind: 'projectMap' })
   expect(nav.take('/a')).toBe('feature:design-studio')
   navigate.mockImplementationOnce(async () => {
     env.environment = { name: 'B', path: '/b' }

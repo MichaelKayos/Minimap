@@ -1,6 +1,6 @@
 /**
  * Der Austausch mit dem Studio im Haupt-Teil der Erweiterung (agent-driven-interactions/20): die eingefrorenen Stände,
- * die Zuordnung Prototyp → Session aus dem Studio-Profil (N14), die aktuelle Bindung aus dem Gateway und die Anlage über
+ * die Zuordnung Prototyp → Session aus dem Studio-Profil (N14), der laufende Lauf der Session aus ihrem Token und die Anlage über
  * Veröffentlichungsprüfung und Controller wie `create_interaction`. Frage und Optionen kommen aus dem Katalog.
  */
 import { randomBytes } from 'node:crypto'
@@ -32,7 +32,7 @@ export function studioExchangeOf(parts: ExchangeSources, core: ReturnType<typeof
     versions: (id) => core.controller.versions(id),
     // Erst beim Austausch gelesen: Das Studio-Profil braucht nur, wer einen Stand ins Studio gibt.
     sessionOf: (environment, prototypeId) => parts.studioProfile.assignments.of(environment)[prototypeId],
-    boundCaller: (environment, session) => core.gateway.boundCaller(environment, session),
+    boundCaller: (environment, session) => core.agentRuns.boundCaller(environment, session),
     create: (caller, request) => create.call(caller, request, new AbortController().signal),
     words: () => messages().studioExchange,
     studio: { createPrototype, prototypeEntry }

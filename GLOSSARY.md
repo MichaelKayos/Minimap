@@ -30,7 +30,7 @@ _Avoid_: Projekt für den Ordner allein (das ist die *Umgebung*), für einen Ber
 _English_: Project. _Not_: Workspace, Repo
 
 **ENVIRONMENT.md**:
-Die Datei im Wurzelordner eines Projekts, die seine Umgebung beschreibt und konfiguriert: Frontmatter für das, was Minimap liest (`version`, `name`, `docs`, `backlog`, `setup`), der Text darunter für Menschen und Agenten. Einstieg, kein Ersatz für Dateien mit eigenem Zweck wie `.minimap/workflow.json`; keine Geheimnisse ([ADR 0038](docs/adr/0038-environment-md-beschreibt-und-konfiguriert-die-umgebung.md)). Minimap zeigt und bearbeitet sie unter Einstellungen › Ordner; ihr Stand als Wort: *fehlt*, *gültig*, *teilweise ungültig*, *ungültig*.
+Die Datei im Wurzelordner eines Projekts, die seine Umgebung beschreibt und konfiguriert: Frontmatter für das, was Minimap liest (`version`, `name`, `docs`, `backlog`, `whiteboards`, `setup`), der Text darunter für Menschen und Agenten. Einstieg, kein Ersatz für Dateien mit eigenem Zweck wie `.minimap/workflow.json`; keine Geheimnisse ([ADR 0038](docs/adr/0038-environment-md-beschreibt-und-konfiguriert-die-umgebung.md)). Minimap zeigt und bearbeitet sie unter Einstellungen › Ordner; ihr Stand als Wort: *fehlt*, *gültig*, *teilweise ungültig*, *ungültig*.
 _Avoid_: Projektkonfiguration (für `.minimap/`), Einstellungen (das sind die der App)
 
 **Arbeitsstand** (M15, _English_ Work Context)
@@ -51,7 +51,21 @@ _Avoid_: Agent, Chat, Konversation
 _English_: Session. _Not_: Chat, Conversation
 
 **Agentenanbieter** (_English_: provider):
-Agentenlaufzeit wie Claude Code, Codex, Gemini oder ein lokales Modell über Ollama; Minimap soll alle großen Anbieter unterstützen. Bei Ollama stellt Minimap selbst die Laufzeit ([ADR 0029](docs/adr/0029-ollama-als-eigener-anbieter.md)). Eine **Instanz** bezeichnet eine konfigurierte Installation oder ein Profil. Das **Konto** bezeichnet die angemeldete Identität. Der **Speicherbereich** bestimmt, in welchem Datenbestand ein Gespräch liegt.
+Agentenlaufzeit wie Claude Code, Codex, Gemini oder ein lokales Modell über Ollama; Minimap soll alle großen Anbieter unterstützen. Bei Ollama stellt Minimap selbst die Laufzeit ([ADR 0029](docs/adr/0029-ollama-als-eigener-anbieter.md)). Eine **Instanz** bezeichnet eine konfigurierte Installation oder ein Profil. Ein **Konto** ist eine Anmeldung mit eigenem Konfigurationsordner; zwei Ordner mit derselben Identität sind zwei Konten. Der **Speicherbereich** bestimmt, in welchem Datenbestand ein Gespräch liegt.
+
+**Konfigurationsordner** (_English_: config folder):
+Der Ordner, in dem die CLI eines Anbieters Anmeldung, Einstellungen und Verlauf eines Kontos ablegt: `CLAUDE_CONFIG_DIR` (sonst `~/.claude`), bei Codex `CODEX_HOME`. Ein Konto ist in Minimap genau ein Konfigurationsordner (ADR 0037). Minimap schreibt nicht hinein.
+_Avoid_: Profil (bei Codex heißt `--profile` nur eine Einstellungsdatei)
+
+**Standardkonto** (_English_: default account):
+Das Konto, das ein Ordner für neue Sessions vorschlägt und das Autopilot, Inbox und Workflows dort immer nehmen. Es liegt nur in den App-Daten, nie im Repository.
+
+**Kontoauswahl** (_English_: account choice):
+Welche Konten in einem Projekt gelten. Ohne Auswahl gelten alle; mit Auswahl nur die gewählten, ein später eingetragenes ist aus. Ein Konto, das nicht gilt, heißt „in diesem Projekt aus“: Es startet dort nichts, seine Sessions bleiben lesbar.
+_Avoid_: deaktiviertes Konto (das Konto selbst bleibt eingetragen und angemeldet)
+
+**Kontozustand** (_English_: account state):
+Wort für die Bereitschaft eines Kontos: angemeldet, abgemeldet, Limit bis {Zeit} (ohne Zeitpunkt „Limit erreicht“), nicht erreichbar und gleiches Konto wie „{Name}“. Ob es ein Abo oder API-Zugang nutzt, spielt keine Rolle. Kein Sessionstatus: Eine Session behält ihre vier Statuswörter und nennt den Kontozustand nur als Grund.
 
 **Gespräch** (_English_: conversation):
 Verlauf beim Anbieter, etwa ein Codex-Thread. Seine externe Kennung ist von der Minimap-ID getrennt. Die **Bindung** hält die Zuordnung fest.
@@ -157,14 +171,36 @@ _Avoid_: Aufräumen (das löscht auch den Branch), Löschen
 _English_: Remove worktree
 
 **Übernehmen**:
-Eine noch laufende fremde Session in die App holen. Es bleibt dieselbe Session, sie wird nicht neu gestartet.
-_Avoid_: Fortsetzen, Attach, Mitschreiben
+Eine noch laufende fremde Session in die App holen. Es bleibt dieselbe Session, sie wird nicht neu gestartet. Geht nur am Rechner, nicht auf der *Handyseite*.
+_Avoid_: Fortsetzen, Attach, Mitschreiben; nicht für Teile eines Verlaufs, die ein neuer Chat mitbekommt (siehe *In neuem Chat fortsetzen*)
 _English_: Take over. _Not_: Resume, Attach
 
 **Fortsetzen**:
-Eine beendete Session weiterführen.
+Eine beendete Session weiterführen. Es bleibt dieselbe Session; ein neuer Chat aus ihrem Verlauf ist *In neuem Chat fortsetzen*.
 _Avoid_: Übernehmen, Resume
 _English_: Resume. _Not_: Take over, Continue
+
+**In neuem Chat fortsetzen**:
+Aus einer Session, die man nur liest, eine neue native Session beginnen, mit eigenem Auftrag und ausgewählten Teilen ihres Verlaufs (letzte Nachricht, letzte Antwort, geänderte Dateien). Die Vorlage bleibt unberührt: Sie läuft weiter oder bleibt beendet, an sie geht nichts. Am Rechner in der Leseansicht, auf der *Handyseite* mit dem *Recht* **Sessions starten**. Im Code `src/shared/sessions/session-handover.ts`.
+_Avoid_: Fortsetzen (allein; das führt dieselbe Session weiter), Übernehmen (das holt dieselbe Session in die App)
+_English_: Continue in new chat. _Not_: Resume, Take over
+
+**Remote Control** (Fernsteuerung):
+Die Freigabe dieses Rechners für gekoppelte Handys im selben Netz, ein- und auszuschalten in der Titelleiste. Der Rechner bleibt der einzige, der Sessions führt und jede Anfrage prüft; das Handy liest und schickt Aufträge. In der Oberfläche heißt sie in beiden Sprachen Remote Control, „Fernsteuerung“ steht in Doku und Tickets. Anleitung in `docs/remote-control.md`.
+_Avoid_: Fernzugriff, Remote (allein; das ist in Git die Gegenstelle)
+_English_: Remote Control
+
+**Handyseite** (_English_: phone page):
+Die Webseite, die der Rechner bei laufender *Remote Control* an gekoppelte Geräte ausliefert, mit Sessions, Pull Requests und den Angaben zum Gerät. Sie hat eigene Ansichten, aber die Wörter und Bausteine der App. Im Code `src/renderer/src/phone/`.
+_Avoid_: App (allein), mobile App, Web-App
+
+**Kopplung** (_English_: pairing):
+Die dauerhafte Zulassung eines Geräts für *Remote Control*, begonnen mit einem Code, der einmal gilt. Sie gehört zu einem Browserprofil und zu diesem Minimap-Profil, gilt 90 Tage und endet vorher mit **Entfernen**. Sie allein erlaubt Lesen und Aufträge an Sessions offener Projekte; alles Weitere ist ein *Recht*.
+_Avoid_: Anmeldung, Login, Verbindung (die kann abreißen, die Kopplung bleibt)
+
+**Recht** (je Gerät, _English_: permission):
+Was ein gekoppeltes Gerät über Lesen und Aufträge hinaus darf, am Rechner je Gerät vergeben und anfangs aus: *Freigaben und Terminaleingaben* und *Sessions starten*. Es begrenzt das Gerät, nicht den Agenten; was der darf, sagt das *Berechtigungsprofil*. Auf der *Handyseite* steht es unter **Gerät**, ändern lässt es sich dort nicht.
+_Avoid_: Berechtigung (die gehört zur Session), Freigabe (die beantwortet eine einzelne Anfrage), Rolle
 
 **Beenden**:
 Eine laufende Session aufhören lassen. Ihre Unterhaltung bleibt erhalten und kann fortgesetzt werden.
@@ -182,8 +218,13 @@ _Avoid_: Phase (die heißt im Hauptprozess `StartPhase` und ist nur ein Teil dav
 
 **Canvas**:
 Eine Datei `.canvas` (JSON Canvas, auch von Obsidian mit Advanced Canvas geschrieben) und ihre Ansicht: Knoten und Kanten auf einer Fläche, die sich verschieben und zoomen lässt. Im Code `src/shared/canvas/`.
-_Avoid_: Whiteboard, Board
+_Avoid_: Whiteboard (das ist die Zeichenfläche der App), Board
 _English_: Canvas
+
+**Whiteboard**:
+Eine Zeichenfläche über der ganzen App unter der Titelzeile, mit Laserpointer, Stift, Pfeil und Notizen, zum Zeigen und Skizzieren beim Präsentieren. „Neues Whiteboard“ öffnet stattdessen eine leere, deckende Fläche; von dort führt „Im Editor öffnen“ in den Editor der Bibliothek. Gespeichert ist es eine `.canvas`-Datei am Speicherort (Einstellungen › Ordner, Vorgabe `Whiteboards/`), die auch die Canvas-Ansicht öffnet. Das einer Seite erscheint dort beim Einschalten von selbst, auch nach einem Neustart, solange die Seite eine feste Kennung oder einen Pfad in der Umgebung hat (nicht Terminals und startende Sessions); „Whiteboard öffnen“ listet alle des Projekts, wie die Bibliothek; neben einem, das nicht am Speicherort liegt, steht sein Ordner. Jede Seite hat ihr eigenes; eine Seite ist, was der vordere Tab zeigt: ein gespeicherter Workspace, eine Anordnung nach ihren Inhalten oder eine Ansicht wie das Archiv. Im Code `src/shared/whiteboard/` und `src/renderer/src/whiteboard/`.
+_Avoid_: Canvas (eine Datei und ihre Ansicht), Board, Overlay
+_English_: Whiteboard
 
 **Zusammenführen**:
 Was geschieht, wenn sich eine Canvas von außen ändert, während eigene Änderungen noch nicht geschrieben sind. Verglichen wird pro Knoten und Kante an der `id`: Eine Änderung nur auf einer Seite gilt; ändern beide Seiten verschiedene Felder, bleiben beide; dasselbe Feld ändert die Gegenseite (Claude), dann gewinnt die Änderung von außen, mit Hinweis und Rückgängig; gelöscht gegen geändert: die Änderung gewinnt. Regeln in der [Spec](docs/superpowers/specs/2026-12-04-canvas-design.md), Abschnitt „Zusammenführen pro `id`“.
@@ -212,6 +253,28 @@ Eine Datei `issues/NN-slug.md` in einem Feature, im Format des lokalen Trackers 
 _Avoid_: Issue (in der Oberfläche), Karte (das ist nur seine Darstellung im Board), Aufgabe
 _English_: Ticket
 
+**Release**:
+Ein geplanter oder ausgelieferter Stand des Produkts: eine Datei `releases/plan/<version>.md` im Basisordner (Vorgabe `.scratch/`) mit Version (SemVer, gleich dem Dateinamen), Name, geplantem und tatsächlichem Datum, Status (geplant, in Arbeit, veröffentlicht, abgesagt) und Umfang aus Epics, Features und Tickets ([ADR 0042](docs/adr/0042-releases-als-markdown-dateien-im-backlog.md)). Der Fortschritt kommt aus den Tickets im Umfang; „Veröffentlichen …“ hält die erledigten als `shipped` fest, danach bleibt das Release fest. Dazu Freigabekriterien (`criteria`, mit oder ohne Bezug auf ein Ticket), ein Entwurf der Release Notes im Text und nach dem Veröffentlichen die Meldungen (`follow_ups`). Minimap plant und dokumentiert Releases in der Ansicht „Releases“ im *Feature Backlog*, einer Planungsfläche mit einer Bahn je offenem Release; ein Ticket ohne Feature liegt im Sammel-Feature „Ohne Feature“; Pakete, Tags und GitHub-Releases baut der Release-Workflow (`pakete.yml`). Spec `.scratch/releases/spec.md`.
+Nicht die *Fassung* eines Workflows: „Veröffentlichen“ eines Workflows legt eine unveränderliche Fassung seiner Definition an, ein Release ist ein Stand des Produkts. Auch nicht die Bereiche `release` (Freigabekriterien des Early-Access-Releases) und `release-workflow` (Bauen und Veröffentlichen der Pakete).
+_Avoid_: Version (für das Release selbst; sie ist nur seine Nummer), Fassung, Meilenstein, Sprint
+_English_: Release
+
+**Planungsfläche** (_English_: planning surface):
+Die Ansicht der offenen *Releases* im *Feature Backlog*: links der Backlog als Baum aus Epics, Features und Tickets, rechts je offenem Release eine Bahn in der Reihenfolge der Versionen. Eine Karte auf eine Bahn ziehen nimmt sie in den Umfang; Positionen gibt es nicht. Züge werden gesammelt und erst mit „Speichern …“ nach dem Diff aller betroffenen Dateien geschrieben. Veröffentlichte und abgesagte Releases stehen unter „Abgeschlossen“.
+_Avoid_: Board (das ordnet Tickets nach Spalten), Roadmap, Canvas
+_English_: planning surface
+
+**Freigabekriterium** (_English_: release criterion):
+Eine Bedingung, die vor dem Veröffentlichen eines *Releases* erfüllt sein soll: ein Eintrag in `criteria` seiner Datei, mit Titel und entweder dem Bezug auf ein *Ticket*, dann kommt der Stand von dort, oder `done`, dann wird es von Hand abgehakt. Ein Ticket, das es nicht gibt, heißt „nicht gefunden“ und zählt als nicht erfüllt. Steht im Reiter „Freigabe“.
+Nicht das Akzeptanzkriterium eines Tickets und nicht die *Freigabe* im Studio.
+_Avoid_: Akzeptanzkriterium, Gate, Checkliste
+_English_: release criterion
+
+**Meldung** (am Release, _English_: report):
+Ein *Ticket*, das nach dem Veröffentlichen zu einem *Release* gemeldet und ihm von Hand zugeordnet wurde: eine Kennung `<bereich>/NN` in `follow_ups` der Release-Datei, dem einzigen Feld in deren Kopf, das Minimap an einem veröffentlichten Release noch schreibt. Von selbst kommt nichts dazu.
+_Avoid_: Bug (das ist ein Typ des Tickets), Nachtrag, Folgeticket
+_English_: report
+
 **Idee** (_English_: idea):
 Der Anfang eines Vorhabens auf Ebene des Produkts (warum, für wen), vor jedem Feature: eine Datei `.scratch/ideen/NN-slug.md` mit Titel, Beschreibung und Status. Ein Feature nennt seine Ideen mit `ideas:` in seiner `spec.md`; die Idee listet nichts. Status als Wort: *offen*, *verfolgt* (ein Feature nennt sie), *umgesetzt* (alle ihre Features geschlossen), *verworfen*; geschrieben werden nur *offen* und *verworfen*. Eine Idee ohne Feature heißt auf der *Projektkarte* *unerkundet*. Was die Ideation des Studios erzeugt, heißt in Doku und Code *Entwurf*, auch wenn das Studio „Neue Idee“ anbietet. Siehe [ADR 0036](docs/adr/0036-ideen-und-pull-requests-in-markdown.md).
 _Avoid_: Vorhaben, Wunsch, Epic (für eine Idee)
@@ -221,6 +284,16 @@ _English_: Idea
 Die Seite, die den Ordner von der *Idee* bis zum Merge zeigt: je Idee eine Bahn, Spalten Idee, Feature, Ticket, Session, Worktree und Pull Request, in den Zoomstufen *Weit* und *Nah*; dazu die Liste mit denselben Daten. Eine Auswahl zeigt ihre *Herkunft* (links davon) und *Folgen* (rechts davon). Die Karte liest nur. Ihre kleine Übersicht mit Sichtfenster unten links heißt *Übersicht der Karte*. Spec `.scratch/projektkarte/spec.md`.
 _Avoid_: Karte (allein, das ist die Karte eines Tickets im Board), Minimap (das ist die App), Graph, Canvas
 _English_: Project map
+
+**Azure-DevOps-Verbindung**:
+Mit welchem Projekt in Azure DevOps ein Ordner verbunden ist: der Name der Organisation und das Projekt. Sie steht in `.minimap/azure-devops/connection.json` und ist über das Repository geteilt. An den Dienst geht erst etwas, wenn der Nutzer sie auf diesem Rechner *bestätigt* hat; eine nur geteilte ist *unbestätigt*. „Trennen“ löscht Datei und Bestätigung, das **Backlog-Abbild** bleibt. Nicht verwechseln mit **Verbindung** (Für Entwickler), dem Client des Hauptprozesses. Im Code `AzureConnection` (`src/shared/azure-devops/connection.ts`). Siehe ADR 0057.
+_Avoid_: Verbindung (allein, außerhalb der Seite „Azure DevOps“), Konto, Login
+_English_: Azure DevOps connection
+
+**Backlog-Abbild**:
+Die offenen Work Items eines Projekts in Azure DevOps als Dateien im Ordner, je Work Item eine: `.minimap/azure-devops/backlog/<id>.md`. *Abrufen* bringt sie auf den Stand von Azure DevOps und entfernt, was dort erledigt ist; geschrieben wird nur in diese Richtung. Eine *von Hand geänderte* Datei überschreibt der Abruf nur nach einer Rückfrage. Hat das Projekt mehrere Teams, zeigt der Umschalter „Team“ davon das *Backlog eines Teams*: die Work Items aus dessen Bereichen und Backlog-Iteration. Work Items sind keine **Tickets** und erscheinen nicht auf dem Board. Siehe ADR 0057.
+_Avoid_: Backlog (allein), Synchronisation, Import (der übernimmt einmal in Tickets), Feature Backlog
+_English_: backlog mirror
 
 **Import** (Anforderungen):
 Das einmalige Übernehmen fremder Anforderungen aus einem Ordner mit Markdown-Dateien (etwa einem Obsidian-Vault) in den Basisordner, über „Anforderungen importieren …“ im *Feature Backlog*. Je gefundenem Typ wählt der Nutzer Epic, Feature, Ticket oder „Nicht importieren“; der Elternteil kommt aus einem Feld der Frontmatter, nicht aus Ordnern. Der Import schreibt nur neue Dateien und neue Epics, nie in die Quelle, und gleicht danach nichts mehr ab. Was er anlegt, trägt in der Frontmatter `imported_from` (Pfad der Quelldatei relativ zur Quelle), Tickets dazu `source_id`; ein zweiter Import derselben Quelle überspringt diese Dateien und legt nichts doppelt an. Die übrige Frontmatter der Quelle steht im Abschnitt `## Herkunft` der Datei; das ist nicht die *Herkunft* einer Session. Spec `.scratch/workflow-board/specs/anforderungen-importieren.md`.
@@ -273,9 +346,14 @@ _Avoid_: Platzhalter (das ist die Schreibweise `{{…}}`, nicht die Variable), M
 _English_: template variable
 
 **Autopilot**:
-Setzt die freigegebenen Tickets eines Ordners selbständig um: Der *Wächter* holt sie aus der *Auslöserspalte*, Minimap legt je Ticket einen Worktree an und startet darin einen *Orchestrator*; der Lauf endet in der Prüfspalte, ohne Merge. Auswahl und Priorität der Features stehen im Repo. Der Schalter und das Holintervall gelten lokal je Ordner und Rechner. Plan in `.scratch/always-on-agents/spec.md`.
-_Avoid_: Always on (in der Oberfläche), Dauerbetrieb, Automatik
+Startet bei einem Ereignis und arbeitet ohne Rückfrage je Schritt. Ein Projekt hat mehrere nebeneinander: den *Ticket-Autopiloten* und jeden Workflow, dessen neueste veröffentlichte Fassung einen anderen Auslöser als „von Hand“ hat. Name, Schritte und Auslöser stehen im Workflow im Repo; ob er an ist und was er darf, gilt lokal je Rechner in seiner Aktivierung. Eine neue Fassung oder andere Rechte setzen ihn aus, bis ein Mensch zustimmt. Zustände: wartet, läuft, braucht dich, angehalten (für eine *Fastlane*), ausgesetzt, aus. Plan in `.scratch/workflows/specs/autopiloten.md`.
+_Avoid_: Automatik, Bot, Trigger (das ist nur sein Auslöser)
 _English_: Autopilot
+
+**Ticket-Autopilot**:
+Der *Autopilot*, der die freigegebenen Tickets eines Ordners selbständig umsetzt; wo nur „Autopilot“ steht und es um Tickets geht, ist er gemeint. Der *Wächter* holt sie aus der *Auslöserspalte*, Minimap legt je Ticket einen Worktree an und startet darin einen *Orchestrator*; der Lauf endet in der Prüfspalte, ohne Merge. Auswahl und Priorität der Features stehen im Repo. Der Schalter und das Holintervall gelten lokal je Ordner und Rechner. Plan in `.scratch/always-on-agents/spec.md`.
+_Avoid_: Always on (in der Oberfläche), Dauerbetrieb, Automatik
+_English_: Ticket autopilot
 
 **Wächter**:
 Der Teil des *Autopilots* im Hauptprozess, der Tickets, Worktrees und Sessions eines Ordners beobachtet und abholbare Tickets startet, ohne ein Modell aufzurufen. Einer je Ordner, auch ohne Fenster über `minimap autopilot`. Nur in Code und Doku, nicht in der Oberfläche.
@@ -293,14 +371,54 @@ _Avoid_: Trigger-Spalte, Eingangsspalte
 _English_: Trigger column
 
 **Hängengeblieben**:
-Ein Ticket mit Worktree des *Autopilots*, an dem keine Session lebt und das weder in der Auslöserspalte noch in einer Prüfspalte steht, etwa nach einem Absturz oder einem gescheiterten Start. Der Wächter startet es nie von selbst neu; der Dialog „Autopilot“ bietet „Erneut starten“.
+Ein Ticket mit Worktree des *Autopilots*, an dem keine Session lebt und das weder in der Auslöserspalte noch in einer Prüfspalte steht, etwa nach einem Absturz oder einem gescheiterten Start. Ebenso ein Ticket, dessen letzten Lauf der Wächter an der Zeitgrenze beendet hat (*an Grenze gestoppt*). Der Wächter startet es nie von selbst neu; der Dialog „Autopilot“ bietet „Erneut starten“. Ruht die Session nur für eine *Fastlane*, ist das Ticket nicht hängengeblieben: Es geht danach von selbst weiter.
 _Avoid_: verwaist, kaputt
 _English_: Stuck
+
+**Zeitgrenze** (Autopilot):
+Wie lange ein Lauf des *Autopilots* arbeiten darf. Es zählt nur die Zeit auf *läuft*; wartet er auf die Person oder eine Entscheidung oder ist seine Session frei, steht die Uhr, danach bleibt der Rest. Ab Werk 120 Minuten, je Ordner änderbar, nicht abschaltbar. Sie gilt auch bei ausgeschaltetem Autopilot, solange ein Fenster des Ordners offen ist. In der Oberfläche „Zeitgrenze je Lauf“.
+_Avoid_: Timeout, Zeitlimit, Laufzeit (das ist die Dauer von Start bis Ende)
+_English_: Time limit
+
+**An Grenze gestoppt**:
+Ergebnis eines Laufs des *Autopilots*, dessen Session der *Wächter* an der *Zeitgrenze* beendet hat; die Art der Grenze steht dahinter („an Grenze gestoppt · Zeit“). Unterhaltung und Worktree bleiben, das Ticket steht unter *Hängengeblieben* und startet nur mit „Erneut starten“.
+_Avoid_: abgebrochen, gescheitert (das ist ein Start)
+_English_: Stopped at limit
+
+**Reservierung** (Ticket):
+Hält ein Ticket nur, solange ein *Autopilot*-Start oder ein Workflow-Auslöser daran beginnt; allein im Speicher des Hauptprozesses, nach dem Start oder einem Neustart weg. Verhindert, dass zwei Wege dasselbe Ticket zugleich starten. Nur in Code und Doku.
+_Avoid_: Sperre, Anspruch (der folgt danach)
+_English_: Reservation
+
+**Anspruch** (Ticket):
+Wer ein Ticket nach dem Start hält: eine verknüpfte Session, die nicht sicher beendet ist, oder ein Workflow-Lauf mit offener Arbeit im Laufjournal. Er steht in gespeicherten Daten und übersteht einen Neustart. Hat ein anderer Rechner das Ticket, siehe *Auf anderem Rechner*.
+_Avoid_: Reservierung (die gilt nur während des Starts), Sperre
+_English_: Claim
+
+**Anspruch** (Pull Request):
+Welcher Rechner die Autopiloten an einem Pull Request laufen lässt: eine Markierung auf GitHub mit Kennung und Name des Rechners und dem Zeitpunkt (ADR 0052). Er gilt von der ersten Arbeit bis nach der Retro, auch wenn alle Rechner dasselbe Konto nutzen. Nur ein Mensch gibt einen fremden frei (*Freigeben*). Nicht das Label `claimed`: Das sagt, welcher Mensch daran schreibt.
+_Avoid_: Sperre, Reservierung, Zuweisung (die gehört dem Konto)
+_English_: Claim
+
+**Fastlane**:
+Der Vorrang eines Features oder Pull Requests vor den übrigen, von einem Menschen oder auf seinen Wunsch von einem Agenten gesetzt: am Feature `fastlane: true` in der `spec.md`, am Pull Request das Label `fastlane` auf GitHub. Kein Rang: Etwas trägt sie oder nicht. Epics tragen sie nicht. Arbeitet ein *Autopilot* daran, ruhen die Läufe der übrigen auf diesem Rechner, auch die des *Ticket-Autopiloten*, bis sie abgenommen ist oder auf einen Menschen wartet; Sessions des Nutzers ruhen nie.
+_Avoid_: Eilig, Express, Priorität (das ist die Reihenfolge im Feature Backlog)
+_English_: Fastlane
+
+**Stapel**:
+Die Pull Requests, die ein Rechner beansprucht, an denen seine Autopiloten arbeiten oder die auf ihren Start warten, dazu Features mit *Fastlane*. Wartendes steht in der Reihenfolge, in der es dran ist: *Fastlane* (die ältere zuerst), Priorität (Label `P0` bis `P3`), Alter. Es steht in den Aktivierungen und übersteht einen Neustart. Wie viele Pull Requests der Rechner daraus zugleich beansprucht, begrenzt „Pull Requests zugleich“.
+_Avoid_: Queue, Backlog
+_English_: Stack
 
 **Priorität** (Feature Backlog):
 Die Reihenfolge der Epics und der Features darin, die der Nutzer im Feature Backlog per Ziehen oder Tastatur festlegt; Features ohne Epic haben eine eigene Liste nach allen Epics. Sie gilt im Feature Backlog und für den *Autopilot*. Gespeichert in der Workflow-Konfiguration (`epics[].features`, `looseFeatures`). Plan in `.scratch/always-on-agents/specs/rechneruebergreifend.md`.
 _Avoid_: Rang, Ranking, Dringlichkeit (das ist die Sortierung nach „braucht dich“)
 _English_: Priority
+
+**Roadmap**:
+Die Vorhaben, an denen das Projekt als Nächstes arbeitet, in `docs/ueberblick/roadmap.md`: *Jetzt*, *Danach*, *Später* und *Nicht*. Ein **Vorhaben** sagt, warum es sich lohnt und woran man sieht, dass es fertig ist; es gilt, sobald dabeisteht, wann und von wem es entschieden wurde, vorher ist es ein Vorschlag. Ein *Pull Request* nennt sein Vorhaben in seiner Beschreibung oder steht „neben der Roadmap“; daraus und aus den Tickets berechnet `npm run ueberblick` den Fortschritt. Die *Priorität* ordnet dagegen Epics und Features im Feature Backlog.
+_Avoid_: Meilenstein, Epic (für ein Vorhaben)
+_English_: Roadmap
 
 **Prüfbremse**:
 Die Grenze, ab der der *Autopilot* nichts Neues holt: so viele seiner Tickets stehen in der Prüfspalte, ohne dass ihr Branch gemergt ist. Lokal je Rechner, ab Werk 5. In der Oberfläche „wartet auf Prüfung (n)“.
@@ -313,7 +431,7 @@ _Avoid_: fremd, remote (allein)
 _English_: On another machine
 
 **Frage offen**:
-Ergebnis eines Laufs des *Autopilots* ohne Fenster: Der *Orchestrator* hat eine Frage als `**Frage:**` ins Ticket geschrieben, gepusht und geendet, statt zu warten.
+Ergebnis eines Laufs des *Autopilots*, dessen Frage niemand in der Inbox beantworten kann, etwa ohne Fenster oder mit abgeschalteter Inbox: Der *Orchestrator* hat sie als `**Frage:**` ins Ticket geschrieben und geendet, statt zu warten. Sonst stellt Minimap die Frage in der Inbox, und der Lauf *wartet auf Entscheidung*, bis die Antwort ihn fortsetzt.
 _Avoid_: blockiert (das ist ein offener Blocker)
 _English_: Question open
 
@@ -406,7 +524,7 @@ Eine Auswertung des **Mini-Brains** zu genau einem Ereignis, als reine Funktion.
 _English_: tick
 
 **Agenten-API**:
-Die öffentliche, versionierte Schnittstelle, über die Agenten mit Minimap arbeiten: ein Katalog von Operationen nach Anwendungsfällen (`view.show`). Daraus entstehen die MCP-Werkzeuge des Servers `minimap` und die Befehle der CLI `minimap`. Der interne Vertrag ist etwas anderes. ADR 0034.
+Die öffentliche, versionierte Schnittstelle, über die Agenten mit Minimap arbeiten: ein Katalog von Operationen nach Anwendungsfällen (`view.show`). Daraus entstehen die MCP-Werkzeuge des einen Servers `minimap` und die Befehle der CLI `minimap`. Auch Erweiterungen tragen Operationen bei, etwa die Interaktionsseiten (`interactions.create`). Der interne Vertrag ist etwas anderes. ADR 0034, ADR 0047.
 _English_: agent API
 
 **Aufrufer** (Agenten-API):
@@ -421,6 +539,14 @@ _English_: view
 Ein Bild des Fensters, so wie der Nutzer es sieht (`view.capture`). Minimap speichert es nicht.
 _English_: glance
 
+**Steuern** (Agenten-API):
+Einem Nutzer etwas zeigen, mit der gleichnamigen Stufe des **Zugriffs**: eine Ansicht, Datei, Session oder ein Ticket öffnen, zurückgehen, eine Stelle markieren. Nie tippen, senden, anhängen, fortsetzen oder freigeben.
+_English_: control
+
+**Vorschlag** (Agenten-API):
+Was statt eines Wechsels der Ansicht erscheint, wenn ein **Aufrufer** steuert, während der Nutzer arbeitet: eine leise Zeile mit „Öffnen“, höchstens eine je Fenster.
+_English_: suggestion
+
 **Zugriff** (Agenten-API):
 Die Stufe, die ein **Aufrufer** für eine Umgebung hat: Aus, Ansicht, Sehen oder Steuern. Erteilt vom Nutzer, mit Frist für Sehen und Steuern, jederzeit widerrufbar.
 _Avoid_: Freigabe (die einer Session für Befehle und Dateien)
@@ -429,6 +555,10 @@ _English_: access
 **Agentenauftrag** (Agents):
 Eine abgegrenzte Aufgabe für einen Agenten in einem Projektordner. Der Auftrag kann auf eine Rückfrage oder Freigabe warten und umfasst gegebenenfalls mehrere Ausführungsversuche.
 _English_: Agent run
+
+**Harness** (intern, _English_: harness):
+Alles, was ein Agent außer dem Modell bekommt: Beschreibung der Umgebung, Kontext, Werkzeuge, Rechte, Grenzen, Zähler, Ereignisse und die Steuerung durch den Menschen. Minimap trägt den Harness rund um die Schleife des Anbieters und baut keine eigene (Bereich `agent-harness`, agent-harness/01). Nur ein interner Begriff, nie in der Oberfläche. Nicht gemeint: die Testumgebung der Tests (dort weiter „Testumgebung“) und die Schleife eines Anbieters. Ein **Agentenauftrag** ist eine Aufgabe innerhalb des Harness, die Laufzeit einer Session ihre konkrete Ausführung.
+_Avoid_: Framework, Agent-Runtime (für das Ganze)
 
 **Konsultation** (Agents):
 Ein Agent holt zu einer bestimmten Frage einen zweiten Agenten hinzu und bleibt für die ursprüngliche Aufgabe verantwortlich. Der hinzugezogene Agent erhält den dafür freigegebenen Ausschnitt.
@@ -498,10 +628,27 @@ Eine *Nachricht* an genau einen Empfänger, mit eigenem Zustand: *wartet*, *wart
 _Avoid_: läuft, frei, fertig (für Zustellungen); Lesebestätigung
 _English_: Delivery: *queued*, *awaiting approval*, *in progress*, *done*, *failed*, *unclear*, *halted*, *canceled*
 
+**Bündel** (Agent Inbox):
+Mehrere kurz aufeinander folgende *Nachrichten* eines Chats an denselben *Agenten*, die der *Zusteller* in einem Turn übergibt. In einem Chat mit gemeinsamem Protokoll (V2) enthält es nur Nachrichten desselben Absenders. Es startet nach 20 Sekunden Ruhe, spätestens nach 60 Sekunden, ab 20 Nachrichten oder sobald etwas Dringendes dabei ist. Es zählt je Kette als eine Aktivierung; jede Nachricht behält ihre eigene *Zustellung* mit ihrem Ausgang.
+_Avoid_: Stapel, Batch, Sammelnachricht
+_English_: Bundle
+
 **Zusteller**:
 Der Teil der Inbox im Hauptprozess, der neue *Nachrichten* erkennt, *Zustellungen* im Journal anlegt und je Zustellung einen kurzen Turn (`claude -p --resume`) für den *Agenten* startet. Einer je Umgebung; er lebt, solange ein Fenster der Umgebung offen ist. Anders als der *Wächter* ruft er selbst ein Modell auf. Nur in Code und Doku.
 _Avoid_: Worker, Scheduler, Wächter
 _English_: Dispatcher (Code)
+
+**Sandbox-Projekt** (_English_: sandbox project):
+Ein Wegwerf-Projekt, das Minimap auf Klick („Sandbox-Projekt“ auf der Startseite und im Ordnerumschalter) im **Sandbox-Ordner** anlegt, eingerichtet wie nach „Projekt einrichten …“ und mit Git, und beim Beenden der App wieder löscht; mit Änderungen oder laufender Session erst nach Rückfrage, „Sandbox löschen …“ löscht es jederzeit, „Behalten …“ macht es zu einem gewöhnlichen Ordner. Erkennbar an `.minimap/sandbox.json` und überall am Chip **Sandbox**. Spec `.scratch/sandbox-projekt/`, [ADR 0048](docs/adr/0048-sandbox-projekte-im-eigenen-ordner.md).
+_Avoid_: Sandbox allein (das ist auch der *Sandbox-Modus* von Codex, die Rechte eines Agenten), Temp-Projekt, Demo
+_English_: Sandbox project. _Not_: Temp project, Demo
+
+**Sandbox-Ordner** (_English_: sandbox folder):
+Der lokale Ordner je Profil, in dem Minimap seine Sandbox-Projekte und deren Worktrees anlegt (Windows `%LOCALAPPDATA%\Minimap\Sandboxes\`, macOS `~/Library/Application Support/Minimap/Sandboxes/`, Linux `~/.local/share/minimap/sandboxes/`); nicht der Temp-Ordner des Systems. Minimap löscht nur darin.
+_Avoid_: Temp-Ordner
+
+**Verwaist** (eines Sandbox-Projekts; _English_: orphaned):
+Das Zustandswort einer Sandbox mit Änderungen, die beim Start keine laufende Instanz hält, meist nach einem Absturz; sie steht zuerst auf der Startseite mit „Behalten …“ und „Löschen“. **Nicht gelöscht** heißt eine, deren Löschen scheiterte, etwa weil dort eine Session außerhalb von Minimap lief. Nicht zu verwechseln mit *Festgefahren* beim Autopilot.
 
 **Einrichtung**:
 Was „Projekt einrichten …“ in einer Umgebung anlegt, damit Agenten darin arbeiten können: die Agenten-Datei (`AGENTS.md` mit Inhalt und `CLAUDE.md` mit nur `@AGENTS.md`, oder ein gekennzeichneter Minimap-Abschnitt in einer vorhandenen, die noch nicht auf `docs/agents/` verweist), `GLOSSARY.md`, die Anleitungen unter `docs/agents/`, `docs/adr/README.md`, den Ticket-Ordner mit dem Feature „Erste Schritte“ (nur, wenn er noch keines hat), `.minimap/workflow.json` und die Startvorlagen. Die Inhalte sind eine allgemeine Abschrift der Anleitungen von Minimap selbst (`src/shared/setup/content/`). Beim ersten Öffnen eines nicht eingerichteten Ordners geht der Dialog einmal von selbst auf. Nur nach Bestätigung im Dialog, und nur was fehlt: Vorhandenes bleibt unverändert. Die Inhalte kommen aus eingebauten Vorlagen in der Sprache, die der Dialog wählt (vorbelegt mit der der App); eine gleichnamige Datei in `setup-templates/` im Benutzerdatenordner ersetzt eine eingebaute. Im Code `src/main/setup/`.
@@ -524,11 +671,22 @@ _Avoid_: Hälfte (das frühere Modell mit höchstens zwei), Kachel (die steht im
 **Workspace** (_English_: Workspace):
 Die Ansicht im Hauptbereich, in der der Nutzer in einem oder mehreren Feldern mit Sessions und Dateien arbeitet. „Workspace“ über „Alle Sessions“ zeigt die Zahl der Felder und öffnet die aktuelle Anordnung. Aus der Session-Übersicht führen der Bereich Workspace im Ribbon, „Gehe zu › Workspace“ und die Liste der Workspaces in der Seitenleiste zurück in den Workspace; einen eigenen Knopf im Raster gibt es nicht mehr.
 
+**Tab** (_English_: tab):
+Ein Eintrag der Leiste über dem Hauptbereich (`TabBar.vue`, [ADR 0049](docs/adr/0049-tabs-im-hauptbereich.md), Plan `.scratch/app-rahmen/specs/tabs.md`). Ein Tab hält eine Ansicht des Hauptbereichs: einen Workspace mit seiner Anordnung oder eine Seite, auch eine Session oder Datei allein. Jede Session, Datei und Seite steht in höchstens einem Tab; erneutes Öffnen bringt ihren Tab nach vorn. Gezeichnet wird der vordere Tab, dahinter bleibt der zuletzt gezeigte Workspace montiert. Tabs gehören zum Fenster des Ordners und werden je Ordner gemerkt. Am Tab steht nur „braucht dich“, als Punkt und Wort. Innerhalb eines Felds gibt es keine Tabs. Die Leiste ist `src/renderer/src/components/frame/TabBar.vue`.
+_Avoid_: Reiter, Registerkarte, Ansicht (allein)
+
+**Workspace-Tab** (_English_: workspace tab):
+Ein Tab, der einen Workspace hält. Er bleibt, bis man ihn schließt; nichts ersetzt seinen Inhalt. Unbenannt heißt er „Workspace n“ und verwirft seine Anordnung beim Schließen; „Als Workspace speichern …“ nimmt ihn in die Bibliothek der gespeicherten Workspaces. Löst die „Aktuelle Anordnung“ als eigenen Eintrag ab.
+
+**Loser Tab** (_English_: temporary tab):
+Der eine Tab, dessen Inhalt ersetzt wird, wenn Ribbon, Seitenleiste, Suche, Kachel oder Explorer etwas öffnen; sein Titel steht kursiv. „Tab behalten“ macht ihn fest, Teilen macht ihn zum Workspace-Tab. Löst die Detailansicht als eigene Betriebsart ab (app-rahmen/92).
+_Avoid_: Vorschau-Tab (die Vorschau zeigt Dateien), temporärer Tab
+
 **Detailansicht** (_English_: Item detail):
-Zeigt eine Session oder ein Terminal aus der Session-Übersicht oder der Seitenleiste oder eine Datei aus dem Explorer im ganzen Hauptbereich. Die Anordnung des Workspace bleibt dabei erhalten. Diffs und Remote-Branches aus der Git-Leiste erscheinen so als Overlay über der Ansicht davor (`showOverlay`): Ein weiterer Klick ersetzt den Inhalt, ✕ oder Esc führen zur Ansicht davor zurück, Teilen übernimmt es als Feld in die Anordnung.
+Abgelöst durch den **losen Tab** (app-rahmen/92): Was hier stand, zeigt heute der lose Tab. Zeigt eine Session oder ein Terminal aus der Session-Übersicht oder der Seitenleiste oder eine Datei aus dem Explorer im ganzen Hauptbereich. Die Anordnung des Workspace bleibt dabei erhalten. Diffs und Remote-Branches aus der Git-Leiste erscheinen so als Overlay über der Ansicht davor (`showOverlay`): Ein weiterer Klick ersetzt den Inhalt, ✕ oder Esc führen zur Ansicht davor zurück, Teilen übernimmt es als Feld in die Anordnung.
 
 **Anordnung** (_English_: Layout):
-Die Aufteilung der Felder im Workspace und die Auswahl des aktiven Felds. Mit einem Feld erscheint der Workspace im Vollbild. Minimap merkt sich die Anordnung je Umgebung in `layouts.json` im Benutzerdatenordner. Keine Tabs.
+Die Aufteilung der Felder im Workspace und die Auswahl des aktiven Felds. Mit einem Feld erscheint der Workspace im Vollbild. Minimap merkt sich die Anordnung je Umgebung in `layouts.json` im Benutzerdatenordner. Keine Tabs innerhalb eines Felds; mit den Tabs im Hauptbereich (`TabBar.vue`, [ADR 0049](docs/adr/0049-tabs-im-hauptbereich.md)) hat jeder **Workspace-Tab** seine eigene Anordnung.
 _Avoid_: Split, geteilte Ansicht, Layout im Deutschen
 
 **Git-Leiste**:
@@ -547,7 +705,7 @@ _Avoid_: Activity Bar, Symbolleiste, Navigationsleiste
 
 **Ribbon-Bereich** (_English_: ribbon area):
 Ein Eintrag des Ribbons, ohne eigene Wahl in dieser Reihenfolge: Workspace, Feature Backlog, Inbox, Workflows, Dateien, Worktrees, Studio. Ein ausgeblendeter Bereich fehlt nur im Ribbon; „Gehe zu“, Suche und Kürzel öffnen ihn weiter. Der frühere Bereich Sessions ist im Workspace aufgegangen; ein gemerktes `sessions` gilt als Workspace, in Reihenfolge und Ausblenden fällt es weg. Jeder hat seinen Inhalt in der Seitenleiste und einen Befehl unter „Gehe zu“; alle außer Dateien und Worktrees haben eine Übersichtsseite im Hauptbereich. Die Seitenleiste merkt sich den gewählten je Ordner (`sidebarTabs`), ohne gemerkten gilt Workspace. Öffnet der Hauptbereich die Übersicht eines anderen Bereichs, etwa über „Gehe zu“, die Suche oder Zurück, folgt der gewählte, außer Dateien oder Worktrees sind gewählt. Oben in der Seitenleiste steht die Kopfzeile des Bereichs: sein Name und höchstens seine Aktionen. Im Workspace steht neben dem Namen der aktive Workspace als Text mit Chevron, der den Umschalter mit allen Workspaces öffnet (früher in der Statusleiste); das Plus „Neuer Workspace …“ speichert die aktuelle Anordnung unter neuem Namen als Workspace und macht ihn aktiv (ohne Anordnung ist es aus). Beim Abschnitt Sessions des Workspace, bei Feature Backlog, Inbox, Workflows und Studio führt der Name zur Übersicht, mit einem Pfeil zurück davor, solange ein Eintrag offen ist (`SidebarHeading.vue`, `src/renderer/src/frame/sidebar-heading.ts`). Darunter listet Workspace seine Workspaces (Aktuelle Anordnung, ungespeicherte Ansicht, gespeicherte Ansichten; nicht die Vorlagen), unter dem aktiven eingerückt die Felder seiner Anordnung, und darunter den Session-Baum; Feature Backlog die sichtbaren Features, Inbox zuerst „Braucht dich“ und dann die übrigen Unterhaltungen, Workflows die Workflows mit ihren laufenden Läufen; ein Klick öffnet den Eintrag im Hauptbereich (`SidebarPlaceList.vue`, `src/renderer/src/frame/sidebar-lists.ts`, `src/renderer/src/frame/sidebar-activity-rows.ts`). Auch eine Nutzer-Erweiterung kann Bereiche bringen (`contributes.ribbonAreas`, erweiterungen/29): Sie heißen `<id>.<bereich>`, ihre Liste lädt mit dem Bündel erst beim ersten Öffnen. Im Code `RibbonArea` (`src/shared/ribbon-areas.ts`). Wo der Ribbon gemeint ist, darf es kurz „Bereich des Ribbons“ heißen, nie „Bereich“ allein: Das ist ein Ordner unter `.scratch/` (siehe *Feature*).
-_Avoid_: Bereich (allein), Reiter (so hießen die vier Einträge des früheren Umschalters), Tab, Ort
+_Avoid_: Bereich (allein), Reiter (so hießen die vier Einträge des früheren Umschalters), Tab (das ist ein Eintrag der Leiste über dem Hauptbereich, siehe *Tab*), Ort
 
 **Seite Einstellungen** (_English_: Settings page):
 Die Seite im Hauptbereich hinter **Einstellungen** unten im Ribbon und „Gehe zu“ (Cmd+, bzw. Strg+,). Sie zeigt genau einen **Abschnitt**; die Gruppen Allgemein, Dokumente, Anbieter, Inbox (solange die Erweiterung läuft), Autopilot, Workflow, Erweiterungen und MCP-Server haben je einen oder mehrere Abschnitte (Anbieter: Vorgaben, Verbindungen und Diagnose; Workflow: Board, Vorlagen). Der Titel nennt „Gruppe / Abschnitt“, ein Abschnitt nur für den geöffneten Ordner trägt „Dieser Ordner · <Name>“. Solange sie steht, zeigt die Seitenleiste den Filter und ihre **Gliederung**: die Gruppen, die des gezeigten Abschnitts mit ihren Unterpunkten; ohne Gliederung stehen Filter und Auswahlfeld oben auf der Seite. Innerer Zustand (Breiten, gemerkte Bereiche, Darstellungsumschalter) steht nicht darauf. Gruppen und Abschnitte in `src/renderer/src/settings/settings-sections.ts`, die Seite `src/renderer/src/components/settings/SettingsPage.vue` (app-rahmen/84).

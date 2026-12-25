@@ -1,3 +1,4 @@
+import { inboxProgram } from '../inbox-program'
 import { lstat, open, readFile } from 'node:fs/promises'
 import { isAbsolute, join } from 'node:path'
 import {
@@ -15,7 +16,10 @@ import {
 } from 'valibot'
 import { parsedJson } from '../../../shared/workflow/repo-config'
 import type { HostPlatform } from '../../ports/host-platform'
-import { savedBackgroundOptions } from './background-options'
+import type { ClaudeDefaults } from '../../../shared/new-session'
+import { savedBackgroundOptions, type BackgroundJob, type SavedOptions } from './background-options'
+import type { HooksFolders } from '../../ports/local-tools'
+import { hooksFoldersOn } from '../git-cli/hooks-folders'
 
 const rules = optional(array(pipe(string(), maxLength(2048))))
 const userPolicy = object({
@@ -33,15 +37,23 @@ const userPolicy = object({
 })
 
 type Places = Pick<HostPlatform, 'claudeDir' | 'managedSettingsDir'> &
-  Partial<Pick<HostPlatform, 'shellVariables' | 'id'>>
+  Partial<Pick<HostPlatform, 'shellVariables' | 'id' | 'runGit'>>
+
+/** Was in `folder` nach den Einstellungen von Claude Code gilt (`SessionPreferences.claudeDefaults`). */
+export type ClaudeDefaultsOf = (
+  folder: string,
+  variables: { CLAUDE_CONFIG_DIR: string }
+) => Promise<Pick<ClaudeDefaults, 'permissionMode'>>
 
 export interface ClaudeTurnSettings {
   available(): Promise<boolean>
   /** Das mitgelieferte Programm für verwaltete MCP-Werkzeuge eines Zugs (`managedMcp`, heute das der Inbox). */
   managedMcpCommand?(): Promise<string | undefined>
   permissions(): Promise<object | undefined>
-  /** `modes`: die Modi des wirksamen Aufrufs von `claude.turn`, mit denen die Session gestartet sein darf. */
-  savedBackgroundOptions?(attachId: string, sessionId: string, cwd: string, modes: readonly string[]): Promise<boolean>
+  /** Ob sich die Hintergrund-Session mit ihren gespeicherten Startoptionen fortsetzen ließe (agent-inbox/62). */
+  savedBackgroundOptions?(job: BackgroundJob, defaults?: ClaudeDefaultsOf): Promise<SavedOptions>
+  /** Die Ordner aus `core.hooksPath` im Arbeitsordner; dort schreibt kein Turn mit `workspace`. */
+  hooksFolders?: HooksFolders
 }
 
 async function absent(file: string): Promise<boolean> {
@@ -84,16 +96,13 @@ export function claudeTurnSettings(platform: Places): ClaudeTurnSettings {
   }
 
   return {
-    async managedMcpCommand() {
-      const base = process.resourcesPath
-      if (!platform.id || !base || !isAbsolute(base)) return
-      const file = join(base, 'bin', platform.id === 'win32' ? 'minimap-inbox.exe' : 'minimap-inbox')
-      const info = await lstat(file).catch(() => undefined)
-      if (info?.isFile()) return file
-    },
-    async savedBackgroundOptions(attachId, sessionId, cwd, modes) {
+    ...(platform.runGit && { hooksFolders: hooksFoldersOn({ runGit: platform.runGit }) }),
+    managedMcpCommand: () => inboxProgram(platform.id),
+    async savedBackgroundOptions(job, defaults) {
       const folder = await configDir()
-      return folder !== undefined && savedBackgroundOptions(folder, attachId, sessionId, cwd, modes)
+      if (folder === undefined) return { reason: 'session-options-unreadable' }
+      const defaultMode = async () => (await defaults?.(job.cwd, { CLAUDE_CONFIG_DIR: folder }))?.permissionMode
+      return savedBackgroundOptions(folder, job, defaultMode)
     },
     async available() {
       const user = await configDir()

@@ -54,7 +54,14 @@ export const menu = {
     paneLeft: 'Feld links',
     paneRight: 'Feld rechts',
     paneUp: 'Feld darüber',
-    paneDown: 'Feld darunter'
+    paneDown: 'Feld darunter',
+    nextTab: 'Nächster Tab',
+    previousTab: 'Voriger Tab',
+    lastTab: 'Letzter Tab',
+    newTab: 'Neuer Workspace-Tab',
+    closeTab: 'Tab schließen',
+    moveTabLeft: 'Tab nach links verschieben',
+    moveTabRight: 'Tab nach rechts verschieben'
   },
   edit: {
     label: 'Bearbeiten',

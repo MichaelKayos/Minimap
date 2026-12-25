@@ -8,7 +8,7 @@
 //   npm run live -- shot kopf --selector=header.bar
 //   npm run live -- sessions        # an welche laufenden Sessions sich die App hängt
 //   npm run live -- stop
-import { spawn, spawnSync } from 'node:child_process'
+import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { existsSync, openSync, readFileSync } from 'node:fs'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
@@ -107,6 +107,8 @@ async function start() {
   if (readState()) fail('Es läuft schon eine Live-App (`npm run live -- status`), erst `stop`.')
   const options = startOptions(flags)
   if (await reachable(options.port)) fail(`Port ${options.port} ist belegt: --port=<anderer>.`)
+  // Die Handyseite von Remote Control baut electron-vite nicht mit (vite.config.phone.ts).
+  execFileSync(process.execPath, [join(repo, 'scripts', 'package', 'phone-bundle.mjs')], { cwd: repo, stdio: 'ignore' })
   const shots = join(root, 'shots')
   await mkdir(shots, { recursive: true })
   const profile = await prepareProfile(options)

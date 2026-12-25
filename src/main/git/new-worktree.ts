@@ -24,8 +24,8 @@ import { gitMessageOf } from '../../shared/git/git-message'
 import { commitCountOf, currentBranchOf } from '../../shared/git/worktree-output'
 import { worktreeName } from '../../shared/git/worktrees'
 import type { NewWorktreeFailure, TicketCopy } from '../../shared/git/worktree-preparation'
-import type { NewWorktreeResult } from '../ports/git-worktrees'
-import type { WorktreeForm, WorktreeRequest } from '../../shared/new-session'
+import type { NewWorktreeRequest, NewWorktreeResult } from '../ports/git-worktrees'
+import type { WorktreeForm } from '../../shared/new-session'
 import { isRelativeInside, sameFolder, type PathPlatform } from '../../shared/path-containment'
 import type { GitCli, GitRun } from '../ports/git-cli'
 import type { WorktreeFiles } from '../ports/git-files'
@@ -188,7 +188,13 @@ async function failedAdd(
  * keine eigenen Commits hat (wie Q42); sonst bleibt er. Der Name war vor dem
  * Anlegen frei, also ist er aus diesem Start.
  */
-async function dropFreshBranch(environmentPath: string, branch: string, base: string, cli: GitCli): Promise<void> {
+async function dropFreshBranch(
+  environmentPath: string,
+  { branch, base, existing }: Parameters<GitCli['addWorktree']>[1],
+  cli: GitCli
+): Promise<void> {
+  // Einen Branch, den es schon gab, löscht ein Abbruch nie (workflows/74).
+  if (existing) return
   if (commitCountOf(await cli.countCommits(environmentPath, base, branch)) === 0)
     await cli.forceDeleteBranch(environmentPath, branch)
 }
@@ -220,7 +226,7 @@ async function copyTicket(
  */
 export async function createWorktree(
   environmentPath: string,
-  request: Extract<WorktreeRequest, { kind: 'new' }> & { packageTitle?: string; pullRequestBranch?: string },
+  request: NewWorktreeRequest,
   sources: NewWorktreeSources,
   memory: Pick<WorktreeMemory, 'remember'>,
   signal?: AbortSignal,
@@ -243,18 +249,19 @@ export async function createWorktree(
     { platform: sources.platform, location }
   )
   if (!names || !previewMatches(names, request.expected)) return { reason: 'exists' }
-  const branch = preferredBranch(names.branch, request.pullRequestBranch, branches)
+  const branch = preferredBranch(names.branch, request, branches)
   if (!branch) return { reason: 'exists' }
   const added = { path: names.path, branch, base: request.base }
   // Ohne Signal kein drittes Argument: Der Aufruf bleibt, wie er war.
-  const run = await sources.cli.addWorktree(environmentPath, added, ...(signal ? [signal] : []))
+  const wanted = { ...added, ...(request.existingBranch && { existing: true }) }
+  const run = await sources.cli.addWorktree(environmentPath, wanted, ...(signal ? [signal] : []))
   const remembered = { owner: worktreeOwnerOf(purpose), base: request.base }
   const remember = () => memory.remember(environmentPath, names.path, remembered)
   const cancelled = signal?.aborted === true
   if ('reason' in run || run.exitCode !== 0) {
     const failed = await failedAdd(environmentPath, { path: names.path, run, remember, cancelled }, sources)
     if (!cancelled || failed.reason === 'incomplete') return failed
-    await dropFreshBranch(environmentPath, branch, request.base, sources.cli)
+    await dropFreshBranch(environmentPath, wanted, sources.cli)
     return { reason: 'cancelled' }
   }
   memory.remember(environmentPath, names.path, { ...remembered, ...automaticOrigin(origin, branch) })
@@ -269,8 +276,9 @@ function relativeTicket(ticket: string | undefined) {
   return ticket !== undefined && isRelativeInside(ticket) ? ticket : undefined
 }
 
-function preferredBranch(fallback: string, requested: string | undefined, taken: string[]) {
-  const branch = requested ?? fallback
+function preferredBranch(fallback: string, request: NewWorktreeRequest, taken: string[]) {
+  if (request.existingBranch) return request.pullRequestBranch
+  const branch = request.pullRequestBranch ?? fallback
   return taken.includes(branch) ? undefined : branch
 }
 function automaticOrigin(origin: 'autopilot' | undefined, branch: string) {

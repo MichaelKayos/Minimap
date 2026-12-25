@@ -69,9 +69,9 @@ describe.each(FILES)('Workflow %s', (id) => {
   })
 
   it('verlangt von keiner neuen Session mehr Rechte, als die App ihr gibt', () => {
-    // `localAuthority` in src/main/app/workflow-actors.ts: Eine neue Session bekommt höchstens „edit“.
+    // `localAuthority` in src/main/app/workflow-actors.ts: Eine neue Session bekommt höchstens „workspace“, gespeichert auch als „edit“.
     for (const node of def.nodes.filter((n) => n.kind === 'prompt'))
-      expect(text(node.settings?.['rights']), node.id).toMatch(/^(?:read-only|edit)$/u)
+      expect(text(node.settings?.['rights']), node.id).toMatch(/^(?:read-only|edit|workspace)$/u)
   })
 
   it('hält jede Entscheidung über ein Gate fest, bevor sie wirkt', () => {

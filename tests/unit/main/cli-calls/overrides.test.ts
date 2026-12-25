@@ -9,12 +9,15 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createAppData } from '@src/main/adapters/app-data'
-import { createCliCallOverrides, createCliCalls, createProgramLookup } from '@src/main/cli-calls'
+import { createCliCallOverrides, createCliCalls, createCliCallStore, createProgramLookup } from '@src/main/cli-calls'
 import type { AgentCli } from '@src/main/ports/agent-cli'
+import type { ClaudeProcess } from '@src/main/ports/claude-cli'
 import { APP_FILES, type AppData } from '@src/main/ports/app-data'
 import { createSettings } from '@src/main/settings'
 import { composeCall } from '@src/shared/cli-calls/compose'
-import { pipeOnly } from '@tests/fakes/cli-calls'
+import { cliCallsOn, pipeOnly } from '@tests/fakes/cli-calls'
+
+type Print = NonNullable<ClaudeProcess['printClaude']>
 
 const FIXTURES = join(import.meta.dirname, '../../../../fixtures/cli-aufrufe/cli-calls-json')
 
@@ -32,8 +35,9 @@ afterEach(() => rmSync(folder, { recursive: true, force: true }))
 const fixture = (name: string, file: string = APP_FILES.cliCalls) =>
   copyFileSync(join(FIXTURES, name), join(folder, file))
 const stored = () => JSON.parse(readFileSync(join(folder, APP_FILES.cliCalls), 'utf8')) as Record<string, unknown>
+const store = () => createCliCallStore(jsonCallFiles(data).cliCalls, log)
 const service = (legacySafeMode?: { get(): boolean; clear(): void }) =>
-  createCliCallOverrides({ file: jsonCallFiles(data).cliCalls, log, ...(legacySafeMode && { legacySafeMode }) })
+  createCliCallOverrides({ store: store(), ...(legacySafeMode && { legacySafeMode }) })
 
 const chat = {
   values: { tools: { value: 'Read' }, 'permission-mode': { value: 'default' }, 'session-id': { value: 's' } },
@@ -69,10 +73,15 @@ describe('Abweichungen lesen (cli-aufrufe/08)', () => {
     fixture('paths-kaputt.json')
     expect(service().of('claude.chat')).toEqual({})
     expect(log.info).toHaveBeenCalledWith('cli-calls.invalid', { reason: 'shape' })
-    const programs = { find: vi.fn(async () => undefined), version: vi.fn(), identity: vi.fn(async () => undefined) }
-    expect(createProgramLookup({ files: jsonCallFiles(data), programs, log }).chosen('claude')).toBe(
-      '/usr/local/bin/claude'
-    )
+    const programs = {
+      find: vi.fn(async () => undefined),
+      version: vi.fn(),
+      help: vi.fn(),
+      identity: vi.fn(async () => undefined)
+    }
+    expect(
+      createProgramLookup({ store: store(), legacyCodex: jsonCallFiles(data).legacyCodex, programs }).chosen('claude')
+    ).toBe('/usr/local/bin/claude')
   })
 })
 
@@ -153,6 +162,66 @@ describe('Ändern und Zurücksetzen (cli-aufrufe/08)', () => {
   })
 })
 
+describe('Gleich der Vorgabe heißt zurücksetzen (cli-aufrufe/55)', () => {
+  it.each([
+    [
+      'einem Wert',
+      { part: 'entry', entry: 'setting-sources', value: { value: 'user' } },
+      { part: 'entry', entry: 'setting-sources', value: { value: '' } }
+    ],
+    [
+      'einem Profil',
+      { part: 'profile', profile: 'workspace', entry: 'permission-mode', value: { value: 'auto' } },
+      { part: 'profile', profile: 'workspace', entry: 'permission-mode', value: { value: 'acceptEdits' } }
+    ]
+  ] as const)('bei %s bleibt keine Abweichung in der Datei', (_name, other, fallback) => {
+    const overrides = service()
+    overrides.set('claude.chat', other)
+    expect(stored()['paths']).toBeDefined()
+    expect(overrides.set('claude.chat', fallback)).toEqual({ saved: true })
+    expect(stored()['paths']).toBeUndefined()
+  })
+})
+
+describe('Abgesicherter Modus auf allen Wegen (cli-aufrufe/55)', () => {
+  const paths = ['claude.chat', 'claude.sealed-review', 'claude.probe', 'claude.quota']
+
+  it('schreibt einmal, meldet einmal alle Wege und lässt die übrigen Werte', () => {
+    const overrides = service()
+    overrides.set('claude.chat', { part: 'entry', entry: 'no-chrome', value: 'absent' })
+    const changed = vi.fn()
+    overrides.onChanged(changed)
+    const update = vi.spyOn(data, 'update')
+    expect(overrides.setSafeMode(true)).toEqual({ saved: true })
+    expect(update).toHaveBeenCalledTimes(1)
+    expect(changed.mock.calls).toEqual([[paths]])
+    expect(overrides.safeModeState()).toBe('on')
+    expect(overrides.of('claude.chat').entries).toEqual({ 'no-chrome': 'absent', 'safe-mode': 'present' })
+    expect(overrides.setSafeMode(false)).toEqual({ saved: true })
+    expect(overrides.safeModeState()).toBe('off')
+    expect(stored()['paths']).toEqual({ 'claude.chat': { entries: { 'no-chrome': 'absent' } } })
+  })
+
+  it('scheitert das Schreiben, gilt er auf keinem Weg, und nichts wird gemeldet', () => {
+    const overrides = service()
+    const changed = vi.fn()
+    overrides.onChanged(changed)
+    vi.spyOn(data, 'update').mockReturnValue({ ok: false, reason: 'io' })
+    expect(overrides.setSafeMode(true)).toEqual({ reason: 'unsaved' })
+    expect(changed).not.toHaveBeenCalled()
+    expect(paths.map((path) => overrides.of(path))).toEqual([{}, {}, {}, {}])
+    expect(overrides.safeModeState()).toBe('off')
+  })
+
+  it('nennt einen gemischten Stand; der Schalter setzt dann alle', () => {
+    const overrides = service()
+    overrides.set('claude.probe', { part: 'entry', entry: 'safe-mode', value: 'present' })
+    expect(overrides.safeModeState()).toBe('mixed')
+    overrides.setSafeMode(true)
+    expect(overrides.safeModeState()).toBe('on')
+  })
+})
+
 describe('Migration von claudeSafeMode (cli-aufrufe/08)', () => {
   it('Datei mit claudeSafeMode: true ergibt --safe-mode in Chat, Prüfung, Proben und Kontingent; danach gilt nur cli-calls.json', () => {
     fixture('settings-safe-mode-2026-12.json', APP_FILES.settings)
@@ -218,11 +287,13 @@ describe('Wirkung auf den nächsten Start (cli-aufrufe/08)', () => {
     const overrides = service()
     overrides.set('claude.turn', { part: 'extra', args: ['--erfunden'] })
     let help = 'Usage: claude [options]\n  --add-dir <dirs>\n'
-    const spawn = vi.fn<AgentCli['spawn']>(async (plan, _options, stdout) => {
-      if (plan.args.includes('--help')) stdout(help)
+    const printClaude = vi.fn<Print>(async (args, _options, stdout) => {
+      if (args.includes('--help')) stdout(help)
       return { exitCode: 0, stderr: '' }
     })
-    const calls = createCliCalls(pipeOnly(spawn), (path) => overrides.of(path))
+    // Je Dienst eine eigene Programmsuche, sie merkt sich die gelesene Hilfe (cli-aufrufe/49).
+    const callsOver = () => cliCallsOn({ printClaude }, (path) => overrides.of(path))
+    const calls = callsOver()
     const turn = {
       values: { 'permission-mode': { value: 'plan' }, 'session-id': { value: 's' } },
       input: { kind: 'stdin-text', value: 'x' }
@@ -231,27 +302,27 @@ describe('Wirkung auf den nächsten Start (cli-aufrufe/08)', () => {
     expect(await calls.start('claude.turn', turn, options, () => {})).toEqual({ reason: 'flag-unknown' })
     overrides.set('claude.turn', { part: 'extra', args: ['--add-dir', '../docs'] })
     expect(await calls.start('claude.turn', turn, options, () => {})).toEqual({ exitCode: 0, stderr: '' })
-    expect(spawn.mock.calls.at(-1)![0].args).toEqual(expect.arrayContaining(['--add-dir', '../docs']))
+    expect(printClaude.mock.calls.at(-1)![0]).toEqual(expect.arrayContaining(['--add-dir', '../docs']))
     help = ''
     overrides.set('claude.turn', { part: 'extra', args: ['--erfunden'] })
-    expect(await calls.start('claude.turn', turn, options, () => {})).toEqual({ exitCode: 0, stderr: '' })
+    expect(await callsOver().start('claude.turn', turn, options, () => {})).toEqual({ exitCode: 0, stderr: '' })
   })
 
   it('die Hilfe für diese Prüfung fragt die Probe mit ihren Abweichungen, auch mit --safe-mode (Q29)', async () => {
     const overrides = service()
     overrides.set('claude.turn', { part: 'extra', args: ['--add-dir', '../docs'] })
     overrides.set('claude.probe', { part: 'entry', entry: 'safe-mode', value: 'present' })
-    const spawn = vi.fn<AgentCli['spawn']>(async (plan, _options, stdout) => {
-      if (plan.args.includes('--help')) stdout('Usage: claude [options]\n  --add-dir <dirs>\n')
+    const printClaude = vi.fn<Print>(async (args, _options, stdout) => {
+      if (args.includes('--help')) stdout('Usage: claude [options]\n  --add-dir <dirs>\n')
       return { exitCode: 0, stderr: '' }
     })
-    const calls = createCliCalls(pipeOnly(spawn), (path) => overrides.of(path))
+    const calls = cliCallsOn({ printClaude }, (path) => overrides.of(path))
     const turn = {
       values: { 'permission-mode': { value: 'plan' }, 'session-id': { value: 's' } },
       input: { kind: 'stdin-text', value: 'x' }
     } as const
     const options = { deadline: Date.now() + 1000, signal: new AbortController().signal }
     expect(await calls.start('claude.turn', turn, options, () => {})).toEqual({ exitCode: 0, stderr: '' })
-    expect(spawn.mock.calls[0]![0].args).toEqual(['--safe-mode', '--setting-sources', '', '--help'])
+    expect(printClaude.mock.calls[0]![0]).toEqual(['--safe-mode', '--setting-sources', '', '--help'])
   })
 })

@@ -1,7 +1,7 @@
 import { effectScope } from 'vue'
 import type { MinimapApi } from '../../../shared/contract'
 import { followOnce, useFollowers } from './use-followers'
-import { setLanguage } from './use-i18n'
+import { setLanguage } from './use-start-i18n'
 
 /**
  * Einmal beim Start der Oberfläche. Das Folgen liegt in einem eigenen Scope (architecture/100), den

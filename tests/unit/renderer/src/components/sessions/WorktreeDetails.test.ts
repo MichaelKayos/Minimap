@@ -2,7 +2,7 @@ import { flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import WorktreeDetails from '@src/renderer/src/components/sessions/WorktreeDetails.vue'
-import { useViewStore } from '@src/renderer/src/stores/view'
+import { useViewOpenStore } from '@src/renderer/src/stores/view-open'
 import { useWorktreesStore } from '@src/renderer/src/stores/worktrees'
 import { git } from '@src/shared/contract/git'
 import type { WorktreeDetails as Details } from '@src/shared/git/worktree-details'
@@ -126,7 +126,7 @@ describe('Ansicht eines Worktrees: was passiert ist (worktree-management/16)', (
     const { wrapper, api } = await open(() => details())
     const rows = wrapper.findAll('.file-row .path')
     expect(rows.map((row) => row.element.tagName)).toEqual(['BUTTON', 'SPAN', 'BUTTON'])
-    const opened = vi.spyOn(useViewStore(), 'open').mockResolvedValue(true)
+    const opened = vi.spyOn(useViewOpenStore(), 'open').mockResolvedValue(true)
     await rows[0]!.trigger('click')
     await flushPromises()
     expect(opened).toHaveBeenCalledWith({ kind: 'worktreeFile', path: 'src/karte.ts', worktree: PATH })
@@ -135,15 +135,15 @@ describe('Ansicht eines Worktrees: was passiert ist (worktree-management/16)', (
 
   it('im Hauptordner öffnet ein Klick die Vorschau', async () => {
     const { wrapper } = await open(() => details(), { path: null, views: [] })
-    const opened = vi.spyOn(useViewStore(), 'open').mockResolvedValue(true)
+    const opened = vi.spyOn(useViewOpenStore(), 'open').mockResolvedValue(true)
     await wrapper.get('.file-row button.path').trigger('click')
     expect(opened).toHaveBeenCalledWith({ kind: 'file', path: 'neu.txt' })
   })
 
   it('± hinter dem Namen öffnet den Diff statt der Datei, auch bei einer gelöschten (worktree-management/30)', async () => {
     const { wrapper } = await open(() => details())
-    const overlay = vi.spyOn(useViewStore(), 'showOverlay').mockResolvedValue(false)
-    const opened = vi.spyOn(useViewStore(), 'open')
+    const overlay = vi.spyOn(useViewOpenStore(), 'showOverlay').mockResolvedValue(false)
+    const opened = vi.spyOn(useViewOpenStore(), 'open')
     const buttons = wrapper.findAll('.diff-button')
     expect(buttons.map((one) => one.attributes('aria-label'))).toEqual([
       'Diff von src/karte.ts',

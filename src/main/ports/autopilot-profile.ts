@@ -2,6 +2,7 @@ import type { AutopilotConfig } from '../../shared/autopilot/config'
 import type { AutopilotMemory } from '../../shared/autopilot/watch'
 import type { AutopilotRun } from '../../shared/autopilot/runs'
 import type { AutopilotDecisionRuns } from './autopilot-decisions'
+import type { AutopilotQuestionRuns } from './autopilot-questions'
 
 type Failure = { reason: 'storage' } | undefined
 export interface AutopilotProfile {
@@ -17,4 +18,6 @@ export interface AutopilotProfile {
   }
   /** Die Entscheidungsläufe (agent-driven-interactions/22, Q47): Inbox-Koordinator schreibt, der Wächter liest. */
   decisions: AutopilotDecisionRuns
+  /** Die Rückfragen aus den Tickets (agent-inbox/13): Inbox-Koordinator schreibt, der Wächter liest. */
+  questions: AutopilotQuestionRuns
 }

@@ -145,7 +145,8 @@
         "from": "user",
         "to": "mini",
         "label": "beantwortet Frage",
-        "protocol": "UI"
+        "protocol": "UI",
+        "source": "src/main/ipc/routes/native.ts:12"
       },
       {
         "id": "hands",
@@ -751,6 +752,17 @@
       ],
       "path": "/views/0/links/2",
       "rule": "repeated_link"
+    },
+    {
+      "name": "Beleg einer Beziehung ohne Zeile",
+      "change": [
+        {
+          "pointer": "/relations/0/source",
+          "value": "src/main/index.ts"
+        }
+      ],
+      "path": "/relations/0/source",
+      "rule": "invalid_source"
     }
   ]
 }

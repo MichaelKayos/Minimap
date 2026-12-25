@@ -1,19 +1,18 @@
-import { execFile, spawn } from 'node:child_process'
-import { promisify } from 'node:util'
+import { spawn } from 'node:child_process'
 import { join } from 'node:path'
 import { mkdir, stat } from 'node:fs/promises'
 import { probeProtocol, qualified, type Evidence } from './protocol'
 import { createInterface } from 'node:readline'
 import { claimThread } from './thread-owner'
+import { killGroup, killWindowsTree } from '../platform/claude-print-process'
 import type { CheckoutOwners } from '../../ports/checkout-owners'
 import type { Disposable } from '../../ports/disposable'
 import type { SessionId } from '../../../shared/brands'
-import type { IssuedSessionServer, SessionServerFor } from '../../../shared/agent-api/session-server'
-import { codexProbeValues, codexServerValues } from '../../../shared/cli-calls/codex'
+import type { CodexAgentApi, IssuedSessionServer } from '../../../shared/agent-api/session-server'
+import { codexServerValues } from '../../../shared/cli-calls/codex'
+import { stopReasonOf } from '../../../shared/cli-calls/types'
 import { pathSupported } from '../../../shared/cli-calls/compose'
-import { launchEnvironment } from '../../../shared/cli-calls/environment'
-import type { PathOverrides, StoredOverrides } from '../../../shared/cli-calls/types'
-import { codexCall, codexProbe, codexSystem } from './call'
+import type { CliCalls, PreparedCall } from '../../ports/agent-cli'
 
 /** Die Session, für die ein App Server startet: Jede Session hat ihren eigenen Prozess (`runtime` je Gespräch). */
 export interface ServerSession {
@@ -21,20 +20,10 @@ export interface ServerSession {
   sessionId: SessionId
 }
 
-/** Die Umgebung der Proben aus dem Katalog (`codex.probe`): das Erlaubte aus `source`, Profil und Token darüber. */
-export function planEnvironment(
-  home: string,
-  token: string,
-  source: NodeJS.ProcessEnv = process.env,
-  overrides: PathOverrides = {}
-) {
-  const probe = codexProbe({}, { CODEX_HOME: home, ACCESS_TOKEN: token }, overrides)
-  if ('reason' in probe) throw new Error(probe.reason)
-  return launchEnvironment(probe, source)
-}
-
 export interface Pipe {
   readonly exited: Promise<void>
+  /** Der Server `minimap` für den Thread dieses App Servers, mit dem Token, das mit ihm endet. */
+  readonly minimap?: Pick<IssuedSessionServer, 'server' | 'variables' | 'missing'>
   claim(thread: string): Promise<boolean>
   markWriter(cwd: string, thread: string): Promise<Disposable | undefined>
   send(line: string): void
@@ -42,40 +31,62 @@ export interface Pipe {
   listen(line: (line: string) => void, end: () => void): void
 }
 
+/** Der Grund der Programmsuche als Grund der Prüfung; `unanswered` heißt, die Probe der Version lief nicht durch. */
+export const SEARCH_REASONS = {
+  'program-missing': 'not-installed',
+  'program-incompatible': 'program-incompatible',
+  unsupported: 'incompatible',
+  unanswered: 'failed'
+} as const
+
+/** Datei und Version des Programms, oder warum es nicht taugt; ein zu altes nennt seine Version dazu. */
+async function installed({ programs }: Calls) {
+  const found = await programs.version('codex')
+  if (!('reason' in found)) return found
+  return { reason: SEARCH_REASONS[found.reason], ...(found.version && { version: found.version }) }
+}
+
+const failed = { reason: 'failed' } as const
+
+/** Ob `work` in dieser Zeit fertig wird. Danach läuft es weiter. */
+export async function settlesWithin(work: Promise<unknown>, ms: number): Promise<boolean> {
+  let timer: NodeJS.Timeout | undefined
+  const late = new Promise<boolean>((resolve) => {
+    timer = setTimeout(() => resolve(false), ms)
+  })
+  return Promise.race([work.then(() => true), late]).finally(() => clearTimeout(timer))
+}
+
+/** Was der App Server vom Startdienst braucht (cli-aufrufe/52): den vorbereiteten Aufruf, Programm und Version. */
+type Calls = Pick<CliCalls, 'prepare' | 'programs'>
+
+interface ServerParts {
+  tools?: 'approval' | 'workspace' | undefined
+  owners?: CheckoutOwners | undefined
+  /** Die Variablen des MCP-Endpunkts, bei jedem Start des Servers neu gefragt (mcp-server/03, Q9). */
+  environment?: (() => Readonly<Record<string, string>>) | undefined
+  /** Der Server `minimap` mit Token je Session für den App Server einer Session (agenten-zugriff/11). */
+  agentApi?: Pick<CodexAgentApi, 'issue'> | undefined
+}
+
 // Die lokale Installation darf nur bei unveränderter Datei eine erfolgreiche Probe wiederverwenden.
 export function localServer(
   platform: string,
   root: string,
-  /** Das Programm aus der einen Programmsuche (cli-aufrufe/07), bei jeder Prüfung neu gefragt. */
-  find: () => Promise<string | undefined>,
-  tools: 'approval' | 'workspace' = 'approval',
-  owners?: CheckoutOwners,
-  /** Die Variablen des MCP-Endpunkts, bei jedem Start des Servers neu gefragt (mcp-server/03, Q9). */
-  environment: () => Readonly<Record<string, string>> = () => ({}),
-  /** Der Server `minimap` mit Token je Session für den App Server einer Session (agenten-zugriff/11). */
-  agentApi?: SessionServerFor,
-  /** Die gespeicherten Abweichungen (cli-aufrufe/08), bei jedem Start des Servers neu gefragt. */
-  stored: StoredOverrides = () => ({})
+  calls: Calls,
+  { tools = 'approval', owners, environment, agentApi }: ServerParts = {}
 ) {
   let cached: { key: string; evidence: Evidence } | undefined
   return async () => {
-    if (!pathSupported('codex.chat', codexSystem(platform))) return { reason: 'incompatible' } as const
-    const file = await find()
-    if (!file) return { reason: 'not-installed' } as const
+    if (!pathSupported('codex.chat', platform + '-' + process.arch)) return { reason: 'incompatible' } as const
     try {
-      // Die Proben mit den gespeicherten Abweichungen von `codex.probe`, wie die Vorschau sie zeigt.
-      const probe = stored('codex.probe')
-      const env = planEnvironment(root, '', process.env, probe)
+      const found = await installed(calls)
+      if ('reason' in found) return found
+      const { file, version } = found
       await mkdir(root, { recursive: true })
-      const version = await probeVersion(file, root, env, probe)
-      if (!version) return { reason: 'incompatible' } as const
-      if (!version.startsWith('0.') || Number(version.split('.')[1]) < 175)
-        return { reason: 'incompatible', version } as const
       const key = await fileIdentity(file, version)
       const evidence =
-        cached?.key === key
-          ? cached.evidence
-          : await probeProtocol(file, root, env, probe).catch(() => 'blocked' as const)
+        cached?.key === key ? cached.evidence : await probeProtocol(calls, file, root).catch(() => 'blocked' as const)
       if (evidence === 'blocked' || (await fileIdentity(file, version)) !== key)
         return { reason: 'incompatible', version } as const
       cached = { key, evidence }
@@ -89,31 +100,34 @@ export function localServer(
         connect: async (account: string, token: string, session?: ServerSession) => {
           const home = join(root, 'threads', account)
           await mkdir(home, { recursive: true })
-          if ((await fileIdentity(file, version)) !== key) return
-          const minimap = session && agentApi?.(session)
-          const extra = { ...environment(), ...minimap?.variables }
-          const start = { file, home, platform, extra, overrides: stored('codex.chat'), probe: stored('codex.probe') }
-          return connect({ ...start, token, ...(minimap && { minimap }) }, approval, account, owners)
+          const minimap = session && agentApi?.issue(session)
+          // Auch in der Umgebung: Aus der Shell von Codex erreicht die CLI `minimap` die App mit demselben Token.
+          const env = { ...minimap?.variables, CODEX_HOME: home, ACCESS_TOKEN: token }
+          const prepared = async () => {
+            const plan = await calls.prepare('codex.chat', {
+              values: codexServerValues(approval),
+              input: { kind: 'rpc-items', value: '' },
+              env: { ...environment?.(), ...env }
+            })
+            if ('reason' in plan) return { reason: stopReasonOf(plan.reason) }
+            // Es startet genau das geprüfte Programm, auch wenn die Vorbereitung dazwischen gewartet hat.
+            const checked = plan.program === file && (await fileIdentity(file, version)) === key
+            return checked ? plan : failed
+          }
+          const plan = await prepared().catch(() => failed)
+          if ('reason' in plan) {
+            // Ohne Prozess gilt auch sein Token nicht.
+            minimap?.end()
+            return plan
+          }
+          return connect({ plan, file, home, platform, ...(minimap && { minimap }) }, account, owners)
         }
       }
     } catch {
-      return { reason: 'failed' } as const
+      return failed
     }
   }
 }
-/** `codex --version` aus dem Katalog (`codex.probe`); `undefined`, wenn die Ausgabe keine Version nennt. */
-async function probeVersion(file: string, root: string, env: NodeJS.ProcessEnv, overrides: PathOverrides) {
-  const probe = codexProbe(codexProbeValues('version'), undefined, overrides)
-  if ('reason' in probe) return undefined
-  const { stdout } = await promisify(execFile)(file, [...probe.args], {
-    env,
-    cwd: root,
-    windowsHide: true,
-    timeout: 5000
-  })
-  return /^codex-cli (\d{1,5}\.\d{1,5}\.\d{1,5})$/.exec(stdout.trim())?.[1]
-}
-
 async function fileIdentity(file: string, version: string) {
   const info = await stat(file)
   return JSON.stringify([file, version, info.ino, info.size, info.mtimeMs, info.ctimeMs])
@@ -129,42 +143,28 @@ function started<T>(minimap: IssuedSessionServer | undefined, start: () => T): T
   }
 }
 
-interface ServerStart {
-  overrides: PathOverrides
-  /** Die Abweichungen von `codex.probe` für die Probe `--help` vor einem Start mit Zusatzargumenten. */
-  probe: PathOverrides
+export interface ServerStart {
+  plan: PreparedCall
   file: string
   home: string
   platform: string
-  token: string
-  /** Die Variablen des Endpunkts und des Servers `minimap`; Protokollvariablen des Wegs `codex.chat`. */
-  extra: Readonly<Record<string, string>>
   minimap?: IssuedSessionServer
 }
 
-/** Der Aufruf des App Servers aus dem Katalog (`codex.chat`); ein Grund startet nichts und beendet das Token. */
-async function connect(
-  { file, home, platform, token, extra, minimap, overrides, probe }: ServerStart,
-  approval: boolean,
+/** Startet den vorbereiteten Aufruf des App Servers (`codex.chat`, `codex.turn`) mit stehenden Pipes. */
+export function connect(
+  { plan, file, home, platform, minimap }: ServerStart,
   account: string,
-  owners?: CheckoutOwners
-): Promise<Pipe | undefined> {
-  const request = {
-    values: codexServerValues(approval, minimap?.server),
-    input: { kind: 'rpc-items', value: '' },
-    env: { ...extra, CODEX_HOME: home, ACCESS_TOKEN: token },
-    overrides
-  } as const
-  const plan = await codexCall('codex.chat', file, request, platform, { probe })
-  if ('reason' in plan) {
-    minimap?.end()
-    return undefined
-  }
+  owners: CheckoutOwners | undefined
+): Pipe {
+  const windows = platform === 'win32'
   const child = started(minimap, () =>
     spawn(file, [...plan.args], {
       cwd: home,
-      env: launchEnvironment(plan, process.env),
+      env: plan.environment,
       windowsHide: true,
+      // Unter Unix eine eigene Gruppe, damit `close` auch Befehle und MCP-Server des App Servers trifft.
+      detached: !windows,
       stdio: ['pipe', 'pipe', 'ignore']
     })
   )
@@ -175,18 +175,24 @@ async function connect(
       if (child.pid === undefined) resolve()
     })
   })
+  let closed = false
   // Das Token je Session gilt, solange der Prozess lebt (agenten-zugriff/11).
   if (minimap) void exited.then(() => minimap.end())
   return {
     exited,
+    ...(minimap && { minimap }),
     claim: (thread) => claimThread(home, thread, child.pid, exited),
     markWriter: async (cwd, thread) => owners?.mark(cwd, 'codex', account, thread, child.pid, exited),
     send(line) {
       child.stdin.write(line + '\n')
     },
     close() {
+      if (closed) return
+      closed = true
       child.stdin.end()
-      child.kill()
+      // Den ganzen Baum: Endet nur `codex`, laufen seine Befehle unter Windows weiter (gemessen mit 0.175.0).
+      if (windows) void killWindowsTree(child, process.env['SystemRoot']).catch(() => child.kill())
+      else if (child.exitCode === null && child.signalCode === null) killGroup(child)
     },
     listen(line, end) {
       child.once('error', end)

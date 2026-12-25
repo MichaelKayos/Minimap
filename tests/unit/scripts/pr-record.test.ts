@@ -1,4 +1,5 @@
 // Der Datensatz eines PRs (.minimap/pull-requests/<id>.md): lokal zuerst, Stufen, Verknüpfung mit GitHub, Fassung 1.
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import {
   FIELDS,
@@ -7,6 +8,7 @@ import {
   blockerKind,
   blockersOf,
   claimOf,
+  emptyDescription,
   findRecord,
   idFor,
   idFromBody,
@@ -307,5 +309,26 @@ describe('Blocker', () => {
     const reread = parseRecord(renderRecord(meta, 'Beschreibung', ''))
     expect(reread?.meta.blocked_by).toEqual([{ ref: '#7', kind: 'pr', reason: 'wartet', since: now }])
     expect(updateMeta(reread!.meta, null, { now }).blocked_by).toHaveLength(1)
+  })
+})
+
+describe('Vorlage der Beschreibung', () => {
+  const description = emptyDescription(readFileSync('PULL_REQUEST_TEMPLATE.md', 'utf8'))
+
+  it('beginnt mit Was, Nutzen und Outcome und lässt für das Bild keinen Platzhalter', () => {
+    expect(description).toMatch(
+      /^## Worum es geht\n\n\*\*Was:\*\*\n\n\*\*Nutzen:\*\*\n\n\*\*Outcome:\*\*\n\n\*\*Vorhaben:\*\*\n\n## Tickets\n/
+    )
+    expect(description).not.toContain('<!--')
+  })
+
+  it('öffnet und schließt eingeklappte Teile im selben Abschnitt', () => {
+    for (const section of description.split(/^## /m))
+      expect(section.split('<details>').length).toBe(section.split('</details>').length)
+  })
+
+  it('bleibt beim Schreiben und Lesen des Datensatzes gleich', () => {
+    const meta = newMeta({ title: 'T', branch: 'b', now })
+    expect(parseRecord(renderRecord(meta, description, ''))?.description).toBe(description)
   })
 })

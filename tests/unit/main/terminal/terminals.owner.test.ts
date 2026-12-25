@@ -332,7 +332,7 @@ describe('Starts in Worktrees halten das Anhängen auf (worktree-management/08)'
   let withWorktrees: Terminals
   beforeEach(() => {
     withWorktrees = createTerminals({
-      attachSession: (id) => platform.claudeTerminal(['attach', id]),
+      attachSession: ({ attachId }) => platform.claudeTerminal(['attach', attachId!]),
       pty: fakePtyPort().port,
       log,
       scopeOf: scopes.scopeOf,

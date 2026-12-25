@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { APP_FILES, type AppData } from '@src/main/ports/app-data'
 import { createAppData } from '@src/main/adapters/app-data'
+import { contentIn } from '@tests/fakes/app-data'
 
 let folder: string
 let data: AppData
@@ -42,9 +43,9 @@ describe('App-Daten über JSON-Dateien', () => {
     }
     writeFileSync(settingsFile(), JSON.stringify(today, null, 2))
 
-    expect(data.read(APP_FILES.settings)).toEqual(today)
+    expect(contentIn(data, APP_FILES.settings)).toEqual(today)
     data.setKey(APP_FILES.settings, 'language', 'en')
-    expect(data.read(APP_FILES.settings)).toEqual({ ...today, language: 'en' })
+    expect(contentIn(data, APP_FILES.settings)).toEqual({ ...today, language: 'en' })
     // Das Format bleibt: zwei Leerzeichen, kein Zeilenende am Schluss; `version` steht vorn.
     expect(readFileSync(settingsFile(), 'utf8')).toBe(JSON.stringify({ version: 1, ...today, language: 'en' }, null, 2))
   })
@@ -54,7 +55,7 @@ describe('App-Daten über JSON-Dateien', () => {
     data.setKey(APP_FILES.newSession, '/b', { folder: 'x' })
     data.setKey(APP_FILES.newSession, '/a', undefined)
 
-    expect(data.read(APP_FILES.newSession)).toEqual({ '/b': { folder: 'x' } })
+    expect(contentIn(data, APP_FILES.newSession)).toEqual({ '/b': { folder: 'x' } })
   })
 
   it('ändert die Datei mit update aus ihrem Inhalt', () => {
@@ -64,32 +65,32 @@ describe('App-Daten über JSON-Dateien', () => {
     })
     data.update(APP_FILES.environments, () => ({ entries: [{ path: '/b', openedAt: 2 }] }))
 
-    expect(data.read(APP_FILES.environments)).toEqual({ entries: [{ path: '/b', openedAt: 2 }] })
+    expect(contentIn(data, APP_FILES.environments)).toEqual({ entries: [{ path: '/b', openedAt: 2 }] })
   })
 
-  it('schreibt in jede Datei `version`, bei setKey und update, und lässt sie die Aufrufer nicht sehen', () => {
-    const files = Object.values(APP_FILES)
-    for (const file of files) data.setKey(file, 'k', 1)
-    for (const file of files) {
-      expect(JSON.parse(readFileSync(join(folder, file), 'utf8'))).toEqual({ version: 1, k: 1 })
-      expect(data.read(file)).toEqual({ k: 1 })
+  // Jede Datei wird mit `flush` geschrieben; unter Last braucht das auf einem Windows-Rechner mehr als die Vorgabe.
+  it(
+    'schreibt in jede Datei `version`, bei setKey und update, und lässt sie die Aufrufer nicht sehen',
+    { timeout: 30_000 },
+    () => {
+      const files = Object.values(APP_FILES)
+      for (const file of files) data.setKey(file, 'k', 1)
+      for (const file of files) {
+        expect(JSON.parse(readFileSync(join(folder, file), 'utf8'))).toEqual({ version: 1, k: 1 })
+        expect(contentIn(data, file)).toEqual({ k: 1 })
+      }
+      data.update(APP_FILES.windowState, () => ({ andere: 2 }))
+      expect(JSON.parse(readFileSync(join(folder, 'window-state.json'), 'utf8'))).toEqual({ version: 1, andere: 2 })
+      // Auch ein Ergebnis mit eigener `version` bleibt bei der Fassung der App.
+      data.update(APP_FILES.windowState, () => ({ version: 0, andere: 3 }))
+      expect(JSON.parse(readFileSync(join(folder, 'window-state.json'), 'utf8'))).toEqual({ version: 0, andere: 3 })
     }
-    data.update(APP_FILES.windowState, () => ({ andere: 2 }))
-    expect(JSON.parse(readFileSync(join(folder, 'window-state.json'), 'utf8'))).toEqual({ version: 1, andere: 2 })
-    // Auch ein Ergebnis mit eigener `version` bleibt bei der Fassung der App.
-    data.update(APP_FILES.windowState, () => ({ version: 0, andere: 3 }))
-    expect(JSON.parse(readFileSync(join(folder, 'window-state.json'), 'utf8'))).toEqual({ version: 0, andere: 3 })
-  })
+  )
 
   it('liest die Liste der Fassung 1 von environments.json als Einträge und schreibt sie als Objekt', () => {
     writeFileSync(join(folder, 'environments.json'), JSON.stringify([{ path: '/a', openedAt: 1 }]))
-    expect(data.read(APP_FILES.environments)).toEqual({ entries: [{ path: '/a', openedAt: 1 }] })
-    expect(data.readChecked(APP_FILES.environments)).toEqual({
+    expect(data.read(APP_FILES.environments)).toEqual({
       ok: true,
-      value: { entries: [{ path: '/a', openedAt: 1 }] }
-    })
-    expect(data.inspect(APP_FILES.environments)).toEqual({
-      kind: 'read',
       value: { entries: [{ path: '/a', openedAt: 1 }] }
     })
     data.update(APP_FILES.environments, (current) => current)
@@ -100,10 +101,18 @@ describe('App-Daten über JSON-Dateien', () => {
     expect(readdirSync(folder)).toEqual(['environments.json'])
   })
 
-  it('liest ohne Datei und bei Inhalt, der kein JSON ist, undefined, ohne die Datei anzufassen', () => {
-    expect(data.read(APP_FILES.settings)).toBeUndefined()
+  it('liest ohne Datei undefined und bei Inhalt, der kein JSON ist, `corrupt`, ohne die Datei anzufassen', () => {
+    expect(data.read(APP_FILES.settings)).toEqual({ ok: true, value: undefined })
     writeFileSync(settingsFile(), '{ kaputt')
-    expect(data.read(APP_FILES.settings)).toBeUndefined()
+    expect(data.read(APP_FILES.settings)).toEqual({ ok: false, reason: 'corrupt' })
+    expect(readdirSync(folder)).toEqual(['settings.json'])
+  })
+
+  it('liest eine von Hand mit BOM gespeicherte Datei wie eine ohne und sichert sie nicht als kaputt', () => {
+    writeFileSync(settingsFile(), `\uFEFF${JSON.stringify({ language: 'de' })}`)
+    expect(data.read(APP_FILES.settings)).toEqual({ ok: true, value: { language: 'de' } })
+    data.setKey(APP_FILES.settings, 'autoSave', true)
+    expect(contentIn(data, APP_FILES.settings)).toEqual({ language: 'de', autoSave: true })
     expect(readdirSync(folder)).toEqual(['settings.json'])
   })
 
@@ -112,7 +121,7 @@ describe('App-Daten über JSON-Dateien', () => {
 
     data.setKey(APP_FILES.settings, 'language', 'en')
 
-    expect(data.read(APP_FILES.settings)).toEqual({ language: 'en' })
+    expect(contentIn(data, APP_FILES.settings)).toEqual({ language: 'en' })
     const backups = readdirSync(folder).filter((name) => name.startsWith('settings.json.corrupt-'))
     expect(backups).toHaveLength(1)
     const backup = join(folder, backups[0] ?? '')
@@ -126,7 +135,7 @@ describe('App-Daten über JSON-Dateien', () => {
     data.update(APP_FILES.settings, (current) => ({ gesehen: current }))
 
     expect(readdirSync(folder).some((name) => name.startsWith('settings.json.corrupt-'))).toBe(true)
-    expect(data.read(APP_FILES.settings)).toEqual({})
+    expect(contentIn(data, APP_FILES.settings)).toEqual({})
   })
 
   it('lässt eine Datei mit neuerer version unverändert', () => {
@@ -134,39 +143,37 @@ describe('App-Daten über JSON-Dateien', () => {
     writeFileSync(settingsFile(), newer)
     const change = vi.fn(() => ({}))
 
-    data.setKey(APP_FILES.settings, 'language', 'en')
-    data.update(APP_FILES.settings, change)
+    const refused = { ok: false, reason: 'unsupported-version' }
+    expect(data.setKey(APP_FILES.settings, 'language', 'en')).toEqual(refused)
+    expect(data.update(APP_FILES.settings, change)).toEqual(refused)
 
     expect(readFileSync(settingsFile(), 'utf8')).toBe(newer)
     expect(readdirSync(folder)).toEqual(['settings.json'])
     expect(change).not.toHaveBeenCalled()
-    expect(data.read(APP_FILES.settings)).toEqual({ language: 'de' })
-    expect(data.readChecked(APP_FILES.settings)).toEqual({ ok: false, reason: 'unsupported-version' })
-    expect(data.inspect(APP_FILES.settings)).toEqual({ kind: 'unavailable' })
+    expect(data.read(APP_FILES.settings)).toEqual({ ok: false, reason: 'unsupported-version' })
   })
 
-  it('wirft bei einer Datei, die nicht lesbar ist, und überschreibt sie nicht', () => {
+  it('meldet `io` bei einer Datei, die nicht lesbar ist, und überschreibt sie nicht', () => {
     // Ein Ordner statt der Datei: Lesen schlägt mit EISDIR fehl, nicht mit ENOENT.
     mkdirSync(settingsFile())
 
-    expect(() => data.read(APP_FILES.settings)).toThrow()
-    expect(() => data.setKey(APP_FILES.settings, 'autoSave', true)).toThrow()
+    const failed = { ok: false, reason: 'io' }
+    expect(data.read(APP_FILES.settings)).toEqual(failed)
+    expect(data.setKey(APP_FILES.settings, 'autoSave', true)).toEqual(failed)
+    expect(data.update(APP_FILES.settings, () => ({}))).toEqual(failed)
     expect(readdirSync(folder)).toEqual(['settings.json'])
   })
 
-  it('unterscheidet beim geprüften Lesen fehlende, beschädigte und unlesbare Dateien', () => {
-    expect(data.readChecked(APP_FILES.settings)).toEqual({ ok: true, value: undefined })
-    expect(data.inspect(APP_FILES.settings)).toEqual({ kind: 'missing' })
+  it('unterscheidet beim Lesen fehlende, beschädigte und unlesbare Dateien', () => {
+    expect(data.read(APP_FILES.settings)).toEqual({ ok: true, value: undefined })
     writeFileSync(settingsFile(), '{')
-    expect(data.readChecked(APP_FILES.settings)).toEqual({ ok: false, reason: 'corrupt' })
-    expect(data.inspect(APP_FILES.settings)).toEqual({ kind: 'unavailable' })
+    expect(data.read(APP_FILES.settings)).toEqual({ ok: false, reason: 'corrupt' })
     expect(readFileSync(settingsFile(), 'utf8')).toBe('{')
 
     rmSync(settingsFile())
     mkdirSync(settingsFile())
-    expect(data.readChecked(APP_FILES.settings)).toEqual({ ok: false, reason: 'io' })
+    expect(data.read(APP_FILES.settings)).toEqual({ ok: false, reason: 'io' })
     expect(log.error).toHaveBeenCalledOnce()
-    expect(data.inspect(APP_FILES.settings)).toEqual({ kind: 'unavailable' })
   })
 
   it.for([
@@ -178,12 +185,11 @@ describe('App-Daten über JSON-Dateien', () => {
     writeFileSync(settingsFile(), text!)
 
     // Lesen rührt die Datei nicht an.
-    expect(data.readChecked(APP_FILES.settings)).toEqual({ ok: false, reason: 'corrupt' })
-    expect(data.inspect(APP_FILES.settings)).toEqual({ kind: 'unavailable' })
+    expect(data.read(APP_FILES.settings)).toEqual({ ok: false, reason: 'corrupt' })
     expect(readdirSync(folder)).toEqual(['settings.json'])
     data.setKey(APP_FILES.settings, 'autoSave', true)
 
-    expect(data.read(APP_FILES.settings)).toEqual({ autoSave: true })
+    expect(contentIn(data, APP_FILES.settings)).toEqual({ autoSave: true })
     const backups = readdirSync(folder).filter((name) => name.startsWith('settings.json.corrupt-'))
     expect(backups).toHaveLength(1)
     expect(readFileSync(join(folder, backups[0] ?? ''), 'utf8')).toBe(text)

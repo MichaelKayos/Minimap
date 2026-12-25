@@ -9,6 +9,7 @@ import { computed, useTemplateRef, watch } from 'vue'
 import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'
 import { useAppSearch } from '../../composables/use-app-search'
+import { useInvestigation } from '../../composables/use-investigation'
 import { activeHitId, appSearchKey, opensBeside } from '../../search/app-search-keys'
 import { cycleTab, type SearchGroup, type SearchHit, type SearchTab } from '../../search/app-search'
 import { useEnvironmentStore } from '../../stores/environment'
@@ -23,6 +24,15 @@ const emit = defineEmits<{ close: [] }>()
 const t = useMessages()
 const environments = useEnvironmentStore()
 const search = useAppSearch(props.tab)
+const navigation = useInvestigation()
+const canSearchLogs = computed(
+  () => search.tab.value === 'text' && environments.environment && navigation.available('harnessDetails')
+)
+async function findLogs() {
+  const term = search.query.value
+  emit('close')
+  await navigation.open('harnessDetails', term, 'search')
+}
 const { input, highlighted } = search
 const dialog = useTemplateRef('dialog')
 const list = useTemplateRef('list')
@@ -135,6 +145,9 @@ function picked(hit: SearchHit, event: MouseEvent): void {
     <p v-if="notice" class="hint" :class="{ failure: notice.alert }" :role="notice.alert ? 'alert' : 'status'">
       {{ notice.text }}
     </p>
+    <button v-if="canSearchLogs" class="button small" @keydown.enter.stop @click="findLogs">
+      {{ t.search.journal }}
+    </button>
     <div class="search-footer" role="tablist" :aria-label="t.search.filters">
       <button
         v-for="tab in search.tabs.value"

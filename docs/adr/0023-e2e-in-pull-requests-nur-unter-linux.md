@@ -46,3 +46,15 @@ Kosten je Push in Runner-Minuten unter Linux, geschätzt aus den Laufzeiten (Ein
 | bereit (unverändert) | Testbuild, 3 Teile, weitere Stufen, Paket | etwa 25 |
 
 Die Auswahl gilt dem ganzen Diff des Pull Requests gegen die Basis, nicht dem einzelnen Push: Berührt ein Entwurf einmal `src/main/`, `src/shared/`, `scripts/lib/` oder einen unbekannten Pfad, fährt jeder weitere Push die ganze Stufe. Für Inkrement-Pull-Requests, die lange Entwurf bleiben, ist darum die Zeile mit etwa 11 Minuten der erwartete Fall, ein Teil eher die Ausnahme kleiner Änderungen an der Oberfläche. Vorher kostete ein Entwurf 0 E2E-Minuten. Ein Entwurf mit zehn Pushes kostet danach etwa 50 bis 110 Runner-Minuten mehr, bei einem Inkrement eher 110; dafür entfallen am Rechner die lokalen Läufe von `npm run check` und der ganzen E2E (bis 10 GB Speicher, etwa 20 min). Die Wanduhr wächst je Push um Testbuild und einen Teil, etwa 5 min nach der Schnellprüfung, neben den Unit-Tests. Ein neuer Push bricht den Lauf des alten Stands ab (`concurrency` in `checks.yml`); abgebrochene Läufe zählen nur bis zum Abbruch. Die Zahlen sind eine Schätzung: Sie werden an drei Pull Requests (je ein Fall der Tabelle) aus den Laufzeiten der Jobs nachgemessen und hier ersetzt.
+
+## Nachtrag 2026-12-23: Teststufen
+
+Gemessen kostet ein Push auf einen Entwurf rund 90 Runner-Minuten, ein bereiter PR 133 bis 157. Der Nutzer hat darum gestufte Suites beschlossen; Plan, Messwerte und Tickets stehen in [Teststufen](../../.scratch/testarchitektur/specs/teststufen.md). Umgesetzt mit testarchitektur/99 bis 106; wo der Stand darüber anderes sagt, gilt dieser Nachtrag.
+
+- Ein Entwurf fährt das erste Tor samt ESLint für geänderte Dateien, Build und PTY, die betroffenen Unit-Tests ohne Coverage und die betroffene E2E in höchstens zwei Teilen. Sein Tor heißt „Entwurf grün“ und gibt keinen Merge frei; Kriterien eines Tickets darf es belegen.
+- Ein PR nur mit Doku prüft Format und die Tests, die Doku, Tickets oder Akten lesen, sonst nichts.
+- Ein bereiter PR läuft nur unter Linux. Windows und macOS starten bei Änderungen an Abhängigkeiten, Paketbau, nativem Code oder Terminal, und dann nur mit den Tests, die vom System abhängen, PTY und Paket.
+- Ein geplanter Lauf je Nacht (electron-e2e.yml), nur bei neuem Stand von `main`, ersetzt die drei bisherigen. Ein Push auf `main` fährt weder die Probe „Entfernen“ noch Node 26; beide laufen nachts.
+- Die vollen Unit-Tests unter Windows und macOS und der Flake-Lauf laufen wöchentlich, die Unit-Tests zusätzlich vor einem Release. Ein Fehler, den nur ein nicht als plattformabhängig erkannter Test zeigt, fällt damit bis zu eine Woche später auf.
+- `CI grün` ist entgegen dem Nachtrag zu infrastructure/23 bisher keine Pflichtprüfung im Ruleset von `main`. Das soll es werden (testarchitektur/107).
+- Stryker läuft nachts, ohne Schwelle (testarchitektur/106). Das löst die Festlegung „nicht in der CI“ aus testing/103 ab.

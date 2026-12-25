@@ -33,3 +33,20 @@ it.each(['named', 'selected'])(
     wrapper.unmount()
   }
 )
+
+it('zeigt ein mit dem alten Namen gespeichertes Recht und schreibt den heutigen', async () => {
+  const { wrapper } = mountWithApp(WorkflowExecution, {
+    props: { doc: { ...base, settings: { rights: 'edit' } }, node: { ...node, settings: { rights: 'edit' } } }
+  })
+  const field = wrapper.get<HTMLSelectElement>('[name=rights]')
+  expect(field.element.value).toBe('workspace')
+  expect(field.findAll('option').map((option) => option.text())).toEqual([
+    'Erben · Bearbeiten',
+    'Nur lesen',
+    'Bearbeiten',
+    'Vollzugriff'
+  ])
+  await field.setValue('workspace')
+  expect(wrapper.emitted('patch')?.at(-1)).toEqual([{ rights: 'workspace' }])
+  wrapper.unmount()
+})

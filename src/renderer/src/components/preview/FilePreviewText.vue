@@ -7,6 +7,8 @@ import type { TaskChange } from '../../preview/document-tasks'
 import type { FileCursor } from '../../preview/file-cursor'
 import type { LineTarget } from '../../preview/line-target'
 import type { MarkdownContext } from '../../preview/markdown-profile'
+import { useMarkedBlock } from '../../composables/use-marked-block'
+import { useAgentMarksStore } from '../../stores/agent-marks'
 import { useFileCursorStore } from '../../stores/file-cursor'
 import FilePreviewCode from './FilePreviewCode.vue'
 import LoadingNotice from '../ui/LoadingNotice.vue'
@@ -87,6 +89,15 @@ function cursorMoved(cursor: FileCursor) {
 onBeforeUnmount(() => {
   if (props.context.path) cursors?.forget(props.context.path)
 })
+/** Die Zeile, die ein Agent gerade markiert (agenten-zugriff/10); gelesenes Markdown zeigt den Block um sie. */
+const marks = useAgentMarksStore()
+const markedLine = computed(() => marks.lineOf(props.context.path))
+const reading = useTemplateRef('reading')
+useMarkedBlock({
+  line: () => markedLine.value,
+  blocks: () => props.blocks ?? [],
+  root: () => layout.value?.reader ?? (reading.value?.$el as Node | undefined)?.parentElement
+})
 defineExpose({
   changeTask: (change: TaskChange) => props.markdownSource && editor.value?.changeTask(change),
   splitReader: computed(() => layout.value?.reader ?? null),
@@ -98,6 +109,7 @@ defineExpose({
 <template>
   <MarkdownView
     v-if="asMarkdown && !markdownSource && html !== undefined"
+    ref="reading"
     class="markdown"
     :html="html"
     :context="context"
@@ -113,6 +125,7 @@ defineExpose({
     :text="text"
     :html="html"
     :editable="editable"
+    :marked="markedLine"
     @input="emit('input', $event)"
     @cursor="report"
   />

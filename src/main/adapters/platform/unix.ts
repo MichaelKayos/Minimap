@@ -12,9 +12,11 @@ import { homedir, hostname } from 'node:os'
 import { join } from 'node:path'
 import type { ShellResult } from '../../ports/claude-cli'
 import type { HostPlatform, PlatformId } from '../../ports/host-platform'
-import { parseClaudeRuntime, type ClaudeRuntime } from './darwin-runtime'
+import { parseClaudeRuntime, saysClaudeMissing, type ClaudeRuntime } from './darwin-runtime'
+import { withoutForeignSession } from '../../../shared/cli-calls/foreign-session'
 import { findPosixGit, gitRunner, gitTerminalCommand, isFile, spawnGit } from './git-launch'
 import { runClaudePrint } from './claude-print-process'
+import { afterStartupFiles } from './login-shell-env'
 import { systemShellHost } from './shell-host'
 import { shellEnvironment, unixShellCommand, type ShellHost } from './shell-launch'
 
@@ -94,6 +96,14 @@ function terminalEnvironment(
   return env
 }
 
+/** Die Variablen der App ohne die Kennungen einer fremden Session (security/12), falls die Login-Shell keine nennt. */
+const inheritedVariables = (): Record<string, string> =>
+  Object.fromEntries(
+    Object.entries(withoutForeignSession(process.env)).flatMap(([name, value]) =>
+      value === undefined ? [] : [[name, value]]
+    )
+  )
+
 /** Was eine POSIX-Plattform von der anderen unterscheidet. */
 export interface UnixFlavor {
   id: Exclude<PlatformId, 'win32'>
@@ -105,6 +115,7 @@ export interface UnixFlavor {
   fallbackLocale: string
   managedSettingsDir: string
   desktopSessionsDirs: () => string[]
+  defaultProfileDirs: HostPlatform['defaultProfileDirs']
   /** Ob das gefundene `git` laufen kann, ohne das System etwas installieren zu lassen. Ohne Angabe: ja. */
   gitUsable?: (file: string) => Promise<boolean>
 }
@@ -114,25 +125,24 @@ export interface UnixFlavor {
  * wo `claude` liegt und welche Variablen gelten. Danach starten Aufrufe und
  * Terminals das Programm direkt. Ist `claude` ein Alias oder eine Funktion,
  * oder ist die Auflösung noch nicht da, geht es wie bisher über die Shell.
- * Ein gewählter Pfad (cli-aufrufe/07) ersetzt das gefundene Programm; die Variablen
- * der Login-Shell bleiben.
+ * Nennt ein Start ein gewähltes Programm (`program`, cli-aufrufe/48), läuft genau
+ * dieses direkt mit den Variablen der Login-Shell, auch neben einem Alias.
+ * `exists`: ob es die gemerkte Datei noch gibt.
  */
 export function createUnixPlatform(
   flavor: UnixFlavor,
   shell: LoginShell = (command, options) => runInLoginShell(flavor.shell, command, options),
   direct: DirectRun = runDirect,
-  shellHost: ShellHost = systemShellHost
+  shellHost: ShellHost = systemShellHost,
+  exists: (file: string) => boolean = isFile
 ): HostPlatform {
   let pending: Promise<ClaudeRuntime> | undefined
   /** Die letzte fertige Auflösung, für das Terminal, das nicht warten kann. */
   let resolved: ClaudeRuntime | undefined
-  /** Der gewählte Pfad aus der Programmsuche; `undefined`: was die Login-Shell findet. */
-  let chosen: string | undefined
 
   function resolveAfresh(): Promise<ClaudeRuntime> {
     const run = shell(flavor.resolveScript).then((result) => {
-      const found = parseClaudeRuntime(result.stdout)
-      const runtime: ClaudeRuntime = chosen ? { kind: 'direct', file: chosen, env: found.env } : found
+      const runtime = parseClaudeRuntime(result.stdout)
       if (pending === run) resolved = runtime
       return runtime
     })
@@ -146,24 +156,49 @@ export function createUnixPlatform(
 
   const runtime = (): Promise<ClaudeRuntime> => pending ?? resolveAfresh()
 
+  /**
+   * Die Auflösung für die Programmsuche: Ein gemerktes Fehlen oder eine verschwundene Datei gilt nicht mehr, dann
+   * fragt sie die Shell neu, für Aufrufer zugleich einmal. Starts nehmen das Gemerkte (`runtime`).
+   */
+  async function located(): Promise<ClaudeRuntime> {
+    const remembered = resolved
+    const run = runtime()
+    const found = await run
+    const outdated = found.kind === 'missing' || (found.kind === 'direct' && !exists(found.file))
+    if (found !== remembered || !outdated) return found
+    return pending === run ? resolveAfresh() : runtime()
+  }
+
+  /** Was ein Start ausführt: das gewählte Programm, sonst die Auflösung; `undefined`, wenn sie scheitert. */
+  async function launchOf(program: string | undefined): Promise<ClaudeRuntime | undefined> {
+    const found = await runtime().catch(() => undefined)
+    return program === undefined ? found : { kind: 'direct', file: program, env: found?.env ?? inheritedVariables() }
+  }
+
   return {
     id: flavor.id,
-    async locateClaude(file) {
-      chosen = file
-      const found = await resolveAfresh()
+    async locateClaude({ fresh = false } = {}) {
+      const found = await (fresh ? resolveAfresh() : located())
       if (found.kind === 'direct') return { file: found.file }
       return found.kind === 'shell' ? { file: 'claude', shell: found.reason } : undefined
     },
-    async runClaude(args, options) {
-      const found = await runtime().catch(() => undefined)
+    // Eigener Aufruf statt der gemerkten Auflösung: Seitdem kann es installiert worden sein.
+    claudeMissing: () =>
+      shell(flavor.resolveScript).then(
+        ({ stdout }) => saysClaudeMissing(stdout),
+        () => false
+      ),
+    async runClaude(args, { program, ...given } = {}) {
+      const options = Object.keys(given).length ? given : undefined
+      const found = await launchOf(program)
       if (found?.kind === 'direct') {
         const env = options?.env ? { ...found.env, ...options.env } : found.env
         return direct(found.file, args, env, options?.cwd)
       }
       return shell(claudeCommand(args), options)
     },
-    async printClaude(args, options, stdout) {
-      const found = await runtime().catch(() => undefined)
+    async printClaude(args, { program, ...options }, stdout) {
+      const found = await launchOf(program)
       if (!found || found.kind === 'missing') return { reason: 'not-installed' }
       if (found.kind !== 'direct') return { reason: 'unsupported' }
       return runClaudePrint(found.file, args, found.env, options, stdout)
@@ -180,21 +215,23 @@ export function createUnixPlatform(
         ),
       (git, args, { cwd, timeoutMs, signal }) => spawnGit(git.file, args, { cwd, env: git.env, timeoutMs, signal })
     ),
-    claudeTerminal(args) {
-      if (resolved?.kind === 'direct') {
+    claudeTerminal(args, program, variables) {
+      const file = program ?? (resolved?.kind === 'direct' ? resolved.file : undefined)
+      if (file !== undefined) {
         return {
-          file: resolved.file,
+          file,
           args: [...args],
-          env: terminalEnvironment(resolved.env, flavor.fallbackLocale),
+          env: terminalEnvironment(resolved?.env ?? inheritedVariables(), flavor.fallbackLocale),
           // Ohne Shell beginnt die Ausgabe direkt bei Claude Code.
           startMarker: null
         }
       }
       const startMarker = newMarker()
+      const own = afterStartupFiles(variables)
       return {
         file: flavor.shell,
-        args: shellArgs(`printf %s ${startMarker}\n${claudeTerminalCommand(args)}`),
-        env: terminalEnvironment(process.env, flavor.fallbackLocale),
+        args: shellArgs(`${own.script}printf %s ${startMarker}\n${claudeTerminalCommand(args)}`),
+        env: { ...terminalEnvironment(inheritedVariables(), flavor.fallbackLocale), ...own.env },
         startMarker
       }
     },
@@ -212,10 +249,15 @@ export function createUnixPlatform(
       }
       return found
     },
+    async agentEnvironment(terminal) {
+      const env = (await runtime().catch(() => undefined))?.env ?? inheritedVariables()
+      return terminal ? terminalEnvironment(env, flavor.fallbackLocale) : { ...env }
+    },
     managedSettingsDir: () => flavor.managedSettingsDir,
     // Wie Claude Code selbst und das Agent SDK.
     claudeDir: () => process.env['CLAUDE_CONFIG_DIR'] || join(homedir(), '.claude'),
     desktopSessionsDirs: flavor.desktopSessionsDirs,
+    defaultProfileDirs: flavor.defaultProfileDirs,
     machineName: () => hostname(),
     claudeInstallCommand: 'curl -fsSL https://claude.ai/install.sh | bash',
     shellTerminal: () => unixShellCommand(flavor, shellHost),
@@ -305,10 +347,11 @@ function runInLoginShell(
   options: { cwd?: string | undefined; env?: Readonly<Record<string, string>> | undefined } = {}
 ): Promise<ShellResult> {
   const marker = newMarker()
-  const child = spawnCommand(shell, shellArgs(wrapInMarkers(command, marker)), {
+  const own = afterStartupFiles(options.env)
+  const child = spawnCommand(shell, shellArgs(wrapInMarkers(own.script + command, marker)), {
     cwd: options.cwd,
-    // Mit eigenen Variablen (worktree-management/07) zu denen der App dazu; ohne erbt die Shell sie.
-    ...(options.env && { env: { ...process.env, ...options.env } }),
+    // Die Variablen der App ohne die Kennungen einer fremden Session (security/12), eigene (worktree-management/07) dazu.
+    env: { ...inheritedVariables(), ...own.env },
     // Eigene Sitzung ohne Terminal: Die interaktive Shell kann so bei
     // `npm run dev` nicht das Terminal an sich ziehen.
     detached: true

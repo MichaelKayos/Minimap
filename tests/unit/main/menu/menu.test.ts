@@ -78,7 +78,7 @@ function menuParts({ ready: isReady = true, focusedEnvironment = true, disabled 
     broadcast,
     diagnostics: { diagnosticsRecording: () => false },
     host: { dialog: {}, shell: {} },
-    windows: { showStartWindow: vi.fn(), zoomPage: vi.fn(), openDevTools: vi.fn() },
+    windows: { showStartWindow: vi.fn(), zoomPage: vi.fn(), closeWindow: vi.fn(), openDevTools: vi.fn() },
     registry: { focusedPage: () => ({ id: 1 }), environmentOf: () => (focusedEnvironment ? { path: '/a' } : null) },
     language: {
       languageSetting: () => 'system',
@@ -230,6 +230,11 @@ describe('installMenu', () => {
     expect(parts.windows.openDevTools).not.toHaveBeenCalled()
     actions.run({ page, checked: false }, 'diagnostics-devtools')
     expect(parts.windows.openDevTools).toHaveBeenCalledWith(page)
+    // „Fenster schließen“ und Mod+W am letzten Tab (app-rahmen/98): das Fenster der Seite, wie sein ✕.
+    actions.run({ page: null, checked: false }, 'window-close')
+    expect(parts.windows.closeWindow).not.toHaveBeenCalled()
+    actions.run({ page, checked: false }, 'window-close')
+    expect(parts.windows.closeWindow).toHaveBeenCalledWith(page)
   })
 
   it('führt einen Befehl aus der Suche wie aus dem Menü aus, nur wenn er für das Fenster wählbar ist (suche/02)', () => {

@@ -3,7 +3,7 @@
  * Bereiche `git`, `gitActions` und `gitBar` unter den alten Kanälen an und besitzt die Wächter je Fenster; was
  * Worktrees hält, bekommt er wie die Erweiterung Worktrees aus dem Zusammenbau. `routeAll` verdrahtet Git nicht mehr.
  */
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
 import { createTraceStore } from '@src/main/diagnostics/trace-store'
 import { gitAssembly } from '@tests/git/real-git'
@@ -98,7 +98,8 @@ describe('Haupt-Teil von Git (architecture/130)', () => {
 
   it('der Zusammenbau verdrahtet keine Git-Route und keinen Wächter mehr', () => {
     const all = readFileSync('src/main/ipc/routes/all.ts', 'utf8')
-    const compose = readFileSync('src/main/app/compose.ts', 'utf8')
+    const phases = readdirSync('src/main/app/phases').map((name) => 'src/main/app/phases/' + name)
+    const compose = ['src/main/app/compose.ts', ...phases].map((file) => readFileSync(file, 'utf8')).join('\n')
     for (const name of ['routeGit(', 'routeGitBarAreas', 'gitWriterAuthorization']) expect(all).not.toContain(name)
     for (const name of ['createCheckoutWatch', 'createBranchWatch']) expect(compose).not.toContain(name)
   })

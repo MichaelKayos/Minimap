@@ -20,6 +20,11 @@ import { sources as allSources } from './quellen'
 /** Muster der Datei (nur ihr Name, damit ein Umzug nichts bricht) und ein Stück der Zeile, das die Ausnahme trifft. */
 const allowed: { file: string; text: string; why: string }[] = [
   {
+    file: 'src/main/remote-control/session-start.ts',
+    text: 'Meldung enthält den Auftrag',
+    why: 'Steht nur im Protokoll, anstelle einer Meldung, die aus dem Auftrag zitiert'
+  },
+  {
     file: '**/StudioDevUrlDialog.vue',
     text: 'http://localhost:5173/',
     why: 'Beispieladresse im Feld, kein Satz (design-studio/08)'
@@ -28,6 +33,13 @@ const allowed: { file: string; text: string; why: string }[] = [
     file: 'src/shared/workflow/review-verdict.ts',
     text: 'zurückgeben',
     why: 'Festes Schlüsselwort für das maschinenlesbare Urteil im Ticket (Q14)'
+  },
+  { file: '**/plan-trace.ts', text: 'kann', why: 'Rang einer Anforderung, Schlüsselwort im Plan (projektkarte/09)' },
+  { file: '**/plan-trace.ts', text: 'erfüllt', why: 'Urteil eines Gates, Schlüsselwort im Plan (projektkarte/09)' },
+  {
+    file: '**/plan-trace.ts',
+    text: 'übersprungen',
+    why: 'Urteil eines Gates, Schlüsselwort im Plan (projektkarte/09)'
   },
   { file: '**/check-plan.ts', text: 'Prüfung:', why: 'Kennzeichen des Prüfplans in einer Ticketdatei' },
   { file: '**/ticket-body.ts', text: 'Prüfung:', why: 'Kennzeichen im Markdown des Tickets, kein Oberflächentext' },
@@ -148,6 +160,12 @@ const allowed: { file: string; text: string; why: string }[] = [
     text,
     why: 'Text für claude: Vorlage des Autopiloten, deutsche Fassung'
   })),
+  // „Knapp“ (session-templates/13) geht ebenso als erste Nachricht an `claude`.
+  {
+    file: '**/builtin-templates.ts',
+    text: 'Du arbeitest in einer Minimap-Umgebung',
+    why: 'Text für claude: Vorlage „Knapp“, deutsche Fassung'
+  },
   // Das erste Ticket eines neuen Features steht in seiner Datei, deutsch oder englisch.
   ...['Ziel, Nutzer, Umfang', 'Die Spezifikation beschreibt', 'Offene Fragen sind', 'Die ersten Tickets sind'].map(
     (text) => ({
@@ -260,7 +278,38 @@ const allowed: { file: string; text: string; why: string }[] = [
     file: 'src/main/ipc/plugins/define.ts',
     text: 'läuft nicht',
     why: 'Start einer Kern-Erweiterung ohne ihre `uses`; `activate` fängt ihn, protokolliert und meldet `load-failed`'
-  }
+  },
+  // Löschen einer Sandbox (sandbox-projekt/04).
+  {
+    file: 'src/main/app/phases/late-parts.ts',
+    text: 'compose: not ready:',
+    why: 'Programmierfehler: Ein Teil des Zusammenbaus wird gebraucht, bevor seine Phase ihn eingetragen hat'
+  },
+  ...[{ file: 'src/main/app/sandbox-deletion-parts.ts', text: 'native Sessions:' }].map((entry) => ({
+    ...entry,
+    why: 'Log: Der Fehler geht nur ins Protokoll'
+  })),
+  ...[
+    'gilt für die ganze App',
+    'nur Kennungen von Sessions',
+    'nach Kennung der Inbox',
+    'das Register im Speicher',
+    'nennt nur Konfigurationsordner'
+  ].map((text) => ({
+    file: 'src/main/adapters/app-data/folder-rules.ts',
+    text,
+    why: 'Begründung in der Tabelle für Entwickler, wird nie angezeigt'
+  })),
+  {
+    file: '**/backlog-file.ts',
+    text: 'Aus Azure DevOps übernommen',
+    why: 'Kennzeichen in der Datei eines Work Items; sie ist für jeden Rechner gleich, auch bei anderer Sprache (azure-devops/03)'
+  },
+  ...['ä', 'ö', 'ü', 'Ä', 'Ö', 'Ü', 'ß'].map((text) => ({
+    file: '**/html-tokens.ts',
+    text,
+    why: 'Das Zeichen zu einem HTML-Zeichenverweis wie `&auml;` (azure-devops/03)'
+  }))
 ]
 
 const sources = allSources.filter(

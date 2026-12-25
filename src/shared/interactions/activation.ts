@@ -1,5 +1,5 @@
 /**
- * Ob eine Umgebung den MCP-Server `minimap-interactions` bekommt (agent-driven-interactions/10, Q75, Q92):
+ * Ob eine Umgebung die Operationen `interactions.*` bekommt (agent-driven-interactions/10, Q75, Q92):
  * Rangfolge Erweiterung aus (Q87) vor Einstellung der Umgebung vor globaler Vorgabe. Die Erweiterung selbst
  * prüft hier niemand: Ist sie aus, läuft ihr Haupt-Teil nicht, und kein Lauf wird vorbereitet. Gespeichert
  * wird die Wahl der Umgebung in den App-Daten (`interaction-settings.json`), nie in der Konfiguration von Claude.

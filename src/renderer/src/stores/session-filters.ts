@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import type { SessionStatus } from '../../../shared/session'
 import type { SessionTreeGrouping } from '../../../shared/settings'
 import {
@@ -11,6 +11,7 @@ import {
 } from '../sessions/session-identity'
 import { pickedStatus } from '../sessions/status-filter'
 import { callbackSlot } from '../util/callback-slot'
+import { useAccountsStore } from './accounts'
 import { useEnvironmentStore } from './environment'
 import { useSettingsStore } from './settings'
 
@@ -26,6 +27,15 @@ import { useSettingsStore } from './settings'
 export const useSessionFilters = defineStore('session-filters', () => {
   const blank = (): Selection => ({ provider: '', kind: '', account: 0, status: [] })
   const selection = ref<Selection>(blank())
+  const accounts = useAccountsStore()
+  // Entfernt oder das letzte seiner Art: Unter dem Namen fände der Filter nichts mehr (mehrere-konten/14).
+  watch(
+    () => accounts.names,
+    (names) => {
+      const { account } = selection.value
+      if (typeof account === 'string' && !names.has(account)) selection.value.account = 0
+    }
+  )
   const group = ref<Grouping>('default')
   const settings = useSettingsStore()
   const environment = useEnvironmentStore()
@@ -51,7 +61,8 @@ export const useSessionFilters = defineStore('session-filters', () => {
     const { provider, kind, account, status } = selection.value
     return !!(provider || kind || account || status?.length)
   })
-  const accepts = (session: Parameters<typeof matchesSession>[0]) => matchesSession(session, selection.value)
+  const accepts = (session: Parameters<typeof matchesSession>[0]) =>
+    matchesSession(session, selection.value, accounts.names)
   const acceptsShell = (shell: Parameters<typeof matchesShell>[0]) => matchesShell(shell, selection.value)
   /**
    * Nur Anbieter, Art und Konto: Danach zählen die Zähler der Seite Sessions und „Beendet (n)“
@@ -59,7 +70,7 @@ export const useSessionFilters = defineStore('session-filters', () => {
    * Der Status gilt nur für Baum und Raster, sonst leerte ein Zählerklick dort die Liste.
    */
   const acceptsIdentity = (session: Parameters<typeof matchesSession>[0]) =>
-    matchesSession(session, { ...selection.value, status: [] })
+    matchesSession(session, { ...selection.value, status: [] }, accounts.names)
   const acceptsShellIdentity = (shell: Parameters<typeof matchesShell>[0]) =>
     matchesShell(shell, { ...selection.value, status: [] })
   /** Hakt einen Status an oder ab; die anderen bleiben. */

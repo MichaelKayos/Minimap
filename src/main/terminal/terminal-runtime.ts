@@ -18,11 +18,12 @@ import { terminal } from '../../shared/contract/terminal'
 import type { PtyExit, TerminalData, TerminalKind, TerminalSize } from '../../shared/terminal'
 import { publish } from '../page/publish'
 import type { WindowConnection } from '../ports/connection'
+import type { PreparedCall } from '../ports/agent-cli'
 import type { AttachId, TerminalCommand } from '../ports/claude-cli'
 import type { ShellCommand } from '../ports/host-platform'
 import type { Disposable } from '../ports/disposable'
 import type { Logger } from '../ports/logger'
-import type { PtyHandle, PtyPort } from '../ports/pty'
+import type { PtyHandle, PtyPort, TerminalRun } from '../ports/pty'
 import { namedTimers, ptyEnvironment } from './terminal-pty'
 import { terminalTimings, type TerminalTimings } from './terminal-timings'
 import { terminalReplay, type TerminalReplay } from './terminal-replay'
@@ -102,6 +103,8 @@ export interface AttachTarget {
   attachId?: AttachId | undefined
   /** Direkter Befehl für Anbieter ohne Hintergrund-Attach. */
   command?: TerminalCommand | undefined
+  /** Der vorbereitete Aufruf von `claude attach` (`CliCalls.prepare`, cli-aufrufe/52); ein direkter Befehl hat keinen. */
+  prepared?: PreparedCall | undefined
   /** Ermittelt nach dem Start einer neuen direkten PTY-Session die echte Session-ID beim Anbieter. */
   discoverSessionId?: ((output?: string) => Promise<SessionId | undefined>) | undefined
   onDiscovered?: ((sessionId: SessionId) => void) | undefined
@@ -110,8 +113,8 @@ export interface AttachTarget {
 
 /** Was eine PTY zum Anhängen von außen braucht. Kommt aus dem Zusammenbau (app/compose.ts). */
 export interface PtyParts extends TerminalObserver {
-  /** `cwd`: der Ordner der PTY, für Vorlagenvariablen in den Zusätzen (cli-aufrufe/35, Q26). */
-  attachSession(id: AttachId, cwd?: string): TerminalCommand
+  /** Der Befehl zum Anhängen aus dem Aufruf, den die Route vorbereitet hat (`prepared`). */
+  attachSession(session: Pick<AttachTarget, 'attachId' | 'prepared'>): TerminalCommand
   pty: PtyPort
   log: Pick<Logger, 'info'>
 }
@@ -361,7 +364,7 @@ export function openAttachPty(
   let command: TerminalCommand
   let env: Record<string, string>
   try {
-    command = session.command ?? attachSession(session.attachId!, session.cwd)
+    command = session.command ?? attachSession(session)
     env = ptyEnvironment(command.env)
   } catch (error) {
     // Bis hier entstand kein Prozess. Nur die Schreibfreigabe dieser PTY ist wieder frei.
@@ -420,6 +423,8 @@ export interface ShellOpening {
   cwd: string
   connection?: string
   takeFolderUse?: () => Disposable | undefined
+  /** Der Lauf des Agenten in diesem Terminal (Codex); sein Token je Session endet mit der PTY. */
+  agentRun?: TerminalRun | undefined
 }
 
 export function shellOpeningEvent(
@@ -455,7 +460,8 @@ export function openShellPty(
     env: ptyEnvironment(command.env),
     cols: size.cols,
     rows: size.rows,
-    tree: 'session'
+    tree: 'session',
+    ...(opening.agentRun && { agentRun: opening.agentRun })
   })
   const replay = terminalReplay(size.rows)
   const send = (data: string): void => {

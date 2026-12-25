@@ -2,12 +2,15 @@
 import { computed, ref, watch, useId, useTemplateRef, nextTick } from 'vue'
 import { Plus, Check } from '@lucide/vue'
 import { useMessages } from '../../composables/use-i18n'
+import { providerName } from '../../sessions/session-identity'
 import type { NativeMail } from '../../composables/use-native-mail'
 import type { SessionId } from '../../../../shared/brands'
 import { sessionStatusWord } from '../../sessions/status'
 const props = defineProps<{ mail: NativeMail }>()
 const { sessionId, rows, query, mode, loading, chosen, unavailable, include, remove, open, close } = props.mail
 const messages = useMessages()
+/** Der Anbieter als Wort; ein weiteres Konto trägt sonst seine Kennung. */
+const provider = (id: string | undefined) => id && providerName(id, messages.value.providerSettings)
 const t = computed(() => messages.value.nativeMail)
 const index = ref(0)
 const search = useTemplateRef('search')
@@ -16,7 +19,10 @@ const list = useId()
 const candidates = computed(() => rows.value.filter((item) => item.id !== sessionId))
 const matches = computed(() =>
   candidates.value.filter((item) =>
-    [item.title, item.providerId, item.worktree, item.id].join(' ').toLowerCase().includes(query.value.toLowerCase())
+    [item.title, provider(item.providerId), item.worktree, item.id]
+      .join(' ')
+      .toLowerCase()
+      .includes(query.value.toLowerCase())
   )
 )
 watch(
@@ -66,7 +72,8 @@ function pick(n: number) {
       @click="pick(n)"
     >
       <Check v-if="selected(s.id) >= 0" /><span
-        >{{ s.title }} · {{ s.id.slice(0, 8) }}<small>{{ s.providerId }} · {{ s.worktree || s.cwd }}</small></span
+        >{{ s.title }} · {{ s.id.slice(0, 8)
+        }}<small>{{ provider(s.providerId) }} · {{ s.worktree || s.cwd }}</small></span
       ><small>{{ sessionStatusWord(s.status) }}<template v-if="unavailable(s)"> · {{ t.invalid }}</template></small>
     </button>
   </div>

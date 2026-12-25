@@ -1,63 +1,46 @@
 /**
- * Ein simulierter Codex-App-Server (agent-driven-interactions/41): spricht über die Pipe des Codex-Adapters das
- * JSON-RPC, das `createCodex` braucht (`initialize`, `model/list`, `thread/start`, `thread/resume`,
- * `mcpServerStatus/list`, `turn/start`), und tut mit dem `config` des Threads, was Codex 0.175.0 im Spike
- * design-studio/06 tat: Er startet den Server `minimap-interactions` aus Befehl, Argumenten und Umgebung als
- * Kindprozess und spricht MCP über stdio. Der Agent (`agent.call`) ruft die Werkzeuge wie ein Modell im Zug.
+ * Ein simulierter Codex-App-Server (agent-driven-interactions/41, agenten-zugriff/27): spricht über die Pipe des
+ * Codex-Adapters das JSON-RPC, das `createCodex` braucht (`initialize`, `model/list`, `thread/start`,
+ * `thread/resume`, `mcpServerStatus/list`, `turn/start`). Steht der Server `minimap` im `config` des Threads, meldet
+ * der Status ihn mit `tools`; einen Prozess startet er nicht.
  *
  * Kein Netz, kein Konto, keine `codex`-CLI und kein `~/.codex`. Ansprüche auf Threads teilen sich die Instanzen
  * über `claims` wie die Dateien unter `minimap-writers` über Prozesse hinweg.
  */
-import { Client } from '@modelcontextprotocol/sdk/client/index.js'
-import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
-import { tmpdir } from 'node:os'
-import * as v from 'valibot'
 import type { Backend } from '@src/main/adapters/codex/runtime'
 import type { Pipe } from '@src/main/adapters/codex/process'
 import { qualified } from '@src/main/adapters/codex/protocol'
-import { INTERACTIONS_SERVER } from '@src/shared/interactions/mcp'
+import type { IssuedSessionServer } from '@src/shared/agent-api/session-server'
 import { asObject } from '@src/shared/util/as-object'
 
 export const FAKE_CODEX_MODEL = 'gpt-test'
-
-const serverEntry = v.object({
-  command: v.string(),
-  args: v.array(v.string()),
-  env: v.record(v.string(), v.string()),
-  cwd: v.optional(v.string())
-})
-const replySchema = v.object({ isError: v.optional(v.boolean()), structuredContent: v.record(v.string(), v.unknown()) })
 
 export interface FakeCodexOptions {
   /** Bietet der Server die Fähigkeit an, wie ein von Ticket 25 qualifizierter? Ohne: wie die echte Erkennung heute. */
   interactions?: boolean
   /** Übergeht der Thread den Server aus `config` (Status ohne Eintrag)? */
   ignoresServers?: boolean
+  /** Bekommt der App Server `minimap` (`Pipe.minimap`)? Ohne: Die Agenten-API ist für den Ordner aus. */
+  minimap?: Pick<IssuedSessionServer, 'server' | 'variables' | 'missing'>
+  /** Die Werkzeuge, die `minimap` gerade nennt. */
+  tools?: () => string[]
+  /** Die Operationen, die eine Session jetzt hätte (`Backend.operations`). */
+  operations?: () => string[]
+  /** Womit `thread/start` und `thread/resume` scheitern. */
+  threadError?: string
   /** Ansprüche auf Threads, geteilt zwischen Adaptern wie zwischen Prozessen. */
   claims?: Set<string>
 }
 
-/** Ein Werkzeugergebnis, wie der Agent es sieht. */
-export interface AgentReply {
-  isError: boolean
-  structured: Record<string, unknown>
-}
-
-/** Eine App-Server-Instanz: was sie empfing und der Agent in ihrem Thread. */
+/** Eine App-Server-Instanz: was sie empfing und der Stand ihres Threads. */
 export interface FakeAppServer {
   /** Die Methoden in der Reihenfolge, in der der Adapter sie aufrief. */
   readonly methods: string[]
   /** Die Parameter je Aufruf. */
   readonly received: { method: string; params: Record<string, unknown> }[]
-  /** Ruft ein Werkzeug von `minimap-interactions` wie ein Modell im Zug. */
-  call(name: string, args?: Record<string, unknown>, signal?: AbortSignal): Promise<AgentReply>
   /** Beendet den laufenden Zug. */
   complete(): void
-  /** Läuft der MCP-Prozess dieses Threads? */
-  readonly connected: boolean
   readonly closed: boolean
-  /** Wartet, bis der MCP-Prozess beendet ist; für das Aufräumen der Tests. */
-  shutdown(): Promise<void>
 }
 
 function threadReply(cwd: unknown, id: string) {
@@ -69,41 +52,28 @@ function threadReply(cwd: unknown, id: string) {
   }
 }
 
-/** Der Ordner, in dem der simulierte App-Server läuft: außerhalb jeder Umgebung. */
-const home = tmpdir()
-
 function appServer(options: FakeCodexOptions, claims: Set<string>, owned: Set<string>, next: () => string) {
   const methods: string[] = []
   const received: FakeAppServer['received'] = []
   let notify: (line: string) => void = () => undefined
   let end: () => void = () => undefined
-  let client: Client | undefined
+  let listed: string[] | undefined
   let threadId: string | undefined
   let turnId: string | undefined
   let closed = false
   let turns = 0
-  let stopped: Promise<void> = Promise.resolve()
 
-  /**
-   * Startet den Server aus `config`, wenn der Thread ihn nicht übergeht. Ohne `cwd` im Eintrag im Ordner des Threads
-   * (`threadCwd`), wie Codex 0.175.0 in der Echtprüfung aus Ticket 25; ein `cwd` im Eintrag gilt vor dem des Threads.
-   */
-  async function connect(config: unknown, threadCwd: unknown) {
-    const raw = asObject(asObject(config)['mcp_servers'])[INTERACTIONS_SERVER]
-    const entry = v.safeParse(serverEntry, raw)
-    if (!entry.success || options.ignoresServers) return
-    const { cwd = typeof threadCwd === 'string' ? threadCwd : home, ...command } = entry.output
-    const transport = new StdioClientTransport({ ...command, cwd, stderr: 'pipe' })
-    const opened = new Client({ name: 'simulierter-codex', version: qualified })
-    await opened.connect(transport)
-    client = opened
+  /** Codex fragt die Werkzeuge einmal je App Server und übergeht `list_changed` (gemessen, agenten-zugriff/23). */
+  function connect(config: unknown) {
+    if (options.threadError) throw new Error(options.threadError)
+    const entry = asObject(asObject(config)['mcp_servers'])['minimap']
+    if (entry && !options.ignoresServers) listed ??= options.tools?.() ?? ['view_show', 'interactions_create']
   }
 
-  async function status() {
-    if (!client) return { data: [] }
-    const listed = await client.listTools()
-    const tools = Object.fromEntries(listed.tools.map((tool) => [tool.name, { name: tool.name }]))
-    return { data: [{ name: INTERACTIONS_SERVER, runtimeStatus: 'connected', tools, authStatus: 'unsupported' }] }
+  function status() {
+    if (!listed) return { data: [] }
+    const tools = Object.fromEntries(listed.map((name) => [name, { name }]))
+    return { data: [{ name: 'minimap', runtimeStatus: 'connected', tools, authStatus: 'unsupported' }] }
   }
 
   async function answer(method: string, params: Record<string, unknown>): Promise<unknown> {
@@ -122,11 +92,11 @@ function appServer(options: FakeCodexOptions, claims: Set<string>, owned: Set<st
         }
       case 'thread/start':
         threadId = next()
-        await connect(params['config'], params['cwd'])
+        connect(params['config'])
         return threadReply(params['cwd'], threadId)
       case 'thread/resume':
         threadId = String(params['threadId'])
-        await connect(params['config'], params['cwd'])
+        connect(params['config'])
         return threadReply(params['cwd'], threadId)
       case 'mcpServerStatus/list':
         return status()
@@ -140,6 +110,7 @@ function appServer(options: FakeCodexOptions, claims: Set<string>, owned: Set<st
 
   const pipe: Pipe = {
     exited: Promise.resolve(),
+    ...(options.minimap && { minimap: options.minimap }),
     async claim(thread) {
       if (closed || claims.has(thread)) return false
       claims.add(thread)
@@ -158,7 +129,7 @@ function appServer(options: FakeCodexOptions, claims: Set<string>, owned: Set<st
       if (id === undefined) return
       void answer(method, params).then(
         (result) => !closed && notify(JSON.stringify({ id, result })),
-        () => !closed && notify(JSON.stringify({ id, error: { message: 'failed' } }))
+        (error: Error) => !closed && notify(JSON.stringify({ id, error: { message: error.message } }))
       )
     },
     close() {
@@ -166,8 +137,6 @@ function appServer(options: FakeCodexOptions, claims: Set<string>, owned: Set<st
       closed = true
       for (const thread of owned) claims.delete(thread)
       owned.clear()
-      stopped = client?.close() ?? stopped
-      client = undefined
       end()
     },
     listen(line, finish) {
@@ -179,27 +148,14 @@ function appServer(options: FakeCodexOptions, claims: Set<string>, owned: Set<st
   const server: FakeAppServer = {
     methods,
     received,
-    async call(name, args = {}, signal) {
-      if (!client) throw new Error('Kein Server minimap-interactions im Thread')
-      const raw = await client.callTool({ name, arguments: args }, undefined, signal ? { signal } : {})
-      const reply = v.parse(replySchema, raw)
-      return { isError: reply.isError === true, structured: reply.structuredContent }
-    },
     complete() {
       if (!turnId) return
       const turn = { id: turnId, status: 'completed' }
       turnId = undefined
       notify(JSON.stringify({ method: 'turn/completed', params: { threadId, turn } }))
     },
-    get connected() {
-      return !!client
-    },
     get closed() {
       return closed
-    },
-    async shutdown() {
-      pipe.close()
-      await stopped.catch(() => undefined)
     }
   }
   return { pipe, server }
@@ -221,6 +177,7 @@ export function fakeCodexBackend(options: FakeCodexOptions = {}) {
     },
     models: async () => ({ value: [FAKE_CODEX_MODEL] }),
     version: 'test',
+    ...(options.operations && { operations: options.operations }),
     server: async () => ({
       verified: true,
       version: qualified,
@@ -235,12 +192,5 @@ export function fakeCodexBackend(options: FakeCodexOptions = {}) {
       }
     })
   }
-  return {
-    backend,
-    servers,
-    claims,
-    latest: () => servers.at(-1),
-    /** Beendet alle Instanzen und wartet auf ihre MCP-Prozesse. */
-    shutdown: () => Promise.all(servers.map((server) => server.shutdown())).then(() => undefined)
-  }
+  return { backend, servers, claims, latest: () => servers.at(-1) }
 }

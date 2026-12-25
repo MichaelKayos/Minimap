@@ -148,7 +148,7 @@ Radius: s 4px, m 7px, l 12px, round 999px
 North Star: "The Night Control Room"
 Rules:
 - The Colour Is State Rule. Amber, blue, green and gray mean the four session statuses everywhere and nothing else: amber *needs you*, blue *running*, green *ready*, gray *ended*. One exception (worktree-management, decision Q50): a diff, in the Git Bar and in a worktree's view, marks added lines with a faint green ground (`diff-added-bg`) and removed lines with a faint red one (`diff-removed-bg`), in the same low strength. The sign (+/−) and the line numbers stay the first signal, the ground is the second.
-- The Word Beside the Colour Rule. A status colour never appears alone: the status word (*needs you*, *running*, *ready*, *ended*) is always on screen with it, and frames and dots are a second signal, not the first. One exception (app-rahmen/69, spec decision 13): in the collapsed Ribbon, Sessions and Inbox carry only an amber number on the top-right corner of their icon. That counts as the word because the same total stands as a word in the title bar (*3 need you*), the expanded Ribbon shows the word under each name, and each button's accessible name carries it (*Sessions, 2 need you*); the number itself is `aria-hidden`.
+- The Word Beside the Colour Rule. A status colour never appears alone: the status word (*needs you*, *running*, *ready*, *ended*) is always on screen with it, and frames and dots are a second signal, not the first. One exception (app-rahmen/69, spec decision 13): in the collapsed Ribbon, Sessions and Inbox carry only an amber number on the top-right corner of their icon. That counts as the word because the same total stands as a word in the title bar (*3 need you*), the expanded Ribbon shows the word under each name, and each button's accessible name carries it (*Sessions, 2 need you*); the number itself is `aria-hidden`. A second exception (app-rahmen/97, tabs spec decisions 9 and 27): a tab in the bar over the main area that is narrower than 200 px shows only the amber dot and the count; the word (*2 need you*) stays in the tab's accessible name and its tooltip, and the total stays as a word in the title bar.
 - The Quiet End Rule. In a chat, a run that ends without errors shows only a small check in `hidden` grey, never a status colour; the sentence (*Task completed*) stays in the check's status for screen readers and in its tooltip. A run with errors or retries keeps its sentence on screen (native-agent-sessions/78).
 - The One Light Rule. Each view has at most one primary (pale blue) button.
 - The Twelve Pixel Floor Rule. No text is smaller than 12px (U25).
@@ -157,7 +157,7 @@ Rules:
 Don't:
 - Don't use neon or "gamer" dark-mode styling: no glows, gradients or saturated colour on dark.
 - Keep session lists and tiles free of message bubbles and avatars. Inside an agent conversation, use right-aligned bubbles for the user's messages. Keep answers and tool results on the reading axis.
-- Don't add IDE clutter: no toolbars, tab strips or extra panels for their own sake.
+- Don't add IDE clutter: no toolbars, tab strips or extra panels for their own sake. The one reasoned exception is the tab bar over the main area (`TabBar.vue`, ADR 0049): it holds workspaces and pages side by side; inside a pane there are still no tabs.
 - Don't use a status hue as decoration, brand colour, column colour or ticket-state colour.
 - Don't mark a card or row with a coloured bar down one side; use the full frame, a tint of the ground, or a dot with a word.
 - Don't add drop shadows to lift cards, tiles or dialogs.

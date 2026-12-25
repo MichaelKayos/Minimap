@@ -70,12 +70,33 @@ const paths = {
   inbox: 'M3 11.5 5 4.5h10l2 7v4a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-4Zm0 0h4l1 2h4l1-2h4',
   workflow: 'M3.5 4h5v4h-5zM11.5 12h5v4h-5zM6 8v2.5a1.5 1.5 0 0 0 1.5 1.5h4',
   studio: 'M3 4h14v9.5H3zM7.5 16.5h5M10 13.5v3M7 9.5l2-2 1.5 1.5 2.5-2.5',
+  // Whiteboards im Ribbon (whiteboards/02), aus dem Clickdummy der Bibliothek.
+  canvas: 'M3 3.5h14v11H3z M10 14.5v3M6 17.5h8 M6 7h3v3H6z M12 7h2',
   monitor: 'M2.5 10.5h3.2l2-4.5 3.4 8.5 2.1-4h4.3',
   // Filtern in Sessions (app-rahmen/72): Trichter aus dem Clickdummy der Seitenleiste.
   filter: 'M3.5 4.5h13l-5 6v4.5l-3 1.5v-6z',
   // Branch-Menü in der Git-Leiste (git-integration/11, I17, I19).
   down: 'm5 8 5 5 5-5',
-  trash: 'M4.5 6h11M8 6V4.5a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1V6m-6 0 .7 9.5a1 1 0 0 0 1 .9h4.6a1 1 0 0 0 1-.9L14 6'
+  trash: 'M4.5 6h11M8 6V4.5a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1V6m-6 0 .7 9.5a1 1 0 0 0 1 .9h4.6a1 1 0 0 0 1-.9L14 6',
+  // Werkzeugleiste im Editor eines Whiteboards (whiteboard-canvas/07): Auswahl, Text, Gruppe, Wiederholen.
+  pointer: 'M5 3.5 15 9.5l-4.5 1-2 4.5-3.5-11.5Z',
+  text: 'M4.5 5V3.5h11V5M10 3.5v13m-2.5 0h5',
+  group: 'M3.5 6V3.5H6m8 0h2.5V6m0 8v2.5H14m-8 0H3.5V14M7 7.5h6v5H7z',
+  redo: 'M12.5 4.5 16 8l-3.5 3.5M15.5 8h-7a4 4 0 0 0 0 8H11',
+  // Anheften auf der Kachel und in der Seitenleiste der Whiteboards (whiteboards/05), aus dem Clickdummy.
+  pin: 'M7 3h7l-1 6 3 3v1H5v-1l3-3z M10.5 13v5',
+  // Zeichnen im Whiteboard (whiteboard-canvas/03), aus dem Clickdummy der Bibliothek.
+  sticky: 'M3 3h14v10l-4 4H3z M12 17v-5h5',
+  brush: 'M8 11Q10 5 17 2Q15 9 10 13ZM9 13Q11 18 2 17C5 16 3 12 7 12Z',
+  highlighter: 'M8 14l-2-2 8-10 5 4-8 10ZM6 13l-4 4h6l1-2M2 18h15',
+  eraser: 'M2 12l9-10 7 6-9 10H7ZM6 8l7 6M9 18h9',
+  move: 'M10 3v14M3 10h14M8 5l2-2 2 2M8 15l2 2 2-2M5 8l-2 2 2 2M15 8l2 2-2 2',
+  // Whiteboard (app-whiteboards/02): der Umschalter in der Titelzeile und der Pfeil der Leiste.
+  drawOver: 'M8.5 15.5h-5v-11h13v3M10 15.5l.6-2.8 5-5 2.2 2.2-5 5z',
+  newWhiteboard: 'M3 4h14v9.5H3zM7.5 16.5h5M10 13.5v3M10 6.4v4.7M7.6 8.75h4.8',
+  drawArrow: 'M4.5 15.5 15 5M8 5h7v7',
+  laser:
+    'M10 8.4a1.6 1.6 0 1 0 0 3.2 1.6 1.6 0 0 0 0-3.2ZM10 3v2.3M10 14.7V17M3 10h2.3M14.7 10H17M5 5l1.7 1.7M13.3 13.3 15 15M15 5l-1.7 1.7M6.7 13.3 5 15'
 }
 
 defineProps<{ name: keyof typeof paths }>()

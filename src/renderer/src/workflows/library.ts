@@ -1,13 +1,12 @@
 import * as v from 'valibot'
 import { FILE_REASONS } from '../../../shared/file-problem'
-import type { WorkflowListing, LibraryProblem } from '../../../shared/contract/workflows'
+import type { LibraryProblem } from '../../../shared/contract/workflows'
 import { calls, requirements, portable } from '../../../shared/workflows/portable'
 import type { Messages } from '../../../shared/i18n'
 import type { WorkflowDefinition, WorkflowNode } from '../../../shared/workflows/model'
-import { isFolderName } from '../../../shared/workflow/write-plan'
+import type { Entry } from '../../../shared/workflows/autopilots/library'
 import { fileProblemMessage } from '../errors/readable-error'
 
-export type Entry = WorkflowListing['items'][number]
 export type LibraryFilter = 'active' | 'published' | 'draft' | 'archived'
 export type LibraryAction =
   | 'menu'
@@ -29,12 +28,6 @@ export function filteredEntries(items: Entry[], query: string, filter: LibraryFi
     if (filter === 'published' && !item.version) return false
     return [item.name, item.file, item.version].some((s) => s?.toLowerCase().includes(q))
   })
-}
-
-export function workflowFile(title: string) {
-  const name = title.trim()
-  const file = name + '.bpmn'
-  return name && isFolderName(file) && !file.toLowerCase().endsWith('.published.bpmn') ? file : undefined
 }
 
 const line = (from: string, to: string) => ({ id: from + '-' + to, sourceId: from, targetId: to })

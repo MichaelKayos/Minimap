@@ -33,7 +33,7 @@ const environment = useEnvironmentStore()
 const selected = ref('')
 const context = computed(() => props.pr?.contextId ?? props.contextId ?? selected.value)
 const creating = computed(() => !props.pr && !props.planning)
-const remote = computed(() => (props.pr?.github && !props.pr.worktree ? props.pr : undefined))
+const remote = computed(() => (props.pr?.platform && !props.pr.worktree ? props.pr : undefined))
 const key = computed(() =>
   remote.value
     ? 'review:' + remote.value.id

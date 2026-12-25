@@ -7,6 +7,9 @@
 **Entscheidung.**
 
 - **Ein Katalog.** Jeder Aufrufweg (`<anbieter>.<weg>`) steht einmal in `src/shared/cli-calls/`, mit jedem Eintrag (Flag, Codex-`-c`-Schlüssel, Wert in `--settings`, Umgebungsvariable, RPC-Parameter; RPC-Parameter von Codex nur lesend, sie folgen dem Chat-Profil) und seiner Rolle: `protocol` (fest, Minimap bricht ohne), `policy` (einstellbar) oder `call` (je Aufruf gesetzt: Modell, Effort, Freigabemodus, Session-ID, Prompt).
+- **Eine Tabelle der Anbieter** (cli-aufrufe/54). Was einen Anbieter ausmacht (Programm mit Suche, Probe und Version, Anbieter der Sessions, Startweg, Aliasse, Modi), steht einmal in `src/shared/cli-calls/providers.ts`; Auswahllisten und Typen leiten sich ab. Angaben zu einem Weg (Vorlagenvariablen, Aufrufe der Vorschau) stehen am Weg und sind Pflicht.
+- **Unbeaufsichtigt nie ohne Rückfragen** ist eine Angabe am Weg (`CallPath.unattended`), die die Zusammensetzung nach Profil, Abweichungen und Werten je Aufruf anwendet: Vorschau und Start können sich darin nicht unterscheiden. Zusatzargumente bleiben davon frei.
+- **Schichten der Umgebung** (cli-aufrufe/52): Plattform, Worktree, Zusatzvariablen des Nutzers, Protokollvariablen; die spätere gewinnt. Unter Windows gilt das ohne Rücksicht auf die Schreibung eines Namens, sonst mit ihr. Der Konfigurationsordner eines weiteren Kontos (`CLAUDE_CONFIG_DIR`, [ADR 0037](0037-konten-als-eigene-konfigurationsordner.md)) ist eine Protokollvariable auf jedem Weg von Claude; das erste Konto bekommt keinen.
 - **Eine Zusammensetzung.** Eine reine Funktion setzt Vorgabe, Abweichungen des Nutzers und Werte je Aufruf zusammen. Start und Vorschau nehmen dieselbe; die Vorschau kürzt nur Tokens und zeigt Werte je Aufruf als Platzhalter.
 - **Ein Port.** `AgentCli` (`src/main/ports/agent-cli.ts`) findet das Programm und startet über Pipes, einmal oder als Befehl für die PTY. `ClaudeProcess` und `HostPlatform.findClaude` gehen darin auf; der Rückfall über die Login-Shell nach ADR 0007 bleibt dahinter. Kein Adapter baut mehr Argumente, Umgebung oder Prompt; die Eingabe kommt fertig aus einem eigenen Prompt-Modul.
 - **Ein Weg „Agenten-Turn“.** Autopilot, Inbox und Antwort nur lesend von Claude sind ein Weg `claude.turn`; das Profil unterscheidet sie.
@@ -36,4 +39,4 @@
 - Der Nutzer kann Isolation lockern, auch über die Abbildung eines Profils. Wo eine Änderung das tut, steht eine Zeile mit der Folge daneben; `read-only` lässt sich nicht lockern.
 - Codex und `agy` bekommen eine Probe `--help` mehr beim Prüfen der Version.
 - `claudeSafeMode` und der Pfad der Codex-Terminals ziehen nach `cli-calls.json`; das steht in `docs/breaking-changes.md`.
-- `docs/architecture.md` und das Rezept [Einen Agentenanbieter ergänzen](../howto/agent-provider.md) nennen den Katalog als den einen Ort für einen neuen Anbieter.
+- `docs/architecture.md` und das Rezept [Einen Agentenanbieter ergänzen](../howto/agent-provider.md) nennen den Katalog als den einen Ort für einen neuen Anbieter: ein Eintrag der Tabelle, seine Wege, sein Adapter.

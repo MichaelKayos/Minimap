@@ -39,8 +39,8 @@ async function setup() {
   // Nach dem Anbieter kann das Sichern der Session scheitern (`persist` → `storage`).
   const saving = { broken: false }
   const update: typeof data.update = (file, change) => {
-    if (saving.broken) throw new Error('Datenträger voll')
-    data.update(file, change)
+    if (saving.broken) return { ok: false, reason: 'io' }
+    return data.update(file, change)
   }
   const sessions = createNativeSessions(jsonNativeHistory({ ...data, update }), provider, fakeNativeFolders())
   const store = memoryWorkContextStore()

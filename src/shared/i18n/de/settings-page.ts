@@ -29,6 +29,8 @@ export const settingsPage = {
     documents: 'Dokumente',
     'environment-file': 'Ordner',
     providers: 'Vorgaben',
+    /** Die Kontenliste (mehrere-konten/06). */
+    accounts: 'Konten',
     connections: 'Verbindungen und Diagnose',
     /** Der Aufruf je Anbieter (cli-aufrufe/10). */
     calls: 'Aufruf',

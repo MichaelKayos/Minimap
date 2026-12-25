@@ -16,6 +16,7 @@ import js from '@eslint/js'
 import vue from 'eslint-plugin-vue'
 import globals from 'globals'
 import oxlint from 'eslint-plugin-oxlint'
+import tsdoc from 'eslint-plugin-tsdoc'
 import tseslint from 'typescript-eslint'
 import { runnerImport } from 'vite'
 import { e2ePlugin } from './scripts/lib/eslint-e2e.mjs'
@@ -48,20 +49,25 @@ export const windowKeyFile = 'src/renderer/src/composables/use-window-key.ts'
 export const domEventFile = 'src/renderer/src/composables/use-dom-event.ts'
 /**
  * Kürzel von Befehlen nur über `useKeys` (app-rahmen/49): Die Taste steht im Register. Eigene Tasten am Fenster
- * behalten nur diese Eingabefelder und Ansichten: Canvas, Session-Auswahl, Esc in Vorschau, Leseansicht und
+ * behalten nur diese Eingabefelder und Ansichten: Canvas, Whiteboard, Session-Auswahl, Esc in Vorschau, Leseansicht und
  * Schublade, Alt allein für das Menü der App.
  */
 export const commandKeysFile = 'src/renderer/src/composables/use-keys.ts'
 export const ownWindowKeys = [
   'src/renderer/src/composables/use-canvas-keys.ts',
+  'src/renderer/src/composables/use-whiteboard-keys.ts',
   'src/renderer/src/components/sessions/SessionPicker.vue',
   'src/renderer/src/components/preview/FilePreview.vue',
   'src/renderer/src/components/preview/TicketCopyPreview.vue',
   'src/renderer/src/components/sessions/ReadingView.vue',
   'src/renderer/src/composables/use-sidebar-drawer.ts',
   'src/renderer/src/composables/use-new-terminal-key.ts',
+  // Die Tasten der Tabs (app-rahmen/98): wie „Neues Terminal“ im Erfassen vor xterm.js, aus dem Register.
+  'src/renderer/src/composables/use-tab-keys.ts',
   'src/renderer/src/composables/use-overlay-escape.ts',
-  'src/renderer/src/components/frame/TitleBarShell.vue'
+  'src/renderer/src/components/frame/TitleBarShell.vue',
+  // Kein Kürzel: ob der Nutzer gerade tippt, bevor ein Agent die Ansicht wechselt (agenten-zugriff/10).
+  'src/renderer/src/composables/use-calm-window.ts'
 ]
 const board = ['src/main/workflow/**', 'src/main/setup/**']
 const environmentFilesMessage =
@@ -201,11 +207,27 @@ export const allowedModules = {
   vue: {
     paths: ['vue', 'pinia'],
     in: ['src/renderer/src/**/*.ts'],
-    allowed: ['stores/**', 'composables/**', 'components/**/*.vue', 'main.ts'].map(
-      (glob) => `src/renderer/src/${glob}`
-    ),
+    // Die Handyseite (remote-control/03) hat ihren eigenen Einstieg und ihre eigenen Composables.
+    allowed: [
+      'stores/**',
+      'composables/**',
+      'components/**/*.vue',
+      'main.ts',
+      'phone/composables/**',
+      'phone/main.ts'
+    ].map((glob) => `src/renderer/src/${glob}`),
     message:
       'Reine Module der Oberfläche importieren weder vue noch pinia: Was reaktiv ist, gehört in einen Store (stores/) oder ein Composable (composables/). Unter components/ liegen nur .vue-Dateien.'
+  },
+  // Der gemeinsame Stand des Hauptbereichs (oberflaechen-architektur/02): Geändert wird er nur über `navigate` und die
+  // Wege der vier Stores darüber.
+  viewFrame: {
+    patterns: ['**/view-frame'],
+    in: ['src/renderer/**'],
+    allowed: ['view', 'view-tabs', 'view-panes', 'view-open'].map((name) => `src/renderer/src/stores/${name}.ts`),
+    tests: true,
+    message:
+      'Den Stand des Hauptbereichs lesen und ändern die Stores view, viewTabs, viewPanes und viewOpen (stores/view*.ts), nicht viewFrame.'
   },
   // Tests importieren über @src, @tests und @fixtures (tsconfig.base.json), nicht über vier oder mehr ../ (quality/35).
   deepRelative: {
@@ -517,6 +539,8 @@ const allowedCalls = {
   webviewStorage: {
     globals: ['localStorage', 'sessionStorage', 'indexedDB'],
     in: ['src/renderer/**'],
+    // Die Handyseite läuft im Browser des Handys, ohne App-Daten: Sie merkt sich dort nur ihren Zugang (remote-control/03).
+    allowed: ['src/renderer/src/phone/token-store.ts'],
     message: (name) =>
       `${name} ist der Speicher des Webview: Er hängt am Ursprung der Seite und unterscheidet sich je Engine. Gemerkt wird über api.* (App-Daten im Hauptprozess).`
   },
@@ -535,7 +559,7 @@ const allowedCalls = {
   },
   // `v-html` nur für HTML, das maskiert ist, bevor es ins DOM geht (security/10, geprüft in
   // tests/unit/renderer/src/preview/untrusted-html.test.ts): Code aus `preview/highlight.ts` (Shiki maskiert den Text),
-  // Markdown aus `preview/markdown.ts` (markdown-it mit `html: false`, Links nur ins Netz, keine Bilder, Diagramme von Pele).
+  // Markdown aus `preview/markdown.ts` und `preview/markdown-message.ts` (markdown-it mit `html: false`, Links nur ins Netz, keine Bilder, Diagramme von Pele).
   vHtml: {
     rules: { 'vue/no-v-html': 'error' },
     // Wie die übrigen Zeilen der Oberfläche; .vue-Dateien gibt es nur unter src/renderer/src. Die Ausnahme gilt je Datei;
@@ -543,7 +567,9 @@ const allowedCalls = {
     in: ['src/renderer/**'],
     allowed: [
       'src/renderer/src/components/preview/FilePreviewCode.vue',
-      'src/renderer/src/components/preview/MarkdownView.vue'
+      'src/renderer/src/components/preview/MarkdownView.vue',
+      // Nachrichten der Handyseite aus `preview/markdown-message.ts`, dazu ohne Ziele (`inertHtml`).
+      'src/renderer/src/phone/views/MessageText.vue'
     ]
   }
 }
@@ -659,6 +685,8 @@ export default tseslint.config(
       'out out-e2e out-e2e-real dist release artifacts coverage .scratch .claude/worktrees tests/lint/typbasiert-proben packages/extension-api/types fixtures/erweiterungen/entfernen-probe'
         .split(' ')
         .map((folder) => `${folder}/**`)
+        // Erzeugt mit `npm run diagrams:build`.
+        .concat('.claude/skills/explain-system/diagrams.mjs')
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,
@@ -673,6 +701,8 @@ export default tseslint.config(
     ignores: tests,
     languageOptions: { parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname } }
   },
+  // Doc-Kommentare in der Syntax von TSDoc: Daraus entsteht die Code-Dokumentation (docs/howto/code-dokumentieren.md).
+  { files: ['src/**/*.{ts,vue}'], ignores: tests, plugins: { tsdoc }, rules: { 'tsdoc/syntax': 'error' } },
   // Zeilen je Datei ohne Leer- und Kommentarzeilen (quality/37): ein Fehler, seit keine Datei mehr darüber liegt.
   ...[
     ['src/**/*.{ts,vue}', 400],
@@ -682,6 +712,14 @@ export default tseslint.config(
     rules: { 'max-lines': ['error', { max, skipBlankLines: true, skipComments: true }] }
   })),
   { languageOptions: { globals: globals.node }, rules: { '@typescript-eslint/no-unused-vars': ['error', underscore] } },
+  // Der Zusammenbau greift nie auf eine Konstante zu, die weiter unten entsteht, auch nicht in einem Rückruf: Echte
+  // Kreise gehen über `phases/late-parts.ts` (prozesse-und-zusammenbau/03).
+  {
+    files: ['src/main/app/compose.ts', 'src/main/app/phases/**/*.ts'],
+    rules: {
+      '@typescript-eslint/no-use-before-define': ['error', { functions: false, typedefs: false, variables: true }]
+    }
+  },
   {
     files: ['**/*.cjs'],
     languageOptions: { sourceType: 'commonjs' },

@@ -14,7 +14,7 @@ import { memoryAgentDoor } from '@tests/fakes/agent-door'
 import { memoryClientTokenFile } from '@tests/fakes/client-tokens'
 import { recordingEvents } from '@tests/fakes/event-sink'
 import { memoryFiles } from '@tests/fakes/memory-files'
-import { noViews } from '@tests/fakes/views'
+import { noShow, noViews } from '@tests/fakes/views'
 import { fakeWindowCapture } from '@tests/fakes/window-capture'
 
 const U = absolutePath('/u')
@@ -50,6 +50,7 @@ async function setup(headless = false) {
       sessionTokens: { recognize: () => undefined, ended: () => false },
       clientTokenFile: memoryClientTokenFile(),
       views: noViews,
+      steering: noShow.steering,
       capture: fakeWindowCapture().capture,
       log: { error: vi.fn() },
       door: headless ? undefined : { host: door.host, userData: '/daten' }

@@ -17,15 +17,20 @@ const threadAnswer = (params: Record<string, unknown>) => ({
   approvalPolicy: params['approvalPolicy'],
   sandbox: { type: sandboxAnswer[String(params['sandbox'])], networkAccess: false }
 })
-function reply(method: unknown, inputModalities: string[], params: Record<string, unknown> = {}) {
-  if (method === 'initialize') return { userAgent: 'test', platformOs: 'windows', platformFamily: 'windows' }
-  if (method === 'thread/list')
-    return {
+const openedThread = (params: Record<string, unknown>) => ({
+  cwd: open.cwd,
+  ...threadAnswer(params),
+  thread: { id: 'thread', modelProvider: 'openai_chatgpt_plan', status: { type: 'idle' }, turns: [] }
+})
+/** Die Antwort je Methode; jede andere bekommt `{}`. */
+const REPLIES: Record<string, (inputModalities: string[], params: Record<string, unknown>) => Record<string, unknown>> =
+  {
+    initialize: () => ({ userAgent: 'test', platformOs: 'windows', platformFamily: 'windows' }),
+    'thread/list': () => ({
       data: [{ id: 'ext', cwd: open.cwd, name: 'Beispiel', modelProvider: 'openai_chatgpt_plan' }],
       nextCursor: null
-    }
-  if (method === 'model/list')
-    return {
+    }),
+    'model/list': (inputModalities) => ({
       data: [
         {
           model: config.model,
@@ -34,9 +39,8 @@ function reply(method: unknown, inputModalities: string[], params: Record<string
           supportedReasoningEfforts: [{ reasoningEffort: 'low' }]
         }
       ]
-    }
-  if (method === 'skills/list')
-    return {
+    }),
+    'skills/list': () => ({
       data: [
         {
           cwd: open.cwd,
@@ -46,28 +50,40 @@ function reply(method: unknown, inputModalities: string[], params: Record<string
           ]
         }
       ]
-    }
-  if (method === 'thread/start' || method === 'thread/resume')
-    return {
-      cwd: open.cwd,
-      ...threadAnswer(params),
-      thread: { id: 'thread', modelProvider: 'openai_chatgpt_plan', status: { type: 'idle' }, turns: [] }
-    }
-  if (method === 'turn/steer') return { turnId: 'turn' }
-  if (method === 'turn/start') return { turn: { id: 'turn' } }
-  return {}
-}
+    }),
+    'thread/start': (_modalities, params) => openedThread(params),
+    'thread/resume': (_modalities, params) => openedThread(params),
+    'mcpServerStatus/list': () => ({
+      data: [{ name: 'minimap', runtimeStatus: 'connected', tools: { view_show: {} } }]
+    }),
+    'turn/steer': () => ({ turnId: 'turn' }),
+    'turn/start': () => ({ turn: { id: 'turn' } })
+  }
+const reply = (
+  method: unknown,
+  inputModalities: string[],
+  params: Record<string, unknown> = {}
+): Record<string, unknown> => REPLIES[String(method)]?.(inputModalities, params) ?? {}
 interface Runtime {
   exited: Promise<void>
   thread: Record<string, unknown>
   /** Ersetzt Teile der Antwort auf `thread/start` und `thread/resume`. */
   answer?: Record<string, unknown>
+  /** Codex kennt keinen Verlauf: `thread/resume` scheitert wie gemessen (`research/codex-thread-profil.md`). */
+  noRollout?: boolean
+  /** Der Prozess endet beim Empfang von `turn/start`, ohne Antwort: Ob die Nachricht ankam, ist unklar. */
+  endsOnTurn?: boolean
   claim: Pipe['claim']
   markWriter?: Pipe['markWriter']
+  /** Der Server `minimap`, den die App diesem App Server gab. */
+  minimap?: Pipe['minimap']
+  /** Was `mcpServerStatus/list` nach und nach antwortet; danach der verbundene Server der App. */
+  statuses?: Record<string, unknown>[]
 }
 /** Die Antwort auf `thread/resume` mit dem Zustand des Threads, auf `thread/*` mit ersetzten Teilen (`answer`). */
 function threadReply(method: unknown, result: Record<string, unknown>, runtime: Runtime) {
   if (method === 'thread/resume') Object.assign(asObject(result['thread']), runtime.thread)
+  if (method === 'mcpServerStatus/list') return runtime.statuses?.shift() ?? result
   return runtime.answer && String(method).startsWith('thread/') ? { ...result, ...runtime.answer } : result
 }
 function fixture(images: boolean, runtime: Runtime) {
@@ -80,6 +96,7 @@ function fixture(images: boolean, runtime: Runtime) {
     exited: runtime.exited,
     claim: runtime.claim,
     markWriter: runtime.markWriter ?? (async () => ({ dispose: vi.fn() })),
+    ...(runtime.minimap && { minimap: runtime.minimap }),
     close: vi.fn(),
     listen(line, finish) {
       notify = line
@@ -89,6 +106,12 @@ function fixture(images: boolean, runtime: Runtime) {
       const data = asObject(JSON.parse(line))
       sent.push(data)
       if (!data['id'] || !data['method']) return
+      if (runtime.endsOnTurn && data['method'] === 'turn/start') return end()
+      if (runtime.noRollout && data['method'] === 'thread/resume') {
+        const error = { code: -32600, message: 'no rollout found for thread id thread' }
+        notify(JSON.stringify({ id: data['id'], error }))
+        return
+      }
       const result = threadReply(
         data['method'],
         reply(data['method'], inputModalities, asObject(data['params'])),
@@ -141,6 +164,8 @@ export function setup(
     events,
     emit,
     latest: () => instances.at(-1)!,
+    /** Alles, was an die App Server ging, über alle Prozesse. */
+    allSent: () => instances.flatMap((server) => server.sent),
     rotate: () => {
       token = 'new'
     }

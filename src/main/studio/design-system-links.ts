@@ -5,7 +5,7 @@
  * arbeitet. Gelesen wird nur der Ordner des Fensters (S8).
  */
 import * as v from 'valibot'
-import { childEntry, type AbsolutePath } from '../../shared/brands'
+import { absolutePathSchema, childEntry, type AbsolutePath } from '../../shared/brands'
 import type { Refused } from '../../shared/file-problem'
 import { designSystemRecordOf } from '../../shared/studio/design-system-link'
 import type { DesignSystemLink, Prototype } from '../../shared/studio/prototype-file'
@@ -17,7 +17,6 @@ import { readPrototypes } from './read'
 import type { StudioSources } from './sources'
 
 /** Der Arbeitsordner einer Session kommt aus ihren gespeicherten Angaben (`Session.worktree`). */
-const rootSchema = v.pipe(v.string(), v.nonEmpty(), v.brand('AbsolutePath'))
 
 /**
  * Die Verknüpfung eines neuen Prototyps (D11): der Standard aus
@@ -95,7 +94,7 @@ export function createDesignSystemWorktrees({ files, sources }: WorktreeParts): 
     const record = await findDesignSystemRecord(files, environment, designSystem)
     if (!record) return undefined
     const { root, where } = await sources.fileRoot(environment, record.id)
-    const folder = v.safeParse(rootSchema, root)
+    const folder = v.safeParse(absolutePathSchema, root)
     return where === 'session' && folder.success ? folder.output : undefined
   }
 }

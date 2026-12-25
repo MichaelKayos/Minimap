@@ -29,6 +29,7 @@ import { gitFolder } from '../../shared/git/worktrees'
 import { checkRoot } from './read'
 import { queueKey, type BoardWrite } from './board'
 import { checkReference, namesIn, readEntry, writeOutcome } from './entries'
+import { ensureWithoutFeature } from './without-feature'
 import { readBoard, ticketCopy } from './worktree-board'
 
 /** So oft sucht die App eine freie Nummer, wenn gleichzeitig jemand anlegt. */
@@ -157,11 +158,18 @@ export async function writeTicket(
   }
 }
 
+/** Warum sich die Eingabe nicht anlegen lässt; `undefined`, wenn sie passt. */
+function inputProblem(input: NewTicket): 'name' | 'image' | undefined {
+  if ((input.feature !== null && !isFolderName(input.feature)) || !input.title.trim()) return 'name'
+  return imagesValid(input) ? undefined : 'image'
+}
+
 /**
  * Legt ein Ticket mit der nächsten freien Nummer an. Legt jemand gleichzeitig
  * eine Datei mit demselben Namen an, nimmt die App die nächste Nummer. Ein
  * neues Ticket ist `needs-triage` und steht darum in der Spalte dieses Status
- * (`columnOf`, workflow-board/44), ohne `stage`.
+ * (`columnOf`, workflow-board/44), ohne `stage`. Ohne Feature kommt es ins
+ * Feature „Ohne Feature“, das bei Bedarf entsteht (releases/09).
  *
  * Bilder eines Bugs kommen vor dem Ticket nach `issues/assets/NN-<slug>-<i>.<ext>`
  * und als Markdown-Bild unter „Was passiert“. Eine Nummer, zu der es dort
@@ -171,17 +179,22 @@ export async function writeTicket(
 export async function createTicket(write: BoardWrite, input: NewTicket, review?: ReviewSource): Promise<CreateResult> {
   const { state, files, config, language } = write
   const environmentPath = review?.base ?? write.environmentPath
-  if (!isFolderName(input.feature) || !input.title.trim()) return { kind: 'invalid', reason: 'name' }
-  if (!imagesValid(input)) return { kind: 'invalid', reason: 'image' }
+  const problem = inputProblem(input)
+  if (problem) return { kind: 'invalid', reason: problem }
   const root = await checkRoot(files, environmentPath, config.root)
   if ('problem' in root) return { kind: 'invalid', reason: 'root' }
-  const feature = childEntry(root.root, input.feature)
+  const created: string[] = []
+  const home =
+    input.feature === null
+      ? await ensureWithoutFeature({ ...write, environmentPath }, root.root, created)
+      : { folder: input.feature }
+  if ('reason' in home) return { kind: 'failed', ...home, created }
+  const feature = childEntry(root.root, home.folder)
   if (feature === undefined) return { kind: 'invalid', reason: 'name' }
   if (typeof (await files.kind(environmentPath, feature)) === 'object') return { kind: 'invalid', reason: 'root' }
   // Ein eingestelltes Feature bekommt keine neue Arbeit.
-  if (await isFeatureSunset(files, environmentPath, config, input.feature)) return { kind: 'invalid', reason: 'sunset' }
+  if (await isFeatureSunset(files, environmentPath, config, home.folder)) return { kind: 'invalid', reason: 'sunset' }
   const issues = childEntry(feature, 'issues')
-  const created: string[] = []
   const made = await files.makeFolder(environmentPath, issues)
   if (typeof made === 'object') return { kind: 'failed', ...fileProblem(made.reason, issues), created }
   if (made === 'created') created.push(issues)

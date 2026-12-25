@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { nameOf } from '../../pull-requests/list'
 import { requestClient } from '../../pull-requests/client'
 import { openRequests } from '../../pull-requests/page'
 import { computed, ref, onMounted, watch } from 'vue'
@@ -38,7 +39,7 @@ watch(
     if (!pr) return
     changes.value = words.value.loading
     try {
-      const reply = await requestClient(api).inspect({ id: pr.id })
+      const reply = await requestClient(api).inspect({ id: pr.id, local: true })
       if (generation !== before) return
       if ('reason' in reply) changes.value = messages.value.pullRequests.errors[reply.reason]
       else
@@ -90,7 +91,7 @@ onMounted(() => void prs.load())
         {{ p.favorite ? '★' : '☆' }}
       </button>
       <button class="button quiet link" @click="open(p.id)">
-        {{ p.github ? '#' + p.github.number + ' ' : '' }}{{ p.title }}
+        {{ nameOf(p) }}
       </button>
       <small>{{ p.branch }}</small>
     </div>

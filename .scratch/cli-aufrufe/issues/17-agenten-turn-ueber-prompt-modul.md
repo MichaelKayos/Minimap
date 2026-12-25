@@ -17,8 +17,10 @@ stage: verify
 - [x] `turn.decision` in de und en im Katalog; `DECISION_JSON` geht als gesperrtes Schema mit `ComposedInput.schema` an den Aufruf.
   - Prüfung: standard · wörtliche Tests de und en; en ohne Unterschied zur Aufzeichnung · manual
   - Beleg: test · recordings/provider-turn.test.ts: stdin und --print= de/en, Schema für --json-schema · 7d8ee0892
-- [ ] `formatTurnPrompt` ist entfernt; Kürzen über den Schutzsatz (Kopf, Ende, `[…]`); der Test aus 13 bleibt grün.
+- [x] `formatTurnPrompt` ist entfernt; nach P6 (Nutzerentscheidung 2026-12-23) lehnt der Schutzsatz Überlänge mit `too-large` ab, statt zu kürzen, und entfernt Steuerzeichen (P5); der Test aus 13 bleibt grün.
   - Prüfung: standard · Test aus 13 grün · manual
+  - Beleg: test · shared/prompts/compose.test.ts „Agenten-Turn lehnt Überlänge ab“ und „entfernt Steuerzeichen“; claude-provider/turns.test.ts und gemini-provider/turns.test.ts: too-large vor jedem Start (P6) · 2c058952d
+  - Beleg: commit · `formatTurnPrompt` und `PROVIDER_CONTEXT` kommen in src/ und tests/ nicht mehr vor; `composeTurnPrompt` mit `overflow: 'refuse'` in src/shared/prompts/compose.ts:57-68 · 2c058952d
 - [x] Mit App-Sprache `de` geht die deutsche Fassung ans Modell, als sichtbarer Unterschied der Aufzeichnung im selben Commit; das Modell wird weiter angewiesen, in der Sprache des Nutzers zu antworten. Das gilt auch für Agenten-Turn und Inbox (Q14).
   - Prüfung: review · Unterschied der Aufzeichnung im Commit · manual
   - Beleg: commit · fixtures/prompts/provider-turn/*.de.txt neu als sichtbarer Unterschied · 73cf2b0d0
@@ -30,3 +32,4 @@ stage: verify
 - 2026-12-23 (Übergabe zur Prüfung): gebaut in 73cf2b0d0, e7955e9d6, 9efea4c43, d377dbe65; dazu 40fbb9d5c (P6). CI grün auf 7d8ee0892 (Lauf 51204486755). Bekannte Flakes: Windows-Paket-Rauchtest (App nach 15 s nicht beendet) und macOS vitest 15-min-Zeitlimit, beide im Wiederholungslauf grün. Abgehakt 2 von 3; Spalte auf Prüfung (`verify`) gesetzt, Status unverändert.
   - Offen: Kriterium 2: `formatTurnPrompt` ist entfernt und der Test aus 13 steht in `compose.test.ts`; das Kürzen über den Schutzsatz ist durch P6 (`too-large` statt Kürzen) ersetzt, ein Nachtrag im Kriterium fehlt.
   - Von Hand prüfen: deutscher Turn mit Claude und `agy` antwortet in der Sprache des Nutzers; Nachtrag P6 zu Kriterium 2.
+- 2026-12-23 (Nutzerentscheidung, Orchestrator): Kriterium 2 nach P6 umformuliert (zu lang → `too-large`, nicht gekürzt) und abgehakt. Offen bleibt die Handprüfung (deutscher Turn mit Claude und `agy`); das Ticket bleibt in der Prüfspalte.

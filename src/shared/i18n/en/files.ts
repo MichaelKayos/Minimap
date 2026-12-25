@@ -215,6 +215,7 @@ export const files: FilesMessages = {
     keepMine: 'Keep My Version',
     saveFailed: (reason) => `Saving failed: ${reason}`,
     unsaved: (name) => `“${name}” has unsaved changes.`,
+    unsavedMany: (names) => `${names.map((name) => `“${name}”`).join(', ')} have unsaved changes.`,
     unsavedDetail: 'Save or discard them?',
     changedOutside: (name) => `“${name}” was changed outside the app.`,
     changedOutsideDetail: 'Saving overwrites the changes made outside the app.',
@@ -228,18 +229,16 @@ export const files: FilesMessages = {
   comparison,
   markdown,
   reading: {
+    readOnly: 'Read only',
     place: {
       terminal: 'In a terminal',
       desktop: 'In the Claude desktop app',
-      vscode: 'In VS Code'
+      vscode: 'In VS Code',
+      background: 'In the background',
+      ended: 'Ended'
     },
-    readOnly: 'You are reading along; you can only write there.',
-    howTakeOver: 'How to take over?',
-    takeOverBefore: 'Type',
-    takeOverAfter:
-      'in the terminal, or press ← there with an empty prompt. The session then appears here on its own, as the same session.',
-    copy: 'copy',
     copied: 'Copied. Paste it in the terminal.',
+    questions: (count) => (count === 1 ? 'Question' : 'Questions'),
     answerThere: 'Answer where it is running.',
     toEnd: 'To the end',
     tools: (count) => (count === 1 ? '1 tool' : `${count} tools`),

@@ -5,7 +5,7 @@ import type { validateWorkflow } from '../../../../../shared/workflows/validatio
 import type { workflowChanges } from '../../../../../shared/studio/ecs-workflow'
 import { useMessages } from '../../../composables/use-i18n'
 import { useModelWorkflowMessages } from '../../../composables/use-model-workflow-messages'
-import { workflowFile } from '../../../workflows/library'
+import { workflowFile } from '../../../../../shared/workflows/autopilots/library'
 
 const props = defineProps<{
   busy: boolean

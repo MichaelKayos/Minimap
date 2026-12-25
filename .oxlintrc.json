@@ -19,7 +19,8 @@
     ".claude/worktrees/**",
     "tests/lint/typbasiert-proben/**",
     "packages/extension-api/types/**",
-    "fixtures/erweiterungen/entfernen-probe/**"
+    "fixtures/erweiterungen/entfernen-probe/**",
+    ".claude/skills/explain-system/diagrams.mjs"
   ],
   "rules": {
     "typescript/ban-ts-comment": "error",

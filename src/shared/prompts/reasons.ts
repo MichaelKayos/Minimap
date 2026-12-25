@@ -9,16 +9,13 @@
  * - `invalid-image`: ein Bild, dessen Bytes nicht zu seiner Art passen.
  * - `placeholder-missing`, `placeholder-unknown`, `locked-part`: ein überschriebener Prompttext (cli-aufrufe/15).
  */
-export const PROMPT_REASONS = [
-  'empty',
-  'too-large',
-  'control-character',
-  'unsupported-part',
-  'invalid-reference',
-  'invalid-image',
-  'placeholder-missing',
-  'placeholder-unknown',
-  'locked-part'
-] as const
-
-export type PromptReason = (typeof PROMPT_REASONS)[number]
+export type PromptReason =
+  | 'empty'
+  | 'too-large'
+  | 'control-character'
+  | 'unsupported-part'
+  | 'invalid-reference'
+  | 'invalid-image'
+  | 'placeholder-missing'
+  | 'placeholder-unknown'
+  | 'locked-part'

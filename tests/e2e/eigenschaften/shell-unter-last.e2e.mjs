@@ -3,11 +3,11 @@
 // übersteht das Neuladen mitten in einer angehaltenen Flut (terminal/42, 48). Die Messwerte (MESSUNG42…)
 // stehen in der Ausgabe. Übernommen aus dem alten Fall 28-shell-oeffnen (testing/52, testing/54); die Shell ist
 // `tests/e2e/fixtures/fake-shell.cjs`, das Öffnen einer Shell prüft Job 11.
-import { expect, find, findAll, inPage, pause, test, waitUntil } from '../support/harness.mjs'
+import { byRole, expect, find, findAll, inPage, pause, test, waitUntil } from '../support/harness.mjs'
 import { host } from '../support/driver.mjs'
 import { projectName } from '../fixtures/fixtures.mjs'
-import { backToGrid } from '../support/shared.mjs'
 import { nordlicht } from '../support/nordlicht.mjs'
+import { backToGrid } from '../support/shared.mjs'
 
 /** Die letzten Zeilen in den Puffern der Shells in den Feldern, als Text. */
 const screenOf = () =>
@@ -32,15 +32,25 @@ const screenOf = () =>
 const terminalIds = async () => (await inPage(() => window.minimap.shell.kept())).map(({ terminalId }) => terminalId)
 // ohne Namen: Der Knopf „Neues Terminal“ steht neben „Neue Session“ und heißt wie der Eintrag im Menü.
 const newShell = () => find('.new-actions button.new-terminal')
+// ohne Namen: Das Feld einer Shell hat keinen Namen, nur ihr Terminal.
+const shellField = () => find('section[data-pane]:has(.shell-pane)')
+const besidePopup = () => byRole('dialog', 'Daneben öffnen')
 const write = (terminalId, data) => inPage((args) => window.minimap.terminal.write(args), { terminalId, data })
 
-/** Zwei Shells nebeneinander, beide mit Eingabezeile; gibt die Kennungen ihrer Terminals. */
+/**
+ * Zwei Shells nebeneinander, beide mit Eingabezeile; gibt die Kennungen ihrer Terminals. Die erste steht
+ * allein im losen Tab, eine zweite von dort ersetzte sie (app-rahmen/92); „Daneben“ → „Neues Terminal“ →
+ * „Rechts öffnen“ teilt den losen Tab und macht ihn zum Workspace-Tab.
+ */
 async function twoShells() {
   await newShell().click()
   await waitUntil(async () => (await screenOf()).includes('fake$'))
-  await backToGrid()
-  await newShell().click()
-  await expect(findAll('.shell-pane')).toHaveCount(2)
+  await byRole('button', 'Daneben', shellField()).click()
+  // ohne Namen: Die Karte „Neues Terminal“ trägt ihre Art nur als Attribut.
+  await find('[data-new="shell"]', besidePopup()).click()
+  await byRole('button', 'Rechts öffnen', besidePopup()).click()
+  // ohne Namen: Das Feld einer Shell hat keinen Namen, nur ihr Terminal.
+  await expect(findAll('.shell-pane').filter({ visible: true })).toHaveCount(2)
   await waitUntil(async () => (await screenOf()).split('fake$').length > 2)
   await waitUntil(async () => (await terminalIds()).length === 2)
   return terminalIds()
@@ -175,7 +185,9 @@ nordlicht(({ openProject }) => {
           return at
         })
 
-      await test.step('Neue Shell: sie meldet sich, der Helfer hängt nicht', async () => {
+      await test.step('Zurück zum Raster, neue Shell: sie meldet sich, der Helfer hängt nicht', async () => {
+        // Nach dem Neuladen steht die Shell wieder vorn in ihrem Tab (app-rahmen/95); „Neues Terminal“ ist im Raster.
+        await backToGrid()
         await expect(newShell()).toBeEnabled({ timeout: 15_000 })
         await newShell().click()
         await waitUntil(async () => (await screenOf()).includes('fake$'), {

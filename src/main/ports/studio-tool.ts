@@ -4,7 +4,7 @@
  * schickt, die Dateien für `--mcp-config` in einem privaten Ordner der
  * App-Daten und wie `claude` den MCP-Prozess startet. Entschieden wird im
  * Gateway (`src/main/studio/tool-gateway.ts`), nicht hier. Derselbe Host trägt
- * mit eigenem Präfix auch `minimap-interactions` (agent-driven-interactions/02).
+ * mit eigenem Präfix auch die Dateien je Session für `minimap` (agenten-zugriff/27).
  */
 import type { AbsolutePath } from '../../shared/brands'
 import type { Refused } from '../../shared/file-problem'
@@ -23,6 +23,9 @@ export interface StudioPipePeer {
 export interface StudioPipeListener extends Disposable {
   address: string
 }
+
+/** Die Dateien für `--mcp-config` in einem privaten Ordner der App-Daten. */
+export type ToolConfigFiles = Pick<LocalToolHost, 'writeConfig' | 'removeConfig' | 'clearConfigs'>
 
 export interface LocalToolHost {
   /** Wie `claude` den MCP-Prozess startet; `undefined`, wenn dieser Build keinen starten kann. */

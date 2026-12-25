@@ -56,18 +56,22 @@ export function terminalDrain(deps: QuitDrainDependencies): TerminalDrain {
  * Schritte laufen vom jüngsten Eintrag zum ältesten: zuerst `terminals.detach`,
  * dann `meanwhile` der Reihe nach (etwa die Aufzeichnung speichern), zuletzt
  * `terminals.settle`. So läuft die Wartezeit ab dem Trennen, auch während `meanwhile`.
+ * `afterwards` kommt gleich danach, solange Git, Sessions und App-Daten noch leben
+ * (Sandboxes löschen, sandbox-projekt/09: Eine Shell hielte ihren Ordner sonst fest).
  */
 export function ownTerminalDrain(
   own: (resource: Shutdown) => unknown,
   drain: TerminalDrain,
-  meanwhile: readonly Shutdown[]
+  meanwhile: readonly Shutdown[],
+  afterwards?: Shutdown
 ): void {
+  if (afterwards) own(afterwards)
   own({ name: 'terminals.settle', shutdown: () => drain.settled() })
   for (const resource of [...meanwhile].reverse()) own(resource)
   own({ name: 'terminals.detach', shutdown: () => drain.detach() })
 }
 
-/** Die Terminals der App beim Beenden: trennen, `meanwhile` ausführen, höchstens `quitWaitMs` warten. */
+/** Die Terminals der App beim Beenden: trennen, `meanwhile` ausführen, höchstens `quitWaitMs` warten, dann `afterwards`. */
 export function ownQuitDrain(
   own: (resource: Shutdown) => unknown,
   parts: {
@@ -75,7 +79,8 @@ export function ownQuitDrain(
     terminals: { detachAllTerminals(): void; pendingTerminalExits(): Promise<void>[] }
     platform: PlatformId
   },
-  meanwhile: readonly Shutdown[]
+  meanwhile: readonly Shutdown[],
+  afterwards?: Shutdown
 ): void {
   const { pty, terminals, platform } = parts
   const drain = terminalDrain({
@@ -84,5 +89,5 @@ export function ownQuitDrain(
     pendingExits: terminals.pendingTerminalExits,
     waitMs: quitWaitMs(platform)
   })
-  ownTerminalDrain(own, drain, meanwhile)
+  ownTerminalDrain(own, drain, meanwhile, afterwards)
 }

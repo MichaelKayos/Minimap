@@ -7,7 +7,7 @@
  */
 import { DEFAULT_AUTOPILOT, type AutopilotConfig } from '../../shared/autopilot/config'
 import { selectionFeatures, type AdoptOutcome } from '../../shared/autopilot/selection-offer'
-import type { Feature, FeatureAutopilotWrite, FeatureEditResult } from '../../shared/workflow/model'
+import type { Feature, FeatureMarkWrite, FeatureEditResult } from '../../shared/workflow/model'
 
 /** Was der Umzug braucht; der Wächter gibt es für einen Ordner hinein. */
 export interface AdoptParts {
@@ -15,8 +15,8 @@ export interface AdoptParts {
   config(): AutopilotConfig
   /** Die Features des Boards; `undefined`, solange es sich nicht lesen lässt. */
   features(): Promise<readonly Feature[] | undefined>
-  /** Setzt die Markierung dieser Features (`setFeatureAutopilot`). */
-  mark(features: readonly string[]): Promise<FeatureAutopilotWrite[]>
+  /** Setzt die Markierung dieser Features (`setFeatureMark`). */
+  mark(features: readonly string[]): Promise<FeatureMarkWrite[]>
   /** Speichert die lokale Konfiguration. */
   save(config: AutopilotConfig): void
 }

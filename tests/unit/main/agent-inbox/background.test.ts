@@ -14,9 +14,10 @@ const id = 'inbox-a'
 function setup() {
   const values: Record<string, unknown> = {}
   const data = fakeAppData()
-  data.readChecked = () => ({ ok: true, value: values })
+  data.read = () => ({ ok: true, value: values })
   data.setKey = (_file, key, value) => {
     values[key] = value
+    return { ok: true }
   }
   const startTurn = vi.fn(async function* () {
     yield noReply

@@ -76,7 +76,17 @@ async function repo(path: string) {
     prProfile: jsonPullRequests(appData),
     workflows: jsonWorkflows(appData),
     workContexts,
-    ports: { prPersonalGit, pullRequestGit: { inspect: unavailable, run: unavailable, sync: unavailable } }
+    ports: {
+      prPersonalGit,
+      pullRequestGit: {
+        inspect: unavailable,
+        run: unavailable,
+        sync: unavailable,
+        watched: unavailable,
+        claims: unavailable,
+        fastlane: unavailable
+      }
+    }
   }
   const service = createPullRequests(parts)
   return { root, parts, run, folders, ensure: () => ensurePersonal(parts, root, service) }
@@ -89,7 +99,7 @@ it('stellt ein persönliches Ziel einmal bereit, zieht nur saubere Kopien vor un
     const [a, b] = await Promise.all([ensure(), ensure()])
     const first = ok(a)
     expect(ok(b).pr.id).toBe(first.pr.id)
-    expect(first.pr).toMatchObject({ branch: 'workspaces/Luisa', base: 'main', github: null })
+    expect(first.pr).toMatchObject({ branch: 'workspaces/Luisa', base: 'main', platform: null })
     const workspace = first.pr.worktree!
     expect(workspace).not.toBe(root)
     const source = await readFile(join(workspace, '.minimap', 'pull-requests', first.pr.id + '.md'), 'utf8')
@@ -97,7 +107,7 @@ it('stellt ein persönliches Ziel einmal bereit, zieht nur saubere Kopien vor un
       id: first.pr.id,
       branch: 'workspaces/Luisa',
       base: 'main',
-      github: null,
+      platform: null,
       contextId: first.pr.contextId
     })
     const listed = await parts.git.nativeFolders.list(root)
@@ -129,6 +139,54 @@ it('stellt ein persönliches Ziel einmal bereit, zieht nur saubere Kopien vor un
     await rm(folder, { recursive: true, force: true })
   }
 }, 120000)
+
+it('nimmt die Konfiguration je Worktree an und lehnt ab, was darin fremde Programme startet (native-pull-requests/26)', async () => {
+  const folder = await realpath(await mkdtemp(join(tmpdir(), 'minimap-personal-config-')))
+  try {
+    const { root, parts, run, ensure, folders } = await repo(folder)
+    const adapter = parts.ports.prPersonalGit
+    const refused = { reason: 'unsafe-config' }
+    // Eine Einstellung nur für den Hauptordner: Git legt dafür `.git/config.worktree` an.
+    await run(root, 'config', 'extensions.worktreeConfig', 'true')
+    await run(root, 'config', '--worktree', 'filter.fremd.smudge', 'false')
+    expect(await ensure()).toEqual(refused)
+    expect(await folders()).toHaveLength(1)
+    await run(root, 'config', '--worktree', '--unset', 'filter.fremd.smudge')
+    await run(root, 'config', 'merge.fremd.driver', 'false')
+    expect(await ensure()).toEqual(refused)
+    await run(root, 'config', '--unset', 'merge.fremd.driver')
+
+    const { pr } = ok(await ensure())
+    const workspace = absolutePath(pr.worktree!)
+    const advance = () => adapter.advance(workspace, pr.branch!, pr.id, () => true)
+    expect(await advance()).toEqual({ value: 'current' })
+    await run(workspace, 'config', '--worktree', 'filter.fremd.clean', 'false')
+    expect(await advance()).toEqual(refused)
+  } finally {
+    await rm(folder, { recursive: true, force: true })
+  }
+}, 90000)
+
+it('nimmt die Konfiguration je Worktree auch ohne eigene Datei an und lehnt eine unlesbare Liste ab', async () => {
+  const folder = await realpath(await mkdtemp(join(tmpdir(), 'minimap-personal-config-')))
+  try {
+    const { root, run } = await repo(folder)
+    await run(root, 'config', 'extensions.worktreeConfig', 'true')
+    const listing = (stdout: string) =>
+      createPersonalGit(
+        {
+          runGit: async (args, options) =>
+            args.includes('--list') ? { stdout, stderr: '', exitCode: 0 } : runGit(args, options)
+        },
+        async () => 'Luisa'
+      )
+    for (const odd of ['local\0core.bare', 'anders\0core.bare\0', 'local\0core.bare\0local\0'])
+      expect(await listing(odd).checkout(root, 'Luisa')).toEqual({ reason: 'unavailable' })
+    expect(await createPersonalGit({ runGit }, async () => 'Luisa').checkout(root, 'Luisa')).toHaveProperty('value')
+  } finally {
+    await rm(folder, { recursive: true, force: true })
+  }
+}, 60000)
 
 it('verwendet ohne GitHub einen sicheren lokalen Namen', async () => {
   const adapter = createPersonalGit(
@@ -203,7 +261,7 @@ it('bindet ohne GitHub einen bereits vorhandenen persönlichen Branch an genau e
     expect(first).toMatchObject({
       username: 'Local-User',
       sync: 'current',
-      pr: { branch: 'workspaces/Local-User', github: null }
+      pr: { branch: 'workspaces/Local-User', platform: null }
     })
     expect(reopened.pr.id).toBe(first.pr.id)
     expect(await folders()).toHaveLength(2)

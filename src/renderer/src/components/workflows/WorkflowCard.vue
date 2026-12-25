@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
-import type { Entry } from '../../workflows/library'
+import type { Entry } from '../../../../shared/workflows/autopilots/library'
 import { skillRowDetail, skillRowWords, type SkillRow } from '../../workflows/skill-dialog'
 import AppIcon from '../ui/AppIcon.vue'
 import WorkflowPreview from './WorkflowPreview.vue'

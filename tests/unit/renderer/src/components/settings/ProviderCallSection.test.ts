@@ -53,13 +53,22 @@ describe('Anbieter › Aufruf (cli-aufrufe/10)', () => {
       'Antwort an Hintergrund-Session',
       'Terminal',
       'Befehle der Sessions',
+      'An- und Abmelden',
       'Proben',
       'Kontingent',
       'Commit-Vorschlag'
     ])
     await wrapper.get('button[data-provider=codex]').trigger('click')
     await flushPromises()
-    expect(options()).toEqual(['Chat', 'Proben', 'Terminal', 'Kontingent'])
+    expect(options()).toEqual([
+      'Chat',
+      'Proben',
+      'Terminal',
+      'Kontingent',
+      'Stand der Anmeldung',
+      'An- und Abmelden',
+      'Agenten-Turn'
+    ])
     // Ein anderer Anbieter beginnt mit seinem ersten Weg: der Chat mit Profil und RPC-Werten.
     expect(wrapper.find('[data-setting=call-profile]').exists()).toBe(true)
   })
@@ -87,7 +96,7 @@ describe('Anbieter › Aufruf (cli-aufrufe/10)', () => {
     expect(paths['claude.chat']).toEqual({ entries: { 'setting-sources': 'absent' } })
     expect(row().attributes('data-state')).toBe('removed')
     expect(row().text()).toContain('entfernt')
-    expect(row().get('.settings-row-note').text()).toBe('liest Hooks')
+    expect(row().get('.settings-row-note').text()).toBe('liest Claude-Konfiguration')
     expect(lines(wrapper)[0]).not.toContain('--setting-sources')
     await row().findAll('button').at(-1)!.trigger('click')
     await flushPromises()
@@ -110,6 +119,17 @@ describe('Anbieter › Aufruf (cli-aufrufe/10)', () => {
     expect(wrapper.get('.call-checks').text()).toContain('--permission-mode')
     expect(wrapper.get('.call-checks').text()).toContain('Flag gesperrt')
     expect(paths['claude.chat']?.extra).toEqual(['--add-dir', '../docs'])
+  })
+
+  it('lässt gespeicherte Wörter mit Anführungszeichen bei einer weiteren Eingabe, wie sie sind', async () => {
+    const saved = ['--agents', '{"a": "b c"}', 'C:\\Mit Leer\\']
+    const { wrapper, paths } = await section({ 'claude.chat': { extra: saved } })
+    const input = wrapper.get<HTMLInputElement>('.call-extra-input')
+    expect(input.element.value).toBe(`--agents '{"a": "b c"}' "C:\\Mit Leer\\"`)
+    await input.setValue(input.element.value + ' --notiz')
+    await wrapper.get('.call-extra').trigger('submit')
+    await flushPromises()
+    expect(paths['claude.chat']?.extra).toEqual([...saved, '--notiz'])
   })
 
   it('nennt eine Variable, die der Weg nicht kennt, als Wort am Zusatzargument (Q26)', async () => {
@@ -140,6 +160,12 @@ describe('Anbieter › Aufruf (cli-aufrufe/10)', () => {
   it('zeigt die Version des Programms neben dem Zustand (Q18)', async () => {
     const { wrapper } = await section({}, undefined, 'de', { versions: { claude: '2.1.352' } })
     expect(wrapper.get('[data-setting=call-program] .state').text()).toBe('Bereit · Version 2.1.352')
+  })
+
+  it('nennt ein Programm ohne Antwort mit seinem Pfad statt als bereit', async () => {
+    const { wrapper } = await section({}, undefined, 'de', { unanswered: 'claude' })
+    expect(wrapper.get('[data-setting=call-program] .call-path').text()).toBe('/usr/local/bin/claude')
+    expect(wrapper.get('[data-setting=call-program] .state.error').text()).toBe('Antwortet nicht')
   })
 
   it('bekommt geheime Werte nie, behält sie ohne Eingabe und ersetzt sie mit Eingabe (Q22)', async () => {

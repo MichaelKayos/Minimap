@@ -89,6 +89,11 @@
       "description": "Release Workflow and distributing updated"
     },
     {
+      "id": "whiteboards",
+      "title": "Whiteboards",
+      "description": "Whiteboards im Ribbon öffnen, auf einer Canvas arbeiten, Boards gruppieren, anheften und sortieren sowie eigene Vorlagen verwalten."
+    },
+    {
       "id": "software-design",
       "title": "Software Design",
       "description": "Architektur von Minimap: je Baustein eine Karte mit Grenzen, Schulden und Tickets für gezielte Sessions, dazu Architektur, Qualität, Tests und Infrastruktur."

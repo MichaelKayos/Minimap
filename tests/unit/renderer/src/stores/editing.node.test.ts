@@ -121,15 +121,16 @@ describe('Verlassen mit ungespeicherten Dateien', () => {
     expect(await left).toBe(false)
   })
 
-  it('geschrieben wird erst, wenn alle entschieden sind: „Abbrechen“ bei der zweiten lässt die erste ungespeichert', async () => {
+  it('mehrere Dateien fragen einmal zusammen (Entscheidung 21); „Abbrechen“ lässt beide ungespeichert', async () => {
     const first = fakeGuard('a.txt')
     const second = fakeGuard('b.txt')
     store.register('p1', first)
     store.register('p2', second)
     const left = store.confirmLeave()
-    await answer(store, 'save')
+    await vi.waitFor(() => expect(store.asking?.message).toBe('„a.txt“, „b.txt“ haben ungespeicherte Änderungen.'))
     await answer(store, 'cancel')
     expect(await left).toBe(false)
+    expect(store.asking).toBeUndefined()
     expect(first.save).not.toHaveBeenCalled()
     expect(second.save).not.toHaveBeenCalled()
   })

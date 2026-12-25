@@ -30,6 +30,7 @@ const verdict = (overrides: Partial<Verdict>): Verdict => ({
   outside: [],
   contract: [],
   invalid: [],
+  interventions: [],
   ...overrides
 })
 

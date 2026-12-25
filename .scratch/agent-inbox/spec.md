@@ -27,7 +27,7 @@ Basis: [PR20](https://github.com/MichaelKayos/Minimap/pull/20), Head `13bea40cf3
 - **Q3 Vertrauen:** Die Inbox ist lokal und an den Nutzer gebunden. Nachrichten-Dateien aktivieren Agenten selbständig, ohne Freigabe je Nachricht; Schutz geben Baseline (Q10), Routing (Q18) und Grenzen (Q19).
 - **Q4 Ablage:** `.minimap/chats/` im Projektordner. Minimap ändert `.gitignore` nicht; die Einrichtung bietet den Eintrag an.
 - **Q5/Q16 Autopilot:** Fragen des Orchestrators landen in P0 in der Inbox (Journey G). Der Orchestrator schreibt eine `question` und beendet den Turn; Minimap stoppt die *freie* Session und setzt sie mit der Antwort per `claude --bg --resume <id>` fort. Bis dahin gilt das Ticket als wartend, nicht als *hängengeblieben*.
-- **Q6 Codex:** providerneutraler Vertrag, zuerst nur Claude, Codex nach `release/07`.
+- **Q6 Codex:** providerneutraler Vertrag, zuerst nur Claude, Codex nach `release/07`. Geändert am 2026-12-24 (Nutzer): Codex kommt jetzt, vor `release/07`.
 - **Q7/Q14 Sichtbarkeit:** Inbox-Turns sind kurzlebig, nicht interaktiv und nicht übernehmbar. Ihre Sessions (aus dem Journal bekannt) fehlen in Raster, Session-Baum, Status-Zähler und „Was dich braucht“; „Verlauf ansehen“ in den Zustelldetails zeigt das Transkript lesend; in *Kosten* stehen sie unter „Inbox“.
 - **Q8/Q15 Identität:** Agent = Profil `.minimap/agents/<id>.md` mit stabiler ID. Je Agent und Chat genau eine Claude-Session, ihre ID steht im Journal; jeder Turn setzt sie fort, Neuaufbau aus der Historie nur, wenn das Fortsetzen scheitert. Session-Vorlage optional als Startkontext.
 - **Q9 Freigaben:** `capability_profile` → feste CLI-Flags: `read-only` (Standard), `edit` (Dateiänderungen im cwd), `full` (eigene Einstellungen des Nutzers). Fehlt eine Freigabe, endet der Turn mit einer Frage „Freigabe nötig“. Nie `--dangerously-skip-permissions`.
@@ -554,7 +554,7 @@ Teststrategie: Unit für reine Policy, Schemas, States, Kausalität, Context Bui
 | D02 | Wann läuft der Zusteller? | Solange ein Fenster der Umgebung offen ist (Q12). |
 | D03 | Alle Teilnehmer bei jeder Nachricht? | Nein: adressiert, `@all` als ausdrückliche Runde (Q18). |
 | D04 | Claude-Abo-Automation im Produkt? | Ja, ohne Prüf-Gate und ohne Ersatzmodus; Risiko getragen (Q24, Q25). |
-| D05 | Codex jetzt oder später? | Vertrag jetzt, Adapter nach `release/07` (Q6). |
+| D05 | Codex jetzt oder später? | Vertrag und Adapter jetzt (Q6, geändert am 2026-12-24). |
 | D06 | Chatverlauf in Git? | `.minimap/chats/` im Projektordner; Einrichtung bietet `.gitignore`-Eintrag an (Q4). |
 | D07 | Umgebung vs Worktree | Eine Inbox je Umgebung; Details im Spike. |
 | D08 | Journal-Technik | Append-only-Journal im Nutzerdatenordner mit einem Schreiber je Umgebung (Q23, [Spike 03](research/agent-inbox/spike-03.md)). |

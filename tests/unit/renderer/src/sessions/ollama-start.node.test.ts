@@ -30,11 +30,15 @@ describe('Ollama im Startdialog (ollama-integration/08, G19)', () => {
     ).toEqual([false, false, false, false, true, true])
   })
 
-  it('wählt die bisherige Wahl, sonst die Vorgabe des Ordners, sonst das erste Modell', () => {
+  it('wählt die bisherige Wahl, sonst die Vorgabe des Ordners, sonst das erste auf diesem Rechner', () => {
     const models = [model('a', true), model('b', false)]
     expect(ollamaPick(models, 'b', 'a')).toBe('b')
     expect(ollamaPick(models, '', 'b')).toBe('b')
     expect(ollamaPick(models, 'weg', 'fehlt')).toBe('a')
     expect(ollamaPick([], 'a', 'a')).toBe('')
+    const cloud = { ...model('wolke', true), cloud: true as const }
+    expect(ollamaPick([cloud, ...models], '', null)).toBe('a')
+    expect(ollamaPick([cloud], '', null)).toBe('')
+    expect(ollamaPick([cloud], '', 'wolke')).toBe('wolke')
   })
 })

@@ -51,6 +51,22 @@ afterEach(() => vi.useRealTimers())
 describe('Rückfrage beim Schließen', () => {
   const closeEvent = () => ({ preventDefault: vi.fn() })
 
+  it('fragt nicht noch einmal nach Ungespeichertem, solange die Zustimmung zum Beenden gilt (sandbox-projekt/09)', async () => {
+    const transition = Symbol()
+    const window = openWindow(environment)
+    leave.stillAllowed.mockReturnValueOnce(false)
+    window.close.mockImplementation(() => window.emit('close', closeEvent()))
+    windows.registry.closePage(window.webContents.id, { transition })
+    await vi.waitFor(() => expect(leave.stillAllowed).toHaveBeenCalledOnce())
+    await new Promise((resolve) => setTimeout(resolve))
+    expect(window.close).toHaveBeenCalledOnce()
+    windows.registry.closePage(window.webContents.id, { transition })
+    await vi.waitFor(() => expect(window.close).toHaveBeenCalledTimes(3))
+    expect(leave.stillAllowed).toHaveBeenLastCalledWith(asContents(window.webContents), transition)
+    expect(leave.askToLeave).not.toHaveBeenCalled()
+    expect(mayCloseShells).not.toHaveBeenCalled()
+  })
+
   it('hält das Fenster an, fragt, und schließt bei „ja“', async () => {
     leave.askToLeave.mockResolvedValue(true)
     const window = openWindow(environment)
@@ -148,6 +164,19 @@ describe('Rückfrage beim Schließen', () => {
     await Promise.resolve()
     await Promise.resolve()
     expect(mayCloseShells).not.toHaveBeenCalled()
+  })
+
+  it('„Fenster schließen“ und Mod+W am letzten Tab gehen den Weg des ✕ (app-rahmen/98)', async () => {
+    leave.askToLeave.mockResolvedValue(false)
+    const window = openWindow(environment)
+    const event = closeEvent()
+    window.close.mockImplementationOnce(() => void window.emit('close', event))
+    windows.closeWindow({ pageId: window.webContents.id })
+    expect(window.close).toHaveBeenCalledOnce()
+    expect(event.preventDefault).toHaveBeenCalled()
+    await vi.waitFor(() => expect(leave.askToLeave).toHaveBeenCalledOnce())
+    windows.closeWindow({ pageId: 999 })
+    expect(window.close).toHaveBeenCalledOnce()
   })
 
   it('`closePage` stellt dieselbe Frage wie das Schließen des Fensters', async () => {

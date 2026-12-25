@@ -125,7 +125,8 @@ export function createGit(parts: GitServiceParts) {
   })
   const reviews = reviewProfile.files
   const sources = { cli, files: gitFiles }
-  const prepared = { ...worktrees, prepare: preparation.prepare, expectsSetup: preparation.expectsSetup }
+  const { prepare, expectsSetup, needsApproval } = preparation
+  const prepared = { ...worktrees, prepare, expectsSetup, needsApproval }
   const git: Git = {
     worktrees: { ...prepared, prepareAgain },
     checkout: {

@@ -41,6 +41,7 @@ describe('FeatureList: Rechtsklick-Menü', () => {
       'Neue Session in diesem Feature',
       'Arbeitsstand mit PR anlegen',
       'Feature bearbeiten …',
+      'Als Fastlane markieren',
       'Epic …',
       // Ordnen (workflow-board/61); hier die einzige Zeile, beide gesperrt.
       'Nach obenAlt+↑',
@@ -63,7 +64,7 @@ describe('FeatureList: Rechtsklick-Menü', () => {
     const row = rows(wrapper)[0]!
     ;(row.element as HTMLElement).focus()
     await row.trigger('keydown', { key: 'F10', shiftKey: true })
-    expect(entries()).toHaveLength(7)
+    expect(entries()).toHaveLength(8)
     entries()[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     await flushPromises()
     expect(entries()).toHaveLength(0)
@@ -78,7 +79,7 @@ describe('FeatureList: Rechtsklick-Menü', () => {
     expect(more.element.closest('.feature-row')).toBeNull()
     ;(more.element as HTMLElement).focus()
     await more.trigger('click')
-    expect(entries()).toHaveLength(7)
+    expect(entries()).toHaveLength(8)
     expect(more.attributes('aria-expanded')).toBe('true')
     entries()[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     await flushPromises()

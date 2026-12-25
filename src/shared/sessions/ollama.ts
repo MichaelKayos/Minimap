@@ -27,8 +27,18 @@ export interface OllamaModel {
   size: number
   tools: boolean
   thinking: boolean
+  /** Es denkt immer, „aus“ kennt es nicht (`thinking.values` ohne `false`): kein Schalter, `think` geht als `true` mit. */
+  thinksAlways?: true | undefined
   contextLength: number | null
+  /** Es läuft in der Ollama-Cloud: Der lokale Server reicht Verlauf und Dateien dorthin weiter. */
+  cloud?: true | undefined
 }
+
+/**
+ * Ob ein Modell nach seinem Namen in der Cloud läuft (`gpt-oss:120b-cloud`), solange der Server nichts gesagt hat. Er
+ * selbst weiß es genau (`OllamaModel.cloud`); eine Kopie unter eigenem Namen erkennt nur er.
+ */
+export const isCloudName = (model: string): boolean => /[:-]cloud$/.test(model)
 
 /** Die drei Zustände der Probe ohne Modellanfrage (Befund §1 und §6). */
 export type OllamaAvailability = { state: 'ready'; version: string } | { state: 'not-running' | 'not-installed' }

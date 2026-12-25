@@ -40,7 +40,8 @@ describe('Pfade und erste Nachricht', () => {
       epic: '',
       sessions: [],
       specHash: '',
-      autopilot: false
+      autopilot: false,
+      fastlane: false
     }
     expect(sessionPrompt(ticket('02'), feature, { ...config, prompt: '{{ticket}}|{{datei}}' }, 'de')).toBe(
       '.scratch/f/issues/02-t.md|.scratch/f/issues/02-t.md'
@@ -62,7 +63,8 @@ describe('Pfade und erste Nachricht', () => {
       epic: '',
       sessions: [],
       specHash: '',
-      autopilot: false
+      autopilot: false,
+      fastlane: false
     }
     expect(sessionPrompt(t, feature, config, 'de')).toBe(
       'P .scratch/f/issues/02-t.md .scratch/f/spec.md Dateireferenzen:\n- docs/a.md\n\nRecherchiere die Frage anhand von Primärquellen. Halte Befunde und offene Punkte im Ticket fest. {{unbekannt}}'
@@ -86,7 +88,8 @@ describe('Pfade und erste Nachricht', () => {
       epic: '',
       sessions: [],
       specHash: '',
-      autopilot: false
+      autopilot: false,
+      fastlane: false
     }
     const real = { ...config, prompt: defaultPrompts.en }
     const fresh = sessionPrompt(ticket('01', { status: 'needs-triage' }), feature, real, 'en')
@@ -267,7 +270,8 @@ describe('Triage-Regel', () => {
       epic: '',
       sessions: [],
       specHash: '',
-      autopilot: false
+      autopilot: false,
+      fastlane: false
     }
     const real = { ...config, prompt: defaultPrompts.de }
     const review = sessionPrompt(ticket('05', { stage: 'verify' }), feature, real, 'de')

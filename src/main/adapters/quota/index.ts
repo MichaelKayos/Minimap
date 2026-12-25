@@ -1,55 +1,25 @@
 /**
- * Das Kontingent je Anbieter. Das Programm kommt aus der einen Programmsuche (`LocateProgram`, cli-aufrufe/07):
- * dasselbe `codex` und `agy` wie für Chat, Terminal und Turns, mit gewähltem Pfad.
+ * Das Kontingent je Anbieter. Den Aufruf bereitet der Startdienst vor (cli-aufrufe/52): dasselbe Programm und dieselbe
+ * Umgebung wie für Chat, Terminal und Turns, mit den gespeicherten Abweichungen des Wegs.
  */
 import { execFile } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { promisify } from 'node:util'
-import { composeCall } from '../../../shared/cli-calls/compose'
-import { callTemplate } from '../../../shared/cli-calls/template'
-import { launchEnvironment } from '../../../shared/cli-calls/environment'
 import { parsedJson } from '../../../shared/workflow/repo-config'
 import type { AccountQuota } from '../../ports/account-quota'
-import type { CliCalls, LocateProgram } from '../../ports/agent-cli'
-import type { StoredOverrides } from '../../../shared/cli-calls/types'
-import type { PlatformId } from '../../ports/host-platform'
+import type { CliCalls } from '../../ports/agent-cli'
 import { programLaunch } from '../agent-programs/batch-launch'
-import { createGeminiCli } from '../gemini-provider/cli'
 import { claudeQuota } from './claude'
 import { codexQuota } from './codex'
 import { antigravityWindows } from './parse'
 
-/** Der Pfad des Programms; ohne Fund oder bei unpassendem gewähltem Pfad keiner. */
-async function fileOf(locate: LocateProgram, provider: 'codex' | 'antigravity') {
-  const found = await locate(provider)
-  return 'reason' in found ? undefined : found.file
-}
-
-/**
- * `agy usage --json` aus dem Weg `antigravity.quota` des Katalogs (cli-aufrufe/05); erbt die Umgebung. Mit
- * Zusatzargumenten wie die übrigen Wege von `agy` gegen `agy --help` geprüft (`flag-unknown`, Q9).
- */
-async function antigravity(
-  locate: LocateProgram,
-  signal: AbortSignal,
-  stored: StoredOverrides,
-  help: () => Promise<string | undefined>
-) {
-  const file = await fileOf(locate, 'antigravity')
-  const overrides = stored('antigravity.quota')
-  const known = overrides.extra?.length ? await help() : undefined
-  // Vorlagenvariablen der Zusätze mit Datum und Sprache der App (cli-aufrufe/35, Q26).
-  const plan = composeCall('antigravity.quota', overrides, {
-    values: {},
-    template: callTemplate(undefined),
-    ...(known !== undefined && { help: known })
-  })
-  // Ein `agy.cmd` startet über sein Ziel (Q30).
-  const launch = !file || 'reason' in plan ? undefined : programLaunch(file, plan.args)
+/** `agy usage --json` aus dem Weg `antigravity.quota` des Katalogs (cli-aufrufe/05); ein `agy.cmd` startet über sein Ziel (Q30). */
+async function antigravity({ prepare }: Pick<CliCalls, 'prepare'>, signal: AbortSignal) {
+  const plan = await prepare('antigravity.quota', { values: {} })
+  const launch = 'reason' in plan || plan.program === undefined ? undefined : programLaunch(plan.program, plan.args)
   if (!launch || 'reason' in plan) return []
   const child = promisify(execFile)(launch.file, launch.args, {
-    // Zusatzvariablen des Wegs über der geerbten Umgebung; ohne sie bleibt es beim Erben wie bisher.
-    ...(Object.keys(plan.env).length && { env: launchEnvironment(plan, process.env) }),
+    env: plan.environment,
     cwd: tmpdir(),
     windowsHide: true,
     signal,
@@ -60,30 +30,18 @@ async function antigravity(
   return antigravityWindows(parsedJson(stdout))
 }
 
+/** `claude`: die Quelle des ersten Kontos (`claudeAccountQuota`, mehrere-konten/09), sonst nur sein Kontingent. */
 export function accountQuotas(
-  locate: LocateProgram,
-  /** Das System des Starts, wie es der Katalog für `codex.quota` braucht. */
-  system: PlatformId,
-  /** Der Startdienst für `claude.quota`; ohne ihn liest Claude kein Kontingent. */
-  calls?: CliCalls,
-  /** Die gespeicherten Abweichungen je Weg (cli-aufrufe/08); Claude bekommt sie über den Startdienst. */
-  stored: StoredOverrides = () => ({})
+  calls: CliCalls,
+  claude: AccountQuota = { id: 'claude', read: (signal) => claudeQuota(calls, signal) }
 ): AccountQuota[] {
-  // `agy --help` je Programm und Version einmal, wie bei Turns und Terminal.
-  const agy = createGeminiCli({ findBinary: () => fileOf(locate, 'antigravity'), stored })
   return [
-    { id: 'claude', read: async (signal) => (calls ? claudeQuota(calls, signal) : []) },
-    {
-      id: 'codex',
-      async read(signal) {
-        const file = await fileOf(locate, 'codex')
-        return file ? codexQuota(file, signal, system, stored('codex.quota')) : []
-      }
-    },
+    claude,
+    { id: 'codex', read: (signal) => codexQuota(calls, signal) },
     {
       id: 'antigravity',
-      installed: async () => !!(await fileOf(locate, 'antigravity')),
-      read: (signal) => antigravity(locate, signal, stored, () => agy.help())
+      installed: async () => !('reason' in (await calls.programs.locate('antigravity'))),
+      read: (signal) => antigravity(calls, signal)
     }
   ]
 }

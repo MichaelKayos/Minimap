@@ -12,13 +12,15 @@
  * Wer etwas darf, sagen die Tokens in der Anfrage, nicht die Tür (`src/main/agent-api/door.ts`).
  */
 import { readFileSync, rmSync } from 'node:fs'
-import { chmod, mkdir, rename, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
+import { doorConnection } from '../../../shared/agent-api/door-connection'
 import { AGENT_DOOR_MAX_LINE } from '../../../shared/agent-api/door-frames'
 import type { AgentDoorClosedReason } from '../../../shared/agent-api/door-state'
 import type { AgentDoorHost, AgentDoorListener } from '../../ports/agent-api-door'
 import type { PlatformId } from '../../ports/host-platform'
 import { listenForLines, reserveLineAddress } from '../pipe-lines'
+import { renameWithRetry } from '../rename-with-retry'
 import { ownerOnlyPipeAccess, type PipeAccess } from './pipe-access'
 
 interface AgentDoorHostOptions {
@@ -30,19 +32,6 @@ interface AgentDoorHostOptions {
    * nicht. Der Zusammenbau gibt unter Windows `ownerOnlyPipeAccess` (16.4); Tests ohne bleiben bei der Vorgabe.
    */
   access?: PipeAccess
-}
-
-/** Windows weist `rename` ab (EPERM, EBUSY), solange ein anderer die Datei gerade liest; dann kurz erneut. */
-async function renameWithRetry(from: string, to: string): Promise<void> {
-  for (let attempt = 1; ; attempt += 1) {
-    try {
-      await rename(from, to)
-      return
-    } catch (error) {
-      if (attempt >= 5) throw error
-      await new Promise((resolve) => setTimeout(resolve, 20 * attempt))
-    }
-  }
 }
 
 /** Schreibt die Datei der Tür neu, über eine Zwischendatei; Ordner 0700, Datei 0600. */
@@ -97,7 +86,9 @@ export function agentDoorHost({ file, system, access }: AgentDoorHostOptions): A
         at,
         ...(secure && { secure }),
         maxLine: AGENT_DOOR_MAX_LINE,
-        accept: () => ({ receive: answer })
+        // Die Folge sagt `doorConnection`: Nur so erreicht ein `cancel` die Tür, während ein Aufruf noch läuft.
+        ordered: false,
+        accept: () => doorConnection(answer)
       })
       if (!listening) return { reason: unsecured ? 'access-list-failed' : 'listen-failed' }
       const { address, close } = listening

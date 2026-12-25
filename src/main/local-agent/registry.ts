@@ -30,6 +30,8 @@ type ToolDefinition<I> = Origin & {
 export type LocalTool = Origin & {
   name: string
   description: string
+  /** Es ändert Dateien; ohne Angabe liest es nur. */
+  writes?: true | undefined
   /** Das Eingabe-Schema als JSON Schema, für die Werkzeugliste an das Modell. */
   inputSchema: object
   call(input: unknown, context: ToolContext): Promise<ToolStep>
@@ -70,12 +72,13 @@ export function createToolRegistry(tools: readonly LocalTool[]): ToolRegistry {
   for (const tool of tools) if (!byName.has(tool.name)) byName.set(tool.name, tool)
   return {
     list: () =>
-      [...byName.values()].map(({ name, description, inputSchema, source, approval }) => ({
+      [...byName.values()].map(({ name, description, inputSchema, source, approval, writes }) => ({
         name,
         description,
         inputSchema,
         source,
-        approval
+        approval,
+        ...(writes && { writes })
       })),
     async call(name, input, context) {
       const tool = byName.get(name)

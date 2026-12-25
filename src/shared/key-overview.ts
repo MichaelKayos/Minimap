@@ -92,7 +92,7 @@ interface Omitted {
 
 type KeyedId<G> = { [id in keyof G]: G[id] extends { readonly keys: KeySpec } ? id : never }[keyof G] & string
 
-type CommandPlaces = { readonly [id in KeyedId<typeof appMenuCommands>]: Place | Omitted } & {
+type CommandPlaces = { readonly [id in KeyedId<typeof appMenuCommands>]: WindowPlace | Omitted } & {
   readonly [
     id in KeyedId<typeof uiCommands> | KeyedId<typeof gitCommitMenuCommands> | KeyedId<typeof featureMenuCommands>
   ]: WindowPlace | Omitted
@@ -137,6 +137,15 @@ const corePlaces: Omit<CommandPlaces, keyof OverviewPlacesOf<typeof corePlugins>
   'git-bar-toggle': { area: 'go' },
   'history-back': { area: 'go' },
   'history-forward': { area: 'go' },
+  // Die Tabs (app-rahmen/98); Strg+Bild ab/auf und Mod+1 bis 8 stehen im Katalog.
+  'go-nextTab': { area: 'go' },
+  'go-previousTab': { area: 'go' },
+  'go-lastTab': { area: 'go' },
+  'go-newTab': { area: 'go' },
+  // Immer wählbar, damit die Startseite mit Mod+W ihr Fenster schließt; dort steht die Zeile „Fenster schließen“.
+  'go-closeTab': { area: 'go', windows: 'environment' },
+  'go-moveTabLeft': { area: 'go' },
+  'go-moveTabRight': { area: 'go' },
   'go-splitRight': { area: 'panes' },
   'go-splitDown': { area: 'panes' },
   'go-maximize': { area: 'panes' },
@@ -240,12 +249,23 @@ const registry: Record<string, { title(m: Messages): string; keys?: KeySpec }> =
 }
 const appCommands: Group<string, AppMenuState> = appMenuCommands
 
+/** Ein Befehl des Menüs gilt, wo er wählbar ist; `windows` grenzt ihn weiter ein (Mod+W, `go-closeTab`). */
+function placeApplies(
+  app: Command<AppMenuState> | undefined,
+  place: WindowPlace,
+  host: PlatformId,
+  window: WindowKind
+): boolean {
+  if (!app) return inWindow(place.windows, window)
+  return commandApplies(app, host, window) && (place.windows === undefined || inWindow(place.windows, window))
+}
+
 function commandSources({ host, window, stopped }: OverviewContext): Source[] {
   return Object.entries(commandPlaces as Record<string, WindowPlace | Omitted>).flatMap(([id, place]) => {
     const command = registry[id]
     if ('omit' in place || !command?.keys || stopped?.has(id)) return []
     const app = Object.hasOwn(appCommands, id) ? appCommands[id] : undefined
-    if (app ? !commandApplies(app, host, window) : !inWindow(place.windows, window)) return []
+    if (!placeApplies(app, place, host, window)) return []
     const source: Source = {
       id,
       area: place.area,

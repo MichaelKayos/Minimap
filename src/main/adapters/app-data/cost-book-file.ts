@@ -2,9 +2,11 @@
  * Die Datei des Kostenbuchs einer Umgebung (kosten/05) im Benutzerdatenordner,
  * `cost-book-<Schlüssel>.json`. Format, ohne die `version` des Ports:
  *
- *   { "format": 3, "environment": "<Pfad>", "sessions": { "<Session-ID>": SessionRead },
- *     "links": { "<Session-ID>": { "tickets": [], "features": [], "epics": [] } },
- *     "rebuiltAt": "<ISO 8601>" }
+ * ```json
+ * { "format": 3, "environment": "<Pfad>", "sessions": { "<Session-ID>": SessionRead },
+ *   "links": { "<Session-ID>": { "tickets": [], "features": [], "epics": [] } },
+ *   "rebuiltAt": "<ISO 8601>" }
+ * ```
  *
  * `sessions` ist der Stand des Lesens aus kosten/02 (`UsageState`): je Datei die
  * Stelle des Lesens, die Summen, die gezählten `message.id`s, gemeldete Kosten,

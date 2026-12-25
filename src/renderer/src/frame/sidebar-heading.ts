@@ -17,6 +17,8 @@ export interface HeadingView {
   kind: string
   /** Das geöffnete Epic im Feature Backlog. */
   epic?: string | undefined
+  /** Die Ansicht „Releases“ des Feature Backlogs, auch die Seite eines Releases (releases/04). */
+  releases?: boolean | undefined
   /** Ein Lauf, ein gewählter oder ein neuer Workflow auf der Seite Workflows. */
   run?: string | undefined
   definition?: string | undefined
@@ -25,6 +27,8 @@ export interface HeadingView {
   id?: string | undefined
   /** Ein Feld zeigt eine Session, oder eine neue startet. */
   sessionOpen: boolean
+  /** Die Seite einer Erweiterung zeigt einen Eintrag statt ihrer Übersicht (`overviewLink` ihrer Liste, whiteboards/08). */
+  itemOpen?: boolean | undefined
 }
 
 /** Der Name als Knopf: `current` heißt, die Übersicht steht; `back`, ein Eintrag ist offen. */
@@ -44,8 +48,9 @@ const workflowItem = (view: HeadingView): boolean => !!(view.run || view.definit
 const RULES: Partial<Record<HeadingArea, (view: HeadingView) => HeadingLink>> = {
   sessions: (view) => ({ current: view.kind === 'grid', back: view.sessionOpen }),
   features: (view) => ({
-    current: view.kind === 'features' && !view.epic,
-    back: view.kind === 'board' || view.kind === 'review' || (view.kind === 'features' && !!view.epic)
+    current: view.kind === 'features' && !view.epic && !view.releases,
+    back:
+      view.kind === 'board' || view.kind === 'review' || (view.kind === 'features' && !!(view.epic || view.releases))
   }),
   workflows: (view) => {
     const here = view.kind === 'workflows'
@@ -60,7 +65,7 @@ const RULES: Partial<Record<HeadingArea, (view: HeadingView) => HeadingLink>> = 
 
 /**
  * Der Name als Weg zur Übersicht, oder `undefined`: Er bleibt Text. Ein Bereich einer Erweiterung mit Übersicht
- * wie die Inbox: aktuell, solange ihre Seite steht (erweiterungen/18).
+ * wie die Inbox: aktuell, solange ihre Seite steht (erweiterungen/18); zeigt sie einen Eintrag, führt der Name zurück.
  */
 export function headingLink(
   area: HeadingArea,
@@ -68,7 +73,9 @@ export function headingLink(
   users: readonly PluginAreaInfo[] = []
 ): HeadingLink | undefined {
   const page = pluginRibbonArea(area, users)?.page
-  return page ? { current: view.kind === page, back: false } : RULES[area]?.(view)
+  if (!page) return RULES[area]?.(view)
+  const here = view.kind === page
+  return { current: here && !view.itemOpen, back: here && !!view.itemOpen }
 }
 
 /** Was der Name als Knopf bindet: der Pfeil zurück nennt „Zurück zu …“, die stehende Übersicht `aria-current`. */

@@ -1,151 +1,130 @@
 /**
- * Die Routen der Oberfläche im Zusammenbau: Aus dem, was `compose.ts` gebaut hat, entsteht `RouteDependencies`,
- * die Routen melden sich an und der Erweiterungs-Host startet danach. Was eine Route Neues braucht, kommt hier
- * dazu, nicht in `compose.ts`; Werte, die schon unter dem Namen der Route bereitstehen, gehen unverändert durch.
+ * Die Routen der Oberfläche im Zusammenbau: Aus den Phasen (`phases/`) entsteht `RouteDependencies`, die Routen
+ * melden sich an und der Erweiterungs-Host startet danach. Was eine Route Neues braucht, kommt hier dazu; steht es
+ * in einer Phase schon unter dem Namen der Route, in `sameNames`.
  */
 import { createImports } from '../outside-file-sync'
 import { routeAll, type RouteDependencies } from '../ipc/routes/all'
-import type { ScopeOf } from '../page/connection-scope'
-import type { Broadcast } from '../page/publish'
+import { accountTurns } from '../providers'
 import type { AppCommands } from '../ports/menu-host'
-import type { Sessions } from '../sessions'
-import type { AppWindows } from '../windows'
 import type { AppParts } from './app-parts'
 import { explorerParts } from './explorer-parts'
 import { nativeTools } from './native-lifecycle'
 import type { hostOf } from './extension-host-parts'
-import type { createLifecycle } from './lifecycle'
-import type { localToolsOf } from './offered'
 import { profileRoutes } from './route-resources'
-import type { schemeParts } from './scheme-parts'
+import { createReleases } from '../releases'
+import { workflowConfigOf } from '../workflow'
+import { workflowTicketClaim } from './ticket-claims'
 import { wireReviews } from './wire-reviews'
-import { workContextParts, type workContextStorage } from './work-context-parts'
+import { workContextParts } from './work-context-parts'
 import { withWorkflowActors } from './workflow-actors'
+import type { Base } from './phases/base'
+import type { ProviderPhase } from './phases/providers'
+import type { WindowPhase } from './phases/windows'
+import type { WorkPhase } from './phases/work'
 
-/** Was der Zusammenbau schon unter dem Namen der Route hält. */
-type DirectRoutes = Pick<
-  RouteDependencies,
-  | 'platform'
-  | 'claudeCalls'
-  | 'callOverrides'
-  | 'programs'
-  | 'prompts'
-  | 'cli'
-  | 'directTerminalFor'
-  | 'claudeStatus'
-  | 'providersStatus'
-  | 'data'
-  | 'pty'
-  | 'terminals'
-  | 'nativeSessions'
-  | 'preview'
-  | 'providers'
-  | 'preferences'
-  | 'policy'
-  | 'ownership'
-  | 'ollama'
-  | 'gitFiles'
-  | 'git'
-  | 'trackActivity'
-  | 'studioInventory'
-  | 'files'
-  | 'watcher'
-  | 'board'
-  | 'leave'
-  | 'quit'
-  | 'registry'
-  | 'scopes'
-  | 'liveEvents'
-  | 'eventJournal'
-  | 'ownEvents'
-  | 'localEvents'
-  | 'userExtensions'
-  | 'images'
-  | 'agentProvider'
-  | 'system'
-  | 'appFiles'
-  | 'list'
-  | 'opener'
-  | 'language'
-  | 'claudeReady'
-  | 'settings'
-  | 'mcpEndpoint'
-  | 'agentAccess'
-  | 'clientTokens'
-  | 'agentDoor'
-  | 'startReport'
-  | 'tray'
-  | 'autopilot'
-  | 'contributions'
-  | 'guests'
->
-
-/** Was die Routen aus dem Zusammenbau erst ableiten oder unter anderem Namen bekommen. */
-interface RouteWiring {
-  traces: Parameters<typeof routeAll>[2]
-  gitMain: Parameters<typeof routeAll>[3]
+/** Die Phasen des Zusammenbaus (`phases/`) und was die letzte vor den Routen baut. */
+interface Built {
   parts: AppParts
-  profile: ReturnType<AppParts['profile']>
-  own: ReturnType<typeof createLifecycle>['own']
-  log: Parameters<typeof wireReviews>[0]['log'] & RouteDependencies['log']
-  events: Parameters<typeof wireReviews>[0]['events'] & RouteDependencies['events']
-  scopeOf: ScopeOf
-  broadcast: Broadcast
-  sessions: Sessions
-  actions: RouteDependencies['sessions']
-  windows: Pick<AppWindows, 'showStartWindow'>
-  /** Das Menü der App; es entsteht erst nach den Routen, darum erst beim Aufruf gefragt. */
-  appMenu: () => AppCommands | undefined
-  hosted: ReturnType<typeof hostOf>
-  previewTickets: ReturnType<typeof schemeParts>['previewTickets']
-  workContexts: ReturnType<typeof workContextStorage>
-  offers: ReturnType<typeof localToolsOf>['offers']
-  /** Die Fähigkeiten des Kerns; zugleich das Register der Werkzeugsätze für Sessions. */
-  capabilities: NonNullable<RouteDependencies['capabilities']> & RouteDependencies['sessionTools']
+  base: Base
+  core: ProviderPhase
+  window: WindowPhase
+  work: WorkPhase
   router: Parameters<typeof routeAll>[0]
+  preview: RouteDependencies['preview']
+  hosted: ReturnType<typeof hostOf>
+  /** Das Menü der App; es entsteht erst nach den Routen, darum erst beim Aufruf gefragt. */
+  appMenu: () => AppCommands
+}
+
+/** Was eine Route unter demselben Namen bekommt, wie der Zusammenbau es hält. */
+function sameNames({ parts, base, core, window, work }: Built) {
+  const { platform, files, watcher, gitFiles } = parts
+  const { appFiles, system, language, prompts, settings, programs, callOverrides, pty, mcpEndpoint } = base
+  const { providers, preferences, policy, ownership, agentProvider, accounts, claudeCalls, unattendedAccount } = core
+  const { terminals, board, leave, quit, scopes, liveEvents, localEvents, eventJournal, ownEvents, events } = core
+  const { userExtensions, startReport, tray, contributions, guests, capabilities } = core
+  const { registry, images, opener } = window
+  const { git, nativeSessions, costs, autopilot, claudeStatus, providersStatus, claudeReady } = work
+  return {
+    ...{ platform, files, watcher, gitFiles },
+    ...{ appFiles, system, language, prompts, settings, programs, callOverrides, pty, mcpEndpoint },
+    ...{ providers, preferences, policy, ownership, accounts, claudeCalls, unattendedAccount, agentProvider },
+    ...{ terminals, board, leave, quit, scopes, liveEvents, localEvents, eventJournal, ownEvents, events },
+    ...{ userExtensions, startReport, tray, contributions, guests, capabilities },
+    ...{ registry, images, opener },
+    ...{ git, nativeSessions, costs, autopilot, claudeStatus, providersStatus, claudeReady }
+  }
 }
 
 /** Meldet die Routen an (der Abbau meldet sie über `own` wieder ab) und startet danach den Erweiterungs-Host. */
-export function routeRequests(direct: DirectRoutes, wiring: RouteWiring): void {
-  const { parts, profile, own, log, events, hosted, git } = { ...wiring, git: direct.git }
-  const { files, nativeSessions, registry, board } = direct
-  const { reviews: reviewProfile, boardConfig } = profile
-  const { agentProvider, policy } = direct
+export function routeRequests(built: Built): void {
+  const { parts, base, core, window, work, hosted } = built
+  const { profile, own, log } = base
+  const direct = sameNames(built)
+  const { files, nativeSessions, registry, board, git, events, agentProvider, policy, capabilities } = direct
+  const { reviewProfile, boardConfig } = core
+  const reviewer = direct.unattendedAccount.of
   const dependencies: RouteDependencies = {
     ...direct,
+    preview: built.preview,
+    cli: core.session.cli,
+    data: core.session.data,
+    directTerminalFor: core.session.directTerminalFor,
+    sessionServerFiles: core.sessionServerFiles,
+    agentRuns: base.sessionTokens.runs,
+    ollama: base.loggedParts.ollama,
+    trackActivity: core.runtimes.trackActivity,
+    studioInventory: core.runtimes.read,
+    list: work.sessions,
+    sandboxes: window.sandboxes.routes,
+    agentAccess: window.agentApi.agentAccess,
+    clientTokens: window.agentApi.clientTokens,
+    connectProposals: window.agentApi.connectProposals,
+    agentDoor: window.agentApi.agentDoor,
     ...(parts.imports && { imports: own(createImports(parts.imports(direct.appFiles.file('outside-file-sync')))) }),
     automaticReview: own(
-      wireReviews({ board, boardConfig, reviewProfile, nativeSessions, files, registry, events, log, git })
+      wireReviews({ board, boardConfig, reviewProfile, nativeSessions, files, registry, events, log, git, reviewer })
     ),
+    claimTicket: workflowTicketClaim(work.ticketClaims, direct.autopilot, direct.claudeStatus),
     imageNetwork: parts.imageNetwork,
     gitCli: parts.gitCli,
-    costs: own(parts.costs({ costProfile: profile.costs, worktrees: git.worktrees, log })),
-    sessionIdOf: wiring.sessions.sessionIdOfAttachId,
-    sessions: wiring.actions,
+    sessionIdOf: work.sessions.sessionIdOfAttachId,
+    sessions: work.actions,
     ...nativeTools(parts),
     windows: {
-      showStartPage: wiring.windows.showStartWindow,
+      showStartPage: window.windows.showStartWindow,
       showMenu: (page, point) => parts.menus.popupAppMenu(page, point)
     },
     commands: {
-      run: (page, id) => wiring.appMenu()?.run(page, id),
-      recording: () => wiring.appMenu()?.recording() ?? false
+      run: (page, id) => built.appMenu().run(page, id),
+      recording: () => built.appMenu().recording()
     },
     worktrees: git.worktrees,
-    events,
     ...hosted.routes,
     // Dateien, Vorschau, Suche und Checkout je Fenster.
     ...explorerParts({
       files,
       watcher: direct.watcher,
-      scopeOf: wiring.scopeOf,
+      scopeOf: core.scopeOf,
       log,
       images: direct.images,
-      previewTickets: wiring.previewTickets,
+      previewTickets: core.previewTickets,
       textSearch: parts.textSearch
     }),
+    // Der Basisordner kommt vom Board: bei jedem Lesen neu, und mit jedem Stand, den es einem Fenster zeigt.
+    releases: own(
+      createReleases({
+        files,
+        watcher: direct.watcher,
+        scopeOf: core.scopeOf,
+        log,
+        rootOf: async (environment) => (await workflowConfigOf({ boardConfig, files }, environment)).root,
+        onBoard: board.watch.onSnapshot
+      })
+    ),
     assistantProvider: agentProvider.turns
-      ? { ...agentProvider, turns: policy.turns(agentProvider.turns) }
+      ? { ...agentProvider, turns: accountTurns(direct.unattendedAccount, (id) => direct.providers.agent(id), policy) }
       : agentProvider,
     ...parts.workflowPorts,
     menus: parts.menus,
@@ -157,23 +136,22 @@ export function routeRequests(direct: DirectRoutes, wiring: RouteWiring): void {
       parts,
       appFiles: direct.appFiles,
       platform: direct.platform,
-      cli: direct.cli,
-      workContexts: wiring.workContexts,
-      sessions: wiring.sessions,
+      cli: core.session.cli,
+      workContexts: work.workContexts,
+      sessions: work.sessions,
       nativeSessions,
-      broadcast: wiring.broadcast
+      broadcast: base.broadcast
     }),
     ports: parts.pluginPorts,
-    capabilities: wiring.capabilities,
-    sessionTools: wiring.capabilities,
-    localTools: wiring.offers
+    sessionTools: capabilities,
+    localTools: base.offers
   }
   own(
     routeAll(
-      wiring.router,
+      built.router,
       withWorkflowActors(dependencies, parts.setupShell, parts.gitFiles, parts.workflowHttp),
-      wiring.traces,
-      wiring.gitMain
+      base.traces.ports,
+      work.gitService.main
     )
   )
   hosted.start()

@@ -51,6 +51,14 @@ describe('Dateivertrag der Inbox', () => {
     expect(readThread(source(thread + '\na: &anchor [eins]\nb: *anchor'))).toEqual({ reason: 'invalid-frontmatter' })
   })
 
+  // `id` allein las schon die Fassung vor diesem Feld: Eine ältere Version der App behält die Nachricht.
+  it('liest eine dringende Nachricht und eine mit unbekannter Priorität', () => {
+    expect(readMessage(source(message + '\npriority: urgent'))).toMatchObject({ id: messageId, priority: 'urgent' })
+    const unknown = readMessage(source(message + '\npriority: sofort'))
+    expect(unknown).toMatchObject({ id: messageId })
+    expect(unknown).toHaveProperty('priority', undefined)
+  })
+
   it('liest einen explizit adressierten Empfänger und weist Systemabsender zurück', () => {
     expect(readMessage(source(message))).toMatchObject({
       id: messageId,

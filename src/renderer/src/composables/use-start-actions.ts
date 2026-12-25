@@ -1,13 +1,16 @@
 import { ref } from 'vue'
 import type { RecentEnvironment } from '../../../shared/environment'
+import type { SandboxReply } from '../../../shared/sandbox/model'
 import { readableError } from '../errors/readable-error'
-import { UNDO_MS, type ActionFailure } from '../start/start-page'
+import { sandboxFailure, UNDO_MS, type ActionFailure } from '../start/start-page'
 import { createBusy } from './use-busy'
 
 /** Was die Startseite öffnet und entfernt; die Komponente reicht API, Store, Timer und Fokus herein. */
 export interface StartActionServices {
   /** Der Ordnerdialog; meldet sich erst, wenn der gewählte Ordner offen ist oder der Dialog zu. */
   choose: () => Promise<unknown>
+  /** Legt ein Sandbox-Projekt an und öffnet es. */
+  createSandbox: () => Promise<SandboxReply>
   open: (path: string) => Promise<unknown>
   forget: (path: string) => Promise<unknown>
   restore: (path: string) => Promise<unknown>
@@ -29,7 +32,9 @@ export function useStartActions(services: StartActionServices) {
   const opening = ref<string>()
   /** Der Ordnerdialog ist offen oder der gewählte Ordner öffnet sich. */
   const choosing = ref(false)
-  /** Ein Ordner öffnet sich, aus der Liste oder über den Dialog: ein Riegel für beide. */
+  /** Ein Sandbox-Projekt entsteht und öffnet sich. */
+  const creatingSandbox = ref(false)
+  /** Ein Ordner öffnet sich, aus der Liste, über den Dialog oder als Sandbox: ein Riegel für alle. */
   const { busy, run } = createBusy()
   /** Der eben entfernte Eintrag, solange „Rückgängig“ geht (U19). */
   const forgotten = ref<RecentEnvironment>()
@@ -37,7 +42,10 @@ export function useStartActions(services: StartActionServices) {
   /** Nach dem Entfernen bekommt der Eintrag an dieser Stelle den Fokus, sobald die neue Liste da ist. */
   let focusAfterForget: number | undefined
 
-  async function attempt(action: ActionFailure['action'], task: () => Promise<unknown>): Promise<void> {
+  async function attempt(
+    action: 'openFailed' | 'forgetFailed' | 'restoreFailed',
+    task: () => Promise<unknown>
+  ): Promise<void> {
     actionFailure.value = undefined
     try {
       await task()
@@ -51,6 +59,15 @@ export function useStartActions(services: StartActionServices) {
       choosing.value = true
       await attempt('openFailed', services.choose)
       choosing.value = false
+    })
+  }
+
+  async function createSandbox(): Promise<void> {
+    await run(async () => {
+      creatingSandbox.value = true
+      actionFailure.value = undefined
+      actionFailure.value = await sandboxFailure(services.createSandbox)
+      creatingSandbox.value = false
     })
   }
 
@@ -96,9 +113,11 @@ export function useStartActions(services: StartActionServices) {
     actionFailure,
     opening,
     choosing,
+    creatingSandbox,
     busy,
     forgotten,
     chooseEnvironment,
+    createSandbox,
     openRecent,
     forget,
     undoForget,

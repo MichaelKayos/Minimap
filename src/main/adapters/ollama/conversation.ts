@@ -58,7 +58,8 @@ interface Active {
 async function modelOf(api: OllamaApi, name: string): Promise<NativeReply<OllamaModel>> {
   const show = await api.show(name)
   if ('reason' in show) return { reason: show.reason === 'model-missing' ? 'missing' : 'offline' }
-  const model = chatModel({ name, size: 0, contextLength: show.value.contextLength ?? null }, show.value.capabilities)
+  const { capabilities, contextLength = null, cloud, thinksAlways } = show.value
+  const model = chatModel({ name, size: 0, contextLength, thinksAlways, ...(cloud && { cloud }) }, capabilities)
   return model ? { value: model } : { reason: 'unsupported' }
 }
 
@@ -141,7 +142,7 @@ export function ollamaConversation(
     const offered = registry ? offeredTools(registry.list(), readOnly) : []
     const system = await systemPrompt(
       deps.files,
-      { cwd: input.config.cwd, tools: offered.map((tool) => tool.name), writes: !readOnly },
+      { cwd: input.config.cwd, tools: offered.map((tool) => tool.name), writes: readOnly ? 'none' : 'asked' },
       deps.promptText ?? catalogueTexts('en')
     )
     if (closed) return false
@@ -156,7 +157,7 @@ export function ollamaConversation(
     context.model = model.name
     active = run
     // Was das Modell kann, steht im Lauf der Session (G37).
-    const abilities = { tools: model.tools, thinking: model.thinking }
+    const abilities = { tools: model.tools, thinking: model.thinking, ...(model.cloud && { cloud: true as const }) }
     send({ kind: 'started', config: { ...input.config, abilities } }, run.runId)
     run.done = runLoop(
       {

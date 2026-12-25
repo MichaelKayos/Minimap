@@ -3,6 +3,7 @@ import type { ExtensionTarget } from './extension-tools/tools'
 import * as v from 'valibot'
 import { efforts, type AgentProviderId } from './agent-provider'
 import type { ProfileId } from './cli-calls/types'
+import type { InstanceId } from './sessions/provider-target'
 import type { WorktreeUnavailable } from './git/new-worktree'
 
 /**
@@ -92,6 +93,8 @@ export interface NewSessionRequest extends NewSessionChoices {
   name: string
   prompt: string
   worktree?: WorktreeRequest | undefined
+  /** Die Instanz des Kontos (mehrere-konten/04); ohne Angabe das Standardkonto des Ordners. Die App merkt sie sich hier nicht. */
+  account?: InstanceId | undefined
   /** Das Studio startet die Session für einen Prototyp: Sie bekommt das Werkzeug `report_result` (design-studio/24). */
   studio?: true | undefined
   /**

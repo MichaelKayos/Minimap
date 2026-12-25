@@ -3,6 +3,8 @@
 import { readFile } from 'node:fs/promises'
 import { createConnection, createServer } from 'node:net'
 import { join } from 'node:path'
+import { Client } from '@modelcontextprotocol/sdk/client/index.js'
+import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 import { e2eRoot } from './harness.mjs'
 
 /** Ein Port, den das System gerade frei gibt; parallele Teile treffen so nicht auf denselben. */
@@ -33,4 +35,18 @@ export function accepts(port) {
 /** Der Token des Endpunkts aus der Datei in den Nutzerdaten (`userData/mcp-endpoint/token`). */
 export async function endpointToken() {
   return (await readFile(join(e2eRoot, 'profile', 'mcp-endpoint', 'token'), 'utf8')).trim()
+}
+
+/** Ein Aufruf am Server `minimap` über HTTP, als fremder Agent mit seinem Client-Token (agenten-zugriff/08). */
+export async function callAsClient(port, clientToken, name, args = {}) {
+  const client = new Client({ name: 'e2e-codex', version: '1.0.0' })
+  const headers = { authorization: `Bearer ${await endpointToken()}`, 'x-minimap-client': clientToken }
+  const url = new URL(`http://127.0.0.1:${port}/mcp/minimap`)
+  await client.connect(new StreamableHTTPClientTransport(url, { requestInit: { headers } }))
+  try {
+    const result = await client.callTool({ name, arguments: args })
+    return { isError: result.isError === true, structured: result.structuredContent }
+  } finally {
+    await client.close()
+  }
 }

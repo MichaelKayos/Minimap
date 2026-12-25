@@ -1,4 +1,5 @@
 import type { Messages } from '../de'
+import { sessionStart } from './session-start'
 
 /** Continuing in a new chat (M15, ticket 70; D07, D22, D37, D41). */
 export const nativeContinuation: Messages['nativeContinuation'] = {
@@ -20,6 +21,11 @@ export const nativeContinuation: Messages['nativeContinuation'] = {
     open: 'Draft not opened',
     bind: 'Handoff not attached',
     changed: 'Work context changed · check again'
+  },
+  fromSession: {
+    ...sessionStart,
+    parts: 'Include from history',
+    part: { ask: 'Last message', latest: 'Last reply', files: 'Changed files' }
   },
   label: 'Handoff',
   states: {

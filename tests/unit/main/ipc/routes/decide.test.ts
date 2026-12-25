@@ -169,8 +169,8 @@ it('veröffentlicht nach einem Schreibfehler keine Rückgabe und holt nur einen 
   const update = appData.update
   let count = 0
   appData.update = (file, change) => {
-    if (++count === 1 || count === 3) throw Error('Schreibfehler')
-    update(file, change)
+    if (++count === 1 || count === 3) return { ok: false, reason: 'io' }
+    return update(file, change)
   }
   const route = restart()
   expect((await route.call(workflow.decide, input, sender)).write.kind).toBe('refused')

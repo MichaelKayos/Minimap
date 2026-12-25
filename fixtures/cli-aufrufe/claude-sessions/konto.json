@@ -1,0 +1,13 @@
+[
+  {
+    "launcher": "run",
+    "args": [
+      "agents",
+      "--json"
+    ],
+    "env": {
+      "CLAUDE_CONFIG_DIR": "/konten/arbeit"
+    },
+    "cwd": null
+  }
+]

@@ -5,7 +5,7 @@
  * Umfang nennt jede, die an ihrem erfassten Ziel noch liegt. Gelesen wird nur, nie gelöscht.
  */
 import * as v from 'valibot'
-import { childEntry, ROOT_ENTRY } from '../../shared/brands'
+import { absolutePathSchema, childEntry, ROOT_ENTRY } from '../../shared/brands'
 import type { DeletionScope, ExportTarget, StoreInfo } from '../../shared/work-contexts/deletion'
 import { EXCHANGE_FOLDER, exchangeFileName } from '../../shared/work-contexts/exchange-format'
 import type { WorkContextAccess } from '../../shared/work-contexts/model'
@@ -25,11 +25,9 @@ export interface WorkContextDeletion {
   storeInfo(environment: string): Access<StoreInfo>
 }
 
-const rootSchema = v.pipe(v.string(), v.nonEmpty(), v.brand('AbsolutePath'))
-
 /** Die exportierte Datei, wenn sie am Ziel als Datei liegt (kein Verweis); sonst keine. */
 async function exportedFile(files: DeletionFiles, id: string, target: ExportTarget): Promise<string[]> {
-  const root = v.safeParse(rootSchema, target.path)
+  const root = v.safeParse(absolutePathSchema, target.path)
   const entry = childEntry(ROOT_ENTRY, ...EXCHANGE_FOLDER, exchangeFileName(id))
   if (!root.success || !entry) return []
   const resolved = await files.resolve(root.output, entry).catch(() => undefined)

@@ -4,6 +4,14 @@ export const workContexts = {
     title: 'Persönlicher Arbeitsstand',
     unavailable:
       'Die persönliche Arbeitskopie ist nicht verfügbar. Erneut prüfen oder einen anderen Arbeitsstand wählen.',
+    /** Warum es sie nicht gibt; jeder andere Grund heißt `unavailable`. */
+    problems: {
+      'unsafe-config':
+        'Keine persönliche Arbeitskopie: Die Git-Konfiguration des Projekts nennt Filter, Merge-Treiber, Untermodule oder einen anderen Arbeitsordner.',
+      missing: 'Keine persönliche Arbeitskopie: Der Branch main oder der persönliche PR fehlt.',
+      conflict: 'Keine persönliche Arbeitskopie: Ihr Branch oder Ordner ist schon anders belegt.',
+      blocked: 'Der persönliche PR oder sein Arbeitsstand ist abgeschlossen.'
+    },
     ahead: 'Dieser Branch hat eigene Commits. Mit dem vorhandenen Stand weiterarbeiten?',
     diverged:
       'Dieser Branch und main sind auseinandergelaufen. Ohne Abgleich weiterarbeiten oder abbrechen und die Änderungen manuell zusammenführen?',

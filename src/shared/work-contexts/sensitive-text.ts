@@ -5,6 +5,7 @@
  * Kennung, Abschnitt und Grund aus einer geschlossenen Menge, nie der gefundene Wert. Reine Logik: Die
  * internen Ordner gibt der Hauptprozess mit.
  */
+import { PROVIDER_KEYS } from '../util/credentials'
 import type { ExchangeMaterial } from './exchange'
 
 type Masked = NonNullable<ExchangeMaterial['masked']>
@@ -16,13 +17,15 @@ export interface PathRules {
   internal: readonly string[]
 }
 
+/**
+ * Strenger als die Masken in `util/credentials.ts` (längere Tokens, ein ganzes JWT): Hier fällt der ganze Eintrag aus
+ * dem Export, dort nur der Fund aus der Anzeige. Gemeinsam sind die Schlüssel mit fester Form (`PROVIDER_KEYS`).
+ */
 const CREDENTIALS: readonly RegExp[] = [
   /\bgh[pousr]_[A-Za-z0-9]{36,}/,
   /\bgithub_pat_[A-Za-z0-9_]{22,}/,
   /\bsk-[A-Za-z0-9_-]{20,}/,
-  /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/,
-  /\bxox[abposr]-[A-Za-z0-9-]{10,}/,
-  /\bAIza[0-9A-Za-z_-]{35}/,
+  ...PROVIDER_KEYS.map((pattern) => new RegExp(pattern)),
   /-----BEGIN [A-Z ]*PRIVATE KEY-----/,
   /\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/,
   /\bBearer\s+[A-Za-z0-9._~+/-]{20,}/,

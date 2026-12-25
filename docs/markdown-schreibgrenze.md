@@ -46,4 +46,4 @@ npm run test:web -- --project=chromium --workers=1 markdown-size.web.mjs
 Remove-Item Env:MARKDOWN_SIZE_STUDY
 ```
 
-[Browserprobe](../tests/web/markdown-size.web.mjs) · [Datenquelle](../tests/web/sample-data.ts) · [Speichertests](../tests/unit/main/explorer/save.test.ts) · [Editor und Konflikte](../tests/unit/renderer/src/composables/use-edit-model.node.test.ts) · [Vertrag](../tests/unit/shared/contract/preview.test.ts)
+[Browserprobe](../tests/web/markdown-size.web.mjs) · [Datenquelle](../tests/web/sample-data.ts) · [Speichertests](../tests/unit/main/explorer/save.platform.test.ts) · [Editor und Konflikte](../tests/unit/renderer/src/composables/use-edit-model.node.test.ts) · [Vertrag](../tests/unit/shared/contract/preview.test.ts)

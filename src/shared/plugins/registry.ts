@@ -13,7 +13,15 @@
 import type { OverviewAreaId } from '../key-catalog'
 import type { RibbonIcon, SearchIcon } from '../search-icon'
 import { isRecord } from '../util/as-object'
-import { goCommandOf, nameIn, type CatalogPart, type NameIn, type Plugin, type PluginPage } from './define'
+import {
+  goCommandOf,
+  nameIn,
+  type CatalogPart,
+  type NameIn,
+  type Plugin,
+  type PluginCatalog,
+  type PluginPage
+} from './define'
 import { switchedOrder } from './order'
 
 type Intersect<U> = (U extends unknown ? (x: U) => void : never) extends (x: infer I) => void ? I : never
@@ -21,7 +29,9 @@ type Intersect<U> = (U extends unknown ? (x: U) => void : never) extends (x: inf
 type Merge<U> = [U] extends [never] ? Record<never, never> : { [K in keyof Intersect<U>]: Intersect<U>[K] }
 
 type ContractOf<L extends readonly Plugin[]> = Merge<NonNullable<L[number]['contract']>>
-type MessagesOf<L extends readonly Plugin[]> = Merge<L[number]['messages']['de']>
+/** Kataloge von Erweiterungen je `id` (`coreMessages` in `./messages.ts`). */
+type Catalogs = Readonly<Record<string, PluginCatalog<CatalogPart>>>
+type MessagesOf<T extends Catalogs> = Merge<T[keyof T]['de']>
 
 /** Die Seiten der Liste mit ihrem Namen im Register (`NameIn`), distributiv. */
 export type PagesOf<L extends readonly Plugin[]> = L[number] extends infer P
@@ -85,14 +95,16 @@ export interface PluginAreaInfo {
   page?: string | undefined
   focus: boolean
   /** Das „+“ seiner Kopfzeile mit seinem Namen (erweiterungen/30); ohne keines. */
-  add?: { title(m: CatalogPart): string } | undefined
+  add?: { title(m: CatalogPart): string; popup?: 'dialog' } | undefined
+  /** Die Lupe seiner Kopfzeile mit ihrem Namen (whiteboards/08); ohne keine. */
+  search?: { title(m: CatalogPart): string } | undefined
   /** Die `id` der Erweiterung, zu der er gehört: Läuft sie nicht, zeigt das Ribbon ihn nicht (erweiterungen/08). */
   plugin: string
   /**
    * Nur bei Nutzer-Erweiterungen (erweiterungen/29): ihr Katalog und der Schlüssel des Namens darin. Ihr Name kommt
    * aus dem eigenen Katalog in der Sprache des Fensters, mit der Sprache, in der er steht (Q19).
    */
-  user?: { readonly messages: Plugin['messages']; readonly titleKey: string } | undefined
+  user?: { readonly messages: PluginCatalog<CatalogPart>; readonly titleKey: string } | undefined
 }
 
 /** Ein Platz in der Übersicht der Kürzel; `where` liest den Katalog. */
@@ -155,9 +167,9 @@ export const contractOf = <L extends readonly Plugin[]>(list: L): ContractOf<L> 
     'contract'
   )
 
-export const messagesOf = <L extends readonly Plugin[]>(list: L, language: 'de' | 'en'): MessagesOf<L> =>
+export const messagesOf = <const T extends Catalogs>(catalogs: T, language: 'de' | 'en'): MessagesOf<T> =>
   merged(
-    list.map((plugin) => plugin.messages[language]),
+    Object.values(catalogs).map((messages) => messages[language]),
     'messages'
   )
 
@@ -187,6 +199,14 @@ export function ownerOf<P extends Plugin>(
 export function pageOptions(list: readonly Plugin[], kind: string | undefined): PluginPage | undefined {
   const owner = kind === undefined ? undefined : ownerOf(list, 'pages', kind)
   return owner?.plugin.pages[owner.own]
+}
+
+/**
+ * Der Name einer Seite einer Erweiterung (`title` ihrer Seite, app-rahmen/92) aus dem ganzen Katalog `m`, oder
+ * `undefined`, wenn keine sie erklärt oder sie keinen Namen hat.
+ */
+export function pageTitleOf(list: readonly Plugin[], kind: string, m: CatalogPart): string | undefined {
+  return pageOptions(list, kind)?.title?.(m)
 }
 
 export const settingsOf = <L extends readonly Plugin[]>(list: L): SettingsOf<L> =>
@@ -279,7 +299,10 @@ function areaInfo(plugin: Plugin, id: string, area: NonNullable<Plugin['ribbonAr
     page: area.page === undefined ? undefined : nameIn(plugin, area.page),
     focus: area.focus === true,
     ...(area.add && { add: area.add }),
-    ...(plugin.origin === 'user' && titleKey !== undefined && { user: { messages: plugin.messages, titleKey } })
+    ...(area.search && { search: area.search }),
+    ...(plugin.origin === 'user' &&
+      plugin.messages &&
+      titleKey !== undefined && { user: { messages: plugin.messages, titleKey } })
   }
 }
 

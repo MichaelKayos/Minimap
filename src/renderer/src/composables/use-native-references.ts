@@ -41,6 +41,7 @@ export function useNativeReferences(
   const query = ref<Query>()
   const files = shallowRef<string[]>()
   const skills = shallowRef<string[]>()
+  const unreadable = shallowRef<string[]>([])
   let versions = new Map<string, string>()
   const problem = ref<'noPath' | 'unsupported' | 'invalid' | 'outside' | 'limit' | 'worktree' | 'noImages'>()
   const images = computed(() => !!props.capabilities?.models.find((model) => model.id === draft.options?.model)?.images)
@@ -50,6 +51,12 @@ export function useNativeReferences(
     if (!value) return []
     const items = value.tab === 'files' ? files.value : skills.value
     return items?.filter((item) => item.toLowerCase().includes(value.filter.toLowerCase())).slice(0, 50) ?? []
+  })
+  /** Skills mit unlesbarem Kopf: sichtbar, aber nicht wählbar (workflows/69). */
+  const unavailable = computed(() => {
+    const value = query.value
+    if (value?.tab !== 'skills') return []
+    return unreadable.value.filter((item) => item.toLowerCase().includes(value.filter.toLowerCase()))
   })
   const loading = computed(() => !problem.value && (query.value?.tab === 'files' ? !files.value : !skills.value))
   const pending = new Set<Tab>()
@@ -67,8 +74,10 @@ export function useNativeReferences(
     pending.add(tab)
     try {
       const result = await fetchList(tab)
-      if (tab === 'skills')
+      if (tab === 'skills') {
         versions = new Map('versions' in result ? result.versions?.map((item) => [item.id, item.version]) : [])
+        unreadable.value = ('unreadable' in result && result.unreadable) || []
+      }
       list.value = 'value' in result ? result.value : undefined
       if ('reason' in result && query.value?.tab === tab) problem.value = 'unsupported'
     } catch {
@@ -256,6 +265,7 @@ export function useNativeReferences(
     query,
     active,
     matches,
+    unavailable,
     loading,
     problem,
     open,

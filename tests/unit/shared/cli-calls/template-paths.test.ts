@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { CLI_CALL_PATHS } from '@src/shared/cli-calls/catalog'
 import { composeCall } from '@src/shared/cli-calls/compose'
 import { previewCall } from '@src/shared/cli-calls/preview'
-import { fillExtras, knownVariables, PATH_KNOWS } from '@src/shared/cli-calls/template'
+import { fillExtras } from '@src/shared/cli-calls/template'
 import type { CallPlan, PathOverrides } from '@src/shared/cli-calls/types'
 
 const chat = {
@@ -21,15 +21,24 @@ const planOf = (plan: CallPlan | { reason: string }): CallPlan => {
   return plan
 }
 
+/** Alle acht Variablen als Zusatzargumente; `unavailable` nennt die Stellen derer, die der Weg nicht kennt. */
+const eight = ['project', 'environment', 'branch', 'base', 'provider', 'model', 'date', 'language']
+const unknownTo = (id: string, provider: 'claude' | 'minimap') =>
+  fillExtras({ id, provider }, { extra: eight.map((name) => `{{${name}}}`) }, {}).unavailable?.extra.map(
+    (at) => eight[at]
+  )
+
 describe('Was ein Weg kennt (Q26)', () => {
-  it('jeder Weg des Katalogs außer Minimaps eigenen nennt, was er kennt', () => {
-    const paths = CLI_CALL_PATHS.filter((path) => path.provider !== 'minimap').map((path) => path.id)
-    expect(Object.keys(PATH_KNOWS).sort()).toEqual([...paths].sort())
-    expect(knownVariables('minimap.inbox')).toEqual([])
+  it('nur Minimaps eigene Wege kennen keine Variable', () => {
+    const none = CLI_CALL_PATHS.filter((path) => path.knows === 'none').map((path) => path.provider)
+    expect(new Set(none)).toEqual(new Set(['minimap']))
+    const own = CLI_CALL_PATHS.filter((path) => path.provider === 'minimap')
+    expect(own.every((path) => path.knows === 'none')).toBe(true)
+    expect(unknownTo('minimap.inbox', 'minimap')).toEqual(eight)
   })
 
   it('Proben und Kontingent kennen Anbieter, Datum und Sprache, keine Umgebung', () => {
-    expect([...knownVariables('claude.probe')].sort()).toEqual(['date', 'language', 'provider'])
+    expect(unknownTo('claude.probe', 'claude')).toEqual(['project', 'environment', 'branch', 'base', 'model'])
     const probe = { values: { version: 'present' } } as const
     const filled = planOf(
       composeCall(
@@ -98,7 +107,7 @@ describe('Vorschau einer nicht verfügbaren Variable (Q26)', () => {
         { name: 'TAG', value: '{{datum}}' }
       ]
     }
-    const preview = previewCall('codex.quota', overrides, undefined, undefined, { ...app, environment })
+    const preview = previewCall('codex.quota', overrides, undefined, { ...app, environment })
     if ('reason' in preview) throw new Error(preview.reason)
     expect(preview.unavailable).toEqual({ reason: 'value-invalid', extra: [1], env: ['ORT'] })
     expect(preview.args).not.toContain('/projekte/minimap')
@@ -107,7 +116,7 @@ describe('Vorschau einer nicht verfügbaren Variable (Q26)', () => {
   })
 
   it('ohne solche Variable fehlt die Angabe', () => {
-    const preview = previewCall('claude.chat', { extra: ['{{datum}}'] }, undefined, undefined, app)
+    const preview = previewCall('claude.chat', { extra: ['{{datum}}'] }, undefined, app)
     if ('reason' in preview) throw new Error(preview.reason)
     expect(preview.unavailable).toBeUndefined()
   })

@@ -22,10 +22,11 @@ const sessions = [
 
 function mountPicker(list = sessions, options: { mode?: 'beside' | 'into'; claude?: ClaudeStatus } = {}) {
   const pinia = createPinia()
-  void useViewStore(pinia).navigate({
-    type: 'restore',
-    view: openView({ kind: 'session', id: sid('here'), reading: false })
-  })
+  // Im Workspace-Tab (app-rahmen/92): „Daneben öffnen“ ist ein Weg der Anordnung.
+  void useViewStore(pinia).navigate([
+    { type: 'workspace' },
+    { type: 'restore', view: openView({ kind: 'session', id: sid('here'), reading: false }) }
+  ])
   const drag = useDragStore(pinia)
   drag.openPicker(undefined, options.mode)
   const mounted = mountWithApp(SessionPicker, {

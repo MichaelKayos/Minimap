@@ -16,7 +16,15 @@ export const CORE_RIBBON_AREAS = [
 ] as const
 
 /**
- * Die Ribbon-Bereiche der Kern-Erweiterungen (Inbox, Pull Requests, Design-Studio, Systemmonitor), vor die ein Nutzer-Bereich stehen
- * darf. Das Studio war bis erweiterungen/36 ein Bereich des Kerns; ein Nutzer-Bereich darf weiter davor stehen.
+ * Die Ribbon-Bereiche der Kern-Erweiterungen (Inbox, Whiteboards, Pull Requests, Azure DevOps, Design-Studio,
+ * Systemmonitor), vor die ein Nutzer-Bereich stehen darf. Das Studio war bis erweiterungen/36 ein Bereich des Kerns; ein
+ * Nutzer-Bereich darf weiter davor stehen.
  */
-export const CORE_PLUGIN_RIBBON_AREAS = ['inbox', 'pull-requests', 'studio', 'monitor'] as const
+export const CORE_PLUGIN_RIBBON_AREAS = [
+  'inbox',
+  'whiteboards',
+  'pull-requests',
+  'azure-devops',
+  'studio',
+  'monitor'
+] as const

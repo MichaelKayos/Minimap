@@ -29,6 +29,8 @@ npm run wertstrom:spur -- .scratch/<bereich>/specs/<plan>.md --streng   # Exit-C
 npm run wertstrom:spur -- .scratch/<bereich>/specs/<plan>.md --belegt   # auch bei einem Kriterium ohne Beleg (G8)
 ```
 
+In der App zeigt die Projektkarte dieselbe Spur in den Details eines Features: Anforderungen, Tickets, belegte Kriterien, Gates und das Urteil aus G11. Beide lesen mit `src/shared/workflow/plan-trace.ts`.
+
 Der Befehl liest nur. Er meldet fehlende Abschnitte, Anforderungen ohne Rang oder Quelle, Muss-Anforderungen ohne Ticket, doppelte, unbekannte und gestrichene Kennungen in Tickets, Häkchen ohne Beleg, geschlossene Tickets mit offenen Kriterien und Gates, die offen, nicht erfüllt oder ohne Beleg sind. Ein Beleg zählt nach derselben Regel wie in der App: Art, Text und Commit, nur `manuell` ohne Commit. Ob ein Kriterium die Anforderung wirklich prüft, sieht er nicht; das tut `trace-value`.
 
 Pläne aus der Zeit davor haben keine Kennungen. Sie werden nicht umgeschrieben; ergänzt wird, wer wieder daran arbeitet.

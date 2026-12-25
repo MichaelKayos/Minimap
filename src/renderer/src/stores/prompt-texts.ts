@@ -6,6 +6,8 @@ import { viewTexts, type PromptTextOf } from '../../../shared/prompts/text-of'
 import type { PromptTextId } from '../../../shared/prompts/texts/ids'
 import { api } from '../app/api'
 import { followOnce } from '../composables/use-followers'
+import { latest } from '../util/latest'
+import { orUnsaved } from '../util/or-unsaved'
 
 /** Antwort von Speichern und Zurücksetzen: gespeichert oder ein Grund aus dem Vertrag `prompts`. */
 type Written = Awaited<ReturnType<typeof api.prompts.setOverride>>
@@ -19,12 +21,18 @@ type Written = Awaited<ReturnType<typeof api.prompts.setOverride>>
 export const usePromptTextsStore = defineStore('prompt-texts', () => {
   const views = shallowRef<readonly PromptTextView[]>([])
 
-  async function load(): Promise<void> {
-    const read = await Promise.resolve()
+  const next = latest()
+  /** Das zuletzt begonnene Lesen; Speichern wartet darauf. */
+  let reading: Promise<void> | undefined
+
+  async function read(isLast: () => boolean): Promise<void> {
+    const reply = await Promise.resolve()
       .then(() => api.prompts.texts())
       .catch(() => undefined)
-    if (read?.texts) views.value = read.texts
+    if (reply?.texts && isLast()) views.value = reply.texts
   }
+
+  const load = (): Promise<void> => (reading = read(next()))
 
   let first: Promise<void> | undefined
   const follow = followOnce(() => {
@@ -56,21 +64,23 @@ export const usePromptTextsStore = defineStore('prompt-texts', () => {
   }
 
   /**
-   * Überschreibt einen Text in einer Sprache (cli-aufrufe/25); gespeichert liest der Store neu. Ein Grund kommt
-   * unverändert zurück (`OVERRIDE_REASONS` oder `unsaved`).
+   * Schreibt und kehrt erst zurück, wenn die Texte neu gelesen sind: Die Meldung `prompts.changed` kommt vor der
+   * Antwort und hat das Lesen schon begonnen; nur ohne sie liest der Store selbst. Eine Ausnahme ist `unsaved`.
    */
-  async function save(id: PromptTextId, language: Language, text: string): Promise<Written> {
-    const reply = await api.prompts.setOverride({ id, language, text })
-    if (!('reason' in reply)) await load()
+  async function written(write: () => Promise<Written>): Promise<Written> {
+    const before = reading
+    const reply = await orUnsaved(write)
+    if (!('reason' in reply)) await (reading === before ? load() : reading)
     return reply
   }
 
-  /** Setzt einen Text in einer Sprache auf die Vorgabe zurück; zurückgesetzt liest der Store neu. */
-  async function reset(id: PromptTextId, language: Language): Promise<Written> {
-    const reply = await api.prompts.resetOverride({ id, language })
-    if (!('reason' in reply)) await load()
-    return reply
-  }
+  /** Überschreibt einen Text in einer Sprache (cli-aufrufe/25); ein Grund (`OVERRIDE_REASONS`) kommt unverändert zurück. */
+  const save = (id: PromptTextId, language: Language, text: string): Promise<Written> =>
+    written(() => api.prompts.setOverride({ id, language, text }))
+
+  /** Setzt einen Text in einer Sprache auf die Vorgabe zurück. */
+  const reset = (id: PromptTextId, language: Language): Promise<Written> =>
+    written(() => api.prompts.resetOverride({ id, language }))
 
   return { textsOf, textsReady, allViews, load, save, reset }
 })

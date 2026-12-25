@@ -7,7 +7,7 @@ import { computed, shallowRef } from 'vue'
  */
 export type OverlayKind = 'dialog' | 'menu' | 'search' | 'picker'
 
-export interface Overlay {
+export interface OpenOverlay {
   readonly id: number
   readonly kind: OverlayKind
 }
@@ -18,26 +18,26 @@ export interface Overlay {
  * `useOverlay` an und ab; Tasten am Fenster fragen über `useWindowKey`.
  */
 export const useOverlaysStore = defineStore('overlays', () => {
-  const stack = shallowRef<readonly Overlay[]>([])
+  const stack = shallowRef<readonly OpenOverlay[]>([])
   /**
    * Derselbe Stand, ohne Vue mitzuteilen, dass er gelesen wird. Ein Menü meldet
    * sich ab, während Vue die Komponente darüber neu zeichnet; läse `close` dabei
    * `stack.value`, hinge die Komponente vom Stapel ab und zeichnete sich bei jeder
    * Änderung neu, ohne Ende (⋯ eines Feldes, wenn sich die Anordnung ändert).
    */
-  let current: readonly Overlay[] = []
+  let current: readonly OpenOverlay[] = []
   let last = 0
   const top = computed(() => stack.value.at(-1))
   /** Irgendein Overlay liegt über der Ansicht. */
   const covered = computed(() => stack.value.length > 0)
 
-  function open(kind: OverlayKind): Overlay {
+  function open(kind: OverlayKind): OpenOverlay {
     const overlay = { id: ++last, kind }
     stack.value = current = [...current, overlay]
     return overlay
   }
 
-  function close(overlay: Overlay): void {
+  function close(overlay: OpenOverlay): void {
     stack.value = current = current.filter(({ id }) => id !== overlay.id)
   }
 
@@ -50,8 +50,8 @@ export const useOverlaysStore = defineStore('overlays', () => {
    * davor, sonst nähme die Ansicht darunter dasselbe Esc noch einmal.
    * Den Stand hält der erste Zuhörer im Erfassen fest (`useWindowKey`).
    */
-  const atKey = new WeakMap<Event, Overlay | null>()
-  function topAt(event: Event): Overlay | undefined {
+  const atKey = new WeakMap<Event, OpenOverlay | null>()
+  function topAt(event: Event): OpenOverlay | undefined {
     if (!atKey.has(event)) atKey.set(event, top.value ?? null)
     return atKey.get(event) ?? undefined
   }

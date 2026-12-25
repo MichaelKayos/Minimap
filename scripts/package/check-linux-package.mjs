@@ -2,7 +2,8 @@
 // unter Windows: dieselbe node-pty-Version wie in package.json, das native
 // Modul für linux-x64 außerhalb des asar-Archivs, keine Binärdateien fremder
 // Systeme, das ausführbare Programm samt Electron-Fuses (security/03), ripgrep
-// außerhalb des asar-Archivs, das mit `--version` startet (suche/06), die Lizenzen und das AppImage.
+// außerhalb des asar-Archivs, das mit `--version` startet (suche/06), die Handyseite von Remote Control,
+// die Lizenzen und das AppImage.
 //
 // `node scripts/package/check-linux-package.mjs [Ordner der entpackten App | Pfad zum AppImage]`
 // Mit einem AppImage (release-workflow/02) prüft es dessen entpackten Inhalt;
@@ -14,6 +15,7 @@ import { fuseProblems } from '../lib/fuses.mjs'
 import {
   inboxPackageProblems,
   nodePtyVersionProblem,
+  phonePageProblem,
   ripgrepProblem,
   ripgrepProgram,
   ripgrepRunProblem
@@ -36,6 +38,8 @@ const manifest = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
 const problems = inboxPackageProblems(resources, 'minimap-inbox')
 problems.push(...inboxPackageProblems(resources, 'minimap'))
 const wanted = manifest.dependencies['node-pty']
+const phonePage = phonePageProblem(resources)
+if (phonePage) problems.push(phonePage)
 const versionProblem = nodePtyVersionProblem(nodePty, wanted)
 if (versionProblem) problems.push(versionProblem)
 

@@ -14,8 +14,9 @@ stage: verify
 
 ## Abnahmekriterien
 
-- [ ] Rezept: ein neuer Anbieter trägt je Profil seine Abbildung in den Katalog und nennt, was das Protokoll davon prüft.
+- [x] Rezept: ein neuer Anbieter trägt je Profil seine Abbildung in den Katalog ein, als Zeilen `ProfileEntry` am Weg (`CallPath.profiles`, kein Feld `profile` am `CallEntry`), und nennt, was das Protokoll davon prüft; die Folge einer Lockerung ist `profileLoosening` (`PROFILE_CONSEQUENCES`, Wörter unter `cliCalls.loosens`), kein `consequence` je Profil (Nutzerentscheidung 2026-12-23: die Doku folgt dem Code).
   - Prüfung: review · Rezept an einem Fake-Anbieter durchgegangen · manual
+  - Beleg: commit · docs/howto/agent-provider.md „Berechtigungsprofile abbilden“ Schritte 2, 4, 5 und docs/architecture.md „Berechtigungsprofile“ nennen `ProfileEntry[]`, `CallPath.profiles`, `profileLoosening`, wie src/shared/cli-calls/profiles.ts und profile-loosening.ts · 2c058952d
 - [x] `GLOSSARY.md` hat „Berechtigungsprofil“ und „Abbildung“; `research/profile-inventar.md` als Stand vor der Migration markiert; `docs/breaking-changes.md` nennt umbenannte Profile.
   - Prüfung: standard · Inhalt verglichen · manual
   - Beleg: commit · GLOSSARY.md Berechtigungsprofil und Abbildung; profile-inventar Kopfvermerk; breaking-changes.md Umbenennung · 1f8e288d3
@@ -25,3 +26,4 @@ stage: verify
 - 2026-12-23 (Übergabe zur Prüfung): gebaut in 1f8e288d3. CI grün auf 7d8ee0892 (Lauf 51204486755). Bekannte Flakes: Windows-Paket-Rauchtest (App nach 15 s nicht beendet) und macOS vitest 15-min-Zeitlimit, beide im Wiederholungslauf grün. Abgehakt 1 von 2; Spalte auf Prüfung (`verify`) gesetzt, Status unverändert.
   - Offen: Kriterium 1: Abschnitt „Berechtigungsprofile abbilden“ in agent-provider.md und Absatz in architecture.md stehen; der Durchgang mit einem Ersatz-Anbieter fehlt (nur gegen profiles.ts geprüft).
   - Von Hand prüfen: Abweichungen aus dem Kommentar annehmen: Zeilen `ProfileEntry` am Weg statt `profile` am `CallEntry`, `profileLoosening` statt `consequence`.
+- 2026-12-23 (Nutzerentscheidung, Orchestrator): Die Doku folgt dem Code: Zeilen der Profile am Weg (`ProfileEntry`, `CallPath.profiles`) und `profileLoosening` statt `profile` am Eintrag und `consequence` je Profil. Geprüft: `docs/howto/agent-provider.md`, `docs/architecture.md` und `GLOSSARY.md` nennen schon die Namen des Codes, keine Änderung nötig. Kriterium 1 umformuliert und abgehakt. Der geplante Durchgang mit einem Ersatz-Anbieter ist weiter nicht gemacht; er bleibt Handprüfung, das Ticket bleibt in der Prüfspalte. Die Spec (Abschnitte „Katalog“ und „Abbildung im Aufrufkatalog“) beschreibt noch `profile` und `consequence` am Eintrag; das ist durch diese Entscheidung überholt.

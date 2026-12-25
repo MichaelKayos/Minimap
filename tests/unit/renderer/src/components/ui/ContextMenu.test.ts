@@ -28,6 +28,7 @@ const state: SessionMenuState = {
 }
 const runs = {
   'session-open': vi.fn(),
+  'session-new-tab': vi.fn(),
   'session-beside': vi.fn(),
   'session-right-sidebar': vi.fn(),
   'session-rename': vi.fn(),
@@ -57,17 +58,18 @@ describe('ContextMenu', () => {
     const entries = wrapper.findAll('[role="menuitem"]')
     expect(entries.map((entry) => entry.attributes('data-command'))).toEqual([
       'session-open',
+      'session-new-tab',
       'session-beside',
       'session-rename',
       'session-stop',
       'session-archive'
     ])
     expect(entries[0]!.get('kbd').text()).toBe('Enter')
-    expect(entries[1]!.attributes('aria-disabled')).toBe('true')
+    expect(entries[2]!.attributes('aria-disabled')).toBe('true')
     expect(wrapper.findAll('[role="separator"]')).toHaveLength(2)
-    await entries[1]!.trigger('click')
+    await entries[2]!.trigger('click')
     expect(runs['session-beside']).not.toHaveBeenCalled()
-    await entries[4]!.trigger('click')
+    await entries[5]!.trigger('click')
     expect(runs['session-archive']).toHaveBeenCalledOnce()
   })
 

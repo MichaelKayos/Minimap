@@ -2,22 +2,23 @@ import { computed, onBeforeUnmount, shallowRef, watch, type ComputedRef, type Sh
 import type { Node as FlowNode } from '@xyflow/vue'
 import type { CanvasDoc } from '../../../shared/canvas/model'
 import { MAX_CANVAS_FILES, type CanvasFilePreview } from '../../../shared/contract/canvas'
-import type { PaneId } from '../../../shared/pane'
-import { api } from '../app/api'
 import { viewRect, visiblePaths, type CanvasNodeData } from '../canvas/flow'
 import { imageOf } from '../canvas/images'
 import { markdownSources } from '../canvas/sources'
 import { createWatchReporter } from '../canvas/watch-files'
 import type { RenderJob } from '../preview/render-job'
 import { createRenderer } from '../preview/renderer'
+import { useCanvasProjectFiles } from './use-canvas-project-files'
 import { currentLanguage } from './use-i18n'
 
 /** So lange wartet die Meldung der sichtbaren Dateien nach einer Änderung von Ausschnitt oder Dokument. */
 const WATCH_THROTTLE_MS = 200
 
 interface CanvasContentDeps {
-  pane: PaneId
-  path: string
+  /** Ein persönliches Board: Seine Bezüge können aus einem anderen Projekt stammen. */
+  personal: boolean
+  /** Meldet dem Hauptprozess die Dateiknoten im Ausschnitt: für ein Feld `canvas.watchFiles`, für ein Board `whiteboards.watchFiles`. */
+  watchFiles: (files: string[]) => void
   doc: ShallowRef<CanvasDoc | undefined>
   /** Die Knoten, wie Vue Flow sie bekommt, auch die außerhalb des Ausschnitts. */
   nodes: ComputedRef<FlowNode<CanvasNodeData>[]>
@@ -30,10 +31,11 @@ interface CanvasContentDeps {
  * Bilder der Dateiknoten (der Hauptprozess beobachtet nur die im Ausschnitt)
  * und das dargestellte Markdown von Textknoten und Markdown-Dateien.
  */
-export function useCanvasContent({ pane, path, doc, nodes, view }: CanvasContentDeps) {
+export function useCanvasContent({ watchFiles, personal, doc, nodes, view }: CanvasContentDeps) {
   // --- Dateiknoten ---
   const files = shallowRef<Record<string, CanvasFilePreview>>({})
   const image = (path: string) => imageOf(files.value, path)
+  const projectFiles = useCanvasProjectFiles(files, personal)
 
   /** Die Pfade der Dateiknoten und Gruppenhintergründe im Ausschnitt samt Rand, wie sie im Knoten stehen. */
   function watchedPaths(): string[] {
@@ -43,7 +45,7 @@ export function useCanvasContent({ pane, path, doc, nodes, view }: CanvasContent
     // Der Hauptprozess widerruft die Bilder der weggefallenen Knoten.
     const visible = new Set(watched)
     files.value = Object.fromEntries(Object.entries(files.value).filter(([file]) => visible.has(file)))
-    api.canvas.watchFiles({ slot: pane, canvasPath: path, files: watched })
+    watchFiles(watched)
   })
   function sendWatched(force = false): void {
     watchReporter.report(watchedPaths(), force)
@@ -101,6 +103,7 @@ export function useCanvasContent({ pane, path, doc, nodes, view }: CanvasContent
     html: (key: string) => htmls.value[key],
     file: (path: string) => files.value[path]?.preview,
     resolved: (path: string) => files.value[path]?.path,
+    projectFiles: () => projectFiles.value,
     image
   }
 

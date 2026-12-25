@@ -4,7 +4,12 @@
  * eingelöste Bindung der Session und die Dateien der Umgebung im Speicher.
  */
 import { vi } from 'vitest'
+import * as v from 'valibot'
+import { createSessionTokens, sessionVariables } from '@src/main/agent-api'
+import { AGENT_TOKEN_VARIABLE } from '@src/shared/agent-api/caller-tokens'
+import { interactionRequestSchema } from '@src/shared/interactions/mcp'
 import type { AppFiles } from '@src/main/host'
+import { agentRefusal } from '@src/main/interaction-mcp'
 import { createLiveGrants } from '@src/main/interaction-frame/live-grants'
 import { createStudioExchange } from '@src/main/interaction-frame/studio-exchange'
 import { composeInteractions } from '@src/main/ipc/plugins/interactions/parts'
@@ -123,10 +128,10 @@ export async function exchangeSetup(
     })
   )
   const net = fakeNetworkTransport()
+  const tokens = createSessionTokens()
   const core = composeInteractions(
     {
       platform: { id: 'linux' },
-      canonicalPath: async (path) => path,
       interactionPackages: () => ({ ...fakeInteractionPackages(), read: vi.fn(), ...drafts }),
       interactionFileCopies: () => copies,
       networkTransport: () => net.transport
@@ -136,19 +141,21 @@ export async function exchangeSetup(
       appFiles: {} as AppFiles,
       log,
       own: new Scope(log).own,
-      places: () => ({ environments: [], rootsOf: () => [] })
+      runs: tokens.runs
     }
   )
-  const run = { environmentId: ENV, root: ENV, principal: 'claude', sessionId: SESSION, runId: 'r1' }
-  // Ein Lauf bekommt den Server nur in einer Umgebung, die an ist (Ticket 10); das Gateway prüft es bei jedem Aufruf.
+  // Ein Lauf der Session, der die Agenten-API schon fragte; die Umgebung ist an (Ticket 10).
   core.settings.setEnabled(ENV, true)
-  const { token } = core.gateway.issue(run)
-  const peer = core.gateway.connect()
-  await peer.receive({ id: 1, op: 'redeem', token, pid: 1, ppid: 2, cwd: '/projekt' })
-  const input = { requestKey: 'k1', title: 'Layout', content: page }
-  const created = await peer.receive({ id: 2, op: 'call', tool: 'create_interaction', input })
+  const issued = sessionVariables(tokens, () => ENV)({ cwd: ENV, sessionId: SESSION, provider: 'claude' })!
+  tokens.recognize(issued.variables[AGENT_TOKEN_VARIABLE]!)
+  const { caller } = core.agentRuns.boundCaller(ENV, SESSION)!
+  const call = async (tool: string, input: object) => {
+    const request = v.parse(interactionRequestSchema, { tool, input })
+    return agentRefusal(request) ?? core.agentController.call(caller, request, new AbortController().signal)
+  }
+  const created = await call('create_interaction', { requestKey: 'k1', title: 'Layout', content: page })
   if (!('value' in created)) throw new Error(JSON.stringify(created))
-  const sourceId = interactionIdFrom((created as { value: { interactionId: string } }).value.interactionId)!
+  const sourceId = interactionIdFrom((created.value as { interactionId: string }).interactionId)!
   const project = projectFiles()
   const assigned = new Map<string, SessionId>()
   const live = createLiveGrants()
@@ -167,7 +174,7 @@ export async function exchangeSetup(
     snapshots: snapshot,
     versions: (id) => core.controller.versions(id),
     sessionOf: (_env, id) => assigned.get(id),
-    boundCaller: (env, session) => core.gateway.boundCaller(env, session),
+    boundCaller: (env, session) => core.agentRuns.boundCaller(env, session),
     create: (caller, request) =>
       (core.publication ?? core.controller).call(caller, request, new AbortController().signal),
     words,
@@ -182,5 +189,18 @@ export async function exchangeSetup(
   }
   /** Die ID, die die nächste Kopie zuerst versucht. */
   const nextRandom = () => studioId('pr', tick, new Uint8Array(5).fill(random + 1))
-  return { core, peer, exchange, project, assigned, live, drafts, source, sourceId, grantAll, nextRandom }
+  return {
+    core,
+    call,
+    endRun: issued.end,
+    exchange,
+    project,
+    assigned,
+    live,
+    drafts,
+    source,
+    sourceId,
+    grantAll,
+    nextRandom
+  }
 }

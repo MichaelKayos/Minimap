@@ -20,7 +20,7 @@ import type { Disposable } from '../ports/disposable'
 import type { PlatformId } from '../ports/host-platform'
 
 interface AgentDoorWiring {
-  gate: Pick<AgentApiGate, 'answer'>
+  gate: Pick<AgentApiGate, 'answer' | 'available' | 'onAvailableChange' | 'instructions'>
   sessions: Pick<SessionTokens, 'recognize' | 'ended'>
   clients: Pick<ClientTokens, 'recognize'>
   /** Die Nutzerdaten der App; darin liegt die Datei der Tür (`agent-api/door.json`). */

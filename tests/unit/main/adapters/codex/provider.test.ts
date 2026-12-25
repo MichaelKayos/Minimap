@@ -165,6 +165,19 @@ it('zählt ein Fehlerereignis mit nachfolgendem Abschluss nicht als Erfolg', asy
   expect(events.at(-1)).toMatchObject({ kind: 'failed', reason: 'rate-limited' })
 })
 
+it('nennt am Limit den Zeitpunkt aus dem gemeldeten Fenster und sendet nichts erneut (mehrere-konten/10)', async () => {
+  const { provider, events, emit, latest } = setup()
+  await provider.open(open, emit)
+  await provider.start(input)
+  const resetsAt = Math.floor(Date.now() / 1000) + 3600
+  const primary = { windowDurationMins: 300, usedPercent: 100, resetsAt }
+  latest().send('account/rateLimits/updated', { rateLimits: { limitId: 'codex', primary } })
+  latest().send('error', { ...bound, error: { codexErrorInfo: 'usageLimitExceeded' } })
+  latest().send('turn/completed', { threadId: 'thread', turn: { id: 'turn', status: 'failed' } })
+  expect(events.at(-1)).toMatchObject({ kind: 'failed', reason: 'rate-limited', until: resetsAt * 1000 })
+  expect(latest().sent.filter(({ method }) => method === 'turn/start')).toHaveLength(1)
+})
+
 it('eine Dateifreigabe allein erlaubt keine Befehlsanfrage', async () => {
   const { provider, events, emit, latest } = setup(true)
   await provider.open(open, emit)

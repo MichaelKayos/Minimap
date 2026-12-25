@@ -5,7 +5,13 @@
  * noch ohne offene Tür.
  */
 import { afterEach, describe, expect, it } from 'vitest'
-import type { AgentDoorClient, AgentDoorHost, AgentDoorListener } from '../../src/main/ports/agent-api-door'
+import { deferred } from '../support/deferred'
+import type {
+  AgentDoorAnswer,
+  AgentDoorClient,
+  AgentDoorHost,
+  AgentDoorListener
+} from '../../src/main/ports/agent-api-door'
 
 export interface DoorPair {
   host: AgentDoorHost
@@ -19,7 +25,7 @@ export function agentDoorConformance(name: string, open: () => Promise<DoorPair>
       for (const listener of listeners.splice(0)) listener.dispose()
     })
 
-    async function opened(answer: (frame: unknown) => Promise<object>) {
+    async function opened(answer: AgentDoorAnswer) {
       const pair = await open()
       const listener = await pair.host.open(answer)
       if ('reason' in listener) throw new Error('Tür nicht offen')
@@ -44,6 +50,34 @@ export function agentDoorConformance(name: string, open: () => Promise<DoorPair>
       const { client } = await opened(async () => ({ count: ++count }))
       expect(await client.ask({})).toEqual({ reply: { count: 1 } })
       expect(await client.ask({})).toEqual({ reply: { count: 2 } })
+    })
+
+    it('ein langes Warten hält die nächste Frage nicht auf', async () => {
+      const released = deferred<void>()
+      const { client } = await opened(async (frame) => {
+        if ((frame as { wait?: true }).wait) await released.promise
+        return { frame }
+      })
+      const waiting = client.ask({ wait: true })
+      expect(await client.ask({ n: 2 })).toEqual({ reply: { frame: { n: 2 } } })
+      released.resolve()
+      expect(await waiting).toEqual({ reply: { frame: { wait: true } } })
+    })
+
+    it('bricht der Client ab, endet seine Frage sofort und das Signal des Aufrufs bricht ab (agenten-zugriff/30)', async () => {
+      const began = deferred<AbortSignal>()
+      const { client } = await opened((_frame, signal) => {
+        began.resolve(signal)
+        return new Promise(() => {})
+      })
+      const leaving = new AbortController()
+      const asked = client.ask({}, { signal: leaving.signal })
+      const signal = await began.promise
+      expect(signal.aborted).toBe(false)
+      leaving.abort()
+      expect(await asked).toEqual({ reason: 'no-answer' })
+      await expect.poll(() => signal.aborted).toBe(true)
+      expect(await client.ask({}, { signal: leaving.signal })).toEqual({ reason: 'no-answer' })
     })
 
     it('nennt eine Adresse, schon vor dem Öffnen dieselbe', async () => {

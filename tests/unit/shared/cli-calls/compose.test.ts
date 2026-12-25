@@ -2,8 +2,10 @@
  * Die Zusammensetzung eines Aufrufs (cli-aufrufe/02, ADR 0045): rein, mit Gründen statt Ausnahmen. Die Argumente von
  * Claude-Chat und Prüfung vergleicht die Aufzeichnung (`tests/unit/main/cli-calls/claude-recording.test.ts`).
  */
-import { expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { composeCall, entryProblem, extraProblems, requiredFlags, variableProblem } from '@src/shared/cli-calls/compose'
+import { CLI_CALL_PATHS, cliCallPath } from '@src/shared/cli-calls/catalog'
+import { layeredVariables } from '@src/shared/cli-calls/environment'
 import type { CallValues } from '@src/shared/cli-calls/types'
 
 const input = { kind: 'stream-json', value: '{"type":"user"}\n' } as const
@@ -100,6 +102,15 @@ it('gibt ein Zusatzargument, das --help nicht nennt, als flag-unknown zurück', 
   expect(plan({ extra: ['--erfunden'] }, { help: '--add-dir <dirs>' })).toEqual({ reason: 'flag-unknown' })
 })
 
+it('legt Zusatzvariablen über die des Worktrees und Protokollvariablen über beide (cli-aufrufe/52)', () => {
+  const worktree = { ORT: 'worktree', MINIMAP_AGENT_TOKEN: 'worktree', MINIMAP_PORT_BASE: '4100' }
+  const overrides = { env: [{ name: 'ORT', value: 'nutzer' }] }
+  expect(plan(overrides, { worktree, env: { MINIMAP_AGENT_TOKEN: 'mma_x' } })).toMatchObject({
+    env: { ORT: 'nutzer', MINIMAP_AGENT_TOKEN: 'mma_x', MINIMAP_PORT_BASE: '4100' }
+  })
+  expect(plan({}, { worktree: { ORT: 'x\0' } })).toEqual({ reason: 'value-invalid' })
+})
+
 it('setzt Zusatzvariablen vor die Protokollvariablen, die zuletzt gewinnen', () => {
   const result = plan(
     { env: [{ name: 'HTTPS_PROXY', value: 'http://127.0.0.1:3128' }] },
@@ -148,4 +159,34 @@ it.each([
   expect(plan({ env: [{ name, value: 'x' }] })).toEqual(
     reason ? { reason } : expect.objectContaining({ path: 'claude.chat' })
   )
+})
+
+describe('der Konfigurationsordner des Kontos (mehrere-konten/04)', () => {
+  const claudePaths = CLI_CALL_PATHS.filter(({ provider }) => provider === 'claude')
+  const stored = (name: string) => ({ env: [{ name, value: '/alt' }] })
+
+  it.each(claudePaths.map(({ id }) => id))('%s nennt ihn als festen Eintrag', (id) => {
+    expect(cliCallPath(id)?.entries).toContainEqual(
+      expect.objectContaining({ id: 'config-dir', kind: 'env', name: 'CLAUDE_CONFIG_DIR', role: 'protocol' })
+    )
+  })
+
+  it('lässt sich nicht als Zusatzvariable speichern', () => {
+    expect(variableProblem({ name: 'CLAUDE_CONFIG_DIR', value: '/x' })).toBe('flag-locked')
+    expect(variableProblem({ name: 'claude_config_dir', value: '/x' })).toBe('flag-locked')
+  })
+
+  it('eine schon gespeicherte wirkt weiter, solange kein Konto seinen Ordner gibt', () => {
+    expect(plan(stored('CLAUDE_CONFIG_DIR'))).toMatchObject({ env: { CLAUDE_CONFIG_DIR: '/alt' } })
+  })
+
+  it.each(['CLAUDE_CONFIG_DIR', 'claude_config_dir'])('der Ordner des Kontos geht vor %s', (name) => {
+    const env = { CLAUDE_CONFIG_DIR: '/konto' }
+    const composed = plan(stored(name), { env } as never)
+    if ('reason' in composed) throw new Error(composed.reason)
+    expect(composed.env).toMatchObject(env)
+    // Unter Windows ist jede Schreibung dieselbe Variable; die Plattform legt den Aufruf über ihre Umgebung.
+    const windows = layeredVariables(true, { Claude_Config_Dir: '/shell' }, composed.env)
+    expect(Object.values(windows)).toEqual(['/konto'])
+  })
 })

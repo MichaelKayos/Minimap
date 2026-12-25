@@ -46,17 +46,19 @@ interface QuietParts {
   terminals: { anyStopping(): boolean }
   contributions: { running(): number }
   nativeSessions: { outstanding(): boolean; runningCount(): number }
+  sandboxes?: { mayAsk(): boolean }
 }
 
-/** Ohne Umgebung und ohne Stoppen gibt es nichts zu fragen; dann hält nichts das Beenden an (`quiet`). */
+/** Ohne Umgebung, Stoppen und Sandbox-Projekte gibt es nichts zu fragen; dann hält nichts das Beenden an (`quiet`). */
 export const nothingToAsk =
-  ({ registry, terminals, contributions, nativeSessions }: QuietParts) =>
+  ({ registry, terminals, contributions, nativeSessions, sandboxes }: QuietParts) =>
   (): boolean =>
     registry.environmentPages().length === 0 &&
     !terminals.anyStopping() &&
     !contributions.running() &&
     !nativeSessions.outstanding() &&
-    !nativeSessions.runningCount()
+    !nativeSessions.runningCount() &&
+    !sandboxes?.mayAsk()
 
 export const quitTimeouts = {
   /** Höchstdauer eines einzelnen Schritts beim Beenden. */
@@ -66,8 +68,15 @@ export const quitTimeouts = {
 } as const
 
 interface QuitFlowOptions {
-  /** Schritt 1, die Rückfrage: `true`, wenn die App enden darf; `false` bricht ab. */
-  ask(): Promise<boolean>
+  /**
+   * Schritt 1, die Rückfrage: `true`, wenn die App enden darf; `false` bricht ab. Ab `decided` hat der Nutzer
+   * geantwortet: Ein weiteres Beenden, solange noch etwas läuft (eine Sandbox zieht um), fragt nicht noch einmal.
+   */
+  ask(decided: () => void): Promise<boolean>
+  /** Das Beenden ist abgebrochen, vom Nutzer oder von Electron: Was er dafür zustimmte, gilt nicht mehr. */
+  cancelled?(): void
+  /** Die Sitzung von Windows endet; gleich danach laufen die Schritte. */
+  sessionEnds?(): void
   /** Nichts zu fragen: keine Umgebung offen, kein Stoppen im Gang. Dann hält nichts das Beenden an. */
   quiet(): boolean
   /** Die Schritte nach der Rückfrage, erst bei `will-quit` gefragt (`Lifecycle.quitSteps`). */
@@ -142,6 +151,8 @@ export function quitFlow(app: QuitApp, options: QuitFlowOptions): QuitFlow {
   let phase: Phase = 'idle'
   /** Ein Beenden kam, während die Rückfrage offen war: Endet sie ohne Beenden, kommt sie noch einmal. */
   let again = false
+  /** Die offene Rückfrage ist beantwortet, das Beenden aber noch nicht beschlossen. */
+  let decided = false
   /** Läuft, solange der Beschluss auf `will-quit` wartet. */
   let deadline: ReturnType<typeof setTimeout> | undefined
   /** Wer das Beenden verlangte und vom Abbruch erfahren will. */
@@ -149,6 +160,7 @@ export function quitFlow(app: QuitApp, options: QuitFlowOptions): QuitFlow {
 
   /** Das Beenden ist abgebrochen: Wer es verlangte, erfährt es einmal. */
   function cancel(): void {
+    options.cancelled?.()
     for (const cancelled of requesters.splice(0)) cancelled()
   }
 
@@ -169,7 +181,8 @@ export function quitFlow(app: QuitApp, options: QuitFlowOptions): QuitFlow {
   function question(): void {
     phase = 'asking'
     again = false
-    void ask()
+    decided = false
+    void ask(() => (decided = true))
       .catch((error: unknown) => {
         log.error('App beenden', error)
         return false
@@ -221,7 +234,7 @@ export function quitFlow(app: QuitApp, options: QuitFlowOptions): QuitFlow {
     if (phase === 'idle' && quiet()) return allow()
     // Electron wartet nicht. Der Ablauf beendet die App danach selbst noch einmal.
     event.preventDefault()
-    if (phase === 'asking') again = true
+    if (phase === 'asking') again ||= !decided
     else question()
   })
 
@@ -243,6 +256,7 @@ export function quitFlow(app: QuitApp, options: QuitFlowOptions): QuitFlow {
   // Die Sitzung endet, ob die App will oder nicht: ohne Rückfrage sofort die Schritte.
   app.on('session-end', () => {
     if (phase === 'running' || phase === 'done') return
+    options.sessionEnds?.()
     if (!finish()) quit()
   })
 

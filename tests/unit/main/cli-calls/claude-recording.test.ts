@@ -9,11 +9,14 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { expect, it } from 'vitest'
 import { parse } from 'valibot'
-import { printArgs, printCall } from '@src/main/adapters/claude-native/request'
+import { printCall } from '@src/main/adapters/claude-native/request'
 import { createCliCalls } from '@src/main/cli-calls'
+import { accountCalls } from '@src/main/adapters/claude-account'
 import type { CallPlan } from '@src/shared/cli-calls/types'
 import { nativeStart } from '@src/shared/sessions/native-provider'
 import { pipeOnly } from '@tests/fakes/cli-calls'
+import { printArgs } from '@tests/fakes/print-args'
+import { safeStored } from '@tests/fakes/safe-mode'
 
 const ROOT = join(import.meta.dirname, '../../../../fixtures/cli-aufrufe')
 const sessionId = '8205d849-41ed-46ae-b51c-d64d21359215'
@@ -26,8 +29,6 @@ interface Case {
   sealed?: boolean
   server?: boolean
   safeMode?: boolean
-  /** Mit dem Server `minimap-interactions` (agent-driven-interactions): `--allowedTools` und `mcp_set_servers` auf stdin. */
-  interactions?: boolean
 }
 
 /** Fall → Eingabe; der Weg ergibt sich aus `sealed`. */
@@ -46,28 +47,7 @@ const cases: Record<string, Case> = {
   pruefung: { sealed: true },
   // Die Prüfung nimmt die Einstellung `claudeSafeMode` nicht und nie den Server `minimap`.
   'pruefung-server': { sealed: true, server: true },
-  entscheidungen: { interactions: true },
-  'entscheidungen-server': { config: { profile: 'full' }, server: true, interactions: true },
-  // Die Prüfung bekommt `minimap-interactions` nie.
-  'pruefung-entscheidungen': { sealed: true, interactions: true }
-}
-
-const interactions = {
-  'minimap-interactions': {
-    type: 'stdio' as const,
-    command: '/opt/Minimap/minimap',
-    args: ['--minimap-mcp-server=interactions'],
-    env: { MINIMAP_INTERACTIONS_PIPE: '/d/pipe', MINIMAP_INTERACTIONS_TOKEN: 'TOKEN' }
-  }
-}
-
-/** Die Server des Turns, wie `index.ts` sie aus dem Fall zusammenstellt. */
-function serversOf(item: Case) {
-  return {
-    ...(item.interactions && { interactions: { servers: interactions } }),
-    ...(item.server && { server }),
-    ...(item.safeMode !== undefined && { safeMode: item.safeMode })
-  }
+  'lesen-server-abgesichert': { server: true, safeMode: true }
 }
 
 function expectRecorded(name: string, value: unknown) {
@@ -81,15 +61,28 @@ function expectRecorded(name: string, value: unknown) {
 }
 
 /** Startet über den Startdienst und hält den Aufruf am Port fest, statt einen Prozess zu starten. */
-async function started(start: ReturnType<typeof parse<typeof nativeStart>>, item: Case) {
+async function started(start: ReturnType<typeof parse<typeof nativeStart>>, item: Case, folder?: string) {
   const plans: CallPlan[] = []
-  const calls = createCliCalls(
+  const plain = createCliCalls(
     pipeOnly(async (plan) => {
       plans.push(plan)
       return { exitCode: 0, stderr: '' }
-    })
+    }),
+    item.safeMode ? safeStored : undefined
   )
-  const { path, request } = printCall(start, item.resume ?? false, item.sealed, serversOf(item), {
+  const calls = folder
+    ? accountCalls(
+        plain,
+        {
+          accessOf: () => ({ folder, inherited: false }),
+          admit: () => undefined,
+          readable: () => true,
+          reachable: async () => true
+        },
+        'konto'
+      )
+    : plain
+  const { path, request } = printCall(start, item.resume ?? false, item.sealed, item.server ? server : undefined, {
     kind: 'stream-json',
     value: '<prompt>'
   })
@@ -111,5 +104,13 @@ it.each(Object.entries(cases))('Aufruf %s wie aufgezeichnet', async (name, item)
   expect(path).toBe(item.sealed ? 'claude.sealed-review' : 'claude.chat')
   expect(env).toEqual({})
   expectRecorded(path.replace('.', '-') + '/' + name, { path, args, stdin })
-  expect(printArgs(start, item.resume ?? false, item.sealed, serversOf(item))).toEqual(args)
+  if (!item.safeMode)
+    expect(printArgs(start, item.resume ?? false, item.sealed, item.server ? server : undefined)).toEqual(args)
+})
+
+it.each([{}, { sealed: true }])('Aufruf in einem weiteren Konto nennt seinen Ordner: %o', async (item: Case) => {
+  const start = parse(nativeStart, { sessionId, runId: 'lauf', config, prompt: 'Text', references: [] })
+  const { path, args, stdin, env } = await started(start, item, '/konten/arbeit')
+  expect(env).toEqual({ CLAUDE_CONFIG_DIR: '/konten/arbeit' })
+  expectRecorded(path.replace('.', '-') + '/konto', { path, args, env, stdin })
 })

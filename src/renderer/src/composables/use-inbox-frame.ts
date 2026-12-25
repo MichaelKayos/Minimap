@@ -6,6 +6,7 @@
  */
 import type { ImplOf } from '../../../shared/capabilities'
 import { matchesFilter } from '../agent-inbox/threads'
+import type { OpenQuestion } from '../frame/plugin-slots'
 import type { PluginAreaCount } from '../frame/ribbon-counts'
 import { useInboxStore } from '../stores/inbox'
 import { useInboxAttentionStore } from '../stores/inbox-attention'
@@ -46,6 +47,10 @@ export function inboxRibbonCount(): PluginAreaCount {
     ...(unread ? { word: m().inbox.unread(unread) } : {})
   }
 }
+
+/** „Zur Frage“ im Dialog „Autopilot“ (agent-inbox/13): die Inbox an der Nachricht. */
+export const openInboxQuestion: OpenQuestion = ({ threadId, messageId }) =>
+  useInboxChatOpenStore().openChat(threadId, messageId)
 
 /**
  * Die Auswahl der Agenten durch die Inbox: ihre Profile für die Workflows, für die Rollenwahl die Vorgaben, die sie

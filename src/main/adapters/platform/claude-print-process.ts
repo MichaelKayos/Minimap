@@ -1,8 +1,15 @@
-import { spawn, type ChildProcess, type ChildProcessWithoutNullStreams } from 'node:child_process'
+/**
+ * Der eine Läufer für Print-Turns der Agenten-CLIs (cli-aufrufe/47): `runPrint` startet ein Programm über Pipes und
+ * beendet bei Abbruch und Zeitlimit den ganzen Prozessbaum. Umgebung und Eingabe gibt der Anbieter: Claude über
+ * `runClaudePrint` seine Allowlist und stdin, Antigravity die ganze Umgebung und kein stdin.
+ */
+import { spawn, type ChildProcess, type ChildProcessByStdio } from 'node:child_process'
 import { join } from 'node:path'
+import type { Readable, Writable } from 'node:stream'
 import { parentPort, workerData } from 'node:worker_threads'
 import { fileURLToPath } from 'node:url'
-import type { ClaudePrintOptions, ClaudePrintResult } from '../../ports/claude-cli'
+import type { AgentCliResult } from '../../ports/agent-cli'
+import type { ClaudePrintOptions } from '../../ports/claude-cli'
 
 // Nur Betriebssystem, eigene Anmeldung, Netz- und Zeichensatzkonfiguration. Dieselbe Liste steht im Aufrufkatalog
 // (`CLAUDE_PRINT_ENVIRONMENT`, cli-aufrufe/02); hier eigen, weil der Windows-Worker diese Datei ohne Bündel lädt und
@@ -52,7 +59,8 @@ export function printEnvironment(base: Readonly<Record<string, string | undefine
   )
 }
 
-function killGroup(child: ChildProcess): boolean {
+/** Beendet unter Unix die Prozessgruppe von `child`; es muss `detached` gestartet sein. */
+export function killGroup(child: ChildProcess): boolean {
   if (child.pid === undefined) return false
   try {
     return process.kill(-child.pid, 'SIGKILL')
@@ -62,8 +70,10 @@ function killGroup(child: ChildProcess): boolean {
   }
 }
 
-function killWindowsTree(child: ChildProcess, systemRoot: string | undefined): Promise<boolean> {
-  if (child.pid === undefined) return Promise.resolve(false)
+/** Beendet unter Windows `child` samt allem, was es startete; nur solange `child` selbst noch läuft. */
+export function killWindowsTree(child: ChildProcess, systemRoot: string | undefined): Promise<boolean> {
+  // Nach dem Ende des Kindes kann seine PID einem fremden Prozess gehören.
+  if (child.pid === undefined || child.exitCode !== null || child.signalCode !== null) return Promise.resolve(false)
   const pid = child.pid
   return new Promise((resolve) => {
     const stop = spawn(
@@ -84,9 +94,20 @@ function killWindowsTree(child: ChildProcess, systemRoot: string | undefined): P
   })
 }
 
-const STDERR_LIMIT = 8192
+const STDERR_LIMIT = 16 * 1024
 const POSIX_STOP_WAIT_MS = 1_800
 const WINDOWS_STOP_WAIT_MS = 4_000
+
+type PrintChild = ChildProcessByStdio<Writable | null, Readable, Readable>
+
+interface PrintOptions extends Pick<ClaudePrintOptions, 'cwd' | 'deadline' | 'signal' | 'onInput' | 'beforeInput'> {
+  /** Die ganze Umgebung des Kindes; der Läufer ergänzt und filtert nichts. */
+  env: NodeJS.ProcessEnv
+  /** Ohne Angabe hat das Kind kein stdin; `onInput` und `beforeInput` gelten dann nicht. */
+  stdin?: string
+  windows: boolean
+  inputClosed?: (() => void) | undefined
+}
 
 /** Nach Abbruch, Prozessende oder EOF hält auch ein aufbewahrter Schreiber den Prozess nicht mehr fest. */
 export function printInput(send: ((line: string | null) => void) | undefined, closed?: () => void) {
@@ -110,21 +131,21 @@ export function printInput(send: ((line: string | null) => void) | undefined, cl
 }
 
 function openInput(
-  child: ChildProcessWithoutNullStreams,
-  { stdin, onInput, beforeInput }: ClaudePrintOptions,
-  denied: () => void,
-  closed?: () => void
-) {
+  child: PrintChild,
+  { stdin, onInput, beforeInput, inputClosed }: PrintOptions,
+  denied: () => void
+): () => void {
   const stream = child.stdin
+  if (!stream || stdin === undefined) return () => {}
   const input = printInput((line) => {
     if (line === null) stream.end()
     else stream.write(line, 'utf8')
-  }, closed)
+  }, inputClosed)
   // Ein verweigerter Start kann stdin vorzeitig schließen.
   stream.on('error', input.close)
   stream.once('close', input.close)
   child.once('exit', input.close)
-  function submit() {
+  const submit = (): void => {
     if (!stream.writable || !input.write(stdin)) return
     if (onInput) onInput(input.write)
     else input.write(null)
@@ -139,38 +160,41 @@ function openInput(
   return input.close
 }
 
-export function runClaudePrint(
+function startChild(file: string, args: readonly string[], options: PrintOptions): PrintChild {
+  const { cwd, env, windows, stdin } = options
+  // Unter Unix eine eigene Gruppe, damit `killGroup` auch die Kinder des Kindes trifft.
+  const common = { cwd, env, windowsHide: true, detached: !windows }
+  return stdin === undefined
+    ? spawn(file, args, { ...common, stdio: ['ignore', 'pipe', 'pipe'] })
+    : spawn(file, args, { ...common, stdio: ['pipe', 'pipe', 'pipe'] })
+}
+
+/** Startet `file` und meldet genau ein Ende; ein nicht bestätigtes Ende nach Abbruch oder Zeitlimit ist `unclear`. */
+export function runPrint(
   file: string,
   args: readonly string[],
-  environment: Readonly<Record<string, string | undefined>>,
-  options: ClaudePrintOptions,
-  stdout: (text: string) => void,
-  windows = false,
-  inputClosed?: () => void
-): Promise<ClaudePrintResult> {
-  const { signal, cwd, deadline } = options
+  options: PrintOptions,
+  stdout: (text: string) => void
+): Promise<AgentCliResult> {
+  const { signal, deadline, env, windows } = options
   if (signal.aborted) return Promise.resolve({ reason: 'canceled' })
   if (deadline <= Date.now()) return Promise.resolve({ reason: 'timeout' })
-  // Die Variablen des MCP-Endpunkts nennt Minimap selbst (mcp-server/03); sie kommen nach dem Filter dazu.
-  const env = { ...printEnvironment(environment), ...options.env }
-  // Nur der verifizierte Turn liefert diese einmalige Zuordnung. Kein geerbter Client.
-  if (options.inboxTurn) env['MINIMAP_INBOX_TURN'] = options.inboxTurn
   return new Promise((resolve) => {
-    let child: ChildProcessWithoutNullStreams
+    let child: PrintChild
     try {
-      child = spawn(file, args, { cwd, env, windowsHide: true, detached: !windows, stdio: ['pipe', 'pipe', 'pipe'] })
+      child = startChild(file, args, options)
     } catch {
       resolve({ reason: 'failed' })
       return
     }
 
-    const closeInput = openInput(child, options, () => terminate('canceled'), inputClosed)
+    const closeInput = openInput(child, options, () => terminate('canceled'))
     let stderr = ''
     let stopping: 'canceled' | 'timeout' | undefined
     let confirmedStop: Promise<boolean> | undefined
     let grace: NodeJS.Timeout | undefined
     let settled = false
-    const finish = (result: ClaudePrintResult): void => {
+    const finish = (result: AgentCliResult): void => {
       if (settled) return
       settled = true
       closeInput()
@@ -190,7 +214,7 @@ export function runClaudePrint(
         () => {
           child.stdout.destroy()
           child.stderr.destroy()
-          child.stdin.destroy()
+          child.stdin?.destroy()
           child.unref()
           finish({ reason: 'unclear' })
         },
@@ -223,6 +247,23 @@ export function runClaudePrint(
   })
 }
 
+/** Claude: nur die Allowlist, dazu was Minimap selbst nennt. */
+export function runClaudePrint(
+  file: string,
+  args: readonly string[],
+  environment: Readonly<Record<string, string | undefined>>,
+  options: ClaudePrintOptions,
+  stdout: (text: string) => void,
+  windows = false,
+  inputClosed?: () => void
+): Promise<AgentCliResult> {
+  // Die Variablen des MCP-Endpunkts nennt Minimap selbst (mcp-server/03); sie kommen nach dem Filter dazu.
+  const env = { ...printEnvironment(environment), ...options.env }
+  // Nur der verifizierte Turn liefert diese einmalige Zuordnung. Kein geerbter Client.
+  if (options.inboxTurn) env['MINIMAP_INBOX_TURN'] = options.inboxTurn
+  return runPrint(file, args, { ...options, env, windows, inputClosed }, stdout)
+}
+
 export interface WindowsPrint {
   kind: 'minimap.windows-print'
   file: string
@@ -238,7 +279,7 @@ export type WindowsPrintMessage =
   | { kind: 'guard'; pid: number | undefined }
   | { kind: 'exited' }
   | { kind: 'stdout'; text: string }
-  | { kind: 'close'; result: ClaudePrintResult }
+  | { kind: 'close'; result: AgentCliResult }
   | { kind: 'ready' }
   | { kind: 'input-closed' }
 

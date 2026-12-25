@@ -173,7 +173,7 @@ describe('Gruppe Worktrees unter Arbeitsstände (M15, Ticket 74)', () => {
   it('zugeklappt öffnet sich die Gruppe, sobald ein Worktree im Hauptbereich steht', async () => {
     const { wrapper } = await panel()
     await toggle(wrapper).trigger('click')
-    await useViewStore().navigate([{ type: 'park' }, { type: 'worktree', path: null }])
+    await useViewStore().navigate({ type: 'worktree', path: null })
     await flushPromises()
     expect(toggle(wrapper).attributes('aria-expanded')).toBe('true')
   })

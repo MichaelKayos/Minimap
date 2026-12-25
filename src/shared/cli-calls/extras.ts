@@ -6,34 +6,24 @@
  * Flag, das die Hilfe nicht nennt, `flag-unknown`.
  */
 import { cliCallPath } from './catalog'
+import { CLI_PROVIDERS } from './providers'
 import type { CallPath, CliCallReason } from './types'
 
-/**
- * Namen desselben Claude-Flags in `claude --help` (`-p, --print`, `-r, --resume`, `--allowedTools, --allowed-tools`):
- * Ist einer fest, sind es alle.
- */
-const CLAUDE_FLAG_ALIASES: readonly (readonly string[])[] = [
-  ['-p', '--print'],
-  ['-r', '--resume'],
-  ['-v', '--version'],
-  ['-h', '--help'],
-  ['--allowedTools', '--allowed-tools'],
-  ['--disallowedTools', '--disallowed-tools']
-]
-
+/** Die Namen eines Flags beim Anbieter des Wegs (`aliases` der Tabelle). */
 const aliasesOf = (path: CallPath, name: string): readonly string[] =>
-  (path.provider === 'claude' && CLAUDE_FLAG_ALIASES.find((group) => group.includes(name))) || [name]
+  CLI_PROVIDERS[path.provider].aliases?.find((group) => group.includes(name)) ?? [name]
 
-/** Flags, die der Nutzer nicht setzen darf: Protokoll und Werte je Aufruf, unter jedem ihrer Namen. */
+/** Flags, die der Nutzer nicht setzen darf: Protokoll, Werte je Aufruf und `reserved`, unter jedem ihrer Namen; `shared` darf er. */
 function lockedFlags(path: CallPath): Set<string> {
-  const fixed = path.entries.filter((entry) => entry.kind === 'flag' && entry.role !== 'policy')
+  const fixed = path.entries.filter((entry) => entry.kind === 'flag' && entry.role !== 'policy' && !entry.shared)
   const names = fixed.flatMap((entry) => [entry.name, ...(entry.help ? [entry.help] : [])])
-  return new Set(names.flatMap((name) => aliasesOf(path, name)))
+  return new Set([...names, ...(path.reserved ?? [])].flatMap((name) => aliasesOf(path, name)))
 }
 
-/** Codex-Schlüssel, die der Nutzer nicht mit `-c` überschreiben darf: Protokoll und Werte je Aufruf. */
+/** Codex-Schlüssel, die der Nutzer nicht mit `-c` überschreiben darf: Protokoll, Werte je Aufruf und `reserved`. */
 function lockedConfig(path: CallPath): string[] {
-  return path.entries.filter((entry) => entry.kind === 'config' && entry.role !== 'policy').map((e) => e.name)
+  const fixed = path.entries.filter((entry) => entry.kind === 'config' && entry.role !== 'policy')
+  return [...fixed.map((entry) => entry.name), ...(path.reserved ?? [])]
 }
 
 /** Ein Schlüssel ohne Anführungszeichen und Leerzeichen (`a."b"` ist `a.b`). */
@@ -124,7 +114,7 @@ const helpChecked = (arg: string, previous: string | undefined, rules: ExtraRule
  */
 export function extraStates(pathId: string, extra: readonly string[], help: string | undefined): (ExtraState | null)[] {
   const path = cliCallPath(pathId)
-  if (!path || path.provider === 'minimap') return extra.map(() => null)
+  if (!path || !CLI_PROVIDERS[path.provider].program) return extra.map(() => null)
   const rules = rulesOf(path)
   const known = knownFlags(help)
   return extra.map((arg, index) => {

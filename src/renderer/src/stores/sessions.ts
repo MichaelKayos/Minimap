@@ -53,6 +53,8 @@ export const useSessionsStore = defineStore('sessions', () => {
   const environment = useEnvironmentStore()
   let root: string | undefined
   const loadingLists = ref(false)
+  /** Die Konten, deren Sessions in der Liste fehlen (mehrere-konten/03). */
+  const unreadAccounts = shallowRef<readonly string[]>([])
   function availability(id: SessionId) {
     const row = sessions.value?.find((item) => item.id === id)
     if (row) {
@@ -61,7 +63,8 @@ export const useSessionsStore = defineStore('sessions', () => {
     }
     if (native.deleted.has(id) || terminal.deleted.has(id)) return 'deleted'
     if (loadingLists.value) return 'checking'
-    return failure.value ? 'unavailable' : 'missing'
+    // Fehlt ein Konto in der Liste, sagt eine fehlende Session nichts (mehrere-konten/03).
+    return failure.value || unreadAccounts.value.length ? 'unavailable' : 'missing'
   }
   /** Ein fehlendes Statuswort allein ist kein Nachweis für einen Ausfall. */
   function statusFallback(id: SessionId | '' | undefined): string {
@@ -101,6 +104,7 @@ export const useSessionsStore = defineStore('sessions', () => {
     state.pending = false
     state.error = undefined
     state.rows = list.sessions
+    if (state === terminal) unreadAccounts.value = list.unreadAccounts ?? []
     for (const id of list.deleted ?? []) state.deleted.add(id)
     for (const row of state.rows) state.deleted.delete(row.id)
     combine()
@@ -130,6 +134,7 @@ export const useSessionsStore = defineStore('sessions', () => {
     if (!next || root !== next) {
       Object.assign(native, source())
       Object.assign(terminal, source())
+      unreadAccounts.value = []
     }
     root = next
     nativeFailure.value = undefined
@@ -197,6 +202,7 @@ export const useSessionsStore = defineStore('sessions', () => {
   return {
     sessions,
     loadingLists,
+    unreadAccounts,
     availability,
     statusFallback,
     inRaster,

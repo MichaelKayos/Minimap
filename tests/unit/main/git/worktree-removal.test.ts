@@ -32,9 +32,12 @@ function setup(
     ...answers
   })
   const appData = {
-    read: () => ({ '/repo': { [WORKTREE]: { owner: { kind: 'none' }, base: 'main', ...remembered } } }),
-    setKey: vi.fn(),
-    update: vi.fn()
+    read: () => ({
+      ok: true,
+      value: { '/repo': { [WORKTREE]: { owner: { kind: 'none' }, base: 'main', ...remembered } } }
+    }),
+    setKey: vi.fn(() => ({ ok: true })),
+    update: vi.fn(() => ({ ok: true }))
   } as unknown as AppData
   const memory = createWorktreeMemory(jsonWorktrees(appData), { error: vi.fn() }, 'posix')
   const changed = vi.fn()

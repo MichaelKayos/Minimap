@@ -149,9 +149,7 @@ describe('Lokale Markdown-Historie', () => {
     const { archive, list, data } = setup()
     archive.run(root, { action: 'name', path, name: 'A', text: 'Alt' })
     const { id } = list()[0]!
-    vi.spyOn(data, 'setKey').mockImplementationOnce(() => {
-      throw new Error('voll')
-    })
+    vi.spyOn(data, 'setKey').mockReturnValueOnce({ ok: false, reason: 'io' })
     expect(archive.run(root, { action: 'restore', path, id, current: 'Neu' })).toEqual({ reason: 'unavailable' })
     expect(list()).toHaveLength(1)
   })

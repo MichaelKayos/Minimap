@@ -20,7 +20,7 @@ export function showSessionDecision(sessionId: SessionId, interactionId: string)
   store.choose(interactionId)
   store.returnTo = { sessionId, interactionId }
   useDrawerStore().close()
-  return useViewStore().navigate([{ type: 'park' }, { type: 'page', kind: 'decisions' }])
+  return useViewStore().navigate({ type: 'page', kind: 'decisions' })
 }
 
 /** Die Session mit ihren früheren IDs nach `/bg` und `/clear`, wenn die Liste sie kennt. */

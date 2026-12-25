@@ -2,7 +2,7 @@
 export const browser = {
   heading: 'Studio',
   model: 'Produktmodell',
-  tabs: 'Tabs',
+  tabs: 'Browser-Tabs',
   draftUnavailable: 'Die Quelle dieser Rückmeldung ist nicht verfügbar.',
   resumeDraft: 'Kommentar fortsetzen',
   draftFailure: {

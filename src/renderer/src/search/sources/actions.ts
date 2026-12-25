@@ -91,6 +91,8 @@ const ICONS: Partial<Record<AppMenuCommandId | UiCommandId, SearchIcon>> = {
   'go-splitDown': 'panel',
   'go-maximize': 'panel',
   'go-closePane': 'close',
+  'go-newTab': 'plus',
+  'go-closeTab': 'close',
   about: 'app',
   'log-folder': 'folder',
   'restart-without-extensions': 'play',

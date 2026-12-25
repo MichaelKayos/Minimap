@@ -101,6 +101,10 @@ export const settings = {
       'bug-automatisch-beheben': {
         name: 'Bug automatisch beheben',
         description: 'Bug im Worktree mit rotem Test nachstellen, beheben und prüfen, danach in die Prüfspalte.'
+      },
+      knapp: {
+        name: 'Knapp',
+        description: 'Nur Umgebung, Ticket und Prüfung beschreiben, ohne Vorgaben zum Weg.'
       }
     },
     // Split-Button und Auswahl der Vorlage an jedem Einstieg (session-templates/05).

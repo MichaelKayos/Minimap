@@ -150,7 +150,7 @@ export function unixShellCommand(
 
 /**
  * Die Umgebung einer Shell auf jedem System: die normale, ohne `ELECTRON_*`,
- * `VSCODE_*`, `CLAUDECODE` und fremde Terminal-Kennungen, mit `TERM` und
+ * `VSCODE_*`, Kennungen einer fremden Claude-Session (`FOREIGN_SESSION`) und fremde Terminal-Kennungen, mit `TERM` und
  * `COLORTERM`, aber ohne die Zusätze für `claude` (`FORCE_HYPERLINK`). Fehlt
  * jede Locale, gilt `fallbackLocale` wie bei den Terminals der Sessions
  * (unter Windows keine).

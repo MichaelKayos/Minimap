@@ -33,11 +33,39 @@ export function nativeEvents(entry: NativeEntry, sessions?: Pick<SessionEventSou
     if (entry.conversation.snapshot.sequence - after !== events.length) return entry.conversation
     return { events }
   }
+  // Nur sichtbare Aktionen messen. Textstücke und Überlegungen erzeugen keine Zeitreihe.
+  function remember(event: NativeEvent) {
+    const turn = entry.conversation.history.at(-1)
+    if (!turn) return
+    const previous = turn.events.at(-1)
+    turn.events.push(display(event))
+    if (event.kind === 'text-delta' && previous?.kind !== 'text-delta') {
+      const times = (turn.observed ??= {})
+      times[event.sequence] = Date.now()
+    }
+    if (
+      ![
+        'started',
+        'completed',
+        'interrupted',
+        'failed',
+        'tool',
+        'requested',
+        'resolved',
+        'steered',
+        'block',
+        'compacted'
+      ].includes(event.kind)
+    )
+      return
+    const observed = (turn.observed ??= {})
+    observed[event.sequence] = Date.now()
+  }
   function record(event: NativeEvent) {
     const interim =
       event.kind === 'context-usage' ||
       (event.kind === 'tool' && event.tool.status === 'running' && !!event.tool.output)
-    if (!interim) entry.conversation.history.at(-1)?.events.push(display(event))
+    if (!interim) remember(event)
     buffer.push(event)
     if (buffer.length > 128) buffer.shift()
     return interim || event.kind === 'text-delta' || event.kind === 'reasoning'

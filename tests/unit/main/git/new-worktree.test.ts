@@ -367,6 +367,22 @@ describe('Anlegen abbrechen (worktree-management/19)', () => {
   })
 })
 
+it('checkt den Branch eines Pull Requests aus, wie er ist, und löscht ihn beim Abbruch nicht (workflows/74)', async () => {
+  const request = { kind: 'new', base: HEAD, short: 'x', pullRequestBranch: 'feature/2', existingBranch: true } as const
+  const cli = repo({ listBranches: gitOutput('refs/heads/main\nrefs/heads/feature/2\n') })
+  const memory = { remember: vi.fn() }
+  expect(await createWorktree('/repo', request, sources(cli).parts, memory)).toMatchObject({ branch: 'feature/2' })
+  expect(cli.calls.find(({ command }) => command === 'addWorktree')?.args[1]).toMatchObject({
+    branch: 'feature/2',
+    existing: true
+  })
+  const aborted = repo({ addWorktree: gitOutput('', 1) })
+  expect(await createWorktree('/repo', request, sources(aborted).parts, memory, AbortSignal.abort())).toEqual({
+    reason: 'cancelled'
+  })
+  expect(aborted.calls.map(({ command }) => command)).not.toContain('deleteBranch')
+})
+
 it('verweigert einen anderen Zweig als in der Chat-Vorschau', async () => {
   const cli = repo()
   const { parts } = sources(cli)

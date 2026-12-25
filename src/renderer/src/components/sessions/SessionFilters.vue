@@ -1,19 +1,22 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useAccountsStore } from '../../stores/accounts'
 import { useSessionFilters } from '../../stores/session-filters'
 import { useSessionsStore } from '../../stores/sessions'
 import { useMessages } from '../../composables/use-i18n'
-import { providerOf, providerName } from '../../sessions/session-identity'
+import { accountWord, presentAccounts } from '../../sessions/session-filter-menu'
+import { providerGroupOf, providerName } from '../../sessions/session-identity'
 import GroupingSelect from './GroupingSelect.vue'
 
 const props = defineProps<{ grouping?: boolean; terminalProviders?: readonly string[] }>()
 const filters = useSessionFilters()
 const sessions = useSessionsStore()
+const registered = useAccountsStore()
 const t = useMessages()
 const words = computed(() => t.value.sessionFilters)
 const labels = computed(() => t.value.providerSettings)
 const providers = computed(
-  () => new Set([...(sessions.sessions ?? []).map(providerOf), ...(props.terminalProviders ?? [])])
+  () => new Set([...(sessions.sessions ?? []).map(providerGroupOf), ...(props.terminalProviders ?? [])])
 )
 /**
  * Die Liste Beendet, das Archiv und die Session-Auswahl filtern nur nach Anbieter, Art und
@@ -23,8 +26,9 @@ const filtered = computed(() => {
   const { provider, kind, account } = filters.selection
   return !!(provider || kind || account)
 })
-const accounts = computed(
-  () => new Set((sessions.sessions ?? []).flatMap((row) => (row.accountNumber ? [row.accountNumber] : [])))
+/** „Unbekannt“ steht als fester Eintrag davor. */
+const accounts = computed(() =>
+  presentAccounts(sessions.sessions ?? [], registered.names).filter((value) => value !== -1)
 )
 </script>
 <template>
@@ -46,12 +50,14 @@ const accounts = computed(
           <option value="native">{{ labels.native }}</option>
         </select></label
       >
-      <label v-if="accounts.size || filters.selection.account"
+      <label v-if="accounts.length || filters.selection.account"
         >{{ words.account
         }}<select v-model="filters.selection.account">
           <option :value="0">{{ words.all }}</option>
           <option :value="-1">{{ labels.unknown }}</option>
-          <option v-for="number in accounts" :key="number" :value="number">{{ words.accountNumber(number) }}</option>
+          <option v-for="value in accounts" :key="value" :value="value">
+            {{ accountWord(value, t, registered.names) }}
+          </option>
         </select></label
       >
       <GroupingSelect v-if="grouping" />

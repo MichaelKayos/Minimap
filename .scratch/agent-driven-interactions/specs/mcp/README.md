@@ -6,7 +6,7 @@
 
 ## In einem Aufruf fragen
 
-Argumente für `create_interaction` im Server `minimap-interactions`:
+Argumente für `interactions_create` im Server `minimap` ([ADR 0047](../../../../docs/adr/0047-ein-server-minimap-fuer-agenten-api-und-interaktionen.md)):
 
 ```json
 {
@@ -25,13 +25,13 @@ Argumente für `create_interaction` im Server `minimap-interactions`:
 
 Der Server ergänzt Titel, Zweck, Darstellungsstufe und Modus. Er erzeugt genau eine Seite und wartet auf Wunsch begrenzt auf die erste Antwort. Der Agent muss vorher weder den Katalog laden noch HTML, CSS, JavaScript oder ein Antwortschema erzeugen. Das erste Beispiel kann mit einem Werkzeugaufruf abgeschlossen sein.
 
-**Wenn die Person noch überlegt**, erhält der Agent beispielsweise dieses structuredContent.
+**Wenn die Person noch überlegt**, erhält der Agent beispielsweise dieses Ergebnis. Es steht im structuredContent in der Hülle der Agenten-API: `{ apiVersion, ok: true, result }`, ein Fehler als `{ apiVersion, ok: false, reason, detail? }`.
 
 ```json
 {"interactionId":"i7","version":1,"state":"pending","cursor":0}
 ```
 
-Fortsetzen mit `wait_for_response` und demselben Cursor. Die Seite bleibt offen.
+Fortsetzen mit `interactions_wait` und demselben Cursor. Die Seite bleibt offen.
 
 ```json
 {"interactionId":"i7","afterSequence":0,"waitMs":15000}
@@ -53,12 +53,12 @@ Das Modell verwendet die ID pilot. Freitext, Rückfrage oder Ablehnung haben eig
 
 ## Eigene Bausteine
 
-Mit [define_component](../komponenten.md) kann ein Agent ein Formular einmal deklarieren, prüfen und später über create_interaction mit ID, Version und neuem Gegenstand wiederverwenden. Der Aufruf `node .scratch/agent-driven-interactions/specs/mcp/quick.mjs define` liefert ein vollständiges Beispiel für den [Baukasten](../../prototype/auswahlseiten/index.html#baukasten).
+Mit [interactions_define-component](../komponenten.md) kann ein Agent ein Formular einmal deklarieren, prüfen und später über interactions_create mit ID, Version und neuem Gegenstand wiederverwenden. Der Aufruf `node .scratch/agent-driven-interactions/specs/mcp/quick.mjs define` liefert ein vollständiges Beispiel für den [Baukasten](../../prototype/auswahlseiten/index.html#baukasten).
 
 ## Drei Wege zum passenden Baustein
 
-1. **Bekannter Typ.** Direkt create_interaction aufrufen. Allein eine Option oder eine Empfehlung darzustellen bedeutet keine Vorauswahl.
-2. **Unbekannte Aufgabe.** get_capabilities liefert die unterstützten Typen mit kurzer Aufgabe und Grenzen. get_docs mit `{"path":"quick/budget"}` liefert nur das konkrete Schema, einen kopierbaren tools/call und die Antwortfelder. Keine Pflichtabfrage je Nachricht.
+1. **Bekannter Typ.** Direkt interactions_create aufrufen. Allein eine Option oder eine Empfehlung darzustellen bedeutet keine Vorauswahl.
+2. **Unbekannte Aufgabe.** interactions_capabilities liefert die unterstützten Typen mit kurzer Aufgabe und Grenzen. interactions_docs mit `{"path":"quick/budget"}` liefert nur das konkrete Schema, einen kopierbaren tools/call und die Antwortfelder. Keine Pflichtabfrage je Nachricht.
 3. **Sonderfall.** Mehrere Blöcke über Compose kombinieren, bestehende Vorlage nutzen oder mit Custom eine isolierte Seite liefern. Der vorhandene Tool-Vertrag bleibt bestehen. Ein Agent braucht keine eigene MCP-Funktion je Widget.
 
 ## Auswahlhilfe und fachliche Prüfungen
@@ -87,16 +87,16 @@ Die Matrix berechnet je Alternative die Summe aus Wert mal Gewicht geteilt durch
 
 - Kurzformat nutzt level quick. Entscheidungsseiten verwenden purpose decision und mode blocking. Quiz und Bericht verwenden ihren eigenen Zweck und informational. Das erzeugt keinen offenen Entscheidungszähler. Der ausführliche Vertrag deckt abweichende Modi ab. Den Titel liefern title, question, subject oder der lokalisierte Komponentenname in dieser Reihenfolge.
 - waitMs ist optional, standardmäßig 0, im Entwurf höchstens 30.000 ms. Der Client muss ausreichend Zeit für seine eigene Transportfrist lassen. Informative Veröffentlichungen warten nicht. Kein enges Polling. Wo der Adapter Benachrichtigungen unterstützt, sind diese zu bevorzugen.
-- Der Schlüssel requestKey bezeichnet die fachliche Absicht. Derselbe Schlüssel und dieselben Nutzdaten liefern im gebundenen Kontext dieselbe ID und den aktuellen Stand. waitMs und die JSON-RPC-ID gehören nicht zur fachlichen Identität. Veränderte Daten erfordern update_interaction mit baseVersion oder eine neue Absicht. Keine globale Wiederverwendung des Beispielschlüssels.
-- Ein Lesezugriff bestätigt keine Zustellung. Nach Verarbeitung eventId für Deduplizierung speichern und nur lückenlos verarbeitete Sequenzen über get_response mit ackThrough bestätigen. Transportabbruch ist keine Nutzerentscheidung.
+- Der Schlüssel requestKey bezeichnet die fachliche Absicht. Derselbe Schlüssel und dieselben Nutzdaten liefern im gebundenen Kontext dieselbe ID und den aktuellen Stand. waitMs und die JSON-RPC-ID gehören nicht zur fachlichen Identität. Veränderte Daten erfordern interactions_update mit baseVersion oder eine neue Absicht. Keine globale Wiederverwendung des Beispielschlüssels.
+- Ein Lesezugriff bestätigt keine Zustellung. Nach Verarbeitung eventId für Deduplizierung speichern und nur lückenlos verarbeitete Sequenzen über interactions_responses mit ackThrough bestätigen. Transportabbruch ist keine Nutzerentscheidung.
 - Der Host ermittelt die Session. Der Agent liefert keine Ziel-Session oder Dateipfade als Zugangsberechtigung. Der Terminal-Adapter kann die geprüfte Referenz zusätzlich als internen Link zeigen. Native Chats verwenden den identischen Zustand im Verlauf. Fremder oder veralteter Kontext wird abgewiesen.
-- Bei ungültigen Daten vor Veröffentlichung keine Seite anlegen. Ein Toolfehler enthält einen stabilen Grund und einen maschinenlesbaren Feldpfad, etwa `{"reason":"invalid_input","path":"/content/variants/0/scores","rule":"one_score_per_criterion","docs":"quick/matrix"}`. Keine fremden Eingaben spiegeln. Nach Korrektur eines vor Erstellung abgelehnten Aufrufs darf derselbe Schlüssel erneut verwendet werden.
+- Bei ungültigen Daten vor Veröffentlichung keine Seite anlegen. Ein Toolfehler enthält einen stabilen Grund und einen maschinenlesbaren Feldpfad, etwa `{"reason":"invalid-input","detail":{"path":"/content/variants/0/scores","rule":"one_score_per_criterion","docs":"quick/matrix"}}`. Keine fremden Eingaben spiegeln. Nach Korrektur eines vor Erstellung abgelehnten Aufrufs darf derselbe Schlüssel erneut verwendet werden.
 
 ## Protokoll und Nachweis
 
 Die [MCP-Tools-Spezifikation](https://modelcontextprotocol.io/specification/2026-07-28/server/tools) beschreibt inputSchema, outputSchema und strukturierte Ergebnisse. Minimap liefert zusätzlich denselben Inhalt als serialisierten Text. Fachfehler verwenden isError. Ungültige JSON-RPC-Anfragen bleiben Protokollfehler. Bei [Elicitation](https://modelcontextprotocol.io/specification/2026-07-28/client/elicitation) zeigt der Client die Anfrage. Hier bietet der Agent eine Seite direkt in Minimap an.
 
-[quick.mjs](quick.mjs) ist ein ausführbarer Ausschnitt des Entwurfs. Er beschreibt fünf Tool-Profile einschließlich define_component. Die Schemata des Kurzformats stehen unter get_docs. Das kleine Schema in der Werkzeugliste prüft nur den gemeinsamen Rahmen. Der Server muss pro Typ das vollständige Schema sowie fachliche Regeln prüfen. Beispiele und Clickdummy verwenden dieselben [Beispieldaten](../../prototype/auswahlseiten/quick.js).
+[quick.mjs](quick.mjs) ist ein ausführbarer Ausschnitt des Entwurfs. Er beschreibt fünf Tool-Profile einschließlich interactions_define-component. Die Schemata des Kurzformats stehen unter interactions_docs. Das kleine Schema in der Werkzeugliste prüft nur den gemeinsamen Rahmen. Der Server muss pro Typ das vollständige Schema sowie fachliche Regeln prüfen. Beispiele und Clickdummy verwenden dieselben [Beispieldaten](../../prototype/auswahlseiten/quick.js).
 
 ```sh
 node .scratch/agent-driven-interactions/specs/mcp/quick.mjs index

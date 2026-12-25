@@ -1,28 +1,26 @@
 /**
  * Reine Logik des Teils „Aufruf“ in Einstellungen › Anbieter (cli-aufrufe/10, aus dem Clickdummy 09), ohne Vue: welche
- * Wege ein Anbieter zeigt (alle, Q19), wie ein Eintrag heißt, welchen Zustand und welches Bedienelement er hat, ob ein
- * Wert die Isolation lockert, wie die Vorschau ihre Wörter zeigt, wie die Eingabe der Zusatzargumente in Wörter
+ * Wege ein Anbieter zeigt (alle, Q19), wie ein Eintrag heißt, welchen Zustand und welches Bedienelement er hat, wie die Vorschau ihre Wörter zeigt, wie die Eingabe der Zusatzargumente in Wörter
  * zerfällt und wie Zeilen der Zusatzvariablen ohne geheime Werte (Q22) zum Speichern werden.
  */
 import { CLI_CALL_PATHS } from '../../../shared/cli-calls/catalog'
+import { isProgramProvider } from '../../../shared/cli-calls/overrides'
+import type { ProgramProvider } from '../../../shared/cli-calls/providers'
 import type { CallEntry, CallPath, CallValue } from '../../../shared/cli-calls/types'
+import { jsonKind } from '../../../shared/cli-calls/values'
 import type { Language } from '../../../shared/i18n'
 import { templateVariables } from '../../../shared/template-variables/registry'
 
-/** Die Anbieter mit Teil „Aufruf“ (Spec „Oberfläche“: außer Ollama); Minimaps eigene Prozesse haben keinen. */
-export const CALL_PROVIDERS = ['claude', 'codex', 'antigravity'] as const
-export type CallProvider = (typeof CALL_PROVIDERS)[number]
-
 /** Alle Wege eines Anbieters in der Folge des Katalogs, auch Proben, Befehle der Sessions und Kontingent (Q19). */
-export const pathsOf = (provider: CallProvider): CallPath[] =>
+export const pathsOf = (provider: ProgramProvider): CallPath[] =>
   CLI_CALL_PATHS.filter((path) => path.provider === provider)
 
 /** Der Name eines Wegs im Katalog der Texte (`cliCalls.view.paths`, je Anbieter); sonst seine Kennung. */
 export function pathName(
-  names: Readonly<Record<CallProvider, Readonly<Record<string, string>>>>,
+  names: Readonly<Record<ProgramProvider, Readonly<Record<string, string>>>>,
   path: CallPath
 ): string {
-  if (path.provider === 'minimap') return path.id
+  if (!isProgramProvider(path.provider)) return path.id
   return names[path.provider][path.id.slice(path.provider.length + 1)] ?? path.id
 }
 
@@ -33,13 +31,20 @@ export function pathName(
 export const settablePath = (path: CallPath): boolean =>
   path.entries.some((entry) => entry.role === 'policy') || (path.profiles ?? []).some((row) => row.role === 'policy')
 
-/** Wie der Eintrag in der Befehlszeile steht: Flag, `-c schlüssel`, Schlüssel in `--settings`, Variable. */
+/** Wie der Eintrag in der Befehlszeile steht: Flag, `-c schlüssel`, Schlüssel in `--settings`, Variable, Zeile auf stdin (`<`). */
 export function entryName(entry: CallEntry): string {
   if (entry.kind === 'config') return '-c ' + entry.name
   if (entry.kind === 'settings-key') return '--settings ' + entry.name
   if (entry.kind === 'argument') return entry.id
+  if (entry.kind === 'stdin') return '< ' + entry.name
   return entry.name
 }
+
+/**
+ * Der Name eines Eintrags in Stücken, nach denen die Zeile umbrechen darf: nach jedem Punkt eines Schlüssels, damit
+ * lange Codex-Schlüssel (`-c model_providers.….request_max_retries`) nicht mitten im Wort brechen (cli-aufrufe/10).
+ */
+export const keyParts = (name: string): string[] => name.split(/(?<=\.)/)
 
 type EntryState = 'default' | 'changed' | 'removed'
 
@@ -56,37 +61,13 @@ type Editor = 'switch' | 'boolean' | 'text'
 
 export function editorOf(entry: CallEntry): Editor {
   if (entry.default === 'present' || entry.default === 'absent') return 'switch'
-  const json = entry.kind === 'settings-key' || entry.kind === 'config'
-  if (json && (entry.default.value === 'true' || entry.default.value === 'false')) return 'boolean'
+  if (jsonKind(entry.kind) && (entry.default.value === 'true' || entry.default.value === 'false')) return 'boolean'
   return 'text'
 }
 
 /** Der Text eines Werts im Textfeld; eine Liste als Wörter. */
 export const textOf = (value: CallValue): string =>
   typeof value === 'object' ? [value.value].flat().join(typeof value.value === 'string' ? '' : ' ') : ''
-
-const same = (a: CallValue, b: CallValue) => JSON.stringify(a) === JSON.stringify(b)
-
-/**
- * Die Einträge, deren Änderung die Isolation lockert (Spec „Sicherheit“), mit der Bedingung; nur dort steht die eine
- * Zeile mit der Folge. Schlüssel ist der Name im Katalog der Texte (`cliCalls.view.consequences`).
- */
-const LOOSENING = {
-  'setting-sources': (value: CallValue, fallback: CallValue) => !same(value, fallback),
-  'strict-mcp-config': (value: CallValue) => value === 'absent',
-  'disable-all-hooks': (value: CallValue) =>
-    value === 'absent' || (typeof value === 'object' && value.value === 'false'),
-  'windows-sandbox': (value: CallValue, fallback: CallValue) => !same(value, fallback)
-} as const
-type Loosening = keyof typeof LOOSENING
-
-const isLoosening = (label: string): label is Loosening => label in LOOSENING
-
-/** Die Folge, wenn der wirksame Wert die Isolation lockert; sonst nichts. */
-export function looseningOf(entry: CallEntry, value: CallValue | undefined): Loosening | undefined {
-  if (value === undefined || !isLoosening(entry.label)) return undefined
-  return LOOSENING[entry.label](value, entry.default) ? entry.label : undefined
-}
 
 /** Die Zeilen der Abbildung der Profile, wie `cliCalls.preview` sie liefert. */
 interface ProfileRows {
@@ -133,16 +114,30 @@ export function shownWord(word: string): string {
   return "'" + word.replaceAll("'", "'\\''") + "'"
 }
 
-/** Trennt die Eingabe der Zusatzargumente in Wörter; Anführungszeichen halten Leerraum zusammen. */
-export function splitWords(text: string): string[] {
-  const words: string[] = []
-  for (const match of text.matchAll(/"([^"]*)"|'([^']*)'|(\S+)/g)) words.push(match[1] ?? match[2] ?? match[3] ?? '')
-  return words
+/**
+ * Trennt die Eingabe der Zusatzargumente in Wörter. Anführungszeichen halten Leerraum zusammen, auch mitten im Wort
+ * (`--flag="a b"`), und fallen weg; eines ohne Gegenstück bleibt stehen. Der Rückstrich ist ein Zeichen wie jedes
+ * andere, damit Windows-Pfade sich ohne Verdoppeln tippen lassen.
+ */
+export const splitWords = (text: string): string[] =>
+  (text.match(/(?:"[^"]*"|'[^']*'|\S)+/g) ?? []).map((word) =>
+    word.replace(/"([^"]*)"|'([^']*)'/g, (_quoted, double?: string, single?: string) => double ?? single ?? '')
+  )
+
+/** Ein Wort in der Eingabe: so wie es ist, sonst in den Anführungszeichen, die es nicht enthält. */
+function typedWord(word: string): string {
+  if (/^[^\s"']+$/.test(word)) return word
+  if (!word.includes('"')) return `"${word}"`
+  if (!word.includes("'")) return `'${word}'`
+  // Mit beiden: Stücke in doppelten, die doppelten selbst in einfachen Anführungszeichen.
+  return word
+    .split('"')
+    .map((part) => part && `"${part}"`)
+    .join(`'"'`)
 }
 
 /** Die Wörter zurück in die Eingabe, so dass `splitWords` sie wieder ergibt. */
-export const joinWords = (words: readonly string[]): string =>
-  words.map((word) => (word === '' || /\s/.test(word) ? `"${word}"` : word)).join(' ')
+export const joinWords = (words: readonly string[]): string => words.map(typedWord).join(' ')
 
 /** Eine gespeicherte Zusatzvariable, wie das Fenster sie bekommt: geheime ohne Wert (Q22). */
 export type ShownVariable = { name: string; value: string } | { name: string; secret: true; set: boolean }

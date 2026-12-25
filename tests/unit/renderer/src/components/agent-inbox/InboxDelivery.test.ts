@@ -8,6 +8,7 @@ import { useInboxAttentionStore } from '@src/renderer/src/stores/inbox-attention
 import InboxLiveDelivery from '@src/renderer/src/components/agent-inbox/InboxLiveDelivery.vue'
 import InboxMessageDeliveries from '@src/renderer/src/components/agent-inbox/InboxMessageDeliveries.vue'
 import { useInboxChatOpenStore } from '@src/renderer/src/stores/inbox-chat-open'
+import { useInboxDeferrals } from '@src/renderer/src/stores/inbox-deferrals'
 import { useInboxDelivery } from '@src/renderer/src/stores/inbox-delivery'
 import { mountWithApp } from '@tests/unit/mount'
 
@@ -77,6 +78,8 @@ describe('Zustellungen in der Inbox', () => {
     ['awaiting_approval', 'permission-contact-unavailable', false, ['Abbrechen']],
     ['awaiting_approval', 'manual', false, ['Ausführen', 'Abbrechen']],
     ['blocked', 'provider-unavailable', false, ['Erneut ausführen', 'Abbrechen']],
+    ['blocked', 'signed-out', false, ['Erneut ausführen', 'Abbrechen']],
+    ['blocked', 'signed-out', true, ['Klären']],
     ['blocked', 'cycle', false, ['Abbrechen']],
     ['uncertain', 'unclear', false, ['Erneut ausführen', 'Abbrechen']],
     ['completed', undefined, false, []],
@@ -123,6 +126,47 @@ describe('Zustellungen in der Inbox', () => {
     await flushPromises()
     expect(wrapper.get('.job-dialog').text()).toContain('Erneut beauftragen')
   })
+  it('nennt einen hängenden Auftrag beim Wort mit Grund und bietet eine lösende Aktion (agent-inbox/53)', async () => {
+    const { wrapper, pinia } = mountWithApp(InboxMessageDeliveries, { props: { message } })
+    mounted = wrapper
+    const store = useInboxDelivery(pinia)
+    const stuck = { ...row, status: 'blocked', reason: 'mailbox', stuck: true, coordinated: true } as const
+    store.snapshot = { ...snapshot, deliveries: [stuck] }
+    await flushPromises()
+    expect(wrapper.get('.delivery-button').text()).toMatch(/hängt.*Nur Postfach/s)
+    await wrapper.get('.delivery-button').trigger('click')
+    expect(wrapper.findAll('tbody button').map((button) => button.text())).toEqual(['Klären'])
+    store.snapshot = { ...snapshot, deliveries: [{ ...stuck, reason: 'cycle', coordinated: false }] }
+    await flushPromises()
+    expect(wrapper.findAll('tbody button').map((button) => button.text())).toEqual(['Abbrechen'])
+  })
+  it('vertagt eine gescheiterte Zustellung für sich und holt sie zurück (agent-inbox/57)', async () => {
+    const defer = vi.fn().mockResolvedValue(true)
+    const deferrals = vi.fn().mockResolvedValue({ revision: 0, entries: {} })
+    const { wrapper, pinia, api } = mountWithApp(InboxMessageDeliveries, {
+      props: { message },
+      api: { inbox: { defer, deferrals } }
+    })
+    mounted = wrapper
+    useInboxDeferrals(pinia).follow()
+    useInboxStore(pinia).snapshot = { ...useInboxStore(pinia).snapshot, threads: [thread] }
+    const store = useInboxDelivery(pinia)
+    store.snapshot = { ...snapshot, deliveries: [{ ...row, status: 'completed' }] }
+    await flushPromises()
+    expect(wrapper.find('.defer').exists()).toBe(false)
+    store.snapshot = snapshot
+    await flushPromises()
+    await wrapper.get('.defer').trigger('click')
+    await wrapper.get('[data-delay=half]').trigger('click')
+    await flushPromises()
+    const target = { threadId, messageId, deliveryId: row.id }
+    expect(defer).toHaveBeenCalledWith({ ...target, until: expect.any(Number) })
+    api.emit('inbox.deferralsChanged', { revision: 1, entries: { [row.id]: Date.now() + 60000 } })
+    await flushPromises()
+    expect(useInboxAttentionStore(pinia).items).toEqual([])
+    await wrapper.get('.waiting button').trigger('click')
+    expect(defer).toHaveBeenLastCalledWith({ ...target, until: null })
+  })
   it('führt vom wartenden zum belegenden Auftrag', async () => {
     const { wrapper, pinia } = mountWithApp(InboxMessageDeliveries, { props: { message } })
     mounted = wrapper
@@ -159,6 +203,9 @@ describe('Zustellungen in der Inbox', () => {
         { ...row, id: 'manual', status: 'awaiting_approval', reason: 'manual' },
         { ...row, id: 'blocked', status: 'blocked', reason: 'activation-limit' },
         { ...row, id: 'failed' },
+        { ...row, id: 'overdue', status: 'awaiting_approval', reason: 'manual', stuck: true },
+        { ...row, id: 'waiting', status: 'blocked', reason: 'mailbox' },
+        { ...row, id: 'stuck', status: 'blocked', reason: 'mailbox', stuck: true },
         { ...row, id: 'uncertain', status: 'uncertain', reason: 'unclear' }
       ]
     }
@@ -169,6 +216,8 @@ describe('Zustellungen in der Inbox', () => {
       'wartet auf Freigabe',
       'angehalten',
       'gescheitert',
+      'hängt · Agent startet manuell',
+      'hängt · Nur Postfach',
       'unklar'
     ])
     await wrapper.findAll('button').at(-1)!.trigger('click')
@@ -185,7 +234,7 @@ describe('Zustellungen in der Inbox', () => {
     await flushPromises()
     expect(wrapper.get('.delivery-button').text()).toContain('gescheitert')
     await wrapper.get('.delivery-button').trigger('click')
-    expect(wrapper.get('tbody tr').text()).toContain('Rate limit')
+    expect(wrapper.get('tbody tr').text()).toContain('Limit erreicht')
     const retry = wrapper.findAll('tbody button').find((button) => button.text() === 'Erneut ausführen')!
     await retry.trigger('click')
     expect(api.inbox.controlDelivery).toHaveBeenLastCalledWith({ id: recipientId, action: 'retry' })

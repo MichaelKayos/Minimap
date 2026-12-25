@@ -5,9 +5,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createPluginContributions } from '@src/main/ipc/plugins/contributions'
 import { absolutePath } from '@src/shared/brands'
-import { sid } from '@tests/fakes/session-id'
 
-const session = sid('11111111-1111-4111-8111-111111111111')
 const [one, two] = [absolutePath('/projekte/eins'), absolutePath('/projekte/zwei')]
 
 function probe() {
@@ -95,21 +93,30 @@ describe('Beiträge je offenem Ordner beim Schalten (erweiterungen/07)', () => {
   })
 })
 
-describe('Beitrag der Erweiterung zum Wecken (R5, Rückfall des Kerns)', () => {
-  it('ohne Erweiterung, die Sessions bedient, ruft der Behälter den Rückfall des Kerns', async () => {
-    const otherwise = vi.fn(async () => undefined)
-    const container = createPluginContributions({ error: vi.fn() }, { interactionSessionsOff: otherwise })
-    await container.interactionSessions.wake(session)
-    expect(otherwise).toHaveBeenCalledExactlyOnceWith(session)
-  })
+it('der Stand der Pull Requests kommt von der Erweiterung, die ihn liest; ohne sie keiner (workflows/73)', () => {
+  const all = createPluginContributions({ error: vi.fn() })
+  expect(all.pullRequestFacts()).toBeUndefined()
+  const pullRequestFacts = { latest: () => undefined, read: async () => true }
+  const added = all.add('probe', { pullRequestFacts })
+  expect(all.pullRequestFacts()).toBe(pullRequestFacts)
+  added.dispose()
+  expect(all.pullRequestFacts()).toBeUndefined()
+})
 
-  it('mit Erweiterung nur deren Wecken, kein zweiter Schreiber', async () => {
-    const otherwise = vi.fn(async () => undefined)
-    const container = createPluginContributions({ error: vi.fn() }, { interactionSessionsOff: otherwise })
-    const wake = vi.fn(async () => undefined)
-    container.add('interactions', { interactionSessions: { start: vi.fn(async () => undefined), wake } })
-    await container.interactionSessions.wake(session)
-    expect(wake).toHaveBeenCalledExactlyOnceWith(session)
-    expect(otherwise).not.toHaveBeenCalled()
-  })
+it('Vorlagen für Autopiloten kommen von jeder laufenden Erweiterung, die welche hat (workflows/78)', () => {
+  const all = createPluginContributions({ error: vi.fn() })
+  const of = () => []
+  const added = all.add('probe', { autopilotTemplates: { of } })
+  expect(all.autopilotTemplates()).toEqual([of])
+  added.dispose()
+  expect(all.autopilotTemplates()).toEqual([])
+})
+
+it('stellt Rückfragen des Autopiloten nur, solange eine Erweiterung dafür an ist (agent-inbox/13)', () => {
+  const all = createPluginContributions({ error: vi.fn() })
+  expect(all.asksAutopilotQuestions()).toBe(false)
+  const added = all.add('inbox', { askAutopilotQuestion: async () => 'asked' })
+  expect(all.asksAutopilotQuestions()).toBe(true)
+  added.dispose()
+  expect(all.asksAutopilotQuestions()).toBe(false)
 })

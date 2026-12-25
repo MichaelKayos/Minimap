@@ -11,6 +11,8 @@ it('liest alle Schalter und übernimmt nur gesetzte Werte', () => {
     '5m',
     '--review-limit',
     '0',
+    '--time-limit',
+    '90m',
     '--effort',
     'high',
     '--model',
@@ -27,6 +29,7 @@ it('liest alle Schalter und übernimmt nur gesetzte Werte', () => {
     concurrency: 3,
     fetchMinutes: 5,
     reviewLimit: 0,
+    timeLimit: 90,
     cleanupMerged: true,
     effort: 'high',
     model: 'opus',
@@ -42,6 +45,7 @@ it.each([
   '--profile full',
   '--fetch -1',
   '--review-limit 1.5',
+  '--time-limit 0',
   '--effort XXX',
   '--model --json'
 ])('lehnt %s ab', (arg) => {

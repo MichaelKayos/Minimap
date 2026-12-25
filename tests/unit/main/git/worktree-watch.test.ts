@@ -14,8 +14,11 @@ const SEEN = 1_000
 const DIRTY = gitOutput('# branch.oid abc\0# branch.head x\0? neu.txt\0')
 
 function memoryData(stored: unknown = undefined) {
-  const setKey = vi.fn()
-  const appData = fakeAppData({ read: () => stored, setKey })
+  const setKey = vi.fn(() => ({ ok: true }) as const)
+  const appData = fakeAppData({
+    read: () => ({ ok: true, value: stored as Record<string, unknown> | undefined }),
+    setKey
+  })
   return { memory: createWorktreeMemory(jsonWorktrees(appData), { error: vi.fn() }, 'posix'), setKey }
 }
 

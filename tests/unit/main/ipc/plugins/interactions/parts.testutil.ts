@@ -1,37 +1,29 @@
 /**
- * Prüfstand für den Durchstich mit zwei Sessions (agent-driven-interactions/40):
- * der echte Zusammenbau (`composeInteractions` mit Controller, Speicher auf der
- * Platte, Gateway mit Zufallstoken und Vorbereitung je Lauf), die echte Pipe
- * und echte Dateien für `--mcp-config`. Der simulierte Provider tut, was
- * `claude` mit dieser Datei tut: Er startet den MCP-Prozess als Kindprozess
- * mit Befehl, Argumenten und Umgebung aus der Datei im Ordner der Session und
- * spricht MCP über stdio. Antworten gibt der App-Rahmen
+ * Prüfstand für den Durchstich mit zwei Sessions (agent-driven-interactions/40): der echte Zusammenbau
+ * (`composeInteractions` mit Controller und Speicher auf der Platte). Der Agent einer Session ruft die Werkzeuge über
+ * `agentController`, den Weg der Operationen des Servers `minimap` (agenten-zugriff/26), mit dem Aufrufer, den das Tor
+ * aus dem Token bildet; Token, Tür und Hülle prüft `operations.test.ts`. Antworten gibt der App-Rahmen
  * (`createInteractionFrame`) mit einem Browser-Host-Ersatz statt eines Gastes.
  */
 import { mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs'
-import { realpath } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { Client } from '@modelcontextprotocol/sdk/client/index.js'
-import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import * as v from 'valibot'
 import { absolutePath, type AbsolutePath, type SessionId } from '@src/shared/brands'
 import { eventIdFrom, interactionIdFrom, type InteractionId } from '@src/shared/interactions/ids'
-import { INTERACTIONS_SERVER } from '@src/shared/interactions/mcp'
+import { interactionRequestSchema } from '@src/shared/interactions/mcp'
 import { pathPlatformFor } from '@src/shared/path-containment'
 import { createAppData } from '@src/main/adapters/app-data'
 import { createInteractionStore } from '@src/main/adapters/app-data/interaction-store'
-import { interactionsToolHost } from '@src/main/adapters/interactions-mcp/host'
 import { composeInteractions } from '@src/main/ipc/plugins/interactions/parts'
 import { Scope } from '@src/main/lifecycle'
 import { createAppFiles } from '@src/main/host/app-files'
 import { createInteractionFrame } from '@src/main/interaction-frame'
-import { createInteractionSettings } from '@src/main/interaction-mcp'
+import { agentRefusal, createInteractionSettings } from '@src/main/interaction-mcp'
 import type { InteractionController } from '@src/main/ports/interaction-controller'
 import { fakeBrowserHost } from '@tests/fakes/browser-host'
 import { fakePage } from '@tests/fakes/connection'
 import { fakeInteractionPackages } from '@tests/fakes/interaction-packages'
-import { SERVER_SCRIPT } from '../../../interaction-mcp/server-bundle.testutil'
 import { interactionProfileOf } from '@tests/fakes/interaction-profile'
 
 /** Ein Werkzeugergebnis, wie es der Agent sieht. */
@@ -39,8 +31,6 @@ interface ToolReply {
   isError: boolean
   structured: Record<string, unknown>
 }
-
-const replySchema = v.object({ isError: v.optional(v.boolean()), structuredContent: v.record(v.string(), v.unknown()) })
 
 /** Eine Auswahlfrage als Custom-Seite; zwei Sessions stellen sie mit demselben Wortlaut. */
 export const sameQuestion = {
@@ -75,7 +65,7 @@ export function watched<T>(promise: Promise<T>) {
   return { promise, state }
 }
 
-/** Wartet, bis `ready()` gilt; für Zustände, die über Pipe und Prozessgrenze laufen. */
+/** Wartet, bis `ready()` gilt; für Zustände nebenläufiger Aufrufe. */
 export async function until(ready: () => boolean, ms = 5_000): Promise<void> {
   const end = Date.now() + ms
   while (!ready()) {
@@ -92,9 +82,8 @@ interface RunningCall {
 }
 
 /**
- * Beobachtet die Aufrufe, die über das Gateway im Controller ankommen: welche
- * gerade laufen und welche Sessions ein abgebrochenes Signal bekamen. Das
- * Gateway liest `controller.call` bei jedem Aufruf; der App-Rahmen nutzt es nicht.
+ * Beobachtet die Aufrufe, die im Controller ankommen: welche gerade laufen und welche Sessions ein abgebrochenes
+ * Signal bekamen. Der Weg der Agenten liest `controller.call` bei jedem Aufruf; der App-Rahmen nutzt es nicht.
  */
 function recordCalls(controller: InteractionController) {
   const running: RunningCall[] = []
@@ -103,10 +92,12 @@ function recordCalls(controller: InteractionController) {
   controller.call = async (caller, request, signal) => {
     const entry = { sessionId: caller.sessionId, tool: request.tool, signal }
     running.push(entry)
-    signal.addEventListener('abort', () => aborted.push(caller.sessionId), { once: true })
+    const stopped = () => void aborted.push(caller.sessionId)
+    signal.addEventListener('abort', stopped, { once: true })
     try {
       return await call(caller, request, signal)
     } finally {
+      signal.removeEventListener('abort', stopped)
       running.splice(running.indexOf(entry), 1)
     }
   }
@@ -118,7 +109,7 @@ function recordCalls(controller: InteractionController) {
   }
 }
 
-export async function startApp() {
+export function startApp() {
   const base = realpathSync.native(mkdtempSync(join(tmpdir(), 'minimap-zwei-sessions-')))
   const userData = join(base, 'daten')
   const projects = { eins: absolutePath(join(base, 'eins')), zwei: absolutePath(join(base, 'zwei')) }
@@ -144,30 +135,18 @@ export async function startApp() {
     runtime: 'test'
   })
   const lifecycle = new Scope(log)
-  // Wie `host-parts.ts`, nur mit Node statt dem Programm der App als Node.
-  const { controller, launch } = composeInteractions(
+  const { controller, agentController } = composeInteractions(
     {
-      platform: { id: v.parse(v.picklist(['darwin', 'win32', 'linux']), process.platform) },
-      // Wie `host-parts.ts`: der echte Pfad, sonst gälte jeder Ordner als ein anderer.
-      canonicalPath: (path) => realpath(path).catch(() => undefined),
-      interactionsTool: (files) =>
-        interactionsToolHost({
-          folder: files.file('interactions-tool'),
-          packaged: files.info().packaged,
-          system: process.platform,
-          execPath: process.execPath,
-          entry: SERVER_SCRIPT
-        })
+      platform: { id: v.parse(v.picklist(['darwin', 'win32', 'linux']), process.platform) }
     },
     {
       profile,
       appFiles,
       log,
       own: lifecycle.own,
-      places: () => ({ environments: [projects.eins, projects.zwei], rootsOf: () => [] })
+      runs: () => []
     }
   )
-  if (!launch) throw new Error('Kein MCP-Prozess in diesem Build')
   const calls = recordCalls(controller)
   let instances = 0
   const frame = createInteractionFrame({
@@ -177,26 +156,22 @@ export async function startApp() {
     newInstance: () => `g${++instances}`
   })
   const store = createInteractionStore(appData, Date.now)
-  const sessions: { close(): Promise<void> }[] = []
+  const sessions: { end(): void }[] = []
 
-  /** Startet eine Session: Lauf vorbereiten, MCP-Prozess aus dem Eintrag des Laufs, MCP über stdio. */
-  async function session(cwd: AbsolutePath, sessionId: SessionId, runId: string) {
-    const run = await launch!.prepare({ cwd, sessionId, runId })
-    if (!run) throw new Error('Lauf ohne Interaktionen')
-    const server = run.servers[INTERACTIONS_SERVER]!
-    const transport = new StdioClientTransport({ ...server, cwd, stderr: 'pipe' })
-    const client = new Client({ name: 'simulierter-provider', version: '1.0.0' })
-    await client.connect(transport)
+  /** Der Agent einer Session in einem Lauf; `end` beendet den Lauf und mit ihm seine offenen Aufrufe, wie das Tor. */
+  function session(cwd: AbsolutePath, sessionId: SessionId, runId: string, principal = 'claude') {
+    const ended = new AbortController()
+    const caller = { environmentId: cwd, workdir: cwd, principal, sessionId, runId }
     const opened = {
-      run,
-      async call(name: string, args: Record<string, unknown> = {}, signal?: AbortSignal): Promise<ToolReply> {
-        const raw = await client.callTool({ name, arguments: args }, undefined, signal ? { signal } : {})
-        const reply = v.parse(replySchema, raw)
-        return { isError: reply.isError === true, structured: reply.structuredContent }
+      async call(tool: string, input: Record<string, unknown> = {}, signal?: AbortSignal): Promise<ToolReply> {
+        const request = v.parse(interactionRequestSchema, { tool, input })
+        const stop = signal ? AbortSignal.any([ended.signal, signal]) : ended.signal
+        const answer = agentRefusal(request) ?? (await agentController.call(caller, request, stop))
+        return 'reason' in answer
+          ? { isError: true, structured: { ...answer } }
+          : { isError: false, structured: { ...answer.value } }
       },
-      /** Der MCP-Prozess stirbt, ohne aufzuräumen. */
-      kill: () => process.kill(transport.pid!),
-      close: () => client.close()
+      end: () => ended.abort()
     }
     sessions.push(opened)
     return opened
@@ -234,15 +209,15 @@ export async function startApp() {
     }
   }
 
-  async function dispose() {
-    for (const each of sessions.splice(0)) await each.close().catch(() => undefined)
+  function dispose() {
+    for (const each of sessions.splice(0)) each.end()
     frame.dispose()
     lifecycle.dispose()
     rmSync(base, { recursive: true, force: true })
   }
 
   // Ticket 57: Rahmen und App-Daten für Prüfungen, dass eine Antwort keine Rechte und keine Konfiguration ändert.
-  // Ticket 41: die Vorbereitung je Lauf für den Codex-Adapter und der Rückweg eines Kurztyps.
+  // Ticket 41: der Rückweg eines Kurztyps.
   return {
     projects,
     userData,
@@ -254,9 +229,8 @@ export async function startApp() {
     answer,
     snapshot,
     dispose,
-    launch,
     answerQuick
   }
 }
 
-export type App = Awaited<ReturnType<typeof startApp>>
+export type App = ReturnType<typeof startApp>

@@ -25,16 +25,21 @@ import { treeRowLabels } from '../../sessions/session-tree-labels'
 import { useSessionTreeOpen } from '../../composables/use-session-tree-open'
 import { useSessionTreeTip } from '../../composables/use-session-tree-tip'
 import { withMovedKey } from '../../sessions/session-tree-rows'
+import { useAgentMarksStore } from '../../stores/agent-marks'
 import { useSessionsStore } from '../../stores/sessions'
 import { useShellsStore } from '../../stores/shells'
 import { useTerminalsStore } from '../../stores/terminals'
 import { useDialogsStore } from '../../stores/dialogs'
 import { useDrawerStore } from '../../stores/drawer'
-import { useViewStore } from '../../stores/view'
+import { useViewTabsStore } from '../../stores/view-tabs'
+import { useViewOpenStore } from '../../stores/view-open'
+import { useNewTabClick } from '../../composables/use-new-tab-click'
+import { useShowAlone } from '../../composables/use-show-alone'
 import SessionTreeEmpty from './SessionTreeEmpty.vue'
 import SessionTreeRow from './SessionTreeRow.vue'
 import SessionTreeRowError from './SessionTreeRowError.vue'
 import SessionTreeTip from './SessionTreeTip.vue'
+import UnreadAccounts from './UnreadAccounts.vue'
 import ContextMenu from '../ui/ContextMenu.vue'
 import SessionFilterChip from './SessionFilterChip.vue'
 import { useSessionFilters } from '../../stores/session-filters'
@@ -54,12 +59,15 @@ const emit = defineEmits<{
 }>()
 
 const store = useSessionsStore()
+const marks = useAgentMarksStore()
 const filters = useSessionFilters()
 const shells = useShellsStore()
 const terminals = useTerminalsStore()
 const drawer = useDrawerStore()
 const dialogs = useDialogsStore()
-const mainView = useViewStore()
+const mainViewTabs = useViewTabsStore()
+const mainViewOpen = useViewOpenStore()
+const { openSessionInNewTab, openShellInNewTab } = useShowAlone()
 const t = useMessages()
 // Ein ResizeObserver für die Hinweise aller Zeilen, nicht einer je Zeile (`useHintFit`).
 provideHintFit()
@@ -82,7 +90,7 @@ const { focusKey, currentKey, activeKey, rowOf, focusRow, focusedRow, reveal, ca
 // ---------- Texte je Zeile ----------
 
 const archiving = useSessionTreeArchive()
-const inField = (session: Session): boolean => mainView.sessionsInPanes.has(session.id)
+const inField = (session: Session): boolean => mainViewTabs.sessionsInPanes.has(session.id)
 const { shellWord, inFieldRow, currentRow, labelOf, busyWord } = treeRowLabels({
   words: () => t.value,
   inField,
@@ -102,12 +110,15 @@ const { linkDrag, draggableRow, dragStarted, dragEnded } = useSessionTreeDrag({ 
 
 // ---------- Öffnen ----------
 
-const { describedBy, failedId, failures, openSession, newTerminal, retry, activate, clicked, failedHere } =
+const { describedBy, failedId, failures, openSession, newTerminal, retry, activate, clicked, auxclicked, failedHere } =
   useSessionTreeOpen({
     sessions: () => store.sessions,
     attached: (id) => terminals.openIds.includes(id),
     open: (session) => emit('open', session),
-    showShell: (id) => mainView.showDetail({ kind: 'shell', shell: id }),
+    openInNewTab: (target) =>
+      'session' in target ? void openSessionInNewTab(target.session) : void openShellInNewTab(target.shell),
+    newTabClick: useNewTabClick(),
+    showShell: (id) => mainViewOpen.showAlone({ kind: 'shell', shell: id }),
     closeDrawer: () => drawer.close({ focusWorkspace: true }),
     openShellHere: () => shells.openHere(),
     focusKey,
@@ -149,6 +160,7 @@ defineExpose({ focusTree, collapseAll, reveal })
       <p v-if="failedId" id="session-tree-error" :key="failures" class="visually-hidden" role="alert">
         {{ t.sidebar.cannotOpen }} {{ t.sidebar.retryHint }}
       </p>
+      <UnreadAccounts />
       <SessionTreeEmpty v-if="!hasEntries" ref="empty" @new-session="emit('new-session')" />
       <ul
         id="session-tree"
@@ -167,12 +179,14 @@ defineExpose({ focusTree, collapseAll, reveal })
             :in-field="inFieldRow(row)"
             :busy="busyWord(row.node)"
             :draggable="draggableRow(row)"
+            :data-agent-mark="row.node.kind === 'session' ? marks.session(row.node.session.id) : undefined"
             :aria-label="labelOf(row)"
             :aria-describedby="describedBy(row)"
             :class="{ 'drop-target': row.node.key === linkDrag.dropKey.value }"
             @open-ticket="emit('open-ticket', $event)"
             @new-terminal="newTerminal(row.node)"
             @click="clicked(row, $event)"
+            @auxclick="auxclicked(row, $event)"
             @contextmenu.prevent="showMenu(row, $event.clientX, $event.clientY)"
             @mouseenter="scheduleTip(row, $event.currentTarget as HTMLElement)"
             @dragstart="dragStarted(row, $event)"

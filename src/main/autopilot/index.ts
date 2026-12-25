@@ -1,8 +1,10 @@
 /** Einstieg von src/main/autopilot: nur, was andere Ordner brauchen (architecture/108). */
 export { createUnattendedStart, type UnattendedStart } from './unattended-start'
 export type { UnattendedStartDependencies } from './start-ticket'
-export { cleanupOwned } from './cleanup'
+export type { AccountNeedOfStart } from './account-wait'
+export { cleanupOwned, withoutHalted } from './cleanup'
 export { ownedWorktrees } from './owned-worktrees'
 export { createAutopilot, type Autopilot } from './watcher'
 export { automaticLimit, readOptions, writeOptions } from './pr-options'
-export { decidingSessions } from './deciding-sessions'
+export { noteLimit } from './limit-note'
+export { askedQuestions, decidingSessions, resumedSessions, unsentDecisions } from './deciding-sessions'

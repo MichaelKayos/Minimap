@@ -29,6 +29,8 @@ interface CompactionSession {
   resume(): Promise<NativeReply<unknown>>
   /** Kein Start, kein Binden, kein Schließen und keine Dateiänderung im Gang. */
   idle(): boolean
+  /** Warum die Session nichts Neues beginnen darf, etwa weil ihr Konto im Projekt aus ist (mehrere-konten/19). */
+  refusal(): { reason: NativeReason } | undefined
   save(): NativeReply<true>
 }
 
@@ -104,6 +106,8 @@ export function nativeCompactions(
     if (!provider.compact) return { reason: 'unsupported' }
     if (again && !openUnclear(log())) return { reason: 'invalid' }
     if (requesting || !session.idle()) return { reason: 'busy' }
+    const denied = session.refusal()
+    if (denied) return denied
     // Vor dem ersten `await` reserviert: Ein zweiter Klick wartet nicht, er wird abgewiesen.
     requesting = true
     try {

@@ -4,19 +4,21 @@ import { ref, watch } from 'vue'
  * Eine Fläche, auf die man Dateien zieht (Terminal einer Session, Shell): `over` hebt sie
  * hervor, solange etwas darüber schwebt, das sie annimmt (`takes`). Erst das Abfangen in
  * `dragOver` erlaubt das Loslassen; `dropped` bekommt, was losgelassen wurde. Endet ein Zug
- * woanders (`dragging` fällt zurück), geht die Hervorhebung mit.
+ * woanders (`dragging` fällt zurück), geht die Hervorhebung mit. `effect` ist das Zeichen am Zeiger und muss zu dem
+ * passen, was der Zug erlaubt.
  */
 export function useDropSurface(
   takes: (event: DragEvent) => boolean,
   dropped: (transfer: DataTransfer | null) => void,
-  dragging: () => unknown
+  dragging: () => unknown,
+  effect: 'copy' | 'move' = 'copy'
 ) {
   const over = ref(false)
 
   function dragOver(event: DragEvent): void {
     if (!takes(event)) return
     event.preventDefault()
-    event.dataTransfer!.dropEffect = 'copy'
+    event.dataTransfer!.dropEffect = effect
     over.value = true
   }
 

@@ -2,6 +2,7 @@ import { vi } from 'vitest'
 import type { DeliveryRuntime } from '@src/main/agent-inbox/delivery-turn'
 import { uid } from '@tests/fakes/inbox-snapshot'
 export { message, snapshot, names, uid } from '@tests/fakes/inbox-snapshot'
+import type { ProviderAuthStatus } from '@src/shared/agent-provider'
 import type { DeliverySnapshot } from '@src/shared/agent-inbox/delivery'
 /** Das echte Journal braucht je nach Dateisystem unterschiedlich lange. Auch bereits
  * während observe abgeschlossene Zustellungen zählen für den nächsten Wartenden. */
@@ -39,6 +40,6 @@ export function fixtureRuntime(
   return {
     now: () => 10_000,
     uuid: () => uid(next++),
-    provider: { turns: startTurn, authStatus: vi.fn(async () => 'signed-in' as const) }
+    provider: { turns: startTurn, authStatus: vi.fn(async (): Promise<ProviderAuthStatus> => 'signed-in') }
   }
 }

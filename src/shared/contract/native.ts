@@ -67,6 +67,9 @@ const historyOf = (item?: typeof storedNativeEvent) =>
   v.array(
     v.strictObject({
       commandId: identifier,
+      submittedAt: v.optional(v.pipe(v.number(), v.safeInteger(), v.minValue(0))),
+      observed: v.optional(v.record(v.string(), v.pipe(v.number(), v.safeInteger(), v.minValue(0)))),
+      promptPrefix: v.optional(nativeMessage.prompt),
       prompt: nativeMessage.prompt,
       references: v.optional(nativeMessage.references),
       events: eventList(true, item)
@@ -87,7 +90,8 @@ const access = { in: providerId, out: nativeConnection }
 const skillCatalog = v.union([
   v.strictObject({
     value: v.array(skillId),
-    versions: v.optional(v.array(v.strictObject({ id: skillId, version: identifier })))
+    versions: v.optional(v.array(v.strictObject({ id: skillId, version: identifier }))),
+    unreadable: v.optional(v.array(skillId))
   }),
   v.strictObject({ reason: nativeReason })
 ])
@@ -115,7 +119,10 @@ export type NativeDraft = v.InferOutput<typeof draft>
 export const native = {
   remote: request('native.remote', {
     in: remoteSettings,
-    out: v.union([remoteInfo, v.strictObject({ reason: v.picklist(['certificate', 'network', 'unavailable', 'off']) })])
+    out: v.union([
+      remoteInfo,
+      v.strictObject({ reason: v.picklist(['certificate', 'network', 'unbuilt', 'unavailable', 'off']) })
+    ])
   }),
 
   mail: request('native.mail', { in: sessionId, out: reply(mailState), reads: true }),
@@ -180,6 +187,8 @@ export const native = {
     out: current
   }),
   resume: request('native.resume', { in: sessionId, out: current }),
+  /** Setzt mit der Anmeldung fort, die das Konto jetzt hat; nur auf Klick (mehrere-konten/20, D22). */
+  acceptLogin: request('native.accept-login', { in: sessionId, out: current }),
   start: request('native.start', { in: draft, out: current }),
   steer: request('native.steer', { in: nativeSteer, out: accepted }),
   saveDraft: request('native.save-draft', { in: nativeDraftWrite, out: accepted }),

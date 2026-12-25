@@ -9,20 +9,13 @@ export function extraDecisions(data: AppData) {
   const key = (root: string, scope: ExtraScope) =>
     JSON.stringify([root, scope.ticket, scope.worktree, scope.assignment, scope.head])
   /** Nicht lesbar heißt nicht leer: Sonst ginge eine gespeicherte Zustimmung beim nächsten Schreiben verloren. */
-  function load(root: string, scope: ExtraScope): ExtraChoice[] | typeof unavailable {
-    const stored = data.readChecked(file)
+  function read(root: string, scope: ExtraScope): ExtraChoice[] | typeof unavailable {
+    const stored = data.read(file)
     if (!stored.ok) return unavailable
     const value = stored.value?.[key(root, scope)]
     if (value === undefined) return []
     const parsed = safeParse(extraChoices, value)
     return parsed.success ? parsed.output : unavailable
-  }
-  function read(root: string, scope: ExtraScope) {
-    try {
-      return load(root, scope)
-    } catch {
-      return unavailable
-    }
   }
   return {
     read,
@@ -32,18 +25,14 @@ export function extraDecisions(data: AppData) {
       return 'reason' in result ? [] : result
     },
     choose(root: string, scope: ExtraScope, choice: ExtraChoice) {
-      try {
-        if (!data.readChecked(file).ok) return false
-        // Ein kaputter Eintrag dieses Stands enthält keine verwertbare Entscheidung und wird ersetzt.
-        const current = load(root, scope)
-        const rest = ('reason' in current ? [] : current).filter(
-          (item) => item.path !== choice.path || item.source !== choice.source
-        )
-        if (choice.decision !== 'clear') rest.push(choice)
-        return data.setKey(file, key(root, scope), rest) !== false
-      } catch {
-        return false
-      }
+      if (!data.read(file).ok) return false
+      // Ein kaputter Eintrag dieses Stands enthält keine verwertbare Entscheidung und wird ersetzt.
+      const current = read(root, scope)
+      const rest = ('reason' in current ? [] : current).filter(
+        (item) => item.path !== choice.path || item.source !== choice.source
+      )
+      if (choice.decision !== 'clear') rest.push(choice)
+      return data.setKey(file, key(root, scope), rest).ok
     }
   }
 }

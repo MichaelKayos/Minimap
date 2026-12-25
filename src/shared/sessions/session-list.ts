@@ -110,6 +110,7 @@ interface SummaryOfTranscript {
   model?: string | undefined
   origin?: Origin | undefined
   lastMessage?: string | undefined
+  lastMessageAt?: number | undefined
   recentMessages?: string[] | undefined
   continuedIn?: string | undefined
   lastTurnInterrupted?: true | undefined

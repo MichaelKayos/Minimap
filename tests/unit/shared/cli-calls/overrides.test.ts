@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { programVersion, readCliCallFile, withProgram } from '@src/shared/cli-calls/overrides'
+import { plainOutput, programRelease, readCliCallFile, withProgram } from '@src/shared/cli-calls/overrides'
 
 describe('cli-calls.json: gewählte Programme (cli-aufrufe/07)', () => {
   it('ohne Datei und ohne programs: automatisch, nichts ungültig', () => {
@@ -29,6 +29,11 @@ describe('cli-calls.json: gewählte Programme (cli-aufrufe/07)', () => {
 })
 
 describe('Version eines gewählten Programms', () => {
+  const programVersion = (...args: Parameters<typeof programRelease>) => {
+    const release = programRelease(...args)
+    return release?.supported ? release.version : undefined
+  }
+
   it('Claude: nur mit Namen in der Ausgabe', () => {
     expect(programVersion('claude', '2.1.346 (Claude Code)\n')).toBe('2.1.346')
     expect(programVersion('claude', 'v22.1.0\n')).toBeUndefined()
@@ -38,6 +43,7 @@ describe('Version eines gewählten Programms', () => {
     expect(programVersion('codex', 'codex-cli 0.175.0\n')).toBe('0.175.0')
     expect(programVersion('codex', 'codex-cli 1.2.0')).toBe('1.2.0')
     expect(programVersion('codex', 'codex-cli 0.174.9')).toBeUndefined()
+    expect(programRelease('codex', 'codex-cli 0.174.9')).toEqual({ version: '0.174.9', supported: false })
     expect(programVersion('codex', '2.1.346 (Claude Code)')).toBeUndefined()
   })
 
@@ -46,5 +52,10 @@ describe('Version eines gewählten Programms', () => {
     expect(programVersion('antigravity', '\u001b[2K\r⠋ Lade…\r\u001b[0m 1.5.30 \n')).toBe('1.5.30')
     expect(programVersion('antigravity', 'agy 1.4.2')).toBe('1.4.2')
     expect(programVersion('antigravity', 'usage: something')).toBeUndefined()
+  })
+
+  it('ein Zeilenende von Windows ist kein Zwischenstand eines Spinners (cli-aufrufe/49)', () => {
+    expect(plainOutput('Usage: agy\r\n  --model\r\n')).toBe('Usage: agy\n  --model')
+    expect(programVersion('antigravity', '1.4.2\r\n')).toBe('1.4.2')
   })
 })

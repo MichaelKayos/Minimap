@@ -1,3 +1,4 @@
+import { freeTickets } from '@tests/fakes/ticket-claims'
 import { jsonWorkflows } from '@src/main/adapters/app-data/workflow-profile'
 import { afterEach, beforeEach, vi } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -9,6 +10,7 @@ import { type Interceptors } from '@src/main/workflows/intercept/registry'
 import { absolutePath } from '@src/shared/brands'
 import type { WorkflowDefinition } from '@src/shared/workflows/model'
 import { recordingEvents } from '@tests/fakes/event-sink'
+import { emptyListing } from '@tests/fakes/workflow-library'
 
 // Eingriffe vor Lauf und Aufgabe (architecture/136) über den Monitor: Journal, Ereignisse, Wiederholen, Überspringen.
 
@@ -54,9 +56,11 @@ export function setup(interceptors?: Interceptors) {
     }
   }
   const monitor = createRunMonitor({
+    claimTicket: freeTickets,
     data: jsonWorkflows(createAppData((name) => join(folder, name))),
     environment: absolutePath('/a'),
     library: {
+      list: emptyListing,
       version: async () => ({ file: 'snapshot', definition, revision: 'one', metadata: { targetNamespace: 'test' } })
     },
     authority: () => ({ allowed: true, level: 'full', connected: true }),

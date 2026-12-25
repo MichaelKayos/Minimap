@@ -106,11 +106,9 @@ it.each([
 
 it('meldet Lese- und Schreibfehler ohne Rohtext', async () => {
   const { call, appData, log } = setup()
-  vi.spyOn(appData, 'readChecked').mockReturnValueOnce({ ok: false, reason: 'io' })
+  vi.spyOn(appData, 'read').mockReturnValueOnce({ ok: false, reason: 'io' })
   expect(await call(researchPool.list, { environment }, page)).toEqual({ reason: 'failed' })
-  vi.spyOn(appData, 'update').mockImplementation(() => {
-    throw new Error(draft.text)
-  })
+  vi.spyOn(appData, 'update').mockReturnValue({ ok: false, reason: 'io' })
   expect(await call(researchPool.create, { environment, ...draft }, page)).toEqual({ reason: 'failed' })
   expect(log).not.toHaveBeenCalled()
 })
@@ -123,8 +121,9 @@ it('erkennt einen Austausch nach der Prüfung und einen ausgelassenen Schreibvor
     .spyOn(appData, 'update')
     .mockImplementationOnce((_file, change) => {
       replacement = change(changed)
+      return { ok: false, reason: 'unchanged' }
     })
-    .mockImplementationOnce(() => {})
+    .mockReturnValueOnce({ ok: false, reason: 'unsupported-version' })
   const input = { environment, ...draft }
   expect(await call(researchPool.create, input, page)).toEqual({ reason: 'failed' })
   expect(await call(researchPool.create, input, page)).toEqual({ reason: 'failed' })
@@ -134,8 +133,8 @@ it('erkennt einen Austausch nach der Prüfung und einen ausgelassenen Schreibvor
 
 it.each(['{', '[]'])('lässt nach der Prüfung eingetroffene beschädigte Daten am Ort (%s)', async (content) => {
   const { call, appData } = setup()
-  const read = appData.readChecked
-  vi.spyOn(appData, 'readChecked').mockImplementationOnce((name) => {
+  const read = appData.read
+  vi.spyOn(appData, 'read').mockImplementationOnce((name) => {
     const initial = read(name)
     writeFileSync(file, content)
     return initial
@@ -173,7 +172,7 @@ it('verknüpft B-02 ohne Kopien je Profil und löst jede Zuordnung getrennt', as
   expect(await setup().call(researchPool.list, { environment }, page)).toEqual(both)
   await mkdir(join(home, 'anderes'))
   expect(await setup(vi.fn(), 'anderes').call(researchPool.list, { environment }, page)).toEqual({ notes: [] })
-  vi.spyOn(appData, 'update').mockImplementationOnce(() => {})
+  vi.spyOn(appData, 'update').mockReturnValueOnce({ ok: false, reason: 'unsupported-version' })
   expect(await link(mira, false)).toEqual({ reason: 'failed' })
   expect(await call(researchPool.list, { environment }, page)).toEqual(both)
   expect(await link(mira, false)).toEqual({ notes: [{ ...note, personaIds: [jan] }] })

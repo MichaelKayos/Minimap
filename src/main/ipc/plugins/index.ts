@@ -6,28 +6,38 @@
  */
 import { corePluginsWithContract, type CorePluginsWithContract } from '../../../shared/plugins/contracts'
 import { inPluginOrder } from '../../../shared/plugins/parts-by-id'
+import { azureDevOpsMain } from './azure-devops'
 import { canvasMain } from './canvas'
 import type { MainPartsById, PortsOf } from './define'
+import { diagramsMain } from './diagrams'
 import { designStudioMain } from './design-studio'
 import { studioAssistantsMain } from './studio-assistants'
 import { extensionDevelopmentMain } from './extension-development'
 import type { TracePorts } from '../../diagnostics'
 import type { GitMain } from './git'
+import { gitControlCenterMain } from './git-control-center'
 import { inboxMain } from './inbox'
 import { interactionsMain } from './interactions'
 import { systemMonitorMain } from './system-monitor'
+import { harnessDetailsMain } from './harness-details'
 import { pullRequestsMain } from './pull-requests'
+import { githubControlCenterMain } from './github-control-center'
 import { worktreesMain } from './worktrees'
 
 export function mainPlugins(traces: TracePorts, gitMain: GitMain) {
   const plugins = {
     git: gitMain,
+    'git-control-center': gitControlCenterMain,
     'system-monitor': systemMonitorMain(traces.openMonitor),
+    'harness-details': harnessDetailsMain,
     inbox: inboxMain,
     canvas: canvasMain,
+    diagrams: diagramsMain,
     worktrees: worktreesMain,
     interactions: interactionsMain,
     'pull-requests': pullRequestsMain,
+    'github-control-center': githubControlCenterMain,
+    'azure-devops': azureDevOpsMain,
     'extension-development': extensionDevelopmentMain,
     'design-studio': designStudioMain,
     'studio-assistants': studioAssistantsMain

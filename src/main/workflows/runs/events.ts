@@ -11,6 +11,7 @@ import * as v from 'valibot'
 import type { AbsolutePath } from '../../../shared/brands'
 import type { PayloadOf } from '../../../shared/contract/events'
 import type { WorkflowCheckpoint, WorkflowRun } from '../../../shared/workflows/journal'
+import { readFactsMarker } from '../../../shared/workflows/facts'
 import { automaticQuestion, triggerOf, waitSchema } from '../../../shared/workflows/triggers'
 import type { EventSink } from '../../ports/event-sink'
 
@@ -36,17 +37,22 @@ export type RunEvent =
 type Run = PayloadOf<'workflow.run-resumed'>['run']
 type Task = PayloadOf<'workflow.task-ended'>['task']
 
-/** Worauf wartende Aufträge warten: eine Frage an dich, oder ein Zeitgeber oder Ereignis des Warteknotens. */
+/**
+ * Worauf wartende Aufträge warten: eine Frage an dich, ein Zeitgeber oder Ereignis des Warteknotens, oder der Agent,
+ * dessen Ergebnis Minimap prüft (workflows/73).
+ */
 function waitingFor(run: WorkflowRun, point: WorkflowCheckpoint): Waiting {
   const kinds = point.state.pending
     .filter((pending) => pending.status === 'waiting')
     .map((pending) => {
       if (!pending.questionId || !automaticQuestion(pending.questionId)) return 'human'
+      if (readFactsMarker(pending.questionId)) return 'agent'
       const node = run.definition.nodes.find((item) => item.id === pending.nodeId)
       const wait = v.safeParse(waitSchema, node?.settings?.['wait'])
       return wait.success && wait.output.kind === 'timer' ? 'timer' : 'event'
     })
   if (!kinds.length || kinds.includes('human')) return 'human'
+  if (kinds.includes('agent')) return 'agent'
   return kinds.includes('event') ? 'event' : 'timer'
 }
 
@@ -201,6 +207,7 @@ export function runEvents(environment: AbsolutePath, run: WorkflowRun, known: nu
   const result: RunEvent[] = []
   let phase: Phase = { kind: 'active' }
   let begun = false
+  let halted = false
   run.checkpoints.forEach((point, index) => {
     const held = point.kind === 'intercepted'
     const first = !held && !begun
@@ -208,7 +215,9 @@ export function runEvents(environment: AbsolutePath, run: WorkflowRun, known: nu
       begun = true
       phase = { kind: 'active' }
     }
-    const next = held ? heldPhase(point) : phaseOf(run, point, phase)
+    // Ein Halt wartet auf niemanden (workflows/84): Der Lauf behält seine Phase.
+    halted = point.state.status === 'paused' && (halted || !!point.halt)
+    const next = held ? heldPhase(point) : halted ? phase : phaseOf(run, point, phase)
     if (index >= known) {
       if (first) result.push(started(environment, run))
       result.push(...tasksEnded(environment, run, run.checkpoints[index - 1], point))

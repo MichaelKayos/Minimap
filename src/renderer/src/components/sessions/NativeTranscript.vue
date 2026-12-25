@@ -2,8 +2,9 @@
 import { computed, ref } from 'vue'
 import { api } from '../../app/api'
 import NativeMessage from './NativeMessage.vue'
-import { renderMessageMarkdown, type LinkReferences } from '../../preview/markdown'
+import { renderMessageMarkdown, type LinkReferences } from '../../preview/markdown-message'
 import { currentLanguage, useMessages } from '../../composables/use-i18n'
+import { providerName } from '../../sessions/session-identity'
 import { grouped, type NativeRow } from '../../sessions/native-timeline'
 import NativeActivity from './NativeActivity.vue'
 import NativeExploration from './NativeExploration.vue'
@@ -87,7 +88,10 @@ const displayRows = computed(() => {
       cwd: row.cwd ?? props.cwd,
       fork: canFork(row.id),
       ...answerView(answers.value.get(row.id)),
-      author: row.kind === 'user' ? t.value.you : props.provider,
+      author:
+        row.kind === 'user'
+          ? t.value.you
+          : props.provider && providerName(props.provider, messages.value.providerSettings),
       copyLabel: copied.value === row.id ? t.value.copied : t.value.copy
     }
   })

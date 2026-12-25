@@ -20,7 +20,7 @@ import { followValue } from '../../../shared/contract/follow-value'
 import { announce } from '../composables/use-announcer'
 import { api } from '../app/api'
 import { followOnce } from '../composables/use-followers'
-import { m } from '../composables/use-i18n'
+import { startText } from '../composables/use-start-i18n'
 import { reportError } from '../errors/report-error'
 import { receiveNotice } from '../frame/window-notices'
 
@@ -78,7 +78,7 @@ export const useStartupStore = defineStore('startup', () => {
   })
   /** Der Satz zu `sessionBlock`, für Tooltips. */
   const sessionBlockText = computed(() =>
-    sessionBlock.value ? m().environment.background[sessionBlock.value] : undefined
+    sessionBlock.value ? startText().environment.background[sessionBlock.value] : undefined
   )
   /** Was gerade noch läuft, als Schlüssel der Texte. Leer: Der Statusbereich verschwindet. */
   const running = computed<BackgroundLabel[]>(() => [
@@ -93,11 +93,11 @@ export const useStartupStore = defineStore('startup', () => {
     if (next.state === 'failed') {
       problem.value = { missing: next.missing, fix: next.fix, details: next.details }
       // Das Scheitern einmal ansagen, nicht jede erneute Prüfung (ruhig statt aufdringlich).
-      if (!hadProblem) announce(m().environment.background.claudeFailed)
+      if (!hadProblem) announce(startText().environment.background.claudeFailed)
     } else if (next.state === 'ok') {
       problem.value = undefined
       troubleshooting.value = false
-      if (hadProblem) announce(m().environment.background.claudeReady)
+      if (hadProblem) announce(startText().environment.background.claudeReady)
     }
   }
 
@@ -113,7 +113,7 @@ export const useStartupStore = defineStore('startup', () => {
   async function askStartupHint(): Promise<void> {
     const hint = await api.mcpEndpoint.startupHint()
     if (!hint) return
-    const t = m().mcpServer
+    const t = startText().mcpServer
     receiveNotice({ message: t.startupPortInUse(hint.port), detail: t.startupPortInUseDetail, calm: true })
   }
 
@@ -156,7 +156,7 @@ export const useStartupStore = defineStore('startup', () => {
       return false
     }
     if (claudePending.value) {
-      announce(m().environment.background.claudePending)
+      announce(startText().environment.background.claudePending)
       return false
     }
     return true

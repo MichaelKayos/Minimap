@@ -16,3 +16,4 @@
   - Prüfung: standard · Bestehende Fälle um `minimap` erweitert · manual
 
 ## Comments
+- 2026-12-24 (Entscheidung, Nutzer): Der Eintrag in den Projektdateien heißt `minimap-app`, nicht `minimap`; sonst startet Codex aus Minimap nicht (Messung in 23, X5).

@@ -15,7 +15,7 @@ describe('Chat öffnen von außerhalb der Inbox (suche/03)', () => {
   it('öffnet die Inbox-Seite und hinterlegt Chat und Nachricht, jede Bitte neu', async () => {
     const { navigate, chats } = stores(true)
     expect(await chats.openChat('chat-1', 'nachricht-1')).toBe(true)
-    expect(navigate).toHaveBeenCalledWith([{ type: 'park' }, { type: 'page', kind: 'inbox' }])
+    expect(navigate).toHaveBeenCalledWith({ type: 'page', kind: 'inbox' })
     const first = chats.request
     expect(first).toEqual({ threadId: 'chat-1', messageId: 'nachricht-1' })
     await chats.openChat('chat-1')

@@ -9,6 +9,7 @@ import { git } from '@src/shared/contract/git'
 import { gitActions } from '@src/shared/contract/git-actions'
 import { gitBar } from '@src/shared/contract/git-bar'
 import { messagesFor } from '@src/shared/i18n'
+import { coreMessages } from '@src/shared/plugins/messages'
 import { corePlugins } from '@src/shared/plugins'
 import { gitPlugin } from '@src/shared/plugins/git'
 import { gitWithContract } from '@src/shared/plugins/git/contract'
@@ -34,9 +35,9 @@ describe('Git als feste Kern-Erweiterung (architecture/130)', () => {
   })
 
   it('ihr Katalog sind die Texte der Git-Leiste, in beiden Sprachen', () => {
-    expect(Object.keys(gitPlugin.messages.de)).toContain('gitBar')
-    expect(messagesFor('de').gitBar.toggle).toBe(gitPlugin.messages.de.gitBar.toggle)
-    expect(messagesFor('en').gitBar.toggle).toBe(gitPlugin.messages.en.gitBar.toggle)
+    expect(Object.keys(coreMessages.git.de)).toContain('gitBar')
+    expect(messagesFor('de').gitBar.toggle).toBe(coreMessages.git.de.gitBar.toggle)
+    expect(messagesFor('en').gitBar.toggle).toBe(coreMessages.git.en.gitBar.toggle)
   })
 
   it('ein gespeichertes „aus“ für `git` hat keine Wirkung, auch nicht auf `worktrees` und die Befehle', () => {

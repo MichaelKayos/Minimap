@@ -18,6 +18,18 @@ Folgen:
 - Alle Operationen von Anwendungsfall 1 haben die Wirkung `read`, also `readOnlyHint: true` (`src/shared/agent-api/mcp-face.ts:37`). Sie laufen in beiden Modi von Minimap ohne Rückfrage.
 - Für ticket 10 (Steuern, Wirkung `navigate`, `readOnlyHint: false`) gilt: Unter `never` scheitert jeder Aufruf. Unter `untrusted` fragt Codex mit `mcpServer/elicitation/request`, und der Codex-Adapter beantwortet diese Anfrage heute nicht (kein Treffer für „elicitation“ in `src/`). Ticket 10 braucht entweder eine Antwort auf diese Anfrage oder `default_tools_approval_mode`/`approval_mode` je Werkzeug in der Konfiguration (noch nicht gemessen).
 
+## Nachtrag 2026-12-25: `probe_navigate` (agenten-zugriff/10)
+
+Codex 0.175.0, `gpt-6-luna`, Windows 11, eigener Login, flüchtige Threads, Sandbox read-only. Das Werkzeug trägt die Hinweise von `open_view`: `destructiveHint: false`, `idempotentHint: true`, `openWorldHint: false`, kein `readOnlyHint`. Aufruf: `PROBE_PROMPT=navigate PROBE_MODEL=gpt-6-luna node drive.mjs <never|untrusted> <label> [extra]`, je Fall ein Lauf.
+
+| `default_tools_approval_mode` | `never` | `untrusted` |
+| --- | --- | --- |
+| nicht gesetzt | läuft, keine Rückfrage | läuft, keine Rückfrage |
+| `writes` | scheitert: „MCP tool call requires approval, but approval policy is never“ | **fragt** mit `mcpServer/elicitation/request` (`codex_approval_kind: mcp_tool_call`), läuft nach der Zusage |
+| `approve` (so setzt es Minimap im eigenen Chat) | läuft, keine Rückfrage | läuft, keine Rückfrage |
+
+Der Satz oben „Unter `never` scheitert jeder Aufruf“ gilt damit nur für `probe_write` (`destructiveHint: true`) oder mit `writes`: Ohne `readOnlyHint`, aber mit `destructiveHint: false` läuft der Aufruf.
+
 # Messung Claude Code 2.1.353 (2026-12-21, Windows 11)
 
 Aufbau: `claude -p` in einem leeren Ordner mit `--setting-sources ""`, `--mcp-config` (Server `minimap` = Probe-Server über stdio, `env` mit `${MINIMAP_AGENT_TOKEN:-}` und `${MINIMAP_AGENT_DOOR:-}`), `--strict-mcp-config`, `--allowedTools 'mcp__minimap__*'`, `--output-format stream-json`. Einmal mit `--safe-mode` (wie `isolated` in `src/main/adapters/claude-native/access.ts`), einmal ohne. Eigener Login.

@@ -131,7 +131,7 @@ const rules = (ids: readonly SkillRule[]) => ids.map((id) => `- ${SKILL_RULES[id
 export function skillText(): string {
   return `---
 name: minimap-interactions
-description: Decide when to ask the user through a Minimap page instead of the conversation, pick the level and keep the page calm and clear. Use only while the MCP server minimap-interactions is connected.
+description: Decide when to ask the user through a Minimap page instead of the conversation, pick the level and keep the page calm and clear. Use only while the MCP server minimap is connected.
 ---
 
 # Minimap interactions

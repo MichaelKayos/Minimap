@@ -28,7 +28,7 @@ const props = defineProps<{
   plan: { plan: NativePlan; draft: Draft; locked: boolean; capabilities: NativeCapabilities | undefined } | undefined
   decision: NativeSnapshot | undefined
 }>()
-defineEmits<{ retry: []; resume: []; implement: []; dismiss: [] }>()
+defineEmits<{ retry: []; resume: []; 'accept-login': []; implement: []; dismiss: [] }>()
 
 const messages = useMessages()
 const t = computed(() => messages.value.nativeChat)
@@ -66,6 +66,7 @@ const holdLabel = computed(() => (props.reading.held ? t.value.reading.resume : 
     :fallback="fallback"
     @retry="$emit('retry')"
     @resume="$emit('resume')"
+    @accept-login="$emit('accept-login')"
   />
   <NativePlanPanel v-if="plan" v-bind="plan" @implement="$emit('implement')" @dismiss="$emit('dismiss')" />
   <NativeDecision v-if="decision" :snapshot="decision" />

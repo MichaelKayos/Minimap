@@ -154,6 +154,7 @@ export const useCostsStore = defineStore('costs', () => {
     sharing,
     teamNotice,
     machineLabel,
+    loadMachineLabel,
     renameMachine,
     open,
     close,

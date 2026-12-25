@@ -84,7 +84,7 @@ export async function pinFolder({ parent, inside }) {
  * kein Fenster mehr offen ist, während der Hauptprozess weiter antwortet, und beendet sie dann selbst.
  */
 export async function restartAfterLastWindowClosed() {
-  if (!isMac) return restartApp({ afterCrash: true })
+  if (!isMac) return restartApp({ afterExit: true })
   await waitUntil(async () => (await host.window.count()) === 0, { timeoutMsg: 'Ein Fenster blieb offen.' })
   await restartApp()
 }

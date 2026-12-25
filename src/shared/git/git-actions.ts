@@ -6,6 +6,7 @@
  */
 
 import type { CommitReview } from './working-changes'
+import type { RevisionEdit } from './revision-edit'
 
 /** Ein Ziel auf dem Remote: Name des Remotes und des Branches dort. */
 interface RemoteBranch {
@@ -30,6 +31,11 @@ interface StashAt {
  * `isSafeRefName` sie annimmt.
  */
 export type GitAction =
+  | { kind: 'publish-tag'; name: string; object: string; remote: string; previous: string }
+  | { kind: 'interactive-rebase'; edit: import('./rebase-plan').RebaseEdit }
+  | { kind: 'resolve-file'; resolution: import('./conflict-blocks').ConflictResolution }
+  | { kind: 'partial-index'; selection: import('./partial-index').IndexSelection }
+  | { kind: 'revision'; edit: RevisionEdit }
   | { kind: 'stage'; paths: string[] }
   | { kind: 'unstage'; paths: string[] }
   | { kind: 'commit'; message: string; review?: CommitReview; manual?: true; publish?: { remote?: string } }
@@ -48,9 +54,9 @@ export type GitAction =
   | ({ kind: 'stash-drop'; hash?: string; proof?: string } & StashAt)
   | { kind: 'abort'; operation: OpenOperation }
   | { kind: 'continue'; operation: OpenOperation }
-  | { kind: 'fetch' }
+  | { kind: 'fetch'; source?: { remote: string; unshallow: boolean } }
   | { kind: 'pull'; mode: PullMode }
-  | { kind: 'push'; source?: CommitReview }
+  | { kind: 'push'; source?: CommitReview; through?: string }
   /** Erster Push eines Branches: `push -u <remote> <branch>` (I14). */
   | ({ kind: 'push-upstream'; source?: CommitReview } & RemoteBranch)
   /** Nur für frühere Aufträge. Der Hauptprozess verweigert Force Push ohne gebundene Freigabe. */
@@ -61,7 +67,15 @@ export type GitAction =
 export type GitActionKind = GitAction['kind']
 
 /** Die Aktionen, die sichtbar in node-pty laufen, weil Git dabei nach einer Anmeldung fragen kann (I6). */
-const VISIBLE_ACTIONS = ['fetch', 'pull', 'push', 'push-upstream', 'force-push', 'delete-remote-branch'] as const
+const VISIBLE_ACTIONS = [
+  'publish-tag',
+  'fetch',
+  'pull',
+  'push',
+  'push-upstream',
+  'force-push',
+  'delete-remote-branch'
+] as const
 
 export type VisibleAction = Extract<GitAction, { kind: (typeof VISIBLE_ACTIONS)[number] }>
 
@@ -79,6 +93,10 @@ export function isVisibleAction(action: GitAction): action is VisibleAction {
  * Branches und `stash drop` fragen nicht.
  */
 const GUARDED: Readonly<Record<GitActionKind, boolean>> = {
+  'interactive-rebase': true,
+  'resolve-file': true,
+  'partial-index': false,
+  revision: true,
   stage: false,
   unstage: false,
   commit: false,
@@ -98,6 +116,7 @@ const GUARDED: Readonly<Record<GitActionKind, boolean>> = {
   pull: true,
   push: false,
   'push-upstream': false,
+  'publish-tag': false,
   'force-push': false,
   'delete-remote-branch': false
 }

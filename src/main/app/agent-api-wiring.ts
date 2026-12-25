@@ -16,6 +16,7 @@
  */
 import {
   createCallerOf,
+  operationsOfRun,
   createClientTokens,
   holderId,
   holderNameOf,
@@ -26,6 +27,8 @@ import {
 } from '../agent-api'
 import type { McpEndpoint } from '../mcp-endpoint'
 import type { AgentDoorHost } from '../ports/agent-api-door'
+import type { AbsolutePath } from '../../shared/brands'
+import type { AutopilotProposals } from '../ports/autopilot-proposals'
 import type { AgentDoorState } from '../../shared/agent-api/door-state'
 import type { ClientTokenFile } from '../ports/client-tokens'
 import type { Logger } from '../ports/logger'
@@ -36,10 +39,11 @@ import { agentDoor as agentDoorContract } from '../../shared/contract/agent-door
 import { pathPlatformFor, sameFolder, type PathPlatform } from '../../shared/path-containment'
 import { clientTokenRowsIn } from '../ipc/routes/client-tokens'
 import { composeAccess } from './access-parts'
-import { composeAgentApi, gateWhileOn } from './agent-api-parts'
+import { composeAgentApi, gateWhileOn, minimapSwitch } from './agent-api-parts'
 import { composeAgentDoor } from './agent-door-parts'
 
-type AccessSources = Omit<Parameters<typeof composeAccess>[0], 'nameOf' | 'clientsIn'>
+type ShowParts = Parameters<typeof composeAgentApi>[0]['show']
+type AccessSources = Omit<Parameters<typeof composeAccess>[0], 'nameOf' | 'clientsIn'> & { files: ShowParts['files'] }
 
 interface AgentApiSources {
   endpoint: Pick<McpEndpoint, 'mount'>
@@ -47,6 +51,8 @@ interface AgentApiSources {
   clientTokenFile: ClientTokenFile
   views: Parameters<typeof composeAgentApi>[0]['views']
   capture: Parameters<typeof composeAgentApi>[0]['capture']
+  /** Der Weg einer Aktion des Steuerns zu einem Fenster (`AppWindows.steering`, agenten-zugriff/10). */
+  steering: ShowParts['steering']
   log: Pick<Logger, 'error'>
   /**
    * Die lokale Tür (`AppParts.agentDoorHost`) und der Ordner der Nutzerdaten, in dem ihre Datei liegt. Ohne Fenster
@@ -91,12 +97,16 @@ function announced(
 }
 
 export function composeAgentApiWiring(
-  sources: AccessSources,
+  { operations, ...sources }: AccessSources & Pick<Parameters<typeof composeAgentApi>[0], 'operations'>,
   api: AgentApiSources
 ): ReturnType<typeof composeAccess> & {
   gate: AgentApiGate
   clientTokens: ClientTokens
+  /** Nimmt den Dienst der Vorschläge an; er entsteht erst mit den Routen (workflows/78). */
+  connectProposals(service: AutopilotProposals): void
   doorVariables(): Record<string, string>
+  /** Die Operationen, die ein eigener Lauf in dieser Umgebung jetzt hat; mit ausgeschaltetem Schalter keine. */
+  operationsIn(environment: AbsolutePath): readonly string[]
   agentDoor: { state(): AgentDoorState }
 } {
   // `access` steht erst nach dem Register; widerrufen wird ein Token frühestens aus der Oberfläche.
@@ -106,9 +116,11 @@ export function composeAgentApiWiring(
     now: () => Date.now()
   })
   const platform = pathPlatformFor(sources.platform)
+  const nameOf = holderNameOf(() => clients.list(), holderId)
+  let proposals: AutopilotProposals | undefined
   const composed = composeAccess({
     ...sources,
-    nameOf: holderNameOf(() => clients.list(), holderId),
+    nameOf,
     clientsIn: (environment) =>
       clients
         .list()
@@ -125,8 +137,11 @@ export function composeAgentApiWiring(
       settings: sources.settings,
       access: composed.access,
       callerOf,
+      operations,
       views: api.views,
-      capture: api.capture
+      capture: api.capture,
+      show: { steering: api.steering, files: sources.files, nameOf },
+      autopilots: { proposals: () => proposals, nameOf }
     })
   )
   const doorAt = api.door
@@ -135,7 +150,7 @@ export function composeAgentApiWiring(
     sources.own(
       composeAgentDoor({
         // Die Tür folgt dem Schalter `mcpServerMinimap` bei jedem Aufruf, wie der Server am Endpunkt.
-        gate: gateWhileOn(gate, () => sources.settings.get('mcpServerMinimap')),
+        gate: gateWhileOn(gate, minimapSwitch(sources.settings)),
         sessions: api.sessionTokens,
         clients,
         userData: doorAt.userData,
@@ -154,8 +169,10 @@ export function composeAgentApiWiring(
     ...composed,
     agentAccess: { ...composed.agentAccess, glance },
     gate,
+    connectProposals: (service) => void (proposals = service),
     clientTokens: announced(clients, composed, sources.registry, platform),
     doorVariables: () => door?.variables() ?? {},
+    operationsIn: (environment) => operationsOfRun(gate, environment),
     // Ohne Tür gibt es kein Fenster, das nach ihr fragt.
     agentDoor: { state: () => door?.state() ?? { state: 'opening' } }
   }

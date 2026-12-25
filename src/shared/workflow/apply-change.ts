@@ -241,7 +241,8 @@ export function applyTicketChange(
 
 /** Was ein neues Ticket mitbringt. `bug`: die Angaben eines Bugs, je ein Abschnitt; `images` nur dazu. */
 export interface NewTicket {
-  feature: string
+  /** Der Ordnername; `null`: ohne Feature, dann im Feature „Ohne Feature“ (`ensureWithoutFeature`). */
+  feature: string | null
   title: string
   type: string
   description: string

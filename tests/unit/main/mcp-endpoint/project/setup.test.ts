@@ -339,7 +339,7 @@ describe('Dateien in einem Ordner des Agenten', () => {
 
   it('liegt nach dem Fehlschlag etwas im Ordner, bleibt er; gelöscht wird nie rekursiv', async () => {
     // `remove` (auch rekursiv) steht der Einrichtung gar nicht zur Verfügung (`ProjectSetupSources.files`); dass
-    // `removeEmptyFolder` keinen vollen Ordner löscht, prüft der Test des Adapters (`text-files.test.ts`).
+    // `removeEmptyFolder` keinen vollen Ordner löscht, prüft der Test des Adapters (`text-files.platform.test.ts`).
     const { project, folders, removeEmptyFolder } = failingWrite('.codex', { full: true })
     expect(await setUpMissing(project, '.codex/config.toml')).toEqual({ reason: 'write-failed' })
     expect(removeEmptyFolder).toHaveBeenCalledWith(ROOT, '.codex')

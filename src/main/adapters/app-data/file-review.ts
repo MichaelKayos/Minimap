@@ -11,7 +11,7 @@ export function fileReviews(data: AppData) {
   const file = APP_FILES.fileReviews
   /** `null` nur, wenn nichts gespeichert ist. Nicht lesbar heißt nicht leer: Sonst überschriebe der nächste Stand die Abnahmen. */
   function read(root: string, scope: Scope): FileReview | null | typeof unavailable {
-    const stored = data.readChecked(file)
+    const stored = data.read(file)
     if (!stored.ok) return unavailable
     const value = stored.value?.[key(root, scope)]
     if (value === undefined) return null
@@ -19,20 +19,8 @@ export function fileReviews(data: AppData) {
     return result.success ? result.output : unavailable
   }
   return {
-    read(root: string, scope: Scope) {
-      try {
-        return read(root, scope)
-      } catch {
-        return unavailable
-      }
-    },
-    save(root: string, change: Scope & { state: FileReview }) {
-      try {
-        if (!data.readChecked(file).ok) return false
-        return data.setKey(file, key(root, change), change.state) !== false
-      } catch {
-        return false
-      }
-    }
+    read,
+    save: (root: string, change: Scope & { state: FileReview }) =>
+      data.read(file).ok && data.setKey(file, key(root, change), change.state).ok
   }
 }

@@ -4,8 +4,8 @@
  * Produktintegration gilt der Exportvertrag von Ticket 24“). Rein: aus der gemerkten Fassung, nie aus der Oberfläche.
  *
  * - Modell-JSON ist das Modell selbst (`c4ModelJson`), so wie der C4-Editor es einfügen kann.
- * - SVG zeigt eine Sicht mit demselben Layout wie der Baustein (`layout.ts`): Kästen, Grenzen, Pfeile, Aktionen. Ohne
- *   Skript, ohne Verweis, ohne fremde Schrift; jeder Text des Agenten ist maskiert.
+ * - SVG zeigt eine Sicht, angeordnet und gezeichnet wie die Bilder ohne App (`src/shared/diagrams/`). Ohne Skript, ohne
+ *   Verweis, ohne fremde Schrift; jeder Text des Agenten ist maskiert.
  * - Der Bericht ist ein Abschnitt der HTML-Datei aus Ticket 24: dieselbe Sicht als eingebettetes SVG, die Belege nach
  *   Zustand und die Hinweise, jeweils mit Namen und ID. Eine Exportdatei hat keine freigegebene Kopie, darum ist dort jeder Beleg
  *   ungeprüft: Sie behauptet nichts, was sie nicht selbst zeigen kann.
@@ -13,23 +13,20 @@
 import * as v from 'valibot'
 import { c4Evidence, EVIDENCE_STATES, evidenceGroups, type EvidenceState } from '../c4/evidence'
 import { c4Findings, type C4FindingKind } from '../c4/findings'
-import { layoutC4View } from '../c4/layout'
 import { c4ModelJson, readC4Model } from '../c4/read'
 import { resolveC4View, type C4ResolvedView } from '../c4/resolve'
-import type { C4ElementKind, C4Model, C4ViewKind } from '../c4/model'
+import type { C4Model } from '../c4/model'
+import type { DiagramWords } from '../../diagrams/diagram-type'
+import { drawPicture } from '../../diagrams/picture'
+import { openC4Model } from '../../diagrams/types/c4'
 
 /** Die Wörter des Architekturexports aus dem Katalog. */
-export interface ArchitectureExportWords {
-  elementKind: Readonly<Record<C4ElementKind, string>>
-  viewKind: Readonly<Record<C4ViewKind, string>>
-  assumption: string
-  stepped(step: number, text: string): string
+export interface ArchitectureExportWords extends DiagramWords {
   view: string
   evidenceHeading: string
   findingsHeading: string
   evidence: Readonly<Record<EvidenceState, string>>
   kinds: Readonly<Record<C4FindingKind, string>>
-  revision(revision: string): string
 }
 
 const ESCAPES: Readonly<Record<string, string>> = {
@@ -58,68 +55,21 @@ export function exportViewOf(model: C4Model, viewId?: string): C4ResolvedView | 
 /** Das Modell als JSON-Datei. */
 export const modelExportJson = (model: C4Model): string => `${c4ModelJson(model)}\n`
 
-/** Kürzt einen Text für einen festen Kasten; der ganze Text steht im Titel des Kastens. */
-const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 1)}…` : text)
-
-const STYLE =
-  'text{font:12px system-ui,sans-serif;fill:#1d1d1f}.muted{fill:#555}.box{fill:#fff;stroke:#1d1d1f}' +
-  '.group{fill:none;stroke:#888;stroke-dasharray:6 4}.line{fill:none;stroke:#555}.label{fill:#f4f4f5}'
-
-/** Eine Sicht als eigenständiges SVG. */
-export function c4Svg(model: C4Model, shown: C4ResolvedView, words: ArchitectureExportWords): string {
-  const layout = layoutC4View(model, shown)
-  const elements = new Map(model.elements.map((element) => [element.id, element]))
-  const text = (x: number, y: number, body: string, kind = '') =>
-    `<text x="${x}" y="${y}"${kind && ` class="${kind}"`}>${escapeXml(body)}</text>`
-  const groups = layout.groups.flatMap((group) => {
-    const element = elements.get(group.id)
-    if (!element) return []
-    return [
-      `<rect class="group" x="${group.x}" y="${group.y}" width="${group.width}" height="${group.height}"/>`,
-      text(group.head.x + 8, group.head.y + 16, clip(element.label, 40)),
-      text(group.head.x + 8, group.head.y + 32, words.elementKind[element.kind], 'muted')
-    ]
-  })
-  const boxes = layout.boxes.flatMap((box) => {
-    const element = elements.get(box.id)
-    if (!element) return []
-    const kind = `${words.elementKind[element.kind]}${element.source === undefined ? ` · ${words.assumption}` : ''}`
-    return [
-      `<g><title>${escapeXml(element.label)}</title>`,
-      `<rect class="box" x="${box.x}" y="${box.y}" width="${box.width}" height="${box.height}" rx="6"/>`,
-      text(box.x + 10, box.y + 20, clip(kind, 30), 'muted'),
-      text(box.x + 10, box.y + 40, clip(element.label, 26)),
-      ...(element.technology === undefined
-        ? []
-        : [text(box.x + 10, box.y + 58, clip(element.technology, 28), 'muted')]),
-      text(box.x + 10, box.y + 80, clip(element.description, 28)),
-      '</g>'
-    ]
-  })
-  const edges = layout.edges.flatMap((edge) => {
-    const link = shown.links[edge.index]
-    if (!link) return []
-    const action = link.step === undefined ? link.relation.label : words.stepped(link.step, link.relation.label)
-    const points = edge.points.map(([x, y]) => `${x},${y}`).join(' ')
-    const { label } = edge
-    return [
-      `<polyline class="line" points="${points}" marker-end="url(#arrow)"/>`,
-      `<rect class="label" x="${label.x}" y="${label.y}" width="${label.width}" height="${label.height}"/>`,
-      text(label.x + 4, label.y + 18, clip(action, 22)),
-      text(label.x + 4, label.y + 36, `[${clip(link.relation.protocol, 20)}]`, 'muted')
-    ]
-  })
-  const title = `${words.viewKind[shown.view.kind]} · ${shown.view.title}`
-  return [
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${layout.width}" height="${layout.height}" viewBox="0 0 ${layout.width} ${layout.height}" role="img">`,
-    `<title>${escapeXml(title)}</title><style>${STYLE}</style>`,
-    '<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">',
-    '<path d="M0,0 L10,5 L0,10 z" fill="#555"/></marker></defs>',
-    ...groups,
-    ...edges,
-    ...boxes,
-    '</svg>'
-  ].join('')
+/**
+ * Eine Sicht als eigenständiges SVG mit Legende, vom selben Zeichner wie die Bilder ohne App; hell, für jedes Papier.
+ * `undefined`: Das Modell lässt sich nicht zeichnen.
+ */
+export async function c4Svg(
+  model: C4Model,
+  { view }: C4ResolvedView,
+  words: ArchitectureExportWords,
+  bare = false
+): Promise<string | undefined> {
+  const diagram = openC4Model(model)
+  if (!diagram) return undefined
+  const target = { diagram, view, focus: [] }
+  const picture = await drawPicture(target, { words, theme: 'light', revision: model.revision, bare })
+  return 'reason' in picture ? undefined : picture.svg
 }
 
 const list = (items: readonly string[]) =>
@@ -146,7 +96,13 @@ function namesOf(model: C4Model) {
 }
 
 /** Der Abschnitt des Offline-Berichts: Sicht als SVG, Belege nach Zustand, Hinweise mit Namen und IDs. */
-export function architectureReportHtml(model: C4Model, shown: C4ResolvedView, words: ArchitectureExportWords): string {
+export async function architectureReportHtml(
+  model: C4Model,
+  shown: C4ResolvedView,
+  words: ArchitectureExportWords
+): Promise<string | undefined> {
+  const svg = await c4Svg(model, shown, words, true)
+  if (svg === undefined) return undefined
   const evidence = c4Evidence(model, undefined)
   const groups = evidenceGroups(evidence)
   const names = namesOf(model)
@@ -166,7 +122,7 @@ export function architectureReportHtml(model: C4Model, shown: C4ResolvedView, wo
   return [
     `<section><h2>${escapeXml(words.view)}</h2>`,
     `<p class="meta">${escapeXml(words.revision(model.revision))}</p>`,
-    `<figure>${c4Svg(model, shown, words)}</figure></section>`,
+    `<figure>${svg}</figure></section>`,
     `<section><h2>${escapeXml(words.evidenceHeading)}</h2>${list(evidenceRows)}</section>`,
     `<section><h2>${escapeXml(words.findingsHeading)}</h2>${list(findings)}</section>`
   ].join('')

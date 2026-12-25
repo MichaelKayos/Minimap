@@ -164,12 +164,12 @@ Regeln (Vorbild Prüftab, design-studio/20):
 - **Name des Clients ist unbelegt:** `clientInfo` nennt der Client selbst. Jedes Programm mit dem Token kann sich „Claude Code“ nennen. Die Rückfrage zeigt deshalb auch Ordner und Zeit des Verbindens und bindet den Zugriff an die eine MCP-Sitzung, nicht an den Namen.
 - **Läuft ab:** Vorgabe 15 Minuten für Sehen und Steuern, Ansicht bis zum Ende der Identität (E4).
 - **Sichtbar und widerrufbar:** In der Statusleiste steht als Wort, wer gerade sieht oder steuert („Claude Code sieht mit“, „Codex steuert“). Ein Klick zeigt die Liste mit „Beenden“. Dieselbe Liste steht in der Überwachung der Gruppe „MCP-Server“. Jeder Blick und jede Aktion steht im Verlauf der Aufrufe.
-- **Nutzer hat Vorrang:** Während Steuern unterbricht jede Eingabe des Nutzers im Fenster den Zugriff für eine kurze Zeit (Grund `user-active`), wie die Übernahme bei Skydive. Der Agent wartet oder fragt erneut.
+- **Nutzer hat Vorrang:** Während Steuern unterbricht jede Eingabe des Nutzers im Fenster den Zugriff für eine kurze Zeit (Grund `user-active`), wie die Übernahme bei Skydive. Der Agent wartet oder fragt erneut. Gebaut mit Ticket 10 ist der leise Vorschlag nach E5 statt `user-active`; der Grund bleibt im Katalog, kein Handler meldet ihn.
 - **Geschlossene Gründe:** `no-access`, `access-pending`, `access-expired`, `access-revoked`, `outside-scope` (Datei außerhalb, Fenster einer anderen Umgebung), `no-window`, `window-hidden`, `capture-failed`, `user-active`, `app-not-running`.
 
 ### Ruhige Oberfläche
 
-- Eine Aktion des Agenten wechselt die Ansicht nur, wenn das Fenster nicht gerade den Fokus mit Eingabe hat (E5). Sonst erscheint sie als leiser Vorschlag („Codex möchte öffnen: Board · sessions“) mit „Öffnen“.
+- Eine Aktion des Agenten wechselt die Ansicht nur, wenn das Fenster nicht gerade den Fokus mit Eingabe hat (E5). Sonst erscheint sie als leiser Vorschlag („Codex möchte öffnen: Board · sessions“) mit „Öffnen“. Als Eingabe zählt auch, was der Nutzer in den letzten zwei Sekunden mit Zeiger, Rad oder Tasten tat.
 - Keine Systemmeldung, kein Ton, kein Blinken. Der Zustand steht als Wort in der Statusleiste.
 - Ein Rahmen um das Fenster beim Steuern (wie bei Skydive) ist eine Option für den Clickdummy (04), keine Vorgabe.
 
@@ -197,16 +197,18 @@ Skydive ist eine Funktion der ChatGPT-Desktop-App, beschrieben in den Codex-Doku
 - **E9 Native Sessions:** Die Richtung ist durch das Leitbild entschieden: Minimap-Agenten nutzen die API, also bekommen ihre Sessions sie. Offen bleibt nur der Weg: Ausnahme von der leeren `--mcp-config` oder die CLI mit Token je Session.
 - **E10 Skydive und Geheimnisse:** Soll Minimap einen Schalter „Fenster vor Aufnahmen schützen“ (`setContentProtection`) anbieten? Er sperrt auch Skydive, Bildschirmfreigaben und Screenshots des Nutzers. Vorschlag: nicht als Vorgabe, höchstens als Einstellung.
 
-## Bezug zu #115 (Epic Agent Harness)
+## Bezug zu #115 (Agent Harness)
+
+Stand 23. Dezember 2026.
 
 | Anliegen | Zuständig | Hier |
 | --- | --- | --- |
-| Werkzeuge in nativen Claude-Sessions, `--safe-mode` | agentenwerkzeuge/04 (mit Sicherheitsprüfung) | agenten-zugriff/11: Turns ohne `--safe-mode`, Einstellung `claudeSafeMode` (Vorgabe aus) setzt ihn wieder (Entscheidung des Nutzers vom 2026-12-21) |
-| Register der Werkzeuge | ADR 0034 für Minimaps eigene; agentenwerkzeuge/03 für gebaute und fremde | Katalog `src/shared/agent-api/catalog.ts` |
-| Recht eines Werkzeugs | agentenwerkzeuge/02 | Die Stufe des Aufrufers (Aus, Ansicht, Sehen, Steuern) ist sein Recht in der Schnittmenge |
+| Werkzeuge in nativen Claude-Sessions, `--safe-mode` | dieser Bereich; agentenwerkzeuge/04 entfällt | [11](issues/11-native-sessions-blick-und-werkzeuge.md): Turns ohne `--safe-mode`, Einstellung `claudeSafeMode` (Vorgabe aus) setzt ihn wieder (Entscheidung des Nutzers vom 2026-12-21). Sicherheitsprüfung in [23](issues/23-spike-zustellung-des-einen-servers.md), Zustellung in [27](issues/27-ein-zustellweg-je-anbieter.md) |
+| Register der Werkzeuge | ADR 0034 und 0047; agentenwerkzeuge/03 entfällt | Katalog `src/shared/agent-api/catalog.ts` |
+| Von Agenten gebaute Werkzeuge | [agentenwerkzeuge/02](../agentenwerkzeuge/issues/02-rechte-eines-werkzeugs-grillen.md) (offene Frage) | Die Stufe des Aufrufers (Aus, Ansicht, Sehen, Steuern) begrenzt jedes Werkzeug |
 | Grenzen unbeaufsichtigter Läufe | laufgrenzen | Zugriff begrenzt Aufrufer, nicht Läufe |
-| Umgebung gestarteter Sessions | security/11 | `MINIMAP_AGENT_TOKEN`, `MINIMAP_CLIENT_TOKEN` (`secret`), `MINIMAP_AGENT_DOOR` in `ENV_HANDOFFS` |
-| Schema der Identität | agents-actors-and-personas/68 | `Caller`, `AgentId`, `ClientId` sind ein gebauter Verbraucher; der fremde Client ist eine weitere Art von Akteur |
+| Umgebung gestarteter Sessions | security/12 | `MINIMAP_AGENT_TOKEN`, `MINIMAP_CLIENT_TOKEN` (`secret`), `MINIMAP_AGENT_DOOR` in `ENV_HANDOFFS` |
+| Identität | [agents-actors-and-personas/68](../agents-actors-and-personas/issues/68-gemeinsames-schema-fuer-identitaet.md) (zurückgestellt, Empfehlung: nur eine Zuordnungstabelle) | `Caller`, `AgentId`, `ClientId` gelten nur für die Agenten-API |
 
 ## Nicht im Umfang
 

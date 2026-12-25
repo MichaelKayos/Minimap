@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { CALL_REFUSALS } from '@src/shared/cli-calls/types'
 import { messagesFor } from '@src/shared/i18n'
 import { startReasonWord } from '@src/renderer/src/sessions/native-start-reason'
 
@@ -65,3 +66,12 @@ describe('startReasonWord: der Grund im Dialog „Neue Session“ als Wort', () 
     )
   })
 })
+
+it.each(CALL_REFUSALS.filter((reason) => reason !== 'not-installed'))(
+  'nennt %s im Dialog mit seinem Wort (cli-aufrufe/53)',
+  (reason) => {
+    const texts = messagesFor('de')
+    for (const claude of [true, false])
+      expect(startReasonWord(reason, texts, claude)).toBe(texts.failures.refusals[reason])
+  }
+)

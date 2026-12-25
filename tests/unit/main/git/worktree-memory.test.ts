@@ -3,11 +3,16 @@ import { describe, expect, it, vi } from 'vitest'
 import { createWorktreeMemory } from '@src/main/git/worktree-memory'
 import type { PathPlatform } from '@src/shared/path-containment'
 import { fakeAppData } from '@tests/fakes/app-data'
+import type { AppData } from '@src/main/ports/app-data'
 
-function memoryOf(stored: unknown, read = () => stored, platform: PathPlatform = 'posix') {
-  const setKey = vi.fn()
+function memoryOf(stored: unknown, readable = true, platform: PathPlatform = 'posix') {
+  const setKey = vi.fn<AppData['setKey']>(() => ({ ok: true }))
   const log = { error: vi.fn() }
-  const appData = fakeAppData({ read, setKey })
+  const appData = fakeAppData({
+    read: () =>
+      readable ? { ok: true, value: stored as Record<string, unknown> | undefined } : { ok: false, reason: 'io' },
+    setKey
+  })
   return { memory: createWorktreeMemory(jsonWorktrees(appData), log, platform), setKey, log }
 }
 
@@ -80,9 +85,7 @@ describe('Gedächtnis der Worktrees im Benutzerdatenordner', () => {
   })
 
   it('eine unlesbare Datei gilt als leer und steht im Protokoll', () => {
-    const { memory, log } = memoryOf(undefined, () => {
-      throw new Error('gesperrt')
-    })
+    const { memory, log } = memoryOf(undefined, false)
     expect(memory.recall('/repo', '/wt', 'b')).toEqual({ hadCommits: false })
     expect(log.error).toHaveBeenCalledWith('worktrees.read', 'io')
   })
@@ -184,9 +187,7 @@ describe('Port-Block je Worktree (worktree-management/07)', () => {
 
   it('kann die Datei nicht geschrieben werden, gilt der Block bis zum Beenden trotzdem', () => {
     const { memory, setKey, log } = memoryOf({})
-    setKey.mockImplementation(() => {
-      throw new Error('voll')
-    })
+    setKey.mockReturnValue({ ok: false, reason: 'io' })
     expect(memory.portBaseOf('/repo', '/repo.worktrees/a')).toBe(41000)
     expect(memory.portBaseOf('/repo', '/repo.worktrees/a')).toBe(41000)
     expect(log.error).toHaveBeenCalled()

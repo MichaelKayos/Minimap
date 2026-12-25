@@ -1,0 +1,46 @@
+name: Code-Dokumentation
+
+# Baut die Website aus Doc-Kommentaren und docs/ (docs/howto/code-dokumentieren.md) und legt sie als Artefakt ab. Ein Link
+# ins Leere macht den Lauf rot. Nicht Teil von „CI grün“: Der Bau dauert länger als die Prüfungen eines Pull Requests, darum
+# läuft er dort nur, wenn sich Werkzeug oder Dokumente ändern. Nichts wird veröffentlicht.
+on:
+  push:
+    branches: [main]
+    paths: ['src/**', 'docs/**', 'GLOSSARY.md', 'scripts/code-doku/**', 'scripts/lib/doc-comments.mjs']
+  pull_request:
+    paths:
+      - docs/**
+      - GLOSSARY.md
+      - scripts/code-doku/**
+      - scripts/lib/doc-comments.mjs
+      - .github/workflows/code-doku.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: code-doku-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  code-doku:
+    name: Code-Dokumentation bauen
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run code-doku
+      - uses: actions/upload-artifact@v7
+        with:
+          name: code-doku
+          path: dist/code-doku/
+          if-no-files-found: error
+          retention-days: 14

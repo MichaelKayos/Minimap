@@ -4,6 +4,7 @@ import { openView } from '@tests/unit/builders'
 import { setShare, split, type Layout } from '@src/renderer/src/frame/layout'
 import { arrange, type DividerBox } from '@src/renderer/src/sessions/split-view'
 import { useViewStore } from '@src/renderer/src/stores/view'
+import { useViewPanesStore } from '@src/renderer/src/stores/view-panes'
 import SplitDivider from '@src/renderer/src/components/frame/SplitDivider.vue'
 
 const sharesOf = (layout: Layout | undefined): number[] | undefined =>
@@ -108,25 +109,25 @@ describe('SplitDivider', () => {
   })
 
   it('zeigt beim Ziehen den Schild und die Klasse „moving“, und das Loslassen beendet es', async () => {
-    const { wrapper, mainView } = mountDivider(50)
+    const { wrapper } = mountDivider(50)
     const separator = wrapper.get('[role="separator"]')
     ;(separator.element as HTMLElement).setPointerCapture = () => {}
     expect(wrapper.find('.divider-shield').exists()).toBe(false)
     await separator.trigger('pointerdown', { button: 0, pointerId: 1 })
-    expect(mainView.dividerMoving).toBe(true)
+    expect(useViewPanesStore().dividerMoving).toBe(true)
     expect(wrapper.find('.divider-shield').exists()).toBe(true)
     expect(wrapper.get('[role="separator"]').classes()).toContain('moving')
     await wrapper.get('[role="separator"]').trigger('pointerup')
-    expect(mainView.dividerMoving).toBe(false)
+    expect(useViewPanesStore().dividerMoving).toBe(false)
     expect(wrapper.find('.divider-shield').exists()).toBe(false)
   })
 
   it('beendet das Ziehen, wenn die Teilung mitten darin endet', async () => {
-    const { wrapper, mainView } = mountDivider(50)
+    const { wrapper } = mountDivider(50)
     const separator = wrapper.get('[role="separator"]')
     ;(separator.element as HTMLElement).setPointerCapture = () => {}
     await separator.trigger('pointerdown', { button: 0, pointerId: 1 })
     wrapper.unmount()
-    expect(mainView.dividerMoving).toBe(false)
+    expect(useViewPanesStore().dividerMoving).toBe(false)
   })
 })

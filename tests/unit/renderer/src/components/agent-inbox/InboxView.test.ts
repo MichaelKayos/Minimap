@@ -302,7 +302,7 @@ describe('Inbox lesen', () => {
     expect(ctrlF().defaultPrevented).toBe(false)
     expect(document.activeElement).not.toBe(search.element)
 
-    await useViewStore(pinia).navigate([{ type: 'park' }, { type: 'page', kind: 'inbox' }])
+    await useViewStore(pinia).navigate({ type: 'page', kind: 'inbox' })
     const field = document.createElement('input')
     document.body.append(field)
     expect(ctrlF(field).defaultPrevented).toBe(true)

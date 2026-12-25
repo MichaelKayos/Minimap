@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { isFastlane } from '../../../../shared/pr-labels'
+import { githubOf } from '../../../../shared/pr-platform'
 import type { PullRequest } from '../../../../shared/pull-requests'
 import { usePrMessages } from '../../composables/use-pr-messages'
 import type { usePrRanking } from '../../composables/use-pr-ranking'
 import { usePullRequestsStore } from '../../stores/pull-requests'
-import { active, nameOf } from '../../pull-requests/list'
+import { active, nameOf, prState } from '../../pull-requests/list'
 import { useSidebarActions } from '../../composables/use-sidebar-actions'
 import PrSchedule from './PrSchedule.vue'
 import AppIcon from '../ui/AppIcon.vue'
@@ -27,14 +29,13 @@ const expanded = computed(() => editing.value === props.pr.id && rankable.value)
 const first = computed(() => busy.value || peers(props.pr)[0] === props.pr.id)
 const last = computed(() => busy.value || peers(props.pr).at(-1) === props.pr.id)
 const subtitle = computed(() =>
-  [props.context, props.pr.assignees.join(', ') || props.pr.github?.author].filter(Boolean).join(' · ')
+  [props.context, props.pr.assignees.join(', ') || props.pr.platform?.author].filter(Boolean).join(' · ')
 )
+const fastlane = computed(() => isFastlane(githubOf(props.pr)?.labels ?? []))
 const status = computed(() => {
-  const p = props.pr
-  if (p.merged) return m.value.merged
-  if (p.closed) return m.value.closed
-  if (!p.github) return m.value.unpublished
-  return p.github.draft ? m.value.draft : m.value.open
+  const platform = props.pr.platform && m.value.platforms[props.pr.platform.kind]
+  const lane = fastlane.value && t.value.workflow.features.fastlane
+  return [platform, m.value[prState(props.pr)], lane].filter(Boolean).join(' · ')
 })
 </script>
 <template>

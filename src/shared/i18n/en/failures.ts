@@ -1,3 +1,4 @@
+import { callRefusals, sessionRefusals } from './call-refusals'
 import type { HostApp } from '../../session'
 import type { FailuresMessages } from '../de/failures'
 
@@ -7,6 +8,7 @@ const hostApps: Record<HostApp, string> = {
 }
 
 export const failures: FailuresMessages = {
+  refusals: { ...callRefusals, ...sessionRefusals },
   profileFileType: 'Unexpected file type in the profile.',
   providerRegistry: {
     chat: 'The chat instance is missing.',
@@ -15,6 +17,8 @@ export const failures: FailuresMessages = {
   },
   common: {
     launchDenied: 'Launch approval is no longer valid.',
+    signedOut: 'Signed out. Sign in to the account under Settings → Accounts.',
+    accountUnread: 'The sessions of this account cannot be read right now.',
     removingWorktree: 'This worktree is reserved for removal. The session cannot start here.',
     unknown: 'Unknown error.',
     unexpected: 'That did not work. The log has details.',

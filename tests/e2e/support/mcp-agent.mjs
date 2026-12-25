@@ -43,8 +43,8 @@ export async function agentCall(server, tool, input = {}) {
 }
 
 /**
- * Wie `agentCall`, aber wiederholt, solange der Server abweist: Bis die App die Session kennt, ist die Identität
- * noch nicht gebunden; Claude Code fragt dann auch noch einmal.
+ * Wie `agentCall`, aber wiederholt, solange der Server abweist oder nicht antwortet: Bis die App die Session kennt,
+ * wartet ein Aufruf an der Tür; Claude Code fragt nach seiner Zeitgrenze auch noch einmal.
  */
 export function agentCallOnceBound(server, tool, input = {}) {
   return waitUntil(

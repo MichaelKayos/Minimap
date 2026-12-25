@@ -1,16 +1,22 @@
 <script setup lang="ts">
-import {
-  inboxProfileEfforts,
-  inboxProfileModels,
-  type InboxProfileFields
-} from '../../../../shared/agent-inbox/profile-edit'
+import { computed } from 'vue'
+import { inboxProfileModels, type InboxProfileFields } from '../../../../shared/agent-inbox/profile-edit'
 import type { SessionTemplate } from '../../../../shared/workflow/templates'
-import { useMessages } from '../../composables/use-i18n'
+import { useInboxProfileMessages } from '../../composables/use-inbox-profile-messages'
 defineProps<{ templates: SessionTemplate[] }>()
 const fields = defineModel<InboxProfileFields>({ required: true })
-import { useGeminiModels } from '../../composables/use-gemini-models'
-const gemini = useGeminiModels(() => fields.value.provider === 'gemini')
-const t = useMessages()
+import { offeredEfforts } from '../../agent-inbox/profiles'
+import { useOfferedModels } from '../../composables/use-offered-models'
+const offered = useOfferedModels(() => fields.value.provider)
+const t = useInboxProfileMessages()
+/** Ein gespeichertes Modell bleibt wählbar, auch wenn die CLI es gerade nicht nennt. */
+const models = computed(() => {
+  const { model, provider } = fields.value
+  const words = t.value.inboxProfile.models
+  if (provider !== 'gemini' && provider !== 'codex') return inboxProfileModels.map((id) => ({ id, label: words[id] }))
+  const known = model === 'default' || offered.value.includes(model) ? offered.value : [model, ...offered.value]
+  return [{ id: 'default', label: words.default }, ...known.map((id) => ({ id, label: id }))]
+})
 function selectTemplate(event: Event): void {
   if (event.target instanceof HTMLSelectElement) fields.value.template = event.target.value || undefined
 }
@@ -19,22 +25,16 @@ function selectTemplate(event: Event): void {
   <details>
     <summary>{{ t.inboxProfile.advanced }}</summary>
     <div class="triple">
-      <label class="field">
+      <label v-if="fields.provider !== 'ollama'" class="field">
         <span class="caption">{{ t.inboxProfile.model }}</span>
-        <select v-if="fields.provider === 'gemini'" v-model="fields.model">
-          <option value="default">{{ t.inboxProfile.models.default }}</option>
-          <option v-for="id in gemini" :key="id" :value="id">{{ id }}</option>
-        </select>
-        <select v-else v-model="fields.model">
-          <option v-for="model in inboxProfileModels" :key="model" :value="model">
-            {{ t.inboxProfile.models[model] }}
-          </option>
+        <select v-model="fields.model">
+          <option v-for="{ id, label } in models" :key="id" :value="id">{{ label }}</option>
         </select>
       </label>
       <label class="field">
         <span class="caption">{{ t.inboxProfile.effort }}</span>
         <select v-model="fields.effort">
-          <option v-for="effort in inboxProfileEfforts" :key="effort" :value="effort">
+          <option v-for="effort in offeredEfforts(fields.provider)" :key="effort" :value="effort">
             {{ t.inboxProfile.efforts[effort] }}
           </option>
         </select>

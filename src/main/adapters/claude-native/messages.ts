@@ -77,7 +77,7 @@ export function messages(
     if (!read.success) return false
     if (duplicate('stream', read.output.uuid)) return true
     const event = read.output.event
-    if (event.type === 'message_start' || event.type === 'message_delta') context.partial(data)
+    if (['message_start', 'message_delta', 'message_stop'].includes(event.type)) context.partial(data)
     if (event.type === 'content_block_start') return start(event.content_block)
     thought.stop(event.type)
     // message_delta enthält z.B. nur stop_reason, ohne delta.type.

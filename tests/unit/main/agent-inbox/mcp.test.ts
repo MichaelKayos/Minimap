@@ -344,6 +344,7 @@ describe('Postfächer über das lokale Inbox-MCP', { timeout: 60000 }, () => {
     expect(value(two)).toMatchObject({ published: true })
     expect(await a('send_message', message)).toEqual(one)
     expect(await a('send_message', { ...message, body: 'Änderung' })).toEqual({ reason: 'conflict' })
+    expect(await a('send_message', { ...message, priority: 'sofort' })).toEqual({ reason: 'invalid_input' })
     expect(value(await a('list_messages'))).toMatchObject({ items: [] })
     const page = await b('list_messages', { limit: 1 })
     const cursor = field(value(page), 'next_cursor')
@@ -371,6 +372,7 @@ describe('Postfächer über das lokale Inbox-MCP', { timeout: 60000 }, () => {
     const b = await start(reviewer, builder)
     const delegate = {
       idempotency_key: 'auftrag',
+      priority: 'urgent',
       continuation: 'first',
       title: 'Review',
       to: [reviewer],
@@ -385,6 +387,7 @@ describe('Postfächer über das lokale Inbox-MCP', { timeout: 60000 }, () => {
     const task = value(await a('delegate', delegate))
     const parent_id = field(task, 'message_id')
     const letter = first(await b('list_messages'))
+    expect(letter).toMatchObject({ kind: 'handoff', priority: 'urgent' })
     const delivery_id = field(letter, 'delivery_id')
     const expected_revision = field(letter, 'revision')
     const request = { delivery_id, expected_revision, idempotency_key: 'übernahme' }

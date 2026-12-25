@@ -1,12 +1,16 @@
 ---
 title: "GitHub"
-description: "Geplant: Minimap zeigt zum Ordner und seinen Worktrees, was auf GitHub dazu steht, etwa Pull Requests, CI-Status und Issues."
+description: "GitHub-Kontrollzentrum für Pull Requests, Checks, Diskussionen und Freigabe über den gemeinsamen GitHub-Zugang."
 epic: "integrations"
 ---
 
 # GitHub
 
-Ein künftiges Feature im Epic „Integrations“. Noch ist nichts entschieden und nichts gebaut; der Umfang wird in Ticket [01](issues/01-umfang-klaeren.md) geklärt. Was Minimap aus Git selbst liest, steht im Feature [Git](../git/spec.md).
+Das [GitHub-Kontrollzentrum](specs/kontrollzentrum.md) verwendet die vorhandene PR-Erweiterung und den GitHubClient. Die Regeln für Veröffentlichung und Merge stehen in [ADR 0039](../../docs/adr/0039-pr-freigabe-und-merge.md). Was Minimap aus Git selbst liest, steht im Feature [Git](../git/spec.md).
+
+## Frühe Planung
+
+Die folgenden Überlegungen aus [Ticket 01](issues/01-umfang-klaeren.md) dokumentieren den ursprünglichen Stand vor Einführung der PR-Erweiterung. Für Pull Requests gelten die neueren Entscheidungen oben. GitHub Issues sind weiterhin eine getrennte Frage.
 
 ## Grenzen, die schon gelten
 

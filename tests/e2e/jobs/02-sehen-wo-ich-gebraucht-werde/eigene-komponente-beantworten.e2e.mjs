@@ -1,9 +1,9 @@
 // Job 02 „Sehen, wo ich gebraucht werde“, Use Case 10 (job.md, agent-driven-interactions/60). In der ersten Journey
 // ist der Agent nachgebaut (`tests/fakes/mcp-agent.ts`): Eine Terminal-Session bekommt bei eingeschalteten
-// Interaktionen den Server `minimap-interactions` über `--mcp-config` (Q96); der Agent ruft `define_component`,
-// `create_interaction` und `get_response`. Die zweite Journey spielt den Agenten über die App-Daten im Profil:
-// `interaction-components.json` hält, was `define_component` speicherte, `interactions.json` die Verwendung mit
-// `create_interaction`, die der Host schon hinter dem Katalog aufgelöst hat. Auflösung, Feldprüfung und Versionen im
+// Interaktionen den Server `minimap` über `--mcp-config` (Q96, ADR 0047); der Agent ruft `interactions_define-component`,
+// `interactions_create` und `interactions_responses`. Die zweite Journey spielt den Agenten über die App-Daten im Profil:
+// `interaction-components.json` hält, was `interactions_define-component` speicherte, `interactions.json` die Verwendung mit
+// `interactions_create`, die der Host schon hinter dem Katalog aufgelöst hat. Auflösung, Feldprüfung und Versionen im
 // Einzelnen prüfen component.test.ts, component-use.test.ts und quick-component.test.ts, den Baustein
 // ComponentBlock.test.ts.
 import { readFile, rm, writeFile } from 'node:fs/promises'
@@ -13,12 +13,19 @@ import { agentCall, agentCallOnceBound, agentTools, clearAgent, requestAgent } f
 import { allSessions, project } from '../../support/shared.mjs'
 import { folderKey } from '../../support/folders.mjs'
 import { nordlicht } from '../../support/nordlicht.mjs'
-import { componentUse, removeComponents, removeDecisions, seedComponents, useStartState } from './ausgangslage.mjs'
+import {
+  componentUse,
+  openDecisionsAfterRestart,
+  removeComponents,
+  removeDecisions,
+  seedComponents,
+  useStartState
+} from './ausgangslage.mjs'
 import { writeDecisions } from '../../support/decisions.mjs'
 
 const options = (...labels) => labels.map(([id, label]) => ({ id, label }))
 
-/** Die Definition, die der Agent mit `define_component` speicherte. */
+/** Die Definition, die der Agent mit `interactions_define-component` speicherte. */
 const definition = {
   id: 'release.check',
   version: 1,
@@ -43,7 +50,7 @@ const definition = {
   ]
 }
 
-/** Die Verwendung mit `create_interaction`, wie der Speicher sie hält. */
+/** Die Verwendung mit `interactions_create`, wie der Speicher sie hält. */
 const use = (subject) => ({
   type: 'component',
   componentId: 'release.check',
@@ -54,7 +61,7 @@ const use = (subject) => ({
 
 const decisionsFile = join(e2eRoot, 'profile', 'interactions.json')
 const settingsFile = join(e2eRoot, 'profile', 'interaction-settings.json')
-const interactions = (tool, input) => agentCall('minimap-interactions', tool, input)
+const interactions = (tool, input) => agentCall('minimap', tool, input)
 const newSessionDialog = () => byRole('dialog', 'Neue Session')
 const main = () => page().getByRole('main')
 // ohne Namen: Der Rahmen und der Baustein tragen beide den Titel der Frage; der Baustein trägt seine Prüfkennung.
@@ -73,8 +80,7 @@ const eventsOf = async (id) => (await latestOf(id))?.interaction.events ?? []
 
 /** Nordlicht öffnen, „Entscheidungen“, die Frage `subject` wählen. */
 async function openUse(restartAndOpenProject, subject) {
-  await restartAndOpenProject()
-  await byRole('button', /^Entscheidungen/, main()).click()
+  await openDecisionsAfterRestart(restartAndOpenProject)
   await byRole('navigation', 'Fragen', main())
     .getByRole('button', { name: new RegExp(`^${subject}`) })
     .click()
@@ -97,27 +103,27 @@ nordlicht(({ restartAndOpenProject }) => {
 
     test('Die Definition des Agenten steht im Katalog und als Frage; gesendet wird genau einmal, was sie erlaubt', async () => {
       let interactionId
-      await test.step('Interaktionen für Nordlicht an, Terminal-Session mit Claude: der Agent hat `minimap-interactions`', async () => {
+      await test.step('Interaktionen für Nordlicht an, Terminal-Session mit Claude: der Agent hat `minimap` mit den Interaktionsseiten', async () => {
         await writeFile(settingsFile, JSON.stringify({ [folderKey(project)]: { enabled: true } }))
         await requestAgent('00000000-0000-4000-8000-000000000060', 'komponente60')
         await restartAndOpenProject()
         await byRole('button', 'Mit Optionen').click()
         await byRole('combobox', 'Session-Art', newSessionDialog()).selectOption({ label: 'Terminal' })
         await byRole('button', /^Starten/, newSessionDialog()).click()
-        expect((await agentTools())['minimap-interactions']).toEqual(
-          expect.arrayContaining(['define_component', 'create_interaction', 'get_response'])
+        expect((await agentTools()).minimap).toEqual(
+          expect.arrayContaining(['interactions_define-component', 'interactions_create', 'interactions_responses'])
         )
       })
 
       await test.step('Der Agent speichert „Release-Check“ und fragt damit: „Entscheidung Offen“ an der Session, im Katalog „Eigene · Version 1“ mit fünf Feldern', async () => {
-        // Bis die App die Session kennt, weist das Gateway ab; der Agent fragt wie Claude Code noch einmal.
-        const saved = await agentCallOnceBound('minimap-interactions', 'define_component', {
+        // Bis die App die Session kennt, wartet der Aufruf an der Tür.
+        const saved = await agentCallOnceBound('minimap', 'interactions_define-component', {
           requestKey: 'release-check-1',
           action: 'save',
           definition
         })
         expect(saved.value).toMatchObject({ componentId: 'release.check', version: 1, state: 'saved' })
-        const asked = await interactions('create_interaction', {
+        const asked = await interactions('interactions_create', {
           requestKey: 'pilotstart-1',
           content: {
             type: 'component',
@@ -178,7 +184,7 @@ nordlicht(({ restartAndOpenProject }) => {
       })
 
       await test.step('Der Agent liest die Antwort und bestätigt sie: „Zugestellt“, kein zweites Ereignis', async () => {
-        const read = await interactions('get_response', { interactionId, afterSequence: 0 })
+        const read = await interactions('interactions_responses', { interactionId, afterSequence: 0 })
         expect(read.value.events.map((event) => event.payload)).toEqual([
           {
             componentId: 'release.check',
@@ -186,7 +192,7 @@ nordlicht(({ restartAndOpenProject }) => {
             values: { decision: 'hold', reason: 'Der Migrationstest fehlt.', cost: 0 }
           }
         ])
-        const acknowledged = await interactions('get_response', {
+        const acknowledged = await interactions('interactions_responses', {
           interactionId,
           afterSequence: read.value.cursor,
           ackThrough: read.value.cursor

@@ -4,6 +4,7 @@ import { delimiter, dirname, join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   chooseLaunch,
+  claudeAbsent,
   chosenProgramLaunch,
   findClaudeLaunch,
   searchFoldersOf,
@@ -150,6 +151,22 @@ describe('claude unter Windows finden', () => {
     writeFileSync(join(strange, 'claude.cmd'), '@echo nichts\r\n')
 
     expect(findClaudeLaunch([strange, 'relativ'].join(delimiter), folder())).toBeUndefined()
+  })
+})
+
+describe('claude fehlt unter Windows sicher', () => {
+  const failing = (code: string) => () => {
+    throw Object.assign(new Error(code), { code })
+  }
+  it.each<[string, string, () => unknown, boolean]>([
+    ['es liegt nirgends etwas mit dem Namen', 'C:\\a;C:\\b', failing('ENOENT'), true],
+    ['ein Ordner im PATH ist eine Datei', 'C:\\a', failing('ENOTDIR'), true],
+    ['etwas liegt da, auch wenn es sich nicht starten lässt', 'C:\\a', () => ({}), false],
+    ['ein Ordner lässt sich nicht einsehen', 'C:\\a', failing('EACCES'), false],
+    ['ein Laufwerk antwortet nicht', 'C:\\a', failing('UNKNOWN'), false],
+    ['es gibt keinen Ordner zum Suchen', '', failing('ENOENT'), false]
+  ])('%s', (_name, path, look, expected) => {
+    expect(claudeAbsent(path, '', look)).toBe(expected)
   })
 })
 

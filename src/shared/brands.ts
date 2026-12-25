@@ -88,6 +88,9 @@ export function entryPath(...parts: string[]): EntryPath {
   return parts.filter(Boolean).join('/') as EntryPath
 }
 
+/** Ein Pfad aus gespeicherten oder fremden Daten. Ob er voll ist und wohin er zeigt, prüft, wer ihn benutzt. */
+export const absolutePathSchema = v.pipe(v.string(), v.nonEmpty(), v.brand('AbsolutePath'))
+
 /** Ein voller Pfad, den eben das System geliefert hat (`realpath`, ein Dialog, die Ordner der App). Nur an den Rändern. */
 export function absolutePath(fromSystem: string): AbsolutePath {
   return fromSystem as AbsolutePath

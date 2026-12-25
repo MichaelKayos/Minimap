@@ -12,6 +12,7 @@ import { isRibbonArea, ribbonAreas, RIBBON_AREAS, STORED_RIBBON_AREAS } from '@s
 import { readSettings } from '@src/shared/settings'
 
 vi.mock('@src/shared/plugins', async () => (await import('@tests/support/ribbon-probe')).withRibbonProbe())
+vi.mock('@src/shared/plugins/messages', async () => (await import('@tests/support/ribbon-probe')).withProbeTexts())
 
 describe('Probe-Erweiterung mit Ribbon-Bereich in der Liste (erweiterungen/18)', () => {
   it('steht im Ribbon an ihrem Platz, mit Übersicht; die Bereiche des Kerns behalten ihre Folge', () => {

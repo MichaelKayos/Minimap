@@ -2,8 +2,17 @@
 // (`host.*`); was auf der Platte verschwindet, meldet der Dateiwächter.
 import { readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { byRole, expect, find, inPage, keys, test } from '../../support/harness.mjs'
-import { chooseInEntryMenu, goTo, menuOf, project, restoreMenus, sidebarTab } from '../../support/shared.mjs'
+import { byRole, expect, inPage, keys, test } from '../../support/harness.mjs'
+import {
+  chooseInEntryMenu,
+  goTo,
+  menuOf,
+  project,
+  restoreMenus,
+  sidebarTab,
+  tabNamed,
+  tabNames
+} from '../../support/shared.mjs'
 import { nordlicht } from '../../support/nordlicht.mjs'
 import {
   askDialog,
@@ -23,6 +32,9 @@ const gone = 'weg.md'
 const back = () => byRole('button', 'Zurück')
 const forward = () => byRole('button', 'Vor')
 const fieldWith = (text) => fields().filter({ hasText: text })
+/** Der lose Tab mit der Datei `name` und der erste Workspace-Tab (app-rahmen/96). */
+const looseTab = (name) => tabNamed(`${name}, loser Tab, Tab 1 von 2`)
+const workspaceTab = () => tabNamed(/^Workspace, /)
 /** Die Dateien der Felder in Lesereihenfolge, wie ihre Kopfzeilen sie nennen. */
 const shownFiles = () =>
   inPage(() =>
@@ -89,15 +101,13 @@ nordlicht(({ openProject }) => {
         await expect(editorIn(fields().nth(1))).toHaveValue('notiz neu')
       })
 
-      await test.step('„Zurück“ in die Detailansicht', async () => {
+      await test.step('„Zurück“ zu README.md allein fragt nach notiz.txt; „Abbrechen“', async () => {
+        // Ohne behaltene Anordnung (app-rahmen/92) verließe notiz.txt mit Ungespeichertem den Workspace-Tab.
         await back().click()
-        // ohne Namen: Die Detailansicht hat keinen eigenen Namen; sie zeigt die Datei allein.
-        await expect(find('.item-detail')).toContainText('README.md')
+        await expect(askDialog()).toContainText(note)
+        await byRole('button', 'Abbrechen', askDialog()).click()
         await expect(askDialog()).not.toBeAttached()
-      })
-
-      await test.step('„Vor“', async () => {
-        await forward().click()
+        await expect.poll(shownFiles).toEqual(['README.md', note])
         await expect(editorIn(fieldWith(note))).toHaveValue('notiz neu')
       })
 
@@ -127,6 +137,54 @@ nordlicht(({ openProject }) => {
         await byRole('button', 'Verwerfen', askDialog()).click()
         await expect.poll(shownFiles).toEqual(['README.md', second])
         expect(await readFile(join(project, note), 'utf8')).toBe('notiz')
+      })
+    })
+
+    // Jeder Tab führt seinen eigenen Verlauf (app-rahmen/96): Der Wechsel des Tabs ist kein Schritt.
+    test('Zurück und Vor wirken nur im vorderen Tab, jeder Tab mit seinem eigenen Verlauf', async () => {
+      test.setTimeout(120_000)
+
+      await test.step('Umgebung Nordlicht öffnen, README.md und dann notiz.txt anklicken', async () => {
+        await openProject()
+        await sidebarTab('explorer').click()
+        await fileRow('README.md').click()
+        await fileRow(note).click()
+        await expect.poll(tabNames).toEqual([`${note}, loser Tab, Tab 1 von 1`])
+        await expect(back()).toBeEnabled()
+      })
+
+      await test.step('„Neuer Workspace-Tab“', async () => {
+        await byRole('button', 'Neuer Workspace-Tab').click()
+        await expect(workspaceTab()).toHaveAttribute('aria-selected', 'true')
+        await expect(back()).toBeDisabled()
+        await expect(forward()).toBeDisabled()
+      })
+
+      await test.step('Den losen Tab anklicken', async () => {
+        await looseTab(note).click()
+        await expect(looseTab(note)).toHaveAttribute('aria-selected', 'true')
+        await expect(back()).toBeEnabled()
+      })
+
+      await test.step('„Zurück“', async () => {
+        await back().click()
+        await expect(looseTab('README.md')).toHaveAttribute('aria-selected', 'true')
+        await expect(workspaceTab()).toBeVisible()
+        await expect(forward()).toBeEnabled()
+      })
+
+      await test.step('Den Workspace-Tab anklicken, dann wieder den losen', async () => {
+        await workspaceTab().click()
+        await expect(back()).toBeDisabled()
+        await expect(forward()).toBeDisabled()
+        await looseTab('README.md').click()
+        await expect(forward()).toBeEnabled()
+      })
+
+      await test.step('„Vor“', async () => {
+        await forward().click()
+        await expect(looseTab(note)).toHaveAttribute('aria-selected', 'true')
+        await expect.poll(tabNames).toHaveLength(2)
       })
     })
 

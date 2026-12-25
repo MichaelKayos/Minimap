@@ -107,6 +107,7 @@ async function verifiedReturn(
     (prior) =>
       prior.recipient === summary.recipient &&
       prior.resultId === summary.orderId &&
+      !prior.bundle &&
       prior.via === 'automatic' &&
       prior.state === 'completed'
   )

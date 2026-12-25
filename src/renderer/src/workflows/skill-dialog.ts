@@ -13,7 +13,8 @@ import type {
   SkillWriteReason,
   SkillWriteResult
 } from '../../../shared/workflows/skill'
-import type { Entry } from './library'
+import { newestPublished } from '../../../shared/workflows/newest-version'
+import type { Entry } from '../../../shared/workflows/autopilots/library'
 
 type Labels = Messages['workflows']['skillDialog']
 export type SkillMode = 'save' | 'update' | 'remove'
@@ -37,16 +38,6 @@ export interface SkillRow {
 /** Die Ordner der Ziele im Projekt (S12). */
 const SKILL_ROOTS: Record<SkillTarget, string> = { claude: '.claude/skills/', agents: '.agents/skills/' }
 export const skillFolderPath = (target: SkillTarget, folder: string) => SKILL_ROOTS[target] + folder + '/'
-
-const byVersion = (a: Entry, b: Entry) => (b.version ?? '').localeCompare(a.version ?? '', undefined, { numeric: true })
-
-/**
- * Die neueste veröffentlichte Fassung eines Workflows, nicht archiviert. Es gibt kein Datum der
- * Veröffentlichung; die Fassungen ordnen sich wie bei der Paketprüfung nach ihrem Namen, mit Zahlen (v2 < v10).
- */
-export function newestPublished(items: readonly Entry[], id: string): Entry | undefined {
-  return items.filter((item) => item.id === id && item.version && !item.archived).sort(byVersion)[0]
-}
 
 /** Je Workflow die Zeile der neuesten veröffentlichten Fassung; nur sie trägt Wort und Einträge. */
 export function skillEntries(items: readonly Entry[]): Entry[] {

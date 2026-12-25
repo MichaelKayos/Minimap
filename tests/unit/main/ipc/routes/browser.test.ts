@@ -20,19 +20,20 @@ const dev = { kind: 'url', origin: 'http://localhost:5173', route: '/' } as cons
 function memoryAppData(): AppData {
   const files = new Map<string, Record<string, unknown>>()
   return {
-    inspect: vi.fn(),
     removeHistoryVersion: vi.fn(),
-    read: (file) => files.get(file),
-    readChecked: (file) => ({ ok: true, value: files.get(file) }),
+    read: (file) => ({ ok: true, value: files.get(file) }),
     setKey(file, key, value) {
       const next = { ...files.get(file) }
       if (value === undefined) delete next[key]
       else next[key] = value
       files.set(file, next)
+      return { ok: true }
     },
     update(file, change) {
       const next = change(files.get(file))
-      if (next !== undefined) files.set(file, next as Record<string, unknown>)
+      if (next === undefined) return { ok: false, reason: 'unchanged' }
+      files.set(file, next as Record<string, unknown>)
+      return { ok: true }
     }
   }
 }
@@ -450,13 +451,11 @@ it('bestätigt die Sicherung ohne offenen Tab und weist Schreibfehler und fremde
   expect(await route.call(browser.save, stored, page)).toBe(true)
   expect(await route.call(browser.restore, undefined, page)).toEqual(stored)
   const empty = { ...stored, draft: null }
-  const write = vi.spyOn(appData, 'update')
-  write.mockImplementationOnce(() => {})
+  const write = vi.spyOn(appData, 'setKey')
+  write.mockReturnValueOnce({ ok: false, reason: 'unsupported-version' })
   expect(await route.call(browser.save, empty, page)).toBe(false)
   expect(log.error).not.toHaveBeenCalled()
-  write.mockImplementationOnce(() => {
-    throw new Error('voll')
-  })
+  write.mockReturnValueOnce({ ok: false, reason: 'io' })
   expect(await route.call(browser.save, empty, page)).toBe(false)
   expect(log.error).toHaveBeenCalledExactlyOnceWith('Browser-Tabs merken', 'io')
   expect(await route.call(browser.restore, undefined, page)).toEqual(stored)

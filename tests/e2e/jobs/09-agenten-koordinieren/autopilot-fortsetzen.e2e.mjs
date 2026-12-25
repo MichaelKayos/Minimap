@@ -1,130 +1,174 @@
-// Job 09 „Agenten koordinieren“, Use Case 8 (job.md). Der Autopilot-Lauf und seine Session sind
-// nachgebaut: `inbox-autopilot-run.json` im Testprofil ist der Lauf, den der Autopilot kennt, und die
-// Ersatz-CLI schreibt den Aufruf `claude --bg --resume` nach `inbox-autopilot-argv.json`
-// (`fakeAutopilotPrint` in tests/fakes/). Ein Archiveintrag hält die Session aus dem Raster, damit der
-// Autopilot den freien Hintergrundzugang bekommt.
+// Job 09 „Agenten koordinieren“, Use Case 8 (job.md). Nachgebaut sind nur der Agent und Claude Code: Der Verlauf des
+// Autopiloten (`autopilot-runs.json`) kennt den Lauf, die Journey schreibt für den Agenten die Zeile `**Frage:**` ins
+// Ticket, und die Ersatz-CLI schreibt den Aufruf `claude --bg --resume` nach `inbox-autopilot-argv.json`
+// (`fakeAutopilotPrint` in tests/fakes/). Wächter, Veröffentlichung, Speicher und Koordinator sind die der App. Im
+// zweiten Fall zeigt das Raster die Session, und die App hängt sich mit `claude attach` an sie, wie im Alltag; im ersten
+// hält ein Archiveintrag sie aus dem Raster, damit sich kein Terminal an sie hängt.
 import { mkdir, readFile, realpath, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { byRole, e2eRoot, expect, find, inPage, test, waitUntil } from '../../support/harness.mjs'
-import { publish, snapshot } from '../../support/inbox-fixture.mjs'
+import { host } from '../../support/driver.mjs'
+import { folderKey } from '../../support/folders.mjs'
+import { byRole, e2eRoot, expect, inPage, test, waitUntil } from '../../support/harness.mjs'
+import { publish } from '../../support/inbox-fixture.mjs'
 import { nordlicht } from '../../support/nordlicht.mjs'
-import { backToGrid, project } from '../../support/shared.mjs'
-import { agentsFile, useStartState, chatRoot, openInbox } from './ausgangslage.mjs'
+import { project } from '../../support/shared.mjs'
+import { agentsFile, conversation, useStartState } from './ausgangslage.mjs'
 
 const sessionId = '13a70caf-0000-4000-8000-000000000415'
 const attachId = sessionId.slice(0, 8)
-const threadId = '00000000-0000-4000-8000-000000000413'
-const questionId = '00000000-0000-4000-8000-000000000414'
-const actor = 'agent:orchestrator'
-const ticketFolder = join(project, '.scratch', 'e2e-autopilot-question')
-const ticket = '.scratch/e2e-autopilot-question/13-test.md'
-const title = 'Autopilot fragt nach dem nächsten Schritt'
+const feature = join(project, '.scratch', 'e2e-autopilot-question')
+const ticket = '.scratch/e2e-autopilot-question/issues/13-freigabe.md'
+const title = 'Freigabe klären'
 const answer = 'Ja.\nBitte mit dem nächsten Schritt fortfahren.'
-const runFile = join(e2eRoot, 'inbox-autopilot-run.json')
 const callFile = join(e2eRoot, 'inbox-autopilot-argv.json')
 const archive = join(e2eRoot, 'desktop-sessions', 'demo-account', 'demo-project')
 const record = join(archive, 'local_' + sessionId + '.json')
 const transcriptFile = join(e2eRoot, 'claude', 'projects', project.replace(/[^a-zA-Z0-9]/g, '-'), sessionId + '.jsonl')
 const jobFile = join(e2eRoot, 'claude', 'jobs', attachId, 'state.json')
-/** Eine Nachricht im Verlauf; ihr `article` hat keinen Namen, nur die ID der Nachricht. */
-const question = () => find(`[data-inbox-message="${questionId}"]`)
-const runPhase = async () => JSON.parse(await readFile(runFile, 'utf8')).run.phase
+/** Je Start von `claude attach` eine Zeile (terminal-fixture.cjs). */
+const attachInput = join(e2eRoot, 'eingabe-' + attachId)
+const attachStarts = async () =>
+  (await readFile(attachInput + '.starts', 'utf8').catch(() => '')).split('\n').filter(Boolean).length
+const ticketText = (comments) =>
+  `---\nstage: build\n---\n# 13: ${title}\n\n**Status:** ready-for-agent\n\n## Comments\n${comments}`
+
+const dialog = () => byRole('dialog', 'Autopilot')
+const waitingRow = () =>
+  byRole('region', /^In Arbeit/, dialog())
+    .getByRole('listitem')
+    .filter({ hasText: title })
+const attention = () => byRole('button', new RegExp(title), byRole('region', 'Was dich braucht'))
+const answerField = () => conversation(title).getByRole('textbox', { name: 'Anmerkung' })
 const orchestrator = () =>
   inPage(async (id) => (await window.minimap.sessions.list()).sessions.find((session) => session.id === id), sessionId)
-const lines = (...rows) => [...rows, ''].join('\n')
+/** Eine Datei der App-Daten; die Läufe stehen je Ordner darin. */
+const appFile = async (name) => join(await host.paths.userData(), name)
+const agents = async () => JSON.parse(await readFile(agentsFile, 'utf8'))
+const storedPhase = async () => {
+  const text = await readFile(await appFile('autopilot-questions.json'), 'utf8').catch(() => '{}')
+  return JSON.parse(text)[folderKey(await realpath(project))]?.at(-1)?.phase
+}
 
-/** Der Orchestrator als beendete, archivierte Session mit Transkript; danach frei im Hintergrund. */
-async function freeOrchestrator(cwd, createdAt) {
-  await publish(archive, 'local_' + sessionId + '.json', JSON.stringify({ cliSessionId: sessionId, isArchived: true }))
+/** Der Orchestrator als Session mit Transkript, `archived` außerhalb des Rasters, die im Hintergrund an seinem Ticket arbeitet. */
+async function workingOrchestrator(cwd, archived) {
+  if (archived)
+    await publish(
+      archive,
+      'local_' + sessionId + '.json',
+      JSON.stringify({ cliSessionId: sessionId, isArchived: true })
+    )
   await mkdir(join(transcriptFile, '..'), { recursive: true })
-  const message = { role: 'user', content: 'Orchestrator für den Inbox-Ersatzlauf.' }
+  const message = { role: 'user', content: 'Orchestrator für das Ticket.' }
+  const line = { sessionId, cwd, timestamp: new Date().toISOString(), type: 'user', message }
+  await writeFile(transcriptFile, JSON.stringify(line) + '\n')
+  const entry = { id: attachId, sessionId, cwd, kind: 'background', status: 'busy', state: 'working' }
+  await writeFile(agentsFile, JSON.stringify([...(await agents()), { ...entry, startedAt: Date.now() - 15_000 }]))
+}
+
+/** Der Lauf im Verlauf des Autopiloten, wie ihn ein früherer Start hinterließ. */
+async function knownRun(runsFile, cwd) {
+  const run = { ticket, title, sessionId, worktree: cwd, start: Date.now() - 20_000, result: 'running' }
+  await writeFile(runsFile, JSON.stringify({ [folderKey(cwd)]: [run] }))
+}
+
+/**
+ * Der Agent schreibt die Zeile und beendet seinen Zug; so hinterlegt Claude Code danach die Session. `state`: Claude
+ * stuft den letzten Zug als `done` oder, bei offener Frage, als `blocked` ein (agent-inbox/62).
+ */
+async function askInTicket(cwd, state) {
+  await mkdir(join(jobFile, '..'), { recursive: true })
+  // Claude schreibt den Datensatz schon beim Start; Minimap liest ihn, bevor es die Session anhält.
+  // Wie der Autopilot startet (fixtures/cli-aufrufe/claude-autopilot/start-server.json); das Modell ergänzt Claude.
+  const mcpFile = join(e2eRoot, 'interactions-mcp', 'session.json')
+  const respawnFlags = ['--permission-mode=acceptEdits', `--mcp-config=${mcpFile}`, '--model', 'haiku']
   await writeFile(
-    transcriptFile,
-    JSON.stringify({ sessionId, cwd, timestamp: createdAt, type: 'user', message }) + '\n'
+    jobFile,
+    JSON.stringify({ backend: 'daemon', cwd, sessionId, state: state === 'done' ? state : 'stopped', respawnFlags })
+  )
+  await writeFile(join(project, ticket), ticketText('\n**Frage:** Darf ich weitermachen?\n\nDer Rest steht im Code.\n'))
+  const done = (entry) => ({ ...entry, status: 'idle', state })
+  await writeFile(
+    agentsFile,
+    JSON.stringify((await agents()).map((entry) => (entry.sessionId === sessionId ? done(entry) : entry)))
   )
 }
 
-nordlicht(({ openProject }) => {
+nordlicht(({ restartAndOpenProject }) => {
   test.describe('Agenten koordinieren › Dem Autopilot antworten', () => {
     const state = useStartState()
 
-    test('Die Antwort aus der Inbox setzt den angehaltenen Autopilot-Lauf mit genau diesem Text fort', async () => {
-      const createdAt = new Date().toISOString()
-      await test.step('Umgebung Nordlicht öffnen: Der Orchestrator fragt und hält an', async () => {
-        state.extra.push(transcriptFile, runFile, callFile, jobFile, ticketFolder, record)
-        const cwd = await realpath(project)
-        await mkdir(ticketFolder, { recursive: true })
-        await writeFile(join(project, ticket), '# 13: Freigabe\n')
-        await freeOrchestrator(cwd, createdAt)
-        await openProject()
-        await openInbox()
-        await waitUntil(async () => (await orchestrator())?.archived, {
-          timeoutMsg: 'Die Session ist nicht archiviert.'
+    /** Der Weg von der Frage im Ticket bis zur fortgesetzten Session; `archived`: ohne Terminal der App. */
+    async function answerRun({ archived }) {
+      const cwd = await realpath(project)
+
+      await test.step('Minimap neu starten und Nordlicht öffnen: Der Orchestrator arbeitet an seinem Ticket', async () => {
+        state.extra.push(transcriptFile, callFile, jobFile, feature, record)
+        state.extra.push(attachInput, attachInput + '.starts')
+        const runsFile = await appFile('autopilot-runs.json')
+        state.extra.push(runsFile, await appFile('autopilot-questions.json'))
+        // Erst wenn die App zu ist: Die laufende kennt die Session noch nicht und schlösse den Lauf als hängengeblieben ab.
+        await restartAndOpenProject({
+          whileClosed: async () => {
+            await mkdir(join(project, ticket, '..'), { recursive: true })
+            await writeFile(join(project, ticket), ticketText(''))
+            await workingOrchestrator(cwd, archived)
+            await knownRun(runsFile, cwd)
+          }
         })
-        const agents = JSON.parse(await readFile(agentsFile, 'utf8'))
-        const entry = { id: attachId, sessionId, cwd, kind: 'background', state: 'done' }
-        await writeFile(agentsFile, JSON.stringify([...agents, { ...entry, startedAt: Date.now() - 15_000 }]))
-        await waitUntil(async () => {
-          const session = await orchestrator()
-          return session?.location === 'background' && session.status === 'free'
-        })
-        const { checkout } = await waitUntil(async () => {
-          const current = await snapshot()
-          return current.baseline > 0 && current.checkout !== undefined && current
-        })
-        const startedAt = Date.parse(createdAt) - 15_000
-        const run = { sessionId, actor, threadId, questionId, ticket, cwd, checkout, startedAt, phase: 'active' }
-        await writeFile(runFile, JSON.stringify({ root: cwd, run }))
-        const chat = join(chatRoot, threadId)
-        await mkdir(chat, { recursive: true })
-        await publish(
-          chat,
-          'thread.md',
-          lines('---', 'schema_version: 1', `id: ${threadId}`, `title: ${title}`, `created_at: ${createdAt}`).concat(
-            lines(`created_by: ${actor}`, `participants: [human:owner, ${actor}]`, '---')
-          )
-        )
-        await publish(
-          chat,
-          questionId + '.md',
-          lines('---', 'schema_version: 1', `id: ${questionId}`, `thread_id: ${threadId}`, `created_at: ${createdAt}`)
-            .concat(lines(`from: ${actor}`, 'to: [human:owner]', 'kind: question', `correlation_id: ${questionId}`))
-            .concat(lines('expects_response: true', `session_id: ${sessionId}`))
-            .concat(lines(`references: [{kind: ticket, path: ${ticket}}]`, '---', 'Darf ich weitermachen?'))
-        )
-        await expect.poll(runPhase, { timeout: 20_000 }).toBe('waiting')
+        await waitUntil(async () => (await orchestrator())?.status === 'running')
+        if (!archived) await expect.poll(attachStarts).toBe(1)
       })
 
-      await test.step('„Zurück zu den Sessions“: Die Frage steht unter „Was dich braucht“', async () => {
-        await backToGrid()
-        await expect(byRole('button', new RegExp(title), byRole('region', 'Was dich braucht'))).toBeVisible()
+      await test.step('„Autopilot aus“: Das Ticket steht unter „In Arbeit“', async () => {
+        await byRole('button', 'Autopilot aus').click()
+        await expect(waitingRow()).toContainText('läuft')
       })
 
-      await test.step('Frage öffnen, Antwort schreiben', async () => {
-        await byRole('button', new RegExp(title), byRole('region', 'Was dich braucht')).click()
-        await question().getByRole('textbox').first().fill(answer)
-        await expect(question().getByRole('textbox').first()).toHaveValue(answer)
+      await test.step('Der Orchestrator schreibt seine Frage ins Ticket und endet: Das Ticket wartet', async () => {
+        await askInTicket(cwd, archived ? 'blocked' : 'done')
+        await expect(waitingRow()).toContainText('wartet auf Entscheidung', { timeout: 20_000 })
+        // Ein Terminal der App bleibt bis zur Antwort: Der Lauf hält die Session noch nicht an.
+        await expect.poll(storedPhase, { timeout: 20_000 }).toBe(archived ? 'waiting' : 'active')
       })
 
-      await test.step('„Antworten“: Der Lauf geht weiter', async () => {
-        // Was Claude Code für die gestoppte Session im Hintergrund hinterlegt.
-        await mkdir(join(jobFile, '..'), { recursive: true })
-        const respawnFlags = ['--setting-sources', '', '--settings', JSON.stringify({ disableAllHooks: true })]
-        respawnFlags.push('--strict-mcp-config', '--permission-mode', 'dontAsk')
-        const cwd = await realpath(project)
-        await writeFile(jobFile, JSON.stringify({ backend: 'daemon', cwd, sessionId, state: 'stopped', respawnFlags }))
-        await byRole('button', 'Antworten', question()).click()
-        await expect.poll(runPhase, { timeout: 20_000 }).toBe('resumed')
+      await test.step('„Schließen“: Die Frage steht unter „Was dich braucht“', async () => {
+        await byRole('button', 'Schließen', dialog()).click()
+        await expect(attention()).toHaveCount(1)
       })
 
-      await test.step('claude --bg --resume bekam genau die Antwort', async () => {
-        expect(JSON.parse(await readFile(callFile, 'utf8'))).toEqual(['--bg', '--resume', sessionId, '--', answer])
+      await test.step('„Autopilot aus“, „Zur Frage“: Die Inbox zeigt sie', async () => {
+        await byRole('button', 'Autopilot aus').click()
+        await byRole('button', 'Zur Frage', waitingRow()).click()
+        await expect(conversation(title)).toContainText('Darf ich weitermachen?')
+      })
+
+      await test.step('Antwort schreiben', async () => {
+        if (!archived) expect(await storedPhase()).toBe('active')
+        await answerField().fill(answer)
+        await expect(answerField()).toHaveValue(answer)
+      })
+
+      await test.step('„Antworten“: claude --bg --resume bekommt genau die Antwort', async () => {
+        await byRole('button', 'Antworten', conversation(title)).click()
+        await expect
+          .poll(async () => JSON.parse(await readFile(callFile, 'utf8').catch(() => 'null')), { timeout: 20_000 })
+          .toEqual(['--bg', '--resume', sessionId, '--', answer])
       })
 
       await test.step('Die Session arbeitet wieder (agents.json)', async () => {
-        const agents = JSON.parse(await readFile(agentsFile, 'utf8'))
-        expect(agents.find((entry) => entry.sessionId === sessionId)?.status).toBe('busy')
+        expect((await agents()).find((entry) => entry.sessionId === sessionId)?.status).toBe('busy')
       })
-    })
+
+      if (archived) return
+      await test.step('Das Raster hängt das Terminal wieder an die fortgesetzte Session (attach)', async () => {
+        await expect.poll(attachStarts, { timeout: 20_000 }).toBe(2)
+      })
+    }
+
+    test('Die Antwort aus der Inbox setzt den angehaltenen Autopilot-Lauf mit genau diesem Text fort', () =>
+      answerRun({ archived: true }))
+
+    test('Zeigt das Raster den Autopilot-Lauf, trennt erst die Antwort sein Terminal und setzt ihn fort', () =>
+      answerRun({ archived: false }))
   })
 })

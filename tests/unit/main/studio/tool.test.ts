@@ -20,6 +20,7 @@ import { readHandoffBody } from '@src/shared/studio/handoff-result'
 import { splitHead } from '@src/shared/frontmatter'
 import { sid } from '@tests/fakes/session-id'
 import { fakeLocalToolHost, type FakeLocalToolHost } from '@tests/fakes/local-tool-host'
+import { contentIn } from '@tests/fakes/app-data'
 
 const de = documentWords('de')
 const en = documentWords('en')
@@ -31,14 +32,17 @@ const note = 'an-01m9j631vryj1tbam6'
 function memoryAppData(): AppData {
   const stored = new Map<AppFile, unknown>()
   return {
-    read: (file) => stored.get(file),
-    inspect: vi.fn(),
     removeHistoryVersion: vi.fn(),
-    readChecked: (file) => ({ ok: true, value: stored.get(file) as Record<string, unknown> | undefined }),
-    setKey: (file, key, value) => void stored.set(file, { ...(stored.get(file) as object), [key]: value }),
+    read: (file) => ({ ok: true, value: stored.get(file) as Record<string, unknown> | undefined }),
+    setKey: (file, key, value) => {
+      stored.set(file, { ...(stored.get(file) as object), [key]: value })
+      return { ok: true }
+    },
     update: (file, change) => {
       const next = change(stored.get(file))
-      if (next !== undefined) stored.set(file, JSON.parse(JSON.stringify(next)))
+      if (next === undefined) return { ok: false, reason: 'unchanged' }
+      stored.set(file, JSON.parse(JSON.stringify(next)))
+      return { ok: true }
     }
   }
 }
@@ -126,7 +130,7 @@ describe('Start und Wecken (S4)', () => {
     started!.bind(session)
     expect(tool.resultWay(session)).toEqual({ kind: 'tool' })
     expect(tool.resultWay(stranger)).toEqual({ kind: 'file', reason: 'not-studio-started' })
-    expect(appData.read(APP_FILES.studioTool)).toEqual({ [session]: { key, environment: env, root: env } })
+    expect(contentIn(appData, APP_FILES.studioTool)).toEqual({ [session]: { key, environment: env, root: env } })
   })
 
   it('nach dem Einlösen kein Token mehr in der Datei; vor dem Wecken ein neues, der alte Grant ist superseded', async () => {
@@ -221,7 +225,7 @@ describe('Start und Wecken (S4)', () => {
     expect(await tool.inProcess.report(session, {})).toEqual({ reason: 'not-bound' })
     expect(await first.call({ task, feedback: note, change: 'x' })).toMatchObject({ id: 2, reason: expect.any(String) })
     // Die Datei der Session bleibt: Wieder eingeschaltet weckt ein neues Werkzeug sie mit neuem Token.
-    expect(appData.read(APP_FILES.studioTool)).toEqual({ [session]: { key, environment: env, root: env } })
+    expect(contentIn(appData, APP_FILES.studioTool)).toEqual({ [session]: { key, environment: env, root: env } })
   })
 
   it('ein gescheiterter Start widerruft und lässt die Datei ohne Server stehen (eine unklar gestartete Session läuft)', async () => {

@@ -8,25 +8,22 @@
  * Genau die Stellen, an denen heute die Inbox hängt (Spike 02, Abweichung 8); mehr nicht. Dienste mit einer Regel
  * statt einer Summe (ein Anbieter oder viele) sind Fähigkeiten des Kerns (`src/shared/capabilities/`,
  * `./capabilities.ts`, erweiterungen/26), etwa die Zustellung einer Nachricht des Workflows (`message-delivery`) und
- * die Gespräche der Prüfung (`review-threads`, erweiterungen/27). Von den Interaktionsseiten die Vorbereitung eines
- * Laufs für ihren MCP-Server (`interactionLaunch`), ihre Sessions aus `claude --bg` und ihre Gäste (`isGuest`).
+ * die Gespräche der Prüfung (`review-threads`, erweiterungen/27). Von den Interaktionsseiten ihre Gäste (`isGuest`).
  */
+import { createContributedOperations } from '../../agent-api'
 import type { AbsolutePath, SessionId } from '../../../shared/brands'
 import { disposeAll } from '../../lifecycle'
 import type { AppTraySection } from '../../ports/app-tray'
+import type { AskAutopilotQuestion } from '../../ports/autopilot-questions'
 import type { WindowConnection } from '../../ports/connection'
 import type { Disposable } from '../../ports/disposable'
 import type { HandoverInbox } from '../../ports/handover-inbox'
 import type { InteractionWait } from '../../ports/interaction-controller'
-import type {
-  InteractionLaunch,
-  InteractionRun,
-  InteractionSessions,
-  InteractionSessionStart,
-  PreparedInteractions
-} from '../../ports/interaction-launch'
 import type { Logger } from '../../ports/logger'
+import type { PullRequestClaims } from '../../ports/pull-request-claims'
+import type { PullRequestFacts } from '../../ports/pull-request-facts'
 import type { WorkflowDecisions } from '../../ports/workflow-decisions'
+import type { AutopilotTemplatesOf } from '../../../shared/workflows/autopilot-template'
 
 /** Was eine Erweiterung zu Diensten des Kerns beiträgt; jedes Feld ist frei. */
 export interface MainContributions {
@@ -57,18 +54,16 @@ export interface MainContributions {
   handoverInbox?: HandoverInbox
   /** Der Stand benannter Entscheidungen für wartende Workflow-Zweige (Interaktionsseiten, agent-driven-interactions/22). */
   workflowDecisions?: WorkflowDecisions
+  /** Der gelesene Stand der Pull Requests für die Bedingungen eines Workflowschritts (Pull Requests, workflows/73). */
+  pullRequestFacts?: PullRequestFacts
+  /** Die Ansprüche dieses Rechners auf Pull Requests (Pull Requests, workflows/85); ohne sie startet dort kein Autopilot. */
+  pullRequestClaims?: PullRequestClaims
+  /** Ihre Vorlagen für Autopiloten, damit ein Agent eine vorschlagen kann (Pull Requests, workflows/78). */
+  autopilotTemplates?: { readonly of: AutopilotTemplatesOf }
   /** Erfährt jedes Warten einer Session auf ihre Seite (Inbox: Autopilot-Läufe, agent-driven-interactions/22, Q94). */
   decisionWaits?(wait: InteractionWait): void
-  /**
-   * Bereitet einen nativen Claude-Lauf für den MCP-Server `minimap-interactions` vor (Interaktionsseiten); ohne
-   * Beitrag startet der Lauf ohne ihn.
-   */
-  interactionLaunch?: InteractionLaunch['prepare']
-  /**
-   * Der Server `minimap-interactions` für Sessions aus `claude --bg` (Interaktionsseiten, Q96): die Datei für
-   * `--mcp-config` beim ersten Start und ein neues Token vor jedem Wecken; ohne Beitrag starten sie ohne ihn.
-   */
-  interactionSessions?: InteractionSessions
+  /** Stellt dem Nutzer die Rückfrage eines Autopilot-Laufs (Inbox, agent-inbox/13). */
+  askAutopilotQuestion?: AskAutopilotQuestion
   /** Ist die Seite ein Gast der Erweiterung (Interaktionsseiten)? Gäste setzen ihre Policy selbst (S9). */
   isGuest?(page: Pick<WindowConnection, 'pageId'>): boolean
 }
@@ -85,13 +80,7 @@ interface OpenRoot {
   readonly root: AbsolutePath
 }
 
-/** Was der Kern selbst tut, wenn keine Erweiterung den Dienst bietet. */
-interface CoreFallbacks {
-  /** Vor dem Wecken ohne Erweiterung „Interaktionen“: die Datei der Session ohne Server (R5). */
-  interactionSessionsOff?: ((session: SessionId) => Promise<void>) | undefined
-}
-
-export function createPluginContributions(log: Pick<Logger, 'error'>, fallbacks: CoreFallbacks = {}) {
+export function createPluginContributions(log: Pick<Logger, 'error'>) {
   // Je Anmeldung ein Eintrag: Abmelden nimmt genau ihn heraus.
   const all = new Set<Entry>()
   const roots = new Set<OpenRoot>()
@@ -115,6 +104,8 @@ export function createPluginContributions(log: Pick<Logger, 'error'>, fallbacks:
   const switchOffWorkOf = (one: MainContributions): string[] =>
     sentence(one, (one.running?.() ?? 0) + (one.switchOffWork?.() ?? 0))
   return {
+    /** Die Operationen der Agenten-API aus den laufenden Erweiterungen (agenten-zugriff/24). */
+    operations: createContributedOperations(),
     /**
      * Meldet die Beiträge einer Erweiterung an (`id` nennt sie); schon offene Ordner holt sie nach (Q11). Das
      * `Disposable` nimmt sie heraus und gibt frei, was sie je offenem Ordner hielt; die Ordner bleiben offen.
@@ -164,30 +155,23 @@ export function createPluginContributions(log: Pick<Logger, 'error'>, fallbacks:
     /** Die Entscheidungen der ersten Erweiterung, die sie bietet; ohne eine `undefined`: Kein Zweig rückt vor. */
     workflowDecisions: (): WorkflowDecisions | undefined =>
       each().find((one) => one.workflowDecisions)?.workflowDecisions,
+    /** Der Stand der Pull Requests der ersten Erweiterung, die ihn liest; ohne eine gilt keine Bedingung als erfüllt. */
+    pullRequestFacts: (): PullRequestFacts | undefined => each().find((one) => one.pullRequestFacts)?.pullRequestFacts,
+    /** Die Ansprüche der ersten Erweiterung, die sie hält; ohne eine startet an einem Pull Request nichts. */
+    pullRequestClaims: (): PullRequestClaims | undefined =>
+      each().find((one) => one.pullRequestClaims)?.pullRequestClaims,
+    /** Die Vorlagen aller laufenden Erweiterungen, die welche mitbringen. */
+    autopilotTemplates: (): readonly AutopilotTemplatesOf[] =>
+      each().flatMap((one) => one.autopilotTemplates?.of ?? []),
     /** Meldet ein Warten auf eine Seite an jede Erweiterung, die davon erfahren will. */
     decisionWaits: (wait: InteractionWait): void => each().forEach((one) => one.decisionWaits?.(wait)),
-    /**
-     * Die Vorbereitung eines Laufs der ersten Erweiterung, die eine bietet; ohne eine `undefined`, der Lauf startet
-     * ohne MCP-Server wie vorher.
-     */
-    interactionLaunch: (run: InteractionRun): Promise<PreparedInteractions | undefined> =>
+    /** Stellt gerade eine Erweiterung Rückfragen (die Inbox ist an)? */
+    asksAutopilotQuestions: (): boolean => each().some((one) => one.askAutopilotQuestion),
+    /** Die erste Erweiterung, die Rückfragen stellt; ohne eine `unavailable`: Der Lauf endet mit *Frage offen*. */
+    askAutopilotQuestion: (async (root, ask) =>
       each()
-        .find((one) => one.interactionLaunch)
-        ?.interactionLaunch?.(run) ?? Promise.resolve(undefined),
-    /**
-     * Der Server für Sessions aus `claude --bg` der ersten Erweiterung, die ihn bietet; ohne einen keiner (Q96). Ohne
-     * Erweiterung leert der Kern vor dem Wecken die Datei der Session (`interactionSessionsOff`, R5).
-     */
-    interactionSessions: {
-      start: (cwd: AbsolutePath): Promise<InteractionSessionStart | undefined> =>
-        each()
-          .find((one) => one.interactionSessions)
-          ?.interactionSessions?.start(cwd) ?? Promise.resolve(undefined),
-      wake: async (session: SessionId): Promise<void> => {
-        const sessions = each().find((one) => one.interactionSessions)?.interactionSessions
-        await (sessions ? sessions.wake(session) : fallbacks.interactionSessionsOff?.(session))
-      }
-    },
+        .find((one) => one.askAutopilotQuestion)
+        ?.askAutopilotQuestion?.(root, ask) ?? 'unavailable') satisfies AskAutopilotQuestion,
     /** Ist die Seite ein Gast einer Erweiterung? */
     isGuest: (page: Pick<WindowConnection, 'pageId'>): boolean => each().some((one) => one.isGuest?.(page) === true)
   }
@@ -199,10 +183,13 @@ export type PluginContributions = ReturnType<typeof createPluginContributions>
 export type CoreContributions = Pick<
   PluginContributions,
   | 'add'
+  | 'operations'
   | 'runningWorkOf'
   | 'ownSessions'
   | 'handoverInbox'
   | 'workflowDecisions'
+  | 'pullRequestFacts'
+  | 'pullRequestClaims'
+  | 'autopilotTemplates'
   | 'decisionWaits'
-  | 'interactionSessions'
 >

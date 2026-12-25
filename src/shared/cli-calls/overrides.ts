@@ -10,25 +10,19 @@ import * as v from 'valibot'
 import { executableFile } from '../provider-settings'
 import { stripVTControlCharacters } from '../terminal/vt-control'
 import { asObject, isRecord } from '../util/as-object'
+import { CLI_PROVIDERS, type CliProviderId, type ProgramProvider } from './providers'
 
-/** Die Anbieter mit eigenem Programm; Minimaps eigene Prozesse starten die App selbst. */
-const PROGRAM_PROVIDERS = ['claude', 'codex', 'antigravity'] as const
-export type ProgramProvider = (typeof PROGRAM_PROVIDERS)[number]
+/** Die Anbieter mit eigenem Programm, in der Folge der Tabelle. */
+export const isProgramProvider = (id: string): id is ProgramProvider =>
+  Object.hasOwn(CLI_PROVIDERS, id) && CLI_PROVIDERS[id as CliProviderId].program !== undefined
+export const PROGRAM_PROVIDERS: readonly ProgramProvider[] = Object.keys(CLI_PROVIDERS).filter(isProgramProvider)
 export type ChosenPrograms = Partial<Record<ProgramProvider, string>>
-/** Der Weg der Proben je Anbieter, etwa für `--version` der Programmsuche. */
-export const PROBE_PATHS: Readonly<Record<ProgramProvider, string>> = {
-  claude: 'claude.probe',
-  codex: 'codex.probe',
-  antigravity: 'antigravity.probe'
-}
 
 /** Ein Eintrag, der nicht wirkt; ohne Pfad, das Protokoll nennt nur Anbieter und Grund. */
 interface InvalidProgram {
   provider?: ProgramProvider
   reason: 'shape' | 'unknown-program'
 }
-
-const isProvider = (key: string): key is ProgramProvider => (PROGRAM_PROVIDERS as readonly string[]).includes(key)
 
 /** Liest den Inhalt der Datei (ohne `version`); `undefined` heißt: keine Datei. */
 export function readCliCallFile(value: unknown): { programs: ChosenPrograms; invalid: InvalidProgram[] } {
@@ -38,7 +32,7 @@ export function readCliCallFile(value: unknown): { programs: ChosenPrograms; inv
   if (stored === undefined) return { programs, invalid }
   if (!isRecord(stored)) return { programs, invalid: [{ reason: 'shape' }] }
   for (const [key, file] of Object.entries(stored)) {
-    if (!isProvider(key)) invalid.push({ reason: 'unknown-program' })
+    if (!isProgramProvider(key)) invalid.push({ reason: 'unknown-program' })
     else if (v.is(executableFile, file)) programs[key] = file
     else invalid.push({ provider: key, reason: 'shape' })
   }
@@ -57,23 +51,32 @@ export function withProgram(
   return Object.keys(next).length ? { ...rest, programs: next } : rest
 }
 
-/** Codex ab 0.175 wie der App Server (`codex/process.ts`). */
-const codexSupported = (major: number, minor: number) => major > 0 || minor >= 175
-
-/**
- * Die Version aus der Ausgabe von `--version`, wenn sie zum Anbieter passt; sonst `undefined` (`program-incompatible`).
- * Claude nennt sich in der Ausgabe, Codex heißt `codex-cli`; `agy` nennt eine Nummer als erstes Wort.
- */
-export function programVersion(provider: ProgramProvider, output: string): string | undefined {
-  // Wie `agy` selbst gelesen wird (`gemini-provider/cli.ts`): ohne Farben und ohne Zwischenstände eines Spinners.
-  const text = stripVTControlCharacters(output)
-    .split('\n')
+/** Eine Ausgabe ohne Farben und ohne Zwischenstände eines Spinners; ein Zeilenende von Windows ist keiner. */
+export const plainOutput = (output: string): string =>
+  stripVTControlCharacters(output)
+    .split(/\r*\n/)
+    .map((line) => line.replace(/\r+$/, ''))
     .map((line) => line.slice(line.lastIndexOf('\r') + 1))
     .join('\n')
     .trim()
-  if (provider === 'claude') return /^(\d+\.\d+\.\d+) \(Claude Code\)/.exec(text)?.[1]
-  if (provider === 'antigravity') return /^(?:agy\s+)?v?(\d+\.\d+(?:\.\d+)?)\b/i.exec(text)?.[1]
-  const version = /^codex-cli (\d{1,5})\.(\d{1,5})\.(\d{1,5})$/.exec(text)
-  if (!version) return undefined
-  return codexSupported(Number(version[1]), Number(version[2])) ? version.slice(1).join('.') : undefined
+
+/** Ob `version` mindestens `least` ist, Stelle für Stelle; eine fehlende Stelle zählt als 0. */
+function atLeast(version: string, least: string): boolean {
+  const own = version.split('.').map(Number)
+  const wanted = least.split('.').map(Number)
+  const at = wanted.findIndex((part, index) => part !== (own[index] ?? 0))
+  return at < 0 || (own[at] ?? 0) > wanted[at]!
+}
+
+/**
+ * Die Version aus der Ausgabe von `--version` und ob Minimap sie nimmt (`version` und `minVersion` der Tabelle);
+ * `undefined`: nicht das Programm des Anbieters.
+ */
+export function programRelease(
+  provider: ProgramProvider,
+  output: string
+): { version: string; supported: boolean } | undefined {
+  const { version: pattern, minVersion } = CLI_PROVIDERS[provider].program
+  const version = pattern.exec(plainOutput(output))?.[1]
+  return version === undefined ? undefined : { version, supported: !minVersion || atLeast(version, minVersion) }
 }

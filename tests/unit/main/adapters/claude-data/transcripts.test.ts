@@ -57,7 +57,7 @@ describe('Änderungen an den Dateien', () => {
 
   beforeEach(() => {
     vi.mocked(readTranscriptSummary).mockReset().mockResolvedValue({})
-    vi.mocked(readHistoryFile).mockReset().mockResolvedValue([])
+    vi.mocked(readHistoryFile).mockReset().mockResolvedValue({ value: [] })
   })
 
   it('übergeht fremde Dateien', async () => {
@@ -97,7 +97,7 @@ describe('Änderungen an den Dateien', () => {
     expect(readTranscriptSummary).toHaveBeenCalledWith(transcript)
     expect(update(['projekt', 'abc.jsonl'], transcript, true)).toEqual({ kind: 'removed', sessionId: sid('abc') })
     expect(index.modifiedAt(sid('abc'))).toBeUndefined()
-    await expect(index.historyOf(sid('abc'))).resolves.toEqual([])
+    await expect(index.historyOf(sid('abc'))).resolves.toEqual({ reason: 'missing' })
     expect(readHistoryFile).not.toHaveBeenCalled()
   })
 
@@ -151,7 +151,7 @@ it('liest den Verlauf neu, wenn sich die Datei geändert hat, bevor der Wächter
       update = folder.update
       return closed
     })
-    vi.mocked(readHistoryFile).mockReset().mockResolvedValue([])
+    vi.mocked(readHistoryFile).mockReset().mockResolvedValue({ value: [] })
     const index = await watchTranscripts(
       root,
       vi.fn(),

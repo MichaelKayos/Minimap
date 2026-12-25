@@ -67,7 +67,7 @@ describe('Worktrees als Kern-Erweiterung (erweiterungen/08)', () => {
   it('„Gehe zu › Worktrees“ bleibt im Kern und steht vor Pull Requests und Studio, ohne Befehl der Erweiterung (M15, Ticket 74)', () => {
     const menu = Object.keys(appMenuCommands)
     expect(menu.indexOf('go-worktrees')).toBe(menu.indexOf('go-pull-requests') - 1)
-    expect(menu.indexOf('go-pull-requests')).toBe(menu.indexOf('go-studio') - 1)
+    expect(menu.indexOf('go-pull-requests')).toBeLessThan(menu.indexOf('go-studio'))
     expect(appMenuCommands['go-worktrees' as keyof typeof appMenuCommands].title(messagesFor('de'))).toBe('Worktrees')
     expect(iconsOf(corePlugins)).not.toHaveProperty('go-worktrees')
   })

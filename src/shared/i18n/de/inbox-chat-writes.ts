@@ -40,6 +40,7 @@ export const chatWrites = {
   toPlaceholder: (names: string) => `Nachricht an ${names}`,
   allPlaceholder: 'alle Agenten',
   expects: 'Antwort erwartet',
+  priority: 'Priorität',
   reference: 'Referenz',
   references: 'Referenzen',
   referenceCount: (count: number) => (count === 1 ? '1 Referenz' : `${count} Referenzen`),

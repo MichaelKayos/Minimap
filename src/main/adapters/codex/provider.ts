@@ -1,8 +1,8 @@
 import * as v from 'valibot'
 import { quotaReports } from '../provider-quota'
+import { reachedLimit } from '../../../shared/accounts/limit'
 import { imageNameOf } from '../../../shared/sessions/native-context'
 import type { MailToolHandler, NativeAgentProvider, NativeReply } from '../../ports/native-agent-provider'
-import type { InteractionLaunch } from '../../ports/interaction-launch'
 import type { Disposable } from '../../ports/disposable'
 import type { SessionId } from '../../../shared/brands'
 import { nativeEvent, type NativeEvent, type NativeSnapshot } from '../../../shared/sessions/native-session'
@@ -18,7 +18,7 @@ import { createDiscovery } from './discovery'
 import type { HistoryQuery, HistoryPage } from '../../../shared/sessions/provider-history'
 import { qualified } from './protocol'
 import { createTurn } from './turn'
-import { codexInteractions } from './interactions'
+import { interactionsSupport, reportThreadServer } from './thread-server'
 import { runtime, inspectRuntime, bind, status, available, type Backend } from './runtime'
 import { codexThreadPolicy } from '../../../shared/cli-calls/codex'
 import type { ProfileId } from '../../../shared/cli-calls/types'
@@ -47,12 +47,9 @@ function conversation(
   emit: Emit,
   remove: () => void,
   quota: (data: unknown) => void,
-  mail?: MailToolHandler,
-  interactions?: InteractionLaunch
+  mail?: MailToolHandler
 ) {
   const { sessionId, cwd, accountId } = input
-  // Der Server `minimap-interactions` je App-Server-Instanz (agent-driven-interactions/41).
-  const tools = codexInteractions(interactions, cwd, sessionId)
   let sequence = 'sequence' in input ? input.sequence : 0
   let threadId = 'threadId' in input ? input.threadId : undefined
   let active: ReturnType<typeof createTurn> | undefined
@@ -63,8 +60,14 @@ function conversation(
   // Das Profil, dessen Werte der Thread trägt (Q43): vor dem ersten Turn das Leseprofil; `bound` die gesendeten Werte.
   let threadProfile: ProfileId = 'read-only'
   let bound: string | undefined
+  // Die Operationen beim Start des App Servers: Eine Änderung sieht Codex erst mit einem neuen (agenten-zugriff/27).
+  const operations = () => JSON.stringify(backend.operations?.(cwd))
+  let served: string | undefined
   // Ob der Thread einen Turn hat: Erst dann führt Codex einen Verlauf, den ein neuer Prozess fortsetzen kann.
   let history = 'threadId' in input
+  // Ob noch kein Auftrag an den Thread ging, soweit Minimap weiß: Nur dann darf ein leerer Thread ersetzt werden, und
+  // nur in `open` und `ready`, die die neue `threadId` zurückgeben, nie beim Senden.
+  let unused = !('threadId' in input) || input.empty === true
   const server = runtime(
     backend,
     accountId,
@@ -81,7 +84,7 @@ function conversation(
 
   function close(kind: 'closed' | 'connection-lost') {
     if (closed) return closed
-    closed = Promise.all([server.close(), tools.release()]).then(() => {
+    closed = server.close().then(() => {
       remove()
       if (threadId && kind === 'closed') emit({ kind, sessionId, sequence: ++sequence })
     })
@@ -94,20 +97,52 @@ function conversation(
   const threadPolicy = (instance: Started, profile: ProfileId) =>
     codexThreadPolicy(profile, instance.capabilities.profiles.includes('approval'))
 
-  async function connect(fresh = false) {
+  /**
+   * Beginnt den Thread oder setzt ihn fort. Einen Thread ohne Turn kennt ein neuer App Server nicht (`missing`);
+   * wissen beide Seiten von keinem Verlauf, tritt ein neuer mit denselben Werten an seine Stelle (cli-aufrufe/58).
+   */
+  async function bindThread(next: Started, policy: ReturnType<typeof threadPolicy>, replace: boolean) {
+    const to = (id?: string) => bind(next.rpc, cwd, id, !!supportsMail(), policy)
+    const result = await to(threadId)
+    if (!replace || !('reason' in result) || result.reason !== 'missing') return result
+    history = false
+    return to()
+  }
+
+  /**
+   * Was der Thread über `minimap` meldet, für die Fähigkeit und das Protokoll. Nur ein Server, der die Fähigkeit
+   * anbietet, lässt das Öffnen darauf warten: Der Prozess braucht beim Start Sekunden.
+   */
+  async function confirm({ rpc, interactions, capabilities }: Started, id: string) {
+    const { minimap } = rpc
+    const seen = minimap && reportThreadServer(rpc, id)
+    void seen?.then((state) => {
+      if (state === 'missing' && !closed) minimap?.missing?.()
+    })
+    capabilities.features.interactions = interactionsSupport(
+      interactions && !!minimap,
+      interactions ? await seen : undefined
+    )
+  }
+
+  /** Hat der laufende App Server andere Operationen, als die Session jetzt bekäme? */
+  const outdated = () => served !== undefined && served !== operations()
+
+  async function connect({ fresh = false, replace = false } = {}) {
+    const offeredNow = operations()
     const next = await server.start(fresh)
     current = next
     if ('reason' in next || next.reused) return next
     const policy = threadPolicy(next, threadProfile)
-    const result = await bind(next.rpc, cwd, threadId, !!supportsMail(), policy, () => tools.config(next.interactions))
+    const result = await bindThread(next, policy, replace)
     if ('reason' in result) {
       void close('connection-lost')
-      return result
+      return result.reason === 'missing' ? { reason: 'failed' as const } : result
     }
     threadId = result.value
     bound = JSON.stringify(policy)
-    await tools.confirm(next.rpc, threadId)
-    next.capabilities.features.interactions = tools.support(next.interactions)
+    served = offeredNow
+    await confirm(next, threadId)
     return next
   }
 
@@ -121,13 +156,13 @@ function conversation(
     const policy = JSON.stringify(threadPolicy(next, profile))
     if (policy === bound) return next
     threadProfile = profile
-    if (history) return connect(true)
+    if (history) return connect({ fresh: true })
     bound = policy
     return next
   }
 
   async function open(): Promise<NativeReply<NativeSnapshot>> {
-    const result = await connect()
+    const result = await connect({ replace: unused })
     if ('reason' in result) return result
     if (!threadId || closed) return { reason: 'connection-lost' }
     return {
@@ -143,8 +178,24 @@ function conversation(
     }
   }
 
+  /** Vor der ersten Nachricht: der passende App Server und der Thread, an den sie geht (cli-aufrufe/58). */
+  async function ready(): Promise<NativeReply<NativeSnapshot['threadId']>> {
+    if (active || busy) return { reason: 'busy' }
+    busy = true
+    try {
+      const result = closed
+        ? ({ reason: 'connection-lost' } as const)
+        : await connect({ fresh: outdated() && (unused || history), replace: unused })
+      if ('reason' in result) return result
+      return threadId && !closed ? { value: threadId } : { reason: 'connection-lost' }
+    } finally {
+      busy = false
+    }
+  }
+
   async function send(input: NativeStart): Promise<NativeReply<true>> {
-    const next = await connect()
+    // Nur mit Verlauf setzt ein neuer App Server den Thread fort; einen leeren ersetzt `ready`.
+    const next = await connect({ fresh: history && outdated() })
     if ('reason' in next) return next
     if (!threadId || closed) return { reason: 'connection-lost' }
     if (!supports(next.capabilities, input)) return { reason: 'unsupported' }
@@ -176,6 +227,7 @@ function conversation(
       supportsMail() ? mail : undefined
     )
     active = turn
+    unused = false
     const result = await turn.start()
     if ('reason' in result) active = undefined
     else history = true
@@ -246,6 +298,7 @@ function conversation(
   const capabilities = () => (current && !('reason' in current) ? current.capabilities : undefined)
   return {
     start,
+    ready,
     open,
     close,
     skills,
@@ -257,11 +310,7 @@ function conversation(
   }
 }
 
-/**
- * `interactions`: die Vorbereitung für `minimap-interactions` (agent-driven-interactions/41); wirksam nur mit einem
- * Server, der die Fähigkeit anbietet (`Backend.server().interactions`).
- */
-export function createCodex(backend: Backend, interactions?: InteractionLaunch): NativeAgentProvider & Disposable {
+export function createCodex(backend: Backend): NativeAgentProvider & Disposable {
   const conversations = new Map<SessionId, Conversation>()
   const reports = quotaReports()
   let handler: MailToolHandler | undefined
@@ -276,17 +325,22 @@ export function createCodex(backend: Backend, interactions?: InteractionLaunch):
     reports.clear()
     for (const entry of conversations.values()) void entry.close('closed')
   }
+  /** Codex nennt im Fehler keine Zeit; die gemeldeten Fenster kennen sie (mehrere-konten/10). */
+  const withLimit = (event: NativeEvent): NativeEvent => {
+    if (event.kind !== 'failed' || event.reason !== 'rate-limited') return event
+    const until = reachedLimit({ windows: reports.read() }, Date.now())?.limit.until
+    return until === undefined ? event : { ...event, until }
+  }
   async function open(input: NativeOpen | NativeResume, emit: Emit): Promise<NativeReply<NativeSnapshot>> {
     const key = input.sessionId
     if (conversations.has(key)) return { reason: 'busy' }
     const entry = conversation(
       backend,
       input,
-      emit,
+      (event) => emit(withLimit(event)),
       () => conversations.delete(key),
       reports.fromCodex,
-      handler && invoke,
-      interactions
+      handler && invoke
     )
     conversations.set(key, entry)
     const result = await entry.open()
@@ -331,16 +385,15 @@ export function createCodex(backend: Backend, interactions?: InteractionLaunch):
       }
     },
     capabilities: async (sessionId) => {
-      if (!sessionId) {
-        const read = await available(backend)
-        if ('value' in read && !interactions) read.value.features.interactions = 'unsupported'
-        return read
-      }
+      if (!sessionId) return available(backend)
       const value = conversations.get(sessionId)?.capabilities()
       return value ? { value } : { reason: 'connection-lost' }
     },
     async skills(key) {
       return conversations.get(key)?.skills() ?? { reason: 'wrong-session' }
+    },
+    async ready(key) {
+      return conversations.get(key)?.ready() ?? { reason: 'wrong-session' }
     },
     async start(input) {
       return conversations.get(input.sessionId)?.start(input) ?? { reason: 'wrong-session' }

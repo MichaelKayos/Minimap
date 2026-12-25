@@ -26,3 +26,4 @@
 ## Comments
 
 - 2026-12-18: PR #49 ist gemergt (94b02eb4a), Ticket kann beginnen. Die Erweiterung „Worktrees“ hält nur Routen; der Kern behält die Worktrees, der Schnitt bleibt offen.
+- 2026-12-23: Vom Nutzer entschieden: `src/main/git/` wird in drei Funktionen geteilt, Worktrees, Git-Leiste und Prüfen ([Zielarchitektur](../../../docs/architecture.md#zielarchitektur)). Offen bleiben Einstiegsdateien, Richtungen, die Kern-Erweiterung „Worktrees“, benannte Typen und die Umbautickets.

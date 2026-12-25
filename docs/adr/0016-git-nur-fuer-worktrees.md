@@ -53,3 +53,5 @@ Entscheidung aus dem Grilling zu [Worktree Management](../../.scratch/worktree-m
 `-c core.longpaths=true` geht an jeden `worktree`-Befehl. Was die Ausgaben bedeuten, liegt in [`src/shared/git/worktree-output.ts`](../../src/shared/git/worktree-output.ts) und [`src/shared/git/git-availability.ts`](../../src/shared/git/git-availability.ts), mit Aufzeichnungen in `fixtures/git/worktree.json`; die der Ansicht eines Worktrees in [`src/shared/git/worktree-details.ts`](../../src/shared/git/worktree-details.ts) mit `fixtures/git/worktree-details.json`; die Zeilen eines Diffs (am Port `fileDiff`) in [`src/shared/git/diff-lines.ts`](../../src/shared/git/diff-lines.ts) mit `fixtures/git/diff-lines.json`.
 
 Entschieden am 10. Dezember 2026, ergänzt am 14. Dezember 2026 (Diff einer Datei; Inhalt eines Commits).
+
+**Ergänzt am 24. Dezember 2026:** [ADR 0052](0052-ein-rechner-beansprucht-einen-pull-request.md) erlaubt eine Ausnahme von „kein Push“: die Markierung, mit der ein Rechner einen Pull Request für seine Autopiloten beansprucht.

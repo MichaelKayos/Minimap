@@ -1,6 +1,6 @@
 # Validierung
 
-Stand 22.12.2026. Drei Ebenen, von der Regel bis zur App. **Nicht geprüft** ist ein vollständiger Lauf mit echten Agenten und echten Entscheidungen; das bleibt für den ersten Einsatz.
+Stand 23.12.2026. Drei Ebenen, von der Regel bis zur App. **Nicht geprüft** ist ein vollständiger Lauf mit echten Agenten und echten Entscheidungen; das bleibt für den ersten Einsatz.
 
 | Ebene | Was echt ist | Was gestellt ist | Nachweis |
 | --- | --- | --- | --- |
@@ -20,7 +20,7 @@ Alle acht laufen auf der Ebene „Ablauf“. Dazu spielt der Test jede Bedingung
 | 4 | Komplexe Architekturänderung | Lösung ohne Oberfläche → Verfeinerung → Lieferung | Untragfähige Architektur geht zurück zur Technik |
 | 5 | Kritischer Produktionsfehler | Hotfix → Release | Unbelegte Korrektur zurück zum Weg; Störung im neuen Release führt erneut zum Hotfix. 5b: zurückziehen ohne Release |
 | 6 | UX-Verbesserung nach Rückmeldung | Wirkung → Discovery → … → Wirkung | Verfehlte Wirkung öffnet die Discovery |
-| 7 | Unterbrochene Session | Pause, Sicherung, Fortsetzen am selben Schritt | Neustart der App mitten in einer Phase: Phase läuft weiter, Hauptlauf nach Abgleich |
+| 7 | Unterbrochene Session | Pause, Sicherung, Fortsetzen am selben Schritt | Neustart der App mitten in einer Phase: Phase und Hauptlauf gehen von selbst weiter |
 | 8 | Geänderte Anforderung während der Umsetzung | Lieferung → Lösung → Verfeinerung → Lieferung | Gemergt wird nur einmal, nach der Änderung |
 
 Dazu: „fertig“ mergt nicht ohne grüne CI und vollständige Belege, und ein Tippfehler fragt noch einmal.
@@ -41,10 +41,10 @@ Eine zweite Prüfung nach dem Umbau fand keinen Blocker mehr, aber vier ernste P
 
 Beim Bauen gefunden:
 
-- Eine parallele Verzweigung mit zwei Eingängen blockierte die Lösung bei jedem Profil. Korrigiert; die Modellprüfung meldet so etwas nicht ([Lücke 5](luecken.md)).
-- Der Hauptlauf wertete zuerst Rückgaben der Phasen aus. Nach einem Neustart hätte er festgehangen. Jetzt führt jede Phase zur Wahl zurück ([Lücke 2](luecken.md)).
-- Ein Aufruf endet ohne Frist nach einer Minute. Alle Aufrufe tragen jetzt die längste Frist, knapp 25 Tage.
-- Die Beschreibungen der neuen Skills waren mit Doppelpunkt für den nativen Chat unlesbar. Korrigiert; bei elf vorhandenen Skills besteht der Fehler ([Lücke 7](luecken.md)).
+- Eine parallele Verzweigung mit zwei Eingängen blockierte die Lösung bei jedem Profil. Korrigiert; „Prüfen“ meldet das seitdem ([Lücke 5](luecken.md)).
+- Der Hauptlauf wertete zuerst Rückgaben der Phasen aus. Nach einem Neustart hätte er festgehangen. Darum führt jede Phase zur Wahl zurück. Die Ursache ist inzwischen behoben ([Lücke 2](luecken.md)).
+- Ein Aufruf endete ohne Frist nach einer Minute. Alle Aufrufe tragen darum die längste Frist, knapp 25 Tage. Nötig ist sie nicht mehr.
+- Die Beschreibungen der neuen Skills waren mit Doppelpunkt für den nativen Chat unlesbar. Die App liest solche Beschreibungen jetzt, auch bei den elf älteren Skills ([Lücke 7](luecken.md)).
 
 ## Grenzen
 

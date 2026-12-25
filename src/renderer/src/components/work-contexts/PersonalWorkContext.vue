@@ -18,7 +18,7 @@ function open() {
 </script>
 <template>
   <div v-if="personal.failed" role="status">
-    {{ words.unavailable }}
+    {{ personal.problem }}
     <button class="button quiet" @click="personal.refresh()">{{ words.retry }}</button>
   </div>
   <button

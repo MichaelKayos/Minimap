@@ -62,6 +62,8 @@ function setup() {
   const resume = vi.fn(async () => ({ outcome: 'resumed' as const }))
   const port = createPromptPort({
     permitted: () => true,
+    accepts: async () => true,
+    autoHidden: async () => false,
     dialog,
     platform: 'posix',
     start: async () => ({ ok: true, sessionId }),

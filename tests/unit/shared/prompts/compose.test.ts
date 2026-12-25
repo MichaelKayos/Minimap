@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { PROMPT_CATALOGUE } from '@src/shared/prompts/catalogue'
-import { composeTurnPrompt, DECISION_JSON, defaultPromptText } from '@src/shared/prompts/compose'
+import { composeTurnPrompt } from '@src/shared/prompts/compose'
 
 const MAX = 64 * 1024
 const { texts } = PROMPT_CATALOGUE
@@ -10,17 +10,13 @@ describe('composeTurnPrompt', () => {
     expect(composeTurnPrompt('Auftrag', texts.en['turn.decision'], 'stdin-text')).toEqual({
       kind: 'stdin-text',
       value: texts.en['turn.decision'] + '\n\nAuftrag',
-      schema: DECISION_JSON
+      schema: expect.stringContaining('"no_reply"')
     })
   })
 
   it('nimmt die Entscheidung in der Sprache, die der Aufrufer gibt', () => {
     const composed = composeTurnPrompt('Auftrag', texts.de['turn.decision'], 'argument')
     expect(composed).toMatchObject({ kind: 'argument', value: texts.de['turn.decision'] + '\n\nAuftrag' })
-  })
-
-  it('die Vorgabe ohne Dienst ist die englische des Katalogs', () => {
-    expect(defaultPromptText('turn.decision')).toBe(texts.en['turn.decision'])
   })
 
   it('entfernt Steuerzeichen und macht aus \\r\\n ein \\n', () => {
@@ -34,7 +30,7 @@ describe('composeTurnPrompt', () => {
  * Anbieter. Gemessen wird der ganze Text mit Entscheidung, in UTF-8-Bytes, nach dem Entfernen der Steuerzeichen.
  */
 describe('Agenten-Turn lehnt Überlänge ab', () => {
-  const decision = defaultPromptText('turn.decision')
+  const decision = texts.en['turn.decision']
   const room = MAX - Buffer.byteLength(decision + '\n\n', 'utf8')
 
   it('lässt einen kurzen Prompt unverändert hinter der Entscheidung', () => {

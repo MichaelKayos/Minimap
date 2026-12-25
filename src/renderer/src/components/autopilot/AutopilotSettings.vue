@@ -1,11 +1,11 @@
 <script setup lang="ts">
 /**
  * Die Felder des Abschnitts Autopilot der Seite Einstellungen (always-on-agents/08, Q3, Q8, Q15, Q16, Q26, Q35;
- * app-rahmen/89): Auslöserspalte, Gleichzeitigkeit, Features oder Epics, Vorlage je Einstieg, Anbieter, Modell, Aufwand
+ * app-rahmen/89): Auslöserspalte, Gleichzeitigkeit, Zeitgrenze (laufgrenzen/05), Features oder Epics, Vorlage je Einstieg, Anbieter, Modell, Aufwand
  * und Profil (cli-aufrufe Q45), je eine Zeile (`SettingsRow`) unter „Abholen“, „Vorlagen“ und „Session“. Jede Änderung geht
  * als neuer Entwurf an den Abschnitt (`SettingsAutopilot.vue`); der schreibt nach der Frist.
  */
-import { useGeminiModels } from '../../composables/use-gemini-models'
+import { useOfferedModels } from '../../composables/use-offered-models'
 import { usePullRequestsStore } from '../../stores/pull-requests'
 import { usePluginStates } from '../../composables/use-plugin-states'
 import { computed, shallowRef, onMounted } from 'vue'
@@ -19,6 +19,7 @@ import {
   sessionChoices,
   shownTrigger,
   templateGroups,
+  timeLimitChoice,
   triggerChoices,
   withEffort,
   withModel,
@@ -78,6 +79,7 @@ const waiting = computed(() => {
   return draftWaiting(props.draft, input, autopilot.view?.starting, prs.items)
 })
 const trigger = computed(() => (board.config ? shownTrigger(props.draft.trigger, board.config) : ''))
+const timeLimit = computed(() => timeLimitChoice(props.draft))
 const concurrencies = Array.from({ length: MAX_CONCURRENCY }, (_, at) => at + 1)
 // `m()` in `sessionChoices` liest die Sprache: Die Beschriftungen folgen jedem Wechsel.
 const choices = computed(() => sessionChoices())
@@ -113,7 +115,7 @@ const templateFields = computed(() =>
   })
 )
 
-const gemini = useGeminiModels(() => props.draft.provider === 'gemini')
+const gemini = useOfferedModels(() => (props.draft.provider === 'gemini' ? 'gemini' : undefined))
 const selectedProvider = computed(() => props.draft.provider ?? 'claude')
 const offeredModels = computed(() =>
   selectedProvider.value === 'gemini'
@@ -150,6 +152,13 @@ const setProfile = (value: string): void => emit('change', withProfile(props.dra
         @change="set({ concurrency: Number(valueOf($event)) })"
       >
         <option v-for="count in concurrencies" :key="count" :value="String(count)">{{ count }}</option>
+      </select>
+    </SettingsRow>
+    <SettingsRow :label="t.autopilot.settings.timeLimit" setting="autopilot-time-limit">
+      <select class="time-limit" :value="String(timeLimit.value)" @change="set({ timeLimit: Number(valueOf($event)) })">
+        <option v-for="count in timeLimit.choices" :key="count" :value="String(count)">
+          {{ t.autopilot.settings.minutes(count) }}
+        </option>
       </select>
     </SettingsRow>
     <SettingsRow :label="t.autopilot.settings.features" setting="autopilot-features" group>

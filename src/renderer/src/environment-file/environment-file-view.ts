@@ -15,6 +15,7 @@ import type { EnvironmentFileMessages } from '../../../shared/i18n/de/environmen
 export interface EnvironmentDraft {
   name: string
   backlog: string
+  whiteboards: string
   setup: string
   docs: Record<DocKey, string>
 }
@@ -32,6 +33,7 @@ export function draftOf(fields: EnvironmentFields): EnvironmentDraft {
   return {
     name: fields.name ?? '',
     backlog: fields.backlog ?? '',
+    whiteboards: fields.whiteboards ?? '',
     setup: fields.setup.join('\n'),
     docs: {
       product: doc('product'),
@@ -53,6 +55,7 @@ export function fieldsOf(draft: EnvironmentDraft): EnvironmentFields {
   return {
     name: draft.name.trim() || null,
     backlog: draft.backlog.trim() || null,
+    whiteboards: draft.whiteboards.trim() || null,
     setup: draft.setup
       .split(/\r?\n/)
       .map((line) => line.trim())

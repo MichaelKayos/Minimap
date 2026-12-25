@@ -15,6 +15,7 @@ import { pointEvidence } from './point-evidence'
 import { reviewBug } from './review-bug'
 import { quickAccept } from './quick-accept'
 import { requirementsImport } from './requirements-import'
+import { releases } from './releases'
 import { board } from './board'
 import { ticket } from './ticket'
 import { dialogs } from './dialogs'
@@ -38,6 +39,7 @@ export const workflow: Messages['workflow'] = {
   reviewBug,
   quickAccept,
   requirementsImport,
+  releases,
   promptTexts,
   ...board,
   ...ticket,

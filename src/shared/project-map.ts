@@ -1,4 +1,5 @@
 import * as v from 'valibot'
+import { PRIORITIES } from './workflow/plan-trace'
 
 export const STAGES = ['idea', 'feature', 'ticket', 'session', 'worktree', 'pr'] as const
 export type Stage = (typeof STAGES)[number]
@@ -49,6 +50,29 @@ export const mapDataSchema = v.object({
   dropped: v.optional(count),
   edges: v.optional(v.array(v.object({ from: text, to: text, source: text })))
 })
+const gate = v.object({ id: text, verdict: text, evidenced: v.boolean() })
+/** Ein Plan mit Kennungen, wie ihn die Details eines Features zeigen (projektkarte/09). Pfade relativ zur Umgebung. */
+const featurePlan = v.object({
+  path: text,
+  title: text,
+  requirements: v.array(
+    v.object({
+      id: text,
+      text,
+      priority: v.optional(v.picklist(PRIORITIES)),
+      sourced: v.boolean(),
+      dropped: v.boolean(),
+      tickets: v.array(v.object({ path: text, number: text, title: text, criteria: count, proven: count }))
+    })
+  ),
+  gates: v.array(gate),
+  /** Die Zeile G11: das Urteil über die Wirkung. */
+  outcome: v.optional(gate)
+})
+export const featurePlansSchema = v.object({ plans: v.array(featurePlan) })
+export type FeaturePlan = v.InferOutput<typeof featurePlan>
+export type RequirementRow = FeaturePlan['requirements'][number]
+export type GateRow = v.InferOutput<typeof gate>
 export type MapData = v.InferOutput<typeof mapDataSchema>
 export type MapNode = v.InferOutput<typeof node>
 export type IdeaNode = v.InferOutput<typeof idea>

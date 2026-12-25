@@ -8,7 +8,7 @@ import { emptyNewSessionInput } from '../../sessions/new-session-form'
 import { useNewSessionStart } from '../../composables/use-new-session-start'
 import { shortcutsFor } from '../../menus/shortcuts'
 import AppIcon from '../ui/AppIcon.vue'
-import ErrorDetails from '../ui/ErrorDetails.vue'
+import StartFormFailure from './StartFormFailure.vue'
 import SessionStartFolder from './SessionStartFolder.vue'
 import ModalDialog from '../ui/ModalDialog.vue'
 import LinkSearch from '../sessions/LinkSearch.vue'
@@ -17,20 +17,22 @@ import { useNewSessionStore } from '../../stores/new-session'
 import { useWorkflowStateStore } from '../../stores/workflow-state'
 import { useProviderSettingsStore } from '../../stores/provider-settings'
 import { useDirectStart } from '../../composables/use-direct-start'
+import { useAccountChoice } from '../../composables/use-account-choice'
 import { useSessionTarget } from '../../composables/use-session-target'
 import { useSidebarActions } from '../../composables/use-sidebar-actions'
 import NativeNewWorktree from './NativeNewWorktree.vue'
 import NewAgentOptions from './NewAgentOptions.vue'
 import SessionStartApproval from './SessionStartApproval.vue'
+import AccountChoice from './AccountChoice.vue'
 import SessionTargetChoice from './SessionTargetChoice.vue'
 import NewSessionSummary from './NewSessionSummary.vue'
 import NewSessionSettings from './NewSessionSettings.vue'
 import NewSessionActions from './NewSessionActions.vue'
 import NewSessionWorkContexts from './NewSessionWorkContexts.vue'
 import NewSessionCaption from './NewSessionCaption.vue'
-import { blocksDirect, showsLinkField, ticketDefaults, ticketSubtitle } from '../../sessions/dialog-preset'
+import { ticketSubtitle } from '../../sessions/dialog-preset'
 import type { DialogPreset, SessionLink } from '../../sessions/dialog-preset'
-import { usePersonalTargetStore } from '../../stores/personal-target'
+import { useDialogTicket } from '../../composables/use-dialog-ticket'
 import { useNewSessionWorktree } from '../../composables/use-new-session-worktree'
 import { useDesignSystemRequest } from '../../composables/use-design-system-request'
 import { NEW_WORKTREE, NO_WORKTREE } from '../../sessions/worktree-choice'
@@ -44,6 +46,8 @@ const emit = defineEmits<{ cancel: []; start: [request: NewSessionRequest, ticke
 
 const target = useSessionTarget(props.preset)
 const { kind, key, choices, selected, loaded, native, direct, offer } = target
+const accountChoice = useAccountChoice(selected)
+const { accounts, missingName, id: accountId, visible: severalAccounts, signingIn } = accountChoice
 const providers = useProviderSettingsStore()
 const sidebar = useSidebarActions()
 const launchDirect = useDirectStart()
@@ -69,7 +73,7 @@ const {
   invalidTerminal,
   terminalFailure,
   showReset
-} = useTerminalDraft(input, props.preset, offer, direct, selected, native)
+} = useTerminalDraft(input, props.preset, offer, direct, selected, native, severalAccounts)
 const shortcut = shortcutsFor(api.host)
 const t = useMessages()
 // Worktree, Basis und der Absatz für den Agenten (worktree-management/04, 05, 07).
@@ -79,15 +83,8 @@ const { worktreeChoice, worktreeBase, worktreeInfo, requestedWorktree, chatFolde
     input,
     computed(() => !background.value)
   )
-const { ticket, ...defaults } = ticketDefaults(props.preset)
-const moveTicket = ref(defaults.moveTicket)
-const link = ref(defaults.link)
-const linkField = computed(() => showsLinkField(ticket, useWorkflowStateStore().features))
-const personal = usePersonalTargetStore()
-const directFolder = computed(() => (direct.value && !input.folder ? personal.preferred : undefined))
-const directLink = computed(() =>
-  blocksDirect(ticket, worktreeChoice.value === personal.preferred ? NO_WORKTREE : worktreeChoice.value, link.value)
-)
+const dialogTicket = useDialogTicket(props.preset, input, direct, worktreeChoice)
+const { ticket, moveTicket, link, linkField, directFolder, directLink } = dialogTicket
 // Ein neues Designsystem (design-systems/06): Beschreibung und ein Startauftrag, der Name und Beschreibung folgt.
 const designSystem = useDesignSystemRequest(props.preset?.designSystem, input)
 /** Unter dem Titel: was die Session mit dem Ticket tut, sonst woraus das neue Designsystem entsteht. */
@@ -101,7 +98,7 @@ const requirement = props.preset?.agent
 const rows = props.preset ? 9 : 4
 const preparing = computed(() => pending.value || securing.value)
 const locked = computed(() => !!agent.value?.locked || directPending.value || preparing.value)
-const busy = computed(() => !loaded.value || locked.value)
+const busy = computed(() => !loaded.value || locked.value || signingIn.value)
 const {
   confirmed,
   confirmLabel,
@@ -112,9 +109,11 @@ const {
   targetStatus,
   securing,
   startBlocked,
+  blockedReason,
   directPending,
-  directFailed,
+  directFailure,
   submit,
+  signedIn,
   fullPending,
   confirmFull,
   cancelFull,
@@ -130,6 +129,7 @@ const {
     invalidChoice: invalidTerminal,
     directLink,
     chatBlocked: () => native.value && worktreeChoice.value === NEW_WORKTREE,
+    account: accountChoice,
     moveTicket,
     link,
     requestedWorktree,
@@ -187,10 +187,7 @@ function openProviderSettings() {
     </header>
     <div class="fields">
       <TicketPreset v-if="ticket" :ticket="ticket" />
-      <div v-if="terminalFailure" class="failure" role="alert">
-        {{ terminalFailure.text }}
-        <ErrorDetails :error="terminalFailure" />
-      </div>
+      <StartFormFailure :failure="terminalFailure" />
 
       <!-- Der Auftrag bleibt beim Wechsel von Anbieter und Art erhalten. -->
       <label class="field">
@@ -215,6 +212,15 @@ function openProviderSettings() {
         :key-of="key"
         :status="targetStatus"
         @settings="openProviderSettings"
+      />
+      <AccountChoice
+        v-if="severalAccounts"
+        v-model="accountId"
+        v-model:signing-in="signingIn"
+        :accounts="accounts"
+        :missing="missingName"
+        :disabled="busy"
+        @signed-in="signedIn"
       />
       <KeepAlive>
         <NewAgentOptions
@@ -292,7 +298,7 @@ function openProviderSettings() {
         :direct="direct"
         :direct-folder="directFolder"
         :linked="directLink"
-        :failed="directFailed"
+        :failure="directFailure"
       />
     </div>
 
@@ -300,7 +306,7 @@ function openProviderSettings() {
       :show-reset="showReset"
       :preparing="preparing"
       :start-blocked="startBlocked"
-      :start-hint="startHint"
+      :start-hint="blockedReason"
       :start-label="startLabel"
       :enter-shortcut="shortcut.label('Enter')"
       :full-pending="fullPending"
@@ -348,12 +354,6 @@ function openProviderSettings() {
   display: flex;
   align-items: center;
   gap: 8px;
-}
-
-.failure {
-  margin: 0;
-  color: var(--red);
-  overflow-wrap: anywhere;
 }
 
 /* Aussehen der Felder: styles/fields.css. */

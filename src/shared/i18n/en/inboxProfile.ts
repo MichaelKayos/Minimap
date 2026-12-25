@@ -1,9 +1,10 @@
 /** Die beiden Vorgaben der Rollenwahl liest die Inbox aus dem Kern (`agentDefaults`, erweiterungen/26). */
 import { agentDefaults } from './agentDefaults'
+import { inboxProfileLink } from './inbox-profile-link'
 export const inboxProfile = {
+  ...inboxProfileLink,
   reviewRoles: 'Review roles',
   waitingRoles: (count: number) => (count === 1 ? 'One role needs approval.' : count + ' roles need approval.'),
-  roles: 'Role approvals',
   reviewHint: 'Approve changes to roles and providers under Communication before execution.',
   reviewed: 'No roles awaiting review.',
   reviewFailed: 'Could not confirm roles. Reload to review the current profile.',
@@ -12,7 +13,6 @@ export const inboxProfile = {
   includeOpen: 'Apply these permissions to open assignments too',
   approveRole: 'Approve role',
   none: 'No template',
-  external: 'External · MCP',
   mailbox: 'Mailbox only',
   continue: 'Edit profile',
   advanced: 'Model and template',
@@ -73,7 +73,6 @@ export const inboxProfile = {
   description: 'Description',
   prompt: 'Role prompt',
   provider: 'Provider',
-  claude: 'Claude Code',
   providerModel: (provider: string, model: string) => `${provider} · ${model}`,
   model: 'Model',
   effort: 'Effort',

@@ -13,7 +13,7 @@ import type { GitAction, GitActionReason } from './git-actions'
 type CheckoutAfter = Pick<CheckoutStatus, 'conflicts' | 'ahead' | 'behind'> | undefined
 
 /** Aktionen, nach denen Konflikte offen bleiben können (I9, I15). */
-const MAY_CONFLICT = new Set<GitAction['kind']>(['pull', 'continue', 'stash-apply', 'stash-pop'])
+const MAY_CONFLICT = new Set<GitAction['kind']>(['pull', 'continue', 'stash-apply', 'stash-pop', 'revision'])
 
 /**
  * Der Grund, wenn Git mit `exitCode` ungleich 0 endete:

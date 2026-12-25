@@ -21,8 +21,8 @@ import {
   autopilotEntryOf,
   autopilotStartInput,
   autopilotTemplate,
+  gatheredOutput,
   keptAffected,
-  keptOutput,
   type AutopilotStartSettings,
   type UnattendedStartReason,
   type UnattendedStartOutcome
@@ -39,7 +39,7 @@ import { filledPrompt, type StartPrompts } from './start-prompt'
 import { featureOf, intoWorktree, neededFiles, startingTicket, sameRevision, type SelectedTicket } from './start-files'
 import type { Ticket, WorkflowConfig } from '../../shared/workflow/model'
 import { relativePath } from '../../shared/workflow/paths'
-import { headlessNote } from '../../shared/workflow/builtin-templates'
+import { questionNote } from '../../shared/workflow/builtin-templates'
 import { sessionName } from '../../shared/workflow/prompt'
 import {
   mergeTemplates,
@@ -97,7 +97,7 @@ export interface UnattendedStartDependencies extends NewSessionDependencies, Tic
    */
   ownerOf(environmentPath: AbsolutePath): Connection | undefined
   /** Blendet die Claude-Konfiguration für diesen Startordner `auto` aus (Q15)? */
-  autoModeHidden(startFolder: string): Promise<boolean>
+  autoModeHidden(startFolder: string, account?: string): Promise<boolean>
 }
 
 /** Nur der Wächter kennt die ausgewählte Revision und kann die Warteschlange erneut prüfen. */
@@ -173,7 +173,7 @@ async function planStart(
   const stage = sessionMove(ticket, config, templateTarget(template, config))
   if (staysInTrigger({ ticket, template, stage, config }, settings.trigger)) return early('no-move')
   const filled = filledPrompt(deps, template.prompt, { kind: 'ticket', ticket, feature }, config, language)
-  const prompt = promptForWorktree(deps.withoutWindow ? filled + '\n\n' + headlessNote(language) : filled, {
+  const prompt = promptForWorktree(filled + '\n\n' + questionNote(language, deps.withoutWindow), {
     inWorktree: true,
     ticket: entry,
     language
@@ -297,7 +297,7 @@ async function prepared(
       permitted,
       phase: () => {},
       output: (text) => {
-        captured = keptOutput(captured + text)
+        captured = gatheredOutput(captured, text)
       }
     }
   )
@@ -305,9 +305,9 @@ async function prepared(
 }
 
 /** Ob die Claude-Konfiguration `auto` ausblendet; lässt sie sich nicht lesen, gilt sie als nicht ausblendend. */
-async function autoHidden(deps: Pick<UnattendedStartDependencies, 'autoModeHidden'>, folder: string) {
+async function autoHidden(deps: Pick<UnattendedStartDependencies, 'autoModeHidden'>, folder: string, account?: string) {
   try {
-    return await deps.autoModeHidden(folder)
+    return await deps.autoModeHidden(folder, account)
   } catch {
     return false
   }
@@ -494,11 +494,11 @@ async function launchSession(
     return linkStarted(deps, environmentPath, plan, turn.sessionId, place.path)
   }
   // Das Profil des Autopiloten über seinen Weg (Q45); `auto` fällt weg, wenn Claude es ausblendet.
-  const unattended = { autoHidden: await autoHidden(deps, place.path) }
+  const unattended = { autoHidden: await autoHidden(deps, place.path, settings.account) }
   const started = await startNewSession(
     { ...deps, canLaunch },
     environmentPath,
-    { ...plan.input, profile: autopilotProfile(settings.profile), unattended },
+    { ...plan.input, profile: autopilotProfile(settings.profile), account: settings.account, unattended },
     plan.owner,
     (phase) => {
       if (phase === 'discovering') progress.launched = true

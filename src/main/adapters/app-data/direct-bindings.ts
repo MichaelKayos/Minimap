@@ -20,33 +20,27 @@ function entries(record: Record<string, unknown> = {}) {
 export function jsonDirectBindings(data: AppData): DirectBindings {
   return {
     load() {
-      const read = data.readChecked(file)
+      const read = data.read(file)
       return read.ok ? { value: entries(read.value) } : unavailable
     },
     insert(id, row) {
-      let accepted = false
-      try {
-        data.update(
-          file,
-          (current) => {
-            const record = v.safeParse(v.optional(v.record(v.string(), v.unknown()), {}), current)
-            if (!record.success || Object.hasOwn(record.output, id)) return undefined
-            if (
-              entries(record.output).some(
-                ([local, { conversation }]) =>
-                  local === row.conversation || conversation === row.conversation || conversation === id
-              )
+      const written = data.update(
+        file,
+        (current) => {
+          const record = v.safeParse(v.optional(v.record(v.string(), v.unknown()), {}), current)
+          if (!record.success || Object.hasOwn(record.output, id)) return undefined
+          if (
+            entries(record.output).some(
+              ([local, { conversation }]) =>
+                local === row.conversation || conversation === row.conversation || conversation === id
             )
-              return undefined
-            accepted = true
-            return { ...record.output, [id]: row }
-          },
-          { onCorrupt: 'preserve' }
-        )
-        return accepted || unavailable
-      } catch {
-        return unavailable
-      }
+          )
+            return undefined
+          return { ...record.output, [id]: row }
+        },
+        { onCorrupt: 'preserve' }
+      )
+      return written.ok || unavailable
     }
   }
 }

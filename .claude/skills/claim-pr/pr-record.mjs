@@ -21,10 +21,12 @@ import {
   FIELDS,
   STAGES,
   addLine,
+  emptyDescription,
   findRecord,
   idFromBody,
   mirrorOf,
   newMeta,
+  newerVersion,
   parseRecord,
   renderRecord,
   replaceFrontmatter,
@@ -45,6 +47,9 @@ function fail(message) {
   process.exit(1)
 }
 
+/** Fassung 4 (mit Azure DevOps gekoppelt) schreibt nur Minimap. */
+const refusal = (file, version) => `${file}: Fassung ${version} ändert nur Minimap (mit Azure DevOps gekoppelt)`
+
 function readRecords() {
   if (!existsSync(folder)) return []
   return readdirSync(folder)
@@ -52,6 +57,8 @@ function readRecords() {
     .map((name) => {
       const file = join(folder, name)
       const text = readFileSync(file, 'utf8')
+      const newer = newerVersion(text)
+      if (newer) process.stderr.write(`${refusal(file, newer)}, übersprungen\n`)
       return { file, text, parsed: parseRecord(text) }
     })
     .filter((r) => r.parsed)
@@ -62,6 +69,8 @@ function readRecords() {
 function write(meta, description, sections, mirror, previousFile) {
   mkdirSync(folder, { recursive: true })
   const file = join(folder, `${meta.id}.md`)
+  const newer = existsSync(file) && newerVersion(readFileSync(file, 'utf8'))
+  if (newer) fail(refusal(file, newer))
   if (previousFile && previousFile !== file) renameSync(previousFile, file)
   writeFileSync(file, renderRecord(meta, description, sections, mirror))
   return file
@@ -86,7 +95,7 @@ function create() {
   if (!args.title || !args.branch) fail('--new braucht --title und --branch')
   const meta = newMeta({ ...options(), title: args.title, branch: args.branch, base: args.base, stage: args.stage ?? 'ideation' })
   const template = join(args.dir ?? '.', 'PULL_REQUEST_TEMPLATE.md')
-  const description = existsSync(template) ? readFileSync(template, 'utf8').replace(/<!--[\s\S]*?-->\n*/g, '').trim() : ''
+  const description = existsSync(template) ? emptyDescription(readFileSync(template, 'utf8')) : ''
   return write(meta, description, '', '', null)
 }
 

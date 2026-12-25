@@ -58,7 +58,7 @@ const inner = (wrapper: Awaited<ReturnType<typeof page>>['wrapper']) => wrapper.
 
 /** Jede bisherige Einstellung der Inbox und ihr neuer Abschnitt (Plan Entscheidungen 6 und 13). */
 const HOMES: Record<(typeof SETTINGS_GROUPS.inbox)[number], string[]> = {
-  'inbox-messages': ['density', 'overview', 'archive', 'alerts', 'background'],
+  'inbox-messages': ['density', 'overview', 'archive', 'alerts', 'quiet', 'background'],
   'inbox-execution': [
     'limits',
     'limit-concurrent',
@@ -66,6 +66,7 @@ const HOMES: Record<(typeof SETTINGS_GROUPS.inbox)[number], string[]> = {
     'limit-delegations',
     'limit-turnminutes',
     'limit-chainminutes',
+    'limit-stuckminutes',
     'limit-hourly',
     'limit-peragent',
     'limit-activechains',

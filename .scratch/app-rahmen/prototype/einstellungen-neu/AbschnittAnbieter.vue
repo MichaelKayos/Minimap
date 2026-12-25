@@ -8,7 +8,6 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { commandKeys } from '@src/shared/commands'
 import { keyLabel } from '@src/shared/command-keys'
-import { sameTarget, targets } from '@src/shared/provider-settings'
 import type { ProviderTarget } from '@src/shared/sessions/provider-target'
 import { providerSlots } from '@src/shared/settings'
 import { api } from '@src/renderer/src/app/api'
@@ -27,9 +26,7 @@ const store = useProviderSettingsStore()
 const { draft, actions, problem, saving, confirming, load, save } = useProviderDraft()
 
 const label = (target: ProviderTarget): string => `${providerName(target.instanceId, p.value)} · ${p.value[target.kind]}`
-const choices = computed(() =>
-  store.choices.filter((item) => draft.value?.direct || !sameTarget(item, targets.direct))
-)
+const choices = computed(() => store.choices)
 const instances = computed(() => [...new Set(store.choices.map((item) => item.instanceId))])
 
 /** Die Installation, deren Abschalten gerade gefragt wird: Die Rückfrage steht unter ihrer Zeile. */
@@ -132,9 +129,6 @@ const policyLabel = (key: (typeof policyRows)[number]): string =>
         <button class="button danger" type="button" :disabled="saving" @click="save(true)">{{ p.confirm }}</button>
       </div>
     </template>
-    <SettingsRow v-if="store.supportsDirect" :label="p.direct" setting="direct">
-      <input v-model="draft.direct" type="checkbox" />
-    </SettingsRow>
     <div v-if="confirming && !asking" class="settings-confirm" @keydown.escape.stop="cancel">
       <span role="alert">{{ p.confirmation }}</span>
       <button class="button quiet" type="button" @click="cancel">{{ t.sessionDialogs.cancel }}</button>

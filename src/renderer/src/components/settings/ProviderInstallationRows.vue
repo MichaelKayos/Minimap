@@ -1,8 +1,8 @@
 <script setup lang="ts">
 /**
  * „Installationen“ in Anbieter › Vorgaben (app-rahmen/86, Entscheidungen 4 und 16): je Installation eine Zeile mit
- * Zustandswort und Haken, „Codex im Terminal“ nur, wenn es die Installation gibt. Die Rückfrage beim Abschalten steht
- * direkt unter der Zeile, die abgeschaltet wird; ohne eine solche (nur `direct`, `confirm-disable` vom Hauptprozess)
+ * Zustandswort und Haken. Die Rückfrage beim Abschalten steht direkt unter der Zeile, die abgeschaltet wird; ohne eine
+ * solche (`confirm-disable` vom Hauptprozess)
  * unter den Installationen. Ändert den Entwurf des Abschnitts.
  */
 import { computed } from 'vue'
@@ -47,9 +47,6 @@ function stateOf(id: ProviderTarget['instanceId']): string {
       @confirm="question.confirm"
     />
   </template>
-  <SettingsRow v-if="store.supportsDirect" :label="p.direct" setting="direct">
-    <input v-model="draft.direct" type="checkbox" />
-  </SettingsRow>
   <ProviderDisableQuestion
     v-if="confirming && !asking"
     :question="p.confirmation"

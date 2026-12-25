@@ -7,7 +7,7 @@
  */
 import { failureFrom, remoteFailure, type Failure, type FailureKind } from '../../../shared/failure'
 import { fileProblemText, type FileProblem } from '../../../shared/file-problem'
-import { m } from '../composables/use-i18n'
+import { startText } from '../composables/use-start-i18n'
 
 export interface ReadableError {
   text: string
@@ -23,10 +23,10 @@ export function readableError(error: unknown): ReadableError {
   const failure = remoteFailure(error)
   const kind = failure ? { kind: failure.kind } : {}
   const message = (failure ? failure.message : plainMessage(error)).trim()
-  if (!message) return { text: m().failures.common.unknown, details: undefined, ...kind }
+  if (!message) return { text: startText().failures.common.unknown, details: undefined, ...kind }
   // Ohne Art ist der Text roh (Node, absolute Pfade, nicht übersetzt): ein
   // allgemeiner Satz, der Text unter „Details“; der Router hat ihn protokolliert.
-  if (failure?.kind === 'unexpected') return { text: m().failures.common.unexpected, details: message, ...kind }
+  if (failure?.kind === 'unexpected') return { text: startText().failures.common.unexpected, details: message, ...kind }
   const [firstLine = ''] = message.split('\n')
   const text = firstLine.length > MAX_LENGTH ? `${firstLine.slice(0, MAX_LENGTH)}…` : firstLine
   return { text, details: text === message ? undefined : message, ...kind }
@@ -43,7 +43,7 @@ export function errorText(error: unknown): string {
 }
 
 /** Der Satz zu einem Dateifehler aus dem Hauptprozess (reliability/09), in der Sprache der Oberfläche. */
-export const fileProblemMessage = (problem: FileProblem): string => fileProblemText(problem, m().failures.file)
+export const fileProblemMessage = (problem: FileProblem): string => fileProblemText(problem, startText().failures.file)
 
 /** Ein Fehler als Ergebnis mit seiner Art; ohne Art mit dem allgemeinen Satz statt des rohen Texts (reliability/09). */
-export const readableFailure = (error: unknown): Failure => failureFrom(error, m().failures.common.unexpected)
+export const readableFailure = (error: unknown): Failure => failureFrom(error, startText().failures.common.unexpected)

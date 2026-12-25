@@ -112,10 +112,10 @@ describe('featureEditRequest', () => {
     expect(featureEditRequest(feature, 'Alpha', '', { changed: true, id: '' })).toMatchObject({ epic: '' })
   })
 
-  it('nimmt den Autopilot nur mit, wenn er sich geändert hat (workflow-board/62)', () => {
+  it('nimmt eine Markierung nur mit, wenn sie sich geändert hat (workflow-board/62, workflows/87)', () => {
     const epic = { changed: false, id: '' }
-    expect(featureEditRequest(feature, 'Alpha', '', epic, true)).toMatchObject({ autopilot: true })
-    expect(featureEditRequest(feature, 'Alpha', '', epic, false)).toMatchObject({ autopilot: false })
+    expect(featureEditRequest(feature, 'Alpha', '', epic, { autopilot: true })).toMatchObject({ autopilot: true })
+    expect(featureEditRequest(feature, 'Alpha', '', epic, { fastlane: false })).toMatchObject({ fastlane: false })
     expect(featureEditRequest(feature, 'Alpha', '', epic)).not.toHaveProperty('autopilot')
   })
 })

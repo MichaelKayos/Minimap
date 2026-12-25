@@ -4,6 +4,12 @@ export const gitSync: GitSyncMessages = {
   fetch: 'Fetch',
   pull: 'Pull',
   push: 'Push',
+  through: {
+    title: 'Push through this commit?',
+    action: 'Push through here',
+    body: (hash, target) =>
+      `Push ${hash} and its missing ancestors to ${target}. Later commits stay local. No force push.`
+  },
   pullCount: (count) => (count > 0 ? `Pull (${count})` : 'Pull'),
   pushCount: (count) => (count > 0 ? `Push (${count})` : 'Push'),
   pushUpstream: 'Push (set upstream)',

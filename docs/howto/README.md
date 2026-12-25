@@ -24,12 +24,15 @@ Je Rezept die Dateien in der Reihenfolge, in der man sie ändert, mit einem Beis
 | [Dialog](dialog.md) | 4 bis 6, mit Menü und Kürzel 8 (vor app-rahmen/49: 12) |
 | [E2E-Journey](e2e-journey.md) ([Strategie](../e2e-teststrategie.md)) | 2 bis 6 |
 | [Feld am Ticket](feld-am-ticket.md) | 6 bis 10, dazu bis zu 17 mit Testdaten |
+| [Neuer Diagrammtyp](neuer-diagrammtyp.md) | 2 (Typ, Liste), dazu das erzeugte Bündel |
 | [Clickdummy mit der Werkbank](clickdummy.md) | keine: Einstieg `main.ts` und Entwürfe als `.vue` unter `.scratch/`, nichts in `src/` |
+| [Code dokumentieren](code-dokumentieren.md) | keine zusätzlichen: der Kommentar steht am Code |
 | [Neues beobachtetes Ding](beobachtetes-ding.md) | 3 bis 5, meist 4 |
 | [Fixtures für eine neue Version von Claude Code](fixtures-neue-claude-version.md) | 1 Skript, dazu `expected/<version>.json` |
 | [Neue Art von Terminal](neue-art-von-terminal.md) | 6 bis 8, dazu die Komponente; Programm ohne Lebenszyklus 1 bis 2 |
+| [Bild im Pull Request](bild-im-pull-request.md) | keine: Screenshot oder Diagramm für die Beschreibung, abgelegt mit `npm run pr:bild` |
 | [Live-Prüfung der echten App](live-pruefung.md) | keine: prüft eine Änderung in der laufenden Dev-App |
 | [Neue Operation der Agenten-API](neue-operation-der-agenten-api.md) | 2 bis 3: Katalog, Handler, mit eigenen Gründen Überwachung und Wörter |
 | [Beta-Release anlegen](beta-release.md) | keine: startet den Workflow „Pakete“ und veröffentlicht den Entwurf |
 
-Vor dem Commit: `npm run format`, `npm run lint`, `npm run typecheck`, gezielte Tests mit `npx vitest run <pfad>`; vor der Prüfspalte `npm run check:fast`, `npm run quality:change` und `node tests/e2e/run.mjs --affected`, dann der grüne CI-Lauf des gepushten Commits; `npm run check` lokal nur auf Verlangen oder ohne CI (siehe `CLAUDE.md`).
+Vor dem Commit: `npm run format`, `npm run lint`, `npm run typecheck`, gezielte Tests mit `npx vitest run <pfad>`; vor der Prüfspalte `npm run check:fast`, `npm run quality:change` und `node tests/e2e/run.mjs --affected`, vor dem Push `npm run check:push`, dann der grüne CI-Lauf des gepushten Commits; `npm run check` lokal nur auf Verlangen oder ohne CI (siehe `CLAUDE.md`).

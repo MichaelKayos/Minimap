@@ -10,6 +10,7 @@ import type { AutomaticSessionsStore } from '../../ports/session-origins'
 import type { SessionId } from '../../../shared/brands'
 import { automaticIdsFrom, rememberAutomatic } from '../../../shared/sessions/automatic'
 import { APP_FILES, type AppData } from '../../ports/app-data'
+import { usableContent } from '../../ports/stored-content'
 
 /** So viele IDs bleiben gespeichert. */
 const AUTOMATIC_KEPT = 500
@@ -28,27 +29,16 @@ export function createAutomaticSessionsStore(data: AppData, kept = AUTOMATIC_KEP
 
   function load(): SessionId[] | undefined {
     if (known) return known
-    let stored: unknown
-    try {
-      stored = data.read(APP_FILES.automaticSessions)
-    } catch {
-      // Der Port wirft, wenn die Datei nicht lesbar ist (`AppData.read`): Nicht lesbar heißt nicht leer.
-      return undefined
-    }
-    known = automaticIdsFrom(stored)
+    const stored = usableContent(data.read(APP_FILES.automaticSessions))
+    if (stored.reason) return undefined
+    known = automaticIdsFrom(stored.value)
     return known
   }
 
-  /** Schreibt die noch nicht gespeicherten IDs; wirft wie `AppData.update`, dann bleiben sie ungespeichert. */
+  /** Schreibt die noch nicht gespeicherten IDs; gelingt es nicht, bleiben sie ungespeichert. */
   function save(current: SessionId[]): boolean {
     const next = unsaved.reduce((ids, id) => rememberAutomatic(ids, id, kept) ?? ids, current)
-    let saved = next === current
-    if (!saved)
-      data.update(APP_FILES.automaticSessions, () => {
-        saved = true
-        return { ids: next }
-      })
-    if (!saved) return false
+    if (next !== current && !data.update(APP_FILES.automaticSessions, () => ({ ids: next })).ok) return false
     known = next
     unsaved = []
     return true
@@ -57,18 +47,14 @@ export function createAutomaticSessionsStore(data: AppData, kept = AUTOMATIC_KEP
   return {
     ids: () => new Set([...(load() ?? []), ...unsaved]),
     add(id) {
-      try {
-        const current = load()
-        if (current?.includes(id) || unsaved.includes(id)) {
-          if (current && unsaved.length > 0 && !save(current)) return { reason: 'storage' }
-          return false
-        }
-        unsaved = [...unsaved, id].slice(-kept)
-        if (current && !save(current)) return { reason: 'storage' }
-        return true
-      } catch {
-        return { reason: 'storage' }
+      const current = load()
+      if (current?.includes(id) || unsaved.includes(id)) {
+        if (current && unsaved.length > 0 && !save(current)) return { reason: 'storage' }
+        return false
       }
+      unsaved = [...unsaved, id].slice(-kept)
+      if (current && !save(current)) return { reason: 'storage' }
+      return true
     }
   }
 }

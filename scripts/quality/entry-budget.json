@@ -1,6 +1,26 @@
 {
-  "eagerBytes": 874600,
+  "eagerBytes": 375000,
   "tolerance": 0.1,
+  "startTexts": [
+    "call-refusals.ts",
+    "costs.ts",
+    "environment.ts",
+    "failures.ts",
+    "git-actions.ts",
+    "mcp-server.ts",
+    "sandbox.ts",
+    "search.ts",
+    "sessionDialogs.ts",
+    "start.ts",
+    "status.ts",
+    "whiteboard.ts",
+    "worktree-removal.ts"
+  ],
+  "forbiddenModules": [
+    "src/renderer/src/composables/use-i18n.ts",
+    "src/shared/i18n/index.ts",
+    "src/shared/plugins/messages.ts"
+  ],
   "forbiddenPackages": [
     "@xyflow/vue",
     "@mdit/plugin-dl",

@@ -46,7 +46,7 @@ const snapshot = schemaOf<NotesSnapshot>()(
 /**
  * Nach einem Schreibweg: der neue Stand (`version`, `revision`), oder warum
  * nicht. `changed` mit `current`: In der Datei steht inzwischen dieser Stand
- * („Inzwischen geändert · r{n}“); `gone`: Sie fehlt („Inzwischen gelöscht“).
+ * („Inzwischen geändert · r5“); `gone`: Sie fehlt („Inzwischen gelöscht“).
  */
 export type NoteWriteResult =
   | { ok: true; version: string; revision: number }

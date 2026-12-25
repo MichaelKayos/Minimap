@@ -47,8 +47,8 @@ export function allRoutes(parts: Record<string, unknown> = {}) {
       ports: {
         inboxJournal: () => async () => ({ reason: 'unavailable' }),
         captureStore: () => ({}),
-        interactionStore: () => ({}),
-        canonicalPath: async (path: string) => path
+        whiteboardProfile: () => ({}),
+        interactionStore: () => ({})
       },
       agentProvider: {},
       // Der Dienst der Prompttexte kommt aus dem Zusammenbau (cli-aufrufe/17); die Route hört nur zu.
@@ -56,6 +56,10 @@ export function allRoutes(parts: Record<string, unknown> = {}) {
       prompts: { onChanged: () => () => {}, filled: catalogueTexts('de') },
       // Die Abweichungen der CLI-Aufrufe melden Änderungen an alle Seiten (cli-aufrufe/08).
       callOverrides: { onChanged: () => () => {} },
+      // Die Konten melden Änderungen an alle Seiten (mehrere-konten/02).
+      accounts: { onChanged: () => ({ dispose() {} }) },
+      // Das Standardkonto eines Ordners, auch für Sessions vom Handy (remote-control/10).
+      unattendedAccount: { of: () => 'claude' },
       policy: {},
       log: { error: () => {}, warn: () => {}, info: () => {} },
       sessions: {},

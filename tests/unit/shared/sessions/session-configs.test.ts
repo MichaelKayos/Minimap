@@ -1,4 +1,4 @@
-// Gemerkte Sessions mit eigener Datei für `--mcp-config` (Studio-Werkzeug, minimap-interactions, Q96).
+// Gemerkte Sessions mit eigener Datei für `--mcp-config` (Studio-Werkzeug, Server `minimap`, Q96).
 import * as v from 'valibot'
 import { describe, expect, it } from 'vitest'
 import { readSessionConfigs, withSessionConfig } from '@src/shared/sessions/session-configs'

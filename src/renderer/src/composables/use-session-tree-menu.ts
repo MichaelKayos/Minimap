@@ -10,6 +10,7 @@ import { useStartupStore } from '../stores/startup'
 import { useWorkflowStateStore } from '../stores/workflow-state'
 import { useMessages } from './use-i18n'
 import { useShellMenu } from './use-shell-menu'
+import { useShowAlone } from './use-show-alone'
 
 type TreeRow = AnyTreeRow<Session>
 
@@ -53,6 +54,7 @@ export function useSessionTreeMenu(deps: TreeMenuDeps) {
   const startup = useStartupStore()
   const board = useWorkflowStateStore()
   const shellMenuItems = useShellMenu()
+  const { openSessionInNewTab } = useShowAlone()
   const t = useMessages()
 
   /** Wo und für welche Zeile; `id` zählt die Menüs, damit ein neues frisch beginnt. */
@@ -85,6 +87,7 @@ export function useSessionTreeMenu(deps: TreeMenuDeps) {
     const ticket = sessionMenu.ticketOf(session)
     return toMenuItems(sessionMenu.entries(session, 'tree'), {
       'session-open': () => deps.openSession(session),
+      'session-new-tab': () => void openSessionInNewTab(session),
       'session-beside': () => emit('open-beside', session),
       'session-right-sidebar': () => sessionMenu.choose({ sessionId: session.id, action: 'session-right-sidebar' }),
       'session-rename': () => {

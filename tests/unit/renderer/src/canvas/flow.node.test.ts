@@ -8,6 +8,22 @@ function node(id: string, x: number, y: number, extra: Partial<CanvasNode> = {})
 }
 
 describe('toFlow', () => {
+  it('legt Gruppen hinter alle Karten und die größere hinter die kleinere, auch wenn sie später entstanden', () => {
+    const doc: CanvasDoc = {
+      nodes: [
+        node('karte', 0, 0),
+        node('innen', 0, 0, { type: 'group', width: 50, height: 50 }),
+        node('aussen', 0, 0, { type: 'group', width: 200, height: 200 }),
+        node('oben', 0, 0)
+      ],
+      edges: []
+    }
+    const { nodes } = toFlow(doc, { collapsed: new Set() })
+    expect(Object.fromEntries(nodes.map((n) => [n.id, n.zIndex]))).toEqual({ aussen: 0, innen: 1, karte: 2, oben: 3 })
+    // Die Reihenfolge der Datei bleibt.
+    expect(nodes.map((n) => n.id)).toEqual(['karte', 'innen', 'aussen', 'oben'])
+  })
+
   it('ordnet nach zIndex, sonst nach Reihenfolge', () => {
     const doc: CanvasDoc = {
       nodes: [node('a', 0, 0), node('b', 0, 0, { zIndex: 7 }), node('c', 0, 0)],
@@ -89,6 +105,11 @@ describe('fitPadding', () => {
     expect(fitPadding(47.2).top).toBe(`${48 + FIT_MARGIN}px`)
     expect(fitPadding(0).top).toBe(`${FIT_MARGIN}px`)
     expect(fitPadding(-5).top).toBe(`${FIT_MARGIN}px`)
+  })
+
+  it('hält links frei, was eine senkrechte Leiste belegt; ohne sie bleibt der Rand', () => {
+    expect(fitPadding(48, 54.4)).toEqual({ ...fitPadding(48), left: `${55 + FIT_MARGIN}px` })
+    expect(fitPadding(48, 0)).toEqual(fitPadding(48))
   })
 })
 

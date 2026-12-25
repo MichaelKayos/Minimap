@@ -1,7 +1,7 @@
 /**
  * Die Aufrufwege von Antigravity (`agy`, Anbieter Gemini) im Katalog (cli-aufrufe/05, ADR 0045): der Agenten-Turn ohne
  * Terminal (`antigravity.turn`), die Proben (`antigravity.probe`, dazu `--help`, Q9), das Terminal
- * (`antigravity.terminal`) und das Kontingent (`antigravity.quota`), Argument für Argument der heutige Aufruf
+ * (`antigravity.terminal`) und das Kontingent (`antigravity.quota`), Argument für Argument aufgezeichnet
  * (`fixtures/cli-aufrufe/antigravity-*`). `agy` erbt die ganze Umgebung des Prozesses; was zum Terminal dazukommt
  * (Worktree, Endpunkt, Token je Session), legt der PTY-Port darüber.
  */
@@ -27,12 +27,16 @@ const entry = (
 /** Ein Wert, den Minimap je Aufruf setzt (Modell, Modus, Effort, Session). */
 const perCallFlag = (id: Label, name: string) => entry(id, 'flag', name, { role: 'call', default: 'absent' })
 
-/** Die ganze Umgebung des Prozesses, wie heute; keine Allowlist. */
+/** Die ganze Umgebung des Prozesses; keine Allowlist. */
 const inherited = entry('environment', 'env', '*', { role: 'protocol', default: 'present' })
 
 const turnEntries: readonly CallEntry[] = [
   entry('output-format', 'flag', '--output-format', { role: 'protocol', default: { value: 'stream-json' } }),
-  entry('disable-slash-commands', 'flag', '--disable-slash-commands', { role: 'policy', default: 'present' }),
+  entry('disable-slash-commands', 'flag', '--disable-slash-commands', {
+    role: 'policy',
+    loosens: false,
+    default: 'present'
+  }),
   entry('json-schema', 'flag', '--json-schema', { role: 'protocol', default: 'absent', joined: true, takes: 'schema' }),
   perCallFlag('mode', '--mode'),
   entry('print-timeout', 'flag', '--print-timeout', { role: 'protocol', default: 'absent', perCall: true }),
@@ -60,34 +64,6 @@ const terminalEntries: readonly CallEntry[] = [
 const command = (role: CallEntry['role'], words?: readonly string[]) =>
   entry('command', 'argument', 'command', { role, default: words ? { value: words } : 'absent', help: false })
 
-export const ANTIGRAVITY_PATHS: readonly CallPath[] = [
-  {
-    id: 'antigravity.turn',
-    provider: 'antigravity',
-    mode: 'pipe',
-    input: 'argument',
-    entries: turnEntries,
-    profiles: ANTIGRAVITY_PROFILES,
-    modes: ANTIGRAVITY_MODES
-  },
-  { id: 'antigravity.probe', provider: 'antigravity', mode: 'run', entries: [command('call'), inherited] },
-  {
-    id: 'antigravity.terminal',
-    provider: 'antigravity',
-    mode: 'terminal',
-    input: 'argument',
-    entries: terminalEntries,
-    profiles: ANTIGRAVITY_PROFILES,
-    modes: ANTIGRAVITY_MODES
-  },
-  {
-    id: 'antigravity.quota',
-    provider: 'antigravity',
-    mode: 'run',
-    entries: [command('protocol', ['usage', '--json']), inherited]
-  }
-]
-
 /** Die Proben von `agy`: nur lesende Befehle; `help` ist die Probe `agy --help` (Q9). */
 export const AGY_PROBES = {
   auth: ['login', '--status'],
@@ -101,6 +77,51 @@ export const AGY_PROBES = {
 export const agyProbeValues = (probe: keyof typeof AGY_PROBES): CallValues => ({
   command: { value: AGY_PROBES[probe] }
 })
+
+export const ANTIGRAVITY_PATHS: readonly CallPath[] = [
+  {
+    id: 'antigravity.turn',
+    provider: 'antigravity',
+    mode: 'pipe',
+    input: 'argument',
+    knows: 'session',
+    calls: 'single',
+    entries: turnEntries,
+    profiles: ANTIGRAVITY_PROFILES,
+    modes: ANTIGRAVITY_MODES
+  },
+  {
+    id: 'antigravity.probe',
+    provider: 'antigravity',
+    mode: 'run',
+    knows: 'app',
+    calls: (Object.keys(AGY_PROBES) as (keyof typeof AGY_PROBES)[]).map((call) => ({
+      call,
+      values: agyProbeValues(call)
+    })),
+    unchecked: true,
+    entries: [command('call'), inherited]
+  },
+  {
+    id: 'antigravity.terminal',
+    provider: 'antigravity',
+    mode: 'terminal',
+    input: 'argument',
+    knows: 'session',
+    calls: 'single',
+    entries: terminalEntries,
+    profiles: ANTIGRAVITY_PROFILES,
+    modes: ANTIGRAVITY_MODES
+  },
+  {
+    id: 'antigravity.quota',
+    provider: 'antigravity',
+    mode: 'run',
+    knows: 'app',
+    calls: 'single',
+    entries: [command('protocol', ['usage', '--json']), inherited]
+  }
+]
 
 /**
  * Die Werte je Turn; `--print-timeout` ist die verbleibende Zeit bis zur Frist, aufgerundet, mindestens 1 s. Den Modus

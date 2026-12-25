@@ -14,6 +14,7 @@ import type { Language } from '../../../shared/i18n'
 import { corePlugins } from '../../../shared/plugins'
 import { goPlace } from '../../../shared/app-menu-commands'
 import { nameIn, type Plugin } from '../../../shared/plugins/define'
+import { messagesOfPlugin } from '../../../shared/plugins/messages'
 import { ribbonAreasOf, type PluginAreaInfo } from '../../../shared/plugins/registry'
 import { ribbonOrderWith } from '../../../shared/ribbon-areas'
 import type { FailureReason } from '../../../shared/plugins/failure'
@@ -45,7 +46,7 @@ export interface UserMenu extends UserCommands {
 
 /** Die Einträge einer laufenden Erweiterung, mit ihrer geltenden Taste. */
 function entriesOf(plugin: Plugin, language: Language, applied: ReadonlyMap<string, unknown>, host: Options['host']) {
-  const m = plugin.messages[language]
+  const m = messagesOfPlugin(plugin)[language]
   return Object.entries(plugin.menuCommands).map(([name, command]): UserMenuEntry => {
     const id = nameIn(plugin, name)
     const keys = applied.has(id) ? command.keys : undefined

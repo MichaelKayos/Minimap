@@ -35,7 +35,6 @@ describe('Voraussetzungen für den Start einer Session', () => {
         folder: mode === 'folder' ? targets.chat : null,
         last: mode === 'last' ? targets.direct : null,
         remember: true,
-        direct: true,
         disabled: [],
         file: null,
         policy: null

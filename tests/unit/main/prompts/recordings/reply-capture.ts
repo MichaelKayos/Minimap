@@ -15,7 +15,6 @@ export function replyCapture(body = '{}', language: Language = 'en') {
     lease: async <T>(_: string, run: () => Promise<T>) => run(),
     provider: {
       id: 'test',
-      authStatus: async (): Promise<'signed-in' | 'signed-out'> => 'signed-in',
       turns: {
         async *startTurn(input: TurnInput): AsyncGenerator<TurnEvent> {
           prompts.push(input.prompt)

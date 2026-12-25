@@ -323,7 +323,7 @@ describe('Gescheiterte Starts merken (Q13, Q14, Q33)', () => {
 
   it('setzt „Fortsetzen“ Reihe und Anhalten zurück, die gescheiterten Tickets bleiben', () => {
     const paused: AutopilotMemory = { streak: 3, paused: { reason: 'start-failures', at: 1 }, failures: [failed('01')] }
-    expect(resumed(paused)).toEqual({ streak: 0, failures: [failed('01')] })
+    expect(resumed(paused, 5)).toEqual({ streak: 0, failures: [failed('01')], limitsSince: 5 })
   })
 })
 

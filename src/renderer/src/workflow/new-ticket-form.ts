@@ -6,8 +6,9 @@
 import { fileProblemMessage } from '../errors/readable-error'
 import type { Messages } from '../../../shared/i18n'
 import { nextNumber } from '../../../shared/workflow/board'
+import { freeFolder } from '../../../shared/workflow/import/bucket'
 import { folderSlug } from '../../../shared/workflow/new-markdown'
-import type { CreateResult, TicketImage } from '../../../shared/workflow/model'
+import type { CreateResult, Feature, TicketImage } from '../../../shared/workflow/model'
 
 /** Ein Bild für die Anfrage: die Bytes stammen aus `File.arrayBuffer()`, also aus einem gewöhnlichen ArrayBuffer. */
 interface RequestImage {
@@ -49,6 +50,22 @@ export function ticketResultPath(featurePath: string | undefined, numbers: reado
   return `${featurePath ?? ''}/issues/${nextNumber(numbers)}-${folderSlug(title) || 'ticket'}.md`
 }
 
+/**
+ * Der Ordner, in dem ein neues Ticket entsteht (releases/09): der des Features `id`, mit `null` der des Features „Ohne
+ * Feature“; fehlt es, der Ordner, den der Hauptprozess dafür anlegt (`ensureWithoutFeature`), unter `root`.
+ */
+export function newTicketFolder(
+  features: readonly Pick<Feature, 'id' | 'path' | 'withoutFeature'>[],
+  id: string | null,
+  root: string,
+  withoutFeature: string
+): { id: string; path: string } {
+  const known = features.find((one) => (id === null ? one.withoutFeature : one.id === id))
+  if (known) return { id: known.id, path: known.path }
+  const folder = id ?? freeFolder(withoutFeature, new Set(features.map((one) => one.id.toLowerCase())))
+  return { id: folder, path: `${root}/${folder}` }
+}
+
 /** Wie der Knopf heißt: beim Schreiben „Wird angelegt“, mit Session die Vorlage, sonst „Anlegen“. */
 type SubmitLabel = 'busy' | 'template' | 'create'
 
@@ -58,7 +75,7 @@ export function submitLabelKind(busy: boolean, startSession: boolean, hasTemplat
 
 /** Die Anfrage an den Hauptprozess; Bilder nur bei einem Bug und nur, wenn es welche gibt. */
 export function createTicketRequest(
-  feature: string,
+  feature: string | null,
   fields: TicketFields,
   bug: boolean,
   images: readonly RequestImage[]

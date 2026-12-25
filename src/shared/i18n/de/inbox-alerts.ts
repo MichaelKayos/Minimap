@@ -11,5 +11,8 @@ export const inboxAlerts = {
     completed: 'Abgeschlossene Aufträge',
     message: 'Neue Nachrichten'
   },
+  quiet: 'Ruhezeit',
+  from: 'Ruhezeit von',
+  to: 'Ruhezeit bis',
   failed: 'Einstellungen konnten nicht gespeichert werden.'
 }

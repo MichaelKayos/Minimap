@@ -106,6 +106,23 @@ describe('Dialog „Autopilot“, Kopf und Fuß', () => {
     expect(wrapper.find('.actions .switchOff').exists()).toBe(true)
   })
 
+  it('Limit ohne Zeitpunkt: „wartet · Limit erreicht“ und „Fortsetzen“, mit Zeitpunkt nur „Ausschalten“ (mehrere-konten/10)', async () => {
+    const { wrapper, api } = await mountDialog(view({ on: true, limit: {} }))
+    expect(squash(wrapper.get('.subtitle').text())).toBe('an · wartet · Limit erreicht')
+    await wrapper.get('.actions .resume').trigger('click')
+    expect(api.autopilot.resume).toHaveBeenCalledOnce()
+    const known = await mountDialog(view({ on: true, limit: { until: new Date().setHours(23, 59) } }))
+    expect(squash(known.wrapper.get('.subtitle').text())).toBe('an · wartet · Limit bis 23:59')
+    expect(known.wrapper.find('.actions .resume').exists()).toBe(false)
+  })
+
+  it('„Einschalten“ nach einem Limit ohne Zeitpunkt setzt auch fort (mehrere-konten/10)', async () => {
+    const { wrapper, api } = await mountDialog(view({ on: false, limit: {} }))
+    await wrapper.get('.actions .switchOn').trigger('click')
+    await flushPromises()
+    expect(api.autopilot.resume).toHaveBeenCalledOnce()
+  })
+
   it('„Einschalten“ wirkt sofort und ändert nur den Schalter (Q39)', async () => {
     const { wrapper, main } = await mountDialog(view(), { ...DEFAULT_AUTOPILOT, concurrency: 2 })
     expect(wrapper.findAll('.actions .primary').map((one) => one.text())).toEqual(['Einschalten'])

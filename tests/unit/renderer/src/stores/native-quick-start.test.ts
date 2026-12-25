@@ -6,6 +6,9 @@ import { createFakeApi, type FakeApi } from '../../../fake-api'
 import { session, snapshot, ticket as buildTicket } from '@tests/unit/builders'
 import { contract } from '@src/shared/contract'
 import { conversation } from '@src/shared/contract/native'
+import { targets } from '@src/shared/provider-settings'
+import { instanceId } from '@src/shared/sessions/provider-target'
+import { useProviderSettingsStore } from '@src/renderer/src/stores/provider-settings'
 import { settingDefaults } from '@src/shared/settings'
 import type { SessionLink } from '@src/shared/work-contexts/session-links'
 import { useEnvironmentStore } from '@src/renderer/src/stores/environment'
@@ -85,6 +88,30 @@ describe('Nativer Schnellstart rechts ohne Dialog (Ticket 58, D47)', () => {
     expect(api.native.start).not.toHaveBeenCalled()
     expect(shown).toHaveBeenCalledWith(expect.objectContaining({ id: opened }))
     expect(view.view).toEqual(before)
+  })
+
+  it('öffnet Claude im Standardkonto des Ordners und ohne lesbare Vorgabe nichts (mehrere-konten/08)', async () => {
+    const preferences = vi.fn(() => ({
+      value: {
+        primary: targets.claudeChat,
+        folder: null,
+        last: null,
+        remember: false,
+        disabled: [],
+        file: null,
+        policy: null,
+        account: parse(instanceId, 'claude'),
+        folderAccount: parse(instanceId, 'claude:arbeit')
+      }
+    }))
+    api.answer(contract.providers.preferences, preferences)
+    await useProviderSettingsStore().load()
+    const { store } = prepared()
+    await store.start()
+    expect(api.native.open).toHaveBeenCalledExactlyOnceWith({ providerId: 'claude:arbeit', folder: 'f1' })
+    api.answer(contract.providers.preferences, () => ({ reason: 'unavailable' as const }))
+    expect(await store.start()).toBe(false)
+    expect(api.native.open).toHaveBeenCalledTimes(1)
   })
 
   it('ein zweiter Klick öffnet keinen zweiten Chat: der eben geöffnete wird wiederverwendet', async () => {

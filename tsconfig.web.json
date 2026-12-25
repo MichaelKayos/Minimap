@@ -27,7 +27,6 @@
     "scripts/clickdummy/vite.config.ts",
     "scripts/clickdummy/single-file.ts",
     "tests/support/extension-tools-server.ts",
-    "tests/support/interactions-mcp-entry.ts",
     "tests/support/switched-plugins.ts"
   ]
 }

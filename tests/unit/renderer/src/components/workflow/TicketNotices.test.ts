@@ -1,4 +1,4 @@
-import { useViewStore } from '@src/renderer/src/stores/view'
+import { useViewOpenStore } from '@src/renderer/src/stores/view-open'
 import { flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia, type Pinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -48,7 +48,7 @@ describe('TicketNotices', () => {
     expect(box.text()).toContain('inzwischen geändert')
     const buttons = box.findAll('button').map((one) => one.text())
     expect(buttons).toEqual(['Auf neuem Stand anwenden', 'Meine Änderung verwerfen', 'Datei ansehen'])
-    const show = vi.spyOn(useViewStore(), 'showFile').mockResolvedValue()
+    const show = vi.spyOn(useViewOpenStore(), 'showFile').mockResolvedValue(true)
     await box.findAll('button')[2]!.trigger('click')
     expect(show).toHaveBeenCalledWith(two.path)
     await wrapper.findAll('.ticket-notice.error button')[1]!.trigger('click')

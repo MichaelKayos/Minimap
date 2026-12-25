@@ -31,6 +31,8 @@
     "vite.config.web.ts",
     // Clickdummy-Werkbank (user-interface/14, 16): serve.mjs und build.mjs starten Vite mit vite.config.ts, das den Einstieg des Clickdummys
     // an index.html hängt. Das Beispiel ist ein solcher Einstieg; die Clickdummys unter .scratch/ liest fallow nicht.
+    // Code-Dokumentation: build.mjs gibt TypeDoc die CSS-Datei als Pfad (customCss).
+    "scripts/code-doku/theme.css",
     "scripts/clickdummy/serve.mjs",
     "scripts/clickdummy/build.mjs",
     "scripts/clickdummy/vite.config.ts",
@@ -154,7 +156,10 @@
       // `patterns` bleibt neben `autoDiscover`: Ohne Ordner (etwa im Stand vor erweiterungen/05, den `fallow audit --base`
       // liest) gäbe es die Zone sonst nicht, und die Regeln, die sie nennen, wären ungültig. Die Warnung „matched 0 files“
       // für den Namen ohne Ordner ist darum erwartet.
-      { "name": "shared-plugin-list", "patterns": ["src/shared/plugins/index.ts", "src/shared/plugins/contracts.ts"] },
+      {
+        "name": "shared-plugin-list",
+        "patterns": ["src/shared/plugins/index.ts", "src/shared/plugins/contracts.ts", "src/shared/plugins/messages.ts"]
+      },
       { "name": "core-plugin-shared", "patterns": ["src/shared/plugins/*/**"], "autoDiscover": ["src/shared/plugins"] },
       { "name": "shared", "patterns": ["src/shared/**"] },
       // Ein Weg zu Git (architecture/134, Plan E6): Die rohen Ports `GitCli` (mit `GitBarCli`) und `GitWriteCommands`
@@ -192,6 +197,9 @@
       // Der Erweiterungs-Host-Prozess (architecture/115, ADR 0024): ein utilityProcess, der nur shared kennt und
       // den nichts importiert; mit dem Kern spricht er über den MessagePort.
       { "name": "extension-host", "patterns": ["src/extension-host/**"] },
+      // Die Handyseite von Remote Control (remote-control/03): eigener Einstieg im Browser des Handys. Sie nutzt Komponenten,
+      // Sprache und reine Module der Oberfläche, aber weder Stores noch den API-Zugang; niemand importiert sie.
+      { "name": "renderer-phone", "patterns": ["src/renderer/src/phone/**"] },
       // Die Oberfläche in Schichten (architecture/78): Einstieg, API-Zugang, Stores, Composables, Komponenten
       // und reine Module. Der Einstieg main.ts ist die Wurzel der Importe: Keine Zone darf ihn importieren.
       // index.html lädt ihn per <script>.
@@ -202,7 +210,10 @@
       { "name": "renderer-stores", "patterns": ["src/renderer/src/stores/**"] },
       // Die Sprache (m(), currentLocale()) ist das eine Composable, das reine Module importieren dürfen
       // (Ordnerregel der Oberfläche in docs/architecture.md, architecture/109).
-      { "name": "renderer-language", "patterns": ["src/renderer/src/composables/use-i18n.ts"] },
+      {
+        "name": "renderer-language",
+        "patterns": ["src/renderer/src/composables/use-i18n.ts", "src/renderer/src/composables/use-start-i18n.ts"]
+      },
       { "name": "renderer-composables", "patterns": ["src/renderer/src/composables/**"] },
       // Komponente ist nur eine .vue-Datei. Ein .ts unter components/ fällt in die Zone der reinen Module,
       // wie bei ESLint (allowedModules.vue): Dort gilt es als reines Modul (architecture/109).
@@ -293,6 +304,10 @@
       { "from": "preload", "allow": ["shared"] },
       { "from": "extension-host", "allow": ["shared"] },
       { "from": "extension-package", "allow": ["shared"] },
+      {
+        "from": "renderer-phone",
+        "allow": ["renderer-components", "renderer-composables", "renderer-language", "renderer", "shared"]
+      },
       {
         "from": "renderer-entry",
         "allow": [
@@ -481,6 +496,7 @@
       {
         "from": "test-renderer",
         "allow": [
+          "renderer-phone",
           "renderer-shell",
           "renderer-app",
           "renderer-stores",

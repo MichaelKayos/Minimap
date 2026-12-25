@@ -47,7 +47,7 @@ const guest = useInteractionGuest(
   () => props.item.version,
   life
 )
-const { tabId, local, failure: guestFailure, open: openGuest } = guest
+const { tabId, local, covered, failure: guestFailure, open: openGuest } = guest
 // Der Entwurf liegt im Store, übersteht einen Wechsel der Frage (Ticket 07); ein Text, auch leer, heißt schreiben.
 const writing = computed(() => store.ownDrafts[props.item.interactionId] !== undefined)
 const ownText = computed({
@@ -93,7 +93,7 @@ const stopHere = computed(() => Boolean(tabId.value) && !elsewhere.value)
 useGuestBounds(
   surfaceElement,
   () => tabId.value || undefined,
-  () => !props.hidden && !loading.value,
+  () => !props.hidden && !loading.value && !covered.value,
   () => ++generation,
   () => undefined,
   ({ tabId: _tab, ...bounds }) => api.interactions.reportBounds({ interactionId: props.item.interactionId, ...bounds })

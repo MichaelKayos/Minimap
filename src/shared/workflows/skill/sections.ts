@@ -1,5 +1,6 @@
 import { serviceAction } from '../service'
 import { MAX_DESCRIPTION_CHARS } from './check'
+import { factsOf, type Fact } from '../facts'
 import { triggerOf } from '../triggers'
 import { compensatedBy } from './plan'
 import { field, targetPhrase } from './phrases'
@@ -62,7 +63,27 @@ export function limitsSection(r: Render): string | undefined {
   return bullets(r.t.limits, limitItems(r, definitionSettings(r.doc)))
 }
 
+function factText({ t }: Render, fact: Fact, pull: string): string {
+  switch (fact.kind) {
+    case 'checks-passed':
+      return t.facts.checks(pull)
+    case 'draft':
+      return t.facts.draft(pull, fact.draft)
+    case 'label':
+      return t.facts.label(pull, code(fact.label), !!fact.fresh)
+    case 'review':
+      return t.facts.review(pull, fact.verdict)
+    case 'opened':
+      return t.facts.opened(code(fact.branch), !!fact.draft)
+  }
+}
+
 function rulesText(r: Render, step: Render['plan']['steps'][number], settings: SkillTaskSettings): string | undefined {
+  const facts = factsOf(settings.completion)
+  if (facts) {
+    const texts = facts.conditions.map((fact) => factText(r, fact, code(facts.pull ?? '')))
+    return r.t.facts.within(r.t.and(texts), facts.minutes)
+  }
   const action = step.node.kind === 'service' ? serviceAction(step.node) : undefined
   const rules = completionRules(settings).map((rule) =>
     rule === 'artifact' && action?.kind === 'file' ? r.t.artifactAt(code(action.target)) : r.t.rules[rule]

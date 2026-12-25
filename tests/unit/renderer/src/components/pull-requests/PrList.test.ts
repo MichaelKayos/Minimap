@@ -25,7 +25,7 @@ function item(id: string): PullRequest {
     base: 'main',
     worktree: null,
     contextId: null,
-    github: null,
+    platform: null,
     merged: false,
     closed: false,
     blockers: [],

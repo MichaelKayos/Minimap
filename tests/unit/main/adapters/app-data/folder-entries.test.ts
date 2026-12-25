@@ -14,7 +14,7 @@ describe('Ein Eintrag je Ordner in den App-Daten', () => {
 
   it('wirft nie: Lesen ergibt nichts, Schreiben bleibt aus, beides steht im Protokoll', () => {
     const error = vi.fn()
-    const broken = failingAppData({ read: new Error('kaputt'), write: new Error('voll') })
+    const broken = failingAppData({ read: 'io', write: 'io' })
     const entries = folderEntries(broken, 'autopilot.json', { platform: 'posix', log: { error }, name: 'x' })
 
     expect(entries.read('/repo')).toBeUndefined()

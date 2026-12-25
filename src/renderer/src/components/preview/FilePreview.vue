@@ -14,7 +14,9 @@ import { leaveKind, leaveOnEscape } from '../../preview/escape'
 import { useEditingStore } from '../../stores/editing'
 import { useDocumentFocusStore } from '../../stores/document-focus'
 import { useViewHistoryStore } from '../../stores/view-history'
-import { useViewStore } from '../../stores/view'
+import { useViewTabsStore } from '../../stores/view-tabs'
+import { useViewPanesStore } from '../../stores/view-panes'
+import { useViewOpenStore } from '../../stores/view-open'
 import { useMarkdownDraft } from '../../composables/use-markdown-draft'
 import DocumentConflict from './DocumentConflict.vue'
 import DraftNotice from './DraftNotice.vue'
@@ -55,7 +57,9 @@ const emit = defineEmits<{ back: []; close: [] }>()
 
 const t = useMessages()
 const settings = useSettingsStore()
-const mainView = useViewStore()
+const mainViewTabs = useViewTabsStore()
+const mainViewOpen = useViewOpenStore()
+const mainViewPanes = useViewPanesStore()
 const { name, label, pathLabel } = previewNames(props.path)
 /** Das Öffnen im Standardprogramm: läuft es noch, und warum es nicht ging. */
 const { opening, failure: openFailure, label: openLabel, open: openExternally } = useExternalOpen()
@@ -72,7 +76,8 @@ const feed = usePreviewFeed(
     isMarkdown: isMarkdownName(name),
     area: () => content.value?.area,
     focused: () => document.activeElement,
-    canSave: () => !conflict.value?.open && savesOnRequest(props.active, editable.value)
+    canSave: () => !conflict.value?.open && savesOnRequest(props.active, editable.value),
+    held: () => mainViewTabs.paneOfFile(props.path) !== undefined
   },
   {
     edits: useEditingStore(),
@@ -82,7 +87,7 @@ const feed = usePreviewFeed(
     clearFailure: () => (openFailure.value = '')
   }
 )
-const { preview, firstVersion, session, diskHash, reload } = feed
+const { preview, firstVersion, session, diskHash, settled, reload } = feed
 const { model } = session
 const views = useFileViews({
   name,
@@ -104,14 +109,14 @@ const { readerBody, switchTo, fromReader, menu } = usePreviewPlace(
   {
     path: props.path,
     active: () => props.active,
-    jump: () => mainView.jumpOf(props.pane),
+    jump: () => mainViewOpen.jumpOf(props.pane),
     preview: () => preview.value,
     content: () => content.value,
     body,
     reveal: (target) => navigation.value?.reveal(target)
   },
   {
-    take: (target) => mainView.takeJump(props.pane, target),
+    take: (target) => mainViewOpen.takeJump(props.pane, target),
     remember: () => useViewHistoryStore().jump(),
     missingHeading: () => (openFailure.value = t.value.files.markdown.missingHeading)
   }
@@ -122,9 +127,9 @@ const leave = (how: 'back' | 'close' = leaveKind(props.split)) => (how === 'clos
 const onEscape = {
   back: () => emit('back'),
   exitFocus: () => useDocumentFocusStore().exit(),
-  restore: () => mainView.restore()
+  restore: () => mainViewPanes.restore()
 }
-const backup = isMarkdown ? useMarkdownDraft(props.path, session, preview) : undefined
+const backup = isMarkdown ? useMarkdownDraft(props.path, session, preview, settled) : undefined
 useWindowKey((event) => leaveOnEscape(event, props.active, onEscape))
 onMounted(feed.start)
 onBeforeUnmount(feed.stop)

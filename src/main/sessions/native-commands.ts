@@ -39,7 +39,20 @@ export async function interruptRun(
   }
   return result
 }
-export function providerPrompt({ planAction, prompt }: NativeDraft) {
+export function recordPrompt(history: Conversation['history'], draft: NativeDraft) {
+  const { commandId, prompt, references } = draft
+  const sent = providerPrompt(draft)
+  history.push({
+    commandId,
+    prompt,
+    references,
+    events: [],
+    submittedAt: Date.now(),
+    ...(draft.planAction && { promptPrefix: sent.slice(0, sent.length - prompt.length).trimEnd() })
+  })
+  return sent
+}
+function providerPrompt({ planAction, prompt }: NativeDraft) {
   if (!planAction) return prompt
   const t = messages().nativePlan
   return (planAction === 'draft' ? t.request : t.execute) + '\n\n' + prompt

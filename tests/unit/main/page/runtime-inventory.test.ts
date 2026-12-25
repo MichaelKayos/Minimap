@@ -52,6 +52,16 @@ it('trennt Registrierung, fehlende Installation und zwei tatsächlich gestartete
   expect(rows()).toEqual([])
 })
 
+it('zählt die laufenden Turns einer Instanz über alle Umgebungen (mehrere-konten/07)', () => {
+  const { inventory } = setup()
+  const ends = [environment, absolutePath('/anderes')].map((root, at) => inventory.turn(`lauf-${at}`, root, 'claude:x'))
+  inventory.turn('lauf-3', environment, 'claude')
+  inventory.host('claude:x')
+  expect(inventory.turnsOf('claude:x')).toBe(2)
+  ends[0]?.('ended')
+  expect(inventory.turnsOf('claude:x')).toBe(1)
+})
+
 it('erkennt den Hostabbruch, verwirft verspätete Enden und übernimmt nach Neustart keine Aktivität', () => {
   const { inventory } = setup()
   const stop = inventory.host('host')

@@ -19,6 +19,35 @@ describe('entryOf (ollama-integration/05, G4)', () => {
     }
   })
 
+  it.each(['win32', 'posix'] as const)('löst Punkte auf, bevor es urteilt (%s)', (platform) => {
+    const folder = absolutePath(platform === 'win32' ? 'C:\\Arbeit\\Projekt' : '/Arbeit/Projekt')
+    const at = (path: string) => entryOf(folder, path, false, platform)
+    expect(at('src/../plan.md')).toBe('plan.md')
+    expect(at('./src/./a.ts')).toBe('src/a.ts')
+    expect(at('../Projekt/a.ts')).toBe('a.ts')
+    expect(at('src/../../a.ts')).toEqual({ reason: 'outside' })
+    expect(at('src/..')).toEqual({ reason: 'not-a-file' })
+    expect(at('a\0b')).toEqual({ reason: 'invalid-input' })
+  })
+
+  it('hält einen Namen, den nur Windows nicht kennt, nie für einen Pfad außerhalb', () => {
+    for (const path of ['src/*.ts', 'notiz:heute.md', 'a?.md']) {
+      expect(entryOf(absolutePath('/Arbeit'), path, false, 'posix')).toBe(path)
+      expect(entryOf(absolutePath('C:\\Arbeit'), path, false, 'win32')).toEqual({ reason: 'invalid-input' })
+    }
+    expect(entryOf(absolutePath('/Arbeit'), 'a:b.md', false, 'posix')).toBe('a:b.md')
+    // Unter Windows zählt `a:b.md` vom Laufwerk A.
+    expect(entryOf(absolutePath('C:\\Arbeit'), 'a:b.md', false, 'win32')).toEqual({ reason: 'outside' })
+  })
+
+  it('nimmt einen absoluten Pfad auch in der Schreibung des Auftrags', () => {
+    const real = absolutePath('/Daten/projekt')
+    expect(entryOf(real, '/Link/projekt/a.ts', false, 'posix', absolutePath('/Link/projekt'))).toBe('a.ts')
+    expect(entryOf(real, '/Link/anders/a.ts', false, 'posix', absolutePath('/Link/projekt'))).toEqual({
+      reason: 'outside'
+    })
+  })
+
   it('erkennt die Regeln an der Form des Arbeitsordners', () => {
     expect(pathRulesOf('C:\\Arbeit')).toBe('win32')
     expect(pathRulesOf('d:/arbeit')).toBe('win32')

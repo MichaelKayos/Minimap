@@ -12,7 +12,7 @@ name: Electron E2E je System
 # zählt (testarchitektur/86). Die weiteren Stufen,
 # die README-Screenshots und das Paket starten nur nach drei grünen Teilen (kein `!cancelled()`).
 # `auswahl: affected` (Entwürfe, testarchitektur/65): nur die Spec-Dateien der Fake-Stufe, die der Diff gegen `basis` berührt,
-# ohne Treffer der Kern, in so vielen Teilen, wie ihre Zeit braucht (scripts/quality/e2e-auswahl.mjs, höchstens drei, nie
+# ohne Treffer der Kern, in so vielen Teilen, wie ihre Zeit braucht (scripts/quality/e2e-auswahl.mjs, höchstens zwei, nie
 # ein leerer); die weiteren Stufen und das Paket nicht. `alle` (Vorgabe) fährt alles wie bisher.
 # Die Wartezeit auf einen Runner zählt zu `timeout-minutes`: Ein macOS-Job, der hinter den Jobs aus checks.yml wartete,
 # brach nach 15 Minuten ohne Runner ab. Unter macOS haben die Jobs darum 35 Minuten (`timeout`); die Laufzeit der

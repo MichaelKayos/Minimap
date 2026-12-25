@@ -1,14 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import {
-  activePaneOf,
-  fileOf,
-  layoutOf,
-  next,
-  readingOf,
-  terminalOf,
-  viaOf,
-  type ViewEvent
-} from '@src/renderer/src/frame/main-view'
+import { fileOf, readingOf, terminalOf } from '@src/renderer/src/frame/main-view'
+import { activePaneOf, layoutOf, next, viaOf, type ViewEvent } from '@src/renderer/src/frame/view-reducer'
 import { insertRoot, panes, single, split as splitLayout, type Content } from '@src/renderer/src/frame/layout'
 import type { View } from '@src/renderer/src/frame/view-history'
 import { openView } from '../../../builders'
@@ -348,7 +340,28 @@ const transitions: [string, View, ViewEvent, View][] = [
     { type: 'leave' },
     { kind: 'board', feature: 'f', epic: 'welt' }
   ],
-  ['Epic schließen', { kind: 'features', epic: 'welt' }, { type: 'closeBoard' }, grid]
+  ['Epic schließen', { kind: 'features', epic: 'welt' }, { type: 'closeBoard' }, grid],
+  // Releases (releases/04): die zweite Ansicht des Feature Backlogs und die Seite eines Releases
+  ['Releases', features, { type: 'features', releases: 'open' }, { kind: 'features', releases: 'open' }],
+  [
+    'Seite eines Releases, mit der Liste dahinter',
+    { kind: 'features', releases: 'closed' },
+    { type: 'features', releases: 'closed', release: '0.1.0.md' },
+    { kind: 'features', releases: 'closed', release: '0.1.0.md' }
+  ],
+  [
+    'ein Release steht nie ohne seine Liste und nie mit einem Epic',
+    features,
+    { type: 'features', epic: 'welt', release: '0.1.0.md' },
+    { kind: 'features', epic: 'welt' }
+  ],
+  ['von den Releases nach oben', { kind: 'features', releases: 'open' }, { type: 'features' }, features],
+  [
+    'Session über der Seite eines Releases: Sie bleibt darunter',
+    { kind: 'features', releases: 'open', release: '0.1.0.md' },
+    { type: 'show', content: terminal('a') },
+    open(terminal('a'), { via: { kind: 'features', releases: 'open', release: '0.1.0.md' } })
+  ]
 ]
 
 describe('next: die Übergänge des Hauptbereichs (user-interface/02)', () => {

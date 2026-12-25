@@ -60,6 +60,7 @@ function localMessage(id: string, threadId: string, input: NewChatInput | SendCh
     kind: input.kind,
     expectsResponse: input.expectsResponse,
     round: input.round,
+    priority: input.priority,
     references: input.references,
     correlationId: id,
     replyTo: 'threadId' in input ? (input.replyTo ?? null) : null,

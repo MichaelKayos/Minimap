@@ -9,8 +9,7 @@ import type { Failure } from '../failure'
 import type { Messages } from '../i18n'
 import type { AttachId, ListedAgent, ShellResult, StartInput } from '../sessions/provider-io'
 import { backgroundStartCall } from '../cli-calls/claude-runs'
-import { composeCall } from '../cli-calls/compose'
-import { START_PATHS, startMode } from '../cli-calls/start-profiles'
+import { startMode, startPath } from '../cli-calls/start-profiles'
 import type { PathOverrides, PerCall } from '../cli-calls/types'
 import type { Refused } from '../file-problem'
 import type { PromptReason } from '../prompts/reasons'
@@ -26,16 +25,6 @@ export const commandNames = {
   resume: 'claude --bg --resume',
   stop: 'claude stop'
 } as const
-
-/**
- * Die Argumente für `claude --bg` (`claude.background`), wie der Startdienst sie zusammensetzt; leer, wenn sich der
- * Aufruf nicht zusammensetzen lässt. Ohne Wahl fehlt der Schalter (`backgroundStartCall`).
- */
-export function newSessionArguments(input: StartInput): string[] {
-  const call = backgroundStartCall(input)
-  const plan = 'reason' in call ? call : composeCall('claude.background', {}, call)
-  return 'reason' in plan ? [] : [...plan.args]
-}
 
 /** Ein Aufruf des Wegs `claude.terminal`: Werte, Profil, Eingabe und Kontext des Starts, die der Startdienst zusammensetzt. */
 export type TerminalCall = Pick<PerCall, 'values' | 'input' | 'template' | 'profile'>
@@ -55,6 +44,12 @@ export function terminalCall(start: StartInput | 'bypass-disclaimer'): TerminalC
   return { ...call, values: { background: 'present', ...call.values } }
 }
 
+/** `claude attach` in der PTY (`claude.terminal`), mit der kurzen ID der Session. */
+export const attachCall = (attachId: AttachId): TerminalCall => ({
+  values: { attach: { value: [attachId] } },
+  input: { kind: 'argument', value: '' }
+})
+
 /**
  * Ob ein Start im Terminal den Hinweis zu `bypassPermissions` verlangt: nach dem Modus, den das Profil mit den
  * gespeicherten Abweichungen von `claude.terminal` setzt, nicht nach der Kennung des Profils (cli-aufrufe/31).
@@ -63,7 +58,7 @@ export function needsBypassDisclaimer(
   profile: StartInput['profile'],
   overrides: { of(path: string): PathOverrides } | undefined
 ): boolean {
-  return startMode('claude', profile, overrides?.of(START_PATHS.claude) ?? {}) === 'bypassPermissions'
+  return startMode('claude', profile, overrides?.of(startPath('claude')) ?? {}) === 'bypassPermissions'
 }
 
 /**
@@ -146,7 +141,7 @@ export function announcedCopy(output: string): AttachId | undefined {
 
 /**
  * Ohne Fenstertitel und andere OSC-Folgen samt Inhalt. `stripVTControlCharacters`
- * lässt einen Titel mit „\“ halb stehen, etwa den Pfad unter Windows.
+ * lässt einen Titel mit `\` halb stehen, etwa den Pfad unter Windows.
  */
 function withoutOsc(output: string): string {
   const [first = '', ...rest] = output.split('\u001b]')

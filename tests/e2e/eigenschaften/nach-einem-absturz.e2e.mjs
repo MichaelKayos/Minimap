@@ -59,7 +59,7 @@ test.describe('Eigenschaft › Nach einem Absturz', () => {
       })
     } finally {
       // Die App ist tot; die nächsten Dateien brauchen eine laufende.
-      await restartApp()
+      await restartApp({ afterCrash: true })
     }
   })
 })

@@ -196,6 +196,21 @@ describe('TitleBar (app-rahmen/28)', () => {
     expect(forward.attributes('disabled')).toBeUndefined()
   })
 
+  it('die Knöpfe folgen dem Verlauf des vorderen Tabs (app-rahmen/96)', async () => {
+    const { wrapper } = mountBar({ environment })
+    const back = wrapper.get('.history-back')
+    const history = useViewHistoryStore()
+    history.attach({ resolves: () => true, show: () => Promise.resolve(true), current: () => ({ kind: 'features' }) })
+    history.record({ kind: 'grid' }, 0)
+    history.record({ kind: 'features' }, 0)
+    history.record({ kind: 'archive' }, 1)
+    await nextTick()
+    expect(back.attributes('disabled')).toBeDefined()
+    history.showTab(0)
+    await nextTick()
+    expect(back.attributes('disabled')).toBeUndefined()
+  })
+
   it('Zurück und Vor auf Englisch, unter macOS mit Cmd+[ und Cmd+]; ohne Umgebung gibt es sie nicht', () => {
     const { wrapper } = mountBar({ environment, language: 'en', host: 'darwin' })
     expect(wrapper.get('.history-back').attributes('title')).toBe('Back (Cmd+[)')

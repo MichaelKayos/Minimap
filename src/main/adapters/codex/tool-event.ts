@@ -87,7 +87,7 @@ export function toolEvents(item: unknown): Tool[] {
     ...(change.kind?.type === 'delete'
       ? { change: 'deleted' as const }
       : change.kind?.move_path || change.kind?.movePath
-        ? { change: 'renamed' as const }
+        ? { change: 'renamed' as const, previous: change.path }
         : {}),
     status: state,
     provenance: state === 'completed' ? 'provider' : 'proposal',

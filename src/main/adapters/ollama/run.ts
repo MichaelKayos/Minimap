@@ -33,7 +33,7 @@ export const STEP_LIMIT = 25
  * Nachrichten weg, bis der Rest passt; der gekürzte Prompt liegt darum nahe an der Grenze (gemessen mit 0.40.24 bei
  * `num_ctx` 2048: 1790 und 1800 Tokens).
  */
-const WINDOW_FULL = 0.85
+export const WINDOW_FULL = 0.85
 
 /** Dieselbe Grenze wie bei Claude und Codex: so viel Überlegung je Lauf hält das Journal, der Rest fällt weg. */
 const REASONING_LIMIT = 256 * 1024
@@ -43,9 +43,25 @@ type RunEvent = Extract<NativeEvent, { runId: unknown }>
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never
 export type RunBody = DistributiveOmit<RunEvent, 'sessionId' | 'sequence' | 'runId'>
 type Request = Extract<NativeEvent, { kind: 'requested' }>['request']
-type RunEnd = { kind: 'completed' } | { kind: 'interrupted' } | { kind: 'failed'; reason: NativeReason }
+/** Woran ein Lauf scheitern kann; der Agenten-Turn übersetzt jeden davon (`agent-turns.ts`). */
+export type LoopReason = Extract<
+  NativeReason,
+  | 'server-crashed'
+  | 'offline'
+  | 'missing'
+  | 'timeout'
+  | 'invalid-result'
+  | 'signed-out'
+  | 'rate-limited'
+  | 'unsupported'
+  | 'step-limit'
+  | 'context-full'
+  | 'storage'
+  | 'failed'
+>
+type RunEnd = { kind: 'completed' } | { kind: 'interrupted' } | { kind: 'failed'; reason: LoopReason }
 
-interface RunSetup {
+export interface RunSetup {
   api: Pick<OllamaApi, 'chat'>
   /** Ohne Register keine Werkzeuge: Das Modell kann keine (G6). */
   registry: ToolRegistry | undefined
@@ -63,14 +79,18 @@ interface RunSetup {
   /** Wartet auf die Antwort; beim Unterbrechen gilt sie als abgelehnt (G16). */
   ask(request: Request): Promise<'approve' | 'deny'>
   signal: AbortSignal
+  /** So viele Werkzeugaufrufe statt `STEP_LIMIT`; ein Agenten-Turn hat dazu seine Frist. */
+  steps?: number | undefined
 }
 
 // Der Server brach weg (G18): kein Wiederholen, das eigene Wort statt „Verbindung verloren“.
-const failures: Partial<Record<OllamaReason, NativeReason>> = {
+const failures: Partial<Record<OllamaReason, LoopReason>> = {
   'server-gone': 'server-crashed',
   'server-unreachable': 'offline',
   'model-missing': 'missing',
   timeout: 'timeout',
+  'signed-out': 'signed-out',
+  'rate-limited': 'rate-limited',
   'invalid-reply': 'invalid-result'
 }
 
@@ -78,12 +98,15 @@ const failures: Partial<Record<OllamaReason, NativeReason>> = {
  * Ein Grund der API als Ende des Laufs. Ein 400 heißt, was die Fähigkeiten des Modells sagen, nie der Text. Nicht
  * erreichbar nach einer Antwort dieses Laufs heißt: Der Server brach zwischen zwei Runden weg (G18).
  */
-function failureOf(reason: OllamaReason, setup: RunSetup, progress: Progress): NativeReason {
+function failureOf(reason: OllamaReason, setup: RunSetup, progress: Progress): LoopReason {
   const lacking = (progress.tools.length > 0 && !setup.model.tools) || (setup.think && !setup.model.thinking)
   if (reason === 'rejected' && lacking) return 'unsupported'
   if (reason === 'server-unreachable' && progress.answered) return 'server-crashed'
-  return failures[reason] ?? 'failed'
+  return loopReason(reason)
 }
+
+/** Der Grund der API in einem Lauf, ohne Blick auf Fähigkeiten und Verlauf. */
+export const loopReason = (reason: OllamaReason): LoopReason => failures[reason] ?? 'failed'
 
 async function round(setup: RunSetup, progress: Progress) {
   const { context, emit } = setup
@@ -104,7 +127,8 @@ async function round(setup: RunSetup, progress: Progress) {
       messages,
       ...(progress.tools.length && { tools: [...progress.tools] }),
       // Nur an Modelle mit `thinking`: Sonst lehnt Ollama mit 400 ab (Befund §4). Aus ist die Vorgabe (G20).
-      ...(setup.model.thinking && { think: setup.think }),
+      // Kennt das Modell kein Aus, stünden seine Gedanken mit `false` im Text der Antwort und blieben im Verlauf.
+      ...(setup.model.thinking && { think: setup.think || setup.model.thinksAlways === true }),
       contextLength: setup.contextLength
     },
     setup.signal,
@@ -139,42 +163,49 @@ async function round(setup: RunSetup, progress: Progress) {
   return { reply, calls }
 }
 
+type ToolImages = Extract<ToolResult, { text: string }>['images']
+
 /** Ein Grund oder ein gemeldeter Fehler des Werkzeugs (`failed`, wie `isError` bei MCP) gilt als gescheitert. */
 const statusOf = (result: ToolResult) => ('reason' in result || result.failed ? 'failed' : 'completed')
 
-async function callTool(setup: RunSetup, registry: ToolRegistry, offered: ReadonlySet<string>, call: OllamaToolCall) {
+async function callTool(
+  setup: RunSetup,
+  registry: ToolRegistry,
+  offered: ReadonlySet<string>,
+  call: OllamaToolCall
+): Promise<{ text: string; images?: ToolImages }> {
   const running = runningTool(call, setup.cwd)
   setup.emit({ kind: 'tool', tool: running })
   // Ein Aufruf eines nicht angebotenen Werkzeugs (etwa Schreiben im Profil „nur lesen“) läuft nie.
   if (!offered.has(call.name)) {
     const text = toolReasonMessage('unknown-tool', setup.text)
     setup.emit({ kind: 'tool', tool: finishedTool(running, 'failed', text) })
-    return text
+    return { text }
   }
   // Ohne Abbruch: Ein begonnenes Werkzeug endet noch (G16).
   const step = await registry.call(call.name, call.arguments, { folder: setup.cwd, callId: call.id, text: setup.text })
   if (step.kind === 'result') {
     const text = toolResultText(step.result, setup.text)
     setup.emit({ kind: 'tool', tool: finishedTool(running, statusOf(step.result), text) })
-    return text
+    return { text, ...('images' in step.result && { images: step.result.images }) }
   }
   const request = approvalRequest(call, step.preview, randomUUID(), step.serverEntry)
   if (!request || setup.readOnly) {
     const text = setup.text('ollama.result.not-approvable')
     setup.emit({ kind: 'tool', tool: finishedTool(running, 'failed', text) })
-    return text
+    return { text }
   }
   setup.emit({ kind: 'requested', request })
   if ((await setup.ask(request)) === 'deny') {
     // Beim Unterbrechen gilt die Freigabe als abgelehnt (G16), das Modell erfährt aber die Unterbrechung.
     const text = setup.text(setup.signal.aborted ? 'ollama.result.approval-interrupted' : 'ollama.result.declined')
     setup.emit({ kind: 'tool', tool: finishedTool(running, 'declined', text) })
-    return text
+    return { text }
   }
   const result = await step.apply()
   const text = toolResultText(result, setup.text)
   setup.emit({ kind: 'tool', tool: finishedTool(running, statusOf(result), text, step.preview) })
-  return text
+  return { text }
 }
 
 interface Progress {
@@ -193,16 +224,23 @@ interface Progress {
 async function callTools(setup: RunSetup, progress: Progress, calls: readonly OllamaToolCall[]) {
   let skipped = false
   for (const call of calls) {
-    let content: string
-    if (setup.signal.aborted) content = setup.text('ollama.result.interrupted')
-    else if (progress.steps >= STEP_LIMIT || !setup.registry) {
+    let answer: Awaited<ReturnType<typeof callTool>>
+    if (setup.signal.aborted) answer = { text: setup.text('ollama.result.interrupted') }
+    else if (progress.steps >= (setup.steps ?? STEP_LIMIT) || !setup.registry) {
       skipped = true
-      content = setup.text('ollama.result.step-limit')
+      answer = { text: setup.text('ollama.result.step-limit') }
     } else {
       progress.steps++
-      content = await callTool(setup, setup.registry, progress.offered, call)
+      answer = await callTool(setup, setup.registry, progress.offered, call)
     }
-    setup.context.messages.push({ role: 'tool', content, toolCallId: call.id, toolName: call.name })
+    const { text: content, images } = answer
+    setup.context.messages.push({
+      role: 'tool',
+      content,
+      toolCallId: call.id,
+      toolName: call.name,
+      ...(images && { images: images.map(({ data }) => data) })
+    })
   }
   return skipped
 }

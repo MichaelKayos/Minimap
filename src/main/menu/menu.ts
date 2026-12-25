@@ -52,7 +52,7 @@ export interface MenuParts {
   broadcast: Broadcast
   diagnostics: Diagnostics
   host: Pick<SystemHost, 'dialog' | 'shell'>
-  windows: Pick<AppWindows, 'showStartWindow' | 'zoomPage' | 'openDevTools'>
+  windows: Pick<AppWindows, 'showStartWindow' | 'zoomPage' | 'closeWindow' | 'openDevTools'>
   registry: Pick<WindowRegistry, 'focusedPage' | 'environmentOf'>
   language: AppLanguage
   claudeReady: ClaudeReady
@@ -207,6 +207,9 @@ export function installMenu(parts: MenuParts): Disposable & AppCommands {
     },
     'auto-save': ({ checked }) => settings.set('autoSave', checked),
     'start-page': () => windows.showStartWindow(),
+    'window-close': ({ page }) => {
+      if (page) windows.closeWindow(page)
+    },
     // Nicht über die Rollen von Electron: Nach dem Zoomen müssen die Fensterknöpfe mitgehen (app-rahmen/28).
     'zoom-reset': zoom('reset'),
     'zoom-in': zoom('in'),

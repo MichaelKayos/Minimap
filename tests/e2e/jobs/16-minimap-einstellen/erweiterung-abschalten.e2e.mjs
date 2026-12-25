@@ -5,7 +5,7 @@
 // tests/unit/renderer/src/components/extensions/SettingsExtensions.test.ts. Den laufenden Turn der Inbox spielt die
 // Ersatz-CLI (`INBOX_WAIT` läuft bis zum Stopp, wie in Job 09); Profil und Chat räumt `useInboxTurnState` ab.
 import { projectName } from '../../fixtures/fixtures.mjs'
-import { byRole, expect, restartApp, test } from '../../support/harness.mjs'
+import { byRole, expect, test } from '../../support/harness.mjs'
 import { host } from '../../support/driver.mjs'
 import { showInbox } from '../../support/inbox-fixture.mjs'
 import { approveInboxRole } from '../../support/inbox-role.mjs'
@@ -21,7 +21,7 @@ const switchOffQuestion = () => byRole('alertdialog', '1 Inbox-Turn wird beendet
 /** Ob „Diagnose › Systemmonitor“ im Menü wählbar ist. */
 const menuEnabled = () => host.menu.enabled('system-monitor')
 
-nordlicht(({ openProject }) => {
+nordlicht(({ openProject, restartAndOpenProject }) => {
   test.describe('Minimap einstellen › Eine Erweiterung abschalten', () => {
     useStartState()
 
@@ -49,8 +49,7 @@ nordlicht(({ openProject }) => {
       })
 
       await test.step('Minimap neu starten', async () => {
-        await restartApp()
-        await openProject()
+        await restartAndOpenProject()
         await expect.poll(menuEnabled).toBe(false)
         await settingsButton().click()
         await outlineEntry('Erweiterungen').click()

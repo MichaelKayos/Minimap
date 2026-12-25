@@ -66,6 +66,33 @@ function setup(cli: GitCli = fakeGitCli(), gitFiles: GitFiles = files()) {
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0))
 
 describe('Aktionen ohne Terminal', () => {
+  it('bindet die Rückfrage im Kontrollzentrum an den angezeigten Ausgangsstand', async () => {
+    let state = status(null)
+    const cli = fakeGitCli({ status: () => state, editRevision: gitOutput('') })
+    cli.guarded = () => cli
+    const { actions } = setup(cli)
+    const edit = {
+      operation: 'branch' as const,
+      name: 'neu',
+      target: 'b'.repeat(40),
+      branch: 'main',
+      head: source.head
+    }
+    const caller = { page: 7, requestId: 1, output: vi.fn(), prompt: vi.fn(), confirm: vi.fn(async () => false) }
+    const run = () => actions.run(repo, { kind: 'revision', edit }, caller)
+    expect(await run()).toMatchObject({ reason: 'cancelled' })
+    expect(caller.confirm).toHaveBeenCalledWith(expect.objectContaining({ body: expect.stringContaining(edit.target) }))
+    caller.confirm.mockImplementationOnce(async () => {
+      state = gitOutput('# branch.oid ' + edit.target + '\0# branch.head main\0')
+      return true
+    })
+    expect(await run()).toMatchObject({ reason: 'refused' })
+    expect(cli.calls).toEqual([])
+    state = status(null)
+    caller.confirm.mockResolvedValueOnce(true)
+    expect(await run()).toEqual({ ok: true })
+    expect(cli.calls).toEqual([{ command: 'editRevision', args: ['/repo', edit] }])
+  })
   it('Vormerken gelingt und liest den Zustand danach gleich neu', async () => {
     const cli = fakeGitCli({ stage: gitOutput('') })
     const { run, refresh } = setup(cli)
@@ -182,6 +209,18 @@ describe('eine schreibende Aktion je Ordner', () => {
 })
 
 describe('Fetch, Pull und Push sichtbar (I6)', () => {
+  it('holt nur konfigurierte Remotes und vervollständigt den flachen Klon über das sichtbare Terminal', async () => {
+    const cli = fakeGitCli({ pushRemotes: gitOutput('fork\thttps://example.invalid/project (fetch)\n') })
+    const { run, ptys } = setup(cli)
+    const unknown = await run({ kind: 'fetch', source: { remote: 'missing', unshallow: false } })
+    expect(unknown.ok).toBe(false)
+    expect(ptys.spawned).toHaveLength(0)
+    const pending = run({ kind: 'fetch', source: { remote: 'fork', unshallow: true } })
+    await tick()
+    expect(ptys.last().request.args).toEqual(['fetch', '--unshallow', '--', 'fork'])
+    ptys.last().exit({ code: 0 })
+    expect(await pending).toEqual({ ok: true })
+  })
   it('Pull nur vorspulen, auseinandergelaufen: diverged', async () => {
     const cli = fakeGitCli({ status: status(1, 1) })
     const { run, ptys } = setup(cli)
@@ -212,6 +251,34 @@ describe('Fetch, Pull und Push sichtbar (I6)', () => {
     ptys.last().output('!\trefs/heads/main:refs/heads/main\t[rejected] (fetch first)\r\nDone\r\nerror: failed\r\n')
     ptys.last().exit({ code: 1 })
     expect(await pushed).toEqual({ ok: false, reason: 'rejected', gitMessage: 'error: failed' })
+  })
+
+  it('überträgt nur einen bestätigten Vorfahren an das bestehende Ziel und eskaliert nie auf Force', async () => {
+    const through = 'b'.repeat(40)
+    const cli = fakeGitCli({
+      status: status(2),
+      pushConfig: gitOutput('', 1),
+      pushUrls: () => gitOutput('push'),
+      pushTargets: gitOutput('*\0refs/heads/main\0origin\0refs/heads/main\0origin\n'),
+      containsCommit: (_repo, ancestor, head) => gitOutput('', ancestor === through && head === source.head ? 0 : 1)
+    })
+    const { actions, ptys } = setup(cli)
+    const caller = { page: 7, requestId: 1, output: vi.fn(), prompt: vi.fn(), confirm: vi.fn(async () => true) }
+    expect(await actions.run(repo, { kind: 'push', source, through: 'c'.repeat(40) }, caller)).toMatchObject({
+      reason: 'refused'
+    })
+    expect(caller.confirm).not.toHaveBeenCalled()
+    caller.confirm.mockResolvedValueOnce(false)
+    expect(await actions.run(repo, { kind: 'push', source, through }, caller)).toMatchObject({ reason: 'cancelled' })
+    expect(ptys.spawned).toHaveLength(0)
+    const pending = actions.run(repo, { kind: 'push', source, through }, caller)
+    await tick()
+    expect(caller.confirm).toHaveBeenCalledWith(expect.objectContaining({ body: expect.stringContaining(through) }))
+    expect(ptys.last().request.args.slice(-2)).toEqual(['origin', through + ':refs/heads/main'])
+    ptys.last().output('!\trefs/heads/main:refs/heads/main\t[rejected] (fetch first)\r\nDone\r\nerror: failed\r\n')
+    ptys.last().exit({ code: 1 })
+    expect(await pending).toMatchObject({ reason: 'rejected' })
+    expect(ptys.spawned).toHaveLength(1)
   })
 
   it('Abfrage, Eingabe und Abbrechen erreichen den Lauf dieses Fensters', async () => {

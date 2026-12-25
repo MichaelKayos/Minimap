@@ -17,7 +17,10 @@ import { createServer, type Server, type Socket } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-/** Die Gegenseite einer Verbindung: beantwortet jede Nachricht (`undefined`, wenn die Zeile kein JSON war). */
+/**
+ * Die Gegenseite einer Verbindung: beantwortet jede Nachricht (`undefined`, wenn die Zeile kein JSON war); ergibt sie
+ * `undefined`, geht keine Zeile zurück.
+ */
 interface PipeLinePeer {
   receive(message: unknown): unknown
   closed?(): void
@@ -89,7 +92,7 @@ function serve(socket: Socket, peer: PipeLinePeer, { maxLine, ordered, ready }: 
       const answered = (ordered ? queue : gate)
         .then(() => (socket.destroyed ? undefined : peer.receive(message)))
         .then((reply) => {
-          if (!socket.destroyed) socket.write(`${JSON.stringify(reply)}\n`)
+          if (!socket.destroyed && reply !== undefined) socket.write(`${JSON.stringify(reply)}\n`)
         })
         .catch(() => {
           socket.destroy()

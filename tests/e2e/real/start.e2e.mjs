@@ -45,7 +45,10 @@ const openPolarstern = () => openProject()
 
 // Titel `<Job> › <Use Case>` nach dem Katalog in docs/e2e-teststrategie.md, Schritte als `test.step`.
 // Die Fälle bauen in dieser Reihenfolge aufeinander: Die Session aus „Mit einer Session arbeiten“
-// läuft in den Fällen danach weiter.
+// läuft in den Fällen danach weiter. Scheitert einer, laufen die übrigen darum nicht: Der neue Worker beginnt mit dem
+// angelegten Profil, ohne die geöffnete Session (testarchitektur/96), und sie scheiterten nur an ihm.
+test.describe.configure({ mode: 'serial' })
+
 test.describe('Projekt aufnehmen › Minimap mit claude im PATH starten', () => {
   test('Startseite steht und claude ist über das nachgebaute Programm geprüft', async () => {
     await test.step('Minimap starten', async () => {
@@ -177,8 +180,8 @@ test.describe('Mit einer Session arbeiten › Terminal ohne mitgeliefertes ConPT
 test.describe('Nichts verlieren › Minimap mit laufender Session beenden', () => {
   test('Rückfrage im Fenster statt einer Meldung des Systems, und Abbrechen lässt die App offen (app-rahmen/27)', async () => {
     await test.step('Umgebung Polarstern öffnen', async () => {
-      // Scheiterte ein Fall davor, startet Playwright die App neu, und oft ist nur die Startseite offen. Ihre Liste
-      // zeigt die Session als „läuft“, doch ohne Fenster einer Umgebung zählt das Beenden keine und fragt nicht.
+      // Nach dem Neustart im Fall davor ist womöglich nur die Startseite offen. Ihre Liste zeigt die Session als
+      // „läuft“, doch ohne Fenster einer Umgebung zählt das Beenden keine und fragt nicht.
       await openPolarstern()
     })
     await test.step('Warten, bis eine Session läuft', async () => {

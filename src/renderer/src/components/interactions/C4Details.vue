@@ -49,8 +49,8 @@ watch(element, () => {
   notOpened.value = undefined
 })
 
-async function open(): Promise<void> {
-  const shown = source.value
+async function open(part: { source?: string | undefined }): Promise<void> {
+  const shown = sourceOf(part)
   if (!shown) return
   notOpened.value = undefined
   const found = await api.explorer.existingFiles([shown.path]).catch(() => undefined)
@@ -78,7 +78,7 @@ async function open(): Promise<void> {
         <template v-if="source">
           <code>{{ element.source }}</code>
           <span class="muted">{{ t.revision(model.revision) }}</span>
-          <button type="button" class="button quiet small" data-test="c4-open-source" @click="open">
+          <button type="button" class="button quiet small" data-test="c4-open-source" @click="open(element)">
             {{ t.openSource }}
           </button>
           <span v-if="notOpened" class="muted" role="status">{{ t[notOpened] }}</span>
@@ -90,6 +90,15 @@ async function open(): Promise<void> {
     <ul v-if="touching.length" class="compact-list" :aria-label="t.connections">
       <li v-for="link in touching" :key="link.index">
         {{ linkWord(link) }}
+        <button
+          v-if="link.source"
+          type="button"
+          class="text-button link"
+          data-test="c4-open-link-source"
+          @click="open(link)"
+        >
+          <code>{{ link.source }}</code>
+        </button>
       </li>
     </ul>
     <div v-if="lower" class="control-row">

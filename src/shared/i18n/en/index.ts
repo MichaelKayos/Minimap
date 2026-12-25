@@ -1,6 +1,7 @@
 /** Der englische Katalog. Fehlt ein Eintrag aus `de`, scheitert die Typprüfung. */
 import type { Messages } from '../de'
 import { providerSettings } from './provider-settings'
+import { accounts } from './accounts'
 import { documents } from './documents'
 import { autopilot } from './autopilot'
 import { dialogs } from './dialogs'
@@ -32,6 +33,7 @@ import { nativeGit } from './native-git'
 import { nativeReferences } from './native-references'
 import { sessionDialogs } from './sessionDialogs'
 import { agentDefaults } from './agentDefaults'
+import { sandbox } from './sandbox'
 import { setup } from './setup'
 import { settingsPage } from './settings-page'
 import { extensions } from './extensions'
@@ -51,10 +53,13 @@ import { mcpServer } from './mcp-server'
 import { agentAccess } from './agent-access'
 import { clientTokens } from './client-tokens'
 import { agentCli } from './agent-cli'
+import { agentReasons } from './agent-reasons'
 import { agentMessages } from './agent-messages'
 import { costs } from './costs'
+import { tabs } from './tabs'
+import { whiteboard } from './whiteboard'
 import { costPrices } from './cost-prices'
-import { corePlugins } from '../../plugins'
+import { coreMessages } from '../../plugins/messages'
 import { messagesOf } from '../../plugins/registry'
 
 export const en: Messages = {
@@ -64,6 +69,7 @@ export const en: Messages = {
   nativeGit,
   nativeReferences,
   providerSettings,
+  accounts,
   agentMessages,
   nativePlan,
   nativeOptions,
@@ -120,11 +126,15 @@ export const en: Messages = {
   agentAccess,
   clientTokens,
   agentCli,
+  agentReasons,
   costs,
+  tabs,
+  whiteboard,
   costPrices,
   autopilot,
   ...workContextsEn,
+  sandbox,
   nativeEnvironment,
   // Die Teile der Kern-Erweiterungen (erweiterungen/03); dass sie keinen Namen des Kerns tragen, prüft `de`.
-  ...messagesOf(corePlugins, 'en')
+  ...messagesOf(coreMessages, 'en')
 }

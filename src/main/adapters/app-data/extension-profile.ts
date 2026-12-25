@@ -5,6 +5,7 @@ import { extensionTarget } from '../../../shared/extension-tools/tools'
 import { environment } from '../../../shared/contract/events/define'
 import { asObject, isRecord } from '../../../shared/util/as-object'
 import { APP_FILES, type AppData, type AppFile } from '../../ports/app-data'
+import { usableContent, writeFailure } from '../../ports/stored-content'
 import type { ExtensionProfile, StoredGrant } from '../../ports/extension-profile'
 import type { Logger } from '../../ports/logger'
 
@@ -42,26 +43,17 @@ export function jsonExtensions(data: Pick<AppData, 'read' | 'update'>, log: Pick
     operation: string
   ) {
     if (!file) return failed
-    try {
-      let written = false
-      data.update(file, (raw) => {
-        written = true
-        return apply(asObject(raw))
-      })
-      return written ? ({ saved: true } as const) : failed
-    } catch (error) {
-      log.error(operation, error)
-      return failed
-    }
+    const failure = writeFailure(data.update(file, (raw) => apply(asObject(raw))))
+    if (!failure) return { saved: true } as const
+    if (failure === 'io') log.error(operation, failure)
+    return failed
   }
   function lookup(file: AppFile | undefined, operation: string) {
     if (!file) return { reason: 'unreadable' } as const
-    try {
-      return { value: data.read(file) }
-    } catch (error) {
-      log.error(operation, error)
-      return { reason: 'unreadable' } as const
-    }
+    const read = usableContent(data.read(file))
+    if (!read.reason) return { value: read.value }
+    if (read.reason === 'io') log.error(operation, read.reason)
+    return { reason: 'unreadable' } as const
   }
   return {
     trusted(root) {

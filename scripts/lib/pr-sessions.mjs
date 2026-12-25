@@ -490,6 +490,16 @@ export function totalsOf(sessions) {
 }
 
 /**
+ * Der Bereich der Commits eines PRs. Nach dem Merge liegt der Kopf in der Basis, `basis..kopf` wäre leer; dann zählt
+ * die Basis unmittelbar vor dem Merge.
+ * @param {{ base: string, head: string, remote?: { headRefOid?: string, mergeCommit?: { oid?: string } | null } | undefined }} pr
+ */
+export function commitRange({ base, head, remote }) {
+  const merged = remote?.mergeCommit?.oid
+  return merged ? `${merged}^1..${remote?.headRefOid ?? head}` : `origin/${base}..${head}`
+}
+
+/**
  * Commits des PR-Branches aus `git log --format=%H%x1f%P%x1f%aI%x1f%s <basis>..<kopf>`.
  * „Nachbesserungen“ ist eine Heuristik über die Betreffzeile.
  * @param {string} log
@@ -618,6 +628,7 @@ export function parseArgs(argv) {
     since: since ? time(since) : undefined,
     all: argv.includes('--all'),
     json: argv.includes('--json'),
+    ...(argv.includes('--codex') ? { codex: true } : {}),
     gh: !argv.includes('--no-gh')
   }
 }

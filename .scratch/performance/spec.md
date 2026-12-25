@@ -11,3 +11,11 @@ Teil des Epics „Cross Cutting Concerns“. Die Tickets kamen am 17. Dezember 2
 ## Tickets
 
 [issues/](issues/)
+
+## Pläne
+
+- [Einstieg der Oberfläche verkleinern](specs/einstieg-verkleinern.md) (24. Dezember 2026): Tickets 07 bis 12.
+
+## Recherchen
+
+- [Einstieg der Oberfläche verkleinern](research/einstieg-verkleinern/bericht.md) (24. Dezember 2026): Zerlegung, Wege im Vergleich, Budgetregel und Zuschnitt der Tickets.

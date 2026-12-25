@@ -6,7 +6,7 @@ import type { useViewStore } from '../stores/view'
 
 type View = Pick<
   ReturnType<typeof useViewStore>,
-  'layout' | 'newSessionShown' | 'page' | 'arrangement' | 'detail' | 'activeTerminal' | 'activeReading' | 'navigate'
+  'layout' | 'newSessionShown' | 'page' | 'arrangement' | 'activeTerminal' | 'activeReading' | 'navigate'
 >
 
 /**

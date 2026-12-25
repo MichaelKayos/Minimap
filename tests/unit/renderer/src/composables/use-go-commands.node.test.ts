@@ -3,16 +3,23 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { session } from '../../../builders'
 import { planGo } from '@src/renderer/src/frame/go-commands'
 import { useGoCommands } from '@src/renderer/src/composables/use-go-commands'
+import { useAppCommandsStore } from '@src/renderer/src/stores/app-commands'
 import { useDragStore } from '@src/renderer/src/stores/drag'
 import { useNoticesStore } from '@src/renderer/src/stores/notices'
 import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
 import { useViewStore } from '@src/renderer/src/stores/view'
+import { useViewTabsStore } from '@src/renderer/src/stores/view-tabs'
+import { useViewPanesStore } from '@src/renderer/src/stores/view-panes'
 import { useMessages } from '@src/renderer/src/composables/use-i18n'
+import { liveText } from '@src/renderer/src/composables/use-announcer'
 
 vi.mock('@src/renderer/src/frame/go-commands', async (original) => {
   const actual = await original<typeof import('@src/renderer/src/frame/go-commands')>()
   return { ...actual, planGo: vi.fn() }
 })
+
+// Die Tasten der Tabs hängen am Fenster (`use-tab-keys.test.ts`); hier nur die Schritte.
+vi.mock('@src/renderer/src/composables/use-tab-keys', () => ({ useTabKeys: vi.fn() }))
 
 type Plan = ReturnType<typeof planGo>
 
@@ -104,8 +111,59 @@ describe('useGoCommands: führt den Schritt aus planGo aus', () => {
 
   it('führt die Aktion am aktiven Feld aus', () => {
     const { handlers } = setup({ do: 'pane', action: 'maximize' })
-    const toggleMaximized = vi.spyOn(useViewStore(), 'toggleMaximized').mockImplementation(() => {})
+    const toggleMaximized = vi.spyOn(useViewPanesStore(), 'toggleMaximized').mockImplementation(() => {})
     handlers['go-maximize']()
     expect(toggleMaximized).toHaveBeenCalled()
+  })
+
+  it('Mod+W schließt den vorderen Tab mit denselben Rückfragen wie ✕ (app-rahmen/98)', async () => {
+    const viewTabs = useViewTabsStore()
+    await viewTabs.newWorkspaceTab()
+    const { handlers } = setup({ do: 'tab', action: 'close' })
+    const closeTab = vi.spyOn(viewTabs, 'closeTab').mockResolvedValue(true)
+    handlers['go-closeTab']()
+    expect(closeTab).toHaveBeenCalledWith(viewTabs.frontTab!.id)
+  })
+
+  it('Mod+W am letzten Tab schließt das Fenster wie sein ✕ (ADR 0025)', () => {
+    const { handlers } = setup({ do: 'tab', action: 'close' })
+    const run = vi.spyOn(useAppCommandsStore(), 'run').mockImplementation(() => {})
+    const closeTab = vi.spyOn(useViewTabsStore(), 'closeTab')
+    handlers['go-closeTab']()
+    expect(run).toHaveBeenCalledExactlyOnceWith('window-close')
+    expect(closeTab).not.toHaveBeenCalled()
+  })
+
+  it('Strg+Tab zeigt den nächsten Tab, im Kreis; Mod+T öffnet einen Workspace-Tab', async () => {
+    const viewTabs = useViewTabsStore()
+    const first = viewTabs.frontTab!.id
+    await viewTabs.newWorkspaceTab()
+    const { handlers } = setup({ do: 'tab', action: 'next' })
+    const showTab = vi.spyOn(viewTabs, 'showTab').mockResolvedValue(true)
+    handlers['go-nextTab']()
+    expect(showTab).toHaveBeenCalledWith(first)
+    vi.mocked(planGo).mockReturnValue({ do: 'tab', action: 'new' })
+    const newWorkspaceTab = vi.spyOn(viewTabs, 'newWorkspaceTab').mockResolvedValue(true)
+    handlers['go-newTab']()
+    expect(newWorkspaceTab).toHaveBeenCalledOnce()
+  })
+
+  it('verschiebt den vorderen Tab um eine Stelle (app-rahmen/99)', async () => {
+    const viewTabs = useViewTabsStore()
+    const first = viewTabs.frontTab!.id
+    await viewTabs.newWorkspaceTab()
+    const { handlers } = setup({ do: 'tab', action: { move: -1 } })
+    handlers['go-moveTabLeft']()
+    expect(viewTabs.tabList[1]!.id).toBe(first)
+    expect(liveText.value).toBe('Verschoben: Tab 1 von 2')
+  })
+
+  it('am Rand verschiebt es nichts und sagt nichts an (app-rahmen/99)', async () => {
+    const viewTabs = useViewTabsStore()
+    await viewTabs.newWorkspaceTab()
+    liveText.value = ''
+    const { handlers } = setup({ do: 'tab', action: { move: 1 } })
+    handlers['go-moveTabRight']()
+    expect(liveText.value).toBe('')
   })
 })

@@ -67,6 +67,7 @@ export function routeInbox(
   }
   const search = createInboxSearch()
   const deferrals = new WindowPart<ReturnType<InboxReadModel['reminders']['watch']>>()
+  const failures = new WindowPart<ReturnType<AutopilotQuestions['failures']['watch']>>()
   const subscriptions = new WindowPart<ReturnType<InboxReadModel['subscribe']>>()
   const deliverySubscriptions = new WindowPart<Disposable>()
   const unavailable: DeliveryCommandResult = { reason: 'unavailable' }
@@ -96,7 +97,8 @@ export function routeInbox(
   ): Promise<InboxTranscriptResult> {
     if (!root || !(await sameEnvironment(sender, root))) return { reason: 'missing' }
     try {
-      return { ok: true, history: await historyOf(id) }
+      const read = await historyOf(id)
+      return { ok: true, history: 'value' in read ? read.value : [] }
     } catch {
       return { reason: 'unavailable' }
     }
@@ -146,10 +148,20 @@ export function routeInbox(
         )
         .read()
     },
+    questionFailures: async (_input, sender) => {
+      const root = await historyRoot(sender)
+      if (!root || !autopilot) return {}
+      return failures
+        .of(scopeOf(sender), () =>
+          autopilot.failures.watch(root, (state) => publish(sender, inbox.questionFailuresChanged, state))
+        )
+        .read()
+    },
     defer: async (command, sender) => {
       const root = await rootOf(sender)
       const snapshot = root && model.current(root)
-      return root && snapshot ? model.reminders.change(root, snapshot, command) : false
+      if (!root || !snapshot) return false
+      return model.reminders.change(root, snapshot, command, await delivery?.read(root))
     },
     diagnose: async (action, sender) => {
       const context = registry.environmentOf(sender)?.path

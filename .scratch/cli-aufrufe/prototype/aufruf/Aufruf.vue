@@ -10,7 +10,7 @@ import type { ProfileId } from '@src/shared/cli-calls/types'
 import { useMessages } from '@src/renderer/src/composables/use-i18n'
 import '@src/renderer/src/components/settings/settings-page.css'
 import { useClickdummy } from '@clickdummy/kit'
-import type { CallProvider } from './call-view'
+import type { ProgramProvider } from '@src/shared/cli-calls/providers'
 import { useFake } from './fake'
 import { useCallWords } from './texte'
 import { LOAD, SCENARIOS } from './zustaende'
@@ -22,7 +22,7 @@ const t = useMessages()
 const words = useCallWords()
 const group = computed(() => t.value.settingsPage.groups.providers)
 
-const provider = ref<CallProvider>('claude')
+const provider = ref<ProgramProvider>('claude')
 const path = ref('claude.chat')
 const profile = ref<ProfileId>()
 /** Jeder Zustand hängt den Abschnitt neu ein: keine Entwürfe, Gründe oder offenen Teile aus dem vorigen. */

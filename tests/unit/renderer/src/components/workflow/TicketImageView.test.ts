@@ -1,4 +1,4 @@
-import { useViewStore } from '@src/renderer/src/stores/view'
+import { useViewOpenStore } from '@src/renderer/src/stores/view-open'
 import { flushPromises } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 import { mountWithApp } from '@tests/unit/mount'
@@ -54,14 +54,14 @@ describe('TicketImageView', () => {
 
   it('ein Klick öffnet das Bild in der Vorschau, relativ zur Umgebung', async () => {
     const { wrapper } = await mountImage()
-    const show = vi.spyOn(useViewStore(), 'showFile').mockImplementation(() => undefined as never)
+    const show = vi.spyOn(useViewOpenStore(), 'showFile').mockImplementation(() => undefined as never)
     await wrapper.get('button.image-button').trigger('click')
     expect(show).toHaveBeenCalledWith('.scratch/alpha/issues/assets/04-bildfehler-1.png')
   })
 
   it('ein Klick auf ein Bild der Fassung im Worktree öffnet es über den Hauptprozess (worktree-management/12)', async () => {
     const { wrapper, api } = await mountImage({ worktree: '/repo.worktrees/alpha' })
-    const show = vi.spyOn(useViewStore(), 'showFile').mockImplementation(() => undefined as never)
+    const show = vi.spyOn(useViewOpenStore(), 'showFile').mockImplementation(() => undefined as never)
     api.workflow.openTicketImage.mockResolvedValue({ kind: 'opened' })
     const button = wrapper.get('button.image-button')
     expect(button.attributes('aria-label')).toBe('Screenshot 1 mit dem Programm des Systems öffnen')
@@ -74,7 +74,7 @@ describe('TicketImageView', () => {
 
   it('öffnet das System das Bild nicht, sagt es ein Hinweis; gilt wieder der Hauptordner, zeigt es die Vorschau', async () => {
     const { wrapper, api } = await mountImage({ worktree: '/repo.worktrees/alpha' })
-    const show = vi.spyOn(useViewStore(), 'showFile').mockImplementation(() => undefined as never)
+    const show = vi.spyOn(useViewOpenStore(), 'showFile').mockImplementation(() => undefined as never)
     const notice = vi.spyOn(useNoticesStore(), 'showNotice').mockImplementation(() => undefined)
     api.workflow.openTicketImage.mockResolvedValue({ kind: 'failed' })
     await wrapper.get('button.image-button').trigger('click')
@@ -89,7 +89,7 @@ describe('TicketImageView', () => {
 
   it('ein Bild im Hauptordner fragt den Hauptprozess nicht', async () => {
     const { wrapper, api } = await mountImage()
-    vi.spyOn(useViewStore(), 'showFile').mockImplementation(() => undefined as never)
+    vi.spyOn(useViewOpenStore(), 'showFile').mockImplementation(() => undefined as never)
     await wrapper.get('button.image-button').trigger('click')
     expect(api.workflow.openTicketImage).not.toHaveBeenCalled()
   })

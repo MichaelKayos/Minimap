@@ -8,6 +8,7 @@ export const nativeReferences = {
   add: 'Add file',
   close: 'Close picker',
   empty: 'No matches',
+  unreadable: 'Unreadable header',
   loading: 'Loading…',
   remove: 'Remove reference',
   attachment: 'External attachment',

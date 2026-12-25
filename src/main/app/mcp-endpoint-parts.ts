@@ -9,11 +9,19 @@
  * Zusammenbau mit der App, wenn „Mit der App starten“ an ist. Jede Session, die in der PTY startet, bekommt dazu ihr
  * Token je Session für die Agenten-API (agenten-zugriff/15); `sessionVariables` gibt dasselbe den Turns ohne Terminal.
  */
+import type { AbsolutePath } from '../../shared/brands'
+import { AGENT_DOOR_VARIABLE } from '../../shared/agent-api/server-identity'
 import { mcpEndpoint as contract } from '../../shared/contract/mcp-endpoint'
 import type { McpEndpointState } from '../../shared/mcp/endpoint'
 import type { AppFiles } from '../host'
 import { outsideRequests } from '../diagnostics'
-import { createSessionTokens, innermostEnvironment, sessionVariables, type SessionTokens } from '../agent-api'
+import {
+  createSessionTokens,
+  environmentOfRun,
+  sessionVariables,
+  type RunPlaces,
+  type SessionTokens
+} from '../agent-api'
 import {
   createMcpEndpoint,
   withEnvironment,
@@ -21,7 +29,6 @@ import {
   type McpEndpoint,
   type SessionVariables
 } from '../mcp-endpoint'
-import type { AbsolutePath } from '../../shared/brands'
 import { pathPlatformFor } from '../../shared/path-containment'
 import type { PlatformId } from '../ports/host-platform'
 import type { Broadcast } from '../page/publish'
@@ -85,6 +92,10 @@ export const mcpTokenPath = (appFiles: Pick<AppFiles, 'file'>) => appFiles.file(
 interface EndpointAppParts {
   pty(log: Logger, appFiles: AppFiles): PtyPort
   mcpEndpoint(appFiles: AppFiles): McpEndpointHostParts
+  /** Die kanonische Form eines Ordners: Das Token eines Laufs gilt nur aus seinem (agenten-zugriff/25). */
+  canonicalPath(path: string): Promise<string | undefined>
+  /** Dasselbe sofort: Zu welcher Umgebung ein Ordner gehört, fragt der Start einer PTY. */
+  canonicalPathNow(path: string): string | undefined
 }
 
 /**
@@ -104,17 +115,24 @@ export function composeMcpEndpoint(
     settings: Pick<Settings, 'get'>
     broadcast: Broadcast
     events: Pick<EventSink, 'publish'>
-    openEnvironments(): readonly AbsolutePath[]
+    /** Die Umgebungen und ihre Worktrees, in denen eine Session ein Token bekommt (`environmentOfRun`). */
+    places(): RunPlaces
     /** Die Adresse der lokalen Tür (`MINIMAP_AGENT_DOOR`, agenten-zugriff/16), neben dem Token je Session. */
     doorVariables(): Readonly<Record<string, string>>
+    /** Die Operationen eines eigenen Laufs in dieser Umgebung (`operationsOfRun`). */
+    operationsIn(environment: AbsolutePath): readonly string[]
   }
 ): {
   mcpEndpoint: McpEndpoint
   pty: PtyPort
   sessionTokens: SessionTokens
   tokenOfSession: SessionVariables
-  /** Bekäme eine Session in diesem Ordner ein Token (er liegt in einer offenen Umgebung)? */
+  /** Bekäme eine Session in diesem Ordner ein Token (er gehört zu einer Umgebung)? */
   inEnvironment(cwd: string): boolean
+  /** Die Operationen, die ein eigener Lauf in diesem Ordner jetzt hat. */
+  operationsIn(cwd: string): readonly string[]
+  /** Die Adresse der lokalen Tür, solange es sie gibt. */
+  door(): string | undefined
 } {
   const mcpEndpoint = createAppMcpEndpoint({
     host: parts.mcpEndpoint(appFiles),
@@ -129,9 +147,12 @@ export function composeMcpEndpoint(
   own({ dispose: () => pty.shutdown() })
   if (!headless) queueMicrotask(() => void mcpEndpoint.startWithApp())
   // Die Tokens je Session gelten nur im Speicher und enden mit der App (agenten-zugriff/15).
-  const sessionTokens = createSessionTokens()
+  const platform = pathPlatformFor(parts.platform.id)
+  const canonical = (path: string) => parts.canonicalPath(path)
+  const rootsOf: RunPlaces['rootsOf'] = (environment) => later().places().rootsOf(environment)
+  const sessionTokens = createSessionTokens(undefined, { canonical, platform, rootsOf })
   own({ dispose: () => sessionTokens.dispose() })
-  const environmentOf = innermostEnvironment(() => later().openEnvironments(), pathPlatformFor(parts.platform.id))
+  const environmentOf = (cwd: string) => environmentOfRun(cwd, later().places(), platform, parts.canonicalPathNow)
   const tokens = sessionVariables(sessionTokens, environmentOf)
   const tokenOfSession: SessionVariables = (session) => {
     const issued = tokens(session)
@@ -143,6 +164,11 @@ export function composeMcpEndpoint(
     pty: withSessionTokens(withVariables, tokenOfSession),
     sessionTokens,
     tokenOfSession,
-    inEnvironment: (cwd) => environmentOf(cwd) !== undefined
+    inEnvironment: (cwd) => environmentOf(cwd) !== undefined,
+    operationsIn(cwd) {
+      const environment = environmentOf(cwd)
+      return environment === undefined ? [] : later().operationsIn(environment)
+    },
+    door: () => later().doorVariables()[AGENT_DOOR_VARIABLE]
   }
 }

@@ -12,6 +12,7 @@ import { deliverPrompt } from '@src/main/app/workflow-prompt'
 import { createPromptPort } from '@src/main/app/workflow-session-delivery'
 import { fakePage } from '@tests/fakes/connection'
 import { sid } from '@tests/fakes/session-id'
+import { targets } from '@src/shared/provider-settings'
 import { expectGolden } from '@tests/unit/shared/prompts/golden'
 
 async function startPrompt(prompt: string, skill?: string) {
@@ -23,6 +24,7 @@ async function startPrompt(prompt: string, skill?: string) {
   })
   const port = createPromptPort({
     permitted: () => true,
+    accepts: async () => true,
     platform: 'posix',
     dialog: { message: async () => 1 },
     start,
@@ -49,6 +51,7 @@ async function startPrompt(prompt: string, skill?: string) {
     prompt,
     ...(skill ? { skill } : {}),
     target: 'new',
+    provider: targets.background,
     readOnly: false,
     stillAllowed: async () => true
   } as unknown as Parameters<ReturnType<typeof createPromptPort>['send']>[0])

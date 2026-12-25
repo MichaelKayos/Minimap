@@ -9,13 +9,15 @@ import type { CostProfile } from '../ports/cost-profile'
 import type { Logger } from '../ports/logger'
 import { pathPlatformFor } from '../../shared/path-containment'
 import type { HostPlatform } from '../ports/host-platform'
-import type { UsageTranscripts } from '../ports/usage-transcripts'
+import type { UsageFolder, UsageTranscripts } from '../ports/usage-transcripts'
 
 /** Was der Zusammenbau dem Kostenbuch gibt. */
 export interface CostBookNeeds {
   costProfile: CostProfile
   worktrees: Pick<GitWorktrees, 'rootsOf' | 'removedOf'>
   log: Pick<Logger, 'info' | 'warn'>
+  /** Die Ordner aller Konten von Claude (mehrere-konten/03), bei jedem Lesen neu gefragt. */
+  usageFolders?: () => Promise<readonly UsageFolder[]>
 }
 
 export function costParts(

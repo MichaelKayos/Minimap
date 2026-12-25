@@ -21,7 +21,6 @@ const initial: ProviderPreferences = {
   policy: null,
   file: null,
   remember: false,
-  direct: false,
   disabled: []
 }
 const extra = parse(providerTarget, { instanceId: 'extra', kind: 'terminal' })

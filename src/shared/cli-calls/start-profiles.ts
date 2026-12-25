@@ -8,18 +8,21 @@ import type { AgentProviderId } from '../agent-provider'
 import { cliCallPath } from './catalog'
 import { effectiveProfile } from './profile-overrides'
 import { offeredProfiles } from './profiles'
+import { CLI_PROVIDERS, type StartingSession } from './providers'
 import type { PathOverrides, ProfileId } from './types'
+import { textValue } from './values'
 
-/** Der Weg des Starts im Terminal je Anbieter. */
-export const START_PATHS = {
-  claude: 'claude.terminal',
-  gemini: 'antigravity.terminal'
-} as const satisfies Record<AgentProviderId, string>
+/** Der Weg des Starts im Terminal je Anbieter der Sessions und sein Eintrag des Modus, aus der Tabelle. */
+const STARTS = Object.fromEntries(
+  Object.values(CLI_PROVIDERS).flatMap(({ session, start, modes }) =>
+    session && start && modes ? [[session, { path: start, mode: modes.entry }]] : []
+  )
+) as Record<StartingSession, { path: string; mode: string }> satisfies Record<AgentProviderId, unknown>
 
-/** Der Eintrag des Modus, den die Abbildung je Weg setzt. */
-const MODE_ENTRY: Record<AgentProviderId, string> = { claude: 'permission-mode', gemini: 'mode' }
+/** Der Weg des Starts im Terminal eines Anbieters. */
+export const startPath = (providerId: AgentProviderId): string => STARTS[providerId].path
 
-const rowsOf = (providerId: AgentProviderId) => cliCallPath(START_PATHS[providerId])?.profiles ?? []
+const rowsOf = (providerId: AgentProviderId) => cliCallPath(startPath(providerId))?.profiles ?? []
 
 /** Die Profile, die der Start eines Anbieters anbietet, in der Folge der Abbildung. */
 export const startProfiles = (providerId: AgentProviderId): ProfileId[] => offeredProfiles(rowsOf(providerId))
@@ -35,10 +38,8 @@ export const offersStartProfile = (providerId: AgentProviderId, value: unknown):
  */
 export function profileOfMode(providerId: AgentProviderId, mode: unknown): ProfileId | undefined {
   if (typeof mode !== 'string') return undefined
-  const entry = MODE_ENTRY[providerId]
-  return rowsOf(providerId).find(
-    (row) => row.entry === entry && typeof row.value === 'object' && 'value' in row.value && row.value.value === mode
-  )?.profile
+  const entry = STARTS[providerId].mode
+  return rowsOf(providerId).find((row) => row.entry === entry && textValue(row.value) === mode)?.profile
 }
 
 /**
@@ -51,6 +52,5 @@ export function startMode(
   overrides: Pick<PathOverrides, 'profiles'>
 ): string | undefined {
   if (!profile) return undefined
-  const value = effectiveProfile(START_PATHS[providerId], { id: profile }, overrides)?.[MODE_ENTRY[providerId]]
-  return typeof value === 'object' && typeof value.value === 'string' ? value.value : undefined
+  return textValue(effectiveProfile(startPath(providerId), { id: profile }, overrides)?.[STARTS[providerId].mode])
 }

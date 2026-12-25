@@ -10,6 +10,12 @@ export interface McpImage {
   readonly data: string
 }
 
+/** Ein Bild aus einer Datei des Nutzers (`view_image`, agent-inbox/17): auch die Formate, die Minimap nicht selbst erzeugt. */
+export interface McpFileImage {
+  readonly mimeType: McpImage['mimeType'] | 'image/jpeg' | 'image/gif'
+  readonly data: string
+}
+
 /** Die Hinweise der MCP-Spezifikation zu einem Werkzeug; ein Server ohne sie lässt das Feld weg. */
 export interface McpToolAnnotations {
   readonly readOnlyHint?: boolean
@@ -42,7 +48,7 @@ export function replyBytes(reply: {
 }
 
 /** Die Inhalte einer Antwort in der Form von MCP: zuerst der Text, danach die Bilder. */
-export function mcpContent(text: string, images: readonly McpImage[] = []) {
+export function mcpContent(text: string, images: readonly McpFileImage[] = []) {
   return [
     { type: 'text' as const, text },
     ...images.map((image) => ({ type: 'image' as const, mimeType: image.mimeType, data: image.data }))

@@ -10,7 +10,7 @@
  */
 import { createHash } from 'node:crypto'
 import { open, readdir, readFile as readText, type FileHandle } from 'node:fs/promises'
-import { join } from 'node:path'
+import { join, sep } from 'node:path'
 import { sessionIdFrom, type SessionId } from '../../../shared/brands'
 import { emptyFileUsage, takeUsageLines, usageFileKey, type UsageContext } from '../../../shared/claude-data/usage-file'
 import {
@@ -23,7 +23,7 @@ import {
 } from '../../../shared/claude-data/usage-session'
 import { subagentMetaOf } from '../../../shared/claude-data/usage-metrics'
 import { dayReader } from '../../../shared/claude-data/usage-sums'
-import type { UsageTranscripts } from '../../ports/usage-transcripts'
+import type { UsageFolder, UsageTranscripts } from '../../ports/usage-transcripts'
 import { readWholeLines } from './follow-lines'
 
 /** So viel vom Anfang einer Datei zeigt, ob sie neu geschrieben wurde. */
@@ -35,22 +35,40 @@ interface SessionFiles {
   subagents: Map<string, string>
 }
 
-export function usageTranscripts(claudeDir: () => string): UsageTranscripts {
-  return { read: (scope, previous) => readUsage(join(claudeDir(), 'projects'), scope, previous) }
+/** `folders`: die Ordner aller Konten, bei jedem Lesen neu gefragt (mehrere-konten/03); ohne Angabe nur `claudeDir`. */
+export function usageTranscripts(
+  claudeDir: () => string,
+  folders: () => Promise<readonly UsageFolder[]> = async () => [{ folder: claudeDir(), localId: (id) => id }]
+): UsageTranscripts {
+  return {
+    read: async (scope, previous) => readUsage(await folders(), scope, previous)
+  }
+}
+
+/** Die Projektordner eines Kontos; `folders` fehlt, wenn `projects/` nicht lesbar ist. */
+interface AccountProjects extends Pick<UsageFolder, 'localId'> {
+  projects: string
+  folders: string[] | undefined
 }
 
 /**
  * Der neue Stand. Sessions, deren Transkript nicht mehr da liegt, behalten ihre
- * Summen mit `missing`. Ist `projects/` nicht lesbar, bleibt der alte Stand.
+ * Summen mit `missing`. Ist `projects/` eines Kontos nicht lesbar, bleibt dessen alter Stand.
  */
-export async function readUsage(
-  projects: string,
+async function readUsage(
+  accounts: readonly UsageFolder[],
   scope: UsageScope,
   previous: UsageState = { sessions: {} }
 ): Promise<UsageState> {
-  const folders = await projectFolders(projects, scope)
-  if (!folders) return previous
-  const found = await sessionFiles(folders)
+  const places = await Promise.all(
+    accounts.map(async ({ folder, localId, silent }): Promise<AccountProjects> => {
+      const projects = join(folder, 'projects')
+      return { projects, localId, folders: silent ? undefined : await projectFolders(projects, scope) }
+    })
+  )
+  const unread = places.filter(({ folders }) => !folders).map(({ projects }) => projects + sep)
+  if (unread.length === places.length) return previous
+  const found = await sessionFiles(places)
   const seen = new Map<string, string>()
   for (const read of Object.values(previous.sessions)) {
     for (const [file, counted] of countedFiles(read)) for (const id of countedIds(counted)) seen.set(id, file)
@@ -61,7 +79,8 @@ export async function readUsage(
     sessions[sessionId] = await readSession(sessionId, files, previous.sessions[sessionId], context)
   }
   for (const [sessionId, before] of Object.entries(previous.sessions)) {
-    sessions[sessionId] ??= { ...before, missing: true }
+    const path = (before.main ?? Object.values(before.subagents)[0])?.mark.path ?? ''
+    sessions[sessionId] ??= unread.some((folder) => path.startsWith(folder)) ? before : { ...before, missing: true }
   }
   return { sessions }
 }
@@ -120,23 +139,27 @@ async function projectFolders(projects: string, scope: UsageScope): Promise<stri
     .sort()
 }
 
-/** Die Dateien je Session. Liegt eine Session in zwei Ordnern, gilt der erste. */
-async function sessionFiles(folders: string[]): Promise<Map<SessionId, SessionFiles>> {
+/** Die Dateien je Session. Liegt eine Session in zwei Projektordnern, gilt der erste. */
+async function sessionFiles(places: readonly AccountProjects[]): Promise<Map<SessionId, SessionFiles>> {
   const found = new Map<SessionId, SessionFiles>()
   const filesOf = (id: SessionId): SessionFiles => {
     const known = found.get(id) ?? { subagents: new Map<string, string>() }
     found.set(id, known)
     return known
   }
-  for (const folder of folders) {
-    for (const entry of await readdir(folder, { withFileTypes: true }).catch(() => [])) {
-      const id = sessionIdFrom(entry.name.replace(/\.jsonl$/, ''))
-      if (!id) continue
-      if (entry.isFile() && entry.name.endsWith('.jsonl')) filesOf(id).main ??= join(folder, entry.name)
-      else if (entry.isDirectory()) await addSubagents(join(folder, entry.name, 'subagents'), id, filesOf)
-    }
+  for (const { folders = [], localId } of places) {
+    for (const folder of folders) await addFolder(folder, (id) => filesOf(localId(id)))
   }
   return found
+}
+
+async function addFolder(folder: string, filesOf: (id: SessionId) => SessionFiles): Promise<void> {
+  for (const entry of await readdir(folder, { withFileTypes: true }).catch(() => [])) {
+    const id = sessionIdFrom(entry.name.replace(/\.jsonl$/, ''))
+    if (!id) continue
+    if (entry.isFile() && entry.name.endsWith('.jsonl')) filesOf(id).main ??= join(folder, entry.name)
+    else if (entry.isDirectory()) await addSubagents(join(folder, entry.name, 'subagents'), id, filesOf)
+  }
 }
 
 async function addSubagents(folder: string, id: SessionId, filesOf: (id: SessionId) => SessionFiles): Promise<void> {

@@ -1,12 +1,14 @@
 <script setup lang="ts">
 /**
  * Der Inhalt eines Dateiknotens: Kopfzeile mit dem Namen, darunter Bild, Markdown oder Text der
- * Datei, sonst eine Karte mit dem Grund. Die Wurzel ist `.body` des Knotens.
+ * Datei, sonst eine Karte mit dem Grund; bei einer verschobenen Datei nennt und öffnet sie den neuen Ort,
+ * der Knoten behält den alten (whiteboard-canvas/04). Die Wurzel ist `.body` des Knotens.
  */
 import { computed, nextTick, ref, watch } from 'vue'
 import type { CanvasNode } from '../../../../shared/canvas/model'
 import { useCanvasContext } from '../../composables/use-canvas-context'
 import { cardReason as fileCardReason, fileDisplayName, headingTarget, isMarkdownPath } from '../../canvas/node-view'
+import { fileState } from '../../canvas/source-state'
 import { useMessages } from '../../composables/use-i18n'
 import MarkdownView from '../preview/MarkdownView.vue'
 
@@ -25,9 +27,17 @@ const imageUrl = computed(() => (filePath.value ? context.image(filePath.value) 
 const imageBroken = ref(false)
 watch(imageUrl, () => (imageBroken.value = false))
 
+/** Wo die Datei jetzt liegt, wenn sie eindeutig verschoben ist. */
+const movedTo = computed(() => {
+  if (!resolvedPath.value) return undefined
+  const state = fileState(resolvedPath.value, preview.value, context.projectFiles())
+  return state.kind === 'moved' ? state.value : undefined
+})
+
 /** Öffnet die Datei, sobald ihr Ziel bekannt ist. */
 function openFile(): void {
-  if (resolvedPath.value) context.openFile(resolvedPath.value)
+  const target = movedTo.value ?? resolvedPath.value
+  if (target) context.openFile(target)
 }
 
 /** Warum es keinen Inhalt gibt, sonst `undefined`; dann steht eine Karte da. */
@@ -62,7 +72,11 @@ watch([fileHtml, () => props.node.subpath], () => void scrollToHeading(), { imme
     </header>
     <button v-if="cardReason" type="button" class="card" :title="t.canvas.openFile(fileName)" @click="openFile">
       <strong>{{ fileName }}</strong>
-      <span>{{ cardReason }}</span>
+      <template v-if="movedTo">
+        <span>{{ t.canvasSources.state.moved }}</span>
+        <span>{{ movedTo }}</span>
+      </template>
+      <span v-else>{{ cardReason }}</span>
     </button>
     <p v-else-if="!preview" class="plain muted">{{ t.canvas.fileLoading }}</p>
     <div v-else ref="scroller" class="file-body nowheel">

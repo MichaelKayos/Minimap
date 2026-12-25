@@ -7,7 +7,9 @@ import type { EnvironmentFiles } from '../../ports/environment-files'
 import type { GitWorkflow } from '../../ports/git'
 
 /** Die Antwort von `events.since`: die Ereignisse nach dem Cursor, oder `expired`. */
-export type JournalPage = { events: CoreEvent[]; more: boolean } | { reason: 'expired' }
+type JournalPage = { events: CoreEvent[]; more: boolean } | { reason: 'expired' }
+
+type Since = (cursor: EventId | undefined, keep?: (event: CoreEvent) => boolean) => Promise<JournalPage>
 
 /**
  * Was Auslöser und Warteknoten von der Welt lesen (architecture/129): die Uhr für Zeitpläne und Zeitgeber, den Zustand
@@ -21,8 +23,11 @@ export interface TriggerSources {
   read: (event: WatchedEvent) => Promise<string | undefined>
   /** Die `id` des neuesten Ereignisses, das der Hauptprozess sah: der Cursor einer neuen Aktivierung. */
   latest?: (() => EventId | undefined) | undefined
-  /** Nachlesen aus dem Journal (`events.since`), wie eine Verbindung es sieht. */
-  since?: ((cursor: EventId) => Promise<JournalPage>) | undefined
+  /**
+   * Nachlesen aus dem Journal, wie eine Verbindung es sieht. Ohne Cursor ab dem ältesten Ereignis, das es hält; mit
+   * `keep` nur, was es will (Port `EventJournal`).
+   */
+  since?: Since | undefined
 }
 
 export function projectEvents(

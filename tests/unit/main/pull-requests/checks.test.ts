@@ -50,12 +50,7 @@ function setup() {
         lanes: []
       },
       runId,
-      undefined,
-      undefined,
-      { ...ref, file: 'csv.json', permissions: [] },
-      undefined,
-      undefined,
-      { ...ref, path, index: 0, head, hash }
+      { approved: { ...ref, file: 'csv.json', permissions: [] }, review: { ...ref, path, index: 0, head, hash } }
     )
     if ('reason' in started) throw Error(started.reason)
     return started.commands[0]!

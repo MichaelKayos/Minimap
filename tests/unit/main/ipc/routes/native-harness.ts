@@ -1,23 +1,19 @@
-import { jsonNativeHistory } from '@src/main/adapters/app-data/native-history'
 import { vi } from 'vitest'
-import { absolutePath } from '@src/shared/brands'
 import { native } from '@src/shared/contract/native'
 import { routeNative } from '@src/main/ipc/routes/native'
 import { createConnectionScopes } from '@src/main/page/connection-scope'
 import { fakeNativeFolders } from '@tests/fakes/native-folders'
-import { createNativeSessions } from '@src/main/sessions'
-import { windowConnectionId, type WindowConnection as Page } from '@src/main/ports/connection'
+import type { createNativeSessions } from '@src/main/sessions'
+import type { WindowConnection as Page } from '@src/main/ports/connection'
 import { nativeAppData } from '@tests/fakes/native-app-data'
 import { fakeNativeProvider } from '@tests/fakes/native-agent-provider'
+import { nativeComputer, page } from '../../remote-control/native-computer'
 import { routeHarness } from '@tests/support/route-harness'
-import { fakePage } from '@tests/fakes/connection'
 import type { InventoryReader } from '@src/main/ports/native-inventory'
 import type { NativeIndex } from '@src/main/ports/native-index'
 import type { NativeAgentProvider } from '@src/main/ports/native-agent-provider'
 
-export function page(id: number) {
-  return { ...fakePage(id), isClosed: () => false, isLoading: () => false, isCrashed: () => false, send: vi.fn() }
-}
+export { page }
 export function setup(
   mode: 'wait' | 'complete' | 'question' = 'wait',
   data = nativeAppData(),
@@ -32,50 +28,9 @@ export function setup(
   promptText?: Parameters<typeof routeNative>[10],
   folderFacts?: import('@src/main/ports/native-folder-facts').FolderFactsReader
 ) {
-  const a = page(1),
-    b = page(2),
-    other = page(3)
-  const registry = {
-    environmentOf: ({ id }: Pick<Page, 'id'>) =>
-      id === windowConnectionId(0)
-        ? null
-        : { name: 'A', path: absolutePath(id === windowConnectionId(3) ? '/other' : '/root') }
-  }
+  const computer = nativeComputer({ mode, data, provider, folders, allows, inventory, index, folderFacts })
+  const { a, sessions, registry, sources } = computer
   const scopes = createConnectionScopes(vi.fn())
-  const claude = fakeNativeProvider(mode, 'claude')
-  const sessions = createNativeSessions(
-    jsonNativeHistory(data),
-    provider,
-    folders,
-    undefined,
-    allows,
-    undefined,
-    [claude],
-    {
-      index,
-      readInventory: inventory,
-      readFolderFacts: folderFacts
-    }
-  )
-  const windows = [a, b, other]
-  const sources = {
-    profile: 'test',
-    registry: { environmentPages: () => windows.map((page) => ({ page, environment: registry.environmentOf(page)! })) },
-    permitted: () => true,
-    list: {
-      environmentList: async () => ({ revision: 1, sessions: [] }),
-      listedNow: async () => undefined,
-      listedAfresh: async () => undefined,
-      sessionInEnvironment: async () => true
-    },
-    terminals: {
-      terminalOwner: () => undefined,
-      terminalForInput: () => undefined,
-      beginPrompt: () => false,
-      endPrompt: () => {},
-      isChanging: () => false
-    }
-  }
   const { call, send } = routeHarness<Page>((router) =>
     routeNative(
       router,
@@ -86,7 +41,7 @@ export function setup(
       undefined,
       undefined,
       undefined,
-      { ...sources, host: remote },
+      Object.assign(sources, { host: remote }),
       glance,
       promptText
     )
@@ -103,7 +58,7 @@ export function setup(
       prompt: 'Test'
     }
   }
-  return { windows, a, b, other, data, provider, open, call, send, scopes, sessions, claude }
+  return { ...computer, open, call, send, scopes }
 }
 
 /** Wie `setup('complete')`, mit einem Leser für Repository und Gedächtnis (native-agent-sessions/57). */

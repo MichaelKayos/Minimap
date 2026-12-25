@@ -3,6 +3,7 @@
  * sich ändert, meldet schon `git.checkout`; die Leiste fragt dann neu.
  */
 import * as v from 'valibot'
+import { historyScope, inspection, comparison } from '../git/explore'
 import type { BranchesInfo, LocalBranch, RemoteBranchInfo } from '../git/branches'
 import type { CommitDetails } from '../git/commit-details'
 import { GIT_BAR_REASONS, WORKING_DIFF_KINDS, type GitDiffTarget } from '../git/git-bar'
@@ -26,6 +27,7 @@ const failed = v.object({ ok: v.literal(false), reason: v.picklist(GIT_BAR_REASO
 const workingState = schemaOf<WorkingState>()(
   v.object({
     mergeSubject: v.exactOptional(v.string()),
+    rebasePause: v.exactOptional(v.object({ split: v.boolean(), stamp: v.string() })),
     review: v.exactOptional(commitReview),
     head: v.nullable(v.string()),
     branch: v.nullable(v.string()),
@@ -140,7 +142,7 @@ const branchesInfo = schemaOf<BranchesInfo>()(
 )
 
 /** Welcher Diff: eine Datei eines Commits, im Arbeitsordner oder in einem Stash. */
-const diffTarget = schemaOf<GitDiffTarget>()(
+export const gitDiffTarget = schemaOf<GitDiffTarget>()(
   v.variant('kind', [
     v.object({ kind: v.literal('commit'), hash, path: filledPath, from }),
     v.object({ kind: v.picklist(WORKING_DIFF_KINDS), path: filledPath, from }),
@@ -149,6 +151,30 @@ const diffTarget = schemaOf<GitDiffTarget>()(
 )
 
 export const gitBar = {
+  compare: request('git-bar.compare', {
+    in: comparison,
+    out: v.variant('ok', [
+      v.object({
+        ok: v.literal(true),
+        base: hash,
+        tip: hash,
+        files: commitDetails.entries.files,
+        fileCount: count,
+        patch: v.string(),
+        truncated: v.boolean()
+      }),
+      failed
+    ]),
+    reads: true
+  }),
+  inspect: request('git-bar.inspect', {
+    in: inspection,
+    out: v.variant('ok', [
+      v.object({ ok: v.literal(true), text: v.string(), truncated: v.boolean(), entry: v.exactOptional(filledPath) }),
+      failed
+    ]),
+    reads: true
+  }),
   /** Branch, Upstream und die Dateien im Arbeitsordner („Änderungen“). */
   workingState: request('git-bar.working-state', {
     in: none,
@@ -161,6 +187,7 @@ export const gitBar = {
    */
   history: request('git-bar.history', {
     in: v.object({
+      scope: v.exactOptional(historyScope),
       count: v.optional(v.pipe(count, v.minValue(1), v.maxValue(MAX_HISTORY_COMMITS)), HISTORY_PAGE)
     }),
     out: v.variant('ok', [v.object({ ok: v.literal(true), ...history.entries }), failed]),
@@ -174,7 +201,7 @@ export const gitBar = {
   }),
   /** Der Text des Diffs einer Datei; `truncated`, wenn er gekürzt ist. */
   diff: request('git-bar.diff', {
-    in: diffTarget,
+    in: gitDiffTarget,
     out: v.variant('ok', [v.object({ ok: v.literal(true), patch: v.string(), truncated: v.boolean() }), failed]),
     reads: true
   }),
@@ -196,7 +223,13 @@ export const gitBar = {
     out: v.variant('ok', [
       v.object({
         ok: v.literal(true),
-        ...schemaOf<GitSyncInfo>()(v.object({ fetchedAt: v.nullable(time), remotes: v.array(v.string()) })).entries
+        ...schemaOf<GitSyncInfo>()(
+          v.object({
+            fetchedAt: v.nullable(time),
+            remotes: v.array(v.string()),
+            shallow: v.exactOptional(v.literal(true))
+          })
+        ).entries
       }),
       failed
     ]),

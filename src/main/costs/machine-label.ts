@@ -6,6 +6,8 @@
  * eigene Datei, auch nach einer neuen Bezeichnung oder einem neuen Hostname. Ein ungültiges Feld fällt auf die
  * Vorgabe zurück und wird geschrieben; ist die Datei nicht lesbar oder von einer neueren Fassung, gilt die Vorgabe
  * bis zum nächsten Start, ohne zu schreiben.
+ *
+ * Dieselbe Kennung steht im Anspruch auf einen Pull Request (workflows/85), dort nur gespeichert (`identity`).
  */
 import { cleanMachineLabel, defaultMachineLabel, type MachineLabel } from '../../shared/costs/team-snapshot'
 import type { CostProfile } from '../ports/cost-profile'
@@ -56,6 +58,13 @@ export function createMachineLabels({ machineStore, hostname, newId, log }: Mach
 
   return {
     current,
+    /** Bezeichnung und Kennung, wie sie gespeichert sind; ohne gespeicherte Kennung nichts: Nach einem Start wäre es eine andere. */
+    identity(): MachineLabel | undefined {
+      const { label } = current()
+      const stored = machineStore.machine()
+      const saved = stored.ok ? stored.value : {}
+      return saved.machineId ? { label: saved.label ?? label, machineId: saved.machineId } : undefined
+    },
     /** Eine neue Bezeichnung; die Kennung bleibt. */
     rename(text: string): RenameResult {
       const label = cleanMachineLabel(text)

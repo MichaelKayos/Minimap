@@ -1,12 +1,16 @@
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
-import { isAbsolute, join, resolve } from 'node:path'
+import { basename, dirname, isAbsolute, join, resolve } from 'node:path'
 import { setTimeout as pause } from 'node:timers/promises'
 import { fakeAutopilotPrint, visibleFakeAgents } from './autopilot-questions'
+import { fakeAccountBackground } from './account-background'
+import { fakeClaudeLogin } from './claude-login'
 import { startMcpAgent, stopMcpAgent } from './mcp-agent'
+import { absolutePath } from '../../src/shared/brands'
 import { parsedJson } from '../../src/shared/workflow/repo-config'
 import { studioDecision } from './studio-idea'
-import type { ClaudePrintResult, ShellResult } from '../../src/main/ports/claude-cli'
+import type { AgentCliResult } from '../../src/main/ports/agent-cli'
+import type { ShellResult } from '../../src/main/ports/claude-cli'
 import type { HostPlatform } from '../../src/main/ports/host-platform'
 
 const root = process.env['MINIMAP_E2E_ROOT']
@@ -14,6 +18,8 @@ if (!root || !isAbsolute(root)) throw new Error('Minimap-E2E benötigt ein tempo
 export const fixtureRoot = root
 export const terminalFixture = resolve(import.meta.dirname, '../../tests/e2e/fixtures/terminal-fixture.cjs')
 const isWindows = process.platform === 'win32'
+/** An- und Abmelden je Ordner (mehrere-konten/07). */
+const claudeLogin = fakeClaudeLogin(join(fixtureRoot, 'claude'))
 /** Mit diesem ersten Auftrag gelingt `claude --bg` (tests/e2e/jobs/03-mit-einer-session-arbeiten). */
 const SLOW_START_PROMPT = 'langsamer Start'
 const SLOW_START_SESSION = '00000000-0000-4000-8000-000000000009'
@@ -55,6 +61,28 @@ const argsMatch = (recorded: readonly string[], args: readonly string[]): boolea
 
 /** Eingecheckte Dateien, die ein neuer Worktree wie beim Auschecken mitbekommt (worktree-management/06). */
 const CHECKED_IN = ['.minimap/worktree.json']
+
+/**
+ * Das Repository einer neuen Sandbox (ADR 0048), nur im Ordner, in dem sie entsteht: `init` legt `.git` mit dem Branch
+ * `main` an, `add` und `commit` gelingen, `rev-parse` nennt einen Hash.
+ */
+async function sandboxAnswer(args: readonly string[], cwd: string | undefined): Promise<RecordedGit | undefined> {
+  if (!cwd || !basename(dirname(cwd)).startsWith('.anlegen-')) return undefined
+  if (args.includes('init')) {
+    await mkdir(join(cwd, '.git'))
+    await writeFile(join(cwd, '.git', 'HEAD'), 'ref: refs/heads/main\n')
+  }
+  return { args: [...args], stdout: args.includes('rev-parse') ? `${'5'.repeat(40)}\n` : '' }
+}
+
+/** Der Stand einer fertigen Sandbox: Neu ist nur, was ein Fall als `notiz.md` hineinlegt. */
+function sandboxState(args: readonly string[], cwd: string | undefined): RecordedGit | undefined {
+  if (!cwd || !args.includes('--git-dir=.git') || basename(dirname(cwd)) !== 'Sandboxes') return undefined
+  if (args.includes('rev-list')) return { args: [...args], stdout: '0\n' }
+  if (args.includes('--others') && !args.includes('--ignored') && existsSync(join(cwd, 'notiz.md')))
+    return { args: [...args], stdout: 'notiz.md\0' }
+  return { args: [...args], stdout: args.includes('worktree') ? `worktree ${cwd}\0\0` : '' }
+}
 
 async function copyCheckedIn(repo: string, worktree: string): Promise<void> {
   for (const file of CHECKED_IN) {
@@ -125,6 +153,8 @@ function waitForPrintStop(signal: AbortSignal) {
 }
 
 const agentsFile = join(fixtureRoot, 'agents.json')
+/** Sessions in der Liste ihres Kontos (mehrere-konten/08). */
+const accountBackground = fakeAccountBackground(agentsFile)
 
 /**
  * Der Text von agents.json, ganz gelesen. Die Ersatz-CLI, das Terminal (`fake-claude-bg.cjs`) und die Tests schreiben
@@ -138,6 +168,13 @@ async function agentsText(): Promise<string> {
     await pause(10)
   }
 }
+
+type RunOptions = Parameters<HostPlatform['runClaude']>[1]
+const startBackground = async (args: readonly string[], { cwd, env }: NonNullable<RunOptions> = {}) =>
+  (await accountBackground.start(args, cwd, env)) ?? startFakeBackground(args.slice(1), cwd)
+/** Die Sessions in agents.json gehören dem ersten Konto; ein weiteres hat seine eigene Liste (mehrere-konten/06). */
+const listAgents = async (args: readonly string[], options: RunOptions) =>
+  (await accountBackground.list(options?.env)) ?? queryFakeClaude(args)
 
 const claudeMissing = () =>
   readFile(join(fixtureRoot, 'claude-fehlt'), 'utf8').then(
@@ -233,7 +270,7 @@ function inboxDecision(args: readonly string[], stdin: string, reply: boolean) {
   return reply ? { kind: 'reply', body: 'Antwort der Ersatz-CLI' } : { kind: 'no_reply' }
 }
 
-function printFailure(stdin: string, mode: string | undefined, sessionId: string): ClaudePrintResult | undefined {
+function printFailure(stdin: string, mode: string | undefined, sessionId: string): AgentCliResult | undefined {
   // Scheitert endgültig, bis ein neuer Auftrag INBOX_REPLY verlangt.
   if (stdin.includes('INBOX_FAIL') && mode !== 'REPLY') return { exitCode: 1, stderr: 'Gescheitert' }
   if (mode !== 'RETRY' || failedPrintSessions.has(sessionId)) return
@@ -246,7 +283,7 @@ async function printTurn(
   stdin: string,
   signal: AbortSignal,
   stdout: (text: string) => void
-): Promise<ClaudePrintResult> {
+): Promise<AgentCliResult> {
   const sessionId = args[args.indexOf(args.includes('--resume') ? '--resume' : '--session-id') + 1]
   if (!sessionId) return { reason: 'failed' }
   if (signal.aborted) return { reason: 'canceled' }
@@ -286,23 +323,24 @@ function recordedAnswer(
 export const platform: HostPlatform = {
   // Das echte System: Menü, Kürzel und Schrift richten sich danach.
   id: isWindows ? 'win32' : process.platform === 'linux' ? 'linux' : 'darwin',
-  async locateClaude(chosen) {
+  async locateClaude() {
     // Liegt diese Datei im Testprofil, fehlt `claude` (Seite „claude fehlt“).
-    return (await claudeMissing()) ? undefined : { file: chosen ?? '/demo/bin/claude' }
+    return (await claudeMissing()) ? undefined : { file: '/demo/bin/claude' }
   },
+  claudeMissing,
   async runClaude(args, options) {
     // Ohne `claude` scheitert jeder Aufruf wie beim echten Fehlen (app-rahmen/32).
     if (await claudeMissing()) throw new Error('spawn claude ENOENT')
-    if (args[0] === '--bg') return startFakeBackground(args.slice(1), options?.cwd)
+    if (args[0] === '--bg') return startBackground(args, options)
     if (args[0] === 'stop') return stopFakeBackground(args[1])
-    return queryFakeClaude(args)
+    if (args[0] === 'agents') return listAgents(args, options)
+    return claudeLogin.help(args) ?? queryFakeClaude(args)
   },
-  async printClaude(args, { stdin, signal }, stdout) {
+  async printClaude(args, { stdin, signal, env }, stdout) {
     const background = await fakeAutopilotPrint(fixtureRoot, args, stdout)
     if (background) return background
     if (args.includes('auth')) {
-      stdout(JSON.stringify({ loggedIn: true, authMethod: 'claude.ai', apiProvider: 'firstParty' }))
-      return { exitCode: 0, stderr: '' }
+      return claudeLogin.print(env, stdout)
     }
     return printTurn(args, stdin, signal, stdout)
   },
@@ -310,6 +348,8 @@ export const platform: HostPlatform = {
     const [command, attachId] = call
     const node = process.env['MINIMAP_E2E_NODE']
     if (!node) throw new Error('Die Node.js-Laufzeit für das Testterminal fehlt.')
+    const login = claudeLogin.terminal(call, node)
+    if (login) return login
     // Start im Terminal: fragt wie Claude Code nach dem Vertrauen in den Ordner; der Aufruf geht mit, damit ein Test
     // ihn lesen kann (`start-args.json` neben agents.json, cli-aufrufe/31).
     if (command === '--bg') {
@@ -347,10 +387,16 @@ export const platform: HostPlatform = {
   async shellVariables() {
     return {}
   },
+  agentEnvironment: async () => ({ ...process.env }),
   readsLocalSettingsAtRepositoryRoot: !isWindows,
   claudeDir: () => join(fixtureRoot, 'claude'),
   managedSettingsDir: () => join(fixtureRoot, 'managed-settings'),
   desktopSessionsDirs: () => [join(fixtureRoot, 'desktop-sessions')],
+  // Nicht das Testprofil: Die App nimmt darum den Sandbox-Ordner darin, nie einen des Rechners (ADR 0048).
+  defaultProfileDirs: () => ({
+    userData: absolutePath(join(fixtureRoot, 'standardprofil')),
+    sandboxes: absolutePath(join(fixtureRoot, 'standardprofil', 'Sandboxes'))
+  }),
   // Wie in adapters/platform/win32.ts und darwin.ts: Auch Bilder aus den Tests zeigen den echten Befehl.
   // Git ist installiert. Den Repository-Stand steuert git-antworten.json im Testprofil.
   async runGit(args, options) {
@@ -358,7 +404,10 @@ export const platform: HostPlatform = {
       (text): RecordedGit[] => JSON.parse(text),
       () => []
     )
-    const recorded = recordedAnswer(answers, args, options)
+    const recorded =
+      sandboxState(args, options.cwd) ??
+      (await sandboxAnswer(args, options.cwd)) ??
+      recordedAnswer(answers, args, options)
     if (recorded?.addsWorktree) await addWorktree(args, answers, options.cwd)
     if (recorded?.removesWorktree) await removeWorktree(args, answers)
     return recorded

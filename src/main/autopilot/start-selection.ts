@@ -4,6 +4,8 @@ import { columnOf, isReviewColumn } from '../../shared/workflow/board'
 import { ticketWorktreeAmong } from '../../shared/git/worktree-preselect'
 import { DEFAULT_REVIEW_LIMIT, startSettingsOf, type AutopilotConfig } from '../../shared/autopilot/config'
 import { autopilotQueue, type RemoteClaim, type AutopilotQueue } from '../../shared/autopilot/queue'
+import { withHalts } from '../../shared/autopilot/run-halt'
+import type { AskedQuestion, HeldSession, UnsentDecision } from '../../shared/autopilot/run-waits'
 import { needsTicketCopy, type FailedStart } from '../../shared/autopilot/watch'
 import type { WorktreeView } from '../../shared/git/worktrees'
 import type { Session } from '../../shared/session'
@@ -13,6 +15,8 @@ import type { TicketStartSettings } from './start-ticket'
 /** Was eine Lesung findet; ohne Lesung (`look` gibt `undefined`), solange der Wächter nicht alles kennt. */
 export interface Look {
   increments?: IncrementPlan | undefined
+  /** Der Inkrementplan war nicht lesbar: genug für die Zeitgrenze, nicht für einen Start. */
+  planMissing?: true
   claims?: RemoteClaim[] | undefined
   /** Eigene Worktrees, deren Stand noch nicht in HEAD steckt. */
   owned?: readonly WorktreeView[]
@@ -25,11 +29,24 @@ export interface Look {
   sessions: readonly Session[]
   /** Die Sessions mit offener Entscheidungsanmeldung (Q94); sie halten ihr Ticket. */
   deciding?: readonly string[] | undefined
+  /** Freigegebene Entscheidungen, die nicht hinausgingen (cli-aufrufe/53). */
+  unsent?: readonly UnsentDecision[] | undefined
+  asked?: readonly AskedQuestion[] | undefined
+  resumed?: readonly HeldSession[] | undefined
+  asking?: readonly HeldSession[] | undefined
+  /** Tickets, deren Session für eine Fastlane ruht (`run-halt.ts`). */
+  halted?: readonly string[] | undefined
 }
+
+/** Eben fortgesetzt oder gleich gefragt: Auch sie halten ihr Ticket, ohne dass die Session gerade arbeitet. */
+export const heldSessions = ({ resumed = [], asking = [] }: Pick<Look, 'resumed' | 'asking'>): HeldSession[] => [
+  ...resumed,
+  ...asking
+]
 
 /** Die gleiche Entscheidung bei der Auswahl und unmittelbar vor dem CLI-Aufruf. */
 export function queueFor(
-  { increments, claims, seenSince, owned = [], issues, workflow, snapshot, worktrees, sessions, deciding }: Look,
+  { increments, claims, seenSince, owned = [], issues, workflow, snapshot, worktrees, sessions, ...held }: Look,
   autopilot: AutopilotConfig,
   startingPath?: string
 ) {
@@ -44,7 +61,7 @@ export function queueFor(
     doneInMain: snapshot.doneInMain,
     worktrees,
     sessions,
-    deciding
+    deciding: [...(held.deciding ?? []), ...heldSessions(held).map(({ sessionId }) => sessionId)]
   })
   const limit = autopilot.reviewLimit ?? DEFAULT_REVIEW_LIMIT
   if (limit > 0 && owned.length >= limit) {
@@ -55,7 +72,7 @@ export function queueFor(
     }).length
     if (count >= limit) queue.waitingReview = count
   }
-  return increments ? rankQueue(queue, increments, startingPath) : queue
+  return withHalts(increments ? rankQueue(queue, increments, startingPath) : queue, held.halted ?? [])
 }
 
 export function selectedSettings(

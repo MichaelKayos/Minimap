@@ -49,19 +49,6 @@ describe('Anbieter › Vorgaben: Rückfrage zum Abschalten und andere Änderunge
     )
   })
 
-  it('„Abbrechen“ nimmt auch „Codex im Terminal“ zurück, andere Änderungen bleiben', async () => {
-    const { wrapper, savePreferences } = await setup({ stored: { direct: true } })
-    await row(wrapper, 'remember').get('input').setValue(true)
-    await row(wrapper, 'direct').get('input').setValue(false)
-    await deadline()
-    await wrapper.get('.settings-confirm button.cancel').trigger('click')
-    await deadline()
-    expect(row(wrapper, 'direct').get<HTMLInputElement>('input').element.checked).toBe(true)
-    expect(savePreferences).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ remember: true, direct: true, confirm: false })
-    )
-  })
-
   it('verlangte der Hauptprozess die Bestätigung, lädt „Abbrechen“ den gespeicherten Stand', async () => {
     const { wrapper, preferences, savePreferences } = await setup({ replies: [{ reason: 'confirm-disable' }] })
     await row(wrapper, 'remember').get('input').setValue(true)

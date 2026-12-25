@@ -79,14 +79,18 @@ function costViewOf(parts: CostRequestNeeds, machine: MachineLabels): CostView &
   }
 }
 
-/** Die Anfragen der Ansicht „Kosten“; die Ansicht entsteht erst mit der ersten, die sie braucht. */
-export function costRequestsOf(parts: CostRequestNeeds): CostRequests {
-  const machine = createMachineLabels({
+/** Bezeichnung und Kennung dieses Rechners, einmal je App: Kosten und Ansprüche auf Pull Requests teilen sie. */
+export function machineLabelsOf(parts: Pick<CostRequestNeeds, 'costProfile' | 'platform' | 'log'>): MachineLabels {
+  return createMachineLabels({
     machineStore: parts.costProfile,
     hostname: () => parts.platform.machineName(),
     newId: () => randomUUID(),
     log: parts.log
   })
+}
+
+/** Die Anfragen der Ansicht „Kosten“; die Ansicht entsteht erst mit der ersten, die sie braucht. */
+export function costRequestsOf(parts: CostRequestNeeds, machine: MachineLabels): CostRequests {
   return createCostRequests({
     costs: parts.costs,
     machine,

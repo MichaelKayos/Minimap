@@ -9,6 +9,9 @@ import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
 import { useDialogsStore } from '@src/renderer/src/stores/dialogs'
 import { useEntryMenuStore } from '@src/renderer/src/stores/entry-menu'
 import { useViewStore } from '@src/renderer/src/stores/view'
+import { useViewTabsStore } from '@src/renderer/src/stores/view-tabs'
+import { useViewPanesStore } from '@src/renderer/src/stores/view-panes'
+import { useViewOpenStore } from '@src/renderer/src/stores/view-open'
 import { useNewSessionStore } from '@src/renderer/src/stores/new-session'
 import { session as buildSession } from '@tests/unit/builders'
 import { sid } from '@tests/fakes/session-id'
@@ -26,6 +29,9 @@ let store: ReturnType<typeof useTerminalsStore>
 let dialogs: ReturnType<typeof useDialogsStore>
 let entryMenu: ReturnType<typeof useEntryMenuStore>
 let mainView: ReturnType<typeof useViewStore>
+let mainViewTabs: ReturnType<typeof useViewTabsStore>
+let mainViewOpen: ReturnType<typeof useViewOpenStore>
+let mainViewPanes: ReturnType<typeof useViewPanesStore>
 let newSessions: ReturnType<typeof useNewSessionStore>
 let editing: ReturnType<typeof useEditingStore>
 
@@ -48,6 +54,9 @@ beforeEach(() => {
   dialogs = useDialogsStore()
   entryMenu = useEntryMenuStore()
   mainView = useViewStore()
+  mainViewTabs = useViewTabsStore()
+  mainViewOpen = useViewOpenStore()
+  mainViewPanes = useViewPanesStore()
   newSessions = useNewSessionStore()
   editing = useEditingStore()
 })
@@ -76,13 +85,15 @@ async function answer(id: string): Promise<void> {
 }
 
 describe('Wächter für ungespeicherte Dateien: andere Datei', () => {
+  // Im Workspace-Tab (app-rahmen/92); den losen Tab prüft der Block darunter.
   beforeEach(async () => {
-    await mainView.showFile('a.txt')
+    await mainViewTabs.showWorkspace()
+    await mainViewOpen.showFile('a.txt')
   })
 
   it('ohne Änderungen öffnet die Datei, ohne zu fragen', async () => {
     editing.register('p1', dirty('a.txt', false))
-    await mainView.showFile('b.txt')
+    await mainViewOpen.showFile('b.txt')
     expect(asked()).toBe(false)
     expect(mainView.activeFile).toBe('b.txt')
   })
@@ -90,7 +101,7 @@ describe('Wächter für ungespeicherte Dateien: andere Datei', () => {
   it('mit Änderungen fragt es nicht: Die andere Datei bekommt ein neues Feld, die geänderte bleibt in ihrem (terminal/35)', async () => {
     const guard = dirty('a.txt')
     editing.register('p1', guard)
-    await mainView.showFile('b.txt')
+    await mainViewOpen.showFile('b.txt')
     await settle()
     expect(asked()).toBe(false)
     expect(mainView.activeFile).toBe('b.txt')
@@ -100,15 +111,28 @@ describe('Wächter für ungespeicherte Dateien: andere Datei', () => {
 
   it('dieselbe Datei erneut zu zeigen, fragt nie', async () => {
     editing.register('p1', dirty('a.txt'))
-    await mainView.showFile('a.txt')
+    await mainViewOpen.showFile('a.txt')
     expect(asked()).toBe(false)
     expect(mainView.activeFile).toBe('a.txt')
   })
 })
 
+describe('Wächter für ungespeicherte Dateien im losen Tab (app-rahmen/92, Entscheidung 22)', () => {
+  it('eine andere Datei ersetzt die geänderte: Das fragt, „Abbrechen“ lässt sie stehen', async () => {
+    await mainViewOpen.showFile('a.txt')
+    editing.register('p1', dirty('a.txt'))
+    const shown = mainViewOpen.showFile('b.txt')
+    await answer('cancel')
+    await shown
+    expect(mainViewTabs.frontTab?.kind).toBe('loose')
+    expect(mainView.contentOf('p1')).toEqual({ kind: 'file', path: 'a.txt' })
+  })
+})
+
 describe('Wächter für ungespeicherte Dateien: Session-Wechsel', () => {
   beforeEach(async () => {
-    await mainView.showFile('a.txt')
+    await mainViewTabs.showWorkspace()
+    await mainViewOpen.showFile('a.txt')
     editing.register('p1', dirty('a.txt'))
   })
 
@@ -162,7 +186,7 @@ const besidePath = (): string | undefined => {
 
 describe('Wächter für ungespeicherte Dateien: Feld schließen und Neue Session', () => {
   beforeEach(async () => {
-    await mainView.showFile('c.txt')
+    await mainViewOpen.showFile('c.txt')
     showFileBeside('d.txt')
     editing.register('p2', dirty('d.txt'))
   })
@@ -215,7 +239,7 @@ describe('Wächter für ungespeicherte Dateien: Feld schließen und Neue Session
     expect(asked()).toBe(false)
     expect(mainView.view.kind).toBe('starting')
     // Das neue, leere Feld für den Start geht wieder; die Datei bleibt mit ihren Änderungen.
-    expect(mainView.arrangementPanes.map(({ content }) => content)).toEqual([
+    expect(mainViewPanes.arrangementPanes.map(({ content }) => content)).toEqual([
       { kind: 'file', path: 'c.txt' },
       { kind: 'file', path: 'd.txt' }
     ])

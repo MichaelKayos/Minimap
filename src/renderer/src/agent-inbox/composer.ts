@@ -20,7 +20,7 @@ export function initialRecipients(thread: InboxThread, available: readonly strin
 }
 
 /**
- * Der Text nach der Wahl eines Empfängers: Kam die Wahl über ein getipptes „@“ an der Stelle `at`,
+ * Der Text nach der Wahl eines Empfängers: Kam die Wahl über ein getipptes `@` an der Stelle `at`,
  * ersetzt `@name ` dieses Zeichen, und `caret` steht dahinter; sonst bleibt der Text, wie er ist.
  */
 export function insertMention(text: string, at: number | undefined, id: string): { body: string; caret?: number } {

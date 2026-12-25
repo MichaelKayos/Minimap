@@ -8,6 +8,7 @@
  * gewechselt wird keine von beiden. Terminal-Standard und erweiterte Optionen bleiben beim Dialog.
  */
 import { defineStore } from 'pinia'
+import { isClaudeInstance } from '../../../shared/accounts/instance'
 import { pathPlatformFor, sameFolder } from '../../../shared/path-containment'
 import { targets } from '../../../shared/provider-settings'
 import type { Session } from '../../../shared/session'
@@ -52,11 +53,23 @@ export const useNativeQuickStartStore = defineStore('native-quick-start', () => 
   const opened = new Map<string, Session>()
   let running: Promise<boolean> | undefined
 
-  /** Die native Anbieterinstanz des Standards; ohne nativen Standard keine. */
+  /** Der native Anbieter des Standards, ohne nativen Standard keiner; das Konto wählt erst der Start (`run`). */
   function nativeInstance(): string | undefined {
     const preferred = providers.preferred
     if (preferred?.kind === 'native') return preferred.instanceId
     return settings.values.preferredSessionKind === 'native' ? targets.chat.instanceId : undefined
+  }
+
+  /**
+   * Womit eine Session, die man nur liest, in einem neuen Chat weitergeht (remote-control/07): bei Claude Code derselbe
+   * Anbieter im Standardkonto des Ordners, damit ihr Verlauf nicht ungefragt an einen anderen geht. Gibt es für ihren
+   * Anbieter keinen Chat (Gemini), gilt der native Standard, sonst Claude Code.
+   */
+  async function instanceFor(session: Session): Promise<string | undefined> {
+    const claude = targets.claudeChat.instanceId
+    if (!session.providerId || isClaudeInstance(session.providerId)) return providers.startInstance(claude)
+    await providers.load()
+    return providers.startInstance(nativeInstance() ?? claude)
   }
 
   /**
@@ -113,7 +126,8 @@ export const useNativeQuickStartStore = defineStore('native-quick-start', () => 
     return request.folder ?? selection.preview ?? selection.current ?? environment.environment?.path
   }
   async function run(request: QuickStart): Promise<boolean> {
-    const instance = nativeInstance()
+    const preferred = nativeInstance()
+    const instance = preferred && (await providers.startInstance(preferred))
     if (!instance) return false
     const personal = usePersonalTargetStore()
     const destination = await personal.destination(request.folder, request.contextId)
@@ -156,5 +170,5 @@ export const useNativeQuickStartStore = defineStore('native-quick-start', () => 
     }
   }
 
-  return { nativeInstance, start }
+  return { nativeInstance, instanceFor, start }
 })

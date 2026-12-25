@@ -1,4 +1,6 @@
+import { parse } from 'valibot'
 import { describe, expect, it, vi } from 'vitest'
+import { instanceId } from '@src/shared/sessions/provider-target'
 import { catalogueTexts } from '@src/shared/prompts/text-of'
 import { routeGitActions, type GitActionsRouteParts } from '@src/main/ipc/plugins/git/routes/git-actions'
 import { createConnectionScopes } from '@src/main/page/connection-scope'
@@ -6,6 +8,7 @@ import type { GitFiles } from '@src/main/ports/git-files'
 import type { OpenEnvironment } from '@src/main/ports/window-registry'
 import { windowConnectionId, type WindowConnection as Page } from '@src/main/ports/connection'
 import { absolutePath } from '@src/shared/brands'
+import { targets } from '@src/shared/provider-settings'
 import { gitActions } from '@src/shared/contract/git-actions'
 import { fakeGitCli, gitOutput } from '@tests/fakes/git-cli'
 import { fakePage } from '@tests/fakes/connection'
@@ -15,6 +18,7 @@ import { routeHarness } from '@tests/support/route-harness'
 import { cliCallsOn, cliCallsOver } from '@tests/fakes/cli-calls'
 import type { ClaudeProcess } from '@src/main/ports/claude-cli'
 
+const arbeit = parse(instanceId, 'claude:arbeit')
 const environment = { path: absolutePath('/repo'), name: 'repo' } as OpenEnvironment
 const files: GitFiles = {
   kind: async (at) => (at === '/repo/.git' ? 'directory' : undefined),
@@ -40,6 +44,7 @@ function setup({ platform, ...overrides }: Overrides = {}) {
     pty: ptys.port,
     platform: platform ?? { gitTerminal: async () => ({ file: '/usr/bin/git', args: [], env: {}, name: 'git' }) },
     claudeCalls: platform?.printClaude ? cliCallsOver(platform.printClaude) : cliCallsOn({}),
+    unattendedAccount: { of: () => targets.background.instanceId, stopIn: () => undefined },
     pathPlatform: 'posix',
     promptText: catalogueTexts('en'),
     registry: {
@@ -64,6 +69,36 @@ function setup({ platform, ...overrides }: Overrides = {}) {
 }
 
 describe('Route git-actions (git-integration/04)', () => {
+  it('schlägt die Nachricht im Standardkonto des Ordners vor, nie in einem anderen (mehrere-konten/08)', async () => {
+    const asked: string[] = []
+    const callsOf = (account: string) =>
+      cliCallsOver(async (_args, _options, stdout) => {
+        asked.push(account)
+        stdout('Nachricht')
+        return { exitCode: 0, stderr: '' }
+      })
+    const of = vi.fn<GitActionsRouteParts['unattendedAccount']['of']>(() => arbeit)
+    const stopIn = vi.fn<() => 'account-off' | undefined>(() => undefined)
+    const { route, page } = setup({
+      gitCli: fakeGitCli({ status, stagedDiff: gitOutput('+neu') }),
+      claudeCalls: { ...callsOf('claude'), forAccount: callsOf },
+      unattendedAccount: { of, stopIn }
+    })
+    expect(await route.call(gitActions.suggestCommit, { requestId: 1 }, page)).toEqual({
+      ok: true,
+      message: 'Nachricht'
+    })
+    expect(of).toHaveBeenCalledWith('/repo')
+    stopIn.mockReturnValue('account-off')
+    expect(await route.call(gitActions.suggestCommit, { requestId: 3 }, page)).toEqual({
+      ok: false,
+      reason: 'account-off'
+    })
+    expect(stopIn).toHaveBeenLastCalledWith('/repo', arbeit)
+    of.mockReturnValue(undefined)
+    expect(await route.call(gitActions.suggestCommit, { requestId: 2 }, page)).toMatchObject({ ok: false })
+    expect(asked).toEqual([arbeit])
+  })
   it('liest beim erneuten Prüfen den Versionsstand und das Repository des Absenders', async () => {
     const installation = { state: 'ready', file: '/git', version: '2.45.0' } as const
     const check = vi.fn(async () => installation)

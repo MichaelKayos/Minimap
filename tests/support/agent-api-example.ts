@@ -15,7 +15,7 @@ export const echo = defineOperation({
   needsApp: true,
   input: v.object({ text: v.string(), times: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1))) }),
   output: v.object({ said: v.string() }),
-  reasons: [],
+  reasons: {},
   description: 'Echoes the text.'
 })
 
@@ -27,7 +27,7 @@ export const peek = defineOperation({
   needsApp: false,
   input: v.object({ window: v.optional(v.string()) }),
   output: v.object({ width: v.number() }),
-  reasons: ['no-window'],
+  reasons: { 'no-window': 'absent' },
   description: 'Looks at a window.'
 })
 

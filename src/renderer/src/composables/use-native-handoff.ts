@@ -1,5 +1,6 @@
 import { computed, onMounted, onScopeDispose, ref, shallowRef } from 'vue'
 import { safeParse } from 'valibot'
+import { isCallRefusal } from '../../../shared/cli-calls/types'
 import type { NativeSnapshot } from '../../../shared/sessions/native-session'
 import type { ProviderTarget } from '../../../shared/sessions/provider-target'
 import {
@@ -201,7 +202,9 @@ export function useNativeHandoff(props: HandoffProps, close: () => void) {
       }
       const reply = await store.send(preview.value)
       if ('reason' in reply) {
-        failure.value = reply.reason === 'unclear' ? t.value.unclear : t.value.failed
+        const { reason } = reply
+        const word = isCallRefusal(reason) ? messages.value.failures.refusals[reason] : t.value.failed
+        failure.value = reason === 'unclear' ? t.value.unclear : word
         preview.value = undefined
         return
       }

@@ -67,6 +67,8 @@ export const nativeChat = {
   },
   interrupting: 'Interrupting task …',
   reconnecting: 'Checking connection …',
+  loginChanged: 'This account is now signed in differently than when this chat began.',
+  acceptLogin: 'Continue with the new sign-in',
   accountChanged: 'Sign in with the original account to resume.',
   threadMissing: 'The provider cannot find the original session. You can still read its saved history.',
   folderMissing: 'The original working folder is missing or has been replaced.',
@@ -172,7 +174,7 @@ export const nativeChat = {
     'context-full': 'Context full',
     'server-crashed': 'Ollama crashed (probably out of memory)'
   },
-  claudeExpired: 'Claude Code sign-in expired. Run “claude auth login --claudeai” in a terminal, then retry the task.',
+  claudeExpired: 'Claude Code sign-in expired. Sign in to the account under Settings → Accounts, then retry the task.',
   closed: 'Session ended',
   lost: 'Connection lost · outcome unknown',
   proposal: 'Proposal',

@@ -6,7 +6,8 @@ import { request } from '@src/shared/contract/define'
 import { messagesFor } from '@src/shared/i18n'
 import { corePlugins } from '@src/shared/plugins'
 import { corePluginsWithContract } from '@src/shared/plugins/contracts'
-import { checkedPlugins, definePlugin } from '@src/shared/plugins/define'
+import { catalogType, checkedPlugins, definePlugin, pluginMessages } from '@src/shared/plugins/define'
+import { coreMessages, messagesOfPlugin } from '@src/shared/plugins/messages'
 import {
   contractOf,
   iconsOf,
@@ -17,6 +18,7 @@ import {
   ownerOf,
   pageOptions,
   pagesOf,
+  pageTitleOf,
   paneKindConflicts,
   paneKindFiles,
   paneKindOf,
@@ -32,10 +34,16 @@ import { probeManifest, userProbe as fromManifest } from '@tests/support/user-pr
 
 // Probe-Erweiterungen: Sie zeigen die Prüfungen unabhängig von der Liste der Kern-Erweiterungen (erweiterungen/03).
 const ping = request('probe.ping', { in: v.string(), out: v.string() })
+const probeMessages = pluginMessages({
+  de: { probe: { menu: 'Probe öffnen' } },
+  en: { probe: { menu: 'Open probe' } }
+})
+const otherMessages = pluginMessages({ de: { other: { title: 'Andere' } }, en: { other: { title: 'Other' } } })
+const catalogues = { probe: probeMessages, other: otherMessages }
 const probe = definePlugin({
   id: 'probe',
   contract: { probe: { ping } },
-  messages: { de: { probe: { menu: 'Probe öffnen' } }, en: { probe: { menu: 'Open probe' } } },
+  catalog: catalogType<typeof probeMessages>(),
   settings: { enabled: v.optional(v.boolean(), true) },
   menuCommands: {
     open: {
@@ -54,10 +62,10 @@ const probe = definePlugin({
 const other = definePlugin({
   id: 'other',
   contract: {},
-  messages: { de: { other: { title: 'Andere' } }, en: { other: { title: 'Other' } } },
+  catalog: catalogType<typeof otherMessages>(),
   settings: {},
   menuCommands: {},
-  pages: { other: { hidden: true } }
+  pages: { other: { hidden: true, title: (m) => m.other.title } }
 })
 const userPing = request('ext.probe.ping', { in: v.string(), out: v.string() })
 // Eine Nutzer-Erweiterung entsteht aus ihrem Manifest (erweiterungen/25). Menü und Symbol kennt ein Manifest noch
@@ -77,7 +85,7 @@ const userProbe = { ...manifestProbe, menuCommands: probe.menuCommands, contract
 describe('Ableitungen aus der Liste der Erweiterungen (erweiterungen/03)', () => {
   it('mit leerer Liste leiten sich keine Beiträge ab; die Register tragen Kern und Kern-Erweiterungen', () => {
     expect(contractOf([])).toEqual({})
-    expect(messagesOf([], 'de')).toEqual({})
+    expect(messagesOf({}, 'de')).toEqual({})
     expect(settingsOf([])).toEqual({})
     expect(menuCommandsOf([])).toEqual({})
     expect(Object.keys(contract)).toEqual(
@@ -91,27 +99,56 @@ describe('Ableitungen aus der Liste der Erweiterungen (erweiterungen/03)', () =>
   it('die Liste mit Vertrag hat dieselben Erweiterungen in derselben Folge, mit denselben Daten', () => {
     expect(corePluginsWithContract.map(({ id }) => id)).toEqual(corePlugins.map(({ id }) => id))
     corePluginsWithContract.forEach((plugin, index) => {
-      expect({ ...plugin, contract: undefined }).toEqual({ ...corePlugins[index], contract: undefined })
-      expect(Object.keys(plugin.contract).length).toBeGreaterThan(0)
+      // Operationen der Agenten-API darf erst `<id>/contract.ts` anhängen, wie den Vertrag (agenten-zugriff/26).
+      const added = corePlugins[index]?.operations ? {} : { operations: undefined }
+      expect({ ...plugin, contract: undefined, ...added }).toEqual({ ...corePlugins[index], contract: undefined })
     })
+    // Nur die reinen Ansichts-Erweiterungen nutzen ausschließlich vorhandene Kanäle.
+    expect(
+      corePluginsWithContract.filter((plugin) => Object.keys(plugin.contract).length === 0).map((plugin) => plugin.id)
+    ).toEqual(['git-control-center', 'diagrams', 'github-control-center'])
     // Die Daten ohne Vertrag lädt die Oberfläche vor dem ersten Bild; die Schemas bleiben draußen.
     for (const plugin of corePlugins) expect(plugin.contract).toBeUndefined()
   })
 
+  it('die Texte stehen je Erweiterung in `coreMessages`, in derselben Folge, nicht in den Daten (performance/10)', () => {
+    expect(Object.keys(coreMessages)).toEqual(corePlugins.map(({ id }) => id))
+    for (const plugin of corePlugins) expect(plugin.messages).toBeUndefined()
+    expect(messagesOfPlugin(corePlugins[0])).toBe(coreMessages.git)
+    expect(messagesOfPlugin(manifestProbe)).toBe(manifestProbe.messages)
+    expect(messagesOfPlugin(probe)).toEqual({ de: {}, en: {} })
+  })
+
+  it('ein Textname zweier Erweiterungen scheitert beim Start', () => {
+    expect(() => messagesOf({ probe: probeMessages, twin: probeMessages }, 'de')).toThrow(
+      'plugin-duplicate:messages:probe'
+    )
+  })
+
   it('Vertrag, Katalog, Seiten und Symbole kommen aus den Daten jeder Erweiterung', () => {
     expect(contractOf([probe, other])).toEqual({ probe: { ping } })
-    expect(messagesOf([probe, other], 'en')).toEqual({ probe: { menu: 'Open probe' }, other: { title: 'Other' } })
+    expect(messagesOf(catalogues, 'en')).toEqual({ probe: { menu: 'Open probe' }, other: { title: 'Other' } })
     expect(pagesOf([probe, other])).toEqual(['probe', 'other'])
-    expect(pageOptions([probe, other], 'other')).toEqual({ hidden: true })
+    expect(pageOptions([probe, other], 'other')).toMatchObject({ hidden: true })
     expect(pageOptions([probe, other], 'archive')).toBeUndefined()
+    // Der Name einer Seite liest den ganzen Katalog; ohne `title` oder ohne Eigner keiner (app-rahmen/92).
+    expect(pageTitleOf([probe, other], 'other', messagesOf(catalogues, 'en'))).toBe('Other')
+    expect(pageTitleOf([probe, other], 'probe', messagesOf(catalogues, 'en'))).toBeUndefined()
+    expect(pageTitleOf([probe, other], 'archive', {})).toBeUndefined()
     expect(iconsOf([probe])).toEqual({ open: 'list' })
+  })
+
+  it('jede Seite einer Kern-Erweiterung hat einen Namen in beiden Sprachen (app-rahmen/92: ihr Tab heißt nicht „Seite“)', () => {
+    for (const language of ['de', 'en'] as const)
+      for (const kind of pagesOf(corePlugins))
+        expect(pageTitleOf(corePlugins, kind, messagesFor(language)), kind).toMatch(/\S/)
   })
 
   it('Ableitungen über die Vereinigung sind distributiv: zwei Erweiterungen mit verschiedenen Schlüsseln', () => {
     const list = [probe, other] as const
     expectTypeOf<PagesOf<typeof list>>().toEqualTypeOf<'probe' | 'other'>()
-    expectTypeOf(messagesOf(list, 'de')).toHaveProperty('other')
-    expectTypeOf(messagesOf(list, 'de')).toHaveProperty('probe')
+    expectTypeOf(messagesOf(catalogues, 'de')).toHaveProperty('other')
+    expectTypeOf(messagesOf(catalogues, 'de')).toHaveProperty('probe')
     expectTypeOf(settingsOf(list)).toEqualTypeOf<{ enabled: (typeof probe.settings)['enabled'] }>()
   })
 
@@ -203,13 +240,13 @@ describe('Ableitungen aus der Liste der Erweiterungen (erweiterungen/03)', () =>
   it('Kern gegen Erweiterung prüft die Typprüfung: ein Name beider scheitert (Disjoint)', () => {
     const settingTwin = { ...other, settings: { autoSave: v.optional(v.boolean(), true) } } as const
     const areaTwin = { ...other, contract: { git: {} } } as const
-    const partTwin = { ...other, messages: { de: { menu: {} }, en: { menu: {} } } } as const
+    const partTwin = { other: pluginMessages({ de: { menu: {} }, en: { menu: {} } }) }
     // @ts-expect-error `autoSave` ist ein Schlüssel des Kerns: plugin-collision:autoSave
     withPlugins(SETTINGS, settingsOf([settingTwin]))
     // @ts-expect-error `git` ist ein Bereich des Kerns: plugin-collision:git
     withPlugins(contract, contractOf([areaTwin]))
     // @ts-expect-error `menu` ist ein Teil des Katalogs des Kerns: plugin-collision:menu
-    withPlugins(messagesFor('de'), messagesOf([partTwin], 'de'))
+    withPlugins(messagesFor('de'), messagesOf(partTwin, 'de'))
     // Als Nutzer-Erweiterung (aus ihrem Manifest) heißt der Schlüssel `other.autoSave` und trifft nichts.
     const userTwin = fromManifest(
       probeManifest('other', {

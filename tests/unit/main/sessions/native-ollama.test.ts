@@ -134,9 +134,7 @@ describe('Ollama in den nativen Sessions', () => {
 
   it('löscht die Kontextdatei, wenn das Anlegen der Session nicht gespeichert werden kann (G10)', async () => {
     const { sessions, appData, cwd, data } = await parts()
-    vi.spyOn(appData, 'update').mockImplementationOnce(() => {
-      throw Error('Fehler')
-    })
+    vi.spyOn(appData, 'update').mockReturnValueOnce({ ok: false, reason: 'io' })
     expect(await sessions.open(cwd)).toEqual({ reason: 'storage' })
     await vi.waitFor(async () => expect(await readdir(data)).toEqual([]))
   })

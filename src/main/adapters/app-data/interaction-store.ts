@@ -25,6 +25,7 @@ import type { InteractionEvent } from '../../../shared/interactions/events'
 import type { Interaction } from '../../../shared/interactions/interaction'
 import { withVersion } from '../../../shared/interactions/versions'
 import { APP_FILES, type AppData } from '../../ports/app-data'
+import { writeFailure } from '../../ports/stored-content'
 import type {
   AnswerWrite,
   CheckpointWrite,
@@ -173,15 +174,11 @@ export function createInteractionStore(
       : (Object.keys(document.environments).find((key) => sameEnvironment(key, environment)) ?? environment)
 
   function read(environment: string): { document: StoreDocument; state: EnvironmentState } | Refused<ReadReason> {
-    try {
-      const checked = appData.readChecked(file)
-      if (!checked.ok) return refuse(checked.reason === 'io' ? 'unavailable' : checked.reason)
-      const document = readDocument(checked.value)
-      if (document === 'newer') return refuse('unsupported-version')
-      return { document, state: readEnvironment(document, keyIn(document, environment), now()) }
-    } catch {
-      return refuse('unavailable')
-    }
+    const checked = appData.read(file)
+    if (!checked.ok) return refuse(checked.reason === 'io' ? 'unavailable' : checked.reason)
+    const document = readDocument(checked.value)
+    if (document === 'newer') return refuse('unsupported-version')
+    return { document, state: readEnvironment(document, keyIn(document, environment), now()) }
   }
 
   /** Führt `step` am Stand der Datei aus und schreibt dessen neuen Stand in einem Zug. */
@@ -190,30 +187,26 @@ export function createInteractionStore(
     step: (state: EnvironmentState, at: number) => Step<T>
   ): T | Refused<Reason> {
     let outcome: T | Refused<Reason> = refuse('unsupported-version')
-    try {
-      const before = appData.readChecked(file)
-      if (!before.ok && before.reason !== 'corrupt')
-        return refuse(before.reason === 'io' ? 'unavailable' : before.reason)
-      const fileLost = !before.ok
-      appData.update(file, (current) => {
-        const document = readDocument(current)
-        if (document === 'newer') return undefined
-        const at = now()
-        const key = keyIn(document, environment)
-        const state = readEnvironment(document, key, at)
-        const done = step(state, at)
-        outcome = 'reason' in done ? done : done.result
-        const next = 'reason' in done ? undefined : done.next
-        // Eine gesicherte, unlesbare Datei ist schon fort: Dann wird geschrieben, um den Verlust zu nennen.
-        if (!next && !fileLost) return undefined
-        const fileLosses = boundedFileLosses(fileLost ? [...document.fileLosses, at] : document.fileLosses)
-        const environments = { ...document.environments, [key]: writeEnvironment(next ?? state) }
-        return { format: FORMAT, ...(fileLosses.length > 0 && { fileLosses }), environments }
-      })
-      return outcome
-    } catch {
-      return refuse('unavailable')
-    }
+    const before = appData.read(file)
+    if (!before.ok && before.reason !== 'corrupt') return refuse(before.reason === 'io' ? 'unavailable' : before.reason)
+    const fileLost = !before.ok
+    const written = appData.update(file, (current) => {
+      const document = readDocument(current)
+      if (document === 'newer') return undefined
+      const at = now()
+      const key = keyIn(document, environment)
+      const state = readEnvironment(document, key, at)
+      const done = step(state, at)
+      outcome = 'reason' in done ? done : done.result
+      const next = 'reason' in done ? undefined : done.next
+      // Eine gesicherte, unlesbare Datei ist schon fort: Dann wird geschrieben, um den Verlust zu nennen.
+      if (!next && !fileLost) return undefined
+      const fileLosses = boundedFileLosses(fileLost ? [...document.fileLosses, at] : document.fileLosses)
+      const environments = { ...document.environments, [key]: writeEnvironment(next ?? state) }
+      return { format: FORMAT, ...(fileLosses.length > 0 && { fileLosses }), environments }
+    })
+    const failure = writeFailure(written)
+    return failure ? refuse(failure === 'io' ? 'unavailable' : failure) : outcome
   }
 
   return {

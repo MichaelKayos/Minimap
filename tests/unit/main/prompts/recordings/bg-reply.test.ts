@@ -28,7 +28,7 @@ async function argsOf(answer: string) {
   }
   const policy = {
     available: async () => true,
-    savedBackgroundOptions: async () => true
+    savedBackgroundOptions: async () => ({ value: { stopped: true } })
   } as unknown as ClaudeTurnSettings
   const turns = createBackgroundTurns(cliCallsOver(print), policy)
   const result = await turns.resume(sessionId, attachIdFrom('19f86d5c')!, '/projekt', answer, async () => true)

@@ -1,24 +1,34 @@
 import { onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
-import type { ProviderQuota } from '../../../shared/provider-quota'
+import type { ProviderQuota, QuotaAge } from '../../../shared/provider-quota'
 import { api } from '../app/api'
+import { storeToRefs } from 'pinia'
+import { useAccountsStore } from '../stores/accounts'
 import { useProviderSettingsStore } from '../stores/provider-settings'
 import { useInterval } from './use-dom-event'
 
 type Row = Omit<ProviderQuota, 'source'> & { source: ProviderQuota['source'] | 'loading' }
+
+/** Der Startdialog ging auf (mehrere-konten/09, Q16): frische Werte je Konto, höchstens eine Minute alt. */
+export async function readQuotaForStart(): Promise<void> {
+  const ids = await api.providers.quotaIds().catch(() => [])
+  await Promise.allSettled(ids.map((instanceId) => api.providers.quota({ instanceId, age: 'recent' })))
+}
+
 export function useProviderQuota() {
   const settings = useProviderSettingsStore()
+  const { accounts, names } = storeToRefs(useAccountsStore())
   const data = shallowRef<Row[]>([])
   const failed = ref(false)
   const pending = ref(false)
   const mounted = ref(false)
   let generation = 0
-  async function load(instanceId: ProviderQuota['instanceId'], force: boolean, ticket: number) {
+  async function load(instanceId: ProviderQuota['instanceId'], age: QuotaAge, ticket: number) {
     const result = await api.providers
-      .quota({ instanceId, force })
+      .quota({ instanceId, age })
       .catch(() => ({ instanceId, source: 'unavailable' as const, windows: [] }))
     if (ticket === generation) data.value = data.value.map((item) => (item.instanceId === instanceId ? result : item))
   }
-  async function refresh(force = false) {
+  async function refresh(age: QuotaAge = 'cached') {
     const ticket = ++generation
     pending.value = true
     try {
@@ -29,7 +39,7 @@ export function useProviderQuota() {
         (instanceId) =>
           data.value.find((row) => row.instanceId === instanceId) ?? { instanceId, windows: [], source: 'loading' }
       )
-      await Promise.all(ids.map((id) => load(id, force, ticket)))
+      await Promise.all(ids.map((id) => load(id, age, ticket)))
     } catch {
       if (ticket === generation) failed.value = true
     } finally {
@@ -52,5 +62,12 @@ export function useProviderQuota() {
     () => settings.current?.disabled.join(),
     () => void refresh()
   )
-  return { data, failed, pending, refresh }
+  // Ein Konto kam dazu oder ging; ein neuer Name fragt nichts ab.
+  watch(
+    () => accounts.value.map(({ id }) => id).join(),
+    (_ids, before) => {
+      if (before) void refresh()
+    }
+  )
+  return { data, accounts, names, failed, pending, refresh }
 }

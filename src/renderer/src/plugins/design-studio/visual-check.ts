@@ -14,7 +14,7 @@ export const studioVisualCheck: ImplOf<'visual-check', 'renderer'> = {
   current: () => ({ value: useStudioCheckStore().state }),
   resolve: async (input) => ({ value: await api.studio.resolveSource(input) }),
   async activate(tabId) {
-    await useViewStore().navigate([{ type: 'park' }, { type: 'page', kind: 'studio' }])
+    await useViewStore().navigate({ type: 'page', kind: 'studio' })
     await useBrowserTabsStore().activate(tabId)
     return { value: undefined }
   }

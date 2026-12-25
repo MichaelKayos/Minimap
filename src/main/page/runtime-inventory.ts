@@ -157,6 +157,9 @@ export function createRuntimeInventory(
     turn: observer('turn'),
     terminal: observer('terminal'),
     host: observer('host'),
+    /** Wie viele Turns der Instanz gerade laufen, über alle Umgebungen. */
+    turnsOf: (owner: string) =>
+      [...store.active.values()].filter((row) => row.kind === 'turn' && row.owner === owner).length,
     checked(status: ProvidersCheckStatus) {
       for (const { id, state } of status.providers) if (providers.has(id)) providers.set(id, state)
     },

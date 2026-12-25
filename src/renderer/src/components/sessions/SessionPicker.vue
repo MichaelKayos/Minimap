@@ -27,7 +27,7 @@ import { useStartupStore } from '../../stores/startup'
 import { useTerminalsStore } from '../../stores/terminals'
 import { useShellsStore } from '../../stores/shells'
 import { useDragStore } from '../../stores/drag'
-import { useViewStore } from '../../stores/view'
+import { useViewTabsStore } from '../../stores/view-tabs'
 
 /**
  * Das Popup für Sessions und Terminals. Man zieht einen Eintrag an die Randzone
@@ -46,15 +46,15 @@ const terminals = useTerminalsStore()
 const shells = useShellsStore()
 const filters = useSessionFilters()
 const drag = useDragStore()
-const mainView = useViewStore()
+const mainViewTabs = useViewTabsStore()
 const startup = useStartupStore()
 const t = useMessages()
 const words = computed(() => t.value.environment.picker)
 const popup = useTemplateRef('popup')
 
-/** Jede Session ist höchstens einmal offen: Sessions in einem Feld sind ausgegraut. */
+/** Jede Session ist höchstens einmal offen: Sessions in einem Feld irgendeines Tabs sind ausgegraut (app-rahmen/94). */
 const openHere = computed(() =>
-  openHereIds(mainView.retainedPanes.map(({ content }) => (content?.kind === 'session' ? content.id : undefined)))
+  openHereIds(mainViewTabs.tabPanes.map(({ content }) => (content?.kind === 'session' ? content.id : undefined)))
 )
 /** Für ein leeres Feld: Die Session kommt hinein, statt daneben. */
 const into = computed(() => drag.pickerFor?.mode === 'into')

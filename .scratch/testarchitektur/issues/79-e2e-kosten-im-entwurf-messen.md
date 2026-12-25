@@ -16,3 +16,5 @@ Aus [testarchitektur/65](65-e2e-bei-jedem-push-und-lokale-schleife.md), Kriteriu
   - Prüfung: review · manual
 
 ## Comments
+
+- 2026-12-23: Wird mit dem Umbau der Entwurfs-Suite gemessen ([Teststufen](../specs/teststufen.md), 99): Der Stand von heute kostet gesamt rund 90 Runner-Minuten je Push.

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * Eine Beziehung des C4-Modells anlegen, ändern oder entfernen (agent-driven-interactions/51): Quelle, Ziel, Aktion
- * und Protokoll. Eine Beziehung, die noch eine Sicht zeigt, weist die Bearbeitung beim Entfernen ab.
+ * Eine Beziehung des C4-Modells anlegen, ändern oder entfernen (agent-driven-interactions/51): Quelle, Ziel, Aktion,
+ * Protokoll und Beleg. Eine Beziehung, die noch eine Sicht zeigt, weist die Bearbeitung beim Entfernen ab.
  */
 import type { C4Edit } from '../../../../shared/interactions/c4/edit'
 import type { C4Model } from '../../../../shared/interactions/c4/model'
@@ -61,6 +61,10 @@ const labelOf = (id: string) => props.model.elements.find((element) => element.i
         <input v-model="draft.protocol" data-test="c4-relation-protocol" />
       </label>
     </div>
+    <label>
+      <span>{{ t.source }}</span>
+      <input v-model="draft.source" data-test="c4-relation-source" />
+    </label>
     <div class="control-row">
       <button
         v-if="existing"

@@ -20,7 +20,8 @@ import {
   type ProfileDialog
 } from '../agent-inbox/profiles'
 import { latest } from '../util/latest'
-import { useMessages } from './use-i18n'
+import { useFullConfirmation } from './use-full-confirmation'
+import { useInboxProfileMessages } from './use-inbox-profile-messages'
 
 type Marks = NonNullable<InboxPreferences['marks']>
 
@@ -50,7 +51,7 @@ interface ProfileInputs {
  * Mit `full` wartet jedes Speichern zuerst auf „Bestätigen“ an Ort und Stelle (`fullPending`, cli-aufrufe/41).
  */
 export function useInboxProfileEditor(inputs: ProfileInputs, services: ProfileServices) {
-  const t = useMessages()
+  const t = useInboxProfileMessages()
   const requested = inputs.grant?.requested
   const dialog = ref<ProfileDialog>({ kind: inputs.initial })
   const busy = ref(false)
@@ -61,7 +62,7 @@ export function useInboxProfileEditor(inputs: ProfileInputs, services: ProfileSe
   const mark = ref(requested ? agentMark(requested.actor.slice(6), true) : agentMark('', false))
   const preview = ref<Extract<InboxProfilePreview, { ok: true }>>()
   const review = ref(false)
-  const fullPending = ref(false)
+  const full = useFullConfirmation((_: true) => save(true))
   const previewOpen = ref(false)
   const canContinue = computed(() => !!fields.value.name.trim() || !!preset.value)
   const external = computed(() => fields.value.provider === 'mailbox')
@@ -75,7 +76,7 @@ export function useInboxProfileEditor(inputs: ProfileInputs, services: ProfileSe
       next()
       preview.value = undefined
       review.value = false
-      fullPending.value = false
+      full.cancel()
     },
     { deep: true, flush: 'sync' }
   )
@@ -125,8 +126,8 @@ export function useInboxProfileEditor(inputs: ProfileInputs, services: ProfileSe
   }
 
   function cancel(): void {
-    if (fullPending.value) fullPending.value = false
-    else if (review.value) review.value = false
+    if (full.cancel()) return
+    if (review.value) review.value = false
     else if (inputs.initial === 'new' || inputs.editId) services.close()
     else showList()
   }
@@ -183,9 +184,8 @@ export function useInboxProfileEditor(inputs: ProfileInputs, services: ProfileSe
   async function save(confirmed = false): Promise<void> {
     if (prep.value) return prepare()
     const input = command()
-    if (!input || busy.value || (fullPending.value && !confirmed)) return
-    fullPending.value = !confirmed && !review.value && confirmsSave(fields.value)
-    if (fullPending.value) return
+    if (!input || busy.value || (full.pending.value && !confirmed)) return
+    if (full.ask(!confirmed && !review.value && confirmsSave(fields.value) ? true : undefined)) return
     clearTimeout(refresh)
     busy.value = true
     error.value = undefined
@@ -198,7 +198,7 @@ export function useInboxProfileEditor(inputs: ProfileInputs, services: ProfileSe
 
   /** „Bestätigen“ an Ort und Stelle: speichert weiter wie „Speichern“, mit Vorschau und Freigabe der Rechte. */
   async function confirmFull(): Promise<void> {
-    if (fullPending.value) await save(true)
+    if (!busy.value) await full.confirm()
   }
 
   function dispose(): void {
@@ -218,7 +218,7 @@ export function useInboxProfileEditor(inputs: ProfileInputs, services: ProfileSe
     mark,
     preview,
     review,
-    fullPending,
+    fullPending: full.pending,
     canContinue,
     id,
     setPreviewOpen,

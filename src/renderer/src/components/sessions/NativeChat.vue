@@ -37,7 +37,7 @@ const view = useViewStore()
 const chat = useNativeChat(props.sessionId, props.pane)
 const { snapshot, observing, draft, draftConflict, capabilities, profileRefused, reason, contextProblem } = chat
 const { status, rows, usage, disconnected, refused, canSend, busy, grants } = chat
-const { submit, implement, interrupt, resume, retry } = chat
+const { submit, implement, interrupt, resume, acceptLogin, retry } = chat
 const drag = useDragStore()
 const activePane = computed(() => !props.pane || view.activePane === props.pane)
 const receiving = computed(() => drag.dragging === 'file' && view.activePane === props.pane)
@@ -239,6 +239,7 @@ function quote(text: string) {
             :decision="decision"
             @retry="retry"
             @resume="resume"
+            @accept-login="acceptLogin"
             @implement="implement"
             @dismiss="draft.plan = undefined"
           />

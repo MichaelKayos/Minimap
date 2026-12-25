@@ -102,6 +102,21 @@ describe('Felder des Abschnitts Autopilot der Einstellungen (app-rahmen/89)', ()
     expect(lastChange(wrapper)).toEqual({ ...draftOf(DEFAULT_AUTOPILOT), concurrency: 3 })
   })
 
+  it('Zeitgrenze: ab Werk 120 Minuten, änderbar, ohne „aus“ (laufgrenzen/05)', async () => {
+    const wrapper = await mountSettings()
+    const select = wrapper.get<HTMLSelectElement>('select.time-limit')
+    expect(select.element.value).toBe('120')
+    const choices = wrapper.findAll('select.time-limit option').map((one) => one.text())
+    expect(choices).toEqual([30, 60, 90, 120, 180, 240, 480].map((minutes) => `${minutes} Minuten`))
+    await select.setValue('60')
+    expect(lastChange(wrapper)).toEqual({ ...draftOf(DEFAULT_AUTOPILOT), timeLimit: 60 })
+  })
+
+  it('Zeitgrenze: ein Wert von der Kommandozeile steht in der Auswahl', async () => {
+    const wrapper = await mountSettings({ ...draftOf(DEFAULT_AUTOPILOT), timeLimit: 45 })
+    expect(wrapper.get<HTMLSelectElement>('select.time-limit').element.value).toBe('45')
+  })
+
   it('Profile seines Wegs ohne full, vorgewählt „Arbeitsordner freigeben“ (cli-aufrufe Q45)', async () => {
     const wrapper = await mountSettings()
     const mode = wrapper.get('select.permission-mode')

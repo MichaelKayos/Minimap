@@ -1,6 +1,11 @@
 import { defineStore } from 'pinia'
 import { computed, shallowRef } from 'vue'
-import { inboxAttention, type InboxAttentionItem, type QuestionAction } from '../../../shared/agent-inbox/questions'
+import {
+  deferralKey,
+  inboxAttention,
+  type InboxAttentionItem,
+  type QuestionAction
+} from '../../../shared/agent-inbox/questions'
 import { inbox as inboxContract } from '../../../shared/contract/inbox'
 import { inboxRequest, inboxWriteRefusals } from '../agent-inbox/ipc'
 import { api } from '../app/api'
@@ -18,7 +23,13 @@ export const useInboxAttentionStore = defineStore('inbox-attention', () => {
   const target = shallowRef<InboxAttentionItem>()
   const reminders = useInboxDeferrals()
   const items = computed(() => inboxAttention(inbox.snapshot, delivery.snapshot, reminders.entries))
-  const deferred = computed(() => inboxAttention(inbox.snapshot).filter((item) => !!reminders.entries[item.messageId]))
+  const deferred = computed(() =>
+    inboxAttention(inbox.snapshot, delivery.snapshot).filter((item) => !!reminders.entries[deferralKey(item)])
+  )
+  /** Die Zustellungen, die den Menschen brauchen, auch die vertagten. */
+  const deliveryIds = computed(
+    () => new Set([...items.value, ...deferred.value].flatMap(({ deliveryId }) => deliveryId ?? []))
+  )
   async function defer(command: DeferCommand) {
     try {
       return await api.inbox.defer(command)
@@ -45,5 +56,5 @@ export const useInboxAttentionStore = defineStore('inbox-attention', () => {
     return inboxRequest(inboxContract.answerQuestion.input, command, api.inbox.answerQuestion, inboxWriteRefusals)
   }
 
-  return { continueReview, nextAction, items, target, visit, acknowledge, act, deferred, defer }
+  return { continueReview, nextAction, items, target, visit, acknowledge, act, deferred, deliveryIds, defer }
 })

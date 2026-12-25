@@ -8,8 +8,12 @@ import { vi } from 'vitest'
 import { join } from 'node:path'
 import { createAppData } from '@src/main/adapters/app-data'
 import { createRunMonitor, type WorkflowExecutor } from '@src/main/workflows'
+import type { AtomicStore } from '@src/main/ports/atomic-store'
 import type { EventSink } from '@src/main/ports/event-sink'
+import type { WorkflowProfile } from '@src/main/ports/workflow-profile'
+import type { ClaimTicket } from '@src/main/ports/ticket-claims'
 import { absolutePath } from '@src/shared/brands'
+import type { LibraryProblem } from '@src/shared/contract/workflows'
 import { eventOwner, type CoreEvent, type CoreEventName } from '@src/shared/contract/events'
 import type { WorkflowDefinition, WorkflowNode } from '@src/shared/workflows/model'
 import { recordingEvents } from '@tests/fakes/event-sink'
@@ -56,14 +60,60 @@ export function harness(
     definition: definition(trigger, wait, extra),
     file: 'file',
     revision: 'one',
-    metadata: { targetNamespace: 'test' }
+    metadata: { targetNamespace: 'test' },
+    /** Später veröffentlichte Fassungen desselben Workflows. */
+    newer: [] as string[]
   }
+  const entryOf = (name: string) => ({
+    file: 'file-' + name,
+    revision: name,
+    id: version.id,
+    name: 'Test',
+    version: name,
+    archived: false,
+    preview: { nodes: [], flows: [] }
+  })
   const actor: WorkflowExecutor = {
     available: () => true,
     execute: vi.fn(async () => ({ value: { kind: 'complete' as const } }))
   }
-  const source = { refreshTickets: vi.fn(), now: 1_000_000, stamp: 'baseline', fingerprint: 'allowed', reads: 0 }
-  const sink = recordingEvents()
+  const source = {
+    refreshTickets: vi.fn(),
+    now: 1_000_000,
+    stamp: 'baseline' as string | undefined,
+    fingerprint: 'allowed',
+    reads: 0,
+    /** Ob der Anbieter startet, und ob Minimap das noch prüft. */
+    connected: true,
+    checking: false,
+    /** Ob Agenten ohne Menschen starten; `undefined`: Niemand gibt darüber Auskunft. */
+    unattended: (() => true) as (() => boolean) | undefined,
+    /** Warum die Datei der Fassung gerade nicht zu lesen ist. */
+    broken: undefined as LibraryProblem['reason'] | undefined,
+    /** Ob gerade nur eine Fastlane starten darf (workflows/88); diese Umgebung hat keine. */
+    held: false,
+    turn: 'free' as 'later' | 'free',
+    /** Welche Ablagen gerade nicht lesbar sind. */
+    unreadable: new Set<keyof WorkflowProfile>()
+  }
+  /** Der Anschluss, der ein Ticket reserviert (workflows/28); ab Werk frei. */
+  const claims = {
+    claim: vi.fn(async (_ticket: string): ReturnType<ClaimTicket> => ({ dispose: vi.fn() }))
+  }
+  function profile(): WorkflowProfile {
+    const stored = jsonWorkflows(createAppData((name) => join(directory, name)))
+    const guarded = <T>(name: keyof WorkflowProfile, store: AtomicStore<T>): AtomicStore<T> => ({
+      read: () => (source.unreadable.has(name) ? { reason: 'unavailable' } : store.read()),
+      change: (apply) => (source.unreadable.has(name) ? 'unavailable' : store.change(apply))
+    })
+    return {
+      ...stored,
+      runs: guarded('runs', stored.runs),
+      policy: guarded('policy', stored.policy),
+      triggers: guarded('triggers', stored.triggers)
+    }
+  }
+  const sink = recordingEvents('test', () => source.now)
   const journal = memoryJournal()
   const record = () => {
     const last = sink.events.at(-1)
@@ -76,15 +126,35 @@ export function harness(
       record()
     }) as EventSink['publish']
   }
+  const lane = {
+    turnOf: () => source.turn,
+    beside: () => [],
+    leads: () => false,
+    holds: () => source.held,
+    started: () => undefined,
+    attach: () => undefined,
+    spare: () => undefined,
+    settle: async () => undefined
+  }
   const fresh = () =>
     createRunMonitor({
-      data: jsonWorkflows(createAppData((name) => join(directory, name))),
+      lane,
+      data: profile(),
       environment,
-      library: { version: async () => document },
+      library: {
+        version: async () => (source.broken ? { reason: 'binding', entry: '.minimap/workflows' } : document),
+        list: async () => ({
+          items: [...(source.broken ? [] : [version.version]), ...document.newer].map(entryOf),
+          problems: source.broken && source.broken !== 'missing' ? [{ reason: source.broken, entry: 'file' }] : []
+        })
+      },
+      checking: () => source.checking,
+      unattended: source.unattended,
       executors: [actor],
       events,
-      authority: () => ({ allowed: true, level: 'full', connected: true, fingerprint: source.fingerprint }),
+      authority: () => ({ allowed: true, level: 'full', connected: source.connected, fingerprint: source.fingerprint }),
       changed: vi.fn(),
+      claimTicket: (ticket) => claims.claim(ticket),
       triggers: {
         now: () => source.now,
         read: async () => {
@@ -93,14 +163,16 @@ export function harness(
         },
         refreshTickets: source.refreshTickets,
         latest: () => sink.events.at(-1)?.id,
-        since: (cursor) => journal.since(cursor)
+        since: (cursor, keep) => journal.since(cursor, keep)
       }
     })
   const monitor = fresh()
   const plan = async () => ok(await monitor.preview(version)).plan
-  async function activate(target = monitor) {
+  /** Ohne `parallel` arbeitet höchstens ein Lauf zugleich (workflows/74). */
+  async function activate(target = monitor, parallel?: number) {
     const p = await plan()
-    return target.triggers.activate({ plan: p, values: {}, keys: p.permissions.map((row) => row.key) })
+    const keys = p.permissions.map((row) => row.key)
+    return target.triggers.activate({ plan: p, values: {}, keys, parallel })
   }
   /** Meldet ein Ereignis, ohne einen Monitor zu wecken: Die App war zu, oder kein Fenster zeigte die Umgebung. */
   function happen(name: CoreEventName, payload: Record<string, string>): CoreEvent {
@@ -117,5 +189,5 @@ export function harness(
     return event
   }
   const list = () => ok(monitor.list()).items
-  return { monitor, fresh, source, actor, document, plan, activate, list, sink, journal, happen, deliver }
+  return { monitor, fresh, claims, source, actor, document, plan, activate, list, sink, journal, happen, deliver }
 }

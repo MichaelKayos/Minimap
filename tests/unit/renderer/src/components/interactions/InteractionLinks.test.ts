@@ -108,5 +108,5 @@ it('am Ticket und am Feature stehen automatische und von Hand verknüpfte; ein K
   const navigate = vi.spyOn(useViewStore(), 'navigate').mockResolvedValue(true)
   await atOther.get('[data-interaction="stil"]').trigger('click')
   expect(useInteractionsStore().chosen).toBe('stil')
-  expect(navigate).toHaveBeenCalledWith([{ type: 'park' }, { type: 'page', kind: 'decisions' }])
+  expect(navigate).toHaveBeenCalledWith({ type: 'page', kind: 'decisions' })
 })

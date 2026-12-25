@@ -20,9 +20,11 @@ describe('PR-Auftrag', () => {
   })
   it('setzt Platzhalter nur einmal ein und liest keine anderen Notizen', () => {
     expect(
-      fillPrPrompt('{{pr}} {{branch}} → {{base}} {{comments}}', { title: 'T', branch: 'b', base: 'a', github: null }, [
-        '$& {{base}}'
-      ])
+      fillPrPrompt(
+        '{{pr}} {{branch}} → {{base}} {{comments}}',
+        { title: 'T', branch: 'b', base: 'a', platform: null },
+        ['$& {{base}}']
+      )
     ).toBe('T b → a $& {{base}}')
   })
 })

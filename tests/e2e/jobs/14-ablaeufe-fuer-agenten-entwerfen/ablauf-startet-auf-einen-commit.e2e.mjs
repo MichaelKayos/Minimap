@@ -5,7 +5,7 @@
 // Commit ist ein neuer Stand der Antworten und des Refs (`commit` in ausgangslage.mjs). Abbildung der Kurzform `git`
 // auf Ereignisse, Duplikate und Kreise prüfen tests/unit/main/workflows/triggers/ und
 // tests/unit/shared/workflows/trigger-events.test.ts, die Ereignisse `git.*` tests/unit/main/ipc/plugins/git/.
-import { byRole, expect, page, pause, restartApp, test } from '../../support/harness.mjs'
+import { byRole, expect, page, pause, test } from '../../support/harness.mjs'
 import { sidebarTab } from '../../support/shared.mjs'
 import { nordlicht } from '../../support/nordlicht.mjs'
 import {
@@ -57,7 +57,7 @@ async function openWaitingRun() {
   await expect(runStatus()).toHaveText('Wartet')
 }
 
-nordlicht(({ openProject }) => {
+nordlicht(({ openProject, restartAndOpenProject }) => {
   test.describe('Abläufe für Agenten entwerfen › Ablauf startet auf einen Commit', () => {
     useStartState()
     const { placeCommitReview } = useCommitTrigger()
@@ -134,8 +134,7 @@ nordlicht(({ openProject }) => {
       await test.step('Commit bei geschlossener App, danach Nordlicht öffnen', async () => {
         // Die Seitenleiste merkt sich den Bereich; auf „Dateien“ zeigt der Klick auf Workflows danach die Seite.
         await sidebarTab('explorer').click()
-        await restartApp({ whileClosed: () => commit(commits[3]) })
-        await openProject()
+        await restartAndOpenProject({ whileClosed: () => commit(commits[3]) })
         await expect.poll(async () => (await runs()).length, gitLook).toBe(2)
       })
 

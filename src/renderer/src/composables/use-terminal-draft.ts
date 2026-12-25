@@ -54,7 +54,9 @@ export function useTerminalDraft(
   offer: Ref<ProviderOffer | undefined>,
   direct: Ref<boolean>,
   selected: Ref<ProviderTarget | undefined>,
-  native: Ref<boolean>
+  native: Ref<boolean>,
+  /** Mehrere Konten zur Wahl (mehrere-konten/08): Ob das erste angemeldet ist, sagt dann nichts über den Start. */
+  severalAccounts: Ref<boolean>
 ) {
   const t = useMessages()
   const environmentName = ref('')
@@ -168,9 +170,10 @@ export function useTerminalDraft(
     )
   })
   const bypass = computed(() => input.profile === 'full')
-  const selectedProviderState = computed(() =>
-    providerAvailability(input.providerId, startup.providerState(input.providerId), startup.sessionBlock)
-  )
+  const selectedProviderState = computed(() => {
+    const state = providerAvailability(input.providerId, startup.providerState(input.providerId), startup.sessionBlock)
+    return state === 'signed-out' && severalAccounts.value ? 'ready' : state
+  })
   const selectedProviderBlocked = computed(() => isProviderBlocked(selectedProviderState.value))
   const providerStartHint = computed(() => {
     const state = selectedProviderState.value

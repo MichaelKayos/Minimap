@@ -8,6 +8,7 @@
 import { computed, nextTick } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
 import { activeFilterWords } from '../../sessions/session-filter-menu'
+import { useAccountsStore } from '../../stores/accounts'
 import { useSessionFilters } from '../../stores/session-filters'
 import AppIcon from '../ui/AppIcon.vue'
 import GroupingSelect from './GroupingSelect.vue'
@@ -17,9 +18,10 @@ defineProps<{ withoutGrouping?: boolean }>()
 /** Die Filter sind gelöscht; die Seite setzt den Fokus auf ihre Überschrift. */
 const emit = defineEmits<{ cleared: [] }>()
 const filters = useSessionFilters()
+const accounts = useAccountsStore()
 const t = useMessages()
 const words = computed(() => t.value.sessionFilters)
-const text = computed(() => words.value.activeLine(activeFilterWords(filters.selection, t.value)))
+const text = computed(() => words.value.activeLine(activeFilterWords(filters.selection, t.value, accounts.names)))
 
 async function clearAll(): Promise<void> {
   filters.clear()

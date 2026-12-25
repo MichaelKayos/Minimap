@@ -79,11 +79,8 @@ export function routeStudio(router: AppRouter, parts: StudioParts): Disposable {
   }
 
   function forgetAssignment(environment: AbsolutePath, id: string): void {
-    try {
-      assignments.assign(environment, id, undefined)
-    } catch (error) {
-      log.error('Studio: Zuordnung vergessen', error)
-    }
+    const outcome = assignments.assign(environment, id, undefined)
+    if (outcome === 'failed') log.error('Studio: Zuordnung vergessen', outcome)
   }
 
   /** Nimmt die Session Rückmeldungen an, und zeigt das Fenster noch diese Umgebung? */

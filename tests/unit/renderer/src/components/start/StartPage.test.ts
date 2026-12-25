@@ -3,6 +3,8 @@ import { describe, expect, it, vi } from 'vitest'
 import { mountWithApp } from '@tests/unit/mount'
 import type { RecentEnvironment } from '@src/shared/environment'
 import { de } from '@src/shared/i18n/de'
+import { en } from '@src/shared/i18n/en'
+import { SANDBOX_FAILURES, type SandboxReply } from '@src/shared/sandbox/model'
 import { receiveNotice } from '@src/renderer/src/frame/window-notices'
 import { useStartReportStore } from '@src/renderer/src/stores/start-report'
 import StartPage from '@src/renderer/src/components/start/StartPage.vue'
@@ -305,6 +307,86 @@ describe('StartPage', () => {
     )
     expect(wrapper.get('button.open').text()).toBe('Open folder')
     expect(wrapper.get('.card-details').text()).toContain('3 sessions')
+    wrapper.unmount()
+  })
+})
+
+describe('Sandbox-Projekt auf der Startseite (ADR 0048)', () => {
+  const mountWith = (create: () => Promise<SandboxReply>, language: 'de' | 'en' = 'de') =>
+    mountPage(undefined, {
+      language,
+      api: {
+        environments: { recent: () => Promise.resolve([env('Nordlicht')]) },
+        sessions: { overviews: () => Promise.resolve({}) },
+        sandbox: { create }
+      }
+    })
+
+  it.each([
+    ['de', de],
+    ['en', en]
+  ] as const)('steht auf %s neben „Ordner öffnen“, dem einzigen primären Knopf', async (language, texts) => {
+    const { wrapper } = await mountWith(() => Promise.resolve({ created: true }), language)
+    const buttons = wrapper.findAll('header button')
+    expect(buttons.map((button) => button.text())).toEqual([texts.sandbox.create, texts.start.openFolder])
+    expect(wrapper.findAll('button.primary').map((button) => button.text())).toEqual([texts.start.openFolder])
+    wrapper.unmount()
+  })
+
+  it('sperrt alles Öffnen, bis die Sandbox offen ist', async () => {
+    let finish!: (reply: SandboxReply) => void
+    const { wrapper, api } = await mountWith(() => new Promise((resolve) => (finish = resolve)))
+    const button = wrapper.get('header button')
+    await button.trigger('click')
+    expect(button.attributes('aria-busy')).toBe('true')
+    expect(wrapper.text()).toContain(de.sandbox.creating)
+    await wrapper.get('button.card').trigger('click')
+    await wrapper.get('button.primary').trigger('click')
+    expect(api.environments.open).not.toHaveBeenCalled()
+    expect(api.environments.choose).not.toHaveBeenCalled()
+    finish({ created: true })
+    await flushPromises()
+    expect(button.attributes('aria-busy')).toBeUndefined()
+    expect(wrapper.find('.notice.error').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it.each(SANDBOX_FAILURES)('nennt den Grund %s über der Liste', async (reason) => {
+    const { wrapper } = await mountWith(() => Promise.resolve({ reason }))
+    await wrapper.get('header button').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('.notice.error p').text()).toBe(de.sandbox.failed[reason])
+    expect(wrapper.findAll('button.card')).toHaveLength(1)
+    wrapper.unmount()
+  })
+})
+
+describe('Änderungen der Sandboxes (sandbox-projekt/03)', () => {
+  const counts = (total: number) => ({ commits: total, stashes: 0, files: 0, drafts: 0, worktrees: 0, total })
+
+  it('zeigt die Liste sofort, die Änderungen danach und beim Zurückkommen neu', async () => {
+    let answer!: (reply: ReturnType<typeof counts>) => void
+    const changes = vi.fn(() => new Promise<ReturnType<typeof counts>>((resolve) => (answer = resolve)))
+    const { wrapper } = await mountPage(undefined, {
+      api: {
+        environments: { recent: () => Promise.resolve([env('Sandbox', { sandbox: true }), env('Nordlicht')]) },
+        sessions: { overviews: () => Promise.resolve({}) },
+        sandbox: { changes }
+      }
+    })
+    const card = wrapper.findAll('button.card')[0]!
+    expect(card.get('.sandbox-chip').text()).toBe('Sandbox')
+    expect(card.find('.changes').exists()).toBe(false)
+    expect(changes).toHaveBeenCalledExactlyOnceWith('/projekte/Sandbox')
+    answer(counts(0))
+    await flushPromises()
+    expect(card.get('.changes').text()).toBe(de.sandbox.unchanged)
+
+    window.dispatchEvent(new Event('focus'))
+    expect(changes).toHaveBeenCalledTimes(2)
+    answer(counts(2))
+    await flushPromises()
+    expect(card.get('.changes').text()).toBe('2 Änderungen')
     wrapper.unmount()
   })
 })

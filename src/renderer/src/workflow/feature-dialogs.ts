@@ -7,13 +7,14 @@
 import { fileProblemMessage } from '../errors/readable-error'
 import { isOpenWork } from '../../../shared/workflow/board'
 import type { Feature, FeatureEditResult, Ticket } from '../../../shared/workflow/model'
+import type { FeatureMarkChanges } from '../../../shared/workflow/write-plan'
 
 /** So viele Tickets stehen in der Liste von „Feature einstellen“, der Rest als „+N weitere“. */
 export const SHOWN_TICKETS = 5
 
 /**
  * Ungespeichert: Einstellen schlösse den Dialog und verwürfe die Eingaben.
- * `otherChanged`: ein anderes Feld des Dialogs (Epic, Autopilot) ist geändert.
+ * `otherChanged`: ein anderes Feld des Dialogs (Epic, Markierungen) ist geändert.
  */
 export function editDirty(
   feature: Pick<Feature, 'title' | 'description'> | undefined,
@@ -58,17 +59,16 @@ export function affectedTickets(tickets: readonly Ticket[]): { affected: Ticket[
 /**
  * Was „Feature bearbeiten“ schreibt: den Namen ohne Leerraum am Rand, gegen den
  * gelesenen Stand der `spec.md`; das Epic nur, wenn es sich geändert hat (fehlt
- * es, bleibt `epic:`, wie es ist; leer entfernt die Zeile). Ebenso `autopilot`
- * (workflow-board/62): `undefined`, wenn er bleibt, wie er ist.
+ * es, bleibt `epic:`, wie es ist; leer entfernt die Zeile). Ebenso die
+ * Markierungen (workflow-board/62, workflows/87): `marks` nennt nur die geänderten.
  */
 export function featureEditRequest(
   feature: Pick<Feature, 'id' | 'specHash'>,
   title: string,
   description: string,
   epic: { changed: boolean; id: string },
-  autopilot?: boolean
-): { feature: string; hash: string; title: string; description: string; epic?: string; autopilot?: boolean } {
+  marks: FeatureMarkChanges = {}
+): { feature: string; hash: string; title: string; description: string; epic?: string } & FeatureMarkChanges {
   const request = { feature: feature.id, hash: feature.specHash, title: title.trim(), description }
-  const withEpic = epic.changed ? { ...request, epic: epic.id } : request
-  return autopilot === undefined ? withEpic : { ...withEpic, autopilot }
+  return { ...request, ...(epic.changed && { epic: epic.id }), ...marks }
 }

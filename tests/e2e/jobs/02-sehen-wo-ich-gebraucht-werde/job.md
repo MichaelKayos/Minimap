@@ -246,21 +246,21 @@ Datei: `fragerunde-uebernehmen.e2e.mjs` (agent-driven-interactions/16). Der Test
 
 ## 10. Eine eigene Komponente beantworten
 
-Datei: `eigene-komponente-beantworten.e2e.mjs` (agent-driven-interactions/60). In der ersten Journey ist der Agent nachgebaut (`tests/fakes/mcp-agent.ts`, docs/electron-testing.md „Agent mit MCP-Werkzeugen“): `interaction-settings.json` im Profil schaltet die Interaktionen für Nordlicht ein, eine Terminal-Session mit Claude bekommt dann `minimap-interactions` über `--mcp-config` (Q96), und der Agent ruft `define_component`, `create_interaction` und `get_response`. Die zweite Journey spielt den Agenten über die App-Daten im Profil: `seedComponents` legt in `interaction-components.json` an, was `define_component` speicherte, `componentUse` die Verwendung mit `create_interaction` in `interactions.json`, wie der Speicher sie nach der Auflösung hinter dem Katalog hält. Auflösung, Feldprüfung und Versionen im Einzelnen prüfen `component.test.ts`, `component-use.test.ts` und `quick-component.test.ts`, den Baustein und den Katalog `ComponentBlock.test.ts`. `afterEach` beendet den Agenten und löscht `interaction-settings.json` und beide Dateien, `afterAll` startet die App neu.
+Datei: `eigene-komponente-beantworten.e2e.mjs` (agent-driven-interactions/60). In der ersten Journey ist der Agent nachgebaut (`tests/fakes/mcp-agent.ts`, docs/electron-testing.md „Agent mit MCP-Werkzeugen“): `interaction-settings.json` im Profil schaltet die Interaktionen für Nordlicht ein, eine Terminal-Session mit Claude bekommt dann im Server `minimap` (`--mcp-config`, Q96, ADR 0047) auch die Interaktionsseiten, und der Agent ruft `interactions_define-component`, `interactions_create` und `interactions_responses`. Die zweite Journey spielt den Agenten über die App-Daten im Profil: `seedComponents` legt in `interaction-components.json` an, was `interactions_define-component` speicherte, `componentUse` die Verwendung mit `interactions_create` in `interactions.json`, wie der Speicher sie nach der Auflösung hinter dem Katalog hält. Auflösung, Feldprüfung und Versionen im Einzelnen prüfen `component.test.ts`, `component-use.test.ts` und `quick-component.test.ts`, den Baustein und den Katalog `ComponentBlock.test.ts`. `afterEach` beendet den Agenten und löscht `interaction-settings.json` und beide Dateien, `afterAll` startet die App neu.
 
 - **Auslöser:** Im Katalog „Komponenten“ die eigene Komponente aufklappen; auf der Seite „Entscheidungen“ ihre Frage wählen, Felder ausfüllen, „Senden“; oder abbrechen und nach dem Neustart wieder öffnen.
 - **Ergebnis:** Der Katalog nennt die Definition mit „Eigene · Version 1“ und ihren Feldern. Die Frage zeigt Titel und Version und die Felder ohne Vorauswahl; ein Text, der keine Zahl ist, heißt „Keine Zahl“ und sperrt das Senden, „0“ bleibt 0. Gesendet wird genau einmal, mit ID, Version und nur den Werten der Definition. Abgebrochene Werte stehen nach dem Neustart wieder da, gesendet ist nichts.
-- **Grenzen:** Start über `claude --bg` mit `--mcp-config` (nachgebaut), MCP-Prozess `minimap-interactions` über stdio und Pipe, `interaction-components.json` und `interactions.json` im Profil über Hauptprozess und IPC, Fenster, Neustart der App.
+- **Grenzen:** Start über `claude --bg` mit `--mcp-config` (nachgebaut), MCP-Prozess `minimap` über stdio und die lokale Tür, `interaction-components.json` und `interactions.json` im Profil über Hauptprozess und IPC, Fenster, Neustart der App.
 
 ### Journey: Die Definition des Agenten steht im Katalog und als Frage; gesendet wird genau einmal, was sie erlaubt
 
-1. Interaktionen für Nordlicht an, „Mit Optionen“, Session-Art „Terminal“, „Starten“ → der Agent hat `minimap-interactions`.
-2. Der Agent ruft `define_component` für „Release-Check“ und `create_interaction` damit → der Kopf der neuen Session zeigt „Entscheidung Offen“; unter „Entscheidungen · 1 offen“ im Katalog „Eigene · Version 1“ mit fünf Feldern.
+1. Interaktionen für Nordlicht an, „Mit Optionen“, Session-Art „Terminal“, „Starten“ → der Agent hat `minimap` mit den Interaktionsseiten.
+2. Der Agent ruft `interactions_define-component` für „Release-Check“ und `interactions_create` damit → der Kopf der neuen Session zeigt „Entscheidung Offen“; unter „Entscheidungen · 1 offen“ im Katalog „Eigene · Version 1“ mit fünf Feldern.
 3. Die Frage wählen → Kopf „Release-Check · Version 1“, keine Vorauswahl, „Senden“ gesperrt.
 4. „Noch warten“, Grund, „viel“ als Mehrkosten → „Keine Zahl“, „Senden“ gesperrt.
 5. „0“ als Mehrkosten → das Wort verschwindet, „Senden“ frei; im Profil noch kein Ereignis.
 6. „Senden“ → im Profil genau eine Antwort mit ID, Version und `decision`, `reason`, `cost: 0`.
-7. Der Agent liest die Antwort mit `get_response` und bestätigt sie → „Zugestellt“, kein zweites Ereignis.
+7. Der Agent liest die Antwort mit `interactions_responses` und bestätigt sie → „Zugestellt“, kein zweites Ereignis.
 
 ### Journey: Abgebrochen und nach dem Neustart wieder aufgenommen: die Werte stehen noch, gesendet ist nichts
 
@@ -298,3 +298,19 @@ Datei: `markierte-frage-beantworten.e2e.mjs` (agent-driven-interactions/18, Fund
 2. „Variante B“ → „Senden“ frei; die Rückmeldung beginnt unter „Senden“, der Klick trifft den Knopf.
 3. „Senden“ mit der Maus → im Profil genau eine Antwort `b` nach den drei Markierungen.
 4. → „Gesendet“ unter der Wahl, „Variante B“ bleibt gewählt; die Rückmeldung beginnt darunter.
+
+## 13. Eine Session in einem neuen Chat fortsetzen
+
+Datei: `in-neuem-chat-fortsetzen.e2e.mjs` (remote-control/07). Die App startet mit `MINIMAP_E2E_KONTEN=1` (Ersatz-Chat, `tests/e2e/build/account-chat.ts`); `afterEach` startet sie ohne neu und löscht das Journal des Chats. Vorauswahl je Zustand, neuer Worktree samt Zustimmung und die Gründe eines gescheiterten Starts prüft `SessionHandoverDialog.test.ts`.
+
+- **Auslöser:** In der Leseansicht einer Session, die woanders läuft, „In neuem Chat fortsetzen“.
+- **Ergebnis:** Ein eigener Chat neben der Leseansicht mit dem Auftrag und den gewählten Teilen als Zitat; die Vorlage bleibt unberührt.
+- **Grenzen:** Transkript auf der Platte, Hauptprozess und IPC, Journal der nativen Sessions, zwei Bereiche im Fenster.
+
+### Journey: Der neue Chat steht mit Auftrag und Zitat neben der Leseansicht, die Vorlage bleibt unberührt
+
+1. Umgebung öffnen, wartende Session öffnen → Leseansicht mit „In neuem Chat fortsetzen“.
+2. „In neuem Chat fortsetzen“ → „Neuer Worktree“ und „Letzte Antwort“ vorgewählt, „Session starten“ gesperrt.
+3. Auftrag schreiben, „Hauptordner“ wählen → „Session starten“ ist frei.
+4. „Session starten“ → der Chat mit Auftrag, Zitat und Antwort neben der Leseansicht.
+5. → Transkript und Eintrag der Vorlage wie vorher, der Auftrag ging an eine neue Session.

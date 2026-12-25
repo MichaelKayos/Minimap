@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest'
 import { absolutePath } from '@src/shared/brands'
 import { extensionToolsHost } from '@src/main/adapters/extension-tools/host'
 import { studioToolHost } from '@src/main/adapters/studio-tool/host'
-import { newSessionArguments } from '@src/shared/claude/claude-cli'
+import { backgroundArgs } from '@tests/fakes/background-args'
 import { EXTENSION_ALLOWED_TOOLS, extensionToolsMcpConfig } from '@src/shared/extension-tools/tools'
 
 const folder = absolutePath(join('/daten', 'extension-tools'))
@@ -38,7 +38,7 @@ describe('Befehl der MCP-Prozesse im Paket (Spec-Review P1-9)', () => {
     const toolConfigs = [
       { server: 'extensions' as const, config: '/c.json', allowedTools: [...EXTENSION_ALLOWED_TOOLS] }
     ]
-    expect(newSessionArguments({ folder: '', toolConfigs }).slice(0, 4)).toEqual([
+    expect(backgroundArgs({ folder: '', toolConfigs }).slice(0, 4)).toEqual([
       '--bg',
       '--mcp-config',
       '/c.json',

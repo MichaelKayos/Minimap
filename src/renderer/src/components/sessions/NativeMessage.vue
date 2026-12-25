@@ -27,7 +27,7 @@ const emit = defineEmits<{ copy: [text: string]; quote: [text: string]; restore:
 const editing = defineModel<boolean>('editing', { required: true })
 const messages = useMessages()
 const t = computed(() => messages.value.nativeChat)
-const open = useOpenFile()
+const open = useOpenFile({ fromTerminal: true })
 const saved = ref<string>()
 const saving = ref(false)
 const excerpt = ref<string>()

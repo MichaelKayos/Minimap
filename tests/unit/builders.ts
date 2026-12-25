@@ -5,7 +5,11 @@
  */
 import { activate, single, split, type Content } from '../../src/renderer/src/frame/layout'
 import type { View } from '../../src/renderer/src/frame/view-history'
+import type { Frame } from '../../src/renderer/src/frame/main-view'
+import type { Tab, Tabs } from '../../src/renderer/src/frame/tabs'
 import { entryPath } from '../../src/shared/brands'
+import type { StoredLayout } from '../../src/shared/contract/stored-layout'
+import { rememberedTabs, type StoredTabs } from '../../src/shared/contract/stored-tabs'
 import { sid, sids } from '../fakes/session-id'
 import type { Session } from '../../src/shared/session'
 import type { Feature, Ticket, WorkflowSnapshot } from '../../src/shared/workflow/model'
@@ -24,6 +28,34 @@ export function openView(
   const layout = beside ? split(single('p1', base), 'p1', beside.side, 'p2', beside.content) : single('p1', base)
   const active = beside?.active === 'base' ? activate(layout, 'p1') : layout
   return { kind: 'open', layout: active, ...(via ? { via } : {}) }
+}
+
+/** Was `app.layout` für einen alten Eintrag (Fassung 1) mit `layout` liefert (app-rahmen/95). */
+export const legacyEntry = (layout: StoredLayout, missing: string[] = []) => ({ ...rememberedTabs(layout)!, missing })
+
+/** Gemerkte Tabs (app-rahmen/95): das Raster im losen Tab und dahinter der unbenannte Workspace-Tab mit `layout`. */
+export const behindGrid = (layout: StoredLayout, front = 0): StoredTabs => ({
+  version: 2,
+  tabs: [
+    { kind: 'loose', view: { kind: 'page', page: { kind: 'grid' } } },
+    { kind: 'workspace', layout, number: 1 }
+  ],
+  front,
+  workspace: 1
+})
+
+/**
+ * Ein Stand des Hauptbereichs (app-rahmen/92): die Tabs in dieser Reihenfolge mit IDs ab 0, vorn `front`. Der
+ * zuletzt benutzte Workspace-Tab ist der vordere, wenn er einer ist, sonst der erste Workspace-Tab.
+ */
+export function frameOf(
+  list: readonly (Pick<Tab, 'kind' | 'view'> & { workspaceId?: string })[],
+  { front = 0, paneCount = 9 }: { front?: number; paneCount?: number } = {}
+): Frame {
+  const tabs = list.map((tab, id) => ({ id, ...tab }))
+  const workspace = tabs[front]?.kind === 'workspace' ? front : tabs.find(({ kind }) => kind === 'workspace')?.id
+  const state: Tabs = { list: tabs, front, next: tabs.length, ...(workspace !== undefined && { workspace }) }
+  return { tabs: state, paneCount }
 }
 
 /** Felder zum Überschreiben; die IDs als Text, die Marke setzt der Baustein (`sid`). */
@@ -96,6 +128,7 @@ export function feature({ path = '.scratch/alpha', sessions = [], ...fields }: F
     epic: '',
     specHash: '',
     autopilot: false,
+    fastlane: false,
     ...fields
   }
 }

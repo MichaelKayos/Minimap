@@ -27,6 +27,7 @@ function sampleInbox({ answer }: FakeTransport): void {
 function inboxDefaults({ answer }: Pick<FakeTransport, 'answer'>): void {
   const { inbox } = contract
   answer(inbox.deferrals, () => ({ revision: 0, entries: {} }))
+  answer(inbox.questionFailures, () => ({}))
   answer(inbox.search, () => [])
   answer(inbox.viewMemory, initialMemory)
   answer(inbox.updateView, () => true)

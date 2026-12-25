@@ -1,13 +1,16 @@
 name: Electron E2E
 
-# Die E2E-Suite außerhalb der Pull-Request-Prüfung (infrastructure/22, infrastructure/23, ADR 0023). Bei jedem Pull Request läuft
+# Der Nachtlauf (testarchitektur/105): der eine geplante Lauf je Nacht, nur bei neuem Stand von main, und die E2E-Suite außerhalb der Pull-Request-Prüfung (infrastructure/22, infrastructure/23, ADR 0023). Bei jedem Pull Request läuft
 # sie nur unter Linux, als Job „E2E (Linux)“ in checks.yml: Die Fake-Stufe ersetzt Plattform, `claude` und Terminal und
 # prüft darum auf jedem System dasselbe. Was ein System eigen hat, prüft der Job „Plattform“ in checks.yml.
+# Der Name bleibt „Electron E2E“: „Nachtlauf melden“ und nachstarten.yml hören auf ihn.
 # Hier laufen:
 # - nachts auf main alle drei Systeme, die README-Screenshots unter macOS und der Rauchtest im Browser unter macOS
-#   (`test:web`, Chromium und WebKit; Schrift und Layout sind Sache des Systems, testarchitektur/23);
-# - von Hand Linux, mit `systeme: alle` auch macOS, Windows und der Rauchtest;
-# - bei einem bereiten Pull Request mit dem Label `alle-systeme` macOS, Windows und der Rauchtest. Ohne das Label
+#   (`test:web`, Chromium und WebKit; Schrift und Layout sind Sache des Systems, testarchitektur/23), dazu aus checks.yml
+#   (`teil: nacht`) Plattform-Suite, PTY und Paket unter Windows und macOS, die Probe „Entfernen“ und Node 26, und die Mutationstests (testarchitektur/106);
+# - von Hand Linux, mit `systeme: alle` alles außer Screenshots, Zeiten und
+#   Mutationstests, die es mit `mutation: <Minuten>` gibt;
+# - bei einem bereiten Pull Request mit dem Label `alle-systeme` macOS, Windows, der Rauchtest und die Plattform-Jobs. Ohne das Label
 #   startet ein Pull Request hier keinen Job.
 # Vor einem Beta-Release ruft pakete.yml nicht diesen Workflow, sondern electron-e2e-plattform.yml je System selbst auf
 # (release-workflow/07): Jedes Paket wartet nur auf den Strang seines Systems.
@@ -19,8 +22,9 @@ on:
     # `labeled`: Das Label `alle-systeme` startet macOS und Windows, ohne auf einen neuen Push zu warten.
     types: [opened, synchronize, reopened, ready_for_review, labeled]
   schedule:
-    # 01:23 UTC: nach den nächtlichen Prüfungen (checks.yml, 00:41), vor dem Flake-Lauf (flakes.yml, 02:17).
-    - cron: '23 1 * * *'
+    # 20:23 UTC: GitHub startete die Läufe im Dezember 2026 fünf bis sechs Stunden zu spät. So enden sie auch dann vor
+    # 6 Uhr UTC, und pünktlich beginnen sie nach dem Arbeitstag.
+    - cron: '23 20 * * *'
   workflow_dispatch:
     inputs:
       systeme:
@@ -35,6 +39,10 @@ on:
         type: choice
         options: [wiederholung, an, aus]
         default: wiederholung
+      mutation:
+        description: Minuten für die Mutationstests (testarchitektur/106), 0 heißt keine
+        type: string
+        default: '0'
 
 permissions:
   contents: read
@@ -47,13 +55,39 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Erstes Tor (infrastructure/18): Format, oxlint, fallow ohne Coverage und Typprüfung auf Linux. Alle übrigen Jobs warten darauf.
-  schnellpruefung:
-    name: Schnellprüfung
+  # Hat der Stand von main schon einen grünen Nachtlauf, endet der Lauf hier (testarchitektur/105). Sonst und bei jedem anderen
+  # Auslöser meldet der Job `neu`. Dieselbe Bedingung wie früher am ersten Tor: Ohne Label startet ein Pull Request nichts.
+  stand:
+    name: Neuer Stand
     if: >-
       github.event_name != 'pull_request' || (!github.event.pull_request.draft && (
         (github.event.action == 'labeled' && github.event.label.name == 'alle-systeme') ||
         (github.event.action != 'labeled' && contains(github.event.pull_request.labels.*.name, 'alle-systeme'))))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      neu: ${{ steps.stand.outputs.neu }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      # Kein npm ci: Das Skript braucht nur Node und `gh`.
+      - id: stand
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node scripts/nachtlauf/noetig.mjs > stand.txt
+          tee -a "$GITHUB_OUTPUT" < stand.txt
+
+  # Erstes Tor (infrastructure/18): Format, oxlint, fallow ohne Coverage und Typprüfung auf Linux. Alle übrigen Jobs warten darauf.
+  schnellpruefung:
+    name: Schnellprüfung
+    needs: stand
+    if: needs.stand.outputs.neu == 'true'
     uses: ./.github/workflows/schnellpruefung.yml
 
   linux:
@@ -106,6 +140,21 @@ jobs:
       screenshots: ${{ github.event_name == 'schedule' }}
       trace: ${{ inputs.trace || 'wiederholung' }}
 
+  # Was der Push auf main nicht fährt (testarchitektur/104, testarchitektur/105): Plattform-Suite, PTY und Paket unter Windows und macOS, die
+  # Probe „Entfernen“ und Node 26.
+  pruefungen:
+    name: Prüfungen
+    needs: schnellpruefung
+    if: >-
+      github.event_name == 'schedule' ||
+      (github.event_name == 'workflow_dispatch' && inputs.systeme == 'alle') ||
+      (github.event_name == 'pull_request' && !github.event.pull_request.draft && (
+        (github.event.action == 'labeled' && github.event.label.name == 'alle-systeme') ||
+        (github.event.action != 'labeled' && contains(github.event.pull_request.labels.*.name, 'alle-systeme'))))
+    uses: ./.github/workflows/checks.yml
+    with:
+      teil: nacht
+
   # Rauchtest im Browser gegen `dev:web` (tests/web/): unter Linux brach eine Leiste bei 200 % um (testarchitektur/23), darum
   # unter macOS. 170 Fälle mit einem Worker brauchen gut 10 Minuten; im Pull Request nur mit dem Label.
   browser:
@@ -140,6 +189,40 @@ jobs:
           path: artifacts/web/**/trace.zip
           if-no-files-found: ignore
           retention-days: 7
+
+  # Mutationstests für src/shared und src/main/ports (testarchitektur/106): Datei für Datei, zuletzt geänderte zuerst, bis die Zeit
+  # um ist. Der Stand liegt im Cache, die nächste Nacht macht dort weiter; er wird auch nach einem roten Lauf gesichert.
+  # Rot nur, wenn Stryker scheitert, nie wegen eines niedrigen Werts. Kein Teil von „CI grün“ und nie im Pull Request.
+  mutation:
+    name: Mutationstests
+    needs: schnellpruefung
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.mutation != '0')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      TZ: Etc/UTC
+    steps:
+      # Mit Geschichte für die Zeit der letzten Änderung, ohne Inhalte alter Dateien.
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          filter: blob:none
+      - uses: ./.github/actions/setup
+      - uses: actions/cache/restore@v6
+        with:
+          path: reports/mutation/stand.json
+          key: mutation-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: mutation-
+      - run: node scripts/nachtlauf/mutation.mjs --minuten="$MINUTEN"
+        shell: bash
+        env:
+          MINUTEN: ${{ inputs.mutation || '90' }}
+      - uses: actions/cache/save@v6
+        if: always()
+        with:
+          path: reports/mutation/stand.json
+          key: mutation-${{ github.run_id }}-${{ github.run_attempt }}
 
   # Zeiten je Spec-Datei nachziehen (testarchitektur/70): Nachts, nach dem grünen Linux-Strang, bildet der Job aus den Berichten
   # der drei Teile (`fake-<i>-result.json` in ihren Diagnose-Artefakten) neue Zeiten, je Datei der Median aus alter Zeit

@@ -15,6 +15,7 @@ const probePage = 'probe-page' as SimplePage
 async function withProbe() {
   vi.resetModules()
   vi.doMock('@src/shared/plugins', async () => (await import('@tests/support/ribbon-probe')).withRibbonProbe())
+  vi.doMock('@src/shared/plugins/messages', async () => (await import('@tests/support/ribbon-probe')).withProbeTexts())
   const { ribbonProbeRenderer } = await import('@tests/support/ribbon-probe-renderer')
   const { slotsByPlugin } = await import('@src/renderer/src/plugins/define')
   return {
@@ -36,6 +37,7 @@ const mounted: VueWrapper[] = []
 afterEach(() => {
   mounted.splice(0).forEach((wrapper) => wrapper.unmount())
   vi.doUnmock('@src/shared/plugins')
+  vi.doUnmock('@src/shared/plugins/messages')
 })
 
 describe('Rechte Seitenleiste einer Seite einer Erweiterung (`pageAside`, erweiterungen/30)', () => {

@@ -6,7 +6,7 @@
  *
  * Reine Logik ohne Vue. Jede Funktion liefert eine neue Anordnung; gibt es
  * nichts zu tun, dieselbe (dasselbe Objekt). IDs neuer Felder vergibt der
- * Aufrufer (`stores/view.ts`), nie dieses Modul.
+ * Aufrufer (`stores/view-frame.ts`), nie dieses Modul.
  */
 import type { PaneId } from '../../../shared/pane'
 import type { SessionId } from '../../../shared/brands'
@@ -545,7 +545,7 @@ export function structureKey(layout: Layout): string {
 }
 
 /** Dasselbe in einem Feld: dieselbe Datei, Shell oder Session, diese als Terminal oder Leseansicht. */
-function sameThing(a: Content, b: Content): boolean {
+export function sameThing(a: Content, b: Content): boolean {
   if (a.kind === 'session') return b.kind === 'session' && a.id === b.id
   return sameContent(a, b)
 }

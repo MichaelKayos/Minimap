@@ -1,5 +1,6 @@
 import { computed, onMounted, ref, shallowRef, watch } from 'vue'
 import { sameTarget, targets } from '../../../shared/provider-settings'
+import { isCallRefusal } from '../../../shared/cli-calls/types'
 import type { ProviderOffer } from '../../../shared/sessions/provider-offer'
 import type { ProviderTarget } from '../../../shared/sessions/provider-target'
 import { api } from '../app/api'
@@ -7,7 +8,9 @@ import { useProviderSettingsStore } from '../stores/provider-settings'
 import { useSettingsStore } from '../stores/settings'
 import { useStartupStore } from '../stores/startup'
 import type { DialogPreset } from '../sessions/dialog-preset'
+import { useCodexSignedOut } from './use-codex-sign-in'
 import { useMessages } from './use-i18n'
+import { readQuotaForStart } from './use-provider-quota'
 
 function key(target: ProviderTarget) {
   if (sameTarget(target, targets.background) || sameTarget(target, targets.chat)) return target.kind
@@ -22,12 +25,11 @@ export function useSessionTarget(preset?: DialogPreset) {
   const kind = ref<string>(settings.values.preferredSessionKind)
   const loaded = ref(false)
   const offer = shallowRef<ProviderOffer>()
-  const choices = computed(() =>
-    store.choices.filter((item) => store.current?.direct || !sameTarget(item, targets.direct))
-  )
+  const choices = computed(() => store.choices)
   const selected = computed(() => choices.value.find((target) => key(target) === kind.value))
   const native = computed(() => kind.value === 'native' || selected.value?.kind === 'native')
   const direct = computed(() => !!selected.value && sameTarget(selected.value, targets.direct))
+  const signedOut = useCodexSignedOut(direct)
   async function load() {
     loaded.value = false
     try {
@@ -50,6 +52,7 @@ export function useSessionTarget(preset?: DialogPreset) {
     }
   }
   onMounted(load)
+  onMounted(() => void readQuotaForStart())
   const enabled = computed(
     () => loaded.value && store.current && selected.value && !store.current.disabled.includes(selected.value.instanceId)
   )
@@ -70,10 +73,11 @@ export function useSessionTarget(preset?: DialogPreset) {
     if (!enabled.value) return words.value.blocked
     if (native.value) return ''
     if (!offer.value) return words.value.waiting
-    if ('value' in offer.value) return words.value.installed
+    if ('value' in offer.value) return signedOut.value ? words.value.codexSignedOut : words.value.installed
     if (offer.value.reason === 'checking') return words.value.waiting
     if (offer.value.reason === 'permission-required') return t.value.failures.common.executionDenied
     if (offer.value.reason === 'not-installed') return words.value.missing
+    if (isCallRefusal(offer.value.reason)) return t.value.failures.refusals[offer.value.reason]
     if (offer.value.reason === 'incompatible') return words.value.incompatible
     return words.value.blocked
   })

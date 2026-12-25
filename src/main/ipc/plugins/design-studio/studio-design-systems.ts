@@ -149,11 +149,8 @@ export function routeStudioDesignSystems(router: AppRouter, parts: StudioDesignS
   }
 
   function forgetAssignment(environment: AbsolutePath, record: string): void {
-    try {
-      assignments.assign(environment, record, undefined)
-    } catch (error) {
-      parts.log.error('Designsystem: Zuordnung vergessen', error)
-    }
+    const outcome = assignments.assign(environment, record, undefined)
+    if (outcome === 'failed') parts.log.error('Designsystem: Zuordnung vergessen', outcome)
   }
 
   const area = router.area(studioDesignSystems, {

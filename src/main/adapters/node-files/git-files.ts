@@ -6,7 +6,8 @@ import { bareHead } from './bare-head'
 import { constants } from 'node:fs'
 import { copyFile, rmdir, lstat, mkdir, readdir, readFile, realpath, stat } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
-import { absolutePath } from '../../../shared/brands'
+import { absolutePath, childEntry, ROOT_ENTRY } from '../../../shared/brands'
+import { environmentFiles } from './text-files'
 import { containsPath, isRelativeInside } from '../../../shared/path-containment'
 import type { FileCopy, FileStart, GitFiles, PlainCopy, PreparationFiles, WorktreeFiles } from '../../ports/git-files'
 import { pathPlatform } from '../platform'
@@ -88,6 +89,15 @@ async function targetInside(root: string, relative: string): Promise<string | un
 }
 
 export const nodeGitFiles: GitFiles & WorktreeFiles & PreparationFiles = {
+  async replaceConflict(root, path, before, after, validate) {
+    const entry = childEntry(ROOT_ENTRY, ...path.split('/'))
+    if (!entry || !(await targetInside(root, path))) return false
+    const result = await environmentFiles.update(absolutePath(root), entry, async (current) => {
+      if (current !== before || !(await validate())) return undefined
+      return after
+    })
+    return !('reason' in result) && result.written
+  },
   async detachModules(root) {
     if (pathPlatform !== 'win32') return true
     const modules = join(root, 'node_modules')

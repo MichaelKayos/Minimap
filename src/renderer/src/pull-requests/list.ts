@@ -1,4 +1,6 @@
-import type { PullRequest } from '../../../shared/pull-requests'
+import { prReference } from '../../../shared/pr-platform'
+import { isBlocked, isInReview, isMine } from '../../../shared/pull-request-view'
+import type { PrInspection, PullRequest } from '../../../shared/pull-requests'
 
 export function shift(ids: readonly string[], id: string, to: number): string[] | undefined {
   const from = ids.indexOf(id)
@@ -38,16 +40,39 @@ type FilterRule = (p: PullRequest, login: string | null) => boolean
 const filtersByName: Record<Filter, FilterRule> = {
   all: () => true,
   favorites: (p) => p.favorite,
-  mine: (p, login) => login !== null && (p.assignees.includes(login) || p.github?.author === login),
-  participating: (p, login) => login !== null && !!p.github?.labels.includes('contributor:' + login),
-  review: (p) => p.stage === 'in-review' || !!p.github?.labels.includes('ready-for-feedback'),
-  local: (p) => !p.github,
-  blocked: (p) => p.blockers.length > 0 || !!p.github?.labels.includes('blocked')
+  mine: isMine,
+  participating: (p, login) => login !== null && !!p.platform?.labels.includes('contributor:' + login),
+  review: isInReview,
+  local: (p) => !p.platform,
+  blocked: isBlocked
 }
+
+/** Das GitHub-Kontrollzentrum zeigt und zählt keine PRs einer anderen Plattform; unveröffentlichte gehören dazu. */
+export const forGithub = (p: PullRequest): boolean => !p.platform || p.platform.kind === 'github'
 
 export function matchesFilter(p: PullRequest, filter: Filter, login: string | null) {
   return filtersByName[filter](p, login)
 }
-export function nameOf(pr: PullRequest) {
-  return (pr.github ? '#' + pr.github.number + ' ' : '') + pr.title
+export function nameOf(pr: Pick<PullRequest, 'title' | 'platform'>) {
+  return (pr.platform ? prReference(pr.platform) + ' ' : '') + pr.title
+}
+/** Einheitliche Zustandswörter auf der PR-Seite und in beiden Kontrollzentren. */
+export function prState(pr: PullRequest) {
+  if (pr.merged) return 'merged'
+  if (pr.closed) return 'closed'
+  if (!pr.platform) return 'unpublished'
+  return pr.platform.draft ? 'draft' : 'open'
+}
+
+export function matchesRequest(pr: PullRequest, query: string, context = '') {
+  const text = [nameOf(pr), ...pr.assignees, context, pr.branch, pr.platform?.repository, pr.platform?.author].join(' ')
+  return text.toLowerCase().includes(query.trim().toLowerCase())
+}
+
+/** Das Ergebnis der Checks als Wort im Katalog; `undefined`, wenn nur der lokale Vergleich da ist. */
+export function checksResult({ checks, checksPassed, onlyLocal, remoteProblem }: PrInspection) {
+  if (onlyLocal || remoteProblem) return undefined
+  if (checksPassed === undefined) return 'ciUnknown'
+  if (checksPassed) return 'ciReady'
+  return checks.length > 0 ? 'ciOpen' : 'ciNone'
 }

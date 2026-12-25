@@ -31,13 +31,7 @@
     "-c",
     "model_providers.openai_chatgpt_plan.stream_max_retries=0",
     "-c",
-    "features.shell_tool=true",
-    "-c",
-    "mcp_servers.minimap.command=\"C:\\\\Minimap\\\\Minimap.exe\"",
-    "-c",
-    "mcp_servers.minimap.args=[\"--minimap-mcp-server=minimap\"]",
-    "-c",
-    "mcp_servers.minimap.env_vars=[\"MINIMAP_AGENT_TOKEN\",\"MINIMAP_AGENT_DOOR\"]"
+    "features.shell_tool=true"
   ],
   "cwd": "<home>",
   "inheritsAll": false,

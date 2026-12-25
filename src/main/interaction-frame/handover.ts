@@ -9,7 +9,7 @@
  */
 import { createHash } from 'node:crypto'
 import * as v from 'valibot'
-import type { AbsolutePath } from '../../shared/brands'
+import { absolutePathSchema, type AbsolutePath } from '../../shared/brands'
 import { frameQuestionOf } from '../../shared/interactions/frame-question'
 import { ownsNow, type HandoverTarget } from '../../shared/interactions/handover'
 import { handoverNotice, type HandoffHeadings, type NoticeWords } from '../../shared/interactions/handover-notice'
@@ -61,9 +61,8 @@ function keyOf(interaction: Interaction, recipient: HandoverRecipient): string {
 }
 
 /** Die Umgebung einer gespeicherten Frage, wie der Controller sie führt (wie `document-adoption.ts`). */
-const rootSchema = v.pipe(v.string(), v.nonEmpty(), v.brand('AbsolutePath'))
 const environmentOf = (interaction: Interaction): AbsolutePath | undefined => {
-  const read = v.safeParse(rootSchema, interaction.owner.environmentId)
+  const read = v.safeParse(absolutePathSchema, interaction.owner.environmentId)
   return read.success ? read.output : undefined
 }
 

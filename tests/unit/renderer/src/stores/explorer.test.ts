@@ -98,7 +98,7 @@ describe('Ziel im Explorer zeigen (app-rahmen/65, 68, 75)', () => {
 
   it('verlässt die Seite Einstellungen, deren Gliederung sonst statt des Explorers stünde', async () => {
     const view = useViewStore()
-    await view.navigate([{ type: 'park' }, { type: 'page', kind: 'settings' }])
+    await view.navigate({ type: 'page', kind: 'settings' })
     expect(view.page).toBe('settings')
     useExplorerStore().showEntry('docs')
     await vi.waitFor(() => expect(view.page).not.toBe('settings'))

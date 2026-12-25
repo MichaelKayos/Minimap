@@ -3,6 +3,12 @@ export const gitSync = {
   fetch: 'Fetch',
   pull: 'Pull',
   push: 'Push',
+  through: {
+    title: 'Bis zu diesem Commit pushen?',
+    action: 'Bis hier pushen',
+    body: (hash: string, target: string) =>
+      `Überträgt ${hash} und seine noch fehlenden Vorfahren nach ${target}. Spätere Commits bleiben lokal. Kein Force Push.`
+  },
   pullCount: (count: number) => (count > 0 ? `Pull (${count})` : 'Pull'),
   pushCount: (count: number) => (count > 0 ? `Push (${count})` : 'Push'),
   pushUpstream: 'Push (Upstream setzen)',

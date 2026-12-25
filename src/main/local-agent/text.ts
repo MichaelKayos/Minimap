@@ -15,24 +15,35 @@ const splitLines = (text: string): string[] => {
   return lines
 }
 
+/** Die ersten Zeilen, die zusammen in `most` Zeichen passen, mindestens eine; ohne Grenze alle. */
+export function fitting(lines: readonly string[], most = Infinity): string[] {
+  let used = 0
+  const end = lines.findIndex((line, index) => (used += line.length + 1) > most && index > 0)
+  return lines.slice(0, end === -1 ? lines.length : end)
+}
+
 const clipped = (line: string): string =>
   line.length > OWN_TOOL_LIMITS.lineLength ? `${line.slice(0, OWN_TOOL_LIMITS.lineLength)}…` : line
 
 /**
  * Die Zeilen eines Ausschnitts ab `offset` (ab 1), jede mit ihrer Nummer und einem Tab davor. Bleibt etwas übrig,
  * sagt eine letzte Zeile, wie es weitergeht, mit der Zahl aller Zeilen, wenn sie bekannt ist. Eine leere Datei
- * ergibt einen Hinweis statt nichts. Die Hinweise kommen aus dem Katalog (`ollama.result.*`) in der Sprache `text`.
+ * ergibt einen Hinweis statt nichts. `most`: so viele Zeichen höchstens. Die Hinweise kommen aus dem Katalog (`ollama.result.*`) in der Sprache `text`.
  */
 export function numberedLines(
   range: LineRange,
   offset = 1,
-  text: PromptTextOf = catalogueTexts('en')
+  text: PromptTextOf = catalogueTexts('en'),
+  most?: number
 ): string | Refused<'offset-out-of-range'> {
   if (range.total === 0) return offset === 1 ? text('ollama.result.empty-file') : { reason: 'offset-out-of-range' }
   if (range.lines.length === 0) return { reason: 'offset-out-of-range' }
-  const last = offset - 1 + range.lines.length
-  const body = range.lines.map((line, index) => `${offset + index}\t${clipped(line)}`)
-  if (range.more) {
+  const body = fitting(
+    range.lines.map((line, index) => `${offset + index}\t${clipped(line)}`),
+    most
+  )
+  const last = offset - 1 + body.length
+  if (range.more || body.length < range.lines.length) {
     const values = { from: String(offset), to: String(last), next: String(last + 1) }
     body.push(
       range.total === undefined

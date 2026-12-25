@@ -8,7 +8,7 @@ import { computed } from 'vue'
 import type { AgentProviderId } from '../../../../shared/agent-provider'
 import { modelAliases, models, type SessionModel } from '../../../../shared/new-session'
 import { useMessages } from '../../composables/use-i18n'
-import { useGeminiModels } from '../../composables/use-gemini-models'
+import { useOfferedModels } from '../../composables/use-offered-models'
 import { modelValue, providerValue } from '../../workflow/template-tab'
 
 const props = defineProps<{
@@ -24,7 +24,7 @@ const t = useMessages()
 const words = computed(() => t.value.workflow.templates.manage)
 
 const claudeOptions = models.map((value) => ({ value, label: modelAliases[value].name }))
-const offered = useGeminiModels(() => props.provider === 'gemini')
+const offered = useOfferedModels(() => (props.provider === 'gemini' ? 'gemini' : undefined))
 const modelOptions = computed(() => {
   const geminiModelChoices = offered.value.map((value) => ({ value, label: value }))
   const base =

@@ -61,6 +61,7 @@ export declare function blockersOf(
 ): Blocker[]
 export declare function idFor(branch: string, seed: unknown): string
 export declare function idMarker(id: string): string
+export declare function emptyDescription(template: string): string
 export declare function idFromBody(body: string | null | undefined): string | null
 export declare function stageOf(labels: string[]): Stage | null
 export declare function newMeta(input: {
@@ -83,6 +84,7 @@ export declare function updateMeta(
   pr: Record<string, unknown> | null,
   options: UpdateOptions
 ): PrMeta
+export declare function newerVersion(text: string): number | null
 export declare function parseRecord(text: string): ParsedRecord | null
 export declare function addLine(sections: string, section: string, line: string): string
 export declare function mirrorOf(

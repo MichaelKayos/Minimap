@@ -1,0 +1,18 @@
+[
+  {
+    "launcher": "run",
+    "args": [
+      "--bg",
+      "--resume",
+      "b0cd45e0-0e91-4775-ac6e-a02cfaec1cb4",
+      "--",
+      "Mach weiter."
+    ],
+    "env": {
+      "MINIMAP_WORKTREE": "wt",
+      "MINIMAP_WORKTREE_BRANCH": "feature/x",
+      "MINIMAP_WORKTREE_BASE": "main"
+    },
+    "cwd": "/projekt"
+  }
+]

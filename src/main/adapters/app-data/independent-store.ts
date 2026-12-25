@@ -9,6 +9,7 @@ import { asObject } from '../../../shared/util/as-object'
 import { parsedJson } from '../../../shared/workflow/repo-config'
 import { type IndependentSwitch } from '../../../shared/workflow/independent-review'
 import { APP_FILES, type AppData } from '../../ports/app-data'
+import { writeFailure } from '../../ports/stored-content'
 
 const file = APP_FILES.independentReviews
 /** So lange bleibt ein Eintrag ohne neuen Lauf erhalten. */
@@ -36,7 +37,7 @@ export function createIndependentStore(appData: AppData, now = Date.now) {
   const switches = new Map<AbsolutePath, { on: boolean; at: number }>()
 
   function readSwitch(root: AbsolutePath) {
-    const data = appData.readChecked(file)
+    const data = appData.read(file)
     const on = data.ok && data.value?.[root] === true
     switches.set(root, { on, at: now() })
     return on
@@ -48,33 +49,22 @@ export function createIndependentStore(appData: AppData, now = Date.now) {
   }
   function setEnabled(root: AbsolutePath, on: boolean): IndependentSwitch {
     switches.delete(root)
-    try {
-      if (!appData.readChecked(file).ok) return { reason: 'unreadable' }
-      appData.setKey(file, root, on)
-      return readSwitch(root) === on ? { enabled: on } : { reason: 'unsaved' }
-    } catch {
-      return { reason: 'unsaved' }
-    }
+    if (!appData.read(file).ok) return { reason: 'unreadable' }
+    const saved = appData.setKey(file, root, on).ok
+    return saved && readSwitch(root) === on ? { enabled: on } : { reason: 'unsaved' }
   }
   function read(root: AbsolutePath, path: string): { ok: false } | { ok: true; value: ReviewEntry | undefined } {
-    const data = appData.readChecked(file)
+    const data = appData.read(file)
     if (!data.ok) return { ok: false }
     const found = v.safeParse(entry, data.value?.[reviewKey(root, path)])
     return { ok: true, value: found.success ? found.output : undefined }
   }
   function write(root: AbsolutePath, path: string, value: Omit<ReviewEntry, 'at'>) {
-    if (!appData.readChecked(file).ok) return false
     const at = now()
-    let written = false
-    appData.update(
-      file,
-      (current) => {
-        written = true
-        return pruned(current, reviewKey(root, path), { ...value, at }, at)
-      },
-      { onCorrupt: 'preserve' }
-    )
-    return written
+    const written = appData.update(file, (current) => pruned(current, reviewKey(root, path), { ...value, at }, at), {
+      onCorrupt: 'preserve'
+    })
+    return !writeFailure(written)
   }
   /** Gibt es für diese Fassung schon einen fertigen Bericht? Nur er sperrt einen weiteren Lauf. */
   function done(root: AbsolutePath, path: string, revision: string) {

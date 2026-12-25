@@ -70,7 +70,7 @@ describe('Komponentenbibliothek (Ticket 59)', () => {
       reason: 'limit_exceeded'
     })
     const broken = createComponentLibrary({
-      stored: interactionProfileOf(failingAppData({ read: new Error('io'), write: new Error('voll') })).components,
+      stored: interactionProfileOf(failingAppData({ read: 'io', write: 'io' })).components,
       sameEnvironment: () => true
     })
     expect(broken.save('/p', 'k-1', definition)).toEqual({ reason: 'unavailable' })

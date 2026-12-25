@@ -174,7 +174,8 @@
 }
 
 /* Ein ungültiger Wert: roter Rahmen, der Bereich als Wort davor; geschrieben wird nichts (Critique Runde 2, F3). */
-.settings-row-control .state.error {
+.settings-row-control .state.error,
+.heading-end > .state.error {
   color: var(--red);
 }
 

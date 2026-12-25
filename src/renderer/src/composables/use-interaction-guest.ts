@@ -1,7 +1,8 @@
-import { onScopeDispose, ref, watch } from 'vue'
+import { computed, onScopeDispose, ref, watch } from 'vue'
 import type { Failure } from '../../../shared/failure'
 import type { GuestEnd } from '../../../shared/interactions/frame'
 import { useInteractionsStore } from '../stores/interactions'
+import { useWhiteboardStore } from '../stores/whiteboard'
 
 /**
  * Der Gast einer Frage im App-Rahmen (agent-driven-interactions/04): öffnet ihn
@@ -14,6 +15,7 @@ import { useInteractionsStore } from '../stores/interactions'
  * holt der Rahmen von selbst zurück, sobald er sichtbar ist (`hidden`), mit seinem Checkpoint. Einen
  * abgestürzten oder beendeten lädt erst der Nutzer neu. Ein Baustein eines Kurztyps hat keinen Gast: `open`
  * zeigt ihn nur in diesem Fenster (`local`, Ticket 11), Sperre und Übernahme bleiben dieselben.
+ * `covered`: Das Whiteboard liegt darüber, der Rahmen verbirgt den Gast.
  */
 export function useInteractionGuest(
   interactionId: () => string,
@@ -57,5 +59,9 @@ export function useInteractionGuest(
   )
   onScopeDispose(() => store.closeGuest(interactionId()))
 
-  return { tabId, local, failure, open, lose }
+  // Die native Ansicht läge über dem Whiteboard und nähme seine Klicks (app-whiteboards/04).
+  const whiteboard = useWhiteboardStore()
+  const covered = computed(() => whiteboard.shown)
+
+  return { tabId, local, failure, covered, open, lose }
 }

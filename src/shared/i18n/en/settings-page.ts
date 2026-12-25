@@ -19,6 +19,7 @@ export const settingsPage: SettingsPageMessages = {
     documents: 'Documents',
     'environment-file': 'Folder',
     providers: 'Defaults',
+    accounts: 'Accounts',
     connections: 'Connections and diagnosis',
     calls: 'Invocation',
     ollama: providerSettings.ollama,

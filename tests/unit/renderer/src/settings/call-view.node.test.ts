@@ -1,22 +1,22 @@
 /**
  * Reine Logik des Teils „Aufruf“ (cli-aufrufe/10): Wege je Anbieter, Name, Zustand und Bedienelement eines Eintrags,
- * Lockerung, Wörter der Vorschau, Eingabe der Zusatzargumente, Zeilen der Zusatzvariablen ohne geheime Werte (Q22),
+ * Wörter der Vorschau, Eingabe der Zusatzargumente, Zeilen der Zusatzvariablen ohne geheime Werte (Q22),
  * nur lesende Wege (Q19) und der feste Modus auf `--bg` (Q28).
  */
 import { describe, expect, it } from 'vitest'
 import { CLI_CALL_PATHS, cliCallPath } from '@src/shared/cli-calls/catalog'
+import { PROGRAM_PROVIDERS } from '@src/shared/cli-calls/overrides'
 import { previewProfiles } from '@src/shared/cli-calls/profile-preview'
 import type { CallEntry } from '@src/shared/cli-calls/types'
 import { cliCallMessages } from '@src/shared/i18n/cli-calls'
 import {
-  CALL_PROVIDERS,
   editorOf,
   entryName,
   entryState,
   fixedState,
   joinWords,
+  keyParts,
   lockedEntries,
-  looseningOf,
   pathName,
   pathsOf,
   rowsOf,
@@ -38,7 +38,7 @@ const entry = (path: string, id: string): CallEntry => {
 
 describe('Wege je Anbieter (Q19)', () => {
   it('zeigt jeden Weg der drei Anbieter, auch Proben, Befehle der Sessions und Kontingent, und keinen von Minimap', () => {
-    const shown = CALL_PROVIDERS.flatMap(pathsOf).map((path) => path.id)
+    const shown = PROGRAM_PROVIDERS.flatMap(pathsOf).map((path) => path.id)
     expect(shown).toEqual(CLI_CALL_PATHS.filter((path) => path.provider !== 'minimap').map((path) => path.id))
     expect(shown).toEqual(expect.arrayContaining(['claude.probe', 'claude.sessions', 'claude.quota', 'codex.probe']))
   })
@@ -46,7 +46,7 @@ describe('Wege je Anbieter (Q19)', () => {
   it('hat für jeden gezeigten Weg einen Namen in de und en', () => {
     for (const language of ['de', 'en'] as const) {
       const names = cliCallMessages[language].cliCalls.view.paths
-      for (const path of CALL_PROVIDERS.flatMap(pathsOf)) expect(pathName(names, path), path.id).not.toBe(path.id)
+      for (const path of PROGRAM_PROVIDERS.flatMap(pathsOf)) expect(pathName(names, path), path.id).not.toBe(path.id)
     }
     expect(pathName(cliCallMessages.de.cliCalls.view.paths, cliCallPath('claude.probe')!)).toBe('Proben')
   })
@@ -65,6 +65,16 @@ describe('Einträge', () => {
     expect(entryName(entry('codex.chat', 'config.windows.sandbox'))).toBe('-c windows.sandbox')
   })
 
+  it('bricht lange Schlüssel nur nach einem Punkt um, nicht mitten im Wort', () => {
+    expect(keyParts('-c model_providers.openai_chatgpt_plan.request_max_retries')).toEqual([
+      '-c model_providers.',
+      'openai_chatgpt_plan.',
+      'request_max_retries'
+    ])
+    expect(keyParts('--setting-sources')).toEqual(['--setting-sources'])
+    expect(keyParts('-c windows.sandbox').join('')).toBe('-c windows.sandbox')
+  })
+
   it('hat Vorgabe, geändert und entfernt als Zustand', () => {
     expect(entryState(undefined)).toBe('default')
     expect(entryState('absent')).toBe('removed')
@@ -78,14 +88,6 @@ describe('Einträge', () => {
     expect(editorOf(entry('claude.chat', 'setting-sources'))).toBe('text')
     expect(textOf({ value: ['a', 'b'] })).toBe('a b')
     expect(textOf('present')).toBe('')
-  })
-
-  it('nennt die Folge nur, wo der Wert die Isolation lockert', () => {
-    const sources = entry('claude.chat', 'setting-sources')
-    expect(looseningOf(sources, undefined)).toBeUndefined()
-    expect(looseningOf(sources, 'absent')).toBe('setting-sources')
-    expect(looseningOf(entry('claude.chat', 'strict-mcp-config'), 'present')).toBeUndefined()
-    expect(looseningOf(entry('claude.chat', 'disable-all-hooks'), { value: 'false' })).toBe('disable-all-hooks')
   })
 
   it('zeigt den Modus auf --bg als fest, auf dem Terminal je Aufruf (Q28)', () => {
@@ -118,6 +120,36 @@ describe('Wörter', () => {
   it('trennt die Eingabe der Zusatzargumente in Wörter und zurück', () => {
     expect(splitWords('--add-dir "../mit leer" \'x y\' --flag')).toEqual(['--add-dir', '../mit leer', 'x y', '--flag'])
     expect(splitWords(joinWords(['a b', '', '--c']))).toEqual(['a b', '', '--c'])
+  })
+
+  it.each([
+    ['-c \'x="a b"\'', ['-c', 'x="a b"']],
+    ['--flag="a b" --x=\'c d\'', ['--flag=a b', '--x=c d']],
+    ['--dir C:\\Mein\\Ordner\\ "C:\\Mit Leer\\"', ['--dir', 'C:\\Mein\\Ordner\\', 'C:\\Mit Leer\\']],
+    ['a""b "" \'\'', ['ab', '', '']],
+    ['5" don\'t', ['5"', "don't"]],
+    ['  ', []]
+  ])('trennt %s wie eine Shell, den Rückstrich wörtlich', (typed, expected) => {
+    expect(splitWords(typed)).toEqual(expected)
+  })
+
+  it.each([
+    ['x="a b"', `'x="a b"'`],
+    ["it's", `"it's"`],
+    ['--add-dir', '--add-dir'],
+    ['C:\\a\\b', 'C:\\a\\b'],
+    [`"a'`, `'"'"a'"`]
+  ])('schreibt das Wort %s als %s', (word, typed) => {
+    expect(joinWords([word])).toBe(typed)
+  })
+
+  it('ergibt jede Folge aus Buchstabe, Leerraum, Anführungszeichen, Rückstrich und = wieder', () => {
+    const signs = ['a', ' ', '"', "'", '\\', '=']
+    let words = ['']
+    for (let length = 0; length < 4; length++)
+      words = ['', ...words.flatMap((word) => signs.map((sign) => word + sign))]
+    for (const word of words) expect(splitWords(joinWords([word, 'x', word])), word).toEqual([word, 'x', word])
+    expect(splitWords(joinWords(words))).toEqual(words)
   })
 })
 

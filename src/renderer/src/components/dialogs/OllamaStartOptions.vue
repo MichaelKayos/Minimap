@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Die Start-Optionen, wenn im Dialog „Neue Session“ Ollama gewählt ist (ollama-integration/08, Entwurf aus dem
 // Clickdummy 03): Zustand von Ollama als Wort (`OllamaStartState.vue`, G19), Modell mit seinen Fähigkeiten (G6),
-// „Denken“ nur bei Modellen mit thinking, aus als Vorgabe (G20).
+// „Denken“ nur bei Modellen, die mit und ohne können, aus als Vorgabe (G20).
 import { computed, watch } from 'vue'
 import { ollamaContextOf, type OllamaModel, type OllamaStatus } from '../../../../shared/sessions/ollama'
 import { currentLocale, useMessages } from '../../composables/use-i18n'
@@ -20,8 +20,10 @@ const settings = useSettingsStore()
 
 const state = computed(() => ollamaStartState(props.status))
 const models = computed(() => props.status.models)
+/** Dann ist nichts vorgewählt, und die leere Wahl braucht ihren Eintrag. */
+const cloudOnly = computed(() => models.value.every((item) => item.cloud))
 const chosen = computed(() => models.value.find((item) => item.name === model.value))
-const canThink = computed(() => chosen.value?.thinking ?? false)
+const canThink = computed(() => (chosen.value?.thinking && !chosen.value.thinksAlways) ?? false)
 
 /** Was das gewählte Modell ausmacht: „Nur Chat“ ohne Werkzeuge hervorgehoben, Größe und Kontext (`num_ctx`, G7). */
 const facts = computed(() => {
@@ -29,6 +31,7 @@ const facts = computed(() => {
   if (!item) return []
   const context = ollamaContextOf(settings.values.ollamaContexts, item.name)
   return [
+    ...(item.cloud ? [{ text: t.value.abilities.cloud, strong: true }] : []),
     ...(item.tools ? [] : [{ text: t.value.abilities.chatOnly, strong: true }]),
     { text: memoryText(item.size), strong: false },
     { text: t.value.context(context.toLocaleString(currentLocale())), strong: false }
@@ -48,7 +51,8 @@ watch(canThink, (able) => {
 })
 
 function abilities(item: OllamaModel): string {
-  return item.tools ? t.value.abilities.tools : t.value.abilities.chatOnly
+  const { tools, chatOnly, cloud } = t.value.abilities
+  return [item.tools ? tools : chatOnly, ...(item.cloud ? [cloud] : [])].join(' · ')
 }
 </script>
 
@@ -59,6 +63,7 @@ function abilities(item: OllamaModel): string {
       <label class="field model">
         <span class="caption">{{ t.model }}</span>
         <select v-model="model" class="ollama-model" :disabled="locked">
+          <option v-if="cloudOnly" value="" disabled>{{ messages.nativeOptions.choose }}</option>
           <option v-for="item in models" :key="item.name" :value="item.name">
             {{ item.name }} — {{ abilities(item) }}
           </option>

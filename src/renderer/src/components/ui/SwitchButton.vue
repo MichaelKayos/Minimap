@@ -11,10 +11,13 @@ const props = defineProps<{
   name?: string | undefined
   detail?: string | undefined
   disabled?: boolean | undefined
+  /** Das Wort sagt nur, wie er steht: Der Name ist dann allein `name`, denn den Zustand nennt schon `aria-checked`. */
+  stateWord?: boolean | undefined
 }>()
 const emit = defineEmits<{ toggle: [on: boolean] }>()
 
-const accessibleName = (): string => [props.label, props.name, props.detail].filter(Boolean).join(' ')
+const accessibleName = (): string =>
+  [!props.stateWord && props.label, props.name, props.detail].filter(Boolean).join(' ')
 
 function flip(): void {
   if (!props.disabled) emit('toggle', !props.on)

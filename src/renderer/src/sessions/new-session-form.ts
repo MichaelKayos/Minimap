@@ -166,6 +166,8 @@ export function isStartShortcut(
 
 /** Ob der Start-Knopf im Dialog „Neue Session“ aktuell gesperrt ist. */
 export function isStartBlocked(state: {
+  /** Das gewählte Konto kann nicht starten (mehrere-konten/08). */
+  accountBlocked: boolean
   incompatible: boolean
   unconfirmed: boolean
   mode: 'native' | 'direct' | 'terminal'
@@ -175,7 +177,7 @@ export function isStartBlocked(state: {
   providerId: AgentProviderId
   terminalBlocked: boolean
 }): boolean {
-  if (state.incompatible || state.unconfirmed) return true
+  if (state.accountBlocked || state.incompatible || state.unconfirmed) return true
   if (state.mode === 'native') return !state.available || state.nativeBlocked
   if (state.mode === 'direct') return !state.available || state.directBlocked
   return !state.available || state.terminalBlocked

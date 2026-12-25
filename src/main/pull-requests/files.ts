@@ -16,6 +16,10 @@ export interface Catalog {
   records: Map<string, Source>
   branches: Map<string, AbsolutePath>
   conflicts: Set<string>
+  /** IDs mit einer Kopie in mehr als einer Arbeitskopie. */
+  copied: Set<string>
+  /** IDs aus den Dateinamen, deren Datensatz sich in einer Arbeitskopie nicht lesen ließ. */
+  unreadable: Set<string>
   invalid: number
 }
 
@@ -34,6 +38,7 @@ export async function checkouts(root: AbsolutePath, git: Git) {
 function addSource(catalog: Catalog, next: Source) {
   const { id, branch } = next.item
   const prior = catalog.records.get(id)
+  if (prior) catalog.copied.add(id)
   const here = branch ? catalog.branches.get(branch) : undefined
   next.item.worktree = here ?? null
   if (prior && prior.item.branch !== branch) {
@@ -48,12 +53,32 @@ function addSource(catalog: Catalog, next: Source) {
   if (prior.root !== here && prior.version !== next.version) catalog.conflicts.add(id)
 }
 
-async function readSource(files: Files, root: AbsolutePath, path: EntryPath, name: string) {
+async function readSource(files: Pick<Files, 'readText'>, root: AbsolutePath, path: EntryPath, name: string) {
   const read = await files.readText(root, path, { maxBytes: 1024 * 1024 })
   if ('reason' in read) return
   const content = parseRecord(read.text)
   if (!content || name !== content.item.id + '.md') return
   return { ...content, root, path, version: read.version }
+}
+
+/** Die Datensätze eines Ordners, deren Kennung `wanted` nimmt; `unread`: Mindestens einer ließ sich nicht lesen. */
+export async function recordsIn(
+  files: Pick<Files, 'list' | 'readText'>,
+  root: AbsolutePath,
+  wanted: (id: string) => boolean = () => true
+): Promise<{ items: PullRequest[]; unread: boolean }> {
+  const list = await files.list(root, directory)
+  if ('reason' in list) return { items: [], unread: list.reason !== 'missing' }
+  const items: PullRequest[] = []
+  let unread = false
+  for (const { name, kind } of list) {
+    const path = childEntry(directory, name)
+    if (kind !== 'file' || !name.endsWith('.md') || !path || !wanted(name.slice(0, -3))) continue
+    const source = await readSource(files, root, path, name)
+    if (source) items.push(source.item)
+    else unread = true
+  }
+  return { items, unread }
 }
 
 async function collect(files: Files, root: AbsolutePath, catalog: Catalog) {
@@ -65,25 +90,29 @@ async function collect(files: Files, root: AbsolutePath, catalog: Catalog) {
   for (const file of list) {
     if (!file.name.endsWith('.md')) continue
     const path = childEntry(directory, file.name)
-    if (!path || file.kind !== 'file') {
-      catalog.invalid++
-      continue
-    }
-    const source = await readSource(files, root, path, file.name)
+    const source = path && file.kind === 'file' ? await readSource(files, root, path, file.name) : undefined
     if (source) addSource(catalog, source)
-    else catalog.invalid++
+    else {
+      catalog.invalid++
+      catalog.unreadable.add(file.name.slice(0, -'.md'.length))
+    }
   }
 }
 
 export async function scan(files: Files, root: AbsolutePath, git: Git): Promise<Catalog> {
   const branches = await checkouts(root, git)
-  const catalog: Catalog = { records: new Map(), branches, invalid: 0, conflicts: new Set() }
+  const catalog: Catalog = {
+    ...{ records: new Map(), branches, invalid: 0 },
+    ...{ conflicts: new Set(), copied: new Set(), unreadable: new Set() }
+  }
   // Erst die geöffnete Arbeitskopie, dann weitere bestätigte Quellen. Keine Pfade aus den Metadaten.
   await collect(files, root, catalog)
   const others = [...new Set(branches.values())].filter((path) => path !== root)
   for (let i = 0; i < others.length; i += 4)
     await Promise.all(others.slice(i, i + 4).map((other) => collect(files, other, catalog)))
   catalog.invalid += catalog.conflicts.size
+  // Die lesbare Kopie kann älter sein und etwa eine Kopplung nicht kennen: Sie gilt nicht. Gezählt ist die Datei schon.
+  for (const id of catalog.unreadable) if (catalog.records.has(id)) catalog.conflicts.add(id)
   return catalog
 }
 
@@ -110,4 +139,10 @@ export async function persist(
   )
   if ('reason' in result) return failure(result.reason)
   return { value: item }
+}
+
+/** Lokale, konfliktfreie PR-Dateien für die Projektkarte. Keine Projektbindung, kein Netz. */
+export async function projectPullRequests(files: Files, root: AbsolutePath, git: Git) {
+  const catalog = await scan(files, root, git)
+  return [...catalog.records.values()].filter(({ item }) => !catalog.conflicts.has(item.id)).map(({ item }) => item)
 }

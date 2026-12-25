@@ -17,7 +17,8 @@ function wireMessage(message: OllamaMessage) {
       }))
     }),
     ...(message.toolCallId && { tool_call_id: message.toolCallId }),
-    ...(message.toolName && { tool_name: message.toolName })
+    ...(message.toolName && { tool_name: message.toolName }),
+    ...(message.images?.length && { images: message.images })
   }
 }
 
@@ -31,6 +32,7 @@ export function chatBody(request: OllamaChatRequest) {
       tools: request.tools.map((tool) => ({ type: 'function', function: tool }))
     }),
     ...(request.think !== undefined && { think: request.think }),
+    ...(request.format && { format: request.format }),
     options: { num_ctx: request.contextLength }
   }
 }

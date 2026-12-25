@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { targets, sameTarget } from '../../../../shared/provider-settings'
+import { sameTarget, targets } from '../../../../shared/provider-settings'
+import { isCallRefusal } from '../../../../shared/cli-calls/types'
 import type { ProviderTarget } from '../../../../shared/sessions/provider-target'
 import type { SessionTemplate } from '../../../../shared/workflow/templates'
 import { api } from '../../app/api'
@@ -10,6 +11,7 @@ import { useProviderSettingsStore } from '../../stores/provider-settings'
 import { useNewSessionStore } from '../../stores/new-session'
 import { useDirectStart } from '../../composables/use-direct-start'
 import { useWorkflowTemplatesStore } from '../../stores/workflow-templates'
+import { NOTICE_TTL, useNoticesStore } from '../../stores/notices'
 import { useSettingsStore } from '../../stores/settings'
 import { NO_WORKTREE } from '../../sessions/worktree-choice'
 import { providerName } from '../../sessions/session-identity'
@@ -23,6 +25,7 @@ const store = useProviderSettingsStore()
 const templates = useWorkflowTemplatesStore()
 const sessions = useNewSessionStore()
 const launchDirect = useDirectStart()
+const notices = useNoticesStore()
 const open = ref(false)
 const pending = ref(false)
 const actions = useSidebarActions()
@@ -31,9 +34,7 @@ const recent = computed(() =>
     templates.templatesOf('session').filter((item) => item.id === id)
   )
 )
-const choices = computed(() =>
-  store.choices.filter((item) => store.current?.direct || !sameTarget(item, targets.direct))
-)
+const choices = computed(() => store.choices)
 function label(target: ProviderTarget) {
   const words = t.value.providerSettings
   if (sameTarget(target, targets.background)) return words.background
@@ -47,6 +48,20 @@ async function show() {
     store.current = undefined
   })
 }
+/** Startet direkt; einen Grund mit eigenem Wort zeigt die Meldung (cli-aufrufe/53), den Rest klärt der Dialog. */
+async function startedDirect(target: ProviderTarget): Promise<boolean> {
+  const started = await launchDirect(target, { prompt: '' })
+  if ('value' in started) return true
+  if (isCallRefusal(started.reason))
+    notices.show({
+      kind: 'window',
+      tone: 'error',
+      text: t.value.environment.pane.startFailed,
+      detail: t.value.failures.refusals[started.reason],
+      ttl: NOTICE_TTL.window
+    })
+  return false
+}
 async function choose(target: ProviderTarget) {
   if (pending.value) return
   const dialog = () => sessions.openDialog({ name: '', prompt: '', worktree: props.worktree, target })
@@ -58,7 +73,7 @@ async function choose(target: ProviderTarget) {
     if ('reason' in reply || target.kind === 'native') return dialog()
     if (sameTarget(target, targets.background)) return emit('background')
     if (props.worktree && props.worktree !== NO_WORKTREE) return dialog()
-    if (!(await launchDirect(target, { prompt: '' }))) dialog()
+    if (!(await startedDirect(target))) dialog()
   } catch {
     open.value = false
     dialog()

@@ -55,3 +55,24 @@ it('bestätigt bei neuerem Format weder Freigaben noch das Speichern von Kosten'
   expect(profile.reviews.saveTimes(root, '.scratch', {})).toBe(false)
   for (const name of names) expect(readFileSync(join(folder, name), 'utf8')).toBe(text)
 })
+
+it('lässt accounts.json einer neueren Fassung unverändert (mehrere-konten/02)', ({ onTestFinished }) => {
+  const folder = mkdtempSync(join(tmpdir(), 'minimap-konten-'))
+  onTestFinished(() => rmSync(folder, { recursive: true, force: true }))
+  const text = '{"version":99,"accounts":[{"id":"claude:neu"}]}'
+  const file = join(folder, 'accounts.json')
+  writeFileSync(file, text)
+  const { accounts } = jsonProfile(
+    createAppData((name) => join(folder, name)),
+    log,
+    'posix'
+  )
+  expect(accounts.read()).toEqual({ ok: false, reason: 'unsupported-version' })
+  const change = vi.fn(() => ({ accounts: [] }))
+  accounts.update(change)
+  expect(change).not.toHaveBeenCalled()
+  expect(readFileSync(file, 'utf8')).toBe(text)
+  writeFileSync(file, '{"version":1,"accounts":[]}')
+  accounts.update(() => undefined)
+  expect(readFileSync(file, 'utf8')).toBe('{"version":1,"accounts":[]}')
+})

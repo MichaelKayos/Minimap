@@ -5,6 +5,7 @@
  * Fehlschlag.
  */
 import { computed } from 'vue'
+import { reasonWords } from '../../../../shared/agent-api/reason-words'
 import type { McpCallEntry } from '../../../../shared/mcp/monitor'
 import { currentLanguage, useMessages } from '../../composables/use-i18n'
 import { callLabel, clockTime, isFailedOutcome } from '../../settings/mcp-server-rows'
@@ -13,6 +14,8 @@ defineProps<{ calls: readonly McpCallEntry[] }>()
 
 const t = useMessages()
 const words = computed(() => t.value.mcpServer.server)
+/** Die Gründe von `extensions` und `inbox`, dazu die eine Tabelle der Agenten-API. */
+const results = computed<Readonly<Record<string, string>>>(() => ({ ...reasonWords(t.value), ...words.value.results }))
 const clock = (at: number): string => clockTime(at, currentLanguage(), true)
 </script>
 
@@ -33,7 +36,7 @@ const clock = (at: number): string => clockTime(at, currentLanguage(), true)
           <td class="tool">{{ callLabel(call, words.glanceTaken) }}</td>
           <td class="number duration">{{ words.duration(Math.round(call.durationMs)) }}</td>
           <td :class="{ refused: call.outcome !== 'ok', failed: isFailedOutcome(call.outcome) }">
-            {{ words.results[call.outcome] }}
+            {{ results[call.outcome] ?? call.outcome }}
           </td>
         </tr>
       </tbody>

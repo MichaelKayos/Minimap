@@ -5,9 +5,13 @@ import PrAutomationPlan from './PrAutomationPlan.vue'
 import { computed, ref, watch } from 'vue'
 import type { PullRequest } from '../../../../shared/pull-requests'
 import type { PrPreview, PrOutcome, PrBatch } from '../../../../shared/autopilot/pull-request'
+import { runWord } from '../../../../shared/autopilot/run-word'
 import { useMessages } from '../../composables/use-i18n'
 import { usePullRequestsStore } from '../../stores/pull-requests'
 import { useAutopilotStore } from '../../stores/autopilot'
+import { useWorkflowRunsStore } from '../../stores/workflow-runs'
+import { texts } from '../../workflows/autopilots/texts'
+import type { AutopilotRunView } from '../../../../shared/autopilot/runs'
 
 const emit = defineEmits<{ prepare: [text: string] }>()
 const options = ref<PrOptionView>()
@@ -19,6 +23,7 @@ function updated(next: PrOptionView | undefined) {
 const props = defineProps<{ pr: PullRequest }>()
 const store = usePullRequestsStore()
 const pilot = useAutopilotStore()
+const workflows = useWorkflowRunsStore()
 const t = useMessages()
 const m = computed(() => t.value.autopilot.pr)
 
@@ -26,6 +31,10 @@ const busy = ref(false)
 const plan = ref<PrPreview>()
 const result = ref<PrOutcome>()
 const runs = computed(() => pilot.view?.runs.filter((run) => run.pullRequest?.id === props.pr.id) ?? [])
+const wordOf = (run: AutopilotRunView) =>
+  run.end === undefined && workflows.stack?.haltedTickets.includes(run.ticket)
+    ? texts().states.halted
+    : runWord(t.value.status, run)
 let generation = 0
 watch(
   () => props.pr.id,
@@ -88,6 +97,7 @@ const notices = computed(() => {
   return [
     ...outcome.started.map((path) => m.value.started + ' · ' + path),
     ...(outcome.unlinked ?? []).map((path) => m.value.unlinked + ' · ' + path),
+    ...(outcome.held ?? []).map(({ path, reason }) => t.value.autopilot.tickets.refused[reason] + ' · ' + path),
     ...outcome.failed.map((path) => m.value.failed + ' · ' + path)
   ]
 })
@@ -108,9 +118,7 @@ const notices = computed(() => {
     <p v-if="plan && 'reason' in plan" role="status">{{ m[plan.reason] }}</p>
     <PrAutomationPlan v-else-if="plan && policy" :plan="plan" :options="policy" :busy="busy" @start="start" />
     <div role="status"><p v-for="line in notices" :key="line">{{ line }}</p></div>
-    <p v-for="run in runs" :key="run.ticket + run.start">
-      {{ run.title || run.ticket }} · {{ t.status.autopilotRun[run.result] }}
-    </p>
+    <p v-for="run in runs" :key="run.ticket + run.start">{{ run.title || run.ticket }} · {{ wordOf(run) }}</p>
   </section>
 </template>
 <style scoped>

@@ -10,6 +10,7 @@ import type { PrParts } from './index'
 import { checkouts } from './files'
 
 type Sources = Pick<PrParts, 'git' | 'workflows' | 'files'>
+type TicketSources = Pick<PrParts, 'git' | 'files'>
 
 function unavailable(path: string): PrCheck {
   return { path, label: '', workflow: '', required: true, state: 'unavailable' }
@@ -56,7 +57,7 @@ function evaluate(ticket: Ticket, history: ReturnType<typeof journal>, head: str
   })
 }
 
-async function readCriterionSource(parts: Sources, anchor: AbsolutePath, path: string) {
+async function readCriterionSource(parts: TicketSources, anchor: AbsolutePath, path: string) {
   const entry = path.length <= 4096 ? childEntry(ROOT_ENTRY, ...path.split('/')) : undefined
   if (!entry || !path.endsWith('.md') || !path.includes('/issues/')) return
   const read = await parts.files.readText(anchor, entry, { maxBytes: 1024 * 1024 })
@@ -64,11 +65,19 @@ async function readCriterionSource(parts: Sources, anchor: AbsolutePath, path: s
 }
 
 /** Bei einem fehlenden lokalen Quellbranch nie die Ticketfassung aus dem Hauptordner übernehmen. */
-async function trustedCheckout(parts: Sources, root: AbsolutePath, pr: PullRequest) {
+async function trustedCheckout(parts: TicketSources, root: AbsolutePath, pr: PullRequest) {
   const branches = await checkouts(root, parts.git)
   const checkout = pr.branch ? branches.get(pr.branch) : undefined
   if (pr.worktree && checkout !== pr.worktree) return
   return pr.local ? checkout : (checkout ?? root)
+}
+
+/** Die Tickets eines PRs aus demselben Ordner wie ihre Prüfungen; `ticket` fehlt, wenn es sich dort nicht lesen lässt. */
+export async function prTickets(parts: TicketSources, root: AbsolutePath, pr: PullRequest, paths: readonly string[]) {
+  const anchor = paths.length ? await trustedCheckout(parts, root, pr) : undefined
+  return Promise.all(
+    paths.map(async (path) => ({ path, ticket: anchor && (await readCriterionSource(parts, anchor, path)) }))
+  )
 }
 
 export async function prChecks(parts: Sources, root: AbsolutePath, pr: PullRequest, head: string): Promise<PrCheck[]> {

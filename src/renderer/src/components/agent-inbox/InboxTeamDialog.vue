@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { useMessages } from '../../composables/use-i18n'
+import { useFullConfirmation } from '../../composables/use-full-confirmation'
+import { useInboxProfileMessages } from '../../composables/use-inbox-profile-messages'
 import { useInboxStore } from '../../stores/inbox'
 import {
   changed,
@@ -26,7 +27,7 @@ import InboxTeamMember from './InboxTeamMember.vue'
 const props = defineProps<{ mode: 'team' | 'matrix' }>()
 const emit = defineEmits<{ close: [] }>()
 const store = useInboxStore()
-const t = useMessages()
+const t = useInboxProfileMessages()
 const words = computed(() => t.value.inboxProfile)
 const team = ref<TeamName>('review')
 const matrix = props.mode === 'matrix'
@@ -36,7 +37,7 @@ const warning = ref<InboxDiagnostic['reason']>()
 const prepared = ref<InboxProfileWrite[]>([])
 const reviewing = computed(() => prepared.value.length > 0)
 /** „Übernehmen“ mit `full` wartet an Ort und Stelle auf „Bestätigen“, bei jedem Übernehmen (cli-aufrufe/41). */
-const fullPending = ref(false)
+const full = useFullConfirmation((_: true) => apply(true))
 const saved = ref(new Set<string>())
 const selected = computed(() => members.value.filter((m) => m.chosen))
 const changes = computed(() => selected.value.filter((row) => !locked(row) && changed(row)))
@@ -58,7 +59,7 @@ function rebuild() {
   members.value = matrix ? store.profiles.map(contact) : newTeam(team.value, words.value.presets, store.profiles)
   warning.value = undefined
   prepared.value = []
-  fullPending.value = false
+  full.cancel()
 }
 watch(team, rebuild, { immediate: true })
 watch(
@@ -102,8 +103,7 @@ async function inspect() {
 }
 async function apply(confirmed = false) {
   if (pending.value || !reviewing.value) return
-  fullPending.value = !confirmed && teamConfirmsSave(prepared.value)
-  if (fullPending.value) return
+  if (full.ask(!confirmed && teamConfirmsSave(prepared.value) ? true : undefined)) return
   pending.value = true
   for (const command of prepared.value) {
     const result = await store.saveProfile(command)
@@ -118,8 +118,8 @@ async function apply(confirmed = false) {
   if (!warning.value) emit('close')
 }
 function back() {
-  if (fullPending.value) fullPending.value = false
-  else if (reviewing.value) prepared.value = []
+  if (full.cancel()) return
+  if (reviewing.value) prepared.value = []
   else emit('close')
 }
 const title = computed(() =>
@@ -175,12 +175,12 @@ const canReview = computed(
     <InboxTeamActions
       :pending="pending"
       :reviewing="reviewing"
-      :full-pending="fullPending"
+      :full-pending="full.pending.value"
       :can-review="canReview"
       @back="back"
       @review="inspect"
       @apply="apply()"
-      @confirm-full="apply(true)"
+      @confirm-full="full.confirm()"
     />
   </ModalDialog>
 </template>

@@ -6,13 +6,10 @@
 import { expect, it } from 'vitest'
 import { codexTerminal } from '@src/main/adapters/codex/terminal'
 import type { AbsolutePath } from '@src/shared/brands'
+import { codexCalls } from '@tests/fakes/codex-calls'
 import { expectGolden } from '@tests/unit/shared/prompts/golden'
 
-const terminal = codexTerminal(
-  () => ({ enabled: true }),
-  async () => ({ value: 'C:/Programme/codex/codex.exe' }),
-  () => ({})
-)
+const terminal = codexTerminal(() => ({ enabled: true }), codexCalls(), 'win32')
 
 async function args(prompt: string) {
   const result = await terminal.launch('C:/code' as AbsolutePath, {}, prompt)

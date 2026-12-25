@@ -7,19 +7,12 @@
  * Wert die Isolation lockert, steht genau eine Zeile mit der Folge; beim abgesicherten Modus der Satz, den die App
  * schon hat. Ein abgewiesener Wert behält seinen Grund als Wort, gespeichert wird nichts.
  */
-import { computed, reactive } from 'vue'
+import { computed, reactive, watch } from 'vue'
 import { cliCallPath } from '../../../../shared/cli-calls/catalog'
 import type { CallEntry, CallValue, CallValues } from '../../../../shared/cli-calls/types'
+import { callLoosening } from '../../../../shared/cli-calls/values'
 import { useCliCallMessages } from '../../composables/use-cli-call-messages'
-import {
-  editorOf,
-  entryName,
-  entryState,
-  fixedState,
-  looseningOf,
-  settablePath,
-  textOf
-} from '../../settings/call-view'
+import { editorOf, entryName, entryState, fixedState, settablePath, textOf } from '../../settings/call-view'
 import { useCliCallsStore } from '../../stores/cli-calls'
 import ProviderCallEntry, { type EntryRow, type EntryValue } from './ProviderCallEntry.vue'
 import ProviderCallFixed from './ProviderCallFixed.vue'
@@ -32,6 +25,14 @@ const store = useCliCallsStore()
 const refused = reactive<Record<string, keyof typeof words.value.reasons>>({})
 
 const path = computed(() => cliCallPath(props.pathId))
+// „Alle zurücksetzen“ und der Schalter „abgesicherter Modus“ schreiben auch die Zeilen dieses Wegs.
+watch(
+  () => store.overwritten,
+  (written) => {
+    if (written?.provider !== path.value?.provider) return
+    for (const id of Object.keys(refused)) if ((written?.entry ?? id) === id) delete refused[id]
+  }
+)
 const entries = computed(() => path.value?.entries ?? [])
 const readOnly = computed(() => !!path.value && !settablePath(path.value))
 const policy = computed(() => entries.value.filter((entry) => entry.role === 'policy'))
@@ -40,11 +41,10 @@ const fixed = computed(() => entries.value.filter((entry) => entry.role !== 'pol
 const label = (entry: CallEntry) => t.value.cliCalls.entries[entry.label]
 const effective = (entry: CallEntry): CallValue => props.overrides[entry.id] ?? entry.default
 
-/** Die Folge einer Lockerung, sonst beim abgesicherten Modus der Satz, den die App schon hat. */
-function noteOf(entry: CallEntry, value: CallValue): string | undefined {
-  const key = looseningOf(entry, props.overrides[entry.id])
-  if (key) return words.value.consequences[key]
-  return entry.label === 'safe-mode' && value === 'present' ? t.value.providerSettings.claudeSafeModeNote : undefined
+/** Die Folge einer Lockerung. */
+function noteOf(entry: CallEntry): string | undefined {
+  const key = callLoosening(entry, props.overrides[entry.id])
+  return key && words.value.consequences[key]
 }
 
 /** Alles, was eine Zeile zeigt, vorab: die Vorlage bindet nur noch. */
@@ -57,7 +57,7 @@ const rows = computed(() =>
       entry,
       label: label(entry),
       name: entryName(entry),
-      note: noteOf(entry, value),
+      note: noteOf(entry),
       state,
       word: reason ? words.value.reasons[reason] : words.value.states[state],
       error: reason !== undefined,
@@ -93,10 +93,7 @@ function fixedValue(entry: CallEntry): string {
 /** Ein Haken oder ein Text; Listen ändert der Teil nicht. */
 async function save(entry: CallEntry, value: EntryValue): Promise<void> {
   delete refused[entry.id]
-  const same = JSON.stringify(value) === JSON.stringify(entry.default)
-  const reply = same
-    ? await store.reset({ scope: 'entry', path: props.pathId, entry: entry.id })
-    : await store.setEntry(props.pathId, entry.id, value)
+  const reply = await store.setEntry(props.pathId, entry.id, value)
   if ('reason' in reply) refused[entry.id] = reply.reason
 }
 

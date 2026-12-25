@@ -29,11 +29,15 @@ import type { GitWriteCommands } from './git-write'
 /** Ein Exit-Code ungleich 0 ist ein Ergebnis, kein Grund. */
 export type GitRun = ShellResult | { reason: GitRunReason }
 
-/** Ein neuer Worktree: Ordner, neuer Branch und wovon er abzweigt (Branch oder Commit). */
+/**
+ * Ein neuer Worktree: Ordner, neuer Branch und wovon er abzweigt (Branch oder Commit). Mit `existing` gibt es den Branch
+ * schon (workflows/74): Git checkt ihn aus, wie er ist, und `base` ist nur sein Stand.
+ */
 interface NewWorktree {
   path: string
   branch: string
   base: string
+  existing?: boolean
 }
 
 /**
@@ -43,11 +47,13 @@ interface NewWorktree {
  * nur als voller Hash, eine Datei nur als Pfad nach `--` mit `--literal-pathspecs`.
  */
 export interface GitBarCli {
+  /** Begrenzte Leseansichten ohne Checkout oder Schreibzugriff. */
+  inspectRepository(repo: string, query: import('../../shared/git/explore').Inspection): Promise<GitRun>
   /**
    * `git log --first-parent --no-color --no-show-signature -z --max-count=<count> --format=<HISTORY_FORMAT> HEAD --`:
    * die Linie des aktuellen Branches, neueste zuerst.
    */
-  history(repo: string, count: number): Promise<GitRun>
+  history(repo: string, count: number, scope?: import('../../shared/git/explore').HistoryScope): Promise<GitRun>
   /**
    * `git log --no-color --no-show-signature -z --max-count=<MAX_MERGED_COMMITS> --format=<HISTORY_FORMAT> <base>..<merged> --`:
    * die Commits, die ein Merge hereinholte (`base` sein erster, `merged` sein zweiter Elter).
@@ -88,6 +94,8 @@ export interface GitBarCli {
 
 /** Der Vergleich einer committeten Datei: der Branch (oder Commit) gegen seine Abzweigung von der Basis. */
 interface FileDiffRange {
+  /** Direkter Vergleich statt der Änderungen seit der Abzweigung. */
+  endpoints?: true
   base: string
   branch: string
 }
@@ -104,6 +112,10 @@ export interface GitCli extends GitWriteCommands, GitBarCli {
   checkUpstream(repo: string, remote: string, ref: string): Promise<GitRun>
   upstream(repo: string): Promise<GitRun>
   fetch(repo: string, remote: string): Promise<GitRun>
+  /** Nur für einen Lauf zu einem Pull Request (ADR 0029): genau dieser Branch, ohne Tags und ohne andere Referenzen. */
+  fetchBranch(repo: string, remote: string, branch: string): Promise<GitRun>
+  /** Der lokale Branch auf den geholten, nur vorwärts; Git lehnt ab, wenn er in einem Worktree ausgecheckt ist. */
+  advanceBranch(repo: string, remote: string, branch: string): Promise<GitRun>
   remoteTip(repo: string, remote: string, branch: string): Promise<GitRun>
   fastForward(repo: string, commit?: string): Promise<GitRun>
   /** Prüfdiff seit der Abzweigung im Hauptordner, bei Umbenennung mit beiden Pfaden (ADR 0023). */
@@ -124,7 +136,7 @@ export interface GitCli extends GitWriteCommands, GitBarCli {
   setTracking(repo: string, branch: string, remote: string, target: string): Promise<GitRun>
   /** Die Plattform prüft unmittelbar nach der Programmsuche nochmals Ordner und Widerruf. */
   guarded?(current: () => boolean, validate: () => Promise<boolean>, timedOut: () => void): GitCli
-  /** ADR 0021. Konfiguration mit externen Treibern, Hooks oder umgelenkten Arbeitsordnern sperrt den Zugriff. */
+  /** ADR 0021. Konfiguration mit externen Treibern, Hooks oder umgelenkten Arbeitsordnern sperrt den Zugriff; je Zeile Herkunft und Name. */
   workflowSafe(repo: string): Promise<GitRun>
   workflowTip(repo: string, branch: string): Promise<GitRun>
   workflowIndex(repo: string, head: string): Promise<GitRun>
@@ -174,7 +186,7 @@ export interface GitCli extends GitWriteCommands, GitBarCli {
    * Zeilen, nur lesend (worktree-management/16). Drei Punkte: gegen die
    * Abzweigung, nicht gegen den heutigen Stand der Basis.
    */
-  changedFiles(repo: string, base: string, branch: string): Promise<GitRun>
+  changedFiles(repo: string, base: string, branch: string, mode?: 'endpoints'): Promise<GitRun>
   /**
    * Der Diff einer Datei aus der Ansicht eines Worktrees, nur lesend (worktree-management/30):
    * `git --literal-pathspecs diff --no-color --no-ext-diff --no-textconv -M <base>...<branch> -- <paths…>`

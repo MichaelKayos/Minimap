@@ -24,6 +24,7 @@ import type { WorkflowDecisions } from '../../ports/workflow-decisions'
 import type { WorkflowExecutor } from '../executor'
 import type { createDispatch } from '../monitor/dispatch'
 import type { createWorkflowRuns } from '../runs'
+import { openPoint } from './open-point'
 
 const ID_PATTERN = /^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,63}$/
 const marker = v.pipe(
@@ -164,8 +165,8 @@ export async function resumeDecisions(
   owns: () => boolean
 ) {
   const port = decisions()
-  const last = run.checkpoints.at(-1)
-  if (!port || !last || ['paused', 'stopped', 'cancelled', 'completed'].includes(last.state.status)) return
+  const last = openPoint(run)
+  if (!port || !last) return
   for (const pending of last.state.pending) {
     const gate = gateOf(run, pending)
     if (!gate) continue

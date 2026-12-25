@@ -31,7 +31,7 @@ it('setzt einen im Dienst überschriebenen Baustein in die Vorlage des Autopilot
   const { deps } = startDependencies(runClaude)
   // Die App steht auf Englisch; der Start fragt den Dienst in seiner eigenen Sprache.
   const prompts = createPrompts({
-    file: jsonCallFiles(fakeAppData({ readChecked: () => ({ ok: true, value: stored }) })).prompts,
+    file: jsonCallFiles(fakeAppData({ read: () => ({ ok: true, value: stored }) })).prompts,
     language: () => 'en',
     log: { info: vi.fn(), warn: vi.fn() }
   })

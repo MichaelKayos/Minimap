@@ -1,8 +1,10 @@
 import * as v from 'valibot'
-import { prStages, type PullRequest, type PrInspection } from '../../../shared/pull-requests'
+import { enrichReviews } from './review-signals'
+import { sameRepository } from '../../../shared/pr-platform'
+import { fromPlatform, onlyLocal, type PullRequest, type PrInspection } from '../../../shared/pull-requests'
 import type { PrReply, PrWrite } from '../../ports/pull-request-git'
 import type { GitHubCall } from './command'
-import { ciState, remoteDiff, reviewNotes } from './pr-pages'
+import { ciState, remoteDiff, reviewNotes, timeOf } from './pr-pages'
 import { oid } from '../git-cli/publish-status'
 
 const user = v.object({ login: v.string() })
@@ -21,6 +23,7 @@ const pull = v.object({
   draft: v.boolean(),
   state: v.picklist(['open', 'closed']),
   merged_at: v.nullable(v.string()),
+  updated_at: v.nullish(v.string()),
   user: v.nullable(user),
   assignees: v.optional(v.array(user), []),
   labels: v.array(v.object({ name: v.string() })),
@@ -28,23 +31,29 @@ const pull = v.object({
   base: ref
 })
 type Entry = v.InferOutput<typeof pull>
+/** Das Repository aus einer Adresse von `origin` bei github.com, über HTTPS oder SSH. */
+export function repositoryOf(url: string) {
+  const host = /^(https:\/\/github\.com\/|git@github\.com:|ssh:\/\/git@github\.com\/)/i
+  if (!host.test(url)) return undefined
+  const path = url.replace(host, '').replace(/\.git$/, '')
+  return /^[a-z0-9][a-z0-9-]*\/[a-z0-9_-][a-z0-9_.-]*$/i.test(path) ? path : undefined
+}
 export function api(gh: GitHubCall, path: string, ...args: string[]) {
   return gh(['api', '--hostname', 'github.com', path, ...args])
 }
 export function item(repository: string, p: Entry): PullRequest {
   const labels = p.labels.map((l) => l.name)
-  const stage = prStages.find((s) => labels.includes('stage:' + s)) ?? null
+  const updatedAt = timeOf(p.updated_at)
   return {
+    ...fromPlatform(labels),
     id: 'github-' + repository.toLowerCase().replace('/', '--') + '-' + p.number,
     title: p.title,
     description: p.body ?? '',
-    stage,
     assignees: p.assignees.map((person) => person.login),
     branch: p.head.ref,
     base: p.base.ref,
-    contextId: null,
-    worktree: null,
-    github: {
+    platform: {
+      kind: 'github',
       repository,
       number: p.number,
       url: 'https://github.com/' + repository + '/pull/' + p.number,
@@ -55,12 +64,7 @@ export function item(repository: string, p: Entry): PullRequest {
     },
     merged: p.merged_at !== null,
     closed: p.state === 'closed',
-    blockers: labels.includes('blocked') ? ['blocked'] : [],
-    tickets: [],
-    favorite: false,
-    notes: [],
-    approval: null,
-    local: false
+    ...(updatedAt !== undefined && { updatedAt })
   }
 }
 
@@ -76,7 +80,7 @@ export async function list(
       gh,
       'repos/' + repository + '/pulls?state=all&sort=created&direction=asc&per_page=50&page=' + page,
       '--jq',
-      'map({number,title,body,draft,state,merged_at,user:{login:.user.login},assignees:[.assignees[]|{login}],labels:[.labels[]|{name}],head:{ref:.head.ref,sha:.head.sha,repo:.head.repo|if . then {full_name} else null end},base:{ref:.base.ref,sha:.base.sha,repo:{full_name:.base.repo.full_name}}})'
+      'map({number,title,body,draft,state,merged_at,updated_at,user:{login:.user.login},assignees:[.assignees[]|{login}],labels:[.labels[]|{name}],head:{ref:.head.ref,sha:.head.sha,repo:.head.repo|if . then {full_name} else null end},base:{ref:.base.ref,sha:.base.sha,repo:{full_name:.base.repo.full_name}}})'
     )
     const pulls = v.safeParse(v.array(pull), result)
     if (!pulls.success) return { reason: 'offline' }
@@ -85,20 +89,19 @@ export async function list(
         return { reason: 'conflict' }
       byNumber.set(row.number, item(repository, row))
     }
-    if (pulls.output.length < 50) return { value: { items: Array.from(byNumber.values()), login: me.output.login } }
+    if (pulls.output.length < 50) {
+      const items = Array.from(byNumber.values())
+      await enrichReviews(gh, repository, me.output.login, items)
+      return { value: { items, login: me.output.login } }
+    }
   }
   return { reason: 'unsupported' }
 }
 
 async function current(gh: GitHubCall, repository: string, pr: PullRequest) {
-  const number = pr.github?.number
-  if (
-    !number ||
-    !Number.isSafeInteger(number) ||
-    number < 1 ||
-    pr.github?.repository.toLowerCase() !== repository.toLowerCase()
-  )
-    return
+  if (!pr.platform || !sameRepository(pr.platform, { repository })) return
+  const { number } = pr.platform
+  if (!Number.isSafeInteger(number) || number < 1) return
   return readPull(gh, repository, number)
 }
 
@@ -146,9 +149,14 @@ export async function online(
   local?: PrInspection
 ): Promise<PrReply<PrInspection>> {
   const row = await current(gh, repository, pr)
-  if (!row) return local ? { value: local } : { reason: 'offline' }
-  if (local && (local.head !== row.head.sha || local.base !== row.base.sha)) return { value: local }
-  return reviewData(gh, repository, row, local)
+  if (!row) return onlyLocal(await unreachable(gh), local)
+  if (local && (local.head !== row.head.sha || local.base !== row.base.sha)) return onlyLocal('differs', local)
+  const result = await reviewData(gh, repository, row, local)
+  return 'reason' in result ? onlyLocal(result.reason, local) : result
+}
+/** Der Exit-Code sagt ohne Netz, ob ein Zugang hinterlegt ist; das Token selbst verlässt `command.ts` nicht. */
+async function unreachable(gh: GitHubCall) {
+  return (await gh(['auth', 'token', '--hostname', 'github.com'])) === true ? 'offline' : 'signed-out'
 }
 export async function loginOf(gh: GitHubCall) {
   const account = await api(gh, 'user')
@@ -159,7 +167,7 @@ async function reviewData(
   repository: string,
   row: Entry,
   local?: PrInspection
-): Promise<PrReply<PrInspection>> {
+): Promise<{ value: PrInspection } | { reason: 'unavailable' | 'stale' }> {
   const root = 'repos/' + repository + '/'
   const path = root + 'pulls/' + row.number
   const read = (route: string) => api(gh, route)
@@ -181,6 +189,7 @@ async function reviewData(
       ...changes,
       ...discussion({ login }, repository, row, comments.inline),
       comments: comments.comments,
+      messages: comments.messages,
       ...status,
       login
     }
@@ -198,6 +207,11 @@ function sameReview(previous: Entry, latest: Entry) {
 }
 
 const refHash = v.object({ object: v.object({ sha }) })
+async function tipOf(gh: GitHubCall, repository: string, branch: string) {
+  const encoded = branch.split('/').map(encodeURIComponent).join('/')
+  const result = v.safeParse(refHash, await api(gh, 'repos/' + repository + '/git/ref/heads/' + encoded))
+  return result.success ? result.output.object.sha : undefined
+}
 async function confirmedLogin(gh: GitHubCall, action: PrWrite) {
   return !!action.login && (await loginOf(gh)) === action.login
 }
@@ -207,14 +221,9 @@ export async function publish(
   pr: PullRequest,
   action: PrWrite
 ): Promise<PrReply<PullRequest>> {
-  if (pr.github || !pr.branch || !pr.base) return { reason: 'invalid' }
+  if (pr.platform || !pr.branch || !pr.base) return { reason: 'invalid' }
   const root = 'repos/' + repository + '/'
-  const lookup = async (name: string) => {
-    const encoded = name.split('/').map(encodeURIComponent).join('/')
-    const result = v.safeParse(refHash, await api(gh, root + 'git/ref/heads/' + encoded))
-    return result.success ? result.output.object.sha : undefined
-  }
-  const [head, base] = await Promise.all([lookup(pr.branch), lookup(pr.base)])
+  const [head, base] = await Promise.all([tipOf(gh, repository, pr.branch), tipOf(gh, repository, pr.base)])
   if (head !== action.head || base !== action.base) return { reason: 'stale' }
   if (!(await confirmedLogin(gh, action))) return { reason: 'forbidden' }
   const result = v.safeParse(
@@ -249,7 +258,7 @@ function confirmedDraft(p: Entry, pr: PullRequest, repository: string, head: str
     p.base.repo?.full_name.toLowerCase() !== repository.toLowerCase()
   )
     return { reason: 'conflict' }
-  return { value: { ...pr, github: item(repository, p).github } }
+  return { value: { ...pr, platform: item(repository, p).platform } }
 }
 
 function blocked(row: Entry) {

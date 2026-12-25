@@ -1,6 +1,6 @@
 import { flushPromises } from '@vue/test-utils'
 import { createPinia } from 'pinia'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { useSettingsStore } from '@src/renderer/src/stores/settings'
 import { targets } from '@src/shared/provider-settings'
 import { useStartupStore } from '@src/renderer/src/stores/startup'
@@ -10,6 +10,14 @@ import { mountDialog, startButton, ticketPreset } from './new-session-dialog-fak
 const waitingForChoices = () => mountDialog(undefined, { newSession: { form: () => new Promise<never>(() => {}) } })
 
 describe('NewSessionDialog', () => {
+  it('liest beim Öffnen das Kontingent jedes Kontos, höchstens eine Minute alt (mehrere-konten/09)', async () => {
+    const quota = vi.fn(async ({ instanceId }) => ({ instanceId, source: 'unavailable' as const, windows: [] }))
+    const instanceId = targets.background.instanceId
+    const { wrapper } = await mountDialog(undefined, { providers: { quotaIds: async () => [instanceId], quota } })
+    expect(quota.mock.calls).toEqual([[{ instanceId, age: 'recent' }]])
+    wrapper.unmount()
+  })
+
   it('öffnet sich modal mit Titel und aktivem „Starten“, sobald die gemerkte Wahl da ist', async () => {
     const { wrapper } = await mountDialog()
     expect((wrapper.get('dialog').element as HTMLDialogElement).open).toBe(true)

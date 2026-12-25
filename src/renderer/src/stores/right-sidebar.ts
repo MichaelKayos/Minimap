@@ -22,7 +22,11 @@ import { useSessionsStore } from './sessions'
 import { useShellsStore } from './shells'
 import { usePluginSlotsStore } from './plugin-slots'
 import { isReadOnly, useTerminalsStore } from './terminals'
-import { useViewStore, type DropTarget } from './view'
+import { useViewStore } from './view'
+import type { DropTarget } from './view-panes'
+import { useViewTabsStore } from './view-tabs'
+import { useViewPanesStore } from './view-panes'
+import { useViewOpenStore } from './view-open'
 import { useWorkspaceLibraryStore } from './workspace-library'
 
 type SidebarContent = Exclude<Content, { kind: 'file' }>
@@ -32,6 +36,9 @@ type WorkspaceDestination = DropTarget | { slot: PaneId }
 export const useRightSidebarStore = defineStore('rightSidebar', () => {
   const drawer = useDrawerStore()
   const view = useViewStore()
+  const viewTabs = useViewTabsStore()
+  const viewOpen = useViewOpenStore()
+  const viewPanes = useViewPanesStore()
   const terminals = useTerminalsStore()
   const shells = useShellsStore()
   const sessions = useSessionsStore()
@@ -57,15 +64,16 @@ export const useRightSidebarStore = defineStore('rightSidebar', () => {
     return item?.kind === 'session' && !item.reading && terminals.openIds.includes(item.id) ? item.id : undefined
   })
 
+  // Das Feld in irgendeinem Tab: Zieht der Inhalt in die Seitenleiste, gibt er es frei (ein Zuhause, app-rahmen/94).
   const sessionPane = (id: Session['id']) =>
-    view.retainedPanes.find(({ content }) => content?.kind === 'session' && content.id === id)
+    viewTabs.tabPanes.find(({ content }) => content?.kind === 'session' && content.id === id)
   const shellPane = (id: string) =>
-    view.retainedPanes.find(({ content }) => content?.kind === 'shell' && content.shell === id)
+    viewTabs.tabPanes.find(({ content }) => content?.kind === 'shell' && content.shell === id)
 
   const canMoveSession = (session: Session): boolean =>
     openable(session, terminals.openIds) && !sessionPane(session.id)?.locked
   const canMoveShell = (id: string): boolean => !!shells.byId(id) && !shellPane(id)?.locked
-  const isHere = (session: Session): boolean => isReadOnly(session) || terminals.openIds.includes(session.id)
+  const isHere = (session: Session): boolean => isReadOnly(session) || terminals.isHere(session.id)
   const knownSession = (id: SessionId) => sessions.sessions?.find((session) => session.id === id)
 
   function itemInPane(pane: PaneId): SidebarDragItem | undefined {
@@ -159,9 +167,9 @@ export const useRightSidebarStore = defineStore('rightSidebar', () => {
     target: WorkspaceDestination | undefined,
     valid: () => boolean
   ): Promise<boolean> {
-    if (!target) return view.open(content)
-    if ('slot' in target) return view.fillPane(target.slot, content, valid)
-    return Promise.resolve(view.splitAt(target, content) !== undefined)
+    if (!target) return viewOpen.open(content)
+    if ('slot' in target) return viewPanes.fillPane(target.slot, content, valid)
+    return Promise.resolve(viewPanes.splitAt(target, content) !== undefined)
   }
 
   async function toWorkspace(target?: WorkspaceDestination): Promise<boolean> {

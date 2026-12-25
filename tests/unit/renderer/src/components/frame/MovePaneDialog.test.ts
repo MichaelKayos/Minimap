@@ -4,6 +4,8 @@ import { mountWithApp } from '@tests/unit/mount'
 import { useSessionsStore } from '@src/renderer/src/stores/sessions'
 import { useShellsStore } from '@src/renderer/src/stores/shells'
 import { useViewStore } from '@src/renderer/src/stores/view'
+import { useViewPanesStore } from '@src/renderer/src/stores/view-panes'
+import { useViewOpenStore } from '@src/renderer/src/stores/view-open'
 import MovePaneDialog from '@src/renderer/src/components/frame/MovePaneDialog.vue'
 
 let unmount: (() => void) | undefined
@@ -17,6 +19,8 @@ describe('MovePaneDialog', () => {
     const pinia = createPinia()
     setActivePinia(pinia)
     const view = useViewStore()
+    const viewOpen = useViewOpenStore()
+    const viewPanes = useViewPanesStore()
     const sessions = useSessionsStore()
     const shells = useShellsStore()
 
@@ -32,23 +36,23 @@ describe('MovePaneDialog', () => {
     ]
     shells.shells = [{ id: 'sh-1' as never, name: 'Build-Shell', status: 'running' } as never]
 
-    await view.open({ kind: 'file', path: 'README.md' })
+    await viewOpen.open({ kind: 'file', path: 'README.md' })
     const selfPane = view.panes[0]!.id
-    view.splitAt({ pane: 'root', edge: 'right' }, { kind: 'file', path: 'docs/guide.md' })
-    view.splitAt({ pane: 'root', edge: 'right' }, { kind: 'ticketCopy', worktree: 'wt1', path: '.scratch/a.md' })
-    view.splitAt({ pane: 'root', edge: 'right' }, { kind: 'worktreeFile', worktree: 'wt1', path: 'src/app.ts' })
-    view.splitAt(
+    viewPanes.splitAt({ pane: 'root', edge: 'right' }, { kind: 'file', path: 'docs/guide.md' })
+    viewPanes.splitAt({ pane: 'root', edge: 'right' }, { kind: 'ticketCopy', worktree: 'wt1', path: '.scratch/a.md' })
+    viewPanes.splitAt({ pane: 'root', edge: 'right' }, { kind: 'worktreeFile', worktree: 'wt1', path: 'src/app.ts' })
+    viewPanes.splitAt(
       { pane: 'root', edge: 'right' },
       { kind: 'gitDiff', target: { kind: 'unstaged', path: 'src/index.ts', from: null } }
     )
-    view.splitAt(
+    viewPanes.splitAt(
       { pane: 'root', edge: 'right' },
       { kind: 'worktreeDiff', target: { worktree: null, comparison: { kind: 'uncommitted' }, path: 'src/offen.ts' } }
     )
-    view.splitAt({ pane: 'root', edge: 'right' }, { kind: 'gitRemoteBranches' })
-    view.splitAt({ pane: 'root', edge: 'right' }, { kind: 'shell', shell: 'sh-1' as never })
-    view.splitAt({ pane: 'root', edge: 'right' }, { kind: 'session', id: 'sess-1' as never, reading: false })
-    view.splitAt({ pane: 'root', edge: 'right' }, undefined)
+    viewPanes.splitAt({ pane: 'root', edge: 'right' }, { kind: 'gitRemoteBranches' })
+    viewPanes.splitAt({ pane: 'root', edge: 'right' }, { kind: 'shell', shell: 'sh-1' as never })
+    viewPanes.splitAt({ pane: 'root', edge: 'right' }, { kind: 'session', id: 'sess-1' as never, reading: false })
+    viewPanes.splitAt({ pane: 'root', edge: 'right' }, undefined)
 
     const mounted = mountWithApp(MovePaneDialog, { pinia, props: { pane: selfPane } })
     unmount = () => mounted.wrapper.unmount()

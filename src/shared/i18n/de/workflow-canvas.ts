@@ -55,7 +55,8 @@ export const workflowCanvas = {
     invalidReference: 'Ungültiger Verweis',
     missingName: 'Name fehlt',
     multipleStarts: 'Nur ein Start je Prozess ist zulässig',
-    unsupportedCompletion: 'Promptaufgaben unterstützen nur die ausdrückliche Bestätigung',
+    unsupportedCompletion: 'Promptaufgaben enden mit Bestätigung oder geprüften Bedingungen',
+    factsCompletion: 'Geprüfte Bedingungen sind unvollständig oder passen nicht zum Schritt',
     missingStart: 'Start fehlt',
     missingEnd: 'Ende fehlt',
     unreachable: 'Nicht erreichbar',
@@ -65,6 +66,10 @@ export const workflowCanvas = {
     missingCompletion: 'Abschlusskriterium fehlt',
     invalidCondition: 'Ungültige Bedingung',
     typeMismatch: 'Datentypen stimmen nicht überein',
-    unwatchedPath: 'Der Pfad liegt außerhalb des Wächters der Umgebung'
+    unwatchedPath: 'Der Pfad liegt außerhalb des Wächters der Umgebung',
+    triggerInputs: 'Eine Eingabe aus dem Ereignis passt nicht zu ihrem Startfeld',
+    commandPrompt: 'Der Auftrag beginnt mit / oder ! und wird nicht gesendet. Skill im eigenen Feld wählen',
+    sessionRights: 'Neue Session höchstens mit „Bearbeiten“, bestehende Session nur mit „Vollzugriff“',
+    blockedJoin: 'Nicht alle Eingänge können ankommen. Wege vorher parallel aufteilen oder exklusiv zusammenführen'
   }
 }

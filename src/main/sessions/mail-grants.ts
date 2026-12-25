@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { safeParse } from 'valibot'
 import type { SessionId } from '../../shared/brands'
+import type { ProjectStop } from '../../shared/cli-calls/types'
 import { mailCommand, type MailCommand, type MailJob, type MailState } from '../../shared/sessions/native-mail'
 import type { NativeAgentProvider, MailToolHandler, NativeReply } from '../ports/native-agent-provider'
 import type { NativeConversation } from './native-conversation'
@@ -59,23 +60,28 @@ function status(job: MailJob) {
 export function mailGrants(
   sessions: NativeSessions,
   submit: (source: NativeConversation, input: Send, grant: Grant) => NativeReply<true>,
-  changed: (grant: Grant) => void
+  changed: (grant: Grant, off?: ProjectStop) => void
 ) {
   const grants = new Map<SessionId, Grant>()
   const delivery = mailDelivery(sessions)
   const denied = { reason: 'permission-required' } as const
-  function revoke(id: SessionId) {
+  /** Warum das Konto des Absenders im Projekt nicht gilt (mehrere-konten/23). */
+  function stopOf({ source }: Grant) {
+    const { environment, cwd } = source.entry
+    return sessions.accountStop(environment, source.snapshot.providerId, cwd)
+  }
+  function revoke(id: SessionId, off?: ProjectStop) {
     const grant = grants.get(id)
     if (!grant) return
     clearTimeout(grant.timer)
     grants.delete(id)
-    changed(grant)
+    changed(grant, off)
   }
   function current(id: SessionId) {
     const grant = grants.get(id)
     if (!grant) return
     if (grant.budget.expires > Date.now() && grant.owner(id) && delivery.permits(grant.source, true)) return grant
-    revoke(id)
+    revoke(id, stopOf(grant))
   }
   function allow(source: NativeConversation, input: Extract<MailCommand, { kind: 'grant' }>, owner: Owner) {
     const { sessionId, targets, spawn } = input
@@ -150,7 +156,10 @@ export function mailGrants(
   }
   function register(provider: NativeAgentProvider) {
     return provider.bindMail?.(async (input) => {
+      const held = grants.get(input.sessionId)
+      const off = held && stopOf(held)
       const grant = current(input.sessionId)
+      if (off) return { reason: off }
       if (!grant || !provider.supportsMail?.(input.sessionId)) return denied
       if (!(await delivery.account(grant.source))) {
         revoke(input.sessionId)

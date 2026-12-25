@@ -17,7 +17,7 @@ import type { AbsolutePath } from '@src/shared/brands'
 import type { Session } from '@src/shared/session'
 import type { WorkflowSnapshot } from '@src/shared/workflow/model'
 import { createPrices, type CostBookRead } from '@src/main/costs'
-import { costRequestsOf, type CostRequestNeeds } from '@src/main/ipc/routes/cost-requests-parts'
+import { costRequestsOf, machineLabelsOf, type CostRequestNeeds } from '@src/main/ipc/routes/cost-requests-parts'
 import { routeCosts } from '@src/main/ipc/routes/costs'
 import { createConnectionScopes } from '@src/main/page/connection-scope'
 import { COST_COLLECT_MS } from '@src/main/costs/cost-view'
@@ -93,7 +93,7 @@ function setUp({
   }
   let disposeRoutes = () => {}
   const route = routeHarness((router) => {
-    const routes = routeCosts(router, costRequestsOf(parts), parts.registry)
+    const routes = routeCosts(router, costRequestsOf(parts, machineLabelsOf(parts)), parts.registry)
     disposeRoutes = () => routes.dispose()
   })
   return {

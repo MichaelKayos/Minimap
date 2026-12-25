@@ -2,7 +2,7 @@
 import { compose } from './app/compose'
 import { hostParts, hostShell, prepareAutopilotProcess } from './app/host-parts'
 import { readEnv } from '../shared/env-catalog'
-import { mcpServerKind } from '../shared/mcp/server-switch'
+import { asksForMcpServer, mcpServerKind } from '../shared/mcp/server-switch'
 
 const mcpServer = mcpServerKind(process.argv)
 
@@ -32,6 +32,9 @@ if (args[0] === 'ecs') {
       (code) => hostShell.exit(code),
       () => hostShell.exit(1)
     )
+} else if (asksForMcpServer(process.argv)) {
+  // Ein alter Eintrag mit einer Art, die es nicht mehr gibt: Der Client sieht einen Server, der nicht startet.
+  process.stderr.write('minimap-mcp-server: unknown-kind\n', () => hostShell.exit(1))
 } else if (process.argv.includes('--test-remote-control')) {
   void import('./app/test-remote-control')
     .then(({ testRemoteControl }) => testRemoteControl())

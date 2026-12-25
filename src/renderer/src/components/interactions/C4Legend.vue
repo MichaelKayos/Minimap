@@ -14,6 +14,7 @@ const messages = useMessages()
 const t = computed(() => messages.value.interactions.architecture)
 const kinds = computed(() => [...new Set<C4ElementKind>(props.shown.elements.map((item) => item.element.kind))])
 const boundaries = computed(() => props.shown.elements.some((item) => item.boundary))
+const unproven = computed(() => props.shown.links.some(({ relation }) => !relation.source))
 const assumptions = computed(() => props.shown.elements.some((item) => !item.element.source))
 </script>
 
@@ -24,6 +25,7 @@ const assumptions = computed(() => props.shown.elements.some((item) => !item.ele
     </li>
     <li v-if="boundaries"><i class="swatch boundary" aria-hidden="true" />{{ t.legendBoundary }}</li>
     <li v-if="shown.links.length"><span class="arrow" aria-hidden="true">→</span>{{ t.legendLink }}</li>
+    <li v-if="unproven"><span class="arrow" aria-hidden="true">⇢</span>{{ t.legendAssumedLink }}</li>
     <li v-if="assumptions"><span class="assumption">{{ t.assumption }}</span></li>
   </ul>
 </template>

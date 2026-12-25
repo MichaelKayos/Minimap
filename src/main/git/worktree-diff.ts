@@ -36,7 +36,7 @@ const patchOf = (run: GitRun): GitPatch | undefined =>
   'reason' in run || run.exitCode !== 0 ? undefined : cappedPatch(run.stdout, MAX_DIFF_LINES)
 
 /** Bei einer Umbenennung beide Pfade, sonst sähe Git nur eine neue Datei; eine Kopie ist neu, ihre Vorlage zählt nicht. */
-const pathsOf = ({ path, from, change }: Pick<CommittedFile | UncommittedFile, 'path' | 'from' | 'change'>) =>
+export const pathsOf = ({ path, from, change }: Pick<CommittedFile | UncommittedFile, 'path' | 'from' | 'change'>) =>
   change === 'renamed' && from !== null ? [path, from] : [path]
 
 /** Der Diff einer committeten Datei, mit Art und Zeilen aus ihrer Liste. */

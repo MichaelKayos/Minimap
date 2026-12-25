@@ -38,7 +38,8 @@ describe('PR-Abhängigkeiten', () => {
     expect(two.base).toBe('main')
     expect(two.approval).toBeNull()
     expect(two.branch).toBe('two')
-    two.github = {
+    two.platform = {
+      kind: 'github',
       number: 1,
       author: 'test',
       repository: 'org/project',

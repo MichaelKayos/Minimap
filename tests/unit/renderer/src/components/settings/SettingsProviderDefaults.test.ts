@@ -18,15 +18,18 @@ describe('Anbieter › Vorgaben in Zeilen (app-rahmen/86, Entscheidungen 9 und 1
       ['RegelnDieser Ordner', 'policy']
     ])
     expect(row(wrapper, 'remember').find('.settings-row-scope').exists()).toBe(false)
-    for (const setting of ['default-provider', 'remember', 'direct', 'managed']) row(wrapper, setting)
+    for (const setting of ['default-provider', 'remember', 'managed']) row(wrapper, setting)
     expect(wrapper.text()).toContain('extra')
     expect(wrapper.text()).not.toContain('Speichern')
     expect(wrapper.find('small[role=status]').exists()).toBe(false)
   })
 
-  it('die Zeile „Codex im Terminal“ steht nur, wenn es die Installation gibt', async () => {
-    const { wrapper } = await setup({ choices: [targets.background, targets.claudeChat] })
+  it('Codex im Terminal hat keinen Schalter und steht als Vorgabe zur Wahl (mehrere-konten/15)', async () => {
+    const { wrapper, savePreferences } = await setup()
     expect(wrapper.find('[data-setting="direct"]').exists()).toBe(false)
+    await choose(wrapper, 'default-provider', 'Codex · Terminal')
+    await deadline()
+    expect(savePreferences).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ primary: targets.direct }))
   })
 
   it('nicht gesetzte Rechte gelten als erlaubt; eine Änderung bewahrt die geladene Fassung als expected', async () => {
@@ -259,28 +262,12 @@ describe('Anbieter › Vorgaben: Rückfrage beim Abschalten in der Zeile (app-ra
   })
 
   it('ohne andere Änderung: wieder anhaken schließt die Rückfrage und schreibt nichts', async () => {
-    const { wrapper, savePreferences } = await setup({ stored: { direct: true } })
+    const { wrapper, savePreferences } = await setup()
     await instance(wrapper, 'claude').get('input').setValue(false)
     await flushPromises()
     await instance(wrapper, 'claude').get('input').setValue(true)
     await deadline()
     expect(wrapper.find('.settings-confirm').exists()).toBe(false)
-    await row(wrapper, 'direct').get('input').setValue(false)
-    await deadline()
-    expect(wrapper.find('.settings-confirm').exists()).toBe(true)
-    await row(wrapper, 'direct').get('input').setValue(true)
-    await deadline()
-    expect(wrapper.find('.settings-confirm').exists()).toBe(false)
-    expect(savePreferences).not.toHaveBeenCalled()
-  })
-
-  it('„Codex im Terminal“ ausschalten fragt allgemein unter seiner Zeile', async () => {
-    const { wrapper, savePreferences } = await setup({ stored: { direct: true } })
-    await row(wrapper, 'direct').get('input').setValue(false)
-    await deadline()
-    const next = row(wrapper, 'direct').element.nextElementSibling
-    expect(next?.classList.contains('settings-confirm')).toBe(true)
-    expect(wrapper.get('.settings-confirm [role=alert]').text()).toContain('Laufende Sessions bleiben geöffnet')
     expect(savePreferences).not.toHaveBeenCalled()
   })
 

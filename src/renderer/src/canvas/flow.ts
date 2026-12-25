@@ -16,15 +16,26 @@ export type CanvasNodeData = {
   node: CanvasNode
 }
 
+/**
+ * Der Platz jedes Knotens in der Tiefe, von hinten: erst Gruppen, die größte zuerst, dann der Rest wie in der Datei.
+ * So bleibt eine Karte wählbar, auch wenn der Rahmen um sie später entstand.
+ */
+function depths(nodes: CanvasNode[]): Map<string, number> {
+  const area = (n: CanvasNode): number => n.width * n.height
+  const groups = nodes.filter((n) => n.type === 'group').toSorted((a, b) => area(b) - area(a))
+  return new Map([...groups, ...nodes.filter((n) => n.type !== 'group')].map((n, depth) => [n.id, depth]))
+}
+
 export function toFlow(
   doc: CanvasDoc,
-  opts: { collapsed: Set<string> }
+  opts: { collapsed: Set<string>; label?: ((node: CanvasNode) => string) | undefined }
 ): { nodes: Node<CanvasNodeData>[]; edges: Edge<CanvasEdgeData>[] } {
   const hidden = new Set<string>()
   for (const id of opts.collapsed) for (const inner of groupContents(doc, id)) hidden.add(inner)
   const byId = new Map(doc.nodes.map((n) => [n.id, n]))
+  const depth = depths(doc.nodes)
 
-  const nodes = doc.nodes.map((n, index): Node<CanvasNodeData> => {
+  const nodes = doc.nodes.map((n): Node<CanvasNodeData> => {
     const folded = n.type === 'group' && opts.collapsed.has(n.id)
     // Folgt die Höhe dem Inhalt, misst Vue Flow sie; gespeichert wird sie nicht.
     const height = folded ? Math.min(COLLAPSED_HEIGHT, n.height) : n.dynamicHeight ? undefined : n.height
@@ -36,8 +47,9 @@ export function toFlow(
       // Vue Flow setzt `width`/`height` nicht aufs Element, das macht der Stil.
       style: { width: `${n.width}px`, ...(height === undefined ? {} : { height: `${height}px` }) },
       ...(height === undefined ? {} : { height }),
-      zIndex: n.zIndex ?? index,
+      zIndex: n.zIndex ?? depth.get(n.id) ?? 0,
       hidden: hidden.has(n.id),
+      ...(opts.label && { ariaLabel: opts.label(n) }),
       data: { node: n }
     }
   })
@@ -92,11 +104,16 @@ export const FIT_MARGIN = 24
 
 /**
  * Der Rand fürs erste Einpassen. Die Leisten schweben oben über der Fläche; was sie bis `barsBottom`
- * (px ab Oberkante der Fläche) belegen, bleibt zusätzlich frei, sonst lägen die obersten Knoten darunter.
+ * (px ab Oberkante der Fläche) belegen, bleibt zusätzlich frei, sonst lägen die obersten Knoten darunter. Ebenso links
+ * bis `toolsRight` (px ab linker Kante), wo auf einem Whiteboard die senkrechte Werkzeugleiste steht.
  */
-export function fitPadding(barsBottom: number): Record<'top' | 'right' | 'bottom' | 'left', `${number}px`> {
+export function fitPadding(
+  barsBottom: number,
+  toolsRight = 0
+): Record<'top' | 'right' | 'bottom' | 'left', `${number}px`> {
   const margin = `${FIT_MARGIN}px` as const
-  return { top: `${Math.max(0, Math.ceil(barsBottom)) + FIT_MARGIN}px`, right: margin, bottom: margin, left: margin }
+  const beside = (taken: number) => `${Math.max(0, Math.ceil(taken)) + FIT_MARGIN}px` as const
+  return { top: beside(barsBottom), right: margin, bottom: margin, left: beside(toolsRight) }
 }
 
 /** Ein Rechteck in Canvas-Koordinaten. */
@@ -171,3 +188,12 @@ function outside(n: CanvasNode, view: Rect): boolean {
     n.y > view.y + 2 * view.height
   )
 }
+
+/**
+ * Was die Ansicht zeigt: das Dokument mit seinen eingeklappten Gruppen, ohne geladenes Dokument nichts.
+ * `label` nennt eine Karte für Vorleser, wo sie sich mit der Tastatur wählen lässt.
+ */
+export const shownFlow = (
+  doc: CanvasDoc | undefined,
+  label?: (node: CanvasNode) => string
+): ReturnType<typeof toFlow> => toFlow(doc ?? { nodes: [], edges: [] }, { collapsed: collapsedGroups(doc), label })

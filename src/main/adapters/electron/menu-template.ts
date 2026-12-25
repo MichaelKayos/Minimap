@@ -33,6 +33,16 @@ type PageOf = (window: BaseWindow | undefined) => WindowConnection | null
 
 const separator: MenuItemConstructorOptions = { type: 'separator' }
 
+/** Die Befehle der Tabs, deren Taste das Fenster abfängt; das Menü zeigt sie nur. */
+const TAB_KEY_COMMANDS = [
+  'go-nextTab',
+  'go-previousTab',
+  'go-lastTab',
+  'go-newTab',
+  'go-moveTabLeft',
+  'go-moveTabRight'
+] as const satisfies readonly AppMenuCommandId[]
+
 /** Ein Abschnitt eines Untermenüs, nach seinem Namen im Register. */
 interface Section {
   name: string
@@ -57,6 +67,8 @@ export function menuTemplate(
   const extras: Partial<Record<AppMenuCommandId, MenuItemConstructorOptions>> = {
     // Das Fenster fängt das Kürzel vor dem Terminal ab; das Menü zeigt es an.
     'new-terminal': { registerAccelerator: false },
+    // Die Tasten der Tabs ebenso, auch vor dem Terminal (app-rahmen/98, `frame/tab-keys.ts`).
+    ...Object.fromEntries(TAB_KEY_COMMANDS.map((id) => [id, { registerAccelerator: false }])),
     'auto-save': { type: 'checkbox', checked: autoSave },
     // Das Fenster entscheidet und meldet den Stand zurück; das Häkchen folgt ihm (`menu/menu.ts`).
     'sidebar-toggle': { type: 'checkbox', checked: !sidebarCollapsed },
@@ -142,16 +154,11 @@ export function menuTemplate(
   }
   // Die Startseite schließt sich, sobald eine Umgebung offen ist. Ohne den
   // Eintrag „Startseite“ käme man dann nicht zu ihr zurück.
-  const file: MenuItemConstructorOptions = {
-    label: m.file.label,
-    submenu: joined([
-      ...sectionsOf('file'),
-      {
-        name: 'window',
-        items: [{ role: 'close', label: m.file.close }, ...(mac ? [] : [{ role: 'quit', label: m.file.quit } as const])]
-      }
-    ])
-  }
+  // „Fenster schließen“ (`window-close`) und unter Windows und Linux „Beenden“ in einem Abschnitt.
+  const fileSections = sectionsOf('file')
+  const windowSection = fileSections.find(({ name }) => name === 'window')
+  if (!mac) windowSection?.items.push({ role: 'quit', label: m.file.quit })
+  const file: MenuItemConstructorOptions = { label: m.file.label, submenu: joined(fileSections) }
   const go: MenuItemConstructorOptions = { label: m.go.label, submenu: joined(sectionsOf('go')) }
   const edit: MenuItemConstructorOptions = {
     label: m.edit.label,

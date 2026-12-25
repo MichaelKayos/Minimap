@@ -1,4 +1,4 @@
-import { serviceTiming } from './timing'
+import { serviceTiming, startDeadline } from './timing'
 import { taskEffect } from '../../../shared/workflows/effects'
 import type { WorkflowNode } from '../../../shared/workflows/model'
 import {
@@ -83,14 +83,18 @@ async function timed(
   if (!limits) return { kind: 'reject' }
   const stop = new AbortController()
   const signal = input.signal ? AbortSignal.any([input.signal, stop.signal]) : stop.signal
-  const timer = setTimeout(() => stop.abort(), limits.timeoutMs)
+  const { timeoutMs: ms } = limits
+  const disarm =
+    ms === undefined
+      ? undefined
+      : startDeadline({ since: Date.now(), ms, haltedFor: input.haltedFor }, () => stop.abort())
   try {
     // Der Aufrufer hält den Arbeitsordner bis zur Rückkehr reserviert. Ein
     // Signal fordert den Abbruch an, bestätigt aber noch kein Prozessende.
     const result = await perform(
       ports,
       { ...input, signal },
-      { ...action, timeoutMs: limits.timeoutMs },
+      { ...action, timeoutMs: limits.timeoutMs ?? action.timeoutMs },
       values,
       limits.retries
     )
@@ -98,7 +102,7 @@ async function timed(
   } catch {
     return { kind: 'unknown' }
   } finally {
-    clearTimeout(timer)
+    disarm?.()
   }
 }
 

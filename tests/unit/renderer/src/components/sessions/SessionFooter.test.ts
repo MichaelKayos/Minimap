@@ -8,6 +8,7 @@ import type { Session, Subagent } from '@src/shared/session'
 import type { WorktreeView } from '@src/shared/git/worktrees'
 import { useViewStore } from '@src/renderer/src/stores/view'
 import { useWorktreesStore } from '@src/renderer/src/stores/worktrees'
+import { useProviderSettingsStore } from '@src/renderer/src/stores/provider-settings'
 import SessionFooter from '@src/renderer/src/components/sessions/SessionFooter.vue'
 import { sid } from '@tests/fakes/session-id'
 import type { SessionId } from '@src/shared/brands'
@@ -61,6 +62,13 @@ describe('SessionFooter', () => {
     expect(wrapper.get('.origin').attributes('title')).toBe('Läuft im Hintergrund.')
     // Das Statuswort steht in der Kopfzeile, nicht hier.
     expect(wrapper.find('.status-word').exists()).toBe(false)
+  })
+
+  it('nennt nach dem Anbieter, dass das Konto in diesem Projekt aus ist (mehrere-konten/19)', async () => {
+    const wrapper = footer({ sessionId: sid('s1'), sessions: [finished] })
+    useProviderSettingsStore().current = { folderAccounts: [] } as never
+    await wrapper.vm.$nextTick()
+    expect(wrapper.get('.provider + .account-off').text()).toBe('Konto in diesem Projekt aus')
   })
 
   it('zeigt Worktree, Zustand als Wort und Branch (worktree-management/08)', async () => {

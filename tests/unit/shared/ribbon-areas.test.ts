@@ -12,15 +12,17 @@ import {
 } from '@src/shared/ribbon-areas'
 
 describe('Ribbon-Bereiche als Modell (app-rahmen/64)', () => {
-  it('nennt die zehn Bereiche in der Reihenfolge des Ribbons; Sessions steht im Workspace, Worktrees unter Arbeitsstände, der Systemmonitor am Ende (systemmonitor/04)', () => {
+  it('nennt die elf Bereiche in der Reihenfolge des Ribbons; Sessions steht im Workspace, Worktrees unter Arbeitsstände, der Systemmonitor am Ende (systemmonitor/04)', () => {
     expect(ribbonAreas.map(({ id }) => id)).toEqual([
       'workspace',
       'features',
       'inbox',
       'workflows',
+      'whiteboards',
       'explorer',
       'workContexts',
       'pull-requests',
+      'azure-devops',
       'studio',
       'projectMap',
       'monitor'
@@ -34,8 +36,10 @@ describe('Ribbon-Bereiche als Modell (app-rahmen/64)', () => {
       'features',
       'inbox',
       'workflows',
+      'whiteboards',
       'workContexts',
       'pull-requests',
+      'azure-devops',
       'studio',
       'projectMap',
       'monitor'
@@ -48,9 +52,11 @@ describe('Ribbon-Bereiche als Modell (app-rahmen/64)', () => {
       features: 'go-features',
       inbox: 'go-inbox',
       workflows: 'go-workflows',
+      whiteboards: 'go-whiteboards',
       explorer: 'go-explorer',
       workContexts: 'go-workContexts',
       'pull-requests': 'go-pull-requests',
+      'azure-devops': 'go-azure-devops',
       studio: 'go-studio',
       projectMap: 'go-projectMap',
       monitor: 'go-monitor'
@@ -75,8 +81,10 @@ describe('Ribbon-Bereiche als Modell (app-rahmen/64)', () => {
       'features',
       'inbox',
       'workflows',
+      'whiteboards',
       'explorer',
       'pull-requests',
+      'azure-devops',
       'studio',
       'projectMap',
       'monitor'

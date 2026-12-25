@@ -1,4 +1,9 @@
+import { remoteAddress } from './administration'
 import { actionResources } from './action-resources'
+import { repositoryScope, type HistoryScope, type Inspection, type Comparison } from '../../shared/git/explore'
+import { pathsOf } from './worktree-diff'
+import { isFullHash } from '../../shared/git/history'
+import type { CommittedFile } from '../../shared/git/worktree-details'
 import { stashStamp } from './panel-stash'
 import { qualifyRemote } from './panel-delete'
 /**
@@ -20,16 +25,29 @@ import { stashFilesOf, stashListOf, type Stash, type StashFiles } from '../../sh
 import { workingStateOf, type WorkingState } from '../../shared/git/working-changes'
 import { changedFilesOf } from '../../shared/git/worktree-details'
 import { commitCountOf } from '../../shared/git/worktree-output'
-import { isRelativeInside, type PathPlatform } from '../../shared/path-containment'
+import { entryInside, isRelativeInside, type PathPlatform } from '../../shared/path-containment'
 import type { GitBarCli, GitCli, GitRun } from '../ports/git-cli'
 import type { GitFiles } from '../ports/git-files'
 import { displayedPush, firstPublication } from './panel-push'
-import { commitReviewOf } from './commit-review'
+import { commitReviewOf, stagedStamp } from './commit-review'
 import { pathRulesFor } from '../platform'
 
 /** Was die Leiste von außen braucht. */
 export interface GitBarSources {
-  cli: GitBarCli & Pick<GitCli, 'status' | 'countCommits' | 'pushRemotes' | 'pushConfig' | 'pushTargets' | 'pushUrls'>
+  cli: GitBarCli &
+    Pick<
+      GitCli,
+      | 'status'
+      | 'listIgnored'
+      | 'publishedRefs'
+      | 'changedFiles'
+      | 'fileDiff'
+      | 'countCommits'
+      | 'pushRemotes'
+      | 'pushConfig'
+      | 'pushTargets'
+      | 'pushUrls'
+    >
   files: GitFiles
   /** Die Pfadregeln, nach denen der Checkout gesucht wird. */
   platform: PathPlatform
@@ -65,6 +83,12 @@ async function mergeSubject(sources: GitBarSources, gitDir: string | undefined) 
   return message?.split(/\r?\n/, 1)[0]?.trim()
 }
 
+async function rebasePause(state: WorkingState, sources: GitBarSources, dir: string, status: string) {
+  const read = sources.files.readTextInside
+  if (!read || !(await read(dir, 'rebase-merge/stopped-sha', 128))) return
+  const amend = await read(dir, 'rebase-merge/amend', 128)
+  state.rebasePause = { split: !!state.head && amend?.trim() === state.head, stamp: stagedStamp(status) }
+}
 /** Branch, Upstream und die Dateien im Arbeitsordner mit ihren Zeilen. */
 export function readWorkingState(environment: string, sources: GitBarSources): Promise<Answer<WorkingState>> {
   return inCheckout<WorkingState>(environment, sources, async (top, gitDir) => {
@@ -76,6 +100,7 @@ export function readWorkingState(environment: string, sources: GitBarSources): P
     if ('reason' in status || status.exitCode !== 0) return { ok: false, reason: reasonOf(status) }
     const state = workingStateOf(status.stdout, staged, unstaged)
     if (!state) return { ok: false, reason: 'git' }
+    if (!state.branch && gitDir) await rebasePause(state, sources, gitDir, status.stdout)
     const subject = await mergeSubject(sources, gitDir)
     if (subject) state.mergeSubject = subject
     const review = await commitReviewOf(top, sources.files, sources.platform, state, status.stdout)
@@ -109,16 +134,92 @@ async function inBatches<T, R>(items: readonly T[], map: (item: T) => Promise<R>
 }
 
 /** Die ersten `count` Commits der Linie, ob es ältere gibt, und an jedem Merge, was er hereinholte. */
-export function readHistory(environment: string, count: number, sources: GitBarSources): Promise<Answer<History>> {
+export function readHistory(
+  environment: string,
+  count: number,
+  sources: GitBarSources,
+  scope?: HistoryScope
+): Promise<Answer<History>> {
   return inCheckout<History>(environment, sources, async (top) => {
-    const run = await sources.cli.history(top, count + 1)
+    const run = scope ? await sources.cli.history(top, count + 1, scope) : await sources.cli.history(top, count + 1)
     const commits = historyLogOf(run)
     if (!commits) return { ok: false, reason: reasonOf(run) }
-    const line = await inBatches(commits.slice(0, count), (commit) => mergedOf(top, commit, sources.cli))
+    const line = scope
+      ? commits.slice(0, count).map((commit) => ({ ...commit, merged: null }))
+      : await inBatches(commits.slice(0, count), (commit) => mergedOf(top, commit, sources.cli))
     return { ok: true, line, more: commits.length > count }
   })
 }
 
+type InspectionText = { text: string; truncated: boolean; entry?: string }
+type ComparisonResult = GitPatch & { base: string; tip: string; files: CommittedFile[]; fileCount: number }
+async function resolveRevision(cli: GitBarCli, top: string, ref: string) {
+  if (isFullHash(ref)) return ref
+  const log = await cli.history(top, 1, { ...repositoryScope(), ref })
+  return historyLogOf(log)?.[0]?.hash
+}
+/** Erst beide Spitzen festhalten. Die Liste bestimmt die erlaubten Pfade und bei Umbenennung den alten Namen. */
+export function readComparison(
+  environment: string,
+  query: Comparison,
+  sources: GitBarSources
+): Promise<Answer<ComparisonResult>> {
+  return inCheckout<ComparisonResult>(environment, sources, async (top) => {
+    const { cli } = sources
+    const [base, tip] = await Promise.all([resolveRevision(cli, top, query.base), resolveRevision(cli, top, query.tip)])
+    if (!base || !tip) return { ok: false, reason: 'unknown' }
+    const changes = changedFilesOf(await cli.changedFiles(top, base, tip, 'endpoints'))
+    if (!changes) return { ok: false, reason: 'git' }
+    const result = { base, tip, files: changes.slice(0, MAX_COMMIT_FILES), fileCount: changes.length }
+    if (!query.path) return { ok: true, ...result, patch: '', truncated: false }
+    const file = result.files.find((item) => item.path === query.path)
+    if (!file) return { ok: false, reason: 'unknown' }
+    const run = await cli.fileDiff(top, { base, branch: tip, endpoints: true }, pathsOf(file))
+    if ('reason' in run || run.exitCode !== 0) return { ok: false, reason: reasonOf(run) }
+    return { ok: true, ...result, ...cappedPatch(run.stdout) }
+  })
+}
+function limitedText(text: string, separator: string): InspectionText {
+  if (text.length <= MAX_PATCH_BYTES) return { text, truncated: false }
+  const end = text.lastIndexOf(separator, MAX_PATCH_BYTES - 1)
+  return { text: text.slice(0, end < 0 ? 0 : end + 1), truncated: true }
+}
+
+async function workingText(top: string, file: string, sources: GitBarSources) {
+  if (!isRelativeInside(file) || file.endsWith('/')) return undefined
+  const read = sources.readInside ?? sources.files.readTextInside
+  return read?.(top, file, MAX_PATCH_BYTES)
+}
+/** Revisionsinhalte bleiben Daten. Die Arbeitskopie liest ausschließlich der begrenzte Dateizugriff. */
+export function readInspection(
+  environment: string,
+  query: Inspection,
+  sources: GitBarSources
+): Promise<Answer<InspectionText>> {
+  return inCheckout<InspectionText>(environment, sources, async (top) => {
+    if (query.kind === 'address') {
+      const url = await remoteAddress(sources.cli, top, query.remote)
+      return url ? { ok: true, text: url, truncated: false } : { ok: false, reason: 'unknown' }
+    }
+    if (query.kind === 'working') {
+      const text = await workingText(top, query.path, sources)
+      if (text === undefined) return { ok: false, reason: 'unknown' }
+      const entry = entryInside(environment, pathRulesFor(sources.platform).join(top, query.path), sources.platform)
+      return { ok: true, text, truncated: false, ...(entry && { entry }) }
+    }
+    const run = await inspectionRun(sources.cli, top, query)
+    if ('reason' in run || run.exitCode !== 0) return { ok: false, reason: reasonOf(run) }
+    const paths = query.kind === 'tree' || query.kind === 'ignored'
+    if (!paths && run.stdout.includes('\0')) return { ok: false, reason: 'unknown' }
+    return { ok: true, ...limitedText(run.stdout, paths ? '\0' : '\n') }
+  })
+}
+
+function inspectionRun(cli: GitBarSources['cli'], top: string, query: Inspection) {
+  if (query.kind === 'ignored') return cli.listIgnored(top)
+  if (query.kind === 'published') return cli.publishedRefs(top, query.hash)
+  return cli.inspectRepository(top, query)
+}
 /** Nachricht und Dateien eines Commits; ein unbekannter Commit ist `git`. */
 export function readCommit(environment: string, hash: string, sources: GitBarSources): Promise<Answer<CommitDetails>> {
   return inCheckout<CommitDetails>(environment, sources, async (top) => {
@@ -135,9 +236,7 @@ export function readCommit(environment: string, hash: string, sources: GitBarSou
 
 /** Eine neue Datei im Arbeitsordner, gelesen statt verglichen: Git kennt sie noch nicht. */
 async function untrackedPatch(top: string, file: string, sources: GitBarSources): Promise<Answer<GitPatch>> {
-  if (!isRelativeInside(file) || file.endsWith('/')) return { ok: false, reason: 'unknown' }
-  const read = sources.readInside ?? sources.files.readTextInside
-  const text = read ? await read(top, file, MAX_PATCH_BYTES) : undefined
+  const text = await workingText(top, file, sources)
   return text === undefined ? { ok: false, reason: 'unknown' } : { ok: true, ...cappedPatch(addedFilePatch(text)) }
 }
 
@@ -209,13 +308,15 @@ export async function readSyncInfo(environment: string, sources: GitBarSources):
   if (!location) return { ok: false, reason: 'no-repo' }
   const gitDir = location.gitDir
   if (!gitDir) return { ok: true, fetchedAt: null, remotes: [] }
-  const [mtime, config] = await Promise.all([
+  const [mtime, config, shallow] = await Promise.all([
     sources.files.mtime ? sources.files.mtime(path.join(gitDir, 'FETCH_HEAD')) : Promise.resolve(undefined),
-    sources.readText(path.join(gitDir, 'config'), CONFIG_MAX_BYTES)
+    sources.readText(path.join(gitDir, 'config'), CONFIG_MAX_BYTES),
+    sources.files.kind(path.join(gitDir, 'shallow'))
   ])
   return {
     ok: true,
     fetchedAt: mtime ?? null,
+    ...(shallow === 'file' && { shallow: true as const }),
     remotes: config === undefined ? [] : remotesFromConfig(config)
   }
 }

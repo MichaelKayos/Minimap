@@ -1,4 +1,5 @@
 import type { IdeaStatus, PrState, Stage } from '../../project-map'
+import type { Priority } from '../../workflow/plan-trace'
 export const projectMap = {
   locale: 'de-DE',
   noTime: 'Stand unbekannt',
@@ -80,6 +81,32 @@ export const projectMap = {
     open: 'Öffnen',
     close: 'Auswahl aufheben',
     lineage: 'Nur Herkunft und Folgen'
+  },
+  plan: {
+    failed: 'Pläne nicht lesbar',
+    priority: { muss: 'muss', soll: 'soll', kann: 'kann' } satisfies Record<Priority, string>,
+    noPriority: 'ohne Rang',
+    noSource: 'ohne Quelle',
+    noTicket: 'kein Ticket',
+    dropped: 'gestrichen',
+    noCriteria: 'keine Kriterien',
+    proven: (proven: number, total: number): string => `${proven} von ${total} belegt`,
+    gates: 'Gates',
+    noGates: 'keine eingetragen',
+    verdict: {
+      erfüllt: 'erfüllt',
+      'nicht erfüllt': 'nicht erfüllt',
+      übersprungen: 'übersprungen',
+      offen: 'offen',
+      erreicht: 'erreicht',
+      teilweise: 'teilweise',
+      verfehlt: 'verfehlt',
+      unbekannt: 'unbekannt'
+    } as Record<string, string>,
+    noVerdict: 'ohne Urteil',
+    noEvidence: 'ohne Beleg',
+    noReason: 'ohne Grund',
+    outcome: 'Wirkung'
   },
   empty: 'Noch keine Ideen und Features.',
   overview: 'Übersicht der Karte',

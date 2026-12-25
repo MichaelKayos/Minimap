@@ -1,4 +1,5 @@
 import type { PullRequest } from '../../../shared/pull-requests'
+import { nameOf } from '../pull-requests/list'
 import { WORK_CONTEXT_LIMITS } from '../../../shared/work-contexts/model'
 
 export const draftTitle = (prompt: string) =>
@@ -25,11 +26,11 @@ export function suggestedBase(local: { name: string; current: boolean }[], name:
 
 export function fillPrPrompt(
   template: string,
-  pr: Pick<PullRequest, 'title' | 'branch' | 'base' | 'github'>,
+  pr: Pick<PullRequest, 'title' | 'branch' | 'base' | 'platform'>,
   notes: string[]
 ) {
   const values: Record<string, string> = {
-    pr: pr.github ? '#' + pr.github.number + ' ' + pr.title : pr.title,
+    pr: nameOf(pr),
     branch: pr.branch ?? '',
     base: pr.base ?? '',
     comments: notes.join('\n')

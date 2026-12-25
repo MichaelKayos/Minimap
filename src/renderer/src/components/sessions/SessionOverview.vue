@@ -10,7 +10,7 @@
  * (`worktree-view`, erweiterungen/08 und 26).
  */
 import { computed, ref, useTemplateRef, watch } from 'vue'
-import { useItemDetail } from '../../composables/use-item-detail'
+import { useShowAlone } from '../../composables/use-show-alone'
 import { useOverviewFocus } from '../../composables/use-overview-focus'
 import { useOverviewRaster } from '../../composables/use-overview-raster'
 import { newSessionWorktreeOf } from '../../composables/use-quick-start-here'
@@ -33,6 +33,7 @@ import SessionOverviewTable from './SessionOverviewTable.vue'
 import TerminalOverviewTable from './TerminalOverviewTable.vue'
 import ShellTile from '../terminal/ShellTile.vue'
 import OverviewFilterRow from './OverviewFilterRow.vue'
+import UnreadAccounts from './UnreadAccounts.vue'
 import { useSessionFilters } from '../../stores/session-filters'
 import type { SessionId } from '../../../../shared/brands'
 
@@ -55,7 +56,7 @@ const shells = useShellsStore()
 const newSessions = useNewSessionStore()
 const mainView = useViewStore()
 const worktrees = useWorktreesStore()
-const { openSession } = useItemDetail()
+const { openSession, openSessionInNewTab } = useShowAlone()
 const overview = ref<HTMLElement>()
 const rasterTop = useTemplateRef('rasterTop')
 
@@ -120,8 +121,10 @@ watch([() => worktrees.worktrees, () => worktreeShown.value?.path, () => props.h
   }
 })
 
-function openTile(tile: RasterTile): void {
+/** Mod+Klick und Mittelklick auf eine Kachel: ein neuer Tab (app-rahmen/92); die neue Session beim Start nicht. */
+function openTile(tile: RasterTile, newTab = false): void {
   if (!hasId(tile.session)) newSessions.showStarting()
+  else if (newTab && tileAction(tile) !== 'show') void openSessionInNewTab(tile.session)
   else void openSession(tile.session, tileAction(tile) === 'show')
 }
 
@@ -155,6 +158,7 @@ defineExpose({
       @show-all="showAll"
     />
     <OverviewFilterRow v-if="showFilterRow" :without-grouping="!!worktreeShown" @cleared="rasterTop?.focusHeading()" />
+    <UnreadAccounts />
     <component :is="item" v-for="(item, index) in attentionItems" :key="index" />
     <div class="raster" :class="{ empty: onlyCard, 'table-mode': tableMode }" @keydown="moveInRaster">
       <!-- Die neue Session steht sofort im Raster, dort, wo sie nach dem Start steht (T16). -->
@@ -165,7 +169,7 @@ defineExpose({
           :session="tile.session"
           :without-worktree="!!worktreeShown"
           :provisional="tile.provisional"
-          @open="openTile(tile)"
+          @open="(newTab) => openTile(tile, newTab)"
           @slot="(id, slot) => emit('slot', id, slot)"
         />
         <NewSessionPlace

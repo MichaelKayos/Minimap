@@ -3,6 +3,7 @@ import type { WorkspaceChange, WorkspaceLibraryRead, WorkspaceWrite } from '../.
 import { asObject } from '../../../shared/util/as-object'
 import { APP_FILES, type AppData } from '../../ports/app-data'
 import type { Logger } from '../../ports/logger'
+import { saveFailure } from './save-failure'
 import { changeFolder, changePresets, isPresetChange, readFolder, readPresets } from './workspace-changes'
 
 const folderKey = (environment: AbsolutePath): string => 'folder:' + environment
@@ -10,7 +11,7 @@ const folderKey = (environment: AbsolutePath): string => 'folder:' + environment
 /** Eine Bibliothek im Profil. Die Umgebung eines Ordnerstands kommt aus dem Fensterregister. */
 export function createWorkspaceLibrary(data: AppData, log: Pick<Logger, 'error'>) {
   function read(environment: AbsolutePath): WorkspaceLibraryRead {
-    const read = data.readChecked(APP_FILES.workspaceLibrary)
+    const read = data.read(APP_FILES.workspaceLibrary)
     if (!read.ok) return read
     const file = read.value ?? {}
     return {
@@ -20,23 +21,21 @@ export function createWorkspaceLibrary(data: AppData, log: Pick<Logger, 'error'>
   }
 
   function change(environment: AbsolutePath, change: WorkspaceChange): WorkspaceWrite {
-    let result: WorkspaceWrite = { ok: false, reason: 'unsupported-version' }
-    try {
-      data.update(APP_FILES.workspaceLibrary, (raw) => {
-        const file = asObject(raw)
-        const key = folderKey(environment)
-        const folder = asObject(file[key])
-        const preset = isPresetChange(change)
-        const planned = preset ? changePresets(file['presets'], change) : changeFolder(folder, change)
-        result = 'reason' in planned ? planned : { ok: true }
-        if ('reason' in planned || !planned.patch) return undefined
-        return preset ? { ...file, ...planned.patch } : { ...file, [key]: { ...folder, ...planned.patch } }
-      })
-      return result
-    } catch (error) {
-      log.error('workspace-library.write', error)
-      return { ok: false, reason: 'io' }
-    }
+    let result: WorkspaceWrite = { ok: true }
+    const written = data.update(APP_FILES.workspaceLibrary, (raw) => {
+      const file = asObject(raw)
+      const key = folderKey(environment)
+      const folder = asObject(file[key])
+      const preset = isPresetChange(change)
+      const planned = preset ? changePresets(file['presets'], change) : changeFolder(folder, change)
+      if ('reason' in planned) result = planned
+      if ('reason' in planned || !planned.patch) return undefined
+      return preset ? { ...file, ...planned.patch } : { ...file, [key]: { ...folder, ...planned.patch } }
+    })
+    const failure = saveFailure(written)
+    if (!failure) return result
+    if (failure.reason === 'io') log.error('workspace-library.write', failure.reason)
+    return { ok: false, ...failure }
   }
 
   return { read, change }

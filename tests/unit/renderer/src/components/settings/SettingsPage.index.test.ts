@@ -1,4 +1,5 @@
 import { flushPromises } from '@vue/test-utils'
+import { parse } from 'valibot'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { contract } from '@src/shared/contract'
 import { interactionAccess } from '@src/shared/contract/interaction-access'
@@ -7,6 +8,7 @@ import { absolutePath } from '@src/shared/brands'
 import { messagesFor } from '@src/shared/i18n'
 import { cliCallMessages } from '@src/shared/i18n/cli-calls'
 import { targets } from '@src/shared/provider-settings'
+import { instanceId } from '@src/shared/sessions/provider-target'
 import { settingDefaults } from '@src/shared/settings'
 import { DEFAULT_AUTOPILOT } from '@src/shared/autopilot/config'
 import { settingEntries, shownEntries } from '@src/renderer/src/settings/setting-entries'
@@ -14,6 +16,7 @@ import { sectionIds, type SectionId } from '@src/renderer/src/settings/settings-
 import { useEnvironmentStore } from '@src/renderer/src/stores/environment'
 import { useSettingsPageStore } from '@src/renderer/src/stores/settings-page'
 import { useSettingsStore } from '@src/renderer/src/stores/settings'
+import { useAccountsStore } from '@src/renderer/src/stores/accounts'
 import SettingsPage from '@src/renderer/src/components/settings/SettingsPage.vue'
 import { createFakeApi } from '@tests/unit/fake-api'
 import { mountWithApp } from '@tests/unit/mount'
@@ -27,6 +30,7 @@ afterEach(() => {
   mounted = undefined
 })
 
+const accountId = (id: string) => parse(instanceId, id)
 const de = { ...messagesFor('de'), ...cliCallMessages.de }
 
 /** Die Seite mit einem Abschnitt; jede Zeile mit Bedingung (Direktmodus, Vertrauen der Inbox) erscheint. */
@@ -50,6 +54,11 @@ async function page(section: SectionId) {
     workflow: { checkRoot: () => Promise.resolve(null) }
   })
   api.answer(contract.providers.targets, () => [targets.background, targets.chat, targets.direct])
+  // Das Standardkonto erscheint erst mit mehr als einem Konto (mehrere-konten/06).
+  api.answer(contract.accounts.list, () => [
+    { id: accountId('claude'), provider: 'claude', name: 'Claude', folder: '~/.claude', first: true, startable: true },
+    { id: accountId('claude:a'), provider: 'claude', name: 'A', folder: '~/.claude-a', first: false, startable: true }
+  ])
   api.answer(contract.autopilot.config, () => DEFAULT_AUTOPILOT)
   // Die Aktivierung der Entscheidungen erscheint erst mit Stand und Fähigkeit der CLI (agent-driven-interactions/10).
   api.answer(interactionAccess.state, () => ({
@@ -69,6 +78,7 @@ async function page(section: SectionId) {
   }))
   const { pinia } = seedWorkflow()
   const result = mountWithApp(SettingsPage, { api, pinia, attach: true })
+  useAccountsStore().follow()
   mounted = result.wrapper
   useEnvironmentStore().environment = { name: 'demo', path: absolutePath('/projekte/demo') }
   useSettingsStore().follow()

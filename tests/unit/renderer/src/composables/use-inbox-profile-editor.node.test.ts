@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
-import { m } from '@src/renderer/src/composables/use-i18n'
+import { useInboxProfileMessages } from '@src/renderer/src/composables/use-inbox-profile-messages'
 import { useInboxProfileEditor, type ProfileServices } from '@src/renderer/src/composables/use-inbox-profile-editor'
 import type { InboxGrant } from '@src/shared/agent-inbox/access'
 import type { AgentProfile } from '@src/shared/agent-profiles/model'
@@ -50,7 +50,7 @@ describe('useInboxProfileEditor: Agentenprofile anlegen und bearbeiten (infrastr
     expect(editor.canContinue.value).toBe(false)
     editor.preset.value = 'review'
     await editor.save()
-    const [label, prompt] = m().inboxProfile.presets.review
+    const [label, prompt] = useInboxProfileMessages().value.inboxProfile.presets.review
     expect(editor.fields.value).toMatchObject({ name: label, description: label, body: prompt })
     expect(editor.prep.value).toBe(false)
     expect(services.focus).toHaveBeenCalled()

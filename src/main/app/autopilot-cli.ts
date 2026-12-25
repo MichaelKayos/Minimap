@@ -1,4 +1,5 @@
 import { statusLine } from './autopilot-status'
+import { commandAccount } from './autopilot-account'
 import { inspectStart, exitCodes } from './autopilot-check'
 import { realpath, stat } from 'node:fs/promises'
 import * as v from 'valibot'
@@ -12,6 +13,7 @@ import type { AppShell } from '../ports/app-shell'
 import type { AppIpcEvent } from '../ipc/sender'
 import type { Disposable } from '../ports/disposable'
 import { composeHeadless } from './compose'
+import { callSettings } from './call-settings'
 import type { AppParts } from './app-parts'
 import { parseCommand, commandConfig } from './autopilot-command'
 import { eventLine, reportRuns, type CommandEvent } from './autopilot-report'
@@ -86,10 +88,14 @@ export async function autopilotCommand(
     }
     return 0
   }
-  const problem = await inspectStart(parts, root, appFiles.file('autopilot-locks'), log)
+  const search = parts.agentPrograms(appFiles)
+  const { programs, stored } = callSettings(profile.calls, search, log, () => settings)
+  const account = commandAccount(parts, profile, root, log)
+  const locks = appFiles.file('autopilot-locks')
+  const problem = await inspectStart(parts, root, locks, log, { programs, stored }, account)
   if (problem) {
-    emit({ event: problem })
-    return exitCodes[problem]
+    emit(problem)
+    return exitCodes[problem.event]
   }
   if (command.check) {
     emit({ event: 'ready' })

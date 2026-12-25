@@ -7,6 +7,9 @@ import { childEntry, ROOT_ENTRY } from '../brands'
 /** Die Datei liegt immer im Wurzelordner der Umgebung. */
 export const ENVIRONMENT_FILE = childEntry(ROOT_ENTRY, 'ENVIRONMENT.md')
 
+/** Der Ordner der Whiteboards ohne Angabe in der Datei. */
+export const DEFAULT_WHITEBOARDS = 'Whiteboards'
+
 /** Die Fassung der Frontmatter, die Minimap liest und schreibt. */
 export const ENVIRONMENT_VERSION = 1
 
@@ -15,7 +18,7 @@ export const DOC_KEYS = ['product', 'glossary', 'decisions', 'design', 'architec
 export type DocKey = (typeof DOC_KEYS)[number]
 
 /** Die Felder, die Minimap kennt; was die Datei sonst trägt, bleibt unberührt. */
-export const FIELD_KEYS = ['name', 'docs', 'backlog', 'setup'] as const
+export const FIELD_KEYS = ['name', 'docs', 'backlog', 'whiteboards', 'setup'] as const
 export type FieldKey = (typeof FIELD_KEYS)[number]
 
 /** Grenzen beim Lesen und Schreiben: Was darüber liegt, gilt als ungültig. */
@@ -25,10 +28,15 @@ export interface EnvironmentFields {
   name: string | null
   docs: Partial<Record<DocKey, string>>
   backlog: string | null
+  /**
+   * Der Ordner der gespeicherten Whiteboards, relativ (app-whiteboards/07); `null` heißt `DEFAULT_WHITEBOARDS`. Fehlt die Angabe,
+   * bleibt beim Schreiben, was in der Datei steht.
+   */
+  whiteboards?: string | null
   setup: string[]
 }
 
-export const EMPTY_FIELDS: EnvironmentFields = { name: null, docs: {}, backlog: null, setup: [] }
+export const EMPTY_FIELDS: EnvironmentFields = { name: null, docs: {}, backlog: null, whiteboards: null, setup: [] }
 
 /** Warum die Frontmatter als Ganzes nicht taugt. Die Datei bleibt, wie sie ist. */
 export const ENVIRONMENT_PROBLEMS = ['no-head', 'unreadable', 'version', 'outside', 'too-large'] as const

@@ -1,6 +1,7 @@
 import type { AgentDoorClosedReason, AgentDoorStateName } from '../../agent-api/door-state'
 import type { McpEndpointStateName, McpServerName } from '../../mcp/endpoint'
-import type { McpCallOutcome } from '../../mcp/monitor'
+import type { McpServerOutcome } from '../../mcp/server-reasons'
+import type { agentReasons } from './agent-reasons'
 import type { ProjectAgentFile, ProjectEntryState } from '../../mcp/project-setup'
 
 /**
@@ -135,7 +136,7 @@ export const mcpServer = {
     duration: (ms: number) => `${ms} ms`,
     /** Ein gelungener Aufruf von `view_capture` in der Liste der Aufrufe (agenten-zugriff/09). */
     glanceTaken: 'Blick aufgenommen',
-    /** Ergebnis eines Aufrufs als Wort (Q4): *ok* oder der Grund aus der geschlossenen Menge. */
+    /** Ergebnis eines Aufrufs als Wort (Q4): *ok* oder der Grund; die Gründe der Agenten-API stehen in `agentReasons`. */
     results: {
       ok: 'ok',
       'folder-missing': 'ohne Ordner',
@@ -156,12 +157,9 @@ export const mcpServer = {
       'node-missing': 'node fehlt',
       'build-failed': 'Bau fehlgeschlagen',
       'no-bundle': 'Bündel fehlt',
-      'app-not-running': 'App läuft nicht',
       'not-granted': 'nicht freigegeben',
       'not-development-folder': 'kein Entwicklungsordner',
       'switched-off': 'Erweiterungs-Entwicklung aus',
-      'not-found': 'nicht gefunden',
-      'invalid-input': 'Eingabe ungültig',
       'unknown-tool': 'Werkzeug unbekannt',
       failed: 'fehlgeschlagen',
       invalid_input: 'Eingabe ungültig',
@@ -169,27 +167,11 @@ export const mcpServer = {
       unauthorized: 'Verbindung nicht freigegeben',
       revoked: 'Freigabe zurückgenommen',
       conflict: 'Konflikt',
-      unavailable: 'nicht verfügbar',
       busy: 'beschäftigt',
       expired: 'abgelaufen',
       limit_reached: 'Grenze erreicht',
-      uncertain: 'unsicher',
-      'unknown-operation': 'Operation unbekannt',
-      'no-caller': 'Aufrufer unbekannt',
-      'no-access': 'kein Zugriff',
-      'access-pending': 'Zugriff angefragt',
-      'access-expired': 'Zugriff abgelaufen',
-      'access-revoked': 'Zugriff beendet',
-      'outside-scope': 'andere Umgebung',
-      'user-active': 'Nutzer arbeitet',
-      'server-disabled': 'Server aus',
-      'api-version-mismatch': 'Fassung passt nicht',
-      'reply-too-large': 'Antwort zu groß',
-      'operation-failed': 'fehlgeschlagen',
-      'no-window': 'kein Fenster',
-      'window-hidden': 'Fenster verborgen',
-      'capture-failed': 'Aufnahme fehlgeschlagen'
-    } satisfies Record<McpCallOutcome, string>
+      uncertain: 'unsicher'
+    } satisfies Record<Exclude<McpServerOutcome, keyof typeof agentReasons>, string>
   }
 }
 

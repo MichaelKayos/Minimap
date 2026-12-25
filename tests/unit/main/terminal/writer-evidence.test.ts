@@ -33,8 +33,13 @@ function world({
   const ownership = createSessionOwnership()
   const terminals = createTerminals({
     ownership,
-    attachSession: (id) =>
-      claudeTerminal?.(['attach', id]) ?? { file: 'claude', args: [], env: {}, startMarker: wrapper ? 'MARKE' : null },
+    attachSession: ({ attachId }) =>
+      claudeTerminal?.(['attach', attachId!]) ?? {
+        file: 'claude',
+        args: [],
+        env: {},
+        startMarker: wrapper ? 'MARKE' : null
+      },
     pty: ptys.port,
     log,
     scopeOf: scopes.scopeOf

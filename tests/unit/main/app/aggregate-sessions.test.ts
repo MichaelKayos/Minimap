@@ -1,11 +1,12 @@
 import { jsonDirectBindings } from '@src/main/adapters/app-data/direct-bindings'
 import { describe, expect, it, vi } from 'vitest'
 import { absolutePath, type SessionId } from '@src/shared/brands'
-import { Failed } from '@src/shared/failure'
-import type { AgentProvider, AgentSessions } from '@src/main/ports/agent-provider'
+import type { AgentProvider, AgentSessions, TerminalCommand } from '@src/main/ports/agent-provider'
 import type { LocatedSession, TranscriptIndex } from '@src/main/ports/agent-session-data'
 import { fakeClaudeData } from '@tests/fakes/claude-data'
 import { targets } from '@src/shared/provider-settings'
+import type { NativeReply } from '@src/main/ports/native-agent-provider'
+import { messages } from '@src/shared/i18n/current'
 import type { ProviderInstance } from '@src/main/ports/provider-instance'
 import { memoryAppData } from '@tests/fakes/app-data'
 import { createProviderRegistry, createSessionOwnership } from '@src/main/providers'
@@ -24,8 +25,11 @@ function fakeIndex(
     launchedFrom: async () => undefined,
     clearedFrom: async () => undefined,
     neighboursOf: () => [],
-    historyOf: async (id) =>
-      (entries[id]?.history ?? []).map((text) => ({ kind: 'message' as const, role: 'user' as const, text })),
+    historyOf: async (id) => {
+      const texts = entries[id]?.history
+      if (!texts) return { reason: 'missing' }
+      return { value: texts.map((text) => ({ kind: 'message' as const, role: 'user' as const, text })) }
+    },
     jobOf: async () => undefined,
     close: vi.fn()
   }
@@ -112,8 +116,12 @@ describe('aggregateSessionProviders', () => {
     expect(await watched.canReadSingle(geminiId)).toBe(true)
     expect(await watched.summaryOf(geminiId)).toEqual({ model: 'gemini-4-neon-high' })
     expect(watched.modifiedAt(geminiId)).toBe(200)
-    expect(await watched.historyOf(geminiId)).toEqual([{ kind: 'message', role: 'user', text: 'Hallo Gemini' }])
-    expect(await watched.historyOf(claudeId)).toEqual([{ kind: 'message', role: 'user', text: 'Hallo Claude' }])
+    expect(await watched.historyOf(geminiId)).toEqual({
+      value: [{ kind: 'message', role: 'user', text: 'Hallo Gemini' }]
+    })
+    expect(await watched.historyOf(claudeId)).toEqual({
+      value: [{ kind: 'message', role: 'user', text: 'Hallo Claude' }]
+    })
 
     watched.close()
     expect(primaryIndex.close).toHaveBeenCalledOnce()
@@ -151,14 +159,14 @@ describe('aggregateSessionProviders', () => {
     if (agents.ok) expect(agents.value.map((a) => a.sessionId)).toEqual([geminiId])
   })
 
-  it('reicht Autorisierungsfehler aus Extra-Transkripten weiter statt sie zu verschlucken', async () => {
+  it('sagt auch bei den übrigen Anbietern, dass ein Verlauf verweigert oder unlesbar ist', async () => {
     const geminiId = sid('gemini-denied')
     const primaryIndex = fakeIndex({})
     const geminiIndex: TranscriptIndex = {
       ...fakeIndex({ [geminiId]: { history: ['Geheim'] } }),
       historyOf: async (_id, authorize) => {
-        await authorize?.()
-        return [{ kind: 'message', role: 'user', text: 'Geheim' }]
+        if (!(await authorize?.())) return { reason: 'denied' }
+        throw new Error('EACCES')
       }
     }
     const primary = fakeSessions({ listed: [], index: primaryIndex })
@@ -170,11 +178,8 @@ describe('aggregateSessionProviders', () => {
 
     const merged = aggregateSessionProviders(primary, [gemini])
     const watched = await merged.metadata.watchTranscripts(() => {})
-    await expect(
-      watched.historyOf(geminiId, async () => {
-        throw new Failed('gone', 'denied')
-      })
-    ).rejects.toThrow(Failed)
+    expect(await watched.historyOf(geminiId, async () => false)).toEqual({ reason: 'denied' })
+    expect(await watched.historyOf(geminiId, async () => true)).toEqual({ reason: 'unreadable' })
   })
 })
 
@@ -195,7 +200,7 @@ it('verwendet dasselbe registrierte Modul für Start, Verlauf und Fortsetzung', 
   let active = true
   const registry = createProviderRegistry(() => active)
   const command = { file: 'agy', args: [], env: {}, startMarker: null }
-  const launch = vi.fn(async () => ({ value: command }))
+  const launch = vi.fn<() => Promise<NativeReply<TerminalCommand>>>(async () => ({ value: command }))
   const resumeCommand = vi.fn(async () => ({ ok: true as const, value: command }))
   const provider: ProviderInstance = {
     instanceId: 'gemini',
@@ -228,12 +233,24 @@ it('verwendet dasselbe registrierte Modul für Start, Verlauf und Fortsetzung', 
   expect((await direct.startCommand({ folder: '', model: 'other' }, root)).ok).toBe(false)
   expect((await direct.startCommand({ folder: '', model: 'live' }, root)).ok).toBe(true)
   expect(launch).toHaveBeenCalledOnce()
+  // Ein Grund des Startdiensts behält sein Wort (cli-aufrufe/53); jeder andere bleibt die fehlende Freigabe.
+  for (const [reason, kind, message] of [
+    ['flag-unknown', 'flag-unknown', 'Flag unbekannt'],
+    ['flag-locked', 'flag-locked', 'Flag gesperrt'],
+    ['program-incompatible', 'program-incompatible', 'Programm unpassend'],
+    ['not-installed', 'not-started', 'Programm fehlt'],
+    ['too-large', 'too-large', messages().failures.newSession.promptTooLong],
+    ['unavailable', 'not-started', messages().failures.common.launchDenied]
+  ] as const) {
+    launch.mockResolvedValueOnce({ reason })
+    expect(await direct.startCommand({ folder: '' }, root)).toEqual({ ok: false, failure: { kind, message } })
+  }
   expect(direct.bind!(local, conversation)).toBe(true)
   const next = open()
   expect(await next.data.listSessions()).toMatchObject([{ sessionId: local }])
   expect(await next.cli.listAgents()).toMatchObject([{ sessionId: local }])
   const index = await next.data.watchTranscripts(() => {})
-  expect(await index.historyOf(local)).toMatchObject([{ text: 'Text' }])
+  expect(await index.historyOf(local)).toMatchObject({ value: [{ text: 'Text' }] })
   index.close()
   expect(await next.directTerminalOf(conversation)).toBeNull()
   await (await next.directTerminalOf(local))!.resumeCommand(local, root)

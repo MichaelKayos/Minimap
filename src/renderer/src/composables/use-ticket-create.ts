@@ -1,3 +1,7 @@
+/**
+ * „Anlegen“ in den Dialogen für neue Tickets: `useTicketWrite` schreibt und hält den Grund, wenn es scheitert;
+ * `useTicketCreate` ist der Weg des Boards darum herum, mit gemerktem Haken, Vorlage und Session.
+ */
 import { ref } from 'vue'
 import type { TicketImage } from '../../../shared/workflow/model'
 import { errorText } from '../errors/readable-error'
@@ -19,16 +23,52 @@ export interface TicketCreateServices {
   openCreated: ReturnType<typeof useWorkflowBoardStore>['openCreated']
 }
 
-interface TicketCreateInputs {
+interface TicketWriteInputs {
   /** „Neuer Bug“ statt „Neues Ticket“. */
   bug: boolean
-  entry: 'new-bug' | 'new-ticket'
-  /** Die ID des Features im Board. */
-  feature: () => string | undefined
+  /** Die ID des Features; `null`: ohne Feature; `undefined`: noch keins gewählt, dann schreibt es nicht. */
+  feature: () => string | null | undefined
   fields: () => TicketFields
   images: () => readonly { image: TicketImage }[]
   /** Titel und, beim Bug, was passiert, stehen da. */
   ready: () => boolean
+}
+
+/**
+ * Legt ein Ticket an und ruft danach `done` mit seinem Pfad. Scheitert es, steht der Grund im Dialog (`problem`),
+ * und `done` läuft nicht.
+ */
+export function useTicketWrite(inputs: TicketWriteInputs, write: TicketCreateServices['write']) {
+  const t = useMessages()
+  const problem = ref<string>()
+  const { busy, run } = createBusy(() => inputs.feature() === undefined || !inputs.ready())
+
+  async function send(done: (path: string) => void): Promise<void> {
+    const feature = inputs.feature()
+    if (feature === undefined) return
+    problem.value = undefined
+    // Die Bytes stammen aus `File.arrayBuffer()`, also aus einem gewöhnlichen ArrayBuffer.
+    const pictures = inputs.images().map(({ image }) => ({
+      type: image.type,
+      data: image.data as Uint8Array<ArrayBuffer>
+    }))
+    const result = await write(createTicketRequest(feature, inputs.fields(), inputs.bug, pictures))
+    if (result.kind === 'created') done(result.path)
+    else problem.value = createProblem(result, t.value.workflow)
+  }
+
+  const create = (done: (path: string) => void): Promise<void> =>
+    run(() =>
+      send(done).catch((error: unknown) => {
+        problem.value = t.value.workflow.ticket.writeFailed(errorText(error))
+      })
+    )
+
+  return { busy, problem, create }
+}
+
+interface TicketCreateInputs extends TicketWriteInputs {
+  entry: 'new-bug' | 'new-ticket'
   /** Mit dem Haken „Session starten“. */
   startNow: () => boolean
   /** Der Hinweis im neuen Ticket. */
@@ -40,44 +80,24 @@ interface TicketCreateInputs {
 /**
  * „Anlegen“ im Dialog „Neues Ticket“ und „Neuer Bug“ (infrastructure/27). `picked` kommt aus der
  * Auswahl der Vorlage; ohne sie startet (mit Haken) die Standard-Vorlage. Ein unveränderter Text
- * wird erst mit dem wirklichen Ticket gefüllt, ein geänderter gilt wörtlich. Scheitert es, steht
- * der Grund im Dialog (`problem`).
+ * wird erst mit dem wirklichen Ticket gefüllt, ein geänderter gilt wörtlich.
  */
 export function useTicketCreate(inputs: TicketCreateInputs, services: TicketCreateServices) {
-  const t = useMessages()
-  const problem = ref<string>()
-  const { busy, run } = createBusy(() => !inputs.feature() || !inputs.ready())
-
-  async function write(choice: TemplateChoice | undefined): Promise<void> {
-    const feature = inputs.feature()
-    if (!feature) return
-    problem.value = undefined
+  const writing = useTicketWrite(inputs, (request) => {
     services.remember()
-    // Die Bytes stammen aus `File.arrayBuffer()`, also aus einem gewöhnlichen ArrayBuffer.
-    const pictures = inputs.images().map(({ image }) => ({
-      type: image.type,
-      data: image.data as Uint8Array<ArrayBuffer>
-    }))
-    const result = await services.write(createTicketRequest(feature, inputs.fields(), inputs.bug, pictures))
-    if (result.kind !== 'created') {
-      problem.value = createProblem(result, t.value.workflow)
-      return
-    }
-    services.close()
-    // Der Hinweis steht im Ticket, nicht in der Ecke: Dort läge er über „Session starten“.
-    // Mit Haken startet gleich eine Session am neuen Ticket und kommt ins Vollbild (workflow-board/53).
-    const start: TicketStart = ticketStart(inputs.startNow(), inputs.entry, choice)
-    services.openCreated(result.path, inputs.created(result.path), start)
-  }
+    return services.write(request)
+  })
 
-  async function create(picked?: TemplateChoice): Promise<void> {
+  function create(picked?: TemplateChoice): Promise<void> {
     const choice = inputs.choiceOf(picked)
-    await run(() =>
-      write(choice).catch((error: unknown) => {
-        problem.value = t.value.workflow.ticket.writeFailed(errorText(error))
-      })
-    )
+    return writing.create((path) => {
+      services.close()
+      // Der Hinweis steht im Ticket, nicht in der Ecke: Dort läge er über „Session starten“.
+      // Mit Haken startet gleich eine Session am neuen Ticket und kommt ins Vollbild (workflow-board/53).
+      const start: TicketStart = ticketStart(inputs.startNow(), inputs.entry, choice)
+      services.openCreated(path, inputs.created(path), start)
+    })
   }
 
-  return { busy, problem, create }
+  return { ...writing, create }
 }

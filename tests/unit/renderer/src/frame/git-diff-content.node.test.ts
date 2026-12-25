@@ -69,17 +69,17 @@ describe('Diff aus der Ansicht eines Worktrees als Inhalt eines Feldes (worktree
     const worktree = { kind: 'worktree' as const, path: null }
     const layout = single('p1' as PaneId, inWorktree('x.md'))
     expect(overviewWorktreeOf(worktree)).toEqual({ path: null })
-    expect(overviewWorktreeOf({ kind: 'detail', layout, under: worktree })).toEqual({ path: null })
-    expect(overviewWorktreeOf({ kind: 'detail', layout })).toBeUndefined()
+    expect(overviewWorktreeOf({ kind: 'open', layout, overlay: { under: worktree } })).toEqual({ path: null })
+    expect(overviewWorktreeOf({ kind: 'open', layout, overlay: {} })).toBeUndefined()
     expect(overviewWorktreeOf({ kind: 'grid' })).toBeUndefined()
   })
 
   it('gezeigt ist ein Worktree auch unter seinem eigenen Diff, unter nichts anderem', () => {
     const worktree = { kind: 'worktree' as const, path: '/wt' }
     const over = (content: Content, under: View = worktree): View => ({
-      kind: 'detail',
+      kind: 'open',
       layout: single('p1' as PaneId, content),
-      under
+      overlay: { under }
     })
     expect(worktreeHereOf(worktree)).toEqual({ path: '/wt' })
     expect(worktreeHereOf(over(inWorktree('x.md')))).toEqual({ path: '/wt' })

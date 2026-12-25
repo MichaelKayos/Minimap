@@ -53,5 +53,6 @@ export const interactionArchitecture: InteractionArchitectureMessages = {
   link: (from, to, label, protocol) => `${from} → ${to}: ${label} · ${protocol}`,
   legend: 'Legend',
   legendBoundary: 'Boundary',
-  legendLink: 'Connection: action · protocol'
+  legendLink: 'Connection: action · protocol',
+  legendAssumedLink: 'Connection without evidence'
 }

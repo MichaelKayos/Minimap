@@ -15,14 +15,15 @@ it('bindet die einmalige Freigabe und Lesesession an das Projekt des Absenders',
   const page = fakePage(5)
   const scope = new ConnectionScope(vi.fn())
   const message = vi.fn(async () => 1)
-  const authStatus = vi.fn(async () => 'signed-in' as const)
+  const started = vi.fn()
   const { call } = routeHarness<Page>((router) =>
     routeWorkflowAssistant(router, {
       provider: {
         id: 'local',
-        authStatus,
+        authStatus: async () => 'signed-in',
         turns: {
           async *startTurn(input: TurnInput): AsyncGenerator<TurnEvent> {
+            started()
             expect(input.cwd).toBe(root)
             yield { kind: 'started' }
             yield { kind: 'session-bound', sessionId: input.session.id }
@@ -58,5 +59,5 @@ it('bindet die einmalige Freigabe und Lesesession an das Projekt des Absenders',
     return 1
   })
   expect(await ask()).toEqual({ reason: 'denied' })
-  expect(authStatus).toHaveBeenCalledOnce()
+  expect(started).toHaveBeenCalledOnce()
 })

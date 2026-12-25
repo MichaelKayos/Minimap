@@ -40,6 +40,8 @@ export interface FrameItem {
   version: number
   title?: string
   sessionId: SessionId
+  /** Der Anbieter der Session, die fragte; für ihren Namen, wenn die Liste der Sessions sie nicht kennt. */
+  principal?: string
   state: InteractionState
   question: FrameQuestion['question']
   /** Der Baustein, den der Rahmen selbst rendert (Kurztyp, Q89); fehlt bei einer Custom-Seite im Gast. */
@@ -166,6 +168,7 @@ export function frameItemOf(interaction: Interaction, draft?: string, local: Loc
     version: interaction.version,
     ...(interaction.title !== undefined && { title: interaction.title }),
     sessionId: interaction.owner.sessionId,
+    principal: interaction.owner.principal,
     state: interaction.state,
     question: shown.question,
     ...shownPartsOf(shown),

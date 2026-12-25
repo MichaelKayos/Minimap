@@ -5,6 +5,7 @@
  */
 import { computed } from 'vue'
 import { useCliCallMessages } from '../../composables/use-cli-call-messages'
+import ProviderCallKey from './ProviderCallKey.vue'
 
 defineProps<{ rows: { id: string; label: string; call: string; state: string; word: string }[]; open: boolean }>()
 const t = useCliCallMessages()
@@ -18,7 +19,7 @@ const words = computed(() => t.value.cliCalls.view)
       <li v-for="row in rows" :key="row.id">
         <span class="call-fixed-label">
           <span>{{ row.label }}</span>
-          <code class="call-name">{{ row.call }}</code>
+          <ProviderCallKey :name="row.call" />
         </span>
         <span class="state" :data-state="row.state">{{ row.word }}</span>
       </li>
@@ -27,12 +28,6 @@ const words = computed(() => t.value.cliCalls.view)
 </template>
 
 <style scoped>
-.call-name {
-  color: var(--muted);
-  font: var(--text-s) / 1.4 var(--mono);
-  overflow-wrap: anywhere;
-}
-
 .call-fixed {
   margin-top: 10px;
 }

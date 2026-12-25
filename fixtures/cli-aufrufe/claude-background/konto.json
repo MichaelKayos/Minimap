@@ -1,0 +1,12 @@
+[
+  {
+    "launcher": "run",
+    "args": [
+      "--bg"
+    ],
+    "env": {
+      "CLAUDE_CONFIG_DIR": "/konten/arbeit"
+    },
+    "cwd": "/projekt"
+  }
+]

@@ -10,7 +10,7 @@
  */
 import { DEFAULT_PROVIDER_ID } from '../../shared/agent-provider'
 import type { AbsolutePath, SessionId } from '../../shared/brands'
-import type { Session, SessionOverview } from '../../shared/session'
+import type { Session, SessionOverview, SessionOverviews } from '../../shared/session'
 import { continuationsAmong, continuedInFrom } from '../../shared/sessions/continuations'
 import {
   isArchived,
@@ -189,6 +189,16 @@ export async function overviewOf(
   const { sessions } = await currentSessions(environment, all, transcripts, activity)
   const inside = sessions.filter((info) => !isArchived(info, desktop))
   return overviewFrom(inside.map((info) => activity.activityOf(info.sessionId).status))
+}
+
+/** Die Übersicht je Umgebung, nach ihrem Pfad. */
+export async function overviewsOf(
+  environments: readonly { path: AbsolutePath }[],
+  foldersOf: (path: AbsolutePath) => Promise<EnvironmentFolders>,
+  ...stand: [LocatedSession[], TranscriptIndex, DesktopArchive, ActivityWatch]
+): Promise<SessionOverviews> {
+  const read = environments.map(async ({ path }) => [path, await overviewOf(await foldersOf(path), ...stand)] as const)
+  return Object.fromEntries(await Promise.all(read))
 }
 
 /** Was eine Kachel aus den Transkripten unter allen IDs der Session zeigt (`summaryAcrossIds`). */

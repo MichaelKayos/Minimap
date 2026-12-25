@@ -5,6 +5,15 @@ import { applyNativeEvent, type NativeSnapshot, type NativeEvent } from '../../s
 import type { parentLink } from '../../shared/sessions/native-team'
 import type { NativeEntry } from '../ports/native-history'
 export type { NativeEntry } from '../ports/native-history'
+/** Das normale Journal behält alle Nachrichten. Nur die zusätzlichen Zeitreihen rollen aus.
+ * Eine einmal aufbewahrte Messung bleibt bis zum Löschen der Session erhalten. */
+export function retainTimings(entry: NativeEntry, keep: boolean) {
+  const history = entry.conversation.history
+  if (keep && history.length) entry.retainedThrough = history.length
+  const index = history.length - 101
+  if (index >= (entry.retainedThrough ?? 0)) delete history[index]!.observed
+  return entry
+}
 
 export interface NativeSeed {
   permitted?: () => boolean

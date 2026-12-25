@@ -7,11 +7,11 @@
 import { describe, expect, it, vi } from 'vitest'
 import { absolutePath } from '@src/shared/brands'
 import type { ImplOf } from '@src/shared/capabilities'
-import { newSessionArguments } from '@src/shared/claude/claude-cli'
+import { backgroundArgs } from '@tests/fakes/background-args'
 
 /** Die Schalter der Werkzeugsätze im Aufruf `claude --bg` (Aufrufkatalog `claude.background`, cli-aufrufe/03). */
-const toolArguments = (toolConfigs: Parameters<typeof newSessionArguments>[0]['toolConfigs']) =>
-  newSessionArguments({ folder: '', toolConfigs }).slice(1)
+const toolArguments = (toolConfigs: Parameters<typeof backgroundArgs>[0]['toolConfigs']) =>
+  backgroundArgs({ folder: '', toolConfigs }).slice(1)
 import { sessionToolsFor, startTools, wakeSessionTools } from '@src/main/sessions/start-tools'
 import { sid } from '@tests/fakes/session-id'
 

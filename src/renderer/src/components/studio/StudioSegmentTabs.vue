@@ -5,19 +5,18 @@
  * in der Tab-Reihenfolge. Beschriftungen bleiben einzeilig; breitere Reiter
  * bekommen mehr Platz.
  */
+import { onTabKeys } from '../../util/tab-keys'
+
 const props = defineProps<{ tabs: readonly { key: Key; label: string }[]; label: string }>()
 const selected = defineModel<Key>({ required: true })
 
-function keydown(event: KeyboardEvent): void {
-  if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
-  event.preventDefault()
-  const at = props.tabs.findIndex((tab) => tab.key === selected.value)
-  const step = event.key === 'ArrowRight' ? 1 : -1
-  const next = props.tabs[(at + step + props.tabs.length) % props.tabs.length]
-  if (!next) return
-  selected.value = next.key
-  ;(event.currentTarget as HTMLElement).querySelector<HTMLElement>(`[data-tab="${next.key}"]`)?.focus()
-}
+const keydown = (event: KeyboardEvent): void =>
+  onTabKeys(
+    event,
+    props.tabs.map(({ key }) => key),
+    selected.value,
+    (key) => (selected.value = key)
+  )
 </script>
 
 <template>

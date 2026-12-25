@@ -1,7 +1,7 @@
 import { jsonWorktrees } from '@src/main/adapters/app-data/worktree-profile'
+import { fakeAppData } from '@tests/fakes/app-data'
 import { describe, expect, it, vi } from 'vitest'
 import { createWorktrees } from '@src/main/git/worktree-watch'
-import type { AppData } from '@src/main/ports/app-data'
 import type { GitRun } from '@src/main/ports/git-cli'
 import { fakeGitCli, gitOutput } from '../../../fakes/git-cli'
 import { CLEAN, folders, HEAD, listing, VERSION } from './worktree-watch-fakes'
@@ -41,7 +41,7 @@ describe('createWorktrees: Anlegen abbrechen', () => {
       files: folders('/repo', HALF),
       platform: 'posix',
       log: { error: vi.fn() },
-      worktreeProfile: jsonWorktrees({ read: () => undefined, setKey: vi.fn(), update: vi.fn() } as unknown as AppData),
+      worktreeProfile: jsonWorktrees(fakeAppData()),
       rootsChanged
     })
     return { cli, worktrees, stop, rootsChanged }

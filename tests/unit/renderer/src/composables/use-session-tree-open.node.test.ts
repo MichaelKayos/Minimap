@@ -21,6 +21,8 @@ function setup(list: Session[]) {
     sessions: () => sessions.value,
     attached: vi.fn((_id: string) => false),
     open: vi.fn(),
+    openInNewTab: vi.fn(),
+    newTabClick: vi.fn((_event: MouseEvent) => false),
     showShell: vi.fn(async () => true),
     closeDrawer: vi.fn(),
     openShellHere: vi.fn(),

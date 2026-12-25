@@ -5,12 +5,12 @@
  */
 import type { EdgeCase } from '@clickdummy/kit'
 import type { ProfileId } from '@src/shared/cli-calls/types'
-import type { CallProvider } from './call-view'
+import type { ProgramProvider } from '@src/shared/cli-calls/providers'
 import type { DataScenario } from './daten'
 
 export interface Scenario {
   label: string
-  provider: CallProvider
+  provider: ProgramProvider
   path: string
   data?: DataScenario
   /** Das Profil der Vorschau (Codex-RPC). */

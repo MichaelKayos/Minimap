@@ -52,6 +52,19 @@ describe('Anbieter je App', () => {
     expect(chats.allows('/repo', use)).toBe(false)
     expect(registry.resolve(additional.id, 'existing')?.native).toBe(additional)
   })
+  it('gibt Codex seine Agenten-Turns unter derselben Instanz wie dem Chat, nur solange er aktiv ist (agent-inbox/17)', () => {
+    const host = parts()
+    const native = fakeNativeProvider('complete', 'codex')
+    const codex = { authStatus: async () => 'signed-in' as const, turns: { startTurn: vi.fn() } }
+    let active = true
+    const { agentProvider } = host.logged()
+    const status = () => ({ state: 'ok' }) as const
+    const registry = appProviders(agentProvider, native, status, () => active, undefined, undefined, undefined, codex)
+    expect(registry.agent('codex')).toEqual({ id: 'codex', ...codex })
+    expect(registry.resolve('codex')?.native).toBe(native)
+    active = false
+    expect(registry.agent('codex')).toBeUndefined()
+  })
   it('bindet Metadaten, Prüfungen und Inbox an dieselbe registrierte Hintergrundinstanz', async () => {
     const host = parts()
     const { agentProvider } = host.logged()

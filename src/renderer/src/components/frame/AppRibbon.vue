@@ -31,6 +31,7 @@ import { useDrawerStore } from '../../stores/drawer'
 import { usePluginRegisterStore } from '../../stores/plugin-register'
 import { useSidebarStore } from '../../stores/sidebar'
 import { useViewStore } from '../../stores/view'
+import { useViewTabsStore } from '../../stores/view-tabs'
 import ContextMenu from '../ui/ContextMenu.vue'
 import RibbonButton from './RibbonButton.vue'
 
@@ -45,6 +46,7 @@ const imports = useImportStore()
 const t = useMessages()
 const sidebar = useSidebarStore()
 const mainView = useViewStore()
+const mainViewTabs = useViewTabsStore()
 const documentFocus = useDocumentFocusStore()
 const drawer = useDrawerStore()
 const actions = useSidebarActions()
@@ -119,7 +121,8 @@ const shownArea = computed(() =>
       kind: mainView.view.kind,
       page: mainView.page,
       workflowView: mainView.workflowView,
-      fullscreen: isFullscreen(mainView)
+      fullscreen: isFullscreen(mainView),
+      tab: mainViewTabs.frontTab?.kind
     },
     register.userAreas
   )

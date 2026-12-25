@@ -61,8 +61,6 @@ async function chat(stored: PathOverrides, reported: string) {
     undefined,
     undefined,
     undefined,
-    undefined,
-    () => false,
     calls
   )
   const connected = await provider.connection()

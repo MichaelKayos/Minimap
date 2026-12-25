@@ -26,7 +26,6 @@ export function mainArea<Id>(
     newSessionShown: boolean
     page: unknown
     arrangement: unknown
-    detail: unknown
     activeTerminal: Id | undefined
     activeReading: Id | undefined
   },
@@ -37,7 +36,7 @@ export function mainArea<Id>(
     newSessionOpen: dialogKind === 'new-session',
     fullscreen,
     overviewHidden: fullscreen || !!view.page,
-    showLayout: !!(view.arrangement || view.detail),
+    showLayout: !!(view.arrangement || view.layout),
     activeContextSessionId: view.activeTerminal ?? view.activeReading
   }
 }
@@ -53,12 +52,12 @@ export function showsFeaturesAfterBack(state: Parameters<typeof isFullscreen>[0]
 
 /**
  * Wohin die Tastatur nach der Schublade geht (infrastructure/27): im Vollbild ins Terminal oder die
- * Vorschau des aktiven Feldes, in der Einzelansicht ersatzweise ins Feld selbst; die Liste nennt
- * `inside` für `paneElement` in dieser Reihenfolge. Leer: zurück ins Raster.
+ * Vorschau des aktiven Feldes, mit einem Feld allein im losen oder festen Tab ersatzweise ins Feld selbst;
+ * die Liste nennt `inside` für `paneElement` in dieser Reihenfolge. Leer: zurück ins Raster.
  */
-export function workspaceFocusTarget(state: { fullscreen: boolean; hasDetail: boolean }): readonly boolean[] {
+export function workspaceFocusTarget(state: { fullscreen: boolean; alone: boolean }): readonly boolean[] {
   if (!state.fullscreen) return []
-  return state.hasDetail ? [true, false] : [true]
+  return state.alone ? [true, false] : [true]
 }
 
 /** Der Aufbau, solange er läuft oder scheiterte. Danach ist das Terminal zu sehen. */

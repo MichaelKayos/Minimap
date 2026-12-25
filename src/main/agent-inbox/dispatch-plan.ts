@@ -123,6 +123,13 @@ function confirmedStop(claim: InboxClaimRow, old?: DeliveryRecord) {
   )
 }
 
+// Endete im gemeinsamen Turn eine andere Kette, ist auch dieser Anspruch beendet. Der Grund bleibt lesbar und zählt
+// nicht als Fehler des Auftrags.
+function interruptedTogether(claim: InboxClaimRow, old?: DeliveryRecord): State | undefined {
+  const interrupted = claim.state === 'failed' && !claim.decision && !!claim.claimId && old?.runId === claim.claimId
+  return interrupted && old.reason === 'interrupted' ? { status: 'failed', reason: 'interrupted' } : undefined
+}
+
 const settled: Partial<Record<InboxClaimRow['state'], State>> = {
   completed: { status: 'completed' },
   failed: { status: 'failed' },
@@ -141,7 +148,12 @@ function settledState({ state, decision }: InboxClaimRow): State | undefined {
 function projectState(candidate: Candidate, trust: InboxAccessSnapshot['trust'], old?: DeliveryRecord): State {
   const { claim } = candidate
   if (confirmedStop(claim, old)) return { status: 'canceled', reason: 'canceled' }
-  return settledState(claim) ?? activeState(claim, old) ?? queuedState(candidate, trust, old)
+  return (
+    interruptedTogether(claim, old) ??
+    settledState(claim) ??
+    activeState(claim, old) ??
+    queuedState(candidate, trust, old)
+  )
 }
 
 // Eine Postfachübernahme läuft außerhalb des Desktops. Nur bei einem
@@ -214,8 +226,15 @@ type Projection = {
   trust: InboxAccessSnapshot['trust']
 }
 
-function executionHistory(old?: DeliveryRecord) {
-  return { attempt: old?.attempt ?? 0, task: old?.task, starts: old?.starts, firstStartedAt: old?.firstStartedAt }
+function executionHistory(now: number, old?: DeliveryRecord) {
+  return {
+    attempt: old?.attempt ?? 0,
+    uncounted: old?.uncounted,
+    task: old?.task,
+    starts: old?.starts,
+    firstStartedAt: old?.firstStartedAt,
+    receivedAt: old ? old.receivedAt : now
+  }
 }
 function sameProjection(candidate: Candidate, current: DeliveryRecord | undefined, state: State) {
   return (
@@ -251,15 +270,18 @@ export function project(candidate: Candidate, context: Projection, old?: Deliver
     correlationId: message.correlationId,
     responseId: claim.resultId ?? old?.responseId ?? uuid(),
     approved: current?.approved ?? false,
+    limitLifted: current?.limitLifted,
     checkout,
     delegated: message.from.startsWith('agent:'),
     round: message.round === true || thread.mode === 'round',
     history: before.map(({ id, fingerprint }) => ({ id, fingerprint })),
     sessionId: current?.sessionId,
     runId: claim.claimId,
-    ...executionHistory(old),
+    bundle: claim.bundle,
+    ...executionHistory(now, old),
     sender: message.from,
-    updatedAt: now,
+    // Seit wann er in diesem Zustand steht: Ein Commit im Hauptordner ändert nur den Beleg, nicht die Wartezeit.
+    updatedAt: old && old.status === state.status && old.reason === state.reason ? old.updatedAt : now,
     ...state
   }
 }

@@ -12,13 +12,15 @@ it('öffnet die CLI als gehaltenes Terminal und ersetzt sie nach einem Fehler ni
   const id = 'agent-test'
   const agent = targets.direct.instanceId
   fakeApi().answer(shell.startAgent, () => ({ value: { shellId: id, agent, folder: '/a' } }))
-  expect(await store.startAgent({ instanceId: agent, prompt: '', name: 'Review' })).toBe(true)
+  expect(await store.startAgent({ instanceId: agent, prompt: '', name: 'Review' })).toEqual({ value: true })
   expect(useViewStore().panes[0]?.content).toEqual({ kind: 'shell', shell: id })
   expect(store.byId(id)).toMatchObject({ agent, fromReload: true, name: 'Review' })
   store.ended(id, { kind: 'start-failed' })
   store.reopen(id)
   expect(store.byId(id)?.state).toBe('ended')
   fakeApi().answer(shell.startAgent, () => ({ reason: 'unavailable' }))
-  expect(await store.startAgent({ instanceId: agent, prompt: '' })).toBe(false)
+  expect(await store.startAgent({ instanceId: agent, prompt: '' })).toEqual({ reason: 'unavailable' })
+  fakeApi().answer(shell.startAgent, () => ({ reason: 'flag-unknown' }))
+  expect(await store.startAgent({ instanceId: agent, prompt: '' })).toEqual({ reason: 'flag-unknown' })
   expect(store.shells).toHaveLength(1)
 })

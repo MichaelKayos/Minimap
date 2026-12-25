@@ -21,6 +21,7 @@ import { useNow } from '../../composables/use-now'
 import { usePopupMenu } from '../../composables/use-popup-menu'
 import { droppedFilters, filterMenu, menuSections, shownGroups } from '../../sessions/session-filter-menu'
 import { sessionsInTree } from '../../sessions/session-tree'
+import { useAccountsStore } from '../../stores/accounts'
 import { useSessionFilters } from '../../stores/session-filters'
 import { useSessionsStore } from '../../stores/sessions'
 import { placeWithoutAnchor } from '../../terminal/anchor-placement'
@@ -29,6 +30,7 @@ import SessionFilterItem from './SessionFilterItem.vue'
 
 const filters = useSessionFilters()
 const sessions = useSessionsStore()
+const accounts = useAccountsStore()
 const now = useNow()
 const t = useMessages()
 const words = computed(() => t.value.sessionFilters)
@@ -52,11 +54,12 @@ const { open, hide, onToggleKey, onMenuKey } = usePopupMenu(root, toggle, {
  * wie dort erst gefiltert, dann gewählt. Welche Gruppen stehen, sagt der ungefilterte Baum.
  */
 const inTree = (list: readonly Session[]) => sessionsInTree(list, now.value)
-const groups = computed(() => shownGroups(inTree(sessions.sessions ?? [])))
+const groups = computed(() => shownGroups(inTree(sessions.sessions ?? []), accounts.names))
 
+const view = computed(() => filterMenu(sessions.sessions ?? [], filters.selection, inTree, accounts.names))
 /** Die Gruppen des Menüs: Status, dann Anbieter, Art und Konto, soweit sie stehen, zuletzt „Anzeige“. */
 const sections = computed(() =>
-  menuSections(filterMenu(sessions.sessions ?? [], filters.selection, inTree), t.value, filters.grouping, {
+  menuSections(view.value, t.value, filters.grouping, {
     toggleStatus: (status) => filters.toggleStatus(status),
     choose: (key, value) => Object.assign(filters.selection, { [key]: value }),
     setGrouping: (value) => (filters.grouping = value)

@@ -9,12 +9,10 @@
 import type { AbsolutePath } from '../../shared/brands'
 import type { Refused } from '../../shared/file-problem'
 import type { Language } from '../../shared/i18n'
-import { messagesFor } from '../../shared/i18n'
 import type { PathPlatform } from '../../shared/path-containment'
 import type { ImportFields, ImportMapping } from '../../shared/workflow/import/mapping'
 import type { ImportPlanArgs } from '../../shared/workflow/import/plan-model'
 import { defaultImportMapping, surveyFits, type ImportSurvey } from '../../shared/workflow/import/survey-model'
-import { fileHeadings } from '../../shared/workflow/prompt'
 import type { ImportPlanner, PlannerSource } from '../ports/import-planner'
 import type { MarkdownSource, MarkdownSourceRead, MarkdownSourceReason } from '../ports/markdown-source'
 import type { BoardWrite } from './board'
@@ -23,6 +21,7 @@ import { saveImportEpics } from './import-epics'
 import { readImportExisting } from './import-existing'
 import { IMPORT_SOURCE_LIMITS } from './import-limits'
 import { importOverlap } from './import-overlap'
+import { importTexts } from './import-texts'
 import { writeImport } from './requirements-import'
 
 /** Was die Schritte brauchen: Datei-Port und Board-Stand der Umgebung, die Quelle und den Planer. */
@@ -41,15 +40,6 @@ interface OpenedImportSource {
   planned: PlannerSource
   survey: ImportSurvey
   mapping: ImportMapping
-}
-
-/** Texte, die in die angelegten Dateien gehen, in der Sprache der App. */
-function importTexts(language: Language) {
-  const words = messagesFor(language).workflow.requirementsImport
-  return {
-    withoutFeature: words.withoutFeature,
-    file: { criteria: fileHeadings[language].criteria, ...words.file }
-  }
 }
 
 /** Liegt der Basisordner in der Quelle oder sie in ihm, schriebe der Import in die Quelle; nicht auflösbar: `failed`. */

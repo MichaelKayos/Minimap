@@ -1,4 +1,5 @@
 /** Der Name, den der Nutzer einer Session gibt. */
+import { startOf } from './util/cut-text'
 
 /** Länger nimmt claude keinen Namen. */
 const MAX_LENGTH = 200
@@ -11,7 +12,6 @@ const MAX_LENGTH = 200
  */
 export function cleanSessionName(raw: string): string {
   const oneLine = raw.replace(/[\p{C}\p{Zl}\p{Zp}\s]+/gu, ' ').trim()
-  // Kein halbes Zeichenpaar am Ende.
-  const short = oneLine.slice(0, MAX_LENGTH).replace(/[\ud800-\udbff]$/, '')
+  const short = startOf(oneLine, MAX_LENGTH)
   return short.replace(/[\\ ]+$/, '')
 }

@@ -1,15 +1,41 @@
+import { UNATTENDED_DENIED } from '@src/shared/cli-calls/claude-runs'
 import { describe, it, expect, vi } from 'vitest'
+import { parse } from 'valibot'
 import { absolutePath } from '@src/shared/brands'
+import type { StartSessionResult } from '@src/shared/session'
+import { targets } from '@src/shared/provider-settings'
+import { instanceId, providerTarget } from '@src/shared/sessions/provider-target'
 import { fakePage } from '@tests/fakes/connection'
 import { sid } from '@tests/fakes/session-id'
+import type { AccountHold } from '@src/main/ports/unattended-account'
+import { workflowAccounts } from '@src/main/app/workflow-account'
 import { createPromptPort } from '@src/main/app/workflow-session-delivery'
 
 const environment = absolutePath('/a')
 const sessionId = sid('abc')
 const reuse = { level: 'full' as const, runId: 'test', nodeId: 'task', invocationId: 1 }
-function setup(attach = true) {
+/** Zwei Konten: `arbeit` ist das Standardkonto des Ordners, das erste wäre immer bereit. */
+const arbeit = parse(instanceId, 'claude:arbeit')
+function accountsOf({ signedOut = false, hold = undefined as AccountHold | undefined, standard = true } = {}) {
+  const asked: (string | undefined)[] = []
+  const accounts = workflowAccounts(
+    {
+      of: () => (standard ? arbeit : undefined),
+      stopIn: () => undefined,
+      hold: async (account) => (!account ? { reason: 'account-missing' } : account === arbeit ? hold : undefined)
+    },
+    {
+      async checkStart({ account }) {
+        asked.push(account)
+        return signedOut && account === arbeit ? { kind: 'signed-out', message: '' } : undefined
+      }
+    }
+  )
+  return { accounts, asked }
+}
+function setup(attach = true, { accounts } = accountsOf(), account?: string) {
   const page = fakePage(1)
-  const start = vi.fn(async () => ({ ok: true as const, sessionId }))
+  const start = vi.fn(async (): Promise<StartSessionResult> => ({ ok: true, sessionId }))
   const resume = vi.fn(async () => ({ outcome: 'resumed' as const }))
   const scope = { alive: true }
   const terminals = {
@@ -28,7 +54,8 @@ function setup(attach = true) {
         status: 'free' as const,
         location: attach ? ('app' as const) : ('background' as const),
         archived: false,
-        lastActivity: 1
+        lastActivity: 1,
+        ...(account && { account })
       }
     ],
     isHiddenSession: async () => false,
@@ -42,10 +69,13 @@ function setup(attach = true) {
   const port = createPromptPort({
     claimWriter,
     permitted,
+    accepts: async () => true,
+    autoHidden: async () => false,
     platform: 'posix',
     dialog: { message: async () => 1 },
     start,
     resume,
+    accounts,
     scopeOf: () => scope,
     project: () => environment,
     terminals,
@@ -56,12 +86,87 @@ function setup(attach = true) {
     page,
     prompt: 'Lies README.md',
     target: 'new',
+    provider: targets.background,
     readOnly: true,
     stillAllowed: vi.fn(async () => true)
   }
   return { port, request, scope, terminals, start, resume, permitted, claimWriter }
 }
 describe('Interaktive Zustellung im Fenster', () => {
+  it('startet und weckt in einem abgemeldeten Konto nichts (mehrere-konten/04)', async () => {
+    const { port, request, start, resume } = setup(false, accountsOf({ signedOut: true }), arbeit)
+    expect(await port.send(request)).toEqual({ reason: 'signed-out' })
+    expect(await port.send({ ...request, reuse, readOnly: false, target: 'selected:abc' })).toEqual({
+      reason: 'signed-out'
+    })
+    expect(start).not.toHaveBeenCalled()
+    expect(resume).not.toHaveBeenCalled()
+  })
+  it('hält einen anderen Anbieter wegen des abgemeldeten Claude-Kontos nicht an (mehrere-konten/04)', async () => {
+    const { port, request, start } = setup(true, accountsOf({ signedOut: true }))
+    const provider = parse(providerTarget, { instanceId: 'codex', kind: 'terminal' })
+    expect(await port.send({ ...request, provider })).toEqual({ sessionId })
+    expect(start).toHaveBeenCalledOnce()
+  })
+  it('startet im Standardkonto des Ordners und nennt es dem Start (mehrere-konten/08)', async () => {
+    const { port, request, start } = setup()
+    expect(await port.send(request)).toEqual({ sessionId })
+    expect(start).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ providerId: 'claude', account: arbeit })
+    )
+  })
+  it.each<[string, Parameters<typeof accountsOf>[0], string]>([
+    ['entfernt', { hold: { reason: 'account-missing' } }, 'account-missing'],
+    ['doppelt', { hold: { reason: 'account-duplicate' } }, 'account-duplicate'],
+    ['im Projekt aus', { hold: { reason: 'account-off' } }, 'account-off'],
+    ['nicht erreichbar', { hold: { reason: 'account-unreachable' } }, 'account-unreachable'],
+    ['am Limit', { hold: { reason: 'rate-limited', open: false } }, 'rate-limited'],
+    ['am Limit ohne Zeitpunkt', { hold: { reason: 'rate-limited', open: true } }, 'rate-limited'],
+    ['nicht lesbar', { standard: false }, 'account-missing']
+  ])('wartet mit dem Grund und weicht nicht aus, wenn das Standardkonto %s ist', async (_name, state, reason) => {
+    const accounts = accountsOf(state)
+    const { port, request, start } = setup(true, accounts)
+    expect(await port.send(request)).toEqual({ reason })
+    expect(start).not.toHaveBeenCalled()
+    expect(accounts.asked).toEqual([])
+  })
+  it('schickt einer offenen Session nichts, wenn ihr Konto im Projekt aus ist, auch erst nach der Bestätigung', async () => {
+    const stopIn = vi.fn<(root: string, account: string, cwd?: string) => 'account-off' | undefined>()
+    const accounts = workflowAccounts(
+      { of: () => arbeit, stopIn, hold: async () => undefined },
+      { checkStart: async () => undefined }
+    )
+    const { port, request, terminals, resume } = setup(true, { accounts, asked: [] }, arbeit)
+    const write = vi.fn()
+    terminals.terminalForInput = (() => ({ write })) as never
+    const input = { ...request, reuse, readOnly: false, target: 'selected:abc' }
+    stopIn.mockReturnValueOnce('account-off')
+    expect(await port.send(input)).toEqual({ reason: 'account-off' })
+    expect(stopIn).toHaveBeenLastCalledWith(environment, arbeit, environment)
+    stopIn.mockReturnValueOnce(undefined).mockReturnValue('account-off')
+    expect(await port.send(input)).toEqual({ reason: 'account-off' })
+    expect(write).not.toHaveBeenCalled()
+    expect(resume).not.toHaveBeenCalled()
+  })
+  it('wiederholt der Nutzer den Schritt, hält ein Limit ohne Zeitpunkt ihn nicht mehr auf, eines mit Zeitpunkt schon', async () => {
+    const open = setup(true, accountsOf({ hold: { reason: 'rate-limited', open: true } }))
+    expect(await open.port.send({ ...open.request, pastLimit: true })).toEqual({ sessionId })
+    const timed = setup(true, accountsOf({ hold: { reason: 'rate-limited', open: false } }))
+    expect(await timed.port.send({ ...timed.request, pastLimit: true })).toEqual({ reason: 'rate-limited' })
+  })
+  it('weckt eine Session in ihrem Konto, auch wenn das Standardkonto des Ordners nicht bereit ist', async () => {
+    const accounts = accountsOf({ signedOut: true })
+    const { port, request, resume } = setup(false, accounts, 'claude')
+    await port.send({ ...request, reuse, readOnly: false, target: 'selected:abc' })
+    expect(resume).toHaveBeenCalledOnce()
+    expect(accounts.asked).toEqual(['claude'])
+  })
+  it('meldet auch einen Kontozustand, den erst der Start findet, als Grund', async () => {
+    const { port, request, start } = setup()
+    start.mockResolvedValueOnce({ ok: false, failure: { kind: 'signed-out', message: '' } })
+    expect(await port.send(request)).toEqual({ reason: 'signed-out' })
+  })
   it.each([
     ['busy', 'checkout-busy'],
     ['missing-folder', 'fail']
@@ -91,17 +196,48 @@ describe('Interaktive Zustellung im Fenster', () => {
     )
     expect(request.page.send).toHaveBeenCalledWith('terminal.show', sessionId)
   })
+  it('startet unbeaufsichtigt mit der freigegebenen Stufe und ohne Merge; ein Chat kann das nicht', async () => {
+    const { port, request, start } = setup()
+    const unattended = { ...request, readOnly: false, unattended: true }
+    expect(await port.send(unattended)).toEqual({ sessionId })
+    expect(start.mock.lastCall).toMatchObject([
+      {},
+      { profile: 'workspace', unattended: { autoHidden: false, denied: UNATTENDED_DENIED } }
+    ])
+    // Niemand klickte: Was der Nutzer gerade ansieht, bleibt vorn.
+    expect(request.page.send).not.toHaveBeenCalled()
+    expect(await port.send({ ...unattended, provider: targets.chat })).toEqual({
+      reason: 'fail'
+    })
+    expect(start).toHaveBeenCalledTimes(1)
+  })
   it('prüft vor dem Start und der Wiederverwendung einer Session die Automatisierungsregel erneut', async () => {
     const { port, request, start, terminals, permitted } = setup()
     permitted.mockReturnValue(false)
     expect(await port.send({ ...request, model: 'sonnet' })).toEqual({ reason: 'fail' })
-    expect(permitted).toHaveBeenLastCalledWith(environment, environment, 'sonnet')
+    expect(permitted).toHaveBeenLastCalledWith(environment, environment, {
+      target: targets.background,
+      model: 'sonnet',
+      readOnly: true
+    })
     expect(await port.send({ ...request, target: 'selected:abc', reuse, readOnly: false, model: 'sonnet' })).toEqual({
       reason: 'fail'
     })
     expect(permitted).toHaveBeenLastCalledWith(environment, environment, undefined)
     expect(start).not.toHaveBeenCalled()
     expect(terminals.beginPrompt).not.toHaveBeenCalled()
+  })
+  it.each([
+    ['workspace-trust', 'workspace-trust'],
+    ['not-started', 'fail'],
+    ['gone', 'fail'],
+    ['flag-locked', 'flag-locked'],
+    ['flag-unknown', 'fail'],
+    ['cli-failed', 'unknown']
+  ] as const)('unterscheidet einen sicher nicht erfolgten Start vom ungeklärten (%s)', async (kind, reason) => {
+    const { port, request, start } = setup()
+    start.mockResolvedValueOnce({ ok: false, failure: { kind, message: '' } })
+    expect(await port.send(request)).toEqual({ reason })
   })
   it('bestätigt einen Start nach Fensterverlust nicht', async () => {
     const { port, request, scope, start } = setup()

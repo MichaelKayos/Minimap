@@ -1,112 +1,19 @@
 import { it, expect, vi } from 'vitest'
 import { parse } from 'valibot'
 import { handoffDraft, handoffRequest } from '@src/shared/sessions/native-handoff'
-import { chatTerminal } from '@src/main/ipc/routes/handoff-terminal'
-import { dependencies, folder, releaseNewSessionsOf, pageId } from '@tests/unit/main/sessions/new-session-fakes'
+import { folder } from '@tests/unit/main/sessions/new-session-fakes'
 import { sid } from '@tests/fakes/session-id'
-import { fakePage } from '@tests/fakes/connection'
-import { fakePtyPort } from '@tests/fakes/pty'
-import { createConnectionScopes } from '@src/main/page/connection-scope'
-import { createSessionOwnership } from '@src/main/providers'
-import { appProviders, registeredChat } from '@src/main/app/provider-registry'
+import { registeredChat } from '@src/main/app/provider-registry'
 import { createHandoffs } from '@src/main/sessions'
-import { parts } from '@tests/unit/main/app/compose-fakes'
 import { nativeAppData, testSessions } from '@tests/fakes/native-app-data'
-import { fakeNativeProvider } from '@tests/fakes/native-agent-provider'
 import { fakeNativeFolders } from '@tests/fakes/native-folders'
-import { createTerminals } from '@src/main/terminal'
-import { command, environment, files } from '../ipc/routes/shell-environment'
-import { absolutePath } from '@src/shared/brands'
 import { pendingBackground } from '@src/main/sessions/background-writer'
 import { Failed } from '@src/shared/failure'
 import { createNativeFolders } from '@src/main/git/native-folders'
 import { pathPlatformFor } from '@src/shared/path-containment'
-import type { NewSessionDependencies } from '@src/main/sessions'
 
-function launch(options?: Partial<NewSessionDependencies>) {
-  const owner = fakePage(pageId())
-  const ptys = fakePtyPort()
-  const scopes = createConnectionScopes(vi.fn())
-  const terminals = createTerminals({
-    attachSession: vi.fn(),
-    pty: ptys.port,
-    log: { info: vi.fn() },
-    scopeOf: scopes.scopeOf
-  })
-  const provider = fakeNativeProvider('complete', 'codex')
-  const claude = fakeNativeProvider('complete', 'claude')
-  const active = vi.fn((_id: string) => true)
-  const providers = appProviders(
-    parts().logged().agentProvider,
-    provider,
-    () => ({ state: 'ok' }),
-    active,
-    {
-      strategy: 'direct',
-      availability: async () => ({ value: { models: [] } }),
-      launch: async (_cwd, _, prompt) => ({
-        value: { file: 'test.exe', args: ['--', prompt ?? ''], env: {}, startMarker: null }
-      })
-    },
-    claude
-  )
-  const run = vi.fn().mockResolvedValue({ stdout: 'backgrounded · c0ffee12', stderr: '', exitCode: 0 })
-  const base = dependencies(run, async () => sid('c0ffee12-aaaa-4bbb-8ccc-123456789012'))
-  const linked = absolutePath('D:\\feature')
-  const claimWriter = vi.fn()
-  const start = chatTerminal(
-    { ...base, terminalAllowed: () => true, ...options },
-    {
-      platform: { shellTerminal: () => command },
-      terminals,
-      registry: { environmentOf: () => ({ ...environment, path: folder }) },
-      files,
-      worktrees: {
-        reserveShellFolder: () => ({ dispose() {} }),
-        reserveWorktreeShell: vi.fn(),
-        rootsOf: () => [linked],
-        noteUsed: vi.fn()
-      },
-      pathPlatform: 'win32',
-      scopeOf: scopes.scopeOf,
-      direct: {
-        providers,
-        ownership: createSessionOwnership(),
-        policy: { allows: () => true },
-        nativeSessions: { claimWriter }
-      }
-    }
-  )(owner)
-  const input = (providerId: string) =>
-    parse(handoffRequest, {
-      id: crypto.randomUUID(),
-      sessionId: crypto.randomUUID(),
-      sequence: 0,
-      name: 'Übergeben',
-      text: 'Nutze {{branch}}',
-      files: ['README.md'],
-      folder: { key: 'root', path: folder },
-      kind: 'terminal',
-      providerId,
-      confirmed: true
-    })
-  return {
-    run,
-    provider,
-    claude,
-    active,
-    providers,
-    claimWriter,
-    start,
-    input,
-    ptys,
-    linked,
-    close() {
-      releaseNewSessionsOf(owner)
-      scopes.endScopeOf(owner)
-    }
-  }
-}
+import { launch } from './handoff-terminal.testutil'
+
 async function prepare(kind: 'terminal' | 'native', id: string) {
   const world = launch()
   const { providers, provider, claude, start, input } = world
@@ -455,6 +362,24 @@ it('öffnet die direkte CLI in der gewählten Arbeitskopie ohne an eine bestehen
     )
     expect(result).toHaveProperty('value')
     expect(ptys.last().request).toMatchObject({ cwd: linked, args: ['--', 'Nutze {{branch}}\n@README.md'] })
+  } finally {
+    close()
+  }
+})
+it('nennt bei der Übergabe an Claude im Hintergrund den Grund, aus dem nichts startete (cli-aufrufe/53)', async () => {
+  const { start, input, run, close } = launch()
+  const long = { ...input('claude'), text: 'a '.repeat(50_000) + 'b' }
+  try {
+    const transferred = start(
+      folder,
+      folder,
+      long,
+      () => true,
+      () => ({ dispose: vi.fn() }),
+      async () => true
+    )
+    expect(await transferred).toEqual({ reason: 'too-large' })
+    expect(run).not.toHaveBeenCalled()
   } finally {
     close()
   }

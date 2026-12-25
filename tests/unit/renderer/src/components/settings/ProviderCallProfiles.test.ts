@@ -106,16 +106,22 @@ describe('Profile im Teil „Aufruf“ (cli-aufrufe/31)', () => {
   })
 
   it('setzt einen Wert gleich der Vorgabe zurück statt ihn zu speichern', async () => {
-    const { wrapper, api } = await section({
+    const { wrapper, paths } = await section({
       'claude.chat': { profiles: { workspace: { 'disallowed-tools': 'absent' } } }
     })
     expect(row(wrapper, 'workspace', 'disallowed-tools').text()).toContain('entfernt')
     await row(wrapper, 'workspace', 'disallowed-tools').findAll('button').at(-1)!.trigger('click')
     await flushPromises()
     expect(row(wrapper, 'workspace', 'disallowed-tools').text()).toContain('Vorgabe')
-    await row(wrapper, 'workspace', 'disallowed-tools').get('input').setValue('Bash')
-    await flushPromises()
-    expect(api.cliCalls.setOverride).not.toHaveBeenCalled()
+    const type = async (value: string) => {
+      await row(wrapper, 'workspace', 'disallowed-tools').get('input').setValue(value)
+      await flushPromises()
+    }
+    await type('Bash,Edit')
+    expect(row(wrapper, 'workspace', 'disallowed-tools').text()).toContain('geändert')
+    await type('Bash')
+    expect(row(wrapper, 'workspace', 'disallowed-tools').text()).toContain('Vorgabe')
+    expect(paths['claude.chat']?.profiles ?? {}).toEqual({})
   })
 
   it('nennt einen ungültigen Wert als Wort und speichert nichts', async () => {

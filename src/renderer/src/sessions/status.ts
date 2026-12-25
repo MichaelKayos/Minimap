@@ -6,10 +6,11 @@
 import type { Origin, Session, SessionStatus, Subagent, SubagentStatus } from '../../../shared/session'
 import type { StopPhase } from '../../../shared/session-progress'
 import { sessionTitle } from '../../../shared/session-title'
-import { m } from '../composables/use-i18n'
+import { startText } from '../composables/use-start-i18n'
+import { limitWord } from '../util/limit-word'
 
 export function stopPhaseLabel(phase: StopPhase): string {
-  return m().status.stopPhase[phase]
+  return startText().status.stopPhase[phase]
 }
 
 /**
@@ -17,16 +18,16 @@ export function stopPhaseLabel(phase: StopPhase): string {
  * mit Kreis, der Tooltip nennt den Schritt. Sonst `undefined`.
  */
 export function endingStatus(phase: StopPhase | undefined): { text: string; title: string } | undefined {
-  return phase && { text: m().status.ending, title: stopPhaseLabel(phase) }
+  return phase && { text: startText().status.ending, title: stopPhaseLabel(phase) }
 }
 
 export function subagentLabel(status: SubagentStatus): string {
-  return m().status.subagent[status]
+  return startText().status.subagent[status]
 }
 
 /** Wie ein Subagent heißt, „Subagent“, solange sein Name fehlt. */
 export function subagentName(subagent: Pick<Subagent, 'name'>): string {
-  return subagent.name.trim() || m().status.unnamedSubagent
+  return subagent.name.trim() || startText().status.unnamedSubagent
 }
 
 /** Die Klasse, die einem Element die Statusfarbe gibt. */
@@ -36,29 +37,32 @@ export function statusClass(status: SessionStatus | undefined): string | undefin
 
 /** Das Wort für den Status, leer, wenn er fehlt. */
 export function sessionStatusWord(status: SessionStatus | undefined): string {
-  return status ? m().status.session[status] : ''
+  return status ? startText().status.session[status] : ''
 }
 
 /** Das Wort hinter einer Zahl, grammatisch passend: „2 brauchen dich“, „3 laufen“. */
 export function statusCountWord(status: SessionStatus, count: number): string {
-  return m().status.sessionCount[status](count)
+  return startText().status.sessionCount[status](count)
 }
 
 /** Der Satz aus dem Glossar zum Status, für den Tooltip (U12). */
 export function statusHint(status: SessionStatus | undefined): string | undefined {
-  return status && m().status.sessionHint[status]
+  return status && startText().status.sessionHint[status]
 }
 
+type Waiting = Pick<Session, 'status' | 'waitingFor' | 'limitUntil'>
+
 /** Worauf eine Session wartet, die dich braucht. Sonst nichts. */
-export function waitingWord(session: Pick<Session, 'status' | 'waitingFor'> | undefined): string | undefined {
+export function waitingWord(session: Waiting | undefined): string | undefined {
   if (session?.status !== 'needs-you' || !session.waitingFor) return undefined
-  const words = m().status.waitingFor
+  if (session.waitingFor === 'rate-limited') return limitWord({ until: session.limitUntil })
+  const words = startText().status.waitingFor
   const known = words[session.waitingFor as keyof typeof words]
   return typeof known === 'string' ? known : words.other(session.waitingFor)
 }
 
 /** Der Tooltip am Status: der Satz aus dem Glossar, bei *braucht dich* dazu der Grund. */
-export function sessionStatusTitle(session: Pick<Session, 'status' | 'waitingFor'>): string | undefined {
+export function sessionStatusTitle(session: Waiting): string | undefined {
   const hint = statusHint(session.status)
   const waiting = waitingWord(session)
   return hint && waiting ? `${hint}\n${waiting}` : hint
@@ -66,7 +70,7 @@ export function sessionStatusTitle(session: Pick<Session, 'status' | 'waitingFor
 
 /** Wie die Session heißt, nie „–“ (L3, U17). */
 export function titleOf(session: Pick<Session, 'title' | 'lastMessage' | 'recentMessages'> | undefined): string {
-  return sessionTitle(session, m().environment.common.untitled)
+  return sessionTitle(session, startText().environment.common.untitled)
 }
 
 type SessionOrigin = Pick<Session, 'origin' | 'location'> & Partial<Pick<Session, 'automatic'>>
@@ -88,7 +92,7 @@ export function originIcon({ origin, location }: SessionOrigin): OriginIcon | un
  * abweichend von L3. Alle Stellen der Oberfläche nehmen diesen Text.
  */
 export function originWord({ origin, location, automatic }: SessionOrigin): string {
-  const words = m().status
+  const words = startText().status
   const word = [
     origin && words.origin[origin],
     location === 'background' && words.originBackground,
@@ -113,7 +117,7 @@ export function switcherDetail(
 
 /** Der Tooltip zur Angabe. */
 export function originTitle({ origin, location }: SessionOrigin): string {
-  const words = m().status
+  const words = startText().status
   const background = location === 'background' ? words.originBackgroundHint : undefined
   const from = origin && words.originHint[origin]
   return [from, background].filter(Boolean).join(' ') || words.originUnknown

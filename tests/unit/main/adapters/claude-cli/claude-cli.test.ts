@@ -3,9 +3,10 @@ import { join } from 'node:path'
 import { stripVTControlCharacters as nodeStrip } from 'node:util'
 import { describe, expect, it, vi } from 'vitest'
 import { stripVTControlCharacters } from '@src/shared/terminal/vt-control'
-import { attachCommand, checkedAttachId, claudeCli } from '@src/main/adapters/claude-cli'
+import { checkedAttachId, claudeCli } from '@src/main/adapters/claude-cli'
 import { sid } from '@tests/fakes/session-id'
-import { cliCallsOn } from '@tests/fakes/cli-calls'
+import { cliCallsOn, terminalCommand } from '@tests/fakes/cli-calls'
+import { attachCall } from '@src/shared/claude/claude-cli'
 
 describe('Fehler von claude agents (A15)', () => {
   it('nennt Befehl und Code, nicht die Ausgabe des Prozesses', async () => {
@@ -32,13 +33,12 @@ describe('Kurze IDs', () => {
     )
   })
 
-  it('prüft die ID auch vor `stop`, `rm` und `attach`', async () => {
+  it('prüft die ID auch vor `stop` und `rm`', async () => {
     const runClaude = vi.fn(async () => ({ stdout: '', stderr: '', exitCode: 0 }))
     const cli = claudeCli(cliCallsOn({ runClaude }))
     const unchecked = 'x y' as Parameters<typeof cli.stop>[0]
     await expect(cli.stop(unchecked)).rejects.toThrow('Unerwartete ID')
     await expect(cli.remove(unchecked)).rejects.toThrow('Unerwartete ID')
-    expect(() => attachCommand(cliCallsOn({ claudeTerminal: vi.fn() }), unchecked)).toThrow('Unerwartete ID')
     expect(runClaude).not.toHaveBeenCalled()
   })
 
@@ -54,7 +54,7 @@ describe('Kurze IDs', () => {
     const attachId = checkedAttachId('0b2bcfa8')
     await cli.stop(attachId)
     await cli.remove(attachId)
-    attachCommand(cliCallsOn({ claudeTerminal }), attachId)
+    await terminalCommand(cliCallsOn({ claudeTerminal }), attachCall(attachId))
     expect(runClaude.mock.calls.map(([args]) => args)).toEqual([
       ['stop', '0b2bcfa8'],
       ['rm', '0b2bcfa8']

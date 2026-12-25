@@ -12,6 +12,8 @@ import { useDialogsStore } from '@src/renderer/src/stores/dialogs'
 import { useEnvironmentStore } from '@src/renderer/src/stores/environment'
 import { useExplorerStore } from '@src/renderer/src/stores/explorer'
 import { useViewStore } from '@src/renderer/src/stores/view'
+import { useViewPanesStore } from '@src/renderer/src/stores/view-panes'
+import { useViewOpenStore } from '@src/renderer/src/stores/view-open'
 import type { FileHit } from '@src/renderer/src/search/file-index'
 import type { SearchTab } from '@src/renderer/src/search/app-search'
 
@@ -25,9 +27,11 @@ function mountSearch({ tab = 'files' as SearchTab, target = undefined as SearchT
   const dialogs = useDialogsStore()
   dialogs.openAppSearch(tab, target)
   const mainView = useViewStore()
-  const showFile = vi.spyOn(mainView, 'showFile').mockResolvedValue()
-  const showFileBeside = vi.spyOn(mainView, 'showFileBeside').mockReturnValue()
-  const fillPane = vi.spyOn(mainView, 'fillPane').mockResolvedValue(true)
+  const mainViewOpen = useViewOpenStore()
+  const mainViewPanes = useViewPanesStore()
+  const showFile = vi.spyOn(mainViewOpen, 'showFile').mockResolvedValue(true)
+  const showFileBeside = vi.spyOn(mainViewOpen, 'showFileBeside').mockReturnValue()
+  const fillPane = vi.spyOn(mainViewPanes, 'fillPane').mockResolvedValue(true)
   const reveal = vi.spyOn(useExplorerStore(), 'reveal').mockReturnValue()
   const mounted = mountWithApp(AppSearch, { attach: true, pinia, props: { tab }, api: fakeApi() })
   const worker = FakeSearchWorker.all.at(-1)!
@@ -207,7 +211,8 @@ describe('Dateien aus der Suche zählen als zuletzt verwendet (suche/04 mit 05)'
     recentOpensFollower().follow()
     useDialogsStore().openAppSearch('files', target)
     const mainView = useViewStore()
-    vi.spyOn(mainView, 'fillPane').mockResolvedValue(true)
+    const mainViewPanes = useViewPanesStore()
+    vi.spyOn(mainViewPanes, 'fillPane').mockResolvedValue(true)
     const mounted = mountWithApp(AppSearch, { attach: true, pinia, props: { tab: 'files' }, api: fakeApi() })
     const worker = FakeSearchWorker.all.at(-1)!
     const field = mounted.wrapper.get('input').element as HTMLInputElement
@@ -242,7 +247,7 @@ describe('Dateien aus der Suche zählen als zuletzt verwendet (suche/04 mit 05)'
     setActivePinia(pinia)
     const mounted = mountCounting({ pane: 'p2', owner: useViewStore().restorations })
     await openPlan(mounted)
-    expect(mounted.mainView.fillPane).toHaveBeenCalledOnce()
+    expect(useViewPanesStore().fillPane).toHaveBeenCalledOnce()
     expect(mounted.fileNotes()).toEqual([[{ kind: 'file', id: 'docs/plan.md' }]])
     mounted.wrapper.unmount()
   })

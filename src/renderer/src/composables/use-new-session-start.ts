@@ -1,4 +1,5 @@
-import { computed, ref, toValue, watch, type MaybeRefOrGetter } from 'vue'
+import { computed, nextTick, ref, toValue, watch, type MaybeRefOrGetter, type Ref } from 'vue'
+import type { AccountState, AccountView } from '../../../shared/accounts/account'
 import type { NewSessionRequest } from '../../../shared/new-session'
 import type { Session } from '../../../shared/session'
 import type { ProviderTarget } from '../../../shared/sessions/provider-target'
@@ -16,6 +17,7 @@ interface AgentPart {
   locked: boolean
   profile: unknown
   start: (name: string, prompt: string) => Promise<Session | undefined>
+  check: () => Promise<unknown>
 }
 
 type Value<T> = MaybeRefOrGetter<T>
@@ -46,6 +48,18 @@ interface StartInputs {
   directLink: Value<boolean>
   /** Im Chat ist „Neuer Worktree“ gewählt: erst anlegen, dann starten. */
   chatBlocked: Value<boolean>
+  /** Das gewählte Konto (mehrere-konten/08): bereit, erst anzumelden oder gesperrt. */
+  account: {
+    id: Value<string | undefined>
+    readiness: Value<'ready' | 'sign-in' | 'blocked'>
+    located: (target: ProviderTarget | undefined) => ProviderTarget | undefined
+    /** Das Konto für die Anfrage im Terminal; ohne Wahl nennt sie keins, der Hauptprozess nimmt das Standardkonto. */
+    account: Value<Pick<AccountView, 'id'> | undefined>
+    signingIn: Ref<boolean>
+    /** Warum das Konto nicht starten kann, als Wort. */
+    reason: Value<string | undefined>
+    signInDone: (state: AccountState | undefined) => boolean
+  }
   moveTicket: Value<boolean>
   link: Value<SessionLink | undefined>
   agent: () => AgentPart | undefined
@@ -72,7 +86,13 @@ export function useNewSessionStart(inputs: StartInputs, services: SubmitServices
   const selected = () => toValue(inputs.target.selected)
   const confirmed = ref(false)
   watch(
-    [() => toValue(inputs.target.kind), () => input.providerId, () => input.profile, () => inputs.agent()?.profile],
+    [
+      () => toValue(inputs.target.kind),
+      () => input.providerId,
+      () => input.profile,
+      () => inputs.agent()?.profile,
+      () => toValue(inputs.account.id)
+    ],
     () => {
       confirmed.value = false
       cancelFull()
@@ -91,11 +111,18 @@ export function useNewSessionStart(inputs: StartInputs, services: SubmitServices
   const incompatible = computed(() => studioBlocked.value || incompatibleTemplate.value)
   const usable = () => toValue(inputs.target.available) && !incompatible.value
   /** Im Chat mit „Neuer Worktree“: Der Anbieter legt erst den Worktree an. */
-  const provisionTarget = computed(() => (toValue(inputs.chatBlocked) && usable() ? selected() : undefined))
-  const chat = computed(() => (native() && !toValue(inputs.chatBlocked) && usable() ? selected() : undefined))
+  const provisionTarget = computed(() =>
+    toValue(inputs.chatBlocked) && usable() ? inputs.account.located(selected()) : undefined
+  )
+  const chat = computed(() =>
+    native() && !toValue(inputs.chatBlocked) && usable() ? inputs.account.located(selected()) : undefined
+  )
   const confirmLabel = computed(() => confirmLabelOf(requirement, native(), t.value.providerSettings))
+  /** Der Knopf meldet zuerst das Konto an; danach geht der Start mit allen Eingaben weiter. */
+  const signsIn = computed(() => toValue(inputs.account.readiness) === 'sign-in')
   /** Hat der Teil „Agent“ eine Session angenommen, öffnet der Knopf sie statt zu starten. */
   const startLabel = computed(() => {
+    if (signsIn.value) return t.value.accounts.signIn
     const labels = t.value.sessionDialogs.newSession
     return inputs.agent()?.accepted ? labels.native.openSession : labels.start
   })
@@ -117,37 +144,68 @@ export function useNewSessionStart(inputs: StartInputs, services: SubmitServices
 
   const terminalBlocked = () =>
     !toValue(inputs.ready) || toValue(inputs.selectedProviderBlocked) || toValue(inputs.invalidChoice)
+  const agentReady = () => signsIn.value || !!inputs.agent()?.canStart
+  const accountBlocked = () => toValue(inputs.account.readiness) === 'blocked' || inputs.account.signingIn.value
+  /** Steht als Tooltip am Knopf. */
+  const blockedReason = computed(() => toValue(inputs.account.reason) ?? toValue(inputs.startHint))
   const startBlocked = computed(() =>
     isStartBlocked({
+      accountBlocked: accountBlocked(),
       incompatible: incompatible.value,
       unconfirmed: !!requirement && !confirmed.value,
       mode: startMode({ native: native(), direct: direct() }),
       available: toValue(inputs.target.available),
-      nativeBlocked: toValue(inputs.chatBlocked) || !inputs.agent()?.canStart,
+      nativeBlocked: toValue(inputs.chatBlocked) || !agentReady(),
       directBlocked: directPending.value || toValue(inputs.directLink),
       providerId: input.providerId,
       terminalBlocked: terminalBlocked()
     })
   )
-  const { directPending, directFailed, submit, securing, assignmentFailed, fullPending, confirmFull, cancelFull } =
-    useNewSessionSubmit(
-      {
-        preset,
-        input,
-        native,
-        direct,
-        selected,
-        startBlocked: () => startBlocked.value,
-        terminalReady: () => toValue(inputs.ready) && !toValue(inputs.selectedProviderBlocked),
-        moveTicket: () => toValue(inputs.moveTicket),
-        link: () => toValue(inputs.link),
-        agent: inputs.agent,
-        settleFolder: inputs.settleFolder,
-        settleLink: inputs.settleLink,
-        requestedWorktree: inputs.requestedWorktree
-      },
-      services
-    )
+  const {
+    directPending,
+    directFailure,
+    submit: launch,
+    securing,
+    assignmentFailed,
+    fullPending,
+    confirmFull,
+    cancelFull
+  } = useNewSessionSubmit(
+    {
+      preset,
+      input,
+      native,
+      direct,
+      selected,
+      startBlocked: () => startBlocked.value,
+      terminalReady: () => toValue(inputs.ready) && !toValue(inputs.selectedProviderBlocked),
+      moveTicket: () => toValue(inputs.moveTicket),
+      link: () => toValue(inputs.link),
+      agent: inputs.agent,
+      settleFolder: inputs.settleFolder,
+      settleLink: inputs.settleLink,
+      requestedWorktree: inputs.requestedWorktree
+    },
+    {
+      ...services,
+      start(request, ticket) {
+        const account = toValue(inputs.account.account)?.id
+        services.start({ ...request, ...(account && { account }) }, ticket)
+      }
+    }
+  )
+
+  function submit(): void {
+    if (!signsIn.value) launch()
+    else if (!startBlocked.value) inputs.account.signingIn.value = true
+  }
+  /** Nach dem Anmelden geht der Start mit allen Eingaben weiter; im Chat liest der Anbieter erst das Konto neu. */
+  async function signedIn(state: AccountState | undefined): Promise<void> {
+    if (!inputs.account.signInDone(state)) return
+    await nextTick()
+    if (native()) await inputs.agent()?.check()
+    launch()
+  }
 
   /** Strg+Enter (auf dem Mac Cmd+Enter) startet wie der Knopf. */
   function keydown(event: KeyboardEvent): void {
@@ -166,10 +224,12 @@ export function useNewSessionStart(inputs: StartInputs, services: SubmitServices
     chat,
     targetStatus,
     startBlocked,
+    blockedReason,
     directPending,
     securing,
-    directFailed,
+    directFailure,
     submit,
+    signedIn,
     fullPending,
     confirmFull,
     cancelFull,

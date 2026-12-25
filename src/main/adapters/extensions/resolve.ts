@@ -1,3 +1,4 @@
+import { isClaudeInstance } from '../../../shared/accounts/instance'
 import { createHash } from 'node:crypto'
 import { stat, realpath, readFile } from 'node:fs/promises'
 import { isAbsolute, join, delimiter, basename, resolve } from 'node:path'
@@ -13,7 +14,10 @@ import type { EnvironmentFiles } from '../../ports/environment-files'
 import { parseSettings } from '../node-files/inventory-settings'
 import { pathPlatform } from '../platform'
 
-export type Environment = Pick<HostPlatform, 'claudeDir' | 'managedSettingsDir'>
+export type Environment = Pick<HostPlatform, 'managedSettingsDir'> & {
+  /** Der Konfigurationsordner der Instanz; leer: kein Ordner. */
+  claudeDir(instanceId: string): string
+}
 export type Files = Pick<EnvironmentFiles, 'resolve' | 'readText'>
 type Transport =
   | { kind: 'http'; url: string }
@@ -39,15 +43,15 @@ function source(host: Environment, provider: string, cwd: AbsolutePath, target: 
     if (source === 'project') return { root: cwd, file: '.codex/config.toml' }
     if (source === 'user') return { root: process.env['CODEX_HOME'] || join(homedir(), '.codex'), file: location }
   }
-  if (provider !== 'claude') return
-  return claudeSource(host, cwd, target)
+  if (!isClaudeInstance(provider)) return
+  return claudeSource(host, provider, cwd, target)
 }
-function claudeSource(host: Environment, cwd: AbsolutePath, target: ExtensionTarget) {
+function claudeSource(host: Environment, provider: string, cwd: AbsolutePath, target: ExtensionTarget) {
   const { location, source } = target
   if (source === 'project' && location === '.mcp.json') return { root: cwd, file: location }
   if (source === 'project' && (location === 'settings.json' || location === 'settings.local.json'))
     return { root: cwd, file: '.claude/' + location }
-  if (source === 'user' && location === 'settings.json') return { root: host.claudeDir(), file: location }
+  if (source === 'user' && location === 'settings.json') return { root: host.claudeDir(provider), file: location }
   if (source === 'managed' && (location === 'managed-mcp.json' || location === 'managed-settings.json'))
     return { root: host.managedSettingsDir(), file: location }
 }

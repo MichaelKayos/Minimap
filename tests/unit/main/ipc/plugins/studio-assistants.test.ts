@@ -29,7 +29,7 @@ import { fakeFileWatcher } from '@tests/fakes/file-watcher'
 import { memoryFiles } from '@tests/fakes/memory-files'
 import { fakeLocalToolHost } from '@tests/fakes/local-tool-host'
 import { routeHarness } from '@tests/support/route-harness'
-import { deferred } from '../routes/terminal-route-harness'
+import { deferred } from '@tests/support/deferred'
 
 const environment = absolutePath('/projekt')
 const env = { path: environment, name: 'Projekt' }

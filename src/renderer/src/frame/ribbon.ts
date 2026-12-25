@@ -70,6 +70,8 @@ export interface ShownPage {
   workflowView: string | undefined
   /** Eine Anordnung oder die neue Session beim Start füllt den Hauptbereich. */
   fullscreen: boolean
+  /** Die Art des vorderen Tabs (app-rahmen/92): Ein Workspace-Tab vorn gehört zum Workspace. */
+  tab?: 'workspace' | 'loose' | 'kept' | undefined
 }
 
 /**
@@ -91,9 +93,10 @@ const PAGE_AREAS: Partial<Record<string, RibbonArea>> = {
  * Studio zu sich. Eine Session oder Datei in Feldern, ein Worktree, Archiv, Beendete, Kosten (kosten/06,
  * aus dem Raster wie aus dem Feature Backlog) und Einstellungen gehören zu keinem: Dann bleibt der gewählte Bereich, wie er ist. Den
  * Workspace wählt nur das Ribbon oder „Gehe zu“, denn auch eine Session aus dem Baum kann
- * in der Anordnung aufgehen.
+ * in der Anordnung aufgehen; steht ein Workspace-Tab vorn, folgt die Seitenleiste ihm (app-rahmen/92).
  */
 export function areaOfPage(shown: ShownPage, users: Users = []): RibbonArea | undefined {
+  if (shown.tab === 'workspace') return 'workspace'
   const user = users.find(({ page }) => page !== undefined && page === shown.page)
   const own = shown.page && (PAGE_AREAS[shown.page] ?? (user?.id as RibbonArea | undefined))
   if (own) return own

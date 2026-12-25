@@ -6,7 +6,7 @@ interface InboxLabels {
     delivery: { settings: { fields: Readonly<Record<string, string>>; limits: string } }
     view: { overview: string; archiveIdle: string }
   }
-  inboxAlerts: { enabled: string }
+  inboxAlerts: { enabled: string; quiet: string }
   inboxExchange: { heading: string }
   inboxAccess: { trust: string; heading: string }
   inboxProfile: { roles: string }

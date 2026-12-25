@@ -74,7 +74,7 @@ describe('RightSidebarContent', () => {
     if (!drawer.rightExpanded) drawer.toggleRight()
     await flushPromises()
     expect(wrapper.find('.work-context-brief').exists()).toBe(false)
-    await useViewStore().navigate([{ type: 'park' }, { type: 'workContext', id }])
+    await useViewStore().navigate({ type: 'workContext', id })
     await flushPromises()
     expect(wrapper.get('.work-context-brief').text()).toContain('Noch keine Aufgaben')
     expect(wrapper.find('.empty-sidebar').exists()).toBe(true)

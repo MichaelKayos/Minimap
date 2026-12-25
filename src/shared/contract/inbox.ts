@@ -21,6 +21,7 @@ import {
 import { inboxMemory, memoryChange } from '../agent-inbox/view-memory'
 import { deferralSnapshot, deferCommand, searchInput, searchResult } from '../agent-inbox/inbox-search'
 import { migrationCommand, migrationResult } from '../agent-inbox/migration'
+import { questionFailuresSchema } from '../agent-inbox/question-failures'
 import { questionActionSchema } from '../agent-inbox/questions'
 import { inboxIdSchema, inboxSnapshotSchema } from '../agent-inbox/model'
 import { profileOpenResultSchema } from '../agent-profiles/files'
@@ -60,6 +61,9 @@ export const inbox = {
   reviewThreads: request('inbox.review-threads', { in: none, out: reviewThreadsReply, reads: true }),
   deferrals: request('inbox.deferrals', { in: none, out: deferralSnapshot, reads: true }),
   deferralsChanged: event('inbox.deferrals-changed', deferralSnapshot, { role: 'state' }),
+  /** Rückfragen des Autopiloten, deren Antwort nicht hinausging, mit Grund (cli-aufrufe/57). */
+  questionFailures: request('inbox.question-failures', { in: none, out: questionFailuresSchema, reads: true }),
+  questionFailuresChanged: event('inbox.question-failures-changed', questionFailuresSchema, { role: 'state' }),
   defer: request('inbox.defer', { in: deferCommand, out: v.boolean() }),
   reviewRoles: request('inbox.review-roles', {
     in: v.strictObject({ decision: v.optional(roleDecision) }),

@@ -6,7 +6,7 @@ import { projectMap } from '../../../shared/contract/project-map'
 import { projectGraph } from '../../../shared/project-graph'
 import { messages } from '../../../shared/i18n/current'
 import { projectPullRequests, type PrParts } from '../../pull-requests'
-import { readProjectIdeas, workflowConfigOf, type Board } from '../../workflow'
+import { readFeaturePlans, readProjectIdeas, workflowConfigOf, type Board } from '../../workflow'
 import type { Sessions, NativeSessions } from '../../sessions'
 import type { Autopilot } from '../../autopilot'
 import type { CostProfile } from '../../ports/cost-profile'
@@ -64,6 +64,16 @@ async function read(parts: Parts, running: Running, root: AbsolutePath, days: nu
 
 const unavailable = { reason: 'unavailable' } as const
 const absent = { reason: 'no-environment' } as const
+/** Die Pläne eines Features mit Kennungen, bei jeder Auswahl neu gelesen. */
+async function plansOf(parts: Parts, page: Connection, id: string) {
+  const root = parts.registry.environmentOf(page)?.path
+  if (!root) return absent
+  const config = await workflowConfigOf(parts, root)
+  const board = await parts.board.read(root, config.root)
+  const feature = board.features.find((item) => item.id === id)
+  return feature ? readFeaturePlans(parts.files, root, feature.path, board.tickets) : { plans: [] }
+}
+
 function view(parts: Parts, page: Connection, plugins: Running) {
   const current = () => parts.registry.environmentOf(page)?.path
   const listeners: Disposable[] = []
@@ -165,6 +175,7 @@ export function routeProjectMap(router: AppRouter, parts: Parts, running: Runnin
       if (!scope.alive || !views.alive) return absent
       return views.of(scope, () => view(parts, page, running)).show(days)
     },
+    plans: ({ feature }, page) => plansOf(parts, page, feature).catch(() => unavailable),
     hide: (_, page) => views.find(parts.scopes.scopeOf(page))?.dispose()
   })
   return {

@@ -38,3 +38,4 @@ stage: verify
 - 2026-12-23 (Übergabe zur Prüfung): gebaut in d8456e33d, f2820aecc, 0c9fac971, 047febe02. CI grün auf 7d8ee0892 (Lauf 51204486755). Bekannte Flakes: Windows-Paket-Rauchtest (App nach 15 s nicht beendet) und macOS vitest 15-min-Zeitlimit, beide im Wiederholungslauf grün. Abgehakt 5 von 6; Spalte auf Prüfung (`verify`) gesetzt, Status unverändert.
   - Offen: Kriterium 1: Einträge, Namen de/en, Resolver, `uses` und Beispielwert belegt (registry.test.ts); die Erwähnung `@pfad` für `datei` baut weiter der Renderer, nicht der Resolver.
   - Von Hand prüfen: Namen des Setups bleiben in beiden Sprachen englisch (project, tickets, section); freie Session mit mehreren Dateien: Erwähnung `@pfad`.
+- 2026-12-23 (Nutzerentscheidung, Orchestrator): Kriterium 1 bleibt offen, in Folgeticket 44 verschoben (Erwähnung `@pfad` für `datei` im Variablenverzeichnis statt im Renderer). Das Ticket bleibt in der Prüfspalte.

@@ -30,7 +30,7 @@ Der [Host](../../src/main/ipc/plugins/scoped-activity.ts) prüft den [Vertrag](.
 | Verbraucher | Produktdateien | Test |
 | --- | --- | --- |
 | [Inbox](../../src/main/ipc/plugins/inbox/index.ts) | Eine Datei für Anmeldung, Meldung und Abbau bei `attention` | [Inbox-Test](../../tests/unit/main/ipc/plugins/inbox.test.ts) |
-| [Canvas](../../src/main/ipc/plugins/canvas/index.ts) | Zwei Dateien. Der Einstieg reicht den Zugang an [den bestehenden Poller](../../src/main/ipc/plugins/canvas/watch.ts) weiter. Gemeldet werden ausgelieferte Dokumentstände. | [Canvas-Test](../../tests/unit/main/ipc/plugins/canvas/watch.test.ts) |
+| [Canvas](../../src/main/ipc/plugins/canvas/index.ts) | Drei Dateien. Der Einstieg reicht den Zugang an [den bestehenden Poller](../../src/main/ipc/plugins/canvas/watch.ts) und an [den der Whiteboard-Bibliothek](../../src/main/ipc/plugins/canvas/library/watch.ts) weiter. Gemeldet werden ausgelieferte Dokumentstände, von der Bibliothek nur die von Projektboards. | [Canvas-Test](../../tests/unit/main/ipc/plugins/canvas/watch.test.ts), [Bibliothek-Test](../../tests/unit/main/ipc/plugins/canvas/library/watch.test.ts) |
 
 Gezählt sind die jeweiligen Änderungen gegenüber dem gemeinsamen Vertrag. Die einmalige Infrastruktur umfasst den Host-Scope, die Übergabe aus dem Zusammenbau, den validierten Inventareintrag und die generische Darstellung. Für beide Verbraucher zusammen gibt es null zusätzliche zentrale Zuordnungen ihrer Namen, IPC-Kanäle oder Plugin-spezifische Zweige im Renderer. Eine neue Art oder eine andere Sichtbarkeitsregel verlangt erneut eine Vertragsprüfung.
 

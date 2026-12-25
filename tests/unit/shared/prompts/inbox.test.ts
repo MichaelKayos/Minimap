@@ -5,20 +5,19 @@
  */
 import { describe, expect, it } from 'vitest'
 import { PROMPT_CATALOGUE } from '@src/shared/prompts/catalogue'
-import { CLIP_MARK, measure } from '@src/shared/prompts/clip'
+import { measure } from '@src/shared/prompts/clip'
 import { composeTurnPrompt } from '@src/shared/prompts/compose'
-import {
-  assignmentInput,
-  legacyInboxPrompt,
-  managedInboxPrompt,
-  type InboxPrompt,
-  type ManagedInboxPrompt
-} from '@src/shared/prompts/inbox'
+import { assignmentInput, legacyInboxPrompt, managedInboxPrompt } from '@src/shared/prompts/inbox'
 import type { PromptTextId } from '@src/shared/prompts/texts/ids'
 
+/** Die sichtbare Marke zwischen Kopf und Ende. */
+const MARK = '\n[…]\n'
 const de = (id: PromptTextId) => PROMPT_CATALOGUE.texts.de[id]
 const en = (id: PromptTextId) => PROMPT_CATALOGUE.texts.en[id]
 const bytes = (text: string) => measure(text, 'bytes')
+
+type InboxPrompt = Parameters<typeof legacyInboxPrompt>[0]
+type ManagedInboxPrompt = Parameters<typeof managedInboxPrompt>[0]
 
 const base: InboxPrompt = {
   role: 'Arbeite an der gestellten Frage.',
@@ -96,7 +95,7 @@ describe('Kürzen je Abschnitt (Kopf, […], Ende)', () => {
     const prompt = managedInboxPrompt({ ...managed, assignment: assignmentInput(long, []) }, en)
     const section = prompt.split('\n\n').find((part) => part.startsWith('Assignment from'))!
     const body = section.slice(section.indexOf('\n') + 1)
-    expect(body).toContain(CLIP_MARK)
+    expect(body).toContain(MARK)
     expect(body.endsWith('🙂 Ende des Auftrags')).toBe(true)
     expect(body.startsWith('ää')).toBe(true)
     expect(body).not.toContain('\uFFFD')
@@ -112,7 +111,7 @@ describe('Kürzen je Abschnitt (Kopf, […], Ende)', () => {
     const kept = prompt.slice(prompt.indexOf('History:\n') + 'History:\n'.length)
     expect(kept.startsWith('human:owner\nErste Frage ')).toBe(true)
     expect(kept.endsWith('agent:tester\nLetzte Antwort')).toBe(true)
-    expect(kept).toContain(CLIP_MARK)
+    expect(kept).toContain(MARK)
     expect(prompt).not.toContain('\uFFFD')
     expect(prompt).not.toContain('History truncated')
     expect(bytes(prompt)).toBeLessThanOrEqual(64 * 1024)
@@ -121,7 +120,7 @@ describe('Kürzen je Abschnitt (Kopf, […], Ende)', () => {
   it('die alte Rolle behält die erlaubten Empfänger am Ende', () => {
     const prompt = legacyInboxPrompt({ ...base, role: 'ü'.repeat(20_000) }, en)
     const role = prompt.slice(0, prompt.indexOf('\n\nAssignment from'))
-    expect(role).toContain(CLIP_MARK)
+    expect(role).toContain(MARK)
     expect(role.endsWith('Allowed recipients: human:owner, agent:tester')).toBe(true)
     expect(bytes(role)).toBeLessThanOrEqual(16 * 1024 + bytes('Role:\n'))
   })

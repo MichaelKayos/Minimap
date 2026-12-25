@@ -36,6 +36,7 @@ function feature(fields: Partial<Feature> = {}): Feature {
     sessions: [],
     specHash: '',
     autopilot: false,
+    fastlane: false,
     ...fields
   }
 }

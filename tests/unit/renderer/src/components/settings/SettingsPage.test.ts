@@ -131,15 +131,20 @@ describe('Seite Einstellungen: ein Abschnitt zur Zeit (app-rahmen/84, Entscheidu
         // Abgesicherter Modus von Claude Code (agenten-zugriff/11).
         'claude-safe-mode',
         'extension-system-monitor',
+        'extension-harness-details',
+        'extension-git-control-center',
         'extension-inbox',
         'extension-interactions',
         'extension-canvas',
         'extension-worktrees',
         'extension-pull-requests',
+        'extension-github-control-center',
+        'extension-azure-devops',
         // Seit erweiterungen/32 eine Kern-Erweiterung mit Schalter statt des Kästchens „Entwicklermodus“.
         'extension-extension-development',
         // Seit erweiterungen/36 eine Kern-Erweiterung mit Schalter, frisch an.
         'extension-design-studio',
+        'extension-diagrams',
         // Seit erweiterungen/31 eine Kern-Erweiterung mit Schalter, frisch an.
         'extension-studio-assistants',
         'mcp-with-app',
@@ -183,6 +188,7 @@ describe('Seite Einstellungen ohne Gliederung (app-rahmen/84, Entscheidung 3)', 
       'Dokumente',
       'Ordner',
       'Anbieter › Vorgaben',
+      'Anbieter › Konten',
       'Anbieter › Verbindungen und Diagnose',
       'Anbieter › Aufruf',
       'Anbieter › Ollama',

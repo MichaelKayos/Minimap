@@ -2,11 +2,11 @@
  * Vorlagenvariablen in Zusatzargumenten und Zusatzvariablen (cli-aufrufe/35, Q17): nur die Variablen ohne Ticketinhalt
  * (`uses` `cli`), gefüllt in der Zusammensetzung, die Start und Vorschau teilen.
  */
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import kontext from '@fixtures/vorlagenvariablen/kontext.json'
 import { composeCall } from '@src/shared/cli-calls/compose'
 import { previewCall } from '@src/shared/cli-calls/preview'
-import { overridesNeedGit, usedVariables } from '@src/shared/cli-calls/template'
+import { usedVariables, withGitTemplate } from '@src/shared/cli-calls/template'
 import type { PathOverrides } from '@src/shared/cli-calls/types'
 import { templateVariables } from '@src/shared/template-variables/registry'
 import type { TemplateContext } from '@src/shared/template-variables/types'
@@ -79,10 +79,15 @@ describe('Vorlagenvariablen im Aufruf (cli-aufrufe/35)', () => {
     expect(plan.env).not.toHaveProperty('A')
   })
 
-  it('nennt, ob Zusatzargumente oder Zusatzvariablen Git brauchen', () => {
-    expect(overridesNeedGit({ extra: ['{{umgebung}}', '{{ticket-titel}}'] })).toBe(false)
-    expect(overridesNeedGit({ extra: ['--x={{branch}}'] })).toBe(true)
-    expect(overridesNeedGit({ env: [{ name: 'B', value: '{{base}}' }] })).toBe(true)
+  it.each<[string, PathOverrides, number]>([
+    ['nicht für Umgebung und Unbekanntes', { extra: ['{{umgebung}}', '{{ticket-titel}}'] }, 0],
+    ['für den Branch in einem Zusatzargument', { extra: ['--x={{branch}}'] }, 1],
+    ['für die Basis in einer Zusatzvariable', { env: [{ name: 'B', value: '{{base}}' }] }, 1]
+  ])('liest Git nur, wenn die Zusätze es brauchen: %s', async (_name, overrides, reads) => {
+    const branches = vi.fn(async () => ({ branch: 'b', base: 'main' }))
+    const { template } = await withGitTemplate('claude.chat', { values, input }, overrides, '/projekt', branches)
+    expect(branches).toHaveBeenCalledTimes(reads)
+    expect(template?.git).toEqual(reads ? { branch: 'b', base: 'main' } : undefined)
   })
 
   it('nimmt den Anbieter aus dem Weg, wenn der Kontext ihn nicht nennt', () => {
@@ -104,7 +109,7 @@ describe('Vorlagenvariablen im Aufruf (cli-aufrufe/35)', () => {
         { name: 'GEHEIM', value: '{{umgebung}}/geheimer-pfad', secret: true }
       ]
     }
-    const preview = previewCall('claude.chat', overrides, undefined, undefined, context)
+    const preview = previewCall('claude.chat', overrides, undefined, context)
     if ('reason' in preview) throw new Error(preview.reason)
     expect(preview.args).toEqual(expect.arrayContaining(['--add-dir', '/projekte/minimap', '{{ticket-titel}}']))
     expect(preview.env).toEqual(

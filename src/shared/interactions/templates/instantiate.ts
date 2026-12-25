@@ -1,6 +1,6 @@
 /**
- * Aus einer Vorlage eine Anlage (agent-driven-interactions/13, vertrag.md `create_from_template(id, version, data,
- * requestKey)`): Ohne `data` gilt das Beispiel. Mit `data` stehen die freigegebenen Felder nur so im Inhalt, wie
+ * Aus einer Vorlage eine Anlage (agent-driven-interactions/13, vertrag.md
+ * `create_from_template(id, version, data, requestKey)`): Ohne `data` gilt das Beispiel. Mit `data` stehen die freigegebenen Felder nur so im Inhalt, wie
  * `data` sie nennt (eine Empfehlung des Beispiels passt nicht zu fremden Optionen); die übrigen bleiben. Was
  * herauskommt, ist eine gewöhnliche Eingabe für create_interaction mit Zweck und Modus der Vorlage; Form, Fachregeln
  * und Idempotenz prüft danach derselbe Weg wie bei create_interaction.

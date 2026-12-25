@@ -201,7 +201,9 @@ const read = (id: string) => readFileSync(resolve(`src/main/ipc/plugins/${id}/in
 describe('Glieder von core je Kern-Erweiterung (erweiterungen/19)', () => {
   it.each(ids)('%s nutzt nur erlaubte Glieder, und jedes erlaubte wird genutzt', (id) => {
     const members = coreMembers(read(id))
-    expect(members.length).toBeGreaterThan(0)
+    // Eine reine Ansicht erhält keine Dienste. Auch dort muss jeder Zugriff auffallen.
+    if (ALLOWED[id]?.length) expect(members.length).toBeGreaterThan(0)
+    else expect(members).toEqual([])
     expect(check(id, members)).toEqual({ forbidden: [], unused: [] })
   })
 

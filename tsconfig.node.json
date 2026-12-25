@@ -9,6 +9,7 @@
   "include": [
     "electron.vite.config.ts",
     "vite.config.web.ts",
+    "vite.config.phone.ts",
     "scripts/clickdummy/vite.config.ts",
     "src/main/**/*.ts",
     "src/preload/**/*.ts",

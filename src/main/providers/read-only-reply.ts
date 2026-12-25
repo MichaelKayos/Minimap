@@ -3,16 +3,18 @@ import * as v from 'valibot'
 import type { AgentProvider, AgentTurns } from '../ports/agent-provider'
 import { turnEventSchema, type TurnEvent, type TurnFailureReason, type TurnInput } from '../../shared/agent-provider'
 import { sessionIdFrom, type AbsolutePath, type SessionId } from '../../shared/brands'
+import { isCallRefusal } from '../../shared/cli-calls/types'
 import { measure } from '../../shared/prompts/clip'
 import { hasCredentials } from '../../shared/util/credentials'
 export interface ReplyPorts {
-  provider: Pick<AgentProvider, 'authStatus' | 'turns'> | undefined
+  provider: Pick<AgentProvider, 'turns'> | undefined
   lease<T>(sessionId: SessionId, work: () => Promise<T>): Promise<T | undefined>
 }
 const invalid = { reason: 'invalid' } as const
 const denied = { reason: 'denied' } as const
 const cancelled = { reason: 'cancelled' } as const
 const failed = { reason: 'failed' } as const
+const auth = { reason: 'auth' } as const
 const tooLarge = { reason: 'too-large' } as const
 /**
  * Grenze der Prompts nur lesender Antworten (Studio, Workflow-Assistent; cli-aufrufe/22), gemessen wie im Schutzsatz
@@ -21,8 +23,14 @@ const tooLarge = { reason: 'too-large' } as const
  * würden heute gültige Prompts abweisen. Darüber heißt es `too-large`, wie beim Agenten-Turn selbst (Entscheidung P6).
  */
 const REPLY_LIMIT_BYTES = 60000
-/** Ein Turn, der den Prompt als zu groß ablehnt, heißt auch hier `too-large` (P6); jeder andere Fehler `failed`. */
-const failureOf = (reason: TurnFailureReason) => (reason === 'too-large' ? tooLarge : failed)
+/**
+ * Begann der Turn gar nicht erst, behält der Grund sein Wort (P6, cli-aufrufe/53); fehlt die Anmeldung, die der Turn
+ * selbst prüft, heißt es `auth`; jeder andere Fehler heißt `failed`.
+ */
+function failureOf(reason: TurnFailureReason) {
+  if (isCallRefusal(reason)) return { reason }
+  return reason === 'signed-out' ? auth : failed
+}
 function acceptEvent(event: TurnEvent, bound: boolean, id: SessionId) {
   switch (event.kind) {
     case 'session-bound':
@@ -61,12 +69,9 @@ async function turn(
   signal: AbortSignal,
   allow?: () => Promise<boolean>
 ) {
-  const provider = ports.provider
-  const turns = provider?.turns
-  if (!provider || !turns) return { reason: 'unavailable' } as const
+  const turns = ports.provider?.turns
+  if (!turns) return { reason: 'unavailable' } as const
   if (allow && !(await allow())) return denied
-  if (signal.aborted) return cancelled
-  if ((await provider.authStatus()) !== 'signed-in') return { reason: 'auth' } as const
   const id = sessionIdFrom(randomUUID())
   if (!id || signal.aborted) return cancelled
   const input: TurnInput = {

@@ -11,7 +11,8 @@ import type { ProfileId } from '@src/shared/cli-calls/types'
 import { api } from '@src/renderer/src/app/api'
 import { useMessages } from '@src/renderer/src/composables/use-i18n'
 import SettingsRow from '@src/renderer/src/components/settings/SettingsRow.vue'
-import { shellWord, wordParts, type CallProvider } from './call-view'
+import type { ProgramProvider } from '@src/shared/cli-calls/providers'
+import { shellWord, wordParts } from './call-view'
 import { useCallWords } from './texte'
 
 interface Preview {
@@ -22,7 +23,7 @@ interface Preview {
   rpc?: Record<string, string> | undefined
 }
 
-const props = defineProps<{ preview: Preview; profiles: ProfileId[]; program?: string | undefined; provider: CallProvider }>()
+const props = defineProps<{ preview: Preview; profiles: ProfileId[]; program?: string | undefined; provider: ProgramProvider }>()
 const profile = defineModel<ProfileId | undefined>('profile')
 const t = useMessages()
 const words = useCallWords()

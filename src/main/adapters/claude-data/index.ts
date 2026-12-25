@@ -4,17 +4,15 @@
  * `sessions/<PID>.json`, `jobs/<ID>/state.json`, Einstellungen). Geschrieben
  * wird nur der Titel, über das SDK.
  */
-import { archiveSession, getSessionInfo, listSessions, renameSession } from '@anthropic-ai/claude-agent-sdk'
 import { absolutePath, sessionIdFrom, type SessionId } from '../../../shared/brands'
-import { timeOperation } from '../../../shared/util/timing'
-import type { ClaudeData, LocatedSession } from '../../ports/claude-data'
+import type { ClaudeData } from '../../ports/claude-data'
 import type { FileWatcher } from '../../ports/file-watcher'
 import type { Logger } from '../../ports/logger'
 import { watchDesktopArchive } from './desktop-archive'
 import { readHostApp } from './host-app'
 import { watchJobs } from './job-watch'
 import { liveJobAttachId, startedSessionId } from './jobs'
-import { inProjectDirOrAnywhere } from './session-mutation'
+import { agentSdk, type ListedSession, type SessionStore } from './session-store'
 import {
   autoModeHiddenFor,
   bypassDisclaimerAccepted,
@@ -30,30 +28,14 @@ import { watchTranscripts } from './transcripts'
 export type { LocatedSession } from '../../ports/claude-data'
 /** Der Verbrauch je Session (kosten/02) für das Kostenbuch, Port `UsageTranscripts`. */
 export { usageTranscripts } from './usage-reader'
+/** Die Sessions eines weiteren Kontos: das Agent SDK in dessen eigenem Worker (mehrere-konten/03). */
+export { accountSessionStore } from './session-thread'
 
 interface ClaudeDataPlaces extends SettingsSources {
   /** `~/.claude` oder was `CLAUDE_CONFIG_DIR` nennt. */
   claudeDir(): string
   /** Wo die Desktop-App ihre Datensätze ablegt. */
   desktopSessionsDirs(): string[]
-}
-
-/** Eine Session, wie das Agent SDK sie liefert, vielleicht ohne Arbeitsordner; die ID noch ungeprüft. */
-type ListedSession = Omit<LocatedSession, 'cwd' | 'sessionId'> & { sessionId: string; cwd?: string | undefined }
-
-/** Was der Adapter vom Agent SDK braucht. Tests geben ein eigenes, ohne das SDK. */
-interface SessionStore extends Pick<ClaudeData, 'renameSession' | 'archiveSession'> {
-  listSessions(): Promise<ListedSession[]>
-  getSessionInfo(sessionId: SessionId): Promise<ListedSession | undefined>
-}
-
-const agentSdk: SessionStore = {
-  listSessions: () => timeOperation('sdk.listSessions', () => listSessions()),
-  getSessionInfo: (id) => timeOperation('sdk.getSessionInfo', () => getSessionInfo(id)),
-  renameSession: (sessionId, title, dir) =>
-    inProjectDirOrAnywhere(sessionId, dir, (options) => renameSession(sessionId, title, options)),
-  archiveSession: (sessionId, dir) =>
-    inProjectDirOrAnywhere(sessionId, dir, (options) => archiveSession(sessionId, options))
 }
 
 /**
@@ -72,7 +54,7 @@ async function located(all: ListedSession[], cwdOf: (sessionId: SessionId) => Pr
   return found.flat()
 }
 
-/** `watcher`: der Wächter der App (Port `FileWatcher`), aus dem Zusammenbau. */
+/** `watcher`: der Wächter der App (Port `FileWatcher`), aus dem Zusammenbau. `store`: das Agent SDK für `claudeDir()`. */
 export function claudeData(
   places: ClaudeDataPlaces,
   logger: Logger,

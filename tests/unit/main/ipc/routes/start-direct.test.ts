@@ -46,7 +46,7 @@ it.each([
         strategy: 'direct',
         availability: async () => ({ value: { models: [] } }),
         launch: async (_cwd, _options, prompt) => ({
-          value: { file: 'cli.exe', args: prompt ? ['--', prompt] : [], env: {}, startMarker: null }
+          value: { file: 'cli.exe', args: prompt ? ['--', prompt] : [], env: {}, startMarker: null, agentRun: 'codex' }
         })
       }
     })
@@ -100,6 +100,8 @@ it.each([
       })
       const pty = ptys.last()
       expect(pty.request).toMatchObject({ file: 'cli.exe', args: ['--', request.prompt], cwd })
+      // Der Lauf trägt die Kennung, die das Terminal vor dem Start bekam (agenten-zugriff/29).
+      expect(pty.request.agentRun).toEqual({ sessionId: id, provider: 'codex' })
       const old = '11c32579-2b7c-42d7-9e97-181c3100ec84'
       const current = '555b2a25-1a71-4b13-83e4-4d40e5463299'
       const reconnect = (connection: string, page = owner) =>

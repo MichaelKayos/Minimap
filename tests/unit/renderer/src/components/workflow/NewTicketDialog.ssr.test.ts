@@ -29,7 +29,8 @@ const feature: Feature = {
   epic: '',
   sessions: [],
   specHash: '',
-  autopilot: false
+  autopilot: false,
+  fastlane: false
 }
 
 function ticket(number: string): Ticket {

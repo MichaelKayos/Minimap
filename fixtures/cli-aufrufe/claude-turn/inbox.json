@@ -32,7 +32,7 @@
       "--allowedTools",
       "mcp__inbox__get_inbox_info,mcp__inbox__list_agents,mcp__inbox__read_thread,mcp__inbox__send_message",
       "--settings",
-      "{\"disableAllHooks\":true,\"permissions\":{\"blockReadsOutsideWorkingDirectories\":true,\"blockWritesOutsideWorkingDirectories\":true}}",
+      "{\"disableAllHooks\":true,\"autoMemoryEnabled\":false,\"permissions\":{\"blockReadsOutsideWorkingDirectories\":true,\"blockWritesOutsideWorkingDirectories\":true}}",
       "--json-schema",
       "<schema>",
       "--session-id",

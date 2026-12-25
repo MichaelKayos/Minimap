@@ -15,7 +15,8 @@ import { cancelling } from '../sessions/start-cancel'
 import * as steps from '../sessions/start-steps'
 import type { useDialogsStore } from './dialogs'
 import { onlyInFullscreen, refusedRemoval, removeWorktreeAt } from './new-session-outcome'
-import type { NewSessionState, useTerminalsStore } from './terminals'
+import type { NewSessionState } from '../sessions/new-session-state'
+import type { useTerminalsStore } from './terminals'
 
 /** Was die Schritte vom Store brauchen. */
 interface FollowUpParts {

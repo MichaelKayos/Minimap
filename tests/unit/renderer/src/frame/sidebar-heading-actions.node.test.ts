@@ -1,7 +1,11 @@
 import { registeredArea } from '@tests/unit/renderer/src/frame/registered-area'
 import { describe, expect, it, vi } from 'vitest'
 import { de } from '@src/shared/i18n/de'
-import { headingActions, type HeadingActionServices } from '@src/renderer/src/frame/sidebar-heading-actions'
+import {
+  headingActions,
+  type HeadingAction,
+  type HeadingActionServices
+} from '@src/renderer/src/frame/sidebar-heading-actions'
 
 const services = (more: Partial<HeadingActionServices> = {}): HeadingActionServices => ({
   collapse: vi.fn(),
@@ -11,6 +15,7 @@ const services = (more: Partial<HeadingActionServices> = {}): HeadingActionServi
   newWorkflow: vi.fn(),
   addWorkContext: vi.fn(),
   addInArea: vi.fn(),
+  listSearch: undefined,
   canAddWorkspace: true,
   newSessionTitle: 'Neue Session … (Strg+Umschalt+N)',
   reviewing: false,
@@ -29,6 +34,7 @@ describe('Kopfzeile der Seitenleiste: Aktionen je Bereich (app-rahmen/66)', () =
     ['workflows', ['plus']],
     ['explorer', ['collapse']],
     ['workContexts', ['plus']],
+    [registeredArea('whiteboards').id, ['search', 'plus']],
     [registeredArea('studio').id, ['plus']],
     ['settings', []]
   ] as const)('„%s“ zeigt %j in dieser Reihenfolge', (area, expected) => {
@@ -65,6 +71,23 @@ describe('Kopfzeile der Seitenleiste: Aktionen je Bereich (app-rahmen/66)', () =
       label: de.sidebar.collapseAll,
       run: expect.any(Function)
     })
+  })
+
+  it('Whiteboards: die Lupe vor dem Plus schaltet die Suche der Liste, das Plus öffnet einen Dialog (whiteboards/08)', () => {
+    const area = registeredArea('whiteboards').id
+    // Bis die Liste geladen ist, tut die Lupe nichts.
+    expect(headingActions(area, services())[0]).toMatchObject({ key: 'search', pressed: false })
+    const listSearch = { open: true, toggle: vi.fn() }
+    const [search, plus] = headingActions(area, services({ listSearch })) as [HeadingAction, HeadingAction]
+    expect(search).toMatchObject({
+      key: 'search',
+      icon: 'search',
+      label: 'Whiteboards und Gruppen suchen',
+      pressed: true
+    })
+    search.run(opener)
+    expect(listSearch.toggle).toHaveBeenCalledOnce()
+    expect(plus).toMatchObject({ key: 'plus', label: 'Neues Whiteboard …', popup: 'dialog' })
   })
 
   it('Studio: das Plus öffnet ein Menü am Knopf', () => {

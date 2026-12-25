@@ -6,6 +6,7 @@ import { useDrawerStore } from '@src/renderer/src/stores/drawer'
 import { useSettingsStore } from '@src/renderer/src/stores/settings'
 import { useSidebarStore } from '@src/renderer/src/stores/sidebar'
 import { useViewStore } from '@src/renderer/src/stores/view'
+import { useViewOpenStore } from '@src/renderer/src/stores/view-open'
 import { settingDefaults, type SettingValues } from '@src/shared/settings'
 import type { RibbonArea } from '@src/shared/ribbon-areas'
 import { session } from '@tests/unit/builders'
@@ -37,7 +38,7 @@ const buttons = (wrapper: Wrapper) => wrapper.findAll('button')
 const names = (wrapper: Wrapper) => buttons(wrapper).map((button) => button.attributes('aria-label'))
 
 describe('AppRibbon: Bereiche, Einstellungen und Ein-/Ausklappen (app-rahmen/65)', () => {
-  it('nav „Bereiche“ mit den neun Bereichen in der Reihenfolge der Spec, darunter Einstellungen und Ausklappen', async () => {
+  it('nav „Bereiche“ mit den Bereichen in der Reihenfolge der Spec, darunter Einstellungen und Ausklappen', async () => {
     const { wrapper } = await ribbon()
     expect(wrapper.get('nav').attributes('aria-label')).toBe('Bereiche')
     expect(names(wrapper)).toEqual([
@@ -45,9 +46,11 @@ describe('AppRibbon: Bereiche, Einstellungen und Ein-/Ausklappen (app-rahmen/65)
       'Feature Backlog',
       'Inbox',
       'Workflows',
+      'Whiteboards',
       'Dateien',
       'Arbeitsstände',
       'Pull Requests',
+      'Azure DevOps',
       'Studio',
       'Projektkarte',
       'Systemmonitor',
@@ -67,7 +70,7 @@ describe('AppRibbon: Bereiche, Einstellungen und Ein-/Ausklappen (app-rahmen/65)
     // Das gemerkte „sessions“ wählt den Workspace.
     expect(all.map((button) => button.attributes('aria-current'))).toEqual([
       'true',
-      ...Array<undefined>(12).fill(undefined)
+      ...Array<undefined>(14).fill(undefined)
     ])
     // Strg+Umschalt+S bleibt unter „Gehe zu“, gehört aber zu keinem Knopf mehr.
     expect(wrapper.find('#ribbon-sessions').exists()).toBe(false)
@@ -102,7 +105,7 @@ describe('AppRibbon: Bereiche, Einstellungen und Ein-/Ausklappen (app-rahmen/65)
     // Neustart mit dem gemerkten Wert.
     const restarted = await ribbon({ ribbonExpanded: true })
     expect(restarted.wrapper.get('nav').classes()).toContain('open')
-    expect(restarted.wrapper.findAll('.label')).toHaveLength(13)
+    expect(restarted.wrapper.findAll('.label')).toHaveLength(15)
   })
 
   it('ein Klick auf einen Bereich geht an die Umgebung; der Fokus bleibt am Knopf', async () => {
@@ -171,7 +174,7 @@ describe('AppRibbon: der Bereich folgt der Seite (app-rahmen/65)', () => {
     await flushPromises()
     expect(useSidebarStore().areaOf(folder)).toBe('features')
     expect(wrapper.get('#ribbon-features').attributes('aria-current')).toBe('true')
-    await useViewStore().navigate([{ type: 'park' }, { type: 'page', kind: 'inbox' }])
+    await useViewStore().navigate({ type: 'page', kind: 'inbox' })
     await flushPromises()
     expect(useSidebarStore().areaOf(folder)).toBe('inbox')
     // Das Raster „Alle Sessions“ gehört jetzt zum Workspace.
@@ -191,17 +194,18 @@ describe('AppRibbon: der Bereich folgt der Seite (app-rahmen/65)', () => {
   it('Arbeitsstände bleiben bei Worktree, Hauptordner, Session und Raster stehen; eine andere Seite wählt ihren Bereich (M15, 74)', async () => {
     await ribbon({ sidebarTabs: { [folder]: 'workContexts' } })
     const view = useViewStore()
-    await view.navigate([{ type: 'park' }, { type: 'worktree', path: '/projekte/demo.worktrees/karte' }])
-    await view.navigate([{ type: 'park' }, { type: 'worktree', path: null }])
+    const viewOpen = useViewOpenStore()
+    await view.navigate({ type: 'worktree', path: '/projekte/demo.worktrees/karte' })
+    await view.navigate({ type: 'worktree', path: null })
     await flushPromises()
     expect(useSidebarStore().areaOf(folder)).toBe('workContexts')
-    await view.showDetail({ kind: 'session', id: session({ id: 'a' }).id, reading: true })
+    await viewOpen.showAlone({ kind: 'session', id: session({ id: 'a' }).id, reading: true })
     await flushPromises()
     expect(useSidebarStore().areaOf(folder)).toBe('workContexts')
     await view.navigate({ type: 'grid' })
     await flushPromises()
     expect(useSidebarStore().areaOf(folder)).toBe('workContexts')
-    await view.navigate([{ type: 'park' }, { type: 'page', kind: 'inbox' }])
+    await view.navigate({ type: 'page', kind: 'inbox' })
     await flushPromises()
     expect(useSidebarStore().areaOf(folder)).toBe('inbox')
   })
@@ -212,7 +216,8 @@ describe('AppRibbon: Grenzfälle', () => {
     const { wrapper } = await ribbon()
     expect(wrapper.get('nav').isVisible()).toBe(true)
     const mainView = useViewStore()
-    await mainView.showDetail({ kind: 'session', id: session({ id: 'a' }).id, reading: true })
+    const mainViewOpen = useViewOpenStore()
+    await mainViewOpen.showAlone({ kind: 'session', id: session({ id: 'a' }).id, reading: true })
     useDocumentFocusStore().enter(mainView.activePane!)
     await flushPromises()
     expect(wrapper.get('nav').isVisible()).toBe(false)

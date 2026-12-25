@@ -23,7 +23,7 @@ import { previewImages, previewStateOf, readPreview, type PreviewRead } from '..
 import { poll } from '../../../../shared/util/follow'
 
 /** So oft sieht die App nach, solange sich etwas ändert. */
-const CHECK_MS = 500
+export const CHECK_MS = 500
 
 /**
  * Meldet den Inhalt der Canvas und danach jede Änderung. Gibt eine Funktion zum

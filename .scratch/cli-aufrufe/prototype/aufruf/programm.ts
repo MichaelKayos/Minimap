@@ -7,7 +7,7 @@
  * Zustand). Die Daten setzt der Clickdummy (`daten.ts`); der Entwurf liest nur.
  */
 import { reactive } from 'vue'
-import type { CallProvider } from './call-view'
+import type { ProgramProvider } from '@src/shared/cli-calls/providers'
 
 /** Wie `FoundProgram` und `ProgramReason` des Ports (`main/ports/agent-cli.ts`), dazu Version und Hilfe. */
 export interface ProgramView {
@@ -21,7 +21,7 @@ export interface ProgramView {
   help?: string
 }
 
-export const programs = reactive<Record<CallProvider, ProgramView>>({
+export const programs = reactive<Record<ProgramProvider, ProgramView>>({
   claude: { state: 'ready' },
   codex: { state: 'ready' },
   antigravity: { state: 'ready' }
@@ -29,8 +29,8 @@ export const programs = reactive<Record<CallProvider, ProgramView>>({
 
 /** Was der Dateidialog des Fensters liefert und was „Zurücksetzen“ tut; setzt der Clickdummy. */
 export const programActions = {
-  choose: async (_provider: CallProvider): Promise<void> => {},
-  reset: async (_provider: CallProvider): Promise<void> => {}
+  choose: async (_provider: ProgramProvider): Promise<void> => {},
+  reset: async (_provider: ProgramProvider): Promise<void> => {}
 }
 
 export type FlagCheck = 'unknown' | 'unchecked'

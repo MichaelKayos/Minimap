@@ -1,5 +1,5 @@
 import { jsonCosts } from '@src/main/adapters/app-data/cost-profile'
-import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it, vi } from 'vitest'
@@ -61,6 +61,42 @@ function setup({ saveEveryMs = 0 } = {}) {
 const session = (read: CostBookRead, id: string) => read.sessions.find((usage) => usage.sessionId === id)
 const answers = (read: CostBookRead, id: string) =>
   totalsBy(session(read, id)?.buckets ?? {}, () => 'alle')['alle']?.answers ?? 0
+
+describe('Kostenbuch: vergessen', () => {
+  const inside = (folder: string) => folder === ENVIRONMENT
+
+  it('schreibt beim Abbau nichts mehr zu einem Ordner, dessen Daten weg sind', async () => {
+    const { open, write, bookPath } = setup({ saveEveryMs: 60_000 })
+    const file = write(`${ORIGIN}.jsonl`, text('user', 'thinking'))
+    const book = open()
+    await book.refresh(ENVIRONMENT)
+    appendFileSync(file, text('nextDay'))
+    await book.refresh(ENVIRONMENT)
+    book.forget(inside)
+    rmSync(bookPath)
+    book.dispose()
+    expect(existsSync(bookPath)).toBe(false)
+  })
+
+  it('schreibt auch nach einem Lesen nichts, das währenddessen noch lief, und lässt andere Ordner in Ruhe', async () => {
+    const { open, bookPath } = setup()
+    let finish = (_state: UsageState) => {}
+    const reading = new Promise<UsageState>((resolve) => (finish = resolve))
+    const book = open({ read: () => reading } as UsageTranscripts)
+    const pending = book.refresh(ENVIRONMENT)
+    book.noteLinks(ENVIRONMENT, { [ORIGIN]: { tickets: ['a/1'], features: [], epics: [] } })
+    expect(existsSync(bookPath)).toBe(true)
+    book.forget((folder) => folder === '/work/anders')
+    book.noteLinks(ENVIRONMENT, { [ORIGIN]: { tickets: ['a/2'], features: [], epics: [] } })
+    expect(readFileSync(bookPath, 'utf8')).toContain('a/2')
+    book.forget(inside)
+    rmSync(bookPath)
+    finish({ sessions: {} })
+    await pending
+    book.dispose()
+    expect(existsSync(bookPath)).toBe(false)
+  })
+})
 
 describe('Kostenbuch: weiterlesen und behalten', () => {
   it('schreibt je Umgebung eine Datei und liest nach einem Neustart nur, was dazukam', async () => {
@@ -204,7 +240,7 @@ describe('Kostenbuch: kaputte und unlesbare Dateien', () => {
     let fail = true
     const flaky: AppData = {
       ...appData,
-      readChecked: (file) => (fail ? { ok: false, reason: 'io' } : appData.readChecked(file))
+      read: (file) => (fail ? { ok: false, reason: 'io' } : appData.read(file))
     }
     const book = open(undefined, flaky)
     const read = await book.refresh(ENVIRONMENT)
@@ -228,7 +264,7 @@ describe('Kostenbuch: kaputte und unlesbare Dateien', () => {
     let release: (() => void) | undefined
     const flaky: AppData = {
       ...appData,
-      readChecked: (file) => (fail ? { ok: false, reason: 'io' } : appData.readChecked(file))
+      read: (file) => (fail ? { ok: false, reason: 'io' } : appData.read(file))
     }
     const slow: UsageTranscripts = {
       read: async (scope, previous) => {
@@ -263,11 +299,9 @@ describe('Kostenbuch: kaputte und unlesbare Dateien', () => {
   it('wirft nicht, wenn das Schreiben fehlschlägt, und versucht es beim nächsten Mal wieder', async () => {
     const { write, log } = setup()
     write(`${ORIGIN}.jsonl`, text('thinking'))
-    const update = vi.fn(() => {
-      throw new Error('Platte voll')
-    })
+    const update = vi.fn(() => ({ ok: false, reason: 'io' }) as const)
     const usage: UsageTranscripts = { read: async () => ({ sessions: {} }) }
-    const appData = { readChecked: () => ({ ok: true as const, value: undefined }), update }
+    const appData = { read: () => ({ ok: true as const, value: undefined }), update }
     const book = createCostBook({
       costProfile: jsonCosts(appData, 'posix'),
       usage,
@@ -335,7 +369,10 @@ describe('Kostenbuch: Reihenfolge und Schreiben', () => {
   })
 
   it('schreibt nichts, wenn sich nichts änderte', async () => {
-    const appData = { readChecked: vi.fn(() => ({ ok: true as const, value: undefined })), update: vi.fn() }
+    const appData = {
+      read: vi.fn(() => ({ ok: true as const, value: undefined })),
+      update: vi.fn(() => ({ ok: true }) as const)
+    }
     const quiet = createCostBook({
       costProfile: jsonCosts(appData, 'posix'),
       usage: { read: async () => ({ sessions: {} }) },

@@ -1,5 +1,6 @@
 // Der Wertstrom (docs/wertstrom.md) durch Bibliothek, Freigaben, Journal und Teilläufe der App. Nur die Arbeit der
 // Agenten und die Antworten der Menschen sind gestellt.
+import { freeTickets } from '@tests/fakes/ticket-claims'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -89,6 +90,7 @@ async function setup(phases: string[], asking?: string) {
   })
   const open = () =>
     createRunMonitor({
+      claimTicket: freeTickets,
       manualRepeat: vi.fn(),
       data: jsonWorkflows(createAppData((name) => join(folder, name))),
       environment,
@@ -107,8 +109,9 @@ async function setup(phases: string[], asking?: string) {
 type Monitor = ReturnType<Awaited<ReturnType<typeof setup>>['open']>
 
 async function start(monitor: Monitor, id: string, values: Record<string, string>) {
-  const { plan } = value(await monitor.preview({ id, version: VERSION }))
-  return value(await monitor.start({ plan, keys: plan.permissions.map((p) => p.key), values }))
+  const { plan, calls } = value(await monitor.preview({ id, version: VERSION }))
+  const granted = calls.map((item) => ({ plan: item.plan, keys: item.plan.permissions.map((p) => p.key) }))
+  return value(await monitor.start({ plan, keys: plan.permissions.map((p) => p.key), calls: granted, values }))
 }
 type Listed = ReturnType<typeof runsOf>[number]
 const runsOf = (monitor: Monitor) => value(monitor.list()).items.map((item) => item.run)
@@ -129,19 +132,7 @@ function waiting(monitor: Monitor, match: (run: Listed) => boolean) {
   }
 }
 
-const CHILD = {
-  'start.gegenstand': '.scratch/demo/specs/x.md',
-  'start.profil': 'fast',
-  'start.anlass': 'nächste offene Phase'
-}
 const IDEA = { 'start.anliegen': 'Eine neue Idee' }
-
-async function approve(monitor: Monitor, phases: string[]) {
-  for (const phase of phases) {
-    const { runId } = await start(monitor, `${MAIN}-${phase}`, CHILD)
-    await vi.waitFor(() => expect(statusOf(monitor, runId), phase).toBe('completed'), WAIT)
-  }
-}
 
 it('bekommt für jede Phase einen Startplan mit den Rechten, die die App einer neuen Session gibt', async () => {
   const { open } = await setup([])
@@ -153,8 +144,6 @@ it('führt den Hauptworkflow über freigegebene Teilläufe und kehrt nach jeder 
   const phases = ['verfeinerung', 'wirkung']
   const { open, steps } = await setup(phases)
   const monitor = open()
-  await approve(monitor, phases)
-  steps.length = 0
   const { runId } = await start(monitor, MAIN, IDEA)
   await vi.waitFor(() => expect(statusOf(monitor, runId)).toBe('completed'), WAIT)
   const order = steps.map((s) => s.replace(/^wertstrom-/u, ''))
@@ -163,21 +152,23 @@ it('führt den Hauptworkflow über freigegebene Teilläufe und kehrt nach jeder 
   expect(order.at(-1)).toBe('wertstrom/wahl')
 }, 30_000)
 
-it('startet keinen Teillauf, dessen Rechte noch niemand freigegeben hat', async () => {
-  const { open, steps } = await setup(['wirkung', 'wirkung'])
+it('nennt vor dem Start jede Phase, deren Rechte fehlen, und startet ohne sie nicht', async () => {
+  const { open, steps } = await setup(['wirkung'])
   const monitor = open()
-  const { runId } = await start(monitor, MAIN, IDEA)
-  await vi.waitFor(() => expect(statusOf(monitor, runId)).toBe('rejected'), WAIT)
-  expect(steps).toEqual([`${MAIN}/aufnehmen`, `${MAIN}/wahl`])
+  const { plan, calls } = value(await monitor.preview({ id: MAIN, version: VERSION }))
+  expect(calls.map((item) => item.plan.id).sort()).toEqual(FILES.slice(1).sort())
+  const keys = plan.permissions.map((p) => p.key)
+  expect(await monitor.start({ plan, keys, values: IDEA })).toMatchObject({
+    reason: 'denied',
+    workflow: expect.any(String)
+  })
+  expect(steps).toEqual([])
   // Gegenprobe: Allein die Freigabe hat gefehlt.
-  await approve(monitor, ['wirkung'])
-  const again = await start(monitor, MAIN, IDEA)
-  await vi.waitFor(() => expect(statusOf(monitor, again.runId)).toBe('completed'), WAIT)
-})
+  const { runId } = await start(monitor, MAIN, IDEA)
+  await vi.waitFor(() => expect(statusOf(monitor, runId)).toBe('completed'), WAIT)
+}, 30_000)
 
-it('geht nach einem Neustart der App weiter: Teillauf beantworten, Aufruf abgleichen, nächste Wahl', async () => {
-  const before = await setup(['verfeinerung'])
-  await approve(before.open(), ['verfeinerung'])
+it('geht nach einem Neustart der App von selbst weiter, sobald die Phase beantwortet ist', async () => {
   const { open } = await setup(['verfeinerung'], `${MAIN}-verfeinerung/entscheid`)
   const first = open()
   const { runId } = await start(first, MAIN, IDEA)
@@ -185,14 +176,8 @@ it('geht nach einem Neustart der App weiter: Teillauf beantworten, Aufruf abglei
   await vi.waitFor(() => expect(waiting(first, child).status).toBe('waiting'), WAIT)
 
   const second = open()
-  const phase = waiting(second, child)
-  expect(phase.status).toBe('waiting')
-  // Der Rückgabeweg des Aufrufs ging mit dem Neustart verloren: Die App rät nicht, sondern verlangt den Abgleich.
-  expect(statusOf(second, runId)).toBe('blocked')
-  value(await second.control({ kind: 'answer', ...phase.at, questionId: 'frage', answer: 'ja' }))
-  await vi.waitFor(() => expect(statusOf(second, phase.at.runId)).toBe('completed'), WAIT)
-
-  const main = waiting(second, (run) => run.runId === runId)
-  value(await second.control({ kind: 'reconcile', ...main.at, outcome: 'completed' }))
+  await second.open()
+  expect(statusOf(second, runId)).toBe('running')
+  value(await second.control({ kind: 'answer', ...waiting(second, child).at, questionId: 'frage', answer: 'ja' }))
   await vi.waitFor(() => expect(statusOf(second, runId)).toBe('completed'), WAIT)
 }, 30_000)

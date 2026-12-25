@@ -6,6 +6,7 @@
  * Autopiloten, nie aus der Seite oder dem Agenten.
  */
 import type { AbsolutePath, SessionId } from '../../shared/brands'
+import type { RunRefusal } from '../../shared/cli-calls/types'
 import type { AttachId } from '../../shared/claude/claude-cli'
 import type { DecisionRelease } from '../../shared/interactions/decision-release'
 
@@ -37,13 +38,20 @@ export interface AutopilotDecisionRun {
   released?: { eventId: string; version: number } | undefined
   /** Warum die Entscheidung den Lauf nicht freigibt; die Session bleibt angehalten. */
   refused?: string | undefined
+  /** Wann die Session fortgesetzt wurde: Bis die Liste sie als arbeitend zeigt, vergeht noch etwas. */
+  resumedAt?: number | undefined
+  /** Bei `uncertain`: Der Auftrag ging sicher nicht hinaus, und warum (cli-aufrufe/53). */
+  failure?: RunRefusal | undefined
 }
 
 /** Ein beendeter Lauf: fortgesetzt, selbst zugestellt, abgelehnt oder unklar; jeder andere wartet noch. */
 export const finishedDecision = (run: Pick<AutopilotDecisionRun, 'phase'>): boolean =>
   run.phase === 'resumed' || run.phase === 'delivered' || run.phase === 'refused' || run.phase === 'uncertain'
 
-type Change = Pick<Partial<AutopilotDecisionRun>, 'phase' | 'stoppedId' | 'released' | 'refused'>
+type Change = Pick<
+  Partial<AutopilotDecisionRun>,
+  'phase' | 'stoppedId' | 'released' | 'refused' | 'resumedAt' | 'failure'
+>
 
 /** Was der Autopilot beim Anmelden nennt; Phase und verbrauchte Ergebnisse setzt der Speicher. */
 export type AutopilotDecisionRequest = Pick<
@@ -52,7 +60,7 @@ export type AutopilotDecisionRequest = Pick<
 >
 
 /** `known`: Derselbe Lauf (Session, Interaktion, Start) war schon angemeldet; sein Stand bleibt, wie er ist. */
-export type AutopilotDecisionRegistration = 'registered' | 'known' | 'unavailable'
+type AutopilotDecisionRegistration = 'registered' | 'known' | 'unavailable'
 
 export interface AutopilotDecisionRuns {
   /** Die bekannten Entscheidungsläufe der Umgebung. */

@@ -1,5 +1,6 @@
 import type { Messages } from '../../../shared/i18n'
 import type { MonitoredRun } from '../../../shared/contract/workflow-runs'
+import { haltOf } from '../../../shared/workflows/halt'
 import type { WorkflowCheckpoint, WorkflowRun } from '../../../shared/workflows/journal'
 import type { Intervention } from '../../../shared/workflows/intercept'
 import type { EngineState } from '../../../shared/workflows/engine'
@@ -9,6 +10,11 @@ type Labels = Messages['workflows']
 export function taskName(run: WorkflowRun, id: string) {
   return run.definition.nodes.find((n) => n.id === id)?.name || id
 }
+/** Das Zustandswort eines Laufs an diesem Prüfpunkt: „Angehalten“, wenn Minimap ihn anhält, „Pausiert“ von Hand. */
+export function runWord({ checkpoints }: WorkflowRun, { sequence, state }: WorkflowCheckpoint, labels: Labels): string {
+  const until = checkpoints.filter((point) => point.sequence <= sequence)
+  return haltOf({ checkpoints: until }) ? labels.monitor.halted : labels.canvas.simulation.states[state.status]
+}
 export function activity(run: WorkflowRun, entry: WorkflowCheckpoint, labels: Labels) {
   const previous = run.checkpoints[entry.sequence - 2]
   const id = previous?.state.pending.find((p) => p.invocationId === entry.invocationId)?.nodeId
@@ -16,9 +22,23 @@ export function activity(run: WorkflowRun, entry: WorkflowCheckpoint, labels: La
   const result = entry.outcome ? labels.canvas.simulation.states[entry.outcome] : ''
   const decision = entry.decision && labels.decision[entry.decision]
   const steps = (entry.interventions ?? []).map((one) => intervention(run, one, labels))
-  return [labels.monitor.kinds[entry.kind], id && taskName(run, id), decision, entry.targetId, result, reason, ...steps]
+  const target = entry.targetId && taskName(run, entry.targetId)
+  const facts = [decision, target, entry.evidence, ...decisionValues(run, entry, id)]
+  return [labels.monitor.kinds[entry.kind], id && taskName(run, id), ...facts, result, reason, ...steps]
     .filter(Boolean)
     .join(' · ')
+}
+
+/** Die Werte, die der Mensch mit seiner Entscheidung übergab (workflows/65). */
+function decisionValues(run: WorkflowRun, entry: WorkflowCheckpoint, nodeId: string | undefined) {
+  if (entry.decision !== 'accept' || !nodeId) return []
+  // Die Antwort gibt einen neuen Auftrag aus; ihre Werte stehen in dessen Abschluss.
+  const done = run.checkpoints
+    .slice(entry.sequence)
+    .find((point) => point.kind === 'complete' && entry.issued.includes(point.invocationId ?? 0))
+  return Object.entries(done?.state.values ?? {})
+    .filter(([key]) => key.startsWith(nodeId + '.'))
+    .map(([key, value]) => `${key.slice(nodeId.length + 1)}: ${value}`)
 }
 
 /** Ein Eingriff als Zeile (architecture/136): Eingreifer, Ergebnis, Grund, geänderte Felder mit alt und neu. */
@@ -60,6 +80,7 @@ export function runReport(item: MonitoredRun, labels: Labels) {
     time: new Date(entry.at).toISOString(),
     kind: entry.kind,
     decision: entry.decision,
+    evidence: entry.evidence,
     targetId: entry.targetId,
     outcome: entry.outcome,
     interventions: entry.interventions,

@@ -10,7 +10,7 @@ import type { HistoryRow } from '../../git-bar/history-rows'
 import type { CommitRead } from '../../stores/git-history'
 import { formatTime, formatWhen } from '../../util/format'
 import AppIcon from '../ui/AppIcon.vue'
-import GitCommitDetails from './GitCommitDetails.vue'
+import GitCommitDetails from '../git-review/GitCommitDetails.vue'
 
 export interface ShownHistoryItem {
   row: HistoryRow

@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import type { DeliveryStatus } from '../../../../shared/agent-inbox/delivery'
 import { useMessages } from '../../composables/use-i18n'
 
-const props = defineProps<{ status: DeliveryStatus }>()
+const props = defineProps<{ status: DeliveryStatus; stuck?: boolean | undefined }>()
 const t = useMessages()
 const tones: Record<DeliveryStatus, 'blue' | 'amber' | 'red' | 'neutral' | 'green'> = {
   queued: 'neutral',
@@ -15,13 +15,13 @@ const tones: Record<DeliveryStatus, 'blue' | 'amber' | 'red' | 'neutral' | 'gree
   blocked: 'neutral',
   canceled: 'neutral'
 }
-const tone = computed(() => tones[props.status])
+const tone = computed(() => (props.stuck ? 'amber' : tones[props.status]))
+const word = computed(() => (props.stuck ? t.value.inbox.delivery.stuck : t.value.inbox.delivery.status[props.status]))
 </script>
 
 <template>
   <span class="delivery-status" :data-tone="tone">
-    <span class="mark" :class="{ solid: tone !== 'neutral' }" aria-hidden="true"></span
-    >{{ t.inbox.delivery.status[status] }}
+    <span class="mark" :class="{ solid: tone !== 'neutral' }" aria-hidden="true"></span>{{ word }}
   </span>
 </template>
 

@@ -10,8 +10,8 @@ import type { HeadingArea } from './sidebar-heading'
 
 /** Eine Aktion rechts in der Kopfzeile, als `icon-button square`. */
 export interface HeadingAction {
-  key: 'plus' | 'collapse'
-  icon: 'plus' | 'collapseAll'
+  key: 'plus' | 'collapse' | 'search'
+  icon: 'plus' | 'collapseAll' | 'search'
   label: string
   title?: string
   run(opener: HTMLElement): void
@@ -21,6 +21,14 @@ export interface HeadingAction {
   switcher?: true
   /** Gerade nicht möglich, etwa „Neuer Workspace …“ ohne Anordnung. */
   disabled?: boolean
+  /** Ein Schalter wie die Lupe: gedrückt, solange die Suche offen ist. */
+  pressed?: boolean
+}
+
+/** Die Suche in der Liste eines Bereichs einer Erweiterung (whiteboards/08): ob sie offen ist, und der Wechsel. */
+export interface ListSearch {
+  open: boolean
+  toggle(): void
 }
 
 /** „Filtern“ in Sessions: Knopf mit eigenem Menü (`SessionFilterMenu.vue`, app-rahmen/72). */
@@ -37,6 +45,8 @@ export interface HeadingActionServices {
   addWorkContext(): void
   /** Das „+“ eines Bereichs einer Erweiterung öffnet das Menü ihrer Liste (erweiterungen/30). */
   addInArea(opener: HTMLElement): void
+  /** Die Suche in der Liste eines Bereichs einer Erweiterung; bis sie geladen ist, keine. */
+  listSearch: ListSearch | undefined
   /** Ob „Neuer Workspace …“ gerade geht: mit Anordnung, geladener und ruhender Bibliothek. */
   canAddWorkspace: boolean
   /** Der Titel von „Neue Session …“ mit dem Kürzel dieses Systems. */
@@ -59,6 +69,14 @@ const plus = (label: string, run: HeadingAction['run'], more: Partial<HeadingAct
   label,
   run,
   ...more
+})
+
+const searchToggle = (label: string, search: ListSearch | undefined): HeadingAction => ({
+  key: 'search',
+  icon: 'search',
+  label,
+  run: () => search?.toggle(),
+  pressed: search?.open ?? false
 })
 
 /**
@@ -91,11 +109,15 @@ const AREA_ACTIONS: Record<Exclude<HeadingArea, PluginRibbonArea> | 'settings', 
 
 /**
  * Ein Bereich einer Erweiterung hat ein „+“, wenn seine Daten `add` nennen (erweiterungen/30): Es öffnet das Menü
- * seiner Liste (das Studio: „Prototyp hinzufügen“). Sonst keine Aktionen (erweiterungen/18).
+ * seiner Liste (das Studio: „Prototyp hinzufügen“) oder ihren Dialog. Davor steht mit `search` die Lupe
+ * (whiteboards/08), ein Schalter: gedrückt, solange die Suche offen ist. Sonst keine Aktionen (erweiterungen/18).
  */
 function pluginActions(area: string, services: HeadingActionServices): HeadingSlot[] {
-  const add = pluginRibbonArea(area)?.add
-  return add ? [plus(add.title(m()), (opener) => services.addInArea(opener), { popup: 'menu' })] : []
+  const { add, search } = pluginRibbonArea(area) ?? {}
+  return [
+    ...(search ? [searchToggle(search.title(m()), services.listSearch)] : []),
+    ...(add ? [plus(add.title(m()), (opener) => services.addInArea(opener), { popup: add.popup ?? 'menu' })] : [])
+  ]
 }
 
 /** Die Knöpfe rechts in der Kopfzeile eines Bereichs; über den Einstellungen keine. */

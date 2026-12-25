@@ -1,10 +1,12 @@
 import { win32 } from 'node:path'
 import * as v from 'valibot'
+import { AGENT_API_SERVER } from '../../../shared/agent-api/server-identity'
 import { sameFolder, containsPath } from '../../../shared/path-containment'
 import type { ProviderAnswer, NativeStart } from '../../../shared/sessions/native-provider'
 import type { NativeReply } from '../../ports/native-agent-provider'
 import { actionId, nativeRequestId as requestId, subject } from '../../../shared/sessions/native-values'
 import type { Message, Rpc } from './rpc'
+import { isOwnServer } from './thread-server'
 import { changedFiles } from './tool-event'
 
 const command = v.object({
@@ -21,6 +23,35 @@ const files = v.object({
   changes: v.pipe(changedFiles, v.nonEmpty())
 })
 const target = v.object({ actionId, requestId, subject, kind: v.picklist(['command', 'file']) })
+/**
+ * Die Rückfrage, mit der Codex ein MCP-Werkzeug ohne `readOnlyHint` freigeben lässt (agenten-zugriff/10). `turnId` darf
+ * fehlen, darum zählt der Faden.
+ */
+const elicitation = v.object({
+  serverName: v.string(),
+  _meta: v.nullish(v.object({ codex_approval_kind: v.nullish(v.string()) }))
+})
+const ELICITATION = 'mcpServer/elicitation/request'
+
+/** Gehört eine Anfrage zu diesem Lauf? Eine Rückfrage eines MCP-Servers nennt ihn nicht immer, aber ihren Faden. */
+export function isAsked({ method, params }: Message, run: { threadId: string; turnId: string }): boolean {
+  const named = params['turnId'] ?? undefined
+  if (method === ELICITATION && named === undefined) return params['threadId'] === run.threadId
+  return named === run.turnId
+}
+
+/**
+ * Minimaps eigener Server gilt in jedem Profil, wie bei Claude (`session-server-allow`): Ob der Aufruf darf, entscheidet
+ * sein Tor mit den Stufen. Der Name allein genügt nicht, auch ein Projekt kann seinen Server so nennen (`isOwnServer`).
+ * Jede andere Rückfrage eines MCP-Servers kann hier niemand beantworten: Sie wird abgelehnt, statt den Lauf hängen zu
+ * lassen.
+ */
+async function elicitationAction(rpc: Rpc, params: unknown): Promise<'accept' | 'decline'> {
+  const parsed = v.safeParse(elicitation, params)
+  if (!parsed.success || parsed.output.serverName !== AGENT_API_SERVER.name) return 'decline'
+  if (parsed.output._meta?.codex_approval_kind !== 'mcp_tool_call') return 'decline'
+  return (await isOwnServer(rpc)) ? 'accept' : 'decline'
+}
 type Binding = v.InferOutput<typeof target> & { id: string | number; decision?: 'approve' | 'deny' }
 type Emit = (body: object) => void
 
@@ -64,6 +95,13 @@ export function approvals(input: NativeStart, rpc: Rpc, emit: Emit) {
   function request({ id, method, params }: Message) {
     if (id === undefined || seen.has(String(id))) return
     seen.add(String(id))
+    if (method === ELICITATION) {
+      void elicitationAction(rpc, params).then((action) =>
+        // `content` leer, wie gemessen (`research/codex-messung`): Die Freigabe hat kein Formular.
+        rpc.send({ id, result: action === 'accept' ? { action, content: {} } : { action } })
+      )
+      return
+    }
     const isCommand = method === 'item/commandExecution/requestApproval'
     const isFile = method === 'item/fileChange/requestApproval'
     if (!isCommand && !isFile) {

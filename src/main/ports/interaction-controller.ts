@@ -1,7 +1,7 @@
 /**
  * Port „Interaktions-Controller“ (agent-driven-interactions/02, architektur.md):
- * Das Gateway des MCP-Servers `minimap-interactions` reicht jeden geprüften
- * Werkzeugaufruf mit dem Aufrufer aus dem eingelösten Grant hierher. Der
+ * Die Operationen `interactions.*` der Agenten-API reichen jeden geprüften
+ * Aufruf mit dem Aufrufer aus dem Token der Session hierher. Der
  * Controller entscheidet über Besitz, Zustand und Warten; eine fremde oder
  * unbekannte Interaktions-ID ist `unauthorized`, ohne zu verraten, ob es sie gibt.
  *

@@ -1,19 +1,28 @@
 import type { AbsolutePath, SessionId } from '../../shared/brands'
-import type { Session } from '../../shared/session'
+import { isFurtherAccount } from '../../shared/accounts/instance'
+import type { Session, SessionList } from '../../shared/session'
 import type { OriginStores } from '../ports/session-origins'
 import type { Logger } from '../ports/logger'
-import type { LocatedSession, TranscriptIndex, DesktopArchive } from '../ports/claude-data'
+import type { ClaudeCli } from '../ports/claude-cli'
+import type { ClaudeData, LocatedSession, TranscriptIndex, DesktopArchive } from '../ports/claude-data'
 import type { ActivityWatch } from './activity'
 import { sessionsOf, type EnvironmentFolders, type StartedFromSource } from './session-list'
 import { createStartedFromScanner } from './started-from'
 import { withAutomatic } from '../../shared/sessions/automatic'
+
+/** Welche Konten in der letzten Liste fehlen (mehrere-konten/03): So sieht eine Teilliste nie vollständig aus. */
+export function unreadAccounts({ unreadAccounts: unread }: ClaudeData): Pick<SessionList, 'unreadAccounts'> {
+  const accounts = unread?.() ?? []
+  return accounts.length ? { unreadAccounts: [...accounts] } : {}
+}
 
 /** Herkunft und automatische Starts gemeinsam ergänzen, unabhängig vom Fenster. */
 export function sessionOrigins(
   stores: OriginStores,
   log: Pick<Logger, 'error'>,
   schedulePush: () => void,
-  visibleFoldersOf: (path: AbsolutePath) => Promise<EnvironmentFolders>
+  visibleFoldersOf: (path: AbsolutePath) => Promise<EnvironmentFolders>,
+  { accountOf }: Pick<ClaudeCli, 'accountOf'> = {}
 ) {
   let startedFromSource: StartedFromSource | undefined
 
@@ -43,6 +52,15 @@ export function sessionOrigins(
     else if (result) schedulePush()
   }
 
+  /** Nennt an jeder Session eines weiteren Kontos dessen Instanz (mehrere-konten/03), auch ohne Transkript. */
+  function withAccounts(sessions: Session[]): Session[] {
+    if (!accountOf) return sessions
+    return sessions.map((session) => {
+      const account = accountOf(session.id)
+      return account !== undefined && isFurtherAccount(account) ? { ...session, account } : session
+    })
+  }
+
   /** Die Sessions einer Umgebung, wie sie ans Fenster gehen, mit dem Zeichen „automatisch“. */
   async function listedSessions(
     environmentPath: AbsolutePath,
@@ -52,7 +70,7 @@ export function sessionOrigins(
     live: ActivityWatch
   ): Promise<Session[]> {
     const listed = await sessionsOf(await visibleFoldersOf(environmentPath), all, watched, desktop, live, startedFrom())
-    return withAutomatic(listed, automatic.ids())
+    return withAccounts(withAutomatic(listed, automatic.ids()))
   }
 
   return { markAutomatic, listedSessions }

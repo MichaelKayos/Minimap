@@ -16,7 +16,6 @@ const stored: ProviderPreferences = {
   policy: null,
   file: null,
   remember: false,
-  direct: true,
   disabled: []
 }
 

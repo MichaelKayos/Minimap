@@ -90,6 +90,15 @@ describe('Neue Session › Ollama (ollama-integration/08)', () => {
     wrapper.unmount()
   })
 
+  it('zeigt den Schalter „Denken“ nicht bei einem Modell, das immer denkt', async () => {
+    const [model] = status.models
+    const { wrapper } = setup({ ...status, models: [{ ...model!, thinksAlways: true }] })
+    await flushPromises()
+    expect(wrapper.get<HTMLSelectElement>('.ollama-model').element.value).toBe('qwen3:1.7b')
+    expect(wrapper.find('.think').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
   it('läuft nicht: Wort und Befehl statt Ordner und Modell, Start gesperrt; erneut prüfen fragt beides', async () => {
     const { wrapper, api } = setup({ availability: { state: 'not-running' }, models: [] })
     await flushPromises()

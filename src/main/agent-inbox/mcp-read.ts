@@ -192,6 +192,7 @@ function letter(
       context: m.context,
       references: m.references,
       question: m.question,
+      priority: m.priority,
       state,
       deferred_until: until ? new Date(until).toISOString() : undefined
     }

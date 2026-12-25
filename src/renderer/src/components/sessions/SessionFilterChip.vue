@@ -8,13 +8,15 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
 import { activeFilterWords, fittedCount } from '../../sessions/session-filter-menu'
+import { useAccountsStore } from '../../stores/accounts'
 import { useSessionFilters } from '../../stores/session-filters'
 import AppIcon from '../ui/AppIcon.vue'
 
 const filters = useSessionFilters()
+const accounts = useAccountsStore()
 const t = useMessages()
 const words = computed(() => t.value.sessionFilters)
-const values = computed(() => activeFilterWords(filters.selection, t.value))
+const values = computed(() => activeFilterWords(filters.selection, t.value, accounts.names))
 const text = (shown: number): string => words.value.activeLine(values.value.slice(0, shown))
 const full = computed(() => text(values.value.length))
 

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { useMessages } from '../../composables/use-i18n'
+import { useStartMessages } from '../../composables/use-start-i18n'
 import type { LoadRow } from '../../composables/use-load-plan'
 import BrandLogo from './BrandLogo.vue'
 
@@ -10,7 +10,7 @@ const props = defineProps<{
   inline?: boolean
   retry?: (() => void) | undefined
 }>()
-const messages = useMessages()
+const messages = useStartMessages()
 const t = computed(() => messages.value.environment.app.steps)
 const current = computed(() => {
   const index = props.rows.findIndex((row) => row.state === 'running' || row.state === 'failed')

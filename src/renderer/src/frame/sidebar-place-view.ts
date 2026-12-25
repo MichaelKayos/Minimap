@@ -23,6 +23,8 @@ interface PlaceRowView {
   icon: SideListRow['icon']
   meta: string | undefined
   metaClass: string | undefined
+  /** Der Pfeil eines Zweigs; ohne Zweig keiner. */
+  toggle: { expanded: boolean; label: string | undefined } | undefined
   attrs: {
     class: { current: boolean }
     style: { '--depth': number } | undefined
@@ -36,6 +38,10 @@ interface PlaceRowView {
 interface PlaceGroupView {
   key: string
   heading: { text: string; id: string; class: string | undefined } | undefined
+  action: { label: string } | undefined
+  empty: string | undefined
+  /** Feste Höhe in Zeilen mit eigenem Rollen; ohne wächst der Abschnitt mit. */
+  fixedRows: number | undefined
   list: { 'aria-label': string | undefined; 'aria-labelledby': string | undefined }
   rows: PlaceRowView[]
 }
@@ -60,6 +66,7 @@ function rowView(row: SideListRow, active: string | undefined, frame: PlaceListF
     icon: row.icon,
     meta: row.meta,
     metaClass: toneClass(row.tone),
+    toggle: row.expanded === undefined ? undefined : { expanded: row.expanded, label: row.toggleLabel },
     attrs: {
       class: { current: row.current === true },
       style: row.depth ? { '--depth': row.depth } : undefined,
@@ -76,6 +83,9 @@ function groupView(group: SideListGroup, active: string | undefined, frame: Plac
   return {
     key: group.key,
     heading: group.heading ? { text: group.heading, id: headingId, class: toneClass(group.tone) } : undefined,
+    action: group.action,
+    empty: group.rows.length ? undefined : group.empty,
+    fixedRows: group.fixedRows,
     list: group.heading
       ? { 'aria-label': undefined, 'aria-labelledby': headingId }
       : { 'aria-label': frame.label, 'aria-labelledby': undefined },

@@ -19,6 +19,8 @@ const qr = computed(() => {
     path: data.flatMap((row, y) => row.map((black, x) => (black ? 'M' + x + ' ' + y + 'h1v1h-1z' : ''))).join('')
   }
 })
+/** In zwei Gruppen, damit es sich leichter abliest. */
+const shownCode = computed(() => props.share.code.replace(/^(\d{3})(\d{3})$/, '$1 $2'))
 </script>
 <template>
   <RemoteDiagnostics v-if="share.details" :details="share.details" />
@@ -28,10 +30,7 @@ const qr = computed(() => {
       <rect width="100%" height="100%" fill="white" />
       <path :d="qr.path" fill="black" />
     </svg>
-    <details>
-      <summary>{{ t.code }}</summary>
-      <code>{{ share.code }}</code>
-    </details>
+    <p class="code"><span>{{ t.code }}</span><code>{{ shownCode }}</code></p>
   </template>
   <p v-else-if="!share.remembered">{{ t.expired }}</p>
   <code>{{ share.url }}</code>
@@ -73,5 +72,18 @@ p,
 details,
 code {
   margin-block: 8px;
+}
+
+.code {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 10px;
+}
+
+.code code {
+  margin: 0;
+  font-size: var(--text-page);
+  font-variant-numeric: tabular-nums;
 }
 </style>

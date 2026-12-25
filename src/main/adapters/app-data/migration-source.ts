@@ -1,6 +1,6 @@
 import * as v from 'valibot'
 import { sessionIdSchema } from '../../../shared/brands'
-import { storedLayout } from '../../../shared/contract/stored-layout'
+import { rememberedTabs } from '../../../shared/contract/stored-tabs'
 import { parseTemplate, templateIdOf } from '../../../shared/workflow/templates'
 import { APP_FILES } from '../../ports/app-data'
 import type { MigrationSource } from '../../ports/session-migration'
@@ -11,7 +11,14 @@ import { decodeNative } from './native-history'
 const documents = v.object({
   [APP_FILES.nativeSessions]: v.optional(v.record(v.string(), v.unknown())),
   [APP_FILES.startedFrom]: v.optional(v.record(sessionIdSchema, sessionIdSchema), {}),
-  [APP_FILES.layouts]: v.optional(v.record(v.string(), storedLayout), {}),
+  // Je Umgebung die Tabs (Fassung 2) oder die eine Anordnung (Fassung 1, app-rahmen/95).
+  [APP_FILES.layouts]: v.optional(
+    v.record(
+      v.string(),
+      v.custom((entry) => rememberedTabs(entry) !== undefined)
+    ),
+    {}
+  ),
   [APP_FILES.newSession]: v.optional(v.record(v.string(), v.object({ folder: v.optional(v.string()) }))),
   [APP_FILES.workflow]: v.optional(v.record(v.string(), v.unknown()))
 })

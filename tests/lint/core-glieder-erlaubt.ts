@@ -8,6 +8,17 @@ export interface Allowed {
 }
 
 export const ALLOWED: { readonly [id: string]: readonly Allowed[] } = {
+  'harness-details': [
+    { member: 'settings', reason: 'Liest die ausdrückliche Entscheidung zur Aufbewahrung der Laufzeiten aller Züge.' },
+    { member: 'registry', reason: 'Bindet die Lesung an den Ordner des anfragenden Fensters.' },
+    {
+      member: 'nativeSessions',
+      reason: 'Nur gespeicherte Aufträge dieses Projekts lesen, ohne die Bedienung einer Sitzung zu übernehmen.'
+    }
+  ],
+  'git-control-center': [],
+  'github-control-center': [],
+  diagrams: [],
   git: [
     {
       member: 'registry',
@@ -43,6 +54,11 @@ export const ALLOWED: { readonly [id: string]: readonly Allowed[] } = {
     },
     { member: 'previews', reason: 'Vorschauen der Dateien im Worktree; Innenleben des Kerns.' },
     {
+      member: 'unattendedAccount',
+      reason:
+        'Das Standardkonto des Ordners für den Commit-Vorschlag (mehrere-konten/08); die API v1 kennt keine Konten.'
+    },
+    {
       member: 'claudeCalls',
       reason: 'Der Startdienst für den Commit-Vorschlag mit Claude (cli-aufrufe/02); die API v1 kennt keine Aufrufe.'
     },
@@ -65,7 +81,12 @@ export const ALLOWED: { readonly [id: string]: readonly Allowed[] } = {
     { member: 'images', reason: 'Bild-Ressourcen der Seite (`image-resources`); die API v1 hat keine.' },
     { member: 'registry', reason: 'Ordner einer Verbindung (`environmentOf`); die API v1 kennt keine Fenster.' },
     { member: 'scopes', reason: 'Bereich je Verbindung (`scopeOf`) für die Wächter je Fenster.' },
-    { member: 'log', reason: 'Protokoll der App mit Fehlerobjekt; `api.logger` nimmt nur Text.' }
+    { member: 'log', reason: 'Protokoll der App mit Fehlerobjekt; `api.logger` nimmt nur Text.' },
+    {
+      member: 'ports.whiteboardProfile',
+      reason: 'Index und Ansichten der Whiteboards in den lokalen App-Daten (whiteboards/06).'
+    },
+    { member: 'appFiles', reason: 'Ordner der persönlichen Whiteboards im Profil; die API v1 kennt keinen.' }
   ],
   worktrees: [
     { member: 'worktrees', reason: 'Worktrees des Kerns anlegen und entfernen; rohes Git schließt Q21 aus.' },
@@ -187,7 +208,6 @@ export const ALLOWED: { readonly [id: string]: readonly Allowed[] } = {
       member: 'ports.inboxJournal',
       reason: 'Journal der Inbox auf der Platte; die API v1 schreibt keine Dateien der App.'
     },
-    { member: 'ports.autopilotQuestions', reason: 'Fragen des Autopiloten; Innenleben des Workflows.' },
     { member: 'policy', reason: 'Regeln der Anbieter je Ordner; Provider-Port schließt Q21 aus.' },
     {
       member: 'inboxProfile',
@@ -207,6 +227,10 @@ export const ALLOWED: { readonly [id: string]: readonly Allowed[] } = {
     { member: 'log', reason: 'Protokoll der App mit Fehlerobjekt; `api.logger` nimmt nur Text.' },
     { member: 'agentProvider', reason: 'Turns der Agenten; Provider-Port schließt Q21 aus.' },
     { member: 'providers', reason: 'Instanzen der Anbieter; Provider-Port schließt Q21 aus.' },
+    {
+      member: 'unattendedAccount',
+      reason: 'Konto und Kontozustand einer Zustellung (mehrere-konten/08); die API v1 kennt keine Konten.'
+    },
     { member: 'platform', reason: 'Plattform der App für Pfade; Innenleben des Kerns.' },
     { member: 'terminals', reason: 'Leasing und Anhängen von PTYs; PTY schließt Q21 aus.' },
     {
@@ -221,6 +245,7 @@ export const ALLOWED: { readonly [id: string]: readonly Allowed[] } = {
       member: 'ports.inboxHttpServer',
       reason: 'Server `/mcp/inbox` am MCP-Endpunkt (mcp-server/05); die API v1 kennt keinen HTTP-Server.'
     },
+    { member: 'ports.inboxBundling', reason: 'Kürzere Ruhefenster für den Testbuild (agent-inbox/55).' },
     {
       member: 'mcpEndpoint',
       reason: 'Einhängen unter `/mcp/inbox` am MCP-Endpunkt des Kerns (mcp-server/05); die API v1 kennt ihn nicht.'
@@ -230,9 +255,13 @@ export const ALLOWED: { readonly [id: string]: readonly Allowed[] } = {
       reason: 'Schalter `mcpServerInbox` des Kerns (mcp-server/05); `api.settings` liest nur eigene Einstellungen.'
     },
     {
+      member: 'sessionServerFiles',
+      reason: 'Neues Token vor dem Wecken einer Session (agenten-zugriff/27); die API v1 weckt keine Sessions so.'
+    },
+    {
       member: 'contributions',
       reason:
-        'Entscheidungen der Workflows und Tokens von `minimap-interactions` vor dem Wecken (agent-driven-interactions/22, Q96); Dienste einer anderen Kern-Erweiterung, die API v1 kennt sie nicht.'
+        'Entscheidungen der Workflows (agent-driven-interactions/22); Dienste einer anderen Kern-Erweiterung, die API v1 kennt sie nicht.'
     },
     {
       member: 'autopilot',
@@ -241,6 +270,10 @@ export const ALLOWED: { readonly [id: string]: readonly Allowed[] } = {
     {
       member: 'autopilotDecisions',
       reason: 'Entscheidungsläufe des Autopiloten (Port `AutopilotDecisionRuns`, Q94); Innenleben des Workflows.'
+    },
+    {
+      member: 'autopilotQuestions',
+      reason: 'Rückfragen des Autopiloten (Port `AutopilotQuestionRuns`, agent-inbox/13); Innenleben des Workflows.'
     },
     {
       member: 'prompts',
@@ -253,7 +286,7 @@ export const ALLOWED: { readonly [id: string]: readonly Allowed[] } = {
     {
       member: 'interactionProfile',
       reason:
-        'Fragen, Wahl je Umgebung, Vorlagen, Komponenten, Verknüpfungen und Dateien der Sessions (Port `InteractionProfile`); die API v1 hat nur eigene Einstellungen.'
+        'Fragen, Wahl je Umgebung, Vorlagen, Komponenten und Verknüpfungen (Port `InteractionProfile`); die API v1 hat nur eigene Einstellungen.'
     },
     {
       member: 'studioProfile',
@@ -262,15 +295,23 @@ export const ALLOWED: { readonly [id: string]: readonly Allowed[] } = {
     {
       member: 'appFiles',
       reason:
-        'Ordner des MCP-Servers `minimap-interactions` und der Dateien für `--mcp-config`; die API v1 schreibt keine Dateien der App.'
+        'Ordner der vorbereiteten Pakete und der eingefrorenen Stände der Seiten; die API v1 schreibt keine Dateien der App.'
     },
     { member: 'log', reason: 'Protokoll der App mit Fehlerobjekt; `api.logger` nimmt nur Text.' },
     {
       member: 'registry',
       reason: 'Fenster und Ordner der Umgebungen für Läufe und Gäste; die API v1 kennt keine Fenster.'
     },
-    { member: 'opener', reason: 'Zuletzt geöffnete Umgebungen für die Zuordnung eines Laufs; Innenleben des Kerns.' },
-    { member: 'worktrees', reason: 'Worktrees je Umgebung für die Zuordnung eines Laufs; rohes Git schließt Q21 aus.' },
+    {
+      member: 'agentRuns',
+      reason:
+        'Laufende eigene Agenten aus den Tokens der Agenten-API (agenten-zugriff/27); die API v1 kennt keine Läufe.'
+    },
+    {
+      member: 'sessionServerFiles',
+      reason:
+        'Ob dieser Build den Server `minimap` für eigene Sessions startet (agenten-zugriff/27); Innenleben des Kerns.'
+    },
     { member: 'scopes', reason: 'Bereich je Verbindung (`scopeOf`) für die Gäste eines Fensters.' },
     {
       member: 'settings',
@@ -312,6 +353,10 @@ export const ALLOWED: { readonly [id: string]: readonly Allowed[] } = {
       reason: 'GitHub-Abgleich, Push und Merge über `gh` und Git; außerhalb der Gurte von Q6.'
     },
     {
+      member: 'machine',
+      reason: 'Kennung und Name dieses Rechners für seinen Anspruch auf einen Pull Request (workflows/85, ADR 0052).'
+    },
+    {
       member: 'ports.prPersonalGit',
       reason: 'Der persönliche Stand je Arbeitsbereich über Git und `gh` (native-pull-requests/20); außerhalb von Q6.'
     },
@@ -328,6 +373,44 @@ export const ALLOWED: { readonly [id: string]: readonly Allowed[] } = {
       member: 'autopilot',
       reason: 'Weckt den Autopiloten nach einer Änderung am PR (`touch`); Innenleben des Workflows.'
     },
+    { member: 'scopes', reason: 'Bereich je Verbindung (`scopeOf`): Ein Abruf bei der Plattform endet mit ihr.' },
+    {
+      member: 'capabilities',
+      reason:
+        'Die Plattform einer anderen Erweiterung (`pull-request-source`, ADR 0058); die API v1 liest keine Fähigkeiten.'
+    },
+    {
+      member: 'settings',
+      reason: 'Abstand der Abfragen mit `onSet` (workflows/86); `api.settings` meldet keine Änderung.'
+    },
     { member: 'registry', reason: 'Ordner einer Verbindung (`environmentOf`); die API v1 kennt keine Fenster.' }
+  ],
+  // Azure DevOps (azure-devops/02): Verbindung eines Ordners mit einem Projekt, gelesen über `az`.
+  'azure-devops': [
+    {
+      member: 'ports.azureDevOps',
+      reason: 'Lesende Vorgänge über `az` (ADR 0057); Programme startet die API v1 nicht.'
+    },
+    {
+      member: 'ports.azurePullRequestWrites',
+      reason: 'Die benannten schreibenden Vorgänge an Pull Requests über `az` (ADR 0058); wie `ports.azureDevOps`.'
+    },
+    {
+      member: 'ports.azureOrigin',
+      reason: 'Die Adresse von `origin` für den Vorschlag; `api.git` nennt keine Remotes.'
+    },
+    {
+      member: 'files',
+      reason: 'Dateien unter `.minimap/azure-devops/` mit `expect`, Anlegen und Löschen; `api.files` liest nur Text.'
+    },
+    {
+      member: 'registry',
+      reason:
+        'Ordner einer Verbindung und die Fenster eines Ordners (`environmentPages`); die API v1 kennt keine Fenster.'
+    },
+    { member: 'watcher', reason: 'Änderungen unter `.minimap/azure-devops/`; `files.changed` lässt `.minimap` aus.' },
+    { member: 'log', reason: 'Protokoll der App mit Fehlerobjekt; `api.logger` nimmt nur Text.' },
+    { member: 'appFiles', reason: 'Privater Ordner für die Bodys der Aufrufe von `az`; Dateien der App.' },
+    { member: 'scopes', reason: 'Die Prüfung endet mit dem Fenster, das sie begann; die API v1 kennt keine Fenster.' }
   ]
 }

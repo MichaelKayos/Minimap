@@ -67,7 +67,7 @@ describe('EnvironmentView: Arbeitsstände in der Navigation (M15, Ticket 53)', (
     const { wrapper } = await view()
     const history = useViewHistoryStore()
     await click(wrapper, '#ribbon-workContexts')
-    await useViewStore().navigate([{ type: 'park' }, { type: 'workContext', id: a }])
+    await useViewStore().navigate({ type: 'workContext', id: a })
     await flushPromises()
     await click(wrapper, '#ribbon-inbox')
     expect(area()).toBe('inbox')

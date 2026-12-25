@@ -20,6 +20,8 @@
   "no-change": "Fehler: old und new sind gleich.",
   "search-unavailable": "Fehler: Die Suche ist auf diesem Rechner nicht verfügbar.",
   "not-granted": "Fehler: Dieses Werkzeug ist in dieser Session nicht verfügbar.",
+  "protected": "Fehler: Diese Datei ist geschützt und wird ohne Aufsicht nicht geändert. Bitte einen Menschen darum, wenn die Aufgabe es braucht.",
+  "not-an-image": "Fehler: Die Datei ist kein PNG, JPEG, GIF oder WebP.",
   "server-unavailable": "Fehler: Der MCP-Server dieses Werkzeugs ließ sich nicht starten oder nicht erreichen.",
   "server-exited": "Fehler: Der MCP-Server dieses Werkzeugs ist beendet.",
   "aborted": "Fehler: Der Werkzeugaufruf wurde angehalten.",

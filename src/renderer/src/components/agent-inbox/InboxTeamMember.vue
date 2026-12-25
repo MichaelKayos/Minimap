@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { useMessages } from '../../composables/use-i18n'
+import { useInboxProfileMessages } from '../../composables/use-inbox-profile-messages'
 import type { Member } from '../../agent-inbox/team'
 const props = defineProps<{
   matrix: boolean
@@ -13,7 +13,7 @@ const props = defineProps<{
   targets: { id: string; name: string }[]
 }>()
 const row = defineModel<Member>({ required: true })
-const t = useMessages()
+const t = useInboxProfileMessages()
 const words = computed(() => t.value.inboxProfile)
 const recipients = computed(() => props.targets.filter((target) => target.id !== 'agent:' + row.value.id))
 const label = computed(() => (props.saved ? words.value.created : words.value.existing))

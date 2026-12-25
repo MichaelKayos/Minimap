@@ -124,5 +124,8 @@ export function useReadingHistory(
   watch([session.id, session.activity], load, { immediate: true })
   onScopeDispose(() => renderer.close())
 
-  return { history, failure, rendered }
+  /** Vor einer Änderung am Verlauf, die nicht von hier kommt, etwa der Karte am Ende: hält die Stelle wie oben. */
+  const keepPlace = (): Promise<void> => keepingPlace(() => undefined)
+
+  return { history, failure, rendered, keepPlace }
 }

@@ -12,21 +12,21 @@
  * ohne Agentenverbindung; die MCP-Werkzeuge des Katalogs fragen dieselbe Bibliothek.
  */
 import * as v from 'valibot'
-import { childEntry, ROOT_ENTRY, type AbsolutePath, type EntryPath } from '../../shared/brands'
+import { absolutePathSchema, childEntry, ROOT_ENTRY, type AbsolutePath, type EntryPath } from '../../shared/brands'
 import { refuse, type Refusal } from '../../shared/interactions/reasons'
 import type { InteractionTemplate, UserTemplateScope } from '../../shared/interactions/templates'
 import { checkTemplate, latestOf, MAX_USER_TEMPLATES } from '../../shared/interactions/templates/library'
 import { isRecord } from '../../shared/util/as-object'
-import type { ProfileDocument } from '../ports/interaction-profile'
+import type { ProfileDocument } from '../ports/profile-document'
+import { contentOf, writeFailure } from '../ports/stored-content'
 import type { EnvironmentFiles } from '../ports/environment-files'
 
 /** Der Ordner der Teamvorlagen im Repository. */
 const TEAM_FOLDER = childEntry(ROOT_ENTRY, '.minimap', 'templates')
 
 /** Die Umgebung des Aufrufers als Wurzel der Dateien; ihr Pfad kommt aus dem Grant oder der Fensterumgebung. */
-const rootSchema = v.pipe(v.string(), v.nonEmpty(), v.brand('AbsolutePath'))
 const rootOf = (environment: string): AbsolutePath | undefined => {
-  const read = v.safeParse(rootSchema, environment)
+  const read = v.safeParse(absolutePathSchema, environment)
   return read.success ? read.output : undefined
 }
 
@@ -84,13 +84,7 @@ const teamEntry = (template: InteractionTemplate): EntryPath | undefined =>
   childEntry(TEAM_FOLDER, `${template.id.slice('team.'.length)}-v${template.version}.json`)
 
 export function createTemplateLibrary(parts: LibraryParts) {
-  function stored(): Stored {
-    try {
-      return readStored(parts.stored.read())
-    } catch {
-      return readStored(undefined)
-    }
-  }
+  const stored = (): Stored => readStored(contentOf(parts.stored.read()))
 
   const projectKey = (all: Stored, environment: string): string =>
     Object.keys(all.projects).find((key) => parts.sameEnvironment(key, environment)) ?? environment
@@ -171,24 +165,20 @@ export function createTemplateLibrary(parts: LibraryParts) {
     origin: 'personal' | 'project'
   ): true | Refusal<'limit_exceeded' | 'unavailable'> {
     let result: true | Refusal<'limit_exceeded'> = true
-    try {
-      parts.stored.update((current) => {
-        const all = readStored(current)
-        const key = projectKey(all, environment)
-        const list = origin === 'personal' ? all.personal : (all.projects[key] ?? [])
-        if (list.length >= MAX_USER_TEMPLATES) {
-          result = refuse('limit_exceeded')
-          return undefined
-        }
-        const next = [...list, template]
-        return origin === 'personal'
-          ? { personal: next, projects: all.projects }
-          : { personal: all.personal, projects: { ...all.projects, [key]: next } }
-      })
-    } catch {
-      return refuse('unavailable')
-    }
-    return result
+    const written = parts.stored.update((current) => {
+      const all = readStored(current)
+      const key = projectKey(all, environment)
+      const list = origin === 'personal' ? all.personal : (all.projects[key] ?? [])
+      if (list.length >= MAX_USER_TEMPLATES) {
+        result = refuse('limit_exceeded')
+        return undefined
+      }
+      const next = [...list, template]
+      return origin === 'personal'
+        ? { personal: next, projects: all.projects }
+        : { personal: all.personal, projects: { ...all.projects, [key]: next } }
+    })
+    return writeFailure(written) ? refuse('unavailable') : result
   }
 
   /** Speichert eine bereinigte und geprüfte Vorlage; eine Teamvorlage als neue Datei im Repository, nie darüber. */
@@ -228,19 +218,15 @@ export function createTemplateLibrary(parts: LibraryParts) {
       }
       return true
     }
-    try {
-      parts.stored.update((current) => {
-        const all = readStored(current)
-        const keep = (entry: unknown) => !isRecord(entry) || entry['id'] !== id
-        const key = projectKey(all, environment)
-        return origin === 'personal'
-          ? { personal: all.personal.filter(keep), projects: all.projects }
-          : { personal: all.personal, projects: { ...all.projects, [key]: (all.projects[key] ?? []).filter(keep) } }
-      })
-    } catch {
-      return refuse('unavailable')
-    }
-    return true
+    const written = parts.stored.update((current) => {
+      const all = readStored(current)
+      const keep = (entry: unknown) => !isRecord(entry) || entry['id'] !== id
+      const key = projectKey(all, environment)
+      return origin === 'personal'
+        ? { personal: all.personal.filter(keep), projects: all.projects }
+        : { personal: all.personal, projects: { ...all.projects, [key]: (all.projects[key] ?? []).filter(keep) } }
+    })
+    return writeFailure(written) ? refuse('unavailable') : true
   }
 
   return { list, versionsOf, nextVersion, save, remove }

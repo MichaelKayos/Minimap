@@ -7,14 +7,14 @@
 import type { EdgeCase } from '@clickdummy/kit'
 import type { CallValue, ProfileId } from '@src/shared/cli-calls/types'
 import type { StoredPaths } from '@src/shared/cli-calls/stored'
-import type { CallProvider } from '../aufruf/call-view'
+import type { ProgramProvider } from '@src/shared/cli-calls/providers'
 import type { DataScenario } from '../aufruf/daten'
 import { LOAD as CALL_LOAD } from '../aufruf/zustaende'
 
 export interface Scenario {
   label: string
   /** `ollama`: der Teil des Anbieters Ollama, nur lesend (Q16). */
-  provider: CallProvider | 'ollama'
+  provider: ProgramProvider | 'ollama'
   path: string
   data?: DataScenario
   /** Das Profil der Vorschau (Codex-RPC). */

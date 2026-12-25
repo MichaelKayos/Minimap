@@ -60,10 +60,10 @@ const run = (...files: string[]) =>
 describe('Spur eines Plans', () => {
   it('liest Anforderungen mit Rang, Quelle und Streichung und übergeht Codeblöcke', () => {
     expect(readPlan(plan).requirements).toEqual([
-      { id: 'A1', dropped: false, priority: 'muss', sourced: true },
-      { id: 'A2', dropped: false, priority: 'soll', sourced: false },
-      { id: 'A3', dropped: false, priority: 'muss', sourced: true },
-      { id: 'A4', dropped: true, priority: 'muss', sourced: false }
+      { id: 'A1', text: 'Findet nach Titel', dropped: false, priority: 'muss', sourced: true },
+      { id: 'A2', text: 'Findet nach Text', dropped: false, priority: 'soll', sourced: false },
+      { id: 'A3', text: 'Merkt den Suchtext', dropped: false, priority: 'muss', sourced: true },
+      { id: 'A4', text: 'Sucht im Netz', dropped: true, priority: 'muss', sourced: false }
     ])
   })
 

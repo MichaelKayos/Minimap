@@ -66,7 +66,7 @@ Datei: `forschung-lokal-sammeln.e2e.mjs`
 2. Rückmeldung eintippen, „Research“ → Research-Pool.
 3. Nur mit der Tastatur: „Notiz anlegen“, Art „Beobachtung“, Quelle „B-02“, Wortlaut, „Speichern“ → die Notiz ist offen; `research-pool.json` im Profil enthält ihr Prüfzeichen.
 4. „Zurück“ → Rückmeldung, Version 1 und Clickdummy unverändert; keine Datei in Nordlicht geändert; keine Rückfrage.
-5. App neu starten → Nordlicht ist wieder offen.
+5. App neu starten → Nordlicht ist wieder offen, vorn wieder das Studio.
 6. Studio, „Research“, Zuordnung „Ohne Persona“ → „1 ohne Persona“.
 7. Die Notiz öffnen → gleiche Kennung, Quelle, Art und Wortlaut; Nordlicht weiter unverändert, keine Rückfrage.
 

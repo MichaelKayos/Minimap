@@ -183,7 +183,7 @@ it('bricht nur die eigene Anmeldung beim Wechsel zu Claude ab und ignoriert die 
   await flushPromises()
   expect(api.native.cancelSignIn).toHaveBeenCalledExactlyOnceWith('codex')
   expect(api.native.capabilities).not.toHaveBeenCalled()
-  expect(wrapper.get('.agent-options [role=status]').text()).toContain('Melde dich in Claude Code')
+  expect(wrapper.get('.agent-options [role=status]').text()).toContain('Melde das Konto an')
   wrapper.unmount()
   expect(api.native.cancelSignIn).toHaveBeenCalledOnce()
 })

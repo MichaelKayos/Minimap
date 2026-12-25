@@ -26,9 +26,10 @@ interface Parts {
   cliVersion?: (root: AbsolutePath) => Promise<string | undefined>
   /** Das heutige Konto des Review-Anbieters; `undefined`, wenn es nicht bekannt ist (77.3). */
   account?: (root: AbsolutePath) => Promise<string | undefined>
+  /** Das Standardkonto des Ordners, in dem die Review läuft (mehrere-konten/08); ohne eins läuft keine. */
+  provider: (root: AbsolutePath) => string | undefined
   now?: () => number
 }
-const claude = v.parse(providerId, 'claude')
 const empty = { state: 'idle', head: null, report: null } as const
 /** Nach einer abgelehnten CLI-Version höchstens so oft nachsehen, ob eine andere installiert ist. */
 export const VERSION_PROBE_MS = 5 * 60 * 1000
@@ -57,6 +58,7 @@ export function createAutomaticReview({
   finding,
   cliVersion,
   account,
+  provider,
   now = Date.now
 }: Parts) {
   const store = reviewProfile.independent(now)
@@ -110,9 +112,11 @@ export function createAutomaticReview({
     allowed: () => boolean
   ) {
     const { brief, revision, head } = input
+    const instance = v.safeParse(providerId, provider(root))
+    if (!instance.success) return
     const reviewer = await account?.(root)
     const result = await review(root, {
-      providerId: claude,
+      providerId: instance.output,
       model: 'default',
       brief,
       revision,

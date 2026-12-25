@@ -98,6 +98,8 @@ export const board = {
     searchShortcut: (shortcut: string) => `Suche: ${shortcut}`,
     showSunset: (count: number) => `Eingestellte zeigen (${count})`,
     sunsetBadge: 'Eingestellt',
+    /** Das Wort für den Vorrang, am Feature und am Pull Request (workflows/87). */
+    fastlane: 'Fastlane',
     allSunset: 'Alle Features in diesem Ordner sind eingestellt.',
     /** Epics im Feature Backlog (workflow-board/49). */
     epics: {
@@ -157,6 +159,8 @@ export const board = {
       startSession: 'Neue Session in diesem Feature',
       edit: 'Feature bearbeiten …',
       epic: 'Epic …',
+      setFastlane: 'Als Fastlane markieren',
+      removeFastlane: 'Fastlane aufheben',
       removeFromEpic: 'Aus Epic entfernen',
       sunset: 'Das Feature ist eingestellt.'
     },

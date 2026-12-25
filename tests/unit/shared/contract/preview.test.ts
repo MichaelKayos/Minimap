@@ -105,5 +105,9 @@ describe('Vertrag Verlassen', () => {
     }
     expect(accepts(app.answerQuit.input, { requestId: 2, choice: 'quit' })).toBe(false)
     expect(accepts(app.answerQuit.input, { requestId: 2, choice: true })).toBe(false)
+    const withSandbox = (id: string, choice: string) => ({ requestId: 2, choice: 'keep', sandboxes: [{ id, choice }] })
+    expect(accepts(app.answerQuit.input, withSandbox('abc234', 'remove'))).toBe(true)
+    expect(accepts(app.answerQuit.input, withSandbox('abc234', 'delete'))).toBe(false)
+    expect(accepts(app.answerQuit.input, withSandbox('../x', 'remove'))).toBe(false)
   })
 })

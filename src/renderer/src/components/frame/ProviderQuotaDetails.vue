@@ -1,11 +1,12 @@
 <script setup lang="ts">
+import { providerOfInstance } from '../../../../shared/accounts/instance'
 import type { QuotaWindow } from '../../../../shared/provider-quota'
 import NativeProviderMark from '../sessions/NativeProviderMark.vue'
 type Detail = QuotaWindow & { period: string; reset: string; reported: string; consumption: string }
 defineProps<{ provider: { instanceId: string; name: string; status: string; windows: Detail[] } }>()
 </script>
 <template>
-  <article :data-provider="provider.instanceId">
+  <article :data-provider="providerOfInstance(provider.instanceId)">
     <strong
       ><NativeProviderMark :provider="provider.instanceId" />{{ provider.name
       }}<small v-if="provider.windows.length">{{ provider.status }}</small></strong

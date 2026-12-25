@@ -45,13 +45,13 @@ export interface AppRouteDependencies {
   windows: AppWindowShell
   /** Befehle des App-Menüs aus der Suche (suche/02). */
   commands: AppCommands
-  registry: Pick<WindowRegistry, 'environmentOf' | 'focusPage' | 'reportView'>
+  registry: Pick<WindowRegistry, 'environmentOf' | 'focusPage' | 'reportView' | 'answerSteering'>
   /** Die Grenzen je Fenster (`page/connection-scope.ts`). */
   scopes: Pick<ConnectionScopes, 'rateLimitPerConnection' | 'scopeOf'>
   shell: Pick<ShellHost, 'openUrl'>
   /** Die Rückfragen mit ihrem Zustand aus dem Zusammenbau (architecture/94). */
   leave: Pick<Leave, 'answerLeave' | 'checkingLeave'>
-  quit: Pick<Quit, 'quitAnswerReceived'>
+  quit: Pick<Quit, 'quitAnswerReceived' | 'quitQuestionShown'>
   /** Die Rückfragen vor dem Abschalten einer Kern-Erweiterung (erweiterungen/08). */
   switchOff: Pick<SwitchOff, 'mayDisable' | 'panesAnswered'>
   /** Die Kern-Erweiterungen, deren Start fehlschlug (`switchMainPlugins`, erweiterungen/07). */
@@ -82,7 +82,10 @@ export function routeApp(router: AppRouter, dependencies: AppRouteDependencies):
   const layoutWriters = new WindowPart<LayoutWriter>()
   const { layouts, files, workspaceLibrary } = dependencies
   // Was das Fenster zeigt (agenten-zugriff/05): ein eigener Bereich des Vertrags, aber eine Sache des Fensters.
-  const view = routeView(router, { changed: (sender, report) => registry.reportView(sender, report) })
+  const view = routeView(router, {
+    changed: (sender, report) => registry.reportView(sender, report),
+    steered: (sender, answer) => registry.answerSteering(sender, answer)
+  })
 
   const area = router.area(app, {
     claudeStatus: () => claude.status(),
@@ -98,11 +101,11 @@ export function routeApp(router: AppRouter, dependencies: AppRouteDependencies):
       const environment = registry.environmentOf(sender)
       if (!environment) return 'unavailable'
       const scope = dependencies.scopes.scopeOf(sender)
-      const layout = layouts.remembered(environment.path)
-      if (!layout || layout === 'unavailable') return layout
-      const references = await missingFiles(files, environment.path, layout)
+      const remembered = layouts.remembered(environment.path)
+      if (!remembered || remembered === 'unavailable') return remembered
+      const references = await missingFiles(files, environment.path, remembered.tabs)
       if (!scope.alive || registry.environmentOf(sender)?.path !== environment.path) return 'unavailable'
-      return { layout, ...references }
+      return { ...remembered, ...references }
     },
     // Der Pfad kommt aus dem Fenster: Ein Projekt sieht nie die Wahl eines anderen.
     rightSidebar: (_input, sender) => {
@@ -152,7 +155,9 @@ export function routeApp(router: AppRouter, dependencies: AppRouteDependencies):
     showMenu: (point, sender) => windows.showMenu(sender, point),
     runCommand: (id, sender) => dependencies.commands.run(sender, id),
     recording: () => dependencies.commands.recording(),
-    answerQuit: ({ requestId, choice }, sender) => dependencies.quit.quitAnswerReceived(requestId, choice, sender)
+    quitQuestionShown: ({ requestId }, sender) => dependencies.quit.quitQuestionShown(requestId, sender),
+    answerQuit: ({ requestId, choice, sandboxes }, sender) =>
+      dependencies.quit.quitAnswerReceived(requestId, choice, sender, sandboxes)
   })
   return {
     dispose: () => {

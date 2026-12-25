@@ -8,6 +8,7 @@
   { "name": "claimed", "color": "FBCA04", "description": "Someone is actively working on this PR" },
   { "name": "autopilot", "color": "006B75", "description": "Tickets dieses PRs liegen beim Autopilot" },
   { "name": "ready-for-feedback", "color": "C5DEF5", "description": "Zwischenstand: Rückmeldung erwünscht" },
+  { "name": "fastlane", "color": "D93F0B", "description": "Vorrang: Autopiloten nehmen diesen PR zuerst" },
   { "name": "blocked", "color": "B60205", "description": "Wartet auf Blocker, siehe Datensatz und Kommentar" },
   { "name": "done", "color": "1D76DB", "description": "Proven done, ready to merge" }
 ]

@@ -69,6 +69,7 @@ const item = schemaOf<FrameItem>()(
     version: counterSchema,
     title: v.exactOptional(text(200)),
     sessionId: sessionIdSchema,
+    principal: v.exactOptional(text(200)),
     state: v.picklist(INTERACTION_STATES),
     question: v.object({
       id: localIdSchema,

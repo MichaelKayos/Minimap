@@ -52,7 +52,7 @@ Lessons from earlier rounds:
 
 ## Record
 
-Every decision the user takes during iteration goes into the area's `spec.md` as a numbered decision, and into the criteria of the affected tickets. Keep the README's hash links current. Commit after each round; the user reviews in the browser, not in the diff.
+Every decision the user takes during iteration goes into the area's `spec.md` as a numbered decision, and into the criteria of the affected tickets. Keep the README's hash links current. When the work has a PR, put the screenshot of the state that shows the idea best into its description (`docs/howto/bild-im-pull-request.md`) and replace it when a round changes that state. Commit after each round; the user reviews in the browser, not in the diff.
 
 ## Follow-up
 

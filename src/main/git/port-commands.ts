@@ -1,7 +1,7 @@
 /**
  * Die Gruppen `workflow` und `inbox` des Ports `Git` (architecture/134) über die Befehle von `GitCli`: Jeder Lauf wird
  * zu einem geschlossenen Ergebnis. Der Wert ist die Ausgabe, wenn `git` mit 0 endete; ein Grund von `GitRun` bleibt
- * derselbe, ein anderer Exit-Code heißt `exit`. Kein neuer Befehl: nur die, die Workflows und Inbox schon nutzten.
+ * derselbe, ein anderer Exit-Code heißt `exit`.
  */
 import { changedFilesOf } from '../../shared/git/worktree-details'
 import type { GitInbox, GitReason, GitResult, GitWorkflow } from '../ports/git'
@@ -25,6 +25,10 @@ type WorkflowCommands = Pick<
   | 'head'
   | 'currentBranch'
   | 'workflowTip'
+  | 'remoteTip'
+  | 'fetchBranch'
+  | 'advanceBranch'
+  | 'fastForward'
   | 'workflowIndex'
   | 'workflowCommit'
   | 'workflowMerge'
@@ -36,12 +40,19 @@ type WorkflowCommands = Pick<
   | 'listIgnored'
 >
 
+/** Eine Einstellung des Rechners, des Kontos oder des Aufrufs, nicht des Repos (`git config --show-scope`). */
+const OUTSIDE_REPO = /^(?:system|global|command)\t/
+
 export function gitWorkflow(cli: WorkflowCommands): GitWorkflow {
   return {
     async safe(repo) {
       const run = await cli.workflowSafe(repo)
+      if ('reason' in run) return { reason: run.reason }
       // Exit 1 ohne Ausgabe: Keine der gesperrten Einstellungen ist gesetzt (ADR 0021).
-      return 'reason' in run ? { reason: run.reason } : { value: run.exitCode === 1 && !run.stdout }
+      if (run.exitCode !== 0) return { value: run.exitCode === 1 && !run.stdout }
+      // Es zählt, was im Repo steht, auch je Worktree (`config.worktree`); alles Unbekannte sperrt.
+      const lines = run.stdout.split(/\r?\n/).filter(Boolean)
+      return { value: lines.length > 0 && lines.every((line) => OUTSIDE_REPO.test(line)) }
     },
     async head(repo) {
       const run = await cli.head(repo)
@@ -50,6 +61,10 @@ export function gitWorkflow(cli: WorkflowCommands): GitWorkflow {
     },
     currentBranch: read((repo: string) => cli.currentBranch(repo)),
     tip: read((repo: string, branch: string) => cli.workflowTip(repo, branch)),
+    remoteTip: read((repo: string, branch: string) => cli.remoteTip(repo, 'origin', branch)),
+    fetchBranch: read((repo: string, branch: string) => cli.fetchBranch(repo, 'origin', branch)),
+    advanceBranch: read((repo: string, branch: string) => cli.advanceBranch(repo, 'origin', branch)),
+    fastForward: read((folder: string, commit: string) => cli.fastForward(folder, commit)),
     index: read((repo: string, head: string) => cli.workflowIndex(repo, head)),
     commit: read((repo: string, message: string, index: ConfirmedIndex, allowed: () => Promise<boolean>) =>
       cli.workflowCommit(repo, message, index, allowed)

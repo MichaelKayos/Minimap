@@ -2,8 +2,10 @@
  * Eigene Preise aus `userData/prices.json` (kosten/03), geschrieben später vom Dialog
  * „Preise konfigurieren“ (kosten/08). Format, ohne die `version` des Ports:
  *
- *   { "models": { "<Modell-ID>": { "input": 4, "output": 20, "cacheWrite5m": 5, "cacheWrite1h": 8,
- *     "cacheRead": 0.2, "webSearchPer1k": 10, "provider": "bedrock", "asOf": "2026-12-20" } } }
+ * ```json
+ * { "models": { "<Modell-ID>": { "input": 4, "output": 20, "cacheWrite5m": 5, "cacheWrite1h": 8,
+ *   "cacheRead": 0.2, "webSearchPer1k": 10, "provider": "bedrock", "asOf": "2026-12-20" } } }
+ * ```
  *
  * US-Dollar je Million Tokens, die Websuche je 1000 Anfragen. Ein Eintrag ersetzt das
  * eingebaute Modell gleicher ID (ID wie `modelKey`) oder fügt eines hinzu; je ID gibt es

@@ -2,7 +2,7 @@
 // Ordner Nordlicht (`.minimap/extensions/team-notizen/`), der Hash des Hauptprozesses über ihren Inhalt und das
 // gespeicherte Vertrauen in `extension-trust.json` der Nutzerdaten über einen Neustart. Dialog, Marken, Fokus und
 // Zurücknehmen prüfen tests/unit/renderer/src/components/extensions/ExtensionTrustDialog.test.ts,
-// tests/unit/renderer/src/stores/extension-trust.node.test.ts und tests/unit/main/ipc/plugins/extension-trust.test.ts.
+// tests/unit/renderer/src/stores/extension-trust.node.test.ts und tests/unit/main/ipc/plugins/extension-trust.platform.test.ts.
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { byRole, e2eRoot, expect, restartApp, test } from '../../support/harness.mjs'

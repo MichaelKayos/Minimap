@@ -16,6 +16,8 @@ type Environment = Record<string, string | undefined>
  * Arbeitskopie nicht umlenken. Nicht die Shell oder process.env selbst ändern. */
 const LOCAL_GIT = new Set([
   'GIT_DIR',
+  'GIT_SEQUENCE_EDITOR',
+  'GIT_EDITOR',
   'GIT_COMMON_DIR',
   'GIT_WORK_TREE',
   'GIT_IMPLICIT_WORK_TREE',

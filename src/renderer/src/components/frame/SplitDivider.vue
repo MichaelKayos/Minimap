@@ -5,7 +5,7 @@ import { dividerKeyTarget, dividerShareAt } from '../../frame/divider-keys'
 import { minSize, type LayoutNode } from '../../frame/layout'
 import { paneElementId } from '../../frame/pane-element'
 import type { DividerBox } from '../../sessions/split-view'
-import { useViewStore } from '../../stores/view'
+import { useViewPanesStore } from '../../stores/view-panes'
 
 /**
  * Ein Teiler zwischen zwei Kindern einer Teilung (app-rahmen/38), waagerecht
@@ -15,7 +15,7 @@ import { useViewStore } from '../../stores/view'
  * verhindert `mousedown.prevent`, dass der Klick den Fokus nimmt.
  */
 const props = defineProps<{ divider: DividerBox }>()
-const mainView = useViewStore()
+const mainViewPanes = useViewPanesStore()
 const t = useMessages()
 const handle = ref<HTMLElement>()
 const moving = ref(false)
@@ -38,11 +38,11 @@ const min = (node: LayoutNode): number => (minSize(node, props.divider.direction
  * Nachbar Platz abgegeben, springt der Teiler so nicht.
  */
 function takeDrawn(): void {
-  mainView.takeShares(props.divider.path, props.divider.shares)
+  mainViewPanes.takeShares(props.divider.path, props.divider.shares)
 }
 
 function moveTo(position: number): void {
-  mainView.moveDivider(props.divider.path, props.divider.index, position, min)
+  mainViewPanes.moveDivider(props.divider.path, props.divider.index, position, min)
 }
 
 function start(event: PointerEvent): void {
@@ -51,7 +51,7 @@ function start(event: PointerEvent): void {
   handle.value!.setPointerCapture(event.pointerId)
   takeDrawn()
   moving.value = true
-  mainView.setDividerMoving(true)
+  mainViewPanes.setDividerMoving(true)
 }
 
 function move(event: PointerEvent): void {
@@ -68,7 +68,7 @@ function move(event: PointerEvent): void {
 function end(): void {
   if (!moving.value) return
   moving.value = false
-  mainView.setDividerMoving(false)
+  mainViewPanes.setDividerMoving(false)
 }
 
 function onKeydown(event: KeyboardEvent): void {

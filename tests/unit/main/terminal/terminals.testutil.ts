@@ -39,7 +39,7 @@ export function terminalsFor(
 ): { terminals: Terminals; scopes: Scopes } {
   const scopes = createConnectionScopes(vi.fn())
   const terminals = createTerminals({
-    attachSession: (id) => currentOf().platform.claudeTerminal(['attach', id]),
+    attachSession: ({ attachId }) => currentOf().platform.claudeTerminal(['attach', attachId!]),
     pty: {
       ...currentOf().port,
       spawn(request) {

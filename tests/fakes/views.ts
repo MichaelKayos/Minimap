@@ -8,6 +8,7 @@ import { createConnectionScopes } from '@src/main/page/connection-scope'
 import type { WindowPresence } from '@src/main/ports/window-registry'
 import { createViews } from '@src/main/view'
 import { fakePage } from './connection'
+import { memoryFiles } from './memory-files'
 
 export function fakeViewWindows(now = () => new Date('2026-12-20T10:12:03Z')) {
   const environments = new Map<string, AbsolutePath>()
@@ -28,6 +29,13 @@ export function fakeViewWindows(now = () => new Date('2026-12-20T10:12:03Z')) {
   }
   const views = createViews({ registry, scopeOf: scopes.scopeOf, now })
   return { views, scopes, states, open }
+}
+
+/** Der Weg zu keinem Fenster (agenten-zugriff/10). */
+export const noShow = {
+  steering: { steer: async () => 'no-window' as const },
+  files: memoryFiles({}),
+  nameOf: () => 'Codex'
 }
 
 /** Ohne Fenster: keine Ansicht, jedes Fenster unbekannt. */

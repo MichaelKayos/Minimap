@@ -1,7 +1,8 @@
 /**
  * Hinweise zu einem gültigen C4-Modell (Ticket 49, specs/gestaltung-c4.md „Vom
  * Befund zum Auftrag“): Sie blockieren nichts und trennen sich von den Fehlern.
- * Ein Zyklus in den fachlichen Beziehungen ist ein Hinweis, kein Modellfehler.
+ * Ein Zyklus in den fachlichen Beziehungen ist ein Hinweis, kein Modellfehler. Ein Aufruf an sich selbst ist keiner
+ * (Ticket 79).
  */
 import type { C4Model } from './model'
 
@@ -23,6 +24,7 @@ export function c4Hints(model: C4Model): C4Hint[] {
   const visit = (element: string, via?: string): void => {
     path.push({ element, ...(via !== undefined && { via }) })
     for (const edge of outgoing.get(element) ?? []) {
+      if (edge.to === element) continue
       const back = path.findIndex((step) => step.element === edge.to)
       if (back >= 0) {
         const relations = path.slice(back + 1).flatMap((step) => (step.via === undefined ? [] : [step.via]))

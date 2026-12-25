@@ -2,7 +2,7 @@
 // schreibt alle 100 ms `tick n` wie ein Dev-Server, `warten` startet ein echtes Kindprogramm. Die Shell
 // gehört dem Hauptprozess und läuft durch das Neuladen der Seite weiter (terminal/48).
 import { Key, byRole, expect, inPage, keys, page, test } from '../../support/harness.mjs'
-import { backToGrid, sidebarTab } from '../../support/shared.mjs'
+import { backToGrid, sidebarTab, tabNames } from '../../support/shared.mjs'
 import { nordlicht } from '../../support/nordlicht.mjs'
 import {
   useStartState,
@@ -75,13 +75,11 @@ nordlicht(({ openProject }) => {
         ;[{ shellId }] = await kept()
       })
 
-      await test.step('Neu laden: die Kachel trägt den Namen', async () => {
+      await test.step('Neu laden: das Terminal steht wieder vorn im losen Tab, mit seinem Namen', async () => {
         await page().reload()
-        await expect(shellTile(name)).toBeVisible()
-      })
-
-      await test.step('Der lange Name steht gekürzt vor seinen Knöpfen', async () => {
-        await expect.poll(tileHeading).toEqual({ truncated: true, beforeButtons: true, oneRow: true })
+        // Die Tabs kommen wieder, wie sie waren (app-rahmen/95); die Shell gehört weiter dem Fenster.
+        await expect(byRole('heading', name, shellPane())).toBeVisible()
+        await expect.poll(tabNames).toEqual([`${name}, loser Tab, Tab 1 von 1`])
       })
 
       await test.step('Die Ausgabe von vorher steht da, das Programm schreibt weiter, nichts fehlt dazwischen', async () => {
@@ -96,6 +94,15 @@ nordlicht(({ openProject }) => {
 
       await test.step('Das Neuladen fragte nicht nach dem laufenden Programm', async () => {
         await expect(byRole('alertdialog', /Terminal/)).toHaveCount(0)
+      })
+
+      await test.step('Zurück zum Raster: die Kachel trägt den Namen', async () => {
+        await backToGrid()
+        await expect(shellTile(name)).toBeVisible()
+      })
+
+      await test.step('Der lange Name steht gekürzt vor seinen Knöpfen', async () => {
+        await expect.poll(tileHeading).toEqual({ truncated: true, beforeButtons: true, oneRow: true })
       })
 
       await test.step('Kachel öffnen', async () => {
@@ -120,6 +127,10 @@ nordlicht(({ openProject }) => {
         await expect
           .poll(async () => (await kept()).map(({ shellId }) => shellId))
           .toEqual([shellId, expect.stringMatching(/^[0-9a-z]+-1$/)])
+        // Das Aufräumen schickt ^C an jede Shell: Träfe es eine, die noch startet, endete sie vor ihrer ersten Ausgabe,
+        // und die App meldete „Terminal-Start gescheitert“ (testarchitektur/98).
+        await expect.poll(bufferText).toContain('fake$')
+        await expect.poll(bufferText).not.toContain('TICKEN ENDE')
       })
     })
   })

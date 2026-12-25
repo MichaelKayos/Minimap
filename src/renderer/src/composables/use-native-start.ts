@@ -1,6 +1,7 @@
-import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref } from 'vue'
+import { isClaudeInstance } from '../../../shared/accounts/instance'
+import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, shallowRef } from 'vue'
 import type { NativeDraft } from '../../../shared/contract/native'
-import type { NativeReason } from '../../../shared/sessions/native-values'
+import { isUnattended, type NativeProfile, type NativeReason } from '../../../shared/sessions/native-values'
 import {
   permittedNativeProfiles,
   type NativeConnection,
@@ -15,9 +16,11 @@ import { NO_WORKTREE } from '../sessions/worktree-choice'
 import { api } from '../app/api'
 import { useMessages } from './use-i18n'
 import { templateProfile, type TemplateAgent } from '../../../shared/workflow/template-agent'
-import { targets } from '../../../shared/provider-settings'
 import type { GitInstallation } from '../../../shared/git/git-requirement'
 import { startReasonWord } from '../sessions/native-start-reason'
+
+/** Die Berechtigungen beim Start; `coding` ist die Freigabe samt Shell-Befehlen. */
+export type StartProfile = NativeProfile | 'coding'
 
 type Folder = { key: string; path: string; busy: boolean }
 
@@ -44,10 +47,12 @@ export function useNativeStart(initialFolder: string | undefined, provider: stri
   const chat = useNativeChatStore()
   const t = useMessages()
   const words = computed(() => t.value.sessionDialogs.newSession.native)
-  const claude = provider === targets.claudeChat.instanceId
+  const claude = isClaudeInstance(provider)
   const connection = ref<NativeConnection['state']>()
   const models = ref<string[]>([])
-  const profile = ref<'read-only' | 'approval' | 'coding'>('read-only')
+  const profile = ref<StartProfile>('read-only')
+  /** Was der Anbieter zuletzt meldete; danach richtet sich, welche Berechtigungen zur Wahl stehen. */
+  const capabilities = shallowRef<NativeCapabilities>()
   const fileApproval = ref(false)
   const coding = ref(false)
   const requiresApproval = requirement && templateProfile(requirement) === 'approval'
@@ -85,7 +90,8 @@ export function useNativeStart(initialFolder: string | undefined, provider: stri
   const permitted = computed(() => {
     if (profile.value === 'coding') return coding.value
     if (profile.value === 'approval') return fileApproval.value
-    return !requiresApproval
+    if (requiresApproval) return false
+    return !!capabilities.value && permittedNativeProfiles(capabilities.value).includes(profile.value)
   })
   const canStart = computed(
     () => !pending.value && connection.value === 'ready' && !!folder.value && !!model.value && permitted.value
@@ -101,6 +107,7 @@ export function useNativeStart(initialFolder: string | undefined, provider: stri
     return labels[state]
   })
   function updatePermissions(data: NativeCapabilities) {
+    capabilities.value = data
     fileApproval.value =
       permittedNativeProfiles(data).includes('approval') && (!requirement || requiresApproval === true)
     coding.value = fileApproval.value && data.features['command-approval'] === 'confirmed'
@@ -223,7 +230,9 @@ export function useNativeStart(initialFolder: string | undefined, provider: stri
     const result = await actions.start(item.id, item.commandId, prompt, options())
     if ('reason' in result) {
       if (result.reason !== 'unclear') delete item.commandId
-      report(result.reason)
+      // Nur hier heißt `busy` der Ordner: Beim Verbinden meint derselbe Grund eine laufende Anmeldung.
+      if (result.reason === 'busy') error.value = words.value.folderBusy
+      else report(result.reason)
       return false
     }
     return true
@@ -242,6 +251,11 @@ export function useNativeStart(initialFolder: string | undefined, provider: stri
     if (destination && !(await personal.attach(reply.value.snapshot.sessionId, destination))) return
     return { folder: key, id: reply.value.snapshot.sessionId }
   }
+  /** Ohne Einzelfreigabe gilt ein Profil nur für diesen Auftrag, nie für den nächsten Entwurf. */
+  function nextOptions(): NativeDraft['options'] {
+    const used = options()
+    return isUnattended(used.profile) ? { ...used, profile: 'read-only' } : used
+  }
   async function prepare(name: string, prompt: string) {
     const key = folder.value
     if (opened?.folder !== key) opened = await openFolder(key)
@@ -250,7 +264,7 @@ export function useNativeStart(initialFolder: string | undefined, provider: stri
     if (!accepted.value) {
       if (name && 'reason' in (await actions.rename(sessionId, name))) return undefined
       if (prompt && !(await send(opened, prompt))) return undefined
-      chat.draftFor(sessionId).options = options()
+      chat.draftFor(sessionId).options = nextOptions()
       accepted.value = true
     }
     const list = await api.native.overview()
@@ -273,6 +287,16 @@ export function useNativeStart(initialFolder: string | undefined, provider: stri
       pending.value = false
     }
   }
+
+  /** Was sich an der Verbindung tun lässt: anmelden, die Anmeldung abbrechen oder erneut prüfen. */
+  const accessAction = computed(() => {
+    if (!claude && connection.value === 'sign-in-required')
+      return { method: 'signIn' as const, label: words.value.signIn }
+    if (ownsLogin.value) return { method: 'cancelSignIn' as const, label: words.value.cancel }
+    if (connection.value && connection.value !== 'ready')
+      return { method: 'connection' as const, label: words.value.retry }
+    return undefined
+  })
 
   // KeepAlive bewahrt die Auswahl je Ziel. Ein inaktives Ziel darf keine Anmeldung weiterführen.
   let inactive = false
@@ -297,7 +321,8 @@ export function useNativeStart(initialFolder: string | undefined, provider: stri
     words,
     claude,
     authenticated,
-    ownsLogin,
+    accessAction,
+    capabilities,
     connection,
     models,
     model,

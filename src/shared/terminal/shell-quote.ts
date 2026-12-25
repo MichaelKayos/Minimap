@@ -36,8 +36,8 @@ export function quoteStyleOf(shell: string | undefined, system: HostInfo['id']):
 }
 
 /**
- * `"…"`: In PowerShell lösen `$` und `` ` `` etwas aus, `"` und die
- * typografischen Anführungszeichen „ “ ” enden die Zeichenkette; `` ` `` schützt
+ * `"…"`: In PowerShell lösen `$` und ein Backtick etwas aus, `"` und die
+ * typografischen Anführungszeichen „ “ ” enden die Zeichenkette; ein Backtick schützt
  * jedes davon. In `cmd` gibt es in Anführungszeichen keinen Schutz für `%`: Es
  * steht außerhalb als `^%`. Ein `\` am Ende und vor `%` (dort endet die
  * Zeichenkette) verdoppelt, sonst liest ein Programm `\"` als Anführungszeichen.

@@ -23,13 +23,13 @@ describe('Preise im Hauptprozess', () => {
   })
 
   it('liest die Datei erst, wenn jemand fragt, und dann nur einmal', () => {
-    const readChecked = vi.fn<AppData['readChecked']>(() => ({ ok: true, value: undefined }))
-    const prices = createPrices({ costProfile: jsonCosts(fakeAppData({ readChecked }), 'posix'), log: log() })
-    expect(readChecked).not.toHaveBeenCalled()
+    const read = vi.fn<AppData['read']>(() => ({ ok: true, value: undefined }))
+    const prices = createPrices({ costProfile: jsonCosts(fakeAppData({ read }), 'posix'), log: log() })
+    expect(read).not.toHaveBeenCalled()
     prices.current()
     prices.current()
-    expect(readChecked).toHaveBeenCalledTimes(1)
-    expect(readChecked).toHaveBeenCalledWith('prices.json')
+    expect(read).toHaveBeenCalledTimes(1)
+    expect(read).toHaveBeenCalledWith('prices.json')
   })
 
   it('meldet ungültige Einträge und schreibt sie ins Protokoll, ohne Inhalte', () => {
@@ -45,7 +45,7 @@ describe('Preise im Hauptprozess', () => {
     'eine Datei mit Grund %s gibt die eingebauten Preise mit Hinweis',
     (reason) => {
       const logger = log()
-      const appData = fakeAppData({ readChecked: () => ({ ok: false, reason }) })
+      const appData = fakeAppData({ read: () => ({ ok: false, reason }) })
       expect(createPrices({ costProfile: jsonCosts(appData, 'posix'), log: logger }).current()).toEqual(
         builtInPrices({ invalid: true })
       )
@@ -55,12 +55,12 @@ describe('Preise im Hauptprozess', () => {
 
   it('eine gerade nicht lesbare Datei gilt nicht als ungültig und wird beim nächsten Mal neu gelesen', () => {
     const logger = log()
-    const appData = failingAppData({ read: new Error('EACCES') })
-    const readChecked = vi.spyOn(appData, 'readChecked')
+    const appData = failingAppData({ read: 'io' })
+    const read = vi.spyOn(appData, 'read')
     const prices = createPrices({ costProfile: jsonCosts(appData, 'posix'), log: logger })
     expect(prices.current()).toEqual(builtInPrices())
     prices.current()
-    expect(readChecked).toHaveBeenCalledTimes(2)
+    expect(read).toHaveBeenCalledTimes(2)
     expect(logger.warn).toHaveBeenCalledWith('prices.read', { reason: 'io' })
   })
 
@@ -99,10 +99,13 @@ describe('Preise im Hauptprozess', () => {
     })
 
     it('eine Datei einer neueren Fassung bleibt (`newer`), ein Fehler beim Lesen oder Schreiben gibt `io`', () => {
-      const newer = createPrices({ costProfile: jsonCosts(fakeAppData(), 'posix'), log: log() })
+      const newer = createPrices({
+        costProfile: jsonCosts(failingAppData({ write: 'unsupported-version' }), 'posix'),
+        log: log()
+      })
       expect(newer.write({ set: [], reset: ['claude-neu-1'] })).toEqual({ kind: 'failed', reason: 'newer' })
       const failing = createPrices({
-        costProfile: jsonCosts(failingAppData({ write: new Error('EACCES') }), 'posix'),
+        costProfile: jsonCosts(failingAppData({ write: 'io' }), 'posix'),
         log: log()
       })
       expect(failing.write({ set: [], reset: ['claude-neu-1'] })).toEqual({ kind: 'failed', reason: 'io' })

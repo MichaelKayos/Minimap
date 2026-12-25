@@ -4,7 +4,7 @@
  * was mit einer vorhandenen Datei geschehen darf. Export und Import binden dasselbe Ziel.
  */
 import * as v from 'valibot'
-import { childEntry, ROOT_ENTRY, type AbsolutePath, type EntryPath } from '../../shared/brands'
+import { absolutePathSchema, childEntry, ROOT_ENTRY, type AbsolutePath, type EntryPath } from '../../shared/brands'
 import { textDigest } from '../../shared/work-contexts/base-context'
 import { baseState, type BaseState, type ExchangeMaterial } from '../../shared/work-contexts/exchange'
 import { EXCHANGE_FOLDER, exchangeFileName } from '../../shared/work-contexts/exchange-format'
@@ -18,7 +18,6 @@ export type Refusal = Exclude<WorkContextAccess<never>, { value: never }>
 export type Project = { projectId: string; facts: { anchor: string } }
 
 /** Ein Pfad, den eben das Dateisystem lieferte (`realPath` der Arbeitskopie), als Marke. */
-const rootSchema = v.pipe(v.string(), v.nonEmpty(), v.brand('AbsolutePath'))
 export const FOLDER = childEntry(ROOT_ENTRY, ...EXCHANGE_FOLDER)
 
 /** Das Ziel ohne Verweis: eine Datei, ihr Fehlen oder ein noch fehlender Ordner; sonst `link`. */
@@ -59,7 +58,7 @@ async function targetOf(
   const facts = await checkoutFacts(pair.path, factFiles)
   if (!facts || facts.kind === 'unreadable' || facts.folder !== pair.folder || facts.anchor !== project.facts.anchor)
     return { reason: 'unavailable' }
-  const root = v.parse(rootSchema, facts.path)
+  const root = v.parse(absolutePathSchema, facts.path)
   const entry = childEntry(FOLDER, exchangeFileName(id))
   if (!entry) return { reason: 'invalid' }
   const key = keyOf(await io.resolve(root, entry))

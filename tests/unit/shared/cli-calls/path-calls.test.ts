@@ -3,8 +3,8 @@
  * zeigen je Aufruf eine eigene, echte Zeile statt der Vereinigung aller Wörter.
  */
 import { describe, expect, it } from 'vitest'
+import { CLI_CALL_PATHS, cliCallPath } from '@src/shared/cli-calls/catalog'
 import { composeCall } from '@src/shared/cli-calls/compose'
-import { PATH_CALLS } from '@src/shared/cli-calls/path-calls'
 import { previewCall, previewCalls } from '@src/shared/cli-calls/preview'
 import { CLAUDE_AUTH_STATUS } from '@src/shared/cli-calls/claude-runs'
 import { agyProbeValues } from '@src/shared/cli-calls/antigravity'
@@ -16,6 +16,11 @@ const argsOf = (path: string, call: string) => {
   return calls?.find((item) => item.call === call)?.preview.args
 }
 
+const callsOf = (id: string) => {
+  const calls = cliCallPath(id)?.calls
+  return typeof calls === 'object' ? calls : []
+}
+
 const planArgs = (path: string, values: CallValues) => {
   const plan = composeCall(path, {}, { values })
   return 'reason' in plan ? plan.reason : plan.args
@@ -23,7 +28,10 @@ const planArgs = (path: string, values: CallValues) => {
 
 describe('Aufrufe je Weg in der Vorschau (Q19)', () => {
   it('nennt für jeden Weg mit festen Aufrufen genau die Wörter, die der Start nimmt', () => {
-    for (const [path, calls] of Object.entries(PATH_CALLS)) {
+    const lists = CLI_CALL_PATHS.flatMap(({ id, calls }) => (calls === 'single' ? [] : [[id, calls] as const]))
+    const known = ['claude.sessions', 'claude.probe', 'codex.probe', 'antigravity.probe']
+    expect(lists.map(([id]) => id)).toEqual(expect.arrayContaining(known))
+    for (const [path, calls] of lists) {
       const shown = previewCalls(path, {})
       expect(shown?.map((item) => item.call)).toEqual(calls.map((item) => item.call))
       for (const { call, values } of calls) {
@@ -50,13 +58,8 @@ describe('Aufrufe je Weg in der Vorschau (Q19)', () => {
   })
 
   it('kennt alle Proben von agy und Codex', () => {
-    expect(PATH_CALLS['antigravity.probe']?.map((item) => item.values)).toContainEqual(agyProbeValues('auth'))
-    expect(PATH_CALLS['codex.probe']?.map((item) => item.call)).toEqual([
-      'version',
-      'schema',
-      'chat-help',
-      'terminal-help'
-    ])
+    expect(callsOf('antigravity.probe').map((item) => item.values)).toContainEqual(agyProbeValues('auth'))
+    expect(callsOf('codex.probe').map((item) => item.call)).toEqual(['version', 'schema', 'chat-help', 'terminal-help'])
   })
 
   it('nimmt die Abweichungen des Wegs und gibt sonst nichts', () => {

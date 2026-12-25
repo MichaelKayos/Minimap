@@ -12,6 +12,7 @@ import { pathPlatformFor, sameFolder } from '../../../shared/path-containment'
 import type { PullRequest, PrCreate, PrInspection } from '../../../shared/pull-requests'
 import type { SessionId } from '../../../shared/brands'
 import type { NewLink } from '../../../shared/work-contexts/links'
+import { useProviderSettingsStore } from './provider-settings'
 import { usePullRequestsStore } from './pull-requests'
 import { useWorkContextLifecycleStore } from './work-context-lifecycle'
 import { targets } from '../../../shared/provider-settings'
@@ -64,6 +65,8 @@ interface PrDraft {
   model?: string | undefined
   approval?: boolean | undefined
   provider: string
+  /** Das Konto der schon geöffneten Session: Sie bleibt darin, auch wenn das Standardkonto wechselt. */
+  instance?: string
   busy: boolean
   error?: 'context' | 'create' | 'session' | 'checkout' | 'unknown' | 'conflict' | 'agent' | undefined
   context?: string
@@ -146,15 +149,16 @@ export const usePrDraftsStore = defineStore('pr-drafts', () => {
     draft.created = result.value
     return draft.created
   }
-  async function open(draft: PrDraft, path: string) {
+  async function open(draft: PrDraft, path: string, providerId: string) {
     const folders = await api.native.folders()
     if ('reason' in folders) return
     const folder = folders.value.find((item) => sameFolder(item.path, path, pathPlatformFor(api.host.id)))
     if (!folder || (folder.busy && draft.approval)) return
     if (draft.session) return draft.session
-    const reply = await api.native.open({ folder: folder.key, providerId: draft.provider })
+    const reply = await api.native.open({ folder: folder.key, providerId })
     if ('reason' in reply) return
     draft.session = reply.value.snapshot.sessionId
+    draft.instance = providerId
     return draft.session
   }
   async function associate(pr: PullRequest, session: string) {
@@ -171,8 +175,8 @@ export const usePrDraftsStore = defineStore('pr-drafts', () => {
       return false
     return known.sessions?.includes(session) || store.change({ kind: 'link-session', id: pr.id, session })
   }
-  async function chatOptions(draft: PrDraft) {
-    const capabilities = await api.native.capabilities(draft.provider)
+  async function chatOptions(draft: PrDraft, instance: string) {
+    const capabilities = await api.native.capabilities(instance)
     if (!('value' in capabilities)) return
     const options = nextOptions(capabilities.value)
     if (!options) return
@@ -208,10 +212,12 @@ export const usePrDraftsStore = defineStore('pr-drafts', () => {
     pr?: PullRequest,
     review?: Submission['review']
   ) {
-    const options = await chatOptions(draft)
+    const instance = draft.instance ?? (await useProviderSettingsStore().startInstance(draft.provider))
+    if (!instance) return false
+    const options = await chatOptions(draft, instance)
     if (!options) return false
     if (review && options.profile !== 'read-only') return false
-    const sessionId = await open(draft, path)
+    const sessionId = await open(draft, path, instance)
     if (!sessionId) return false
     if (!(await linkedSession(sessionId, contextId, path, pr))) return false
     draft.submitted = true
@@ -229,7 +235,7 @@ export const usePrDraftsStore = defineStore('pr-drafts', () => {
     return true
   }
   async function reviewTarget(pr: PullRequest | undefined, review: NonNullable<Submission['review']>) {
-    if (!pr?.contextId || pr.worktree || !pr.github || !review.path) return
+    if (!pr?.contextId || pr.worktree || !pr.platform || !review.path) return
     if (!(await matches(pr))) return
     const inspected = await requestClient(api).inspect({ id: pr.id })
     if ('reason' in inspected || !sameReview(review, inspected.value)) return

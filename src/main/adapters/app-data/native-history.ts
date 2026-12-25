@@ -3,6 +3,7 @@ import { restoredCompactions } from '../../../shared/sessions/native-compaction'
 import { renameStoredProfiles } from '../../../shared/sessions/native-values'
 import * as v from 'valibot'
 import { APP_FILES, type AppData } from '../../ports/app-data'
+import { writeFailure } from '../../ports/stored-content'
 import { nativeHistoryEntry, type NativeEntry, type NativeHistory } from '../../ports/native-history'
 import type { NativeReply } from '../../ports/native-agent-provider'
 
@@ -51,29 +52,18 @@ export function decodeNative(value: unknown): NativeReply<NativeEntry[]> {
   return { value: parsed.output.entries }
 }
 
-export function nativeStore(data: Pick<AppData, 'readChecked'>): NativeReply<NativeEntry[]> {
-  try {
-    const read = data.readChecked(APP_FILES.nativeSessions)
-    if (!read.ok) return { reason: read.reason === 'io' ? 'storage' : read.reason }
-    return decodeNative(read.value)
-  } catch {
-    return { reason: 'storage' }
-  }
+export function nativeStore(data: Pick<AppData, 'read'>): NativeReply<NativeEntry[]> {
+  const read = data.read(APP_FILES.nativeSessions)
+  if (!read.ok) return { reason: read.reason === 'io' ? 'storage' : read.reason }
+  return decodeNative(read.value)
 }
 
 export function saveNative(data: Pick<AppData, 'update'>, entries: NativeEntry[]): NativeReply<true> {
-  try {
-    let saved = false
-    data.update(APP_FILES.nativeSessions, () => {
-      saved = true
-      return { format: 1, entries }
-    })
-    return saved ? { value: true } : { reason: 'unsupported-version' }
-  } catch {
-    return { reason: 'storage' }
-  }
+  const failure = writeFailure(data.update(APP_FILES.nativeSessions, () => ({ format: 1, entries })))
+  if (!failure) return { value: true }
+  return { reason: failure === 'io' ? 'storage' : failure }
 }
 
-export function jsonNativeHistory(data: Pick<AppData, 'readChecked' | 'update'>): NativeHistory {
+export function jsonNativeHistory(data: Pick<AppData, 'read' | 'update'>): NativeHistory {
   return { load: () => nativeStore(data), replace: (entries) => saveNative(data, entries) }
 }

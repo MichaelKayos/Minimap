@@ -10,13 +10,13 @@ import * as v from 'valibot'
 import { MAX_EPIC_TITLE, MAX_EPICS } from '../config'
 import { newEpicId } from '../epics'
 import { folderSlug } from '../new-markdown'
+import { freeFolder, WITHOUT_FEATURE_BUCKET } from './bucket'
 import { epicAbove } from './hierarchy'
 import { planLinkTargets } from './link-targets'
 import { nameKey } from './links'
 import { importMappingSchema, statusTarget } from './mapping'
 import { placeTickets } from './place'
 import {
-  WITHOUT_FEATURE_BUCKET,
   type ImportExisting,
   type ImportOutcome,
   type ImportPlanArgs,
@@ -27,20 +27,6 @@ import {
 } from './plan-model'
 import { Sources } from './plan-sources'
 import { readImportEntries, type ImportEntry } from './source'
-
-const MAX_FOLDER = 40
-
-/** Ein Ordnername, der noch frei ist, mit `-2`, `-3` … dahinter; trägt ihn in `used` ein. */
-function freeFolder(title: string, used: Set<string>): string {
-  const base = folderSlug(title, MAX_FOLDER) || 'feature'
-  let folder = base
-  for (let suffix = 2; used.has(folder); suffix++) {
-    const end = `-${suffix}`
-    folder = `${base.slice(0, MAX_FOLDER - end.length).replace(/-+$/, '')}${end}`
-  }
-  used.add(folder)
-  return folder
-}
 
 /** Der Titel eines Epics, so lang, wie die Workflow-Konfiguration ihn nimmt. */
 const epicTitle = (title: string): string => title.slice(0, MAX_EPIC_TITLE).trim()
@@ -87,7 +73,7 @@ function planEpics(
   const known: KnownEpic[] = existing.epics.map(({ id, title }) => ({ id, title }))
   for (const entry of sources.ofLevel('epic', true)) {
     const title = epicTitle(sources.title(entry))
-    const slug = folderSlug(title, MAX_FOLDER) || 'epic'
+    const slug = folderSlug(title) || 'epic'
     const same = known.find((one) => one.id === slug || nameKey(one.title) === nameKey(title))
     if (sources.imported(entry)) {
       if (same) idOf.set(entry, same.id)
@@ -136,8 +122,10 @@ function planFeatures(sources: Sources, existing: ImportExisting, idOf: Readonly
     }
     sources.settle(entry, 'feature')
     const epicEntry = epicAbove(entry, sources.parentOf, sources.levelOf)
+    const folder = freeFolder(title, used)
+    used.add(folder)
     const feature: PlannedFeature = {
-      folder: freeFolder(title, used),
+      folder,
       title,
       description: sources.text(entry, sources.mapping.fields.description),
       epic: epicEntry ? idOf.get(epicEntry) : undefined,

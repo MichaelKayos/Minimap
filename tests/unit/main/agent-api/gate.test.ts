@@ -80,7 +80,8 @@ describe('Tor der Agenten-API (agenten-zugriff/14)', () => {
     })
     await expect(gate.answer({ operation: 'demo.echo', caller: nobody, input: {} })).resolves.toEqual(nobody)
     await expect(gate.answer({ operation: 'demo.echo', caller: codex, input: { text: 3 } })).resolves.toEqual({
-      reason: 'invalid-input'
+      reason: 'invalid-input',
+      detail: { path: '/text', rule: 'wrong_type' }
     })
     await expect(gate.answer({ operation: 'demo.peek', caller: codex, input: { window: 'weg' } })).resolves.toEqual({
       reason: 'no-window'
@@ -105,6 +106,41 @@ describe('Tor der Agenten-API (agenten-zugriff/14)', () => {
     await expect(broken(async () => ({ ok: true, value: { said: 1 } }))).resolves.toEqual(failed)
     // @ts-expect-error `erfunden` ist kein Grund von demo.echo
     await expect(broken(async () => ({ reason: 'erfunden' }))).resolves.toEqual(failed)
+  })
+
+  it('die Einzelheit eines Handlers geht mit dem Grund hinaus, aus dem Ziel nur mit Zugriff (agenten-zugriff/30)', async () => {
+    const { handlers } = setup()
+    const detail = { path: '/window', rule: 'known_option', docs: 'windows' } as const
+    const answer = (verdict: AccessVerdict, over: Partial<OperationHandlers<Example>['demo.peek']>) =>
+      createAgentApiGate({
+        operations: EXAMPLE_OPERATIONS,
+        handlers: { ...handlers, 'demo.peek': { ...handlers['demo.peek'], ...over } },
+        access: { check: () => verdict }
+      }).answer({ operation: 'demo.peek', caller: codex, input: {} })
+    const refuse = async () => ({ reason: 'no-window', detail }) as const
+    const granted: AccessVerdict = { ok: true, level: 'see' }
+    await expect(answer(granted, { run: refuse })).resolves.toEqual({ reason: 'no-window', detail })
+    await expect(answer(granted, { scope: refuse })).resolves.toEqual({ reason: 'no-window', detail })
+    await expect(answer({ reason: 'access-pending', askable: false }, { scope: refuse })).resolves.toEqual({
+      reason: 'access-pending'
+    })
+  })
+
+  it('der Handler bekommt das Signal des Aufrufs; ist es schon abgebrochen, beginnt er nicht (agenten-zugriff/30)', async () => {
+    const { handlers } = setup()
+    const run = vi.fn<OperationHandlers<Example>['demo.echo']['run']>(async () => ({ ok: true, value: { said: '' } }))
+    const gate = createAgentApiGate({
+      operations: EXAMPLE_OPERATIONS,
+      handlers: { ...handlers, 'demo.echo': { scope: callerScope, run } },
+      access: { check: () => ({ ok: true, level: 'see' }) }
+    })
+    const leaving = new AbortController()
+    const call = { operation: 'demo.echo', caller: ownAgent, input: { text: 'x' }, signal: leaving.signal }
+    await gate.answer(call)
+    expect(run).toHaveBeenCalledWith(expect.objectContaining({ signal: leaving.signal }))
+    leaving.abort()
+    await expect(gate.answer(call)).resolves.toEqual({ reason: 'operation-failed' })
+    expect(run).toHaveBeenCalledOnce()
   })
 
   it('Typ: fehlt ein Handler des Katalogs, scheitert das Übersetzen', () => {

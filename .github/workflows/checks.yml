@@ -1,29 +1,38 @@
 name: Prüfungen
 
 # Die Prüfungen jedes Pull Requests, schonend für die Runner (infrastructure/22, infrastructure/23, ADR 0023):
+# - „Umfang“ zuerst: Ändert der Pull Request nur Doku (scripts/lib/ci-umfang.mjs), prüft dieser Job sie selbst (Suite
+#   Doku, testarchitektur/100), und sonst läuft nichts.
 # - Schnellprüfung (schnellpruefung.yml: Format, oxlint, fallow ohne Coverage, Typprüfung) als erstes Tor, genau einmal
-#   je Push; daneben „Umfang“: Ändert der Pull Request nur Doku (scripts/lib/ci-umfang.mjs), läuft sonst nichts.
+#   je Push.
 # - Linux nebeneinander: ESLint; die Unit-Tests mit Coverage in drei Teilen (testarchitektur/72, `npm run test:shard`), danach
 #   „Coverage und fallow“, das die Teile zusammenführt (`npm run test:merge`: coverage/coverage-final.json und die
 #   Schwellen) und fallow mit Coverage prüft; Build mit Budget, Clickdummy und PTY in einem eigenen Job; die Linux-E2E
-#   (electron-e2e-plattform.yml) bei jedem Pull Request, im Entwurf nur die betroffenen Specs (testarchitektur/65). Node 26,
-#   die zweite Version aus `engines` (infrastructure/20), nur mit Typprüfung und Unit-Tests: auf main, nachts, von Hand
-#   und im Pull Request, wenn sich die Abhängigkeiten ändern.
+#   (electron-e2e-plattform.yml) bei jedem Pull Request. Node 26, die zweite Version aus `engines` (infrastructure/20), nur
+#   mit Typprüfung und Unit-Tests: nachts, von Hand und im bereiten Pull Request, wenn sich die Abhängigkeiten ändern;
+#   nicht beim Push auf main.
 # - Probe „Entfernen“ (erweiterungen/22): je Kern-Erweiterung aus `corePlugins` ein Job, der sie in einer Wegwerf-Kopie
 #   herausnimmt und die drei Typprüfungen fährt (`npm run probe:remove -- <id>`); die Matrix liest „Probe-Liste“ mit
-#   `plugin-removal.mjs --list` aus dem Quelltext, ohne npm ci. Im Pull Request nur, wenn `umfang` `probe` meldet.
+#   `plugin-removal.mjs --list` aus dem Quelltext, ohne npm ci. Nachts, von Hand und im bereiten Pull Request, wenn
+#   `umfang` `probe` meldet; nicht im Entwurf und nicht beim Push auf main.
 #   Die Probe läuft sichtbar mit, steht aber nicht in „CI grün“, bis alle IDs grün sind (Entscheidung 2026-12-19).
-# - „CI grün“ fasst die Linux-Jobs zusammen, jeden Teil der Unit-Tests eingeschlossen, und ist die Pflichtprüfung im
-#   Ruleset von main.
-# - macOS und Windows je ein Job „Plattform“ (PTY gegen echtes node-pty, Paket und sein Start; unter macOS auch die Unit-
-#   und Komponententests ohne Coverage), unter Windows daneben die Unit- und Komponententests in zwei Teilen
-#   („Plattform-Tests“, testarchitektur/72). macOS bleibt ein Job: Jeder weitere Teil belegte einen der fünf Runner. Alle: bei
-#   bereiten Pull Requests, nachts und von Hand, nicht beim Push auf main. Sie beraten, das Tor wartet nicht auf sie. Den Rauchtest im Browser unter macOS (testarchitektur/23) fährt electron-e2e.yml nachts und mit dem
+# - Das Tor fasst die Linux-Jobs zusammen, jeden Teil der Unit-Tests eingeschlossen. Es heißt „CI grün“, im Entwurf
+#   „Entwurf grün“ (testarchitektur/99): Nur „CI grün“ gibt den Merge frei. Pflichtprüfung im Ruleset von main ist es noch
+#   nicht (testarchitektur/107).
+# - macOS und Windows je ein Job „Plattform“: die Plattform-Suite (`--project platform`, testarchitektur/103), PTY gegen echtes
+#   node-pty, Paket und sein Start. Nachts, von Hand und im bereiten Pull Request nur, wenn `umfang` `plattform` meldet
+#   (testarchitektur/104). Die vollen Unit-Tests laufen dort nur in den Teilen `windows` und `macos`, also vor einem Release und
+#   wöchentlich (flakes.yml): unter macOS im selben Job, unter Windows daneben in zwei Teilen („Plattform-Tests“,
+#   testarchitektur/72). Sie beraten, das Tor wartet nicht auf sie. Den Rauchtest im Browser unter macOS (testarchitektur/23) fährt electron-e2e.yml nachts und mit dem
 #   Label `alle-systeme`. Fünf macOS-Runner teilen sich alle Branches; jeder macOS-Job je Push kostet Wartezeit.
 # Node kommt aus .nvmrc (24). Push nur auf main: Sonst lief jeder Push auf einen Branch mit Pull Request doppelt.
-# Entwürfe: die Linux-Prüfungen samt Linux-E2E mit `auswahl: affected` (nur die betroffenen Specs der Fake-Stufe, ohne
-# Treffer der Kern; ohne weitere Stufen und Paket), kein macOS und Windows. `ready_for_review` löst den Workflow neu aus.
-# Der nächtliche Lauf füllt auch die Caches von macOS und Windows auf main, die Pull Requests mitlesen.
+# Entwürfe (testarchitektur/99): das erste Tor samt ESLint für geänderte Dateien, „Build und PTY“, die betroffenen Unit-Tests
+# ohne Coverage (scripts/lib/draft-tests.mjs) und die Linux-E2E mit `auswahl: affected` (nur die betroffenen Specs der
+# Fake-Stufe, ohne Treffer der Kern; ohne weitere Stufen und Paket). Kein ganzes ESLint, keine Coverage, kein Node 26, keine
+# Probe, kein macOS und Windows. `ready_for_review` löst den Workflow neu aus.
+# Nachts ruft electron-e2e.yml ihn mit `teil: nacht` auf (testarchitektur/105): Plattform, Probe und Node 26, ohne Schnellprüfung
+# (die fuhr der Aufrufer) und ohne die Linux-Jobs, die jeder Push auf main schon fährt. Der Lauf füllt auch die Caches von
+# macOS und Windows auf main, die Pull Requests mitlesen.
 # pakete.yml ruft den Workflow vor einem Beta-Release am selben Commit dreimal auf (`workflow_call`, release-workflow/06
 # und 07), je mit einem Teil, damit jedes Paket nur auf sein System wartet: `teil: linux` sind Schnellprüfung, Umfang und
 # die Linux-Jobs ohne Plattform, `teil: windows` oder `teil: macos` nur die Plattform-Jobs dieses Systems, ohne
@@ -34,14 +43,11 @@ on:
     branches: [main]
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
-  schedule:
-    # 00:41 UTC: vor der nächtlichen E2E (01:23) und dem Flake-Lauf (02:17), nicht zur vollen Stunde.
-    - cron: '41 0 * * *'
   workflow_dispatch:
   workflow_call:
     inputs:
       teil:
-        description: linux, windows, macos oder alle
+        description: linux, windows, macos, nacht oder alle
         type: string
         default: alle
 
@@ -57,24 +63,36 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # Nicht in den Teilen windows und macos: Den Aufruf mit `teil: linux` hat derselbe Aufrufer schon. Ist sie
-  # übersprungen, sind es auch ESLint, Unit-Tests und Node 26 (implizites `success()`); nur „Plattform“ läuft trotzdem.
+  # Nicht bei reiner Doku und nicht in den Teilen windows, macos und nacht: Dort hat der Aufrufer sie schon. Ist sie
+  # übersprungen, sind es auch die übrigen Linux-Jobs (implizites `success()`); „Plattform“, Node 26 und die Probe laufen
+  # trotzdem.
   schnellpruefung:
     name: Schnellprüfung
-    if: inputs.teil != 'windows' && inputs.teil != 'macos'
+    needs: umfang
+    if: >-
+      needs.umfang.outputs.code == 'true' &&
+      inputs.teil != 'windows' && inputs.teil != 'macos' && inputs.teil != 'nacht'
     uses: ./.github/workflows/schnellpruefung.yml
+    with:
+      basis: ${{ github.event.pull_request.draft && format('origin/{0}', github.base_ref) || '' }}
 
   # Welche Prüfungen der Pull Request braucht, aus seinen Dateien gegenüber der Basis (alle Pushes zusammen). Außerhalb
   # von Pull Requests gilt alles. Kein npm ci: Das Skript braucht nur Node. Ohne zusätzliches Recht (`pull-requests`):
   # pakete.yml ruft den Workflow nur mit `contents: read` auf. Darum aus Git statt aus der API, ohne Dateiinhalte.
+  # Bei reiner Doku fährt der Job gleich die Suite Doku (testarchitektur/100): Format und die Tests, die Doku, Tickets oder Akten
+  # lesen. Ein eigener Job kostete eine angefangene Minute mehr.
   umfang:
     name: Umfang
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      TZ: Etc/UTC
     outputs:
       code: ${{ steps.umfang.outputs.code }}
       abhaengigkeiten: ${{ steps.umfang.outputs.abhaengigkeiten }}
       probe: ${{ steps.umfang.outputs.probe }}
+      plattform: ${{ steps.umfang.outputs.plattform }}
+      unit_teile: ${{ steps.umfang.outputs.unit_teile }}
     steps:
       - uses: actions/checkout@v7
         if: github.event_name == 'pull_request'
@@ -89,17 +107,24 @@ jobs:
           STAND: ${{ github.event.pull_request.head.sha }}
         run: |
           if [ -z "$STAND" ]; then
-            printf 'code=true\nabhaengigkeiten=true\nprobe=true\n' >> "$GITHUB_OUTPUT"
+            printf 'code=true\nabhaengigkeiten=true\nprobe=true\nplattform=true\n' >> "$GITHUB_OUTPUT"
           else
             git diff --name-only "$BASIS...$STAND" | node scripts/quality/ci-umfang.mjs | tee -a "$GITHUB_OUTPUT"
           fi
+      - uses: ./.github/actions/setup
+        if: steps.umfang.outputs.code == 'false'
+      - run: npm run format:check
+        if: steps.umfang.outputs.code == 'false'
+      - run: node scripts/quality/doku.mjs
+        if: steps.umfang.outputs.code == 'false'
 
   # ESLint allein: Mit den TypeScript-Projekten braucht es gut 5 Minuten, so lange wie die Unit-Tests daneben. Kein
-  # --cache: Die Regeln sind typbasiert, ein Cache sähe Änderungen an Typen in anderen Dateien nicht.
+  # --cache: Die Regeln sind typbasiert, ein Cache sähe Änderungen an Typen in anderen Dateien nicht. Im Entwurf prüft das
+  # erste Tor nur die geänderten Dateien.
   eslint:
     name: ESLint (Linux)
     needs: [schnellpruefung, umfang]
-    if: needs.umfang.outputs.code == 'true'
+    if: needs.umfang.outputs.code == 'true' && !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
@@ -121,7 +146,7 @@ jobs:
   unit:
     name: Unit-Tests (Linux, ${{ matrix.teil }}/3)
     needs: [schnellpruefung, umfang]
-    if: needs.umfang.outputs.code == 'true'
+    if: needs.umfang.outputs.code == 'true' && !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     strategy:
@@ -145,12 +170,41 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+  # Die Unit-Tests eines Entwurfs (testarchitektur/99): nur die von der Änderung gegen die Basis betroffenen, bei Abhängigkeiten
+  # und Testkonfiguration alle; ohne Coverage. `umfang` legt die Zahl der Teile fest (höchstens zwei). Mit Geschichte,
+  # damit die Basis da ist, ohne Inhalte alter Dateien.
+  unit-entwurf:
+    name: Betroffene Unit-Tests (Linux, ${{ matrix.teil }}/${{ strategy.job-total }})
+    needs: [schnellpruefung, umfang]
+    if: needs.umfang.outputs.code == 'true' && github.event.pull_request.draft
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        teil: ${{ fromJSON(needs.umfang.outputs.unit_teile) }}
+    env:
+      TZ: Etc/UTC
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          filter: blob:none
+      - uses: ./.github/actions/setup
+      - run: node scripts/quality/unit-entwurf.mjs "$BASIS" "$TEIL/$TEILE"
+        shell: bash
+        env:
+          BASIS: origin/${{ github.base_ref }}
+          TEIL: ${{ matrix.teil }}
+          TEILE: ${{ strategy.job-total }}
+
   # Führt die Blob-Berichte der Teile zusammen: das Ergebnis aller Tests, coverage/coverage-final.json wie vorher aus
   # `npm test` und die Coverage-Schwellen (quality/31). Startet nur nach drei grünen Teilen.
   coverage:
     name: Coverage und fallow (Linux)
     needs: [schnellpruefung, umfang, unit]
-    if: needs.umfang.outputs.code == 'true'
+    if: needs.umfang.outputs.code == 'true' && !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
@@ -211,7 +265,11 @@ jobs:
   node26:
     name: Typprüfung und Unit-Tests (Linux, Node 26)
     needs: [schnellpruefung, umfang]
-    if: github.event_name != 'pull_request' || needs.umfang.outputs.abhaengigkeiten == 'true'
+    if: >-
+      !cancelled() && needs.umfang.result == 'success' &&
+      (needs.schnellpruefung.result == 'success' || inputs.teil == 'nacht') &&
+      github.event_name != 'push' && (github.event_name != 'pull_request' ||
+      (!github.event.pull_request.draft && needs.umfang.outputs.abhaengigkeiten == 'true'))
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
@@ -229,7 +287,7 @@ jobs:
       - run: npx vitest run
 
   # Die Linux-E2E jedes Pull Requests (ADR 0023): bereit die ganze Suite samt Paket, im Entwurf nur die Specs, die der
-  # Diff gegen die Basis berührt (testarchitektur/65), damit „CI grün“ auch dort die E2E einschließt. Nachts und von Hand läuft
+  # Diff gegen die Basis berührt (testarchitektur/65), in höchstens zwei Teilen. Nachts und von Hand läuft
   # sie in electron-e2e.yml.
   e2e:
     name: E2E (Linux)
@@ -251,7 +309,10 @@ jobs:
   probe-liste:
     name: Probe-Liste
     needs: [schnellpruefung, umfang]
-    if: needs.umfang.outputs.probe == 'true'
+    if: >-
+      !cancelled() && needs.umfang.outputs.probe == 'true' &&
+      (needs.schnellpruefung.result == 'success' || inputs.teil == 'nacht') &&
+      github.event_name != 'push' && !github.event.pull_request.draft
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -272,7 +333,7 @@ jobs:
   probe-entfernen:
     name: Probe Entfernen (${{ matrix.id }})
     needs: [schnellpruefung, umfang, probe-liste]
-    if: needs.umfang.outputs.probe == 'true'
+    if: ${{ !cancelled() && needs.probe-liste.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
@@ -288,15 +349,17 @@ jobs:
       - uses: ./.github/actions/setup
       - run: npm run probe:remove -- ${{ matrix.id }}
 
-  # Pflichtprüfung im Ruleset von main. Übersprungene Jobs (Doku, Node 26 ohne neue Abhängigkeiten) zählen als
-  # bestanden; rot wird das Tor bei `failure` oder `cancelled`. Die Teile der Unit-Tests stehen als ein Ergebnis in
+  # Ein Job mit zwei Namen (testarchitektur/99): „CI grün“ gibt den Merge frei, „Entwurf grün“ nie. Nicht zwei Jobs, von denen
+  # einer übersprungen wird: GitHub wertet eine übersprungene Pflichtprüfung als bestanden. `draft` stammt aus dem Ereignis,
+  # das den Lauf auslöste; auch ein Neustart eines Entwurfslaufs meldet darum „Entwurf grün“. Übersprungene Jobs (Doku,
+  # Node 26 ohne neue Abhängigkeiten, im Entwurf Coverage und ESLint) zählen als bestanden; rot wird das Tor bei `failure` oder `cancelled`. Die Teile der Unit-Tests stehen als ein Ergebnis in
   # `needs.unit`: `failure`, sobald ein Teil rot ist (dann ist der Sammeljob übersprungen). macOS und Windows stehen
   # nicht in `needs`: Sie beraten.
   gruen:
-    name: CI grün
-    needs: [schnellpruefung, umfang, eslint, unit, coverage, build, node26, e2e]
-    # In den Teilen windows und macos gibt es keine Linux-Prüfung zusammenzufassen.
-    if: ${{ !cancelled() && inputs.teil != 'windows' && inputs.teil != 'macos' }}
+    name: ${{ github.event.pull_request.draft && 'Entwurf grün' || 'CI grün' }}
+    needs: [schnellpruefung, umfang, eslint, unit, unit-entwurf, coverage, build, node26, e2e]
+    # In den Teilen windows, macos und nacht gibt es keine Linux-Prüfung zusammenzufassen.
+    if: ${{ !cancelled() && inputs.teil != 'windows' && inputs.teil != 'macos' && inputs.teil != 'nacht' }}
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
@@ -309,19 +372,19 @@ jobs:
             *" failure "* | *" cancelled "*) echo "::error::Mindestens eine Linux-Prüfung ist rot."; exit 1 ;;
           esac
 
-  # Je System ein Job: was nur dort gilt (Pfade, Tasten, Prozessbaum, ConPTY, Paket); die Unit-Tests unter Windows
-  # nebenan in „Plattform-Tests“.
+  # Je System ein Job: was nur dort gilt (Pfade, Tasten, Prozessbaum, ConPTY, Paket). In den Teilen windows und macos
+  # (vor einem Release, wöchentlich) statt der Plattform-Suite alle Unit-Tests, unter Windows nebenan in „Plattform-Tests“.
   plattform:
     name: Plattform (${{ matrix.platform }})
     needs: [schnellpruefung, umfang]
-    # Nicht beim Push auf main (das deckt der nächtliche Lauf), nicht bei Entwürfen und nicht bei reiner Doku.
-    # Die Schnellprüfung muss grün sein; übersprungen ist sie nur in den Teilen windows und macos (siehe dort). Darum
-    # `!cancelled()` statt des impliziten `success()`, das bei einem übersprungenen `needs` nicht startete.
+    # Nicht beim Push auf main (das deckt der nächtliche Lauf), nicht bei Entwürfen, im bereiten Pull Request nur bei
+    # passenden Pfaden (testarchitektur/104). Die Schnellprüfung muss grün sein; übersprungen ist sie nur bei reiner Doku und in
+    # den Teilen windows, macos und nacht (siehe dort). Darum `!cancelled()` statt des impliziten `success()`, das bei einem übersprungenen `needs` nicht startete.
     if: >-
       !cancelled() && needs.umfang.result == 'success' &&
       (needs.schnellpruefung.result == 'success' || needs.schnellpruefung.result == 'skipped') &&
       inputs.teil != 'linux' && github.event_name != 'push' && (github.event_name != 'pull_request' ||
-      (!github.event.pull_request.draft && needs.umfang.outputs.code == 'true'))
+      inputs.teil == 'nacht' || (!github.event.pull_request.draft && needs.umfang.outputs.plattform == 'true'))
     strategy:
       fail-fast: false
       # Im Teil windows oder macos nur dieses System, sonst beide. Runner und Paket hängen am System statt an
@@ -350,11 +413,16 @@ jobs:
       - run: npm run native:job-object
         if: matrix.platform == 'windows'
         timeout-minutes: 3
+      # Was vom System abhängt (testarchitektur/103); in den Teilen windows und macos stehen diese Dateien in allen Unit-Tests.
+      - run: npx vitest run --project platform
+        if: inputs.teil != 'windows' && inputs.teil != 'macos'
+        timeout-minutes: 10
       # Ohne Coverage: Sie wertet nur Linux aus, und sie kostet hier 20 bis 40 % mehr Zeit. Unter Windows fahren die
       # Tests in „Plattform-Tests“ in zwei Teilen nebenan (testarchitektur/72); macOS bleibt ein Job (Kopfkommentar).
       - run: npx vitest run
-        if: matrix.platform == 'macos'
-        timeout-minutes: 15
+        if: inputs.teil == 'macos'
+        # Bei über 3.100 Testdateien erreichten zwei Läufe die SSR-Tests erst an der 15-Minuten-Grenze.
+        timeout-minutes: 25
       # Echtes node-pty (testarchitektur/54); unter Windows überspringt die Suite die Linux- und macOS-Fälle.
       - run: npm run test:pty
         timeout-minutes: 10
@@ -367,17 +435,14 @@ jobs:
         timeout-minutes: 3
 
   # Die Unit- und Komponententests unter Windows in zwei Teilen neben „Plattform (windows)“ (testarchitektur/72; vorher in
-  # dessen Job, 445 s). Ohne Coverage und ohne Blob: Es gibt nichts zusammenzuführen. Dieselben Bedingungen wie
-  # „Plattform“, im Teil macos und im Teil linux nicht. Sie brauchen das Addon für das Job-Objekt nicht: Die Unit-Tests
+  # dessen Job, 445 s). Ohne Coverage und ohne Blob: Es gibt nichts zusammenzuführen. Nur im Teil windows, also
+  # vor einem Release und wöchentlich (testarchitektur/104). Sie brauchen das Addon für das Job-Objekt nicht: Die Unit-Tests
   # laden es nicht (Fakes), nur der PTY-Test und das Paket.
   plattform-tests:
     name: Plattform-Tests (windows, ${{ matrix.teil }}/2)
     needs: [schnellpruefung, umfang]
     if: >-
-      !cancelled() && needs.umfang.result == 'success' &&
-      (needs.schnellpruefung.result == 'success' || needs.schnellpruefung.result == 'skipped') &&
-      inputs.teil != 'linux' && inputs.teil != 'macos' && github.event_name != 'push' &&
-      (github.event_name != 'pull_request' || (!github.event.pull_request.draft && needs.umfang.outputs.code == 'true'))
+      !cancelled() && needs.umfang.result == 'success' && inputs.teil == 'windows'
     strategy:
       fail-fast: false
       matrix:

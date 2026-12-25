@@ -120,7 +120,7 @@ it('lässt einen kaputten Eintrag in der Übersicht aus, ohne die anderen Ticket
   if ('reason' in result) return
   expect(result.entries.map((entry) => entry.path)).toEqual([path])
   expect(restart().change(root, other, create, 'human')).toEqual({ reason: 'invalid' })
-  expect(profile().read(APP_FILES.reviewNotes)).toHaveProperty([broken], { notes: 'kaputt' })
+  expect(profile().read(APP_FILES.reviewNotes)).toMatchObject({ ok: true, value: { [broken]: { notes: 'kaputt' } } })
 })
 
 it('legt eine Notiz mit derselben ID auch bei wiederholtem Anlegen nur einmal an', () => {

@@ -1,0 +1,5 @@
+Minimap halted your work midway and is now resuming it. Your task is unchanged. Subagents and commands that were running at that moment have ended; a report from them only says that they were cut off. Start again what you still need.
+
+1. Before you change anything, check the state of the worktree: `git status`, an unfinished merge or rebase, uncommitted files, the latest commits and what is already pushed.
+2. The result of your last command may be missing. Find out whether it took effect before you repeat it.
+3. Do not discard any work. Then continue where you left off and finish the task.

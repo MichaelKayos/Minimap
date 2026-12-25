@@ -68,6 +68,9 @@ export const nativeChat = {
   },
   interrupting: 'Auftrag wird unterbrochen …',
   reconnecting: 'Verbindung wird geprüft …',
+  /** Das Konto ist jetzt anders angemeldet als beim Beginn des Chats (mehrere-konten/20). */
+  loginChanged: 'Das Konto ist jetzt anders angemeldet als zu Beginn dieses Chats.',
+  acceptLogin: 'Mit neuer Anmeldung fortsetzen',
   accountChanged: 'Melde dich zum Fortsetzen mit dem ursprünglichen Konto an.',
   threadMissing: 'Der Anbieter findet die ursprüngliche Session nicht. Der gespeicherte Verlauf bleibt lesbar.',
   folderMissing: 'Der ursprüngliche Arbeitsordner fehlt oder wurde ersetzt.',
@@ -168,7 +171,7 @@ export const nativeChat = {
   completed: 'Auftrag abgeschlossen',
   interrupted: 'Auftrag unterbrochen',
   claudeExpired:
-    'Die Anmeldung bei Claude Code ist abgelaufen. Führe „claude auth login --claudeai“ im Terminal aus und versuche den Auftrag erneut.',
+    'Die Anmeldung bei Claude Code ist abgelaufen. Melde das Konto unter Einstellungen → Konten an und versuche den Auftrag erneut.',
   failed: 'Auftrag fehlgeschlagen',
   // Die Enden eines Laufs der eigenen Schleife von Ollama (ollama-integration/06, G7, G18, G27).
   runEnds: {

@@ -11,6 +11,7 @@ import type { BoardConfig } from '@src/main/ports/board-config'
 import { saveWorkflowConfig, workflowDefaults } from '@src/main/workflow/config-store'
 import { readRepoConfig, workflowConfigState, writeRepoConfig } from '@src/main/workflow/repo-config'
 import { repoConfigText } from '@src/shared/workflow/repo-config'
+import { failingAppData } from '@tests/fakes/app-data'
 import { config, counter, environment, put, temp, useWorkflowEnvironment } from './workflow.testutil'
 
 useWorkflowEnvironment()
@@ -26,6 +27,17 @@ describe('Konfiguration im Repository (workflow-board/41)', () => {
     })
     expect((await workflowConfigState(local(), environmentFiles, environment, 'de')).hash).toBeUndefined()
   })
+
+  it.each(['io', 'corrupt', 'unsupported-version'] as const)(
+    'gilt mit unlesbarer lokaler Datei (%s) die Vorgabe, statt zu scheitern (daten-und-persistenz/03)',
+    async (read) => {
+      const unreadable = jsonBoardConfig(failingAppData({ read }))
+      expect(await workflowConfigState(unreadable, environmentFiles, environment, 'de')).toEqual({
+        source: 'local',
+        config: workflowDefaults('de')
+      })
+    }
+  )
 
   it('liest .minimap/workflow.json mit denselben Prüfungen wie die lokale, auch alte Farben', async () => {
     const columns = config.columns.map((column) => (column.id === 'build' ? { ...column, color: 'amber' } : column))

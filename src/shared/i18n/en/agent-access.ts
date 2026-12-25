@@ -21,6 +21,12 @@ export const agentAccess: Messages['agentAccess'] = {
     decline: 'Decline',
     ofCount: (index, count) => `${index} of ${count}`
   },
+  suggestion: {
+    wants: (name, target) => `${name} wants to open: ${target}`,
+    ticket: 'Ticket',
+    open: 'Open',
+    dismiss: 'Dismiss'
+  },
   terms: { '15m': '15 min', '1h': '1 hour', app: 'Until quit' },
   left: (minutes) => (minutes >= 60 ? `${Math.round(minutes / 60)} h left` : `${minutes} min left`),
   untilQuit: 'until quit',

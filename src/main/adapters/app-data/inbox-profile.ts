@@ -4,33 +4,23 @@ import { roleBaseline } from '../../../shared/agent-inbox/role-review'
 import { globalTemplate } from '../../../shared/agent-inbox/exchange'
 import { inboxMemory, initialMemory } from '../../../shared/agent-inbox/view-memory'
 import { deferralsSchema } from '../../../shared/agent-inbox/inbox-search'
-import { asObject } from '../../../shared/util/as-object'
 import { APP_FILES, type AppData, type AppFile } from '../../ports/app-data'
+import { contentOf } from '../../ports/stored-content'
 import { manifest, storeSchema, type InboxProfile } from '../../ports/inbox-profile'
 
 const draftKey = (root: string, id: string) => JSON.stringify([root, id])
 const roles = (id: string): AppFile => `inbox-roles-${id}.json`
 const setup = (id: string): AppFile => `inbox-setup-${id}.json`
 const access = (id: string): AppFile => `inbox-access-${id}.json`
+/** Alle Dateien, die nur die Kennung der Inbox nennt. */
+export const inboxProfileFiles = (id: string): AppFile[] => [roles(id), setup(id), access(id)]
 
 export function jsonInbox(data: AppData): InboxProfile {
-  function put(file: AppFile, key: string, value: unknown) {
-    try {
-      return data.setKey(file, key, value) !== false
-    } catch {
-      return false
-    }
-  }
-  function lookup(file: AppFile, key: string) {
-    try {
-      return asObject(data.read(file))[key]
-    } catch {
-      return undefined
-    }
-  }
+  const put = (file: AppFile, key: string, value: unknown) => data.setKey(file, key, value).ok
+  const lookup = (file: AppFile, key: string) => contentOf(data.read(file))?.[key]
   return {
     access(id) {
-      const read = data.readChecked(access(id))
+      const read = data.read(access(id))
       if (!read.ok) return 'unavailable'
       if (read.value === undefined) return { trust: 'approval', entries: [] }
       const parsed = v.safeParse(storeSchema, read.value[id])
@@ -38,7 +28,7 @@ export function jsonInbox(data: AppData): InboxProfile {
     },
     saveAccess: (id, value) => put(access(id), id, value),
     role(id, agent) {
-      const record = data.readChecked(roles(id))
+      const record = data.read(roles(id))
       if (!record.ok) return 'unavailable'
       const item = record.value?.['agent:' + agent]
       if (item === undefined) return undefined
@@ -47,7 +37,7 @@ export function jsonInbox(data: AppData): InboxProfile {
     },
     saveRole: (id, agent, value) => put(roles(id), 'agent:' + agent, value),
     setup(id) {
-      const source = data.readChecked(setup(id))
+      const source = data.read(setup(id))
       if (!source.ok) return undefined
       const parsed = v.safeParse(manifest, source.value === undefined ? {} : source.value[id])
       return parsed.success ? parsed.output : undefined
@@ -55,14 +45,14 @@ export function jsonInbox(data: AppData): InboxProfile {
     saveSetup: (id, value) => put(setup(id), id, value),
     backup(token, source) {
       const file: AppFile = `inbox-history-${token}.json`
-      const before = data.readChecked(file)
+      const before = data.read(file)
       if (!before.ok) return false
       if (before.value === undefined && !put(file, 'backup', source)) return false
-      const after = data.readChecked(file)
+      const after = data.read(file)
       return after.ok && JSON.stringify(after.value?.['backup']) === JSON.stringify(source)
     },
     templates() {
-      const read = data.readChecked(APP_FILES.inboxTemplates)
+      const read = data.read(APP_FILES.inboxTemplates)
       if (!read.ok) return undefined
       if (read.value === undefined) return []
       const parsed = v.safeParse(v.array(globalTemplate), read.value['items'])
@@ -70,7 +60,7 @@ export function jsonInbox(data: AppData): InboxProfile {
     },
     saveTemplates: (items) => put(APP_FILES.inboxTemplates, 'items', items),
     background(id) {
-      const read = data.readChecked(APP_FILES.inboxBackground)
+      const read = data.read(APP_FILES.inboxBackground)
       return read.ok ? read.value?.[id] === true : undefined
     },
     setBackground: (id, enabled) => put(APP_FILES.inboxBackground, id, enabled),
@@ -85,7 +75,7 @@ export function jsonInbox(data: AppData): InboxProfile {
     },
     setDeferrals: (root, entries) => put(APP_FILES.inboxDeferrals, root, entries),
     hasDraft(root, id) {
-      const read = data.readChecked(APP_FILES.inboxDrafts)
+      const read = data.read(APP_FILES.inboxDrafts)
       return !read.ok || Object.hasOwn(read.value ?? {}, draftKey(root, id))
     },
     draft(root, id) {

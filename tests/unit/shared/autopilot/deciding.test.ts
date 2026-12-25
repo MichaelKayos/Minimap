@@ -87,4 +87,34 @@ describe('Autopilot-Lauf, der auf eine Entscheidung wartet (Q94)', () => {
     const [seen] = observedRuns([run], look({ tickets: [reviewed], deciding: ['s-01'] }))
     expect(seen).toMatchObject({ result: 'in-review', end: 2_000 })
   })
+
+  it('eine nicht gesendete Entscheidung nennt ihren Grund, bis die Session wieder arbeitet (cli-aufrufe/53)', () => {
+    const unsent = [{ id: 'release-1', sessionId: 's-01', failure: 'flag-unknown' as const }]
+    const waiting = observedRuns([run], look({ deciding: ['s-01'], unsent }))
+    expect(waiting[0]?.failure).toBeUndefined()
+    const seen = observedRuns(waiting, look({ unsent }))
+    expect(seen[0]).toMatchObject({ result: 'needs-you', failure: 'flag-unknown' })
+    expect(observedRuns(seen, look({ unsent }))[0]).toMatchObject({ result: 'stuck', failure: 'flag-unknown' })
+    for (const status of ['running', 'needs-you'] as const) {
+      const waitingFor = status === 'needs-you' ? 'permission prompt' : undefined
+      const [working] = observedRuns(seen, look({ unsent, sessions: [{ ...stopped, status, waitingFor }] }))
+      expect(working).toMatchObject({ result: status })
+      expect(working?.failure).toBeUndefined()
+    }
+  })
+
+  // So listet Claude Code eine Session, deren Zug mit einer Frage endete: braucht dich, ohne zu sagen, wofür.
+  it('eine Session, die nur auf die Antwort wartet, verdeckt weder Warten noch Grund (agent-inbox/62, cli-aufrufe/65)', () => {
+    const sessions = [{ ...stopped, status: 'needs-you' as const }]
+    const unsent = [{ id: 'release-1', sessionId: 's-01', failure: 'flag-unknown' as const }]
+    const waiting = observedRuns([run], look({ sessions, deciding: ['s-01'] }))
+    expect(waiting[0]).toMatchObject({ result: 'deciding' })
+    const seen = observedRuns(waiting, look({ sessions, unsent }))
+    expect(seen[0]).toMatchObject({ result: 'needs-you', failure: 'flag-unknown' })
+    expect(observedRuns(seen, look({ sessions, unsent }))).toEqual(seen)
+    const asking = [{ ...sessions[0]!, waitingFor: 'permission prompt' }]
+    expect(observedRuns(waiting, look({ sessions: asking, deciding: ['s-01'] }))[0]).toMatchObject({
+      result: 'needs-you'
+    })
+  })
 })

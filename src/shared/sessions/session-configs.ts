@@ -1,5 +1,5 @@
 /**
- * Welche Session ihre eigene Datei für `--mcp-config` hat (Studio-Werkzeug, `minimap-interactions`), als Daten einer
+ * Welche Session ihre eigene Datei für `--mcp-config` hat (Studio-Werkzeug, `minimap`), als Daten einer
  * Datei der App-Daten: die jüngsten `limit` Sessions. Unlesbares fällt beim Lesen weg.
  */
 import * as v from 'valibot'

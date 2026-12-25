@@ -1,7 +1,8 @@
 /** Anfragen des Bereichs Neue Session. */
 import { DEFAULT_PROVIDER_ID, type AgentProviderId } from '../../../shared/agent-provider'
+import { isClaudeInstance } from '../../../shared/accounts/instance'
 import type { AbsolutePath } from '../../../shared/brands'
-import { messages } from '../../../shared/i18n/current'
+import { refusalFailure } from '../../../shared/cli-calls/refusal'
 import { newSession } from '../../../shared/contract/new-session'
 import {
   models,
@@ -10,13 +11,14 @@ import {
   type NewSessionRequest,
   type WorktreeForm
 } from '../../../shared/new-session'
+import type { UnattendedAccount } from '../../ports/unattended-account'
 import type { ProviderStatusKeeper } from '../../claude-check'
 import type { Settings } from '../../settings'
 import type { SessionChoices } from '../../ports/session-choices'
 import type { WindowRegistry } from '../../ports/window-registry'
 import { listFolders, resolveFolder } from '../../environment'
 import {
-  provisionChatWorktree,
+  provisionShown,
   startNewSession,
   type NewSessionDependencies,
   type RunInTerminal,
@@ -89,7 +91,11 @@ function dialogInput(
 ): StartInput {
   const choices = toChoices(request)
   // Den Arbeitsstand-Zugang (Ticket 69) merkt sich die App nie: Er gilt nur für diesen Start.
-  const access = request.workContexts && { workContexts: true as const }
+  // Auch das Konto merkt sie sich hier nicht (mehrere-konten/08).
+  const access = {
+    ...(request.workContexts && { workContexts: true as const }),
+    ...(request.account && { account: request.account })
+  }
   if (request.remember === false) return { ...choices, name: request.name, prompt: request.prompt, ...access }
   const failure = rememberChoices(sessionChoices, environmentPath, choices)
   if (failure) log.error('Wahl für den Schnellstart merken', failure.reason)
@@ -108,6 +114,12 @@ function quickStartInput(
   const resolved = quickProvider(choices, settings, providersStatus)
   if (!resolved || resolved === choices.providerId) return choices
   return providerChoices(choices, resolved)
+}
+/** Ein Start von Claude ohne Wahl eines Kontos nimmt das Standardkonto des Ordners (mehrere-konten/08). */
+function inAccount(input: StartInput, standard: () => ReturnType<UnattendedAccount['of']>): StartInput | undefined {
+  if (input.account || !isClaudeInstance(input.providerId ?? DEFAULT_PROVIDER_ID)) return input
+  const account = standard()
+  return account ? { ...input, account } : undefined
 }
 function quickProvider(
   choices: NewSessionChoices,
@@ -143,7 +155,9 @@ export interface NewSessionRouteDependencies extends NewSessionDependencies {
   providersStatus?: Pick<ProviderStatusKeeper, 'status'>
   platform: NewSessionDependencies['platform'] & Pick<HostPlatform, 'shellVariables'>
   /** Der Startdienst für den Start im Terminal (`claude.terminal`, cli-aufrufe/03). */
-  claudeCalls: Pick<CliCalls, 'terminal'>
+  claudeCalls: Pick<CliCalls, 'prepare' | 'terminal' | 'forAccount'>
+  /** Das Konto für einen Start ohne Kontowahl, etwa den Schnellstart (mehrere-konten/08). */
+  unattendedAccount: Pick<UnattendedAccount, 'of'>
   data: NewSessionDependencies['data'] & Pick<ClaudeData, 'settingsVariables' | 'claudeDefaults'>
   pty: PtyPort
   terminals: NewSessionDependencies['terminals'] & Pick<Terminals, 'openStartTerminal' | 'stopStartTerminal' | 'close'>
@@ -189,17 +203,13 @@ export function routeNewSession(router: AppRouter, dependencies: NewSessionRoute
   let shellVariables: Promise<Record<string, string | undefined>> | undefined
   const cancels = startCancels()
   return router.area(newSession, {
-    // Ein Paket braucht eine Arbeitskopie, aber weder Anbieter noch Startfreigabe für eine Session.
-    packageWorktree: async ({ title }, sender) => {
+    // Arbeitskopie ohne Session für ein Paket oder einen im Verlauf gewählten Commit.
+    packageWorktree: async (input, sender) => {
       const root = environmentPathOf(sender)
       const form = await dependencies.worktrees.form(root, {})
       if (form.unavailable || !form.base || !windowStillIn(dependencies.registry, sender, root)) return { ok: false }
-      const result = await dependencies.worktrees.create(root, {
-        kind: 'new',
-        base: form.base,
-        short: form.short,
-        packageTitle: title
-      })
+      const request = 'title' in input ? { base: form.base, short: form.short, packageTitle: input.title } : input
+      const result = await dependencies.worktrees.create(root, { kind: 'new', ...request })
       if ('reason' in result)
         return result.reason === 'incomplete' ? { ok: false, incomplete: result.worktree } : { ok: false }
       return { ok: true, path: result.path, branch: result.branch, base: result.base }
@@ -210,22 +220,9 @@ export function routeNewSession(router: AppRouter, dependencies: NewSessionRoute
         windowStillIn(dependencies.registry, sender, root) &&
         path === worktree.expected.path &&
         !!dependencies.chatAllowed?.(root, path, providerId)
-      if (!permitted(worktree.expected.path))
-        return { ok: false, failure: { kind: 'invalid-input', message: messages().failures.common.executionDenied } }
       const running = cancels.begin(sender, requestId)
       try {
-        const form = await dependencies.worktrees.form(root, { ticket: worktree.ticket, feature: worktree.feature })
-        if (!form.bases.includes(worktree.base) || !permitted(worktree.expected.path) || running.signal.aborted)
-          return {
-            ok: false,
-            failure: {
-              kind: 'invalid-input',
-              message: messages().failures.newSession.worktreeFailed(
-                messages().failures.newSession.worktreeReasons.unavailable
-              )
-            }
-          }
-        return await provisionChatWorktree(dependencies, root, worktree, sender, running.signal, permitted)
+        return await provisionShown(dependencies, root, { worktree, page: sender, signal: running.signal, permitted })
       } finally {
         running.end()
       }
@@ -234,14 +231,16 @@ export function routeNewSession(router: AppRouter, dependencies: NewSessionRoute
       timeOperation('sessions:start', async () => {
         const path = environmentPathOf(sender)
         // Ohne `await` vor einer Eingabe aus dem Dialog: Sie ist schon vollständig.
-        const input = request
+        const chosen = request
           ? dialogInput(dependencies, path, request, sender)
           : quickStartInput(await startChoices(sessionChoices, files, path), dependencies)
+        const input = inAccount(chosen, () => dependencies.unattendedAccount.of(path))
+        if (!input) return { ok: false, failure: refusalFailure('account-missing') }
         const viaTerminal: RunInTerminal | undefined =
           terminal &&
-          ((call, cwd, stop, env) =>
+          ((call, cwd, stop, env, account) =>
             runInStartTerminal(
-              claudeCalls,
+              (account && claudeCalls.forAccount?.(account)) || claudeCalls,
               call,
               cwd,
               { size: terminal, connection },

@@ -44,11 +44,14 @@ nordlicht(({ openProject }) => {
         await expect(byRole('heading', 'Erste Frage', conversation('Erste Frage'))).toBeVisible()
       })
 
-      await test.step('Im Feld „Nachricht“ „Zweite Frage“, Strg+Enter', async () => {
+      await test.step('Im Feld „Nachricht“ „Zweite Frage“, Priorität „Dringend“, Strg+Enter', async () => {
         const field = byRole('textbox', 'Nachricht')
         await field.fill('Zweite Frage')
+        await byRole('combobox', 'Priorität').selectOption('Dringend')
         await field.press('Control+Enter')
-        await expect(conversation('Erste Frage')).toContainText('Zweite Frage')
+        const sent = conversation('Erste Frage').getByRole('article').filter({ hasText: 'Zweite Frage' }).first()
+        await expect(sent).toContainText('Dringend')
+        await expect(byRole('combobox', 'Priorität')).toHaveValue('normal')
       })
 
       await test.step('Der neue Chat-Ordner hat beide Nachrichten von human:owner', async () => {
@@ -60,6 +63,7 @@ nordlicht(({ openProject }) => {
           })
           .toBe(true)
         expect(await chatText(created ?? '')).toMatch(/from: human:owner/)
+        expect((await chatText(created ?? '')).match(/^priority: .*$/gm)).toEqual(['priority: urgent'])
       })
     })
   })

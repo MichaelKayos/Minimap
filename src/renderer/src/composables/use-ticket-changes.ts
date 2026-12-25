@@ -6,7 +6,7 @@ import { withoutReviewArtifacts } from '../../../shared/git/review-artifacts'
 import type { Ticket } from '../../../shared/workflow/model'
 import { api } from '../app/api'
 import { useWorkflowSessionsStore } from '../stores/workflow-sessions'
-import { useWorktreesStore } from '../stores/worktrees'
+import { useRepositoryState } from './use-repository-state'
 import { useFileAcceptance } from './use-file-acceptance'
 import { m } from './use-i18n'
 
@@ -62,11 +62,11 @@ async function readDetails(path: string) {
 
 /** Eigener Lesestand pro Ticketansicht, unabhängig vom Worktree unter dem Session-Raster. */
 export function useTicketSummary(ticket: () => Ticket | undefined) {
-  const store = useWorktreesStore()
+  const { worktrees: repositoryTrees } = useRepositoryState()
   const sessions = useWorkflowSessionsStore()
   const worktrees = computed(() => {
     const value = ticket()
-    return value ? ticketWorktrees(value, store.worktrees, sessions.findSession) : []
+    return value ? ticketWorktrees(value, repositoryTrees.value, sessions.findSession) : []
   })
   const choice = ref('')
   const selected = computed(() =>
@@ -113,7 +113,7 @@ export function useTicketSummary(ticket: () => Ticket | undefined) {
     { flush: 'sync' }
   )
   watch(
-    [selected, () => ticket()?.path, () => store.worktrees, () => worktrees.value.length, read] as const,
+    [selected, () => ticket()?.path, repositoryTrees, () => worktrees.value.length, read] as const,
     async ([tree], _, cleanup) => {
       let live = true
       cleanup(() => {

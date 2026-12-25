@@ -45,7 +45,7 @@ function imageUrl(): string {
   return IMAGE_SCHEME + '://' + id + '/'
 }
 
-/** In Textwerten, Kommentaren und Verarbeitungsanweisungen sind auch ] und > gewöhnlicher Text. */
+/** In Textwerten, Kommentaren und Verarbeitungsanweisungen sind auch `]` und `>` gewöhnlicher Text. */
 function literalEnd(text: string, offset: number): string | undefined {
   const mark = text[offset]
   if (mark === '"' || mark === "'") return mark

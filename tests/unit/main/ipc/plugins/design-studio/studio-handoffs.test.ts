@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { environmentFiles } from '@src/main/adapters/node-files/text-files'
+import { createConnectionScopes } from '@src/main/page/connection-scope'
 import { routeStudioHandoffs } from '@src/main/ipc/plugins/design-studio/studio-handoffs'
 import type { AppData, AppFile } from '@src/main/ports/app-data'
 import type { WindowConnection as Page } from '@src/main/ports/connection'
@@ -24,14 +25,14 @@ const session = sid('kunde-1')
 function memoryAppData(): AppData {
   const stored = new Map<AppFile, unknown>()
   return {
-    read: (file) => stored.get(file),
-    inspect: vi.fn(),
     removeHistoryVersion: vi.fn(),
-    readChecked: (file) => ({ ok: true, value: stored.get(file) as Record<string, unknown> | undefined }),
-    setKey: () => {},
+    read: (file) => ({ ok: true, value: stored.get(file) as Record<string, unknown> | undefined }),
+    setKey: () => ({ ok: true }),
     update: (file, change) => {
       const next = change(stored.get(file))
-      if (next !== undefined) stored.set(file, JSON.parse(JSON.stringify(next)))
+      if (next === undefined) return { ok: false, reason: 'unchanged' }
+      stored.set(file, JSON.parse(JSON.stringify(next)))
+      return { ok: true }
     }
   }
 }
@@ -40,13 +41,16 @@ describe('Route der Aufträge', () => {
   let directory: string
   let env: AbsolutePath | undefined
   const page = fakePage(1)
+  const watcher = fakeFileWatcher()
+  const scopes = createConnectionScopes(vi.fn())
   let routes: { dispose(): void } | undefined
 
   function setUp() {
     return routeHarness<Page>((router) => {
       routes = routeStudioHandoffs(router, {
         files: environmentFiles,
-        watcher: fakeFileWatcher(),
+        watcher,
+        scopeOf: scopes.scopeOf,
         studioProfile: jsonStudio(memoryAppData()),
         registry: { environmentOf: () => (env ? ({ path: env } as never) : null) },
         // Die Session läuft: Der Auftrag wartet, getippt wird nichts.
@@ -102,6 +106,16 @@ describe('Route der Aufträge', () => {
     expect(snapshots().at(-1)?.handoffs).toMatchObject([{ id, state: 'waiting', notes: [note] }])
     expect(await route.call(studioHandoffs.hold, { id }, page)).toEqual({ ok: true, state: 'held' })
     expect(snapshots().at(-1)?.handoffs).toMatchObject([{ id, state: 'held' }])
+  })
+
+  it('schließt das Fenster, endet auch der Wächter: Er hielte den Ordner sonst bis zum Ende der App fest', async () => {
+    const route = setUp()
+    await route.call(studioHandoffs.show, undefined, page)
+    await route.call(studioHandoffs.show, undefined, page)
+    const folder = join(env!, '.minimap/studio/handoffs')
+    await vi.waitFor(() => expect(watcher.at(folder)).toBeDefined())
+    scopes.endScopeOf(page)
+    expect(watcher.at(folder)).toBeUndefined()
   })
 
   it('ohne Umgebung: no-environment', async () => {

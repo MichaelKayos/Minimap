@@ -6,6 +6,7 @@
  * Kein Import mit Node oder Vue: ESLint lädt den Vertrag samt dieser Datei über `runnerImport` (`eslint.config.js`).
  */
 import type * as v from 'valibot'
+import type { AgentOperation } from '../agent-api/define-operation'
 import type { AppMenuState, AppSubmenu } from '../app-menu-commands'
 import type { KeySpec } from '../command-keys'
 import type { Entry } from '../contract/define'
@@ -27,6 +28,28 @@ type PluginIntercepts = { readonly [L in InterceptLevel]?: { readonly reasons: r
 
 /** Ein Teil des Katalogs: Text, Funktion oder tiefer. */
 export type CatalogPart = Readonly<Record<string, unknown>>
+
+/** Der eigene Katalog einer Erweiterung in beiden Sprachen; `en` hat die Form von `de` (Q19). */
+export interface PluginCatalog<M> {
+  readonly de: M
+  readonly en: NoInfer<M>
+}
+
+/** Die Texte einer Kern-Erweiterung (`<id>/messages.ts`): prüft, dass `en` die Form von `de` hat. */
+export const pluginMessages = <M extends CatalogPart>(messages: PluginCatalog<M>): PluginCatalog<M> => messages
+
+declare const catalog: unique symbol
+
+/** Nur der Typ des eigenen Katalogs, ohne Text. */
+interface CatalogType<M> {
+  readonly [catalog]?: M
+}
+
+/**
+ * Sagt den Daten einer Kern-Erweiterung den Typ ihres Katalogs, ohne ihn zu laden (performance/10):
+ * `catalog: catalogType<typeof canvasMessages>()` mit `import type` aus `./messages`.
+ */
+export const catalogType = <T extends { readonly de: CatalogPart }>(): CatalogType<T['de']> => ({})
 
 /**
  * Woher eine Erweiterung kommt. Nur Nutzer-Erweiterungen bekommen Namensräume (`nameIn`); sie entstehen allein aus
@@ -86,7 +109,12 @@ interface PluginUiCommand<M, Pages extends string = string> {
 }
 
 /** Eine Hauptseite: ihr Name ist die Ansicht. */
-export interface PluginPage {
+export interface PluginPage<M = CatalogPart> {
+  /**
+   * Ihr Name, etwa im Titel ihres Tabs (app-rahmen/92); liest nur den eigenen Katalog. Ohne Angabe nennt ihn ein
+   * Ribbon-Bereich mit dieser Seite, sonst das Wort „Seite“.
+   */
+  title?(m: M): string
   /** Strg+F nimmt den Filter der Seite (suche/07). */
   filter?: true
   /** Die Seite erfährt, ob sie verdeckt ist. */
@@ -117,9 +145,15 @@ type PluginRibbonArea<M, Page extends string> = {
   titleKey?: string
   /**
    * Ein „+“ in seiner Kopfzeile (erweiterungen/30) mit diesem Namen: Es öffnet das Menü seiner Liste
-   * (`showAddMenu(opener)` und `addMenu` der Liste aus `sidebarLists`). Ohne Angabe hat die Kopfzeile keine Aktion.
+   * (`showAddMenu(opener)` und `addMenu` der Liste aus `sidebarLists`), mit `popup: 'dialog'` statt des Menüs einen
+   * Dialog (whiteboards/02). Ohne Angabe hat die Kopfzeile keines.
    */
-  add?: { title(m: M): string }
+  add?: { title(m: M): string; popup?: 'dialog' }
+  /**
+   * Eine Lupe in seiner Kopfzeile, vor dem „+“, mit diesem Namen (whiteboards/08): Sie öffnet und schließt die Suche
+   * seiner Liste (`search` der Liste aus `sidebarLists`: `{ open, toggle }`).
+   */
+  search?: { title(m: M): string }
 } & (
   | {
       /** Hat eine Übersichtsseite: `page`, eine Seite der Erweiterung; zeigt der Hauptbereich sie, folgt der Bereich. */
@@ -152,7 +186,7 @@ interface PluginSpec<
   M extends CatalogPart,
   S extends Readonly<Record<string, v.GenericSchema>>,
   Cmd extends Readonly<Record<string, PluginMenuCommand<M, keyof P & string>>>,
-  P extends Readonly<Record<string, PluginPage>>,
+  P extends Readonly<Record<string, PluginPage<M>>>,
   U extends readonly string[] = readonly string[],
   UI extends Readonly<Record<string, PluginUiCommand<M, keyof P & string>>> = Readonly<
     Record<string, PluginUiCommand<M, keyof P & string>>
@@ -162,7 +196,8 @@ interface PluginSpec<
   >,
   Caps extends readonly string[] = readonly string[],
   E extends readonly PluginEvent<Id>[] = readonly PluginEvent<Id>[],
-  I extends PluginIntercepts = PluginIntercepts
+  I extends PluginIntercepts = PluginIntercepts,
+  Ops extends readonly PluginOperation<Id>[] = readonly PluginOperation<Id>[]
 > {
   /** Kleinbuchstaben, Ziffern und `-`: taugt für die CLI (Q24). */
   readonly id: Id
@@ -179,11 +214,14 @@ interface PluginSpec<
    * Preload, und die Daten lädt die Oberfläche vor dem ersten Bild (Budget des Einstiegs).
    */
   readonly contract?: C
+  /** Der Typ des eigenen Katalogs (`catalogType`): Ihn lesen `title`, `where` und `settingLabels`. */
+  readonly catalog?: CatalogType<M>
   /**
-   * Beide Sprachen Pflicht (Q19); `en` hat die Form von `de`. Bei Nutzer-Erweiterungen fällt `de` Text für Text auf
-   * `en` zurück (`manifestToPlugin`).
+   * Die Texte einer Nutzer-Erweiterung aus ihrem Manifest; `de` fällt Text für Text auf `en` zurück
+   * (`manifestToPlugin`). Kern-Erweiterungen geben sie nicht hier, sondern in `<id>/messages.ts` (Liste
+   * `./messages.ts`): Die Daten lädt die Oberfläche vor dem ersten Bild, die Texte nicht (Budget des Einstiegs).
    */
-  readonly messages: { readonly de: M; readonly en: NoInfer<M> }
+  readonly messages?: PluginCatalog<M>
   /**
    * Schema mit Vorgabe je Schlüssel; gespeichert als Schlüssel, bei Nutzer-Erweiterungen als `<id>.<schlüssel>`
    * (ihre Schemas macht `manifestToPlugin` aus dem Manifest, `settingSchemaOf`).
@@ -235,7 +273,17 @@ interface PluginSpec<
    * seinen Handler mit `workflows.intercept` an (`src/main/ipc/plugins/define.ts`).
    */
   readonly intercepts?: I
+  /**
+   * Die Operationen, die sie zur Agenten-API beiträgt (agenten-zugriff/24, ADR 0047), mit `defineOperation` wie die des
+   * Kerns und der Kennung `<id>.<verb>`. Die Handler gibt ihr Haupt-Teil (`operations`, dort Pflicht).
+   */
+  readonly operations?: Ops
+  /** Je eigenem Grund ihrer Operationen das Wort für CLI und Einstellungen; liest nur den eigenen Katalog. */
+  reasonWords?(m: M): Readonly<Record<string, string>>
 }
+
+/** Eine Operation der Kern-Erweiterung `Id`. */
+type PluginOperation<Id extends string = string> = AgentOperation & { readonly id: `${Id}.${string}` }
 
 /** Die Ebenen, auf denen `P` eingreift, und je Ebene ihre Gründe. */
 export type InterceptsOf<P extends Plugin> = NonNullable<P['intercepts']>
@@ -271,18 +319,19 @@ export function definePlugin<
   M extends CatalogPart,
   const S extends Readonly<Record<string, v.GenericSchema>>,
   const Cmd extends Readonly<Record<string, PluginMenuCommand<M, keyof P & string>>>,
-  const P extends Readonly<Record<string, PluginPage>>,
+  const P extends Readonly<Record<string, PluginPage<M>>>,
   const UI extends Readonly<Record<string, PluginUiCommand<M, keyof P & string>>>,
   const R extends Readonly<Record<string, PluginRibbonArea<M, keyof P & string>>>,
   const U extends readonly string[] = readonly [],
   const Caps extends readonly CapabilityName[] = readonly [],
   const E extends readonly PluginEvent<NoInfer<Id>>[] = readonly [],
   const I extends PluginIntercepts = Record<never, never>,
+  const Ops extends readonly PluginOperation<NoInfer<Id>>[] = readonly [],
   C extends Readonly<Record<string, ContractArea>> = Record<never, never>
 >(
-  spec: PluginSpec<Id, 'core', C, M, S, Cmd, P, U, UI, R, Caps, E, I>
-): Defined<Id, C, M, S, Cmd, P, U, UI, R, Caps, E, I> {
-  return spec as Defined<Id, C, M, S, Cmd, P, U, UI, R, Caps, E, I>
+  spec: PluginSpec<Id, 'core', C, M, S, Cmd, P, U, UI, R, Caps, E, I, Ops>
+): Defined<Id, C, M, S, Cmd, P, U, UI, R, Caps, E, I, Ops> {
+  return spec as Defined<Id, C, M, S, Cmd, P, U, UI, R, Caps, E, I, Ops>
 }
 
 /** Was `definePlugin` liefert: Mit Vertrag ist `contract` gesetzt, ohne bleibt es offen (Kern-Erweiterungen). */
@@ -292,14 +341,15 @@ type Defined<
   M extends CatalogPart,
   S extends Readonly<Record<string, v.GenericSchema>>,
   Cmd extends Readonly<Record<string, PluginMenuCommand<M, keyof P & string>>>,
-  P extends Readonly<Record<string, PluginPage>>,
+  P extends Readonly<Record<string, PluginPage<M>>>,
   U extends readonly string[],
   UI extends Readonly<Record<string, PluginUiCommand<M, keyof P & string>>>,
   R extends Readonly<Record<string, PluginRibbonArea<M, keyof P & string>>>,
   Caps extends readonly CapabilityName[],
   E extends readonly PluginEvent<Id>[],
-  I extends PluginIntercepts
-> = PluginSpec<Id, 'core', C, M, S, Cmd, P, U, Given<UI>, Given<R>, Caps, E, I> &
+  I extends PluginIntercepts,
+  Ops extends readonly PluginOperation<Id>[]
+> = PluginSpec<Id, 'core', C, M, S, Cmd, P, U, Given<UI>, Given<R>, Caps, E, I, Ops> &
   ([keyof C] extends [never] ? unknown : { readonly contract: C })
 
 /**

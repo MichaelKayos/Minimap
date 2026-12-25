@@ -15,6 +15,8 @@ describe('Lokaler Markdown-Index (dateien/61)', () => {
       'docs/adr/a.MD': '## Ziel',
       '.git/info/a.md': '',
       '.minimap/reviews/notes/x.md': '',
+      '.minimap/azure-devops/backlog/7.md': '# Fremder Text',
+      '.minimap/azure-devops/notiz.md': '# Eigener Text',
       'build/x.md': '',
       'dist/x.md': '',
       'src/node_modules/x.md': '',
@@ -29,12 +31,13 @@ describe('Lokaler Markdown-Index (dateien/61)', () => {
     expect(read).not.toHaveBeenCalled()
     const { documents } = await markdownOf(files, root, new ConnectionScope(vi.fn()))
     expect(documents.map((doc) => doc.path).sort()).toEqual([
+      '.minimap/azure-devops/notiz.md',
       '.scratch/a/issues/01.md',
       '.scratch/a/spec.markdown',
       'docs/adr/a.MD',
       'docs/neu.privat.md'
     ])
-    expect(read).toHaveBeenCalledTimes(6)
+    expect(read).toHaveBeenCalledTimes(7)
     expect(documents.find((doc) => doc.path.endsWith('01.md'))).toMatchObject({
       headings: [{ text: 'Eins', line: 1, level: 1 }],
       links: [

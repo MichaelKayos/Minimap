@@ -25,7 +25,13 @@ describe('readEnvironmentText', () => {
     const read = readEnvironmentText(FILE)
     expect(read).toMatchObject({
       kind: 'ok',
-      fields: { name: 'Nordlicht', docs: { product: 'PRODUCT.md' }, backlog: null, setup: ['npm install'] },
+      fields: {
+        name: 'Nordlicht',
+        docs: { product: 'PRODUCT.md' },
+        backlog: null,
+        whiteboards: null,
+        setup: ['npm install']
+      },
       invalid: []
     })
   })
@@ -34,6 +40,15 @@ describe('readEnvironmentText', () => {
     const read = readEnvironmentText('---\nname: [1, 2]\nbacklog: ../draußen\nsetup:\n  - npm ci\n---\n')
     expect(read).toMatchObject({ kind: 'ok', fields: { name: null, backlog: null, setup: ['npm ci'] } })
     expect(read.kind === 'ok' && read.invalid).toEqual(['name', 'backlog'])
+  })
+
+  it('der Speicherort der Whiteboards bleibt im Ordner und trägt Namen, die Windows kennt', () => {
+    const read = readEnvironmentText('---\nwhiteboards: docs/Skizzen\n---\n')
+    expect(read).toMatchObject({ kind: 'ok', fields: { whiteboards: 'docs/Skizzen' }, invalid: [] })
+    for (const whiteboards of ['/etc', 'C:/x', '../x', 'a/../../b', '\\\\server\\share', 'a//b', 'con', 'a:b']) {
+      const read = readEnvironmentText(`---\nwhiteboards: '${whiteboards}'\n---\n`)
+      expect(read).toMatchObject({ kind: 'ok', fields: { whiteboards: null }, invalid: ['whiteboards'] })
+    }
   })
 
   it('absolute Pfade und Pfade nach oben taugen nicht', () => {
@@ -112,7 +127,13 @@ Text, der bleibt.
   })
 
   it('eine neue Datei liest sich wieder als dieselben Felder', () => {
-    const wanted = { name: 'Nordlicht', docs: { product: 'PRODUCT.md' }, backlog: '.scratch', setup: ['npm install'] }
+    const wanted = {
+      name: 'Nordlicht',
+      docs: { product: 'PRODUCT.md' },
+      backlog: '.scratch',
+      whiteboards: null,
+      setup: ['npm install']
+    }
     const text = newEnvironmentText(wanted, 'Nordlicht')
     expect(readEnvironmentText(text)).toMatchObject({ kind: 'ok', fields: wanted, invalid: [] })
     expect(text).toContain('# Nordlicht\n')
@@ -144,7 +165,16 @@ describe('fieldsValid', () => {
   it('prüft mit denselben Schemas wie das Lesen', () => {
     expect(fieldsValid({ ...EMPTY_FIELDS, name: 'A', backlog: '.scratch' })).toBe(true)
     expect(fieldsValid({ ...EMPTY_FIELDS, backlog: '../x' })).toBe(false)
+    expect(fieldsValid({ ...EMPTY_FIELDS, whiteboards: 'docs/whiteboards' })).toBe(true)
+    expect(fieldsValid({ ...EMPTY_FIELDS, whiteboards: '../x' })).toBe(false)
     expect(fieldsValid({ ...EMPTY_FIELDS, name: ' ' })).toBe(false)
     expect(fieldsValid({ ...EMPTY_FIELDS, setup: Array.from({ length: 31 }, () => 'x') })).toBe(false)
+  })
+
+  it('ohne Angabe bleibt der Speicherort in der Datei, `null` entfernt ihn', () => {
+    const source = '---\nversion: 1\nwhiteboards: docs/Skizzen\n---\n'
+    const { whiteboards: _none, ...others } = EMPTY_FIELDS
+    expect(withFields(source, others)).toBe(source)
+    expect(withFields(source, EMPTY_FIELDS)).toBe('---\nversion: 1\n---\n')
   })
 })

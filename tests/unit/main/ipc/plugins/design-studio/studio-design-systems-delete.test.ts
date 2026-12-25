@@ -17,7 +17,7 @@ import { studioDesignSystems } from '@src/shared/contract/studio-design-systems'
 import { designSystemPrototype } from '@src/shared/studio/design-system-link'
 import { prototypeText, type DesignSystemLink } from '@src/shared/studio/prototype-file'
 import type { Session } from '@src/shared/session'
-import { memoryAppData } from '@tests/fakes/app-data'
+import { contentIn, memoryAppData } from '@tests/fakes/app-data'
 import { fakeFileWatcher } from '@tests/fakes/file-watcher'
 import { fakePage } from '@tests/fakes/connection'
 import { routeHarness } from '@tests/support/route-harness'
@@ -60,7 +60,7 @@ describe('Designsystem löschen mit Umhängen (design-systems/12, D15, D28, D34)
         pollMs: 10
       })
     )
-    const assignments = () => (memory.appData.read(APP_FILES.studio) as Record<string, unknown>)[env]
+    const assignments = () => (contentIn(memory.appData, APP_FILES.studio) as Record<string, unknown>)[env]
     return { route, assignments }
   }
 

@@ -117,7 +117,7 @@ describe('Ereignisse der Workflow-Läufe aus dem Laufjournal', () => {
   it('eine erreichte Zahl der Schritte wartet mit limit: steps', () => {
     const events = recordingEvents()
     const runs = createWorkflowRuns(jsonWorkflows(data()), env, { events })
-    value(runs.start(def, 'r', {}, { maxSteps: 1 }))
+    value(runs.start(def, 'r', { limits: { maxSteps: 1 } }))
     expectEvent(events, 'workflow.run-waiting', { for: 'limit', limit: 'steps' })
   })
 
@@ -183,7 +183,7 @@ describe('Ereignisse der Workflow-Läufe aus dem Laufjournal', () => {
     const events = recordingEvents()
     const runs = createWorkflowRuns(jsonWorkflows(data()), env, { events })
     const nodes = def.nodes.map((n) => (n.kind === 'start' ? { ...n, settings: { trigger: startTrigger } } : n))
-    value(runs.start({ ...def, nodes }, 'r', {}, undefined, undefined, undefined, { key: 'done', lineage: [] }))
+    value(runs.start({ ...def, nodes }, 'r', { occurrence: { key: 'done', lineage: [] } }))
     const [started] = expectEvent(events, 'workflow.run-started', { trigger: expected })
     expect(started?.payload.source).toBe(from)
   })
@@ -211,8 +211,8 @@ describe('Ereignisse der Workflow-Läufe aus dem Laufjournal', () => {
     const events = recordingEvents()
     const runs = createWorkflowRuns(jsonWorkflows(data()), env, { events })
     value(runs.start(def, 'root'))
-    const child = value(runs.start(def, 'child', {}, undefined, undefined, { runId: 'root', sequence: 1 }))
-    const done = value(runs.start(def, 'done', {}, undefined, undefined, { runId: 'root', sequence: 1 }))
+    const child = value(runs.start(def, 'child', { source: { runId: 'root', sequence: 1 } }))
+    const done = value(runs.start(def, 'done', { source: { runId: 'root', sequence: 1 } }))
     expectEvent(events, 'workflow.run-started', { environment: '/a', run: 'child', source: 'root' })
     const finished = done.commands[0]
     if (!finished || !child.commands[0]) throw new Error('Auftrag fehlt')

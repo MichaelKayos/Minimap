@@ -1,14 +1,15 @@
 /**
  * Die Aufrufwege von Claude Code im Katalog (cli-aufrufe/02, ADR 0045): der native Chat je Turn (`claude.chat`) und
- * die abgeschlossene Prüfung ohne Werkzeuge (`claude.sealed-review`), Argument für Argument der heutige Aufruf
+ * die abgeschlossene Prüfung ohne Werkzeuge (`claude.sealed-review`), Argument für Argument aufgezeichnet
  * (`fixtures/cli-aufrufe/`). Was ein Profil setzt, steht in der Abbildung `CLAUDE_CHAT_PROFILES` (cli-aufrufe/28); die
  * Prüfung ohne Werkzeuge hat kein Profil, ihre Werte sind fest.
  */
-import { claudeSessionServerConfig, SESSION_SERVER_TOOLS, type SessionServerCommand } from '../agent-api/session-server'
-import { INTERACTION_TOOL_NAMES } from '../interactions/mcp'
+import { claudeServersRequest, SESSION_SERVER_TOOLS, type SessionServerCommand } from '../agent-api/session-server'
 import type { NativeStart } from '../sessions/native-provider'
+import { CONFIG_FOLDER_VARIABLE } from './config-folder'
 import { CLAUDE_CHAT_PROFILES, CLAUDE_MODES } from './profiles'
-import type { CallEntry, CallPath, CallValues, ChosenProfile, PathOverrides } from './types'
+import type { CallEntry, CallPath, CallValues, ChosenProfile } from './types'
+import { jsonValue as json, variable } from './values'
 
 /**
  * Was `claude -p` von der Umgebung erbt: nur Betriebssystem, eigene Anmeldung, Netz- und Zeichensatzkonfiguration,
@@ -58,48 +59,62 @@ type Flag = Omit<CallEntry, 'kind' | 'name'>
 export const flag = (name: string, entry: Flag): CallEntry => ({ kind: 'flag', name, ...entry })
 const present = 'present'
 const absent = 'absent'
-export const policy = (id: Label, value: CallEntry['default'] = present) =>
-  ({ id, label: id, role: 'policy', default: value }) as const
+type Loosens = NonNullable<CallEntry['loosens']>
+/** Ein einstellbarer Eintrag; `loosens` sagt, ob ein anderer Wert die Isolation lockert (cli-aufrufe/55). */
+export const policy = (id: Label, loosens: Loosens, value: CallEntry['default'] = present) =>
+  ({ id, label: id, role: 'policy', loosens, default: value }) as const
 export const protocol = (id: Label, value: CallEntry['default'] = present) =>
   ({ id, label: id, role: 'protocol', default: value }) as const
-/** Werte je Aufruf stehen in `--help` wie heute, auch wenn ein Aufruf sie nicht setzt. */
+/** Ein Wert je Aufruf; ohne ihn fehlt der Eintrag. Die Probe verlangt sein Flag in `--help` trotzdem. */
 export const call = (id: Label) => ({ id, label: id, role: 'call', default: absent }) as const
-export const setting = (id: Label, name: string, role: CallEntry['role'], value: unknown): CallEntry => ({
+export const setting = (
+  id: Label,
+  name: string,
+  role: CallEntry['role'],
+  value: unknown,
+  loosens?: Loosens
+): CallEntry => ({
   id,
   kind: 'settings-key',
   role,
   name,
   label: id,
-  default: value === undefined ? absent : { value: JSON.stringify(value) }
-})
-export const variable = (id: Label, name: string, secret?: true): CallEntry => ({
-  id,
-  kind: 'env',
-  role: 'protocol',
-  name,
-  label: id,
-  default: absent,
-  ...(secret && { secret })
+  default: value === undefined ? absent : { value: JSON.stringify(value) },
+  ...(loosens !== undefined && { loosens })
 })
 
-const json = (value: unknown) => ({ value: JSON.stringify(value) })
+/**
+ * Der Konfigurationsordner des Kontos (mehrere-konten/04, D1): auf jedem Weg von Claude Code. Nur ein weiteres Konto
+ * bekommt ihn (`accountCalls`, als Protokollvariable vor `CliCalls.prepare`); das erste erbt die Umgebung wie bisher
+ * (D12).
+ */
+export const configFolder = variable('config-dir', CONFIG_FOLDER_VARIABLE)
+
 /** Die Prüfung ohne Werkzeuge: fest, ohne Profil; im Chat setzt das Profil den Wert. */
 const fixedOr = (sealed: boolean, id: Label, value: CallEntry['default']) => (sealed ? protocol(id, value) : call(id))
 const closed = ['Bash', 'Edit', 'Write']
 
+const serversLine: CallEntry = {
+  ...protocol('mcp-set-servers', absent),
+  kind: 'stdin',
+  name: 'mcp_set_servers',
+  perCall: true
+}
+
 /**
  * Die Einträge in der Folge der Befehlszeile. `--safe-mode` ist eine Option, Vorgabe aus (agenten-zugriff/11); mit
- * `--setting-sources ''` lädt Claude Code keine CLAUDE.md, Skills, Plugins oder Hooks des Nutzers. `--settings`
+ * `--setting-sources ''` lädt Claude Code keine CLAUDE.md, Skills, Plugins oder Hooks des Nutzers. Fehlt er, wirken
+ * CLAUDE.md und Einstellungen (`reads-config`), Hooks aber nicht, solange `disableAllHooks` steht. `--settings`
  * entsteht aus den Einträgen `settings-key`; die Regeln liegen unter `permissions`.
  */
 function claudePrintEntries(sealed: boolean): CallEntry[] {
   return [
-    flag('--safe-mode', policy('safe-mode', absent)),
-    flag('--setting-sources', policy('setting-sources', { value: '' })),
+    flag('--safe-mode', policy('safe-mode', false, absent)),
+    flag('--setting-sources', policy('setting-sources', 'reads-config', { value: '' })),
     // 2.1.347 lehnt bypassPermissions mit --restricted ab. Die Einstellungen des Nutzers hält --setting-sources fern,
     // die Werkzeuge --tools und die Prüfung beim init.
     flag('--restricted', {
-      ...policy('restricted'),
+      ...policy('restricted', 'more-tools'),
       dropWith: { entry: 'permission-mode', value: 'bypassPermissions' }
     }),
     flag('-p', { ...protocol('print'), help: '--print' }),
@@ -110,7 +125,7 @@ function claudePrintEntries(sealed: boolean): CallEntry[] {
     flag('--tools', fixedOr(sealed, 'tools', { value: '' })),
     ...(sealed ? [flag('--no-session-persistence', protocol('no-session-persistence'))] : []),
     flag('--disallowedTools', fixedOr(sealed, 'disallowed-tools', { value: closed.join(',') })),
-    flag('--disable-slash-commands', policy('disable-slash-commands')),
+    flag('--disable-slash-commands', policy('disable-slash-commands', false)),
     flag('--permission-prompt-tool', protocol('permission-prompt-tool', { value: 'stdio' })),
     flag('--permission-mode', fixedOr(sealed, 'permission-mode', { value: 'default' })),
     // Belegt `--help` nur mit dem Profil `full` (`unattendedModes` in `adapters/claude-native/protocol.ts`).
@@ -120,23 +135,26 @@ function claudePrintEntries(sealed: boolean): CallEntry[] {
     }),
     // Fest (Q47): Die Prüfung beim `init` erwartet genau die Server des Aufrufs.
     flag('--strict-mcp-config', protocol('strict-mcp-config')),
-    flag('--mcp-config', call('mcp-config')),
-    // Genau die Werkzeuge von `minimap-interactions` (agent-driven-interactions/05, 10); den Server meldet die erste
-    // Zeile auf stdin (`serversRequest`). Ohne den Schalter in `--help` bleibt die Fähigkeit aus, die CLI gilt weiter
-    // (`interactions` in `adapters/claude-native/protocol.ts`), darum nicht in der Pflichtliste.
-    flag('--allowedTools', { ...fixedOr(sealed, 'allowed-tools', absent), help: false }),
-    flag('--no-chrome', policy('no-chrome')),
+    flag('--mcp-config', protocol('mcp-config', { value: JSON.stringify({ mcpServers: {} }) })),
+    // Der Server `minimap` (agenten-zugriff/27) als erste Zeile auf stdin: So überlebt er `--safe-mode`. Die Prüfung
+    // ohne Werkzeuge bekommt ihn nie.
+    ...(sealed ? [] : [serversLine]),
+    flag('--no-chrome', policy('no-chrome', 'uses-chrome')),
     flag('--settings', { ...protocol('settings'), gathers: 'settings-key' }),
     flag('--model', call('model')),
     flag('--effort', call('effort')),
     flag('--resume', call('resume')),
     flag('--session-id', call('session-id')),
-    setting('disable-all-hooks', 'disableAllHooks', 'policy', true),
-    setting('auto-memory', 'autoMemoryEnabled', 'policy', false),
-    setting('settings-env', 'env', 'policy', {
-      CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR: '1',
-      CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1'
-    }),
+    setting('disable-all-hooks', 'disableAllHooks', 'policy', true, 'hooks-run'),
+    // Allein dieser Schlüssel hält MEMORY.md fern, `--setting-sources ''` nicht (Messung agenten-zugriff/23, S2 und S9).
+    setting('auto-memory', 'autoMemoryEnabled', 'policy', false, 'reads-memory'),
+    setting(
+      'settings-env',
+      'env',
+      'policy',
+      { CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR: '1', CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1' },
+      false
+    ),
     setting('permissions-block-reads', 'permissions.blockReadsOutsideWorkingDirectories', 'protocol', true),
     setting('permissions-block-writes', 'permissions.blockWritesOutsideWorkingDirectories', 'protocol', true),
     setting('permissions-ask', 'permissions.ask', sealed ? 'protocol' : 'call', sealed ? [] : undefined),
@@ -156,7 +174,8 @@ function claudePrintEntries(sealed: boolean): CallEntry[] {
     variable('mcp-token', 'MINIMAP_MCP_TOKEN', true),
     variable('mcp-port', 'MINIMAP_MCP_PORT'),
     variable('agent-token', 'MINIMAP_AGENT_TOKEN', true),
-    variable('agent-door', 'MINIMAP_AGENT_DOOR')
+    variable('agent-door', 'MINIMAP_AGENT_DOOR'),
+    configFolder
   ]
 }
 
@@ -166,6 +185,10 @@ export const CLAUDE_PATHS: readonly CallPath[] = [
     provider: 'claude',
     mode: 'pipe',
     input: 'stream-json',
+    knows: 'session',
+    calls: 'single',
+    // Die Freigaben kommen aus `permissions.allow` in `--settings` und dem Profil.
+    reserved: ['--allowedTools'],
     entries: claudePrintEntries(false),
     profiles: CLAUDE_CHAT_PROFILES,
     modes: CLAUDE_MODES
@@ -175,34 +198,30 @@ export const CLAUDE_PATHS: readonly CallPath[] = [
     provider: 'claude',
     mode: 'pipe',
     input: 'stream-json',
+    knows: 'session',
+    calls: 'single',
+    reserved: ['--allowedTools'],
     entries: claudePrintEntries(true)
   }
 ]
 
 /**
- * `--safe-mode` als Abweichung (cli-aufrufe/08): Er steht in `cli-calls.json` als `safe-mode` von Chat, Prüfung,
- * Proben und Kontingent (`CLAUDE_SAFE_MODE_PATHS`, Q29); damit verlangt die Probe ihn in `--help`, und ein Turn
- * bekommt den Server `minimap` nicht (agenten-zugriff/11).
- */
-export const CLAUDE_SAFE_MODE: PathOverrides = { entries: { 'safe-mode': 'present' } }
-
-/**
  * Die Werte je Aufruf von Chat und Prüfung (`sealed`). `server`: der Server `minimap` der Agenten-API für diesen Turn
- * (agenten-zugriff/11), nur er in `--mcp-config` und neben `--strict-mcp-config`; seine Werkzeuge ohne Rückfrage, denn
- * ob sie etwas dürfen, entscheidet das Tor. `interactions`: der Lauf bekommt `minimap-interactions` (über stdin) und
- * mit `--allowedTools` genau dessen Werkzeuge. Die werkzeuglose Prüfung bekommt beide nie.
+ * (agenten-zugriff/11, 27) als erste Zeile auf stdin; seine Werkzeuge ohne Rückfrage, denn ob sie etwas dürfen,
+ * entscheidet das Tor. Die werkzeuglose Prüfung bekommt ihn nie.
  */
 export function claudePrintValues(
   { sessionId, config }: NativeStart,
   resume: boolean,
   sealed: boolean,
-  { server, interactions = false }: { server?: SessionServerCommand | undefined; interactions?: boolean } = {}
+  server?: SessionServerCommand
 ): CallValues {
   const minimap = sealed ? undefined : server
   return {
-    ...(minimap && { 'session-server-allow': json([SESSION_SERVER_TOOLS]) }),
-    'mcp-config': { value: minimap ? claudeSessionServerConfig(minimap) : JSON.stringify({ mcpServers: {} }) },
-    ...(interactions && !sealed && { 'allowed-tools': { value: INTERACTION_TOOL_NAMES } }),
+    ...(minimap && {
+      'session-server-allow': json([SESSION_SERVER_TOOLS]),
+      'mcp-set-servers': { value: claudeServersRequest(minimap) }
+    }),
     ...(config.model !== 'default' && { model: { value: config.model } }),
     ...(config.effort ? { effort: { value: config.effort } } : {}),
     [resume ? 'resume' : 'session-id']: { value: sessionId }

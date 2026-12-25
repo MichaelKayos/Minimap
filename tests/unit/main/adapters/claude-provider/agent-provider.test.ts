@@ -5,7 +5,7 @@ import { claudeCli } from '@src/main/adapters/claude-cli'
 import type { ClaudeProcess } from '@src/main/ports/claude-cli'
 import type { AgentProvider } from '@src/main/ports/agent-provider'
 import { providerAuthStatusSchema, turnEventSchema, type TurnEvent } from '@src/shared/agent-provider'
-import { attachIdFrom } from '@src/shared/claude/claude-cli'
+import { attachCall, attachIdFrom } from '@src/shared/claude/claude-cli'
 import { absolutePath } from '@src/shared/brands'
 import { fakeClaudeData } from '@tests/fakes/claude-data'
 import { sid } from '@tests/fakes/session-id'
@@ -34,8 +34,10 @@ function claude(auth: unknown = { loggedIn: true, authMethod: 'claude.ai' }) {
     startMarker: null
   }))
   const platform = { runClaude, claudeTerminal }
+  const calls = cliCallsOn(platform)
   return {
-    provider: claudeProvider(cliCallsOn(platform), claudeCli(cliCallsOn(platform)), fakeClaudeData().data),
+    calls,
+    provider: claudeProvider(calls, claudeCli(cliCallsOn(platform)), fakeClaudeData().data),
     runClaude,
     claudeTerminal
   }
@@ -102,7 +104,7 @@ describe.each([
 
 describe('Agent-Provider für Claude-Sessions', () => {
   it('verwendet CLI-Aufrufe, das Terminal und den bisherigen Transkriptindex', async () => {
-    const { provider, runClaude, claudeTerminal } = claude()
+    const { calls, provider, runClaude, claudeTerminal } = claude()
     const sessions = provider.sessions
     expect(await sessions.listAgents({ includeStopped: true })).toEqual({ ok: true, value: [] })
     expect(await sessions.startInBackground({ folder: '' }, '/repo')).toMatchObject({ ok: true, value: { attachId } })
@@ -119,12 +121,16 @@ describe('Agent-Provider für Claude-Sessions', () => {
       ['stop', attachId],
       ['rm', attachId]
     ])
-    expect(sessions.attach(attachId)).toMatchObject({ ok: true, value: { file: 'claude' } })
+    const prepared = await calls.prepare('claude.terminal', attachCall(attachId))
+    if ('reason' in prepared) throw new Error(prepared.reason)
+    expect(sessions.attach(prepared)).toMatchObject({ ok: true, value: { file: 'claude' } })
     expect(claudeTerminal).toHaveBeenCalledExactlyOnceWith(['attach', attachId])
-    const historyOf = vi.fn(async () => [{ kind: 'message' as const, role: 'user' as const, text: 'Hallo' }])
+    const historyOf = vi.fn(async () => ({
+      value: [{ kind: 'message' as const, role: 'user' as const, text: 'Hallo' }]
+    }))
     expect(await sessions.historyOf({ historyOf }, sessionId)).toEqual({
       ok: true,
-      value: [{ kind: 'message', role: 'user', text: 'Hallo' }]
+      value: { value: [{ kind: 'message', role: 'user', text: 'Hallo' }] }
     })
     expect(historyOf).toHaveBeenCalledExactlyOnceWith(sessionId)
   })
@@ -132,7 +138,8 @@ describe('Agent-Provider für Claude-Sessions', () => {
   it.each([
     [{ loggedIn: true, authMethod: 'claude.ai' }, 'signed-in'],
     [{ loggedIn: false, authMethod: 'none' }, 'signed-out'],
-    [{ loggedIn: true, authMethod: 'api_key' }, 'unknown'],
+    [{ loggedIn: true, authMethod: 'api_key' }, 'signed-in'],
+    [{ loggedIn: true, authMethod: 'claude.ai', apiProvider: 'external' }, 'signed-in'],
     [{ loggedIn: 'true' }, 'unknown']
   ])('wertet die Anmeldung über den Status der CLI aus (%j)', async (auth, expected) => {
     const { provider, runClaude } = claude(auth)
@@ -153,13 +160,19 @@ describe('Agent-Provider für Claude-Sessions', () => {
       permissions: async () => ({})
     })
     expect(await provider.authStatus()).toBe('signed-in')
+    printClaude.mockImplementationOnce(async (_args, _options, output) => {
+      output(JSON.stringify({ loggedIn: true, authMethod: 'claude.ai' }).padEnd(16384))
+      output('x')
+      return { exitCode: 0, stderr: '' }
+    })
+    expect(await provider.authStatus()).toBe('unknown')
     printClaude.mockResolvedValueOnce({ reason: 'not-installed' })
     expect(await provider.authStatus()).toBe('unavailable')
     printClaude.mockResolvedValueOnce({ reason: 'timeout' })
     expect(await provider.authStatus()).toBe('unknown')
     available.mockResolvedValueOnce(false)
     expect(await provider.authStatus()).toBe('unavailable')
-    expect(printClaude).toHaveBeenCalledTimes(3)
+    expect(printClaude).toHaveBeenCalledTimes(4)
     expect(runClaude).not.toHaveBeenCalled()
   })
 

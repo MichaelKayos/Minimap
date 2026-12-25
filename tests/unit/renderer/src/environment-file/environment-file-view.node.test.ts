@@ -3,7 +3,13 @@ import { changed, draftOf, fieldsOf, stateWord } from '@src/renderer/src/environ
 import { EMPTY_FIELDS } from '@src/shared/environment-file/model'
 import { environmentFile as words } from '@src/shared/i18n/de/environment-file'
 
-const fields = { name: 'Nordlicht', docs: { product: 'PRODUCT.md' }, backlog: '.scratch', setup: ['npm install'] }
+const fields = {
+  name: 'Nordlicht',
+  docs: { product: 'PRODUCT.md' },
+  backlog: '.scratch',
+  whiteboards: 'Skizzen',
+  setup: ['npm install']
+}
 
 describe('stateWord', () => {
   it('nennt den Stand als Wort, bei ungültiger Datei mit Grund', () => {

@@ -30,7 +30,7 @@
       "--disallowedTools",
       "mcp__*",
       "--settings",
-      "{\"disableAllHooks\":true,\"permissions\":{\"blockReadsOutsideWorkingDirectories\":true,\"blockWritesOutsideWorkingDirectories\":true}}",
+      "{\"disableAllHooks\":true,\"autoMemoryEnabled\":false,\"permissions\":{\"blockReadsOutsideWorkingDirectories\":true,\"blockWritesOutsideWorkingDirectories\":true}}",
       "--json-schema",
       "<schema>",
       "--session-id",

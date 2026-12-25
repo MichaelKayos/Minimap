@@ -3,7 +3,8 @@ import { absolutePath } from '@src/shared/brands'
 import { terminal } from '@src/shared/contract/terminal'
 import { fakePage } from '@tests/fakes/connection'
 import { aid as id, sid as session } from '@tests/fakes/session-id'
-import { deferred, world } from './terminal-route-harness'
+import { deferred } from '@tests/support/deferred'
+import { world } from './terminal-route-harness'
 
 let pageId = 0
 const window = () => fakePage(++pageId)

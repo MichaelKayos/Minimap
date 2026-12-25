@@ -6,15 +6,8 @@
 import { MAX_PINS, readPin, type PinKind } from '../../shared/interactions/pins'
 import { refuse, type Refusal } from '../../shared/interactions/reasons'
 import { isRecord } from '../../shared/util/as-object'
-import type { ProfileDocument } from '../ports/interaction-profile'
-
-function readSafely(saved: Pick<ProfileDocument, 'read'>): unknown {
-  try {
-    return saved.read()
-  } catch {
-    return undefined
-  }
-}
+import type { ProfileDocument } from '../ports/profile-document'
+import { contentOf, writeFailure } from '../ports/stored-content'
 
 export function createInteractionPins(saved: ProfileDocument) {
   /**
@@ -22,12 +15,7 @@ export function createInteractionPins(saved: ProfileDocument) {
    * der Rahmen fragt beim Auflisten je geschlossener Frage (`has`). Ein unlesbarer Stand gilt als leer.
    */
   let cached: Record<string, unknown> | undefined
-  const stored = (): Record<string, unknown> => {
-    if (cached) return cached
-    const raw = readSafely(saved)
-    cached = isRecord(raw) ? raw : {}
-    return cached
-  }
+  const stored = (): Record<string, unknown> => (cached ??= contentOf(saved.read()) ?? {})
 
   /** Die Art je angehefteter Interaktion, nur für die genannten IDs. */
   function list(ids: readonly string[]): Record<string, PinKind> {
@@ -48,25 +36,20 @@ export function createInteractionPins(saved: ProfileDocument) {
    */
   function set(id: string, kind: PinKind | undefined): { kind?: PinKind } | Refusal<'limit_exceeded' | 'unavailable'> {
     let result: { kind?: PinKind } | Refusal<'limit_exceeded'> = {}
-    try {
-      saved.update((current) => {
-        const all = isRecord(current) ? current : {}
-        const { [id]: _old, ...others } = all
-        if (kind === undefined) return others
-        const known = Object.values(others).filter((entry) => readPin(entry) !== undefined).length
-        if (readPin(_old) === undefined && known >= MAX_PINS) {
-          result = refuse('limit_exceeded')
-          return undefined
-        }
-        result = { kind }
-        return { ...others, [id]: { kind } }
-      })
-    } catch {
-      return refuse('unavailable')
-    } finally {
-      cached = undefined
-    }
-    return result
+    const written = saved.update((current) => {
+      const all = isRecord(current) ? current : {}
+      const { [id]: _old, ...others } = all
+      if (kind === undefined) return others
+      const known = Object.values(others).filter((entry) => readPin(entry) !== undefined).length
+      if (readPin(_old) === undefined && known >= MAX_PINS) {
+        result = refuse('limit_exceeded')
+        return undefined
+      }
+      result = { kind }
+      return { ...others, [id]: { kind } }
+    })
+    cached = undefined
+    return writeFailure(written) ? refuse('unavailable') : result
   }
 
   return { list, has, set }

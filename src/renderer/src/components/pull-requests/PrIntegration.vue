@@ -15,7 +15,7 @@ const m = computed(() => t.value.pullRequests)
 type Intent = 'push' | 'publish' | 'merge'
 const intent = ref<Intent>()
 const review = computed(() => store.inspection)
-const localOnly = computed(() => active(props.pr) && props.pr.local && !props.pr.github)
+const localOnly = computed(() => active(props.pr) && props.pr.local && !props.pr.platform)
 const noPush = computed(() => !review.value?.login || !review.value.repository || review.value.dirty)
 const choices = computed<Intent[]>(() => (localOnly.value ? ['push', 'publish', 'merge'] : ['merge']))
 const checked = computed(() => (approved.value ? m.value.approved : m.value.errors.unapproved))
@@ -24,7 +24,7 @@ const mergeBlocked = computed(
   () =>
     !passed(review.value?.workflows ?? []) ||
     !approved.value ||
-    (props.pr.github !== null && !review.value?.checksPassed) ||
+    (props.pr.platform !== null && !review.value?.checksPassed) ||
     !!props.pr.blockers.length ||
     props.pr.notes.some((n) => !n.resolved)
 )
@@ -35,13 +35,13 @@ const cannotMerge = computed(
   () =>
     mergeBlocked.value ||
     review.value?.dirty ||
-    !!(props.pr.github && (!review.value?.repository || props.pr.github.draft))
+    !!(props.pr.platform && (!review.value?.repository || props.pr.platform.draft))
 )
 const actions = computed(() =>
   choices.value.map((kind) => ({
     kind,
     disabled: kind === 'merge' ? cannotMerge.value : noPush.value,
-    title: kind === 'merge' && !props.pr.github ? m.value.localMerge : m.value[kind]
+    title: kind === 'merge' && !props.pr.platform ? m.value.localMerge : m.value[kind]
   }))
 )
 const comparison = computed(() => (review.value?.dirty ? m.value.dirty : m.value.clean))

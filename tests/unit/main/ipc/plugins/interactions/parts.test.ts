@@ -17,15 +17,14 @@ describe('interactions.changed', () => {
     const { appData } = memoryAppData()
     const core = composeInteractions(
       {
-        platform: { id: 'linux' },
-        canonicalPath: async (path) => path
+        platform: { id: 'linux' }
       },
       {
         profile: interactionProfileOf(appData),
         appFiles: {} as AppFiles,
         log,
         own: lifecycle.own,
-        places: () => ({ environments: [], rootsOf: () => [] })
+        runs: () => []
       }
     )
     let sent = 0

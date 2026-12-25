@@ -32,7 +32,6 @@ it('prüft lokal ohne Modell, Anmeldung oder Profiländerung und gibt nur freige
     folder: null,
     last: null,
     file: 'C:/PRIVATE_PATH/codex.exe',
-    direct: true,
     remember: false,
     disabled: [],
     policy: { trusted: true, models: ['PROMPT_TOKEN'] }

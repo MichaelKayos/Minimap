@@ -84,6 +84,27 @@ describe('Einfrieren unter einer Fläche der App', () => {
   })
 })
 
+describe('Neu einfrieren', () => {
+  it('schließt die Fläche, während neu eingefroren wird, bleibt die Seite aufgetaut und ohne Bild', async () => {
+    const { fx, log } = effects()
+    const freezer = createFreezer(fx)
+    await freezer.cover('t1')
+    const renewing = freezer.renew('t1')
+    await freezer.uncover()
+    await renewing
+    expect(log.slice(4)).toEqual(['thaw t1', 'frame', 'frame', 'bild weg'])
+    expect(freezer.covered).toBe(false)
+  })
+
+  it('liegt die Fläche noch, kommt ein neues Bild', async () => {
+    const { fx, log } = effects()
+    const freezer = createFreezer(fx)
+    await freezer.cover('t1')
+    await freezer.renew('t1')
+    expect(log.slice(4)).toEqual(['thaw t1', 'frame', 'frame', 'freeze t1', 'bild', 'frame', 'hide t1 f1'])
+  })
+})
+
 /** Jede Aufnahme wartet, bis der Test sie mit einer Antwort freigibt. */
 function heldEffects() {
   const log: string[] = []
@@ -158,5 +179,25 @@ describe('Einfrieren beim schnellen Wechsel der Tabs', () => {
     await answer('t2', shot('f2'))
     expect(log.slice(-4)).toEqual(['thaw t2', 'frame', 'frame', 'bild weg'])
     expect(freezer.covered).toBe(false)
+  })
+
+  it('lädt die Seite während der Aufnahme fertig, kommt danach ein neues Bild, auch wenn die erste scheitert', async () => {
+    const { fx, log, answer } = heldEffects()
+    const freezer = createFreezer(fx)
+    void freezer.cover('t1')
+    void freezer.renew('t1')
+    await answer('t1', { reason: 'hidden' })
+    await answer('t1', shot('f2'))
+    expect(log).toEqual([
+      'freeze t1',
+      'conceal t1',
+      'reveal t1',
+      'frame',
+      'frame',
+      'freeze t1',
+      'bild',
+      'frame',
+      'hide t1 f2'
+    ])
   })
 })

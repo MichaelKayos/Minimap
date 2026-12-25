@@ -10,7 +10,11 @@ import { useNewSessionStore } from './new-session'
 import { useRightSidebarStore } from './right-sidebar'
 import { useShellsStore } from './shells'
 import { useTerminalsStore } from './terminals'
-import { useViewStore, type DropTarget } from './view'
+import { useViewStore } from './view'
+import type { DropTarget } from './view-panes'
+import { useViewTabsStore } from './view-tabs'
+import { useViewPanesStore } from './view-panes'
+import { useViewOpenStore } from './view-open'
 import type { SessionId } from '../../../shared/brands'
 
 /**
@@ -30,6 +34,9 @@ interface PickerFor {
  */
 export const useDragStore = defineStore('drag', () => {
   const view = useViewStore()
+  const viewPanes = useViewPanesStore()
+  const viewTabs = useViewTabsStore()
+  const viewOpen = useViewOpenStore()
   const dialogs = useDialogsStore()
   const terminals = useTerminalsStore()
   const newSessions = useNewSessionStore()
@@ -102,12 +109,13 @@ export const useDragStore = defineStore('drag', () => {
     source.value = { pane }
     dragTimer = setTimeout(() => {
       const shown = view.layout
-      const zoomed = view.maximized
+      const zoomed = viewPanes.maximized
       if (zoomed)
         restoreZoom = () => {
-          if (view.layout === shown && view.activePane === zoomed && !view.maximized) view.toggleMaximized(zoomed)
+          if (view.layout === shown && view.activePane === zoomed && !viewPanes.maximized)
+            viewPanes.toggleMaximized(zoomed)
         }
-      view.restore()
+      viewPanes.restore()
       draggedPane.value = pane
       dragging.value = 'pane'
     }, 0)
@@ -120,7 +128,7 @@ export const useDragStore = defineStore('drag', () => {
     source.value = undefined
     draggedItem.value = undefined
     if (picker.value === 'dragging') picker.value = 'closed'
-    view.hover(undefined)
+    viewPanes.hover(undefined)
     restoreZoom?.()
     restoreZoom = undefined
   }
@@ -150,16 +158,26 @@ export const useDragStore = defineStore('drag', () => {
 
   /** Etwas schwebt über einer Randzone, oder `undefined`: über keiner mehr. */
   function hoverEdge(target: DropTarget | undefined): void {
-    if (zonesShown.value || !target) view.hover(target)
+    if (zonesShown.value || !target) viewPanes.hover(target)
   }
 
-  /** Der Zug eines schon gezeigten Inhalts verschiebt sein Feld. */
+  /** Der Zug eines schon gezeigten Inhalts verschiebt sein Feld; nur im vorderen Tab (`homeElsewhere`). */
   function movingPane(dropped: Dropped | undefined): PaneId | undefined {
     if (!dropped) return undefined
     if ('pane' in dropped) return dropped.pane
-    if ('path' in dropped) return view.paneOfFile(dropped.path)
-    if ('sessionId' in dropped) return view.paneOfSession(dropped.sessionId)
-    return undefined
+    const content = previewContent(dropped)
+    const home = content && content.kind !== 'shell' ? viewTabs.homeOf(content) : undefined
+    return home !== undefined && viewTabs.inFront(home) ? home : undefined
+  }
+
+  /**
+   * Ein Inhalt mit Zuhause in einem anderen Tab bleibt dort (app-rahmen/94): Ziehen in eine Randzone ist für ihn aus,
+   * wie für eine Shell, die schon in einem Feld steht.
+   */
+  function homeElsewhere(dropped: Dropped | undefined): boolean {
+    const content = previewContent(dropped)
+    const home = content && viewTabs.homeOf(content)
+    return home !== undefined && !viewTabs.inFront(home)
   }
 
   function previewContent(dropped: Dropped | undefined): Content | undefined {
@@ -174,7 +192,8 @@ export const useDragStore = defineStore('drag', () => {
   function edgePreview(target: DropTarget) {
     const dropped = source.value
     if (dropped && 'shellId' in dropped && !shellAvailable(dropped.shellId)) return undefined
-    return view.previewEdge(target, movingPane(dropped), previewContent(dropped))
+    if (homeElsewhere(dropped)) return undefined
+    return viewPanes.previewEdge(target, movingPane(dropped), previewContent(dropped))
   }
 
   /**
@@ -195,10 +214,10 @@ export const useDragStore = defineStore('drag', () => {
     const target = view.panes.find(({ id }) => id === pane)
     if (!centerShown.value || !target || target.content || target.locked) return fileDragEnded()
     if (fromSidebar.value) return dropFromSidebar(dropped, { slot: pane })
-    if ('path' in dropped) void view.fillPane(pane, { kind: 'file', path: dropped.path })
+    if ('path' in dropped) void viewPanes.fillPane(pane, { kind: 'file', path: dropped.path })
     if ('sessionId' in dropped) terminals.openSessionInto(pane, dropped.sessionId)
     if ('shellId' in dropped && shells.byId(dropped.shellId))
-      void view.fillPane(pane, { kind: 'shell', shell: dropped.shellId })
+      void viewPanes.fillPane(pane, { kind: 'shell', shell: dropped.shellId })
     if ('fresh' in dropped) {
       if (dropped.fresh === 'shell') shells.openInto(pane)
       else void newSessions.startInPane(pane)
@@ -216,9 +235,10 @@ export const useDragStore = defineStore('drag', () => {
   /** Eine Datei, Session oder ein Feld an der Randzone. */
   function placeAt(target: DropTarget, dropped: Exclude<Dropped, { fresh: NewKind }>): void {
     if ('shellId' in dropped) return placeShellAt(target, dropped.shellId)
+    if (homeElsewhere(dropped)) return
     const existing = movingPane(dropped)
     if (existing !== undefined) void view.navigate(moveToEdge(target, existing))
-    else if ('path' in dropped) view.showFileAt(target, dropped.path)
+    else if ('path' in dropped) viewOpen.showFileAt(target, dropped.path)
     else if ('sessionId' in dropped) terminals.openSessionAt(target, dropped.sessionId)
   }
 
@@ -252,19 +272,16 @@ export const useDragStore = defineStore('drag', () => {
     terminals.openSessionInto(chosen.pane, sessionId)
   }
 
-  /** Eine Shell bleibt einmalig, auch wenn ihre Anordnung hinter einer Detailansicht wartet. */
+  /** Eine Shell bleibt einmalig, auch wenn ihr Tab hinter dem vorderen wartet, montiert oder nicht. */
   function shellAvailable(shellId: string): boolean {
-    return (
-      !!shells.byId(shellId) &&
-      !view.retainedPanes.some(({ content }) => content?.kind === 'shell' && content.shell === shellId)
-    )
+    return !!shells.byId(shellId) && viewTabs.homeOf({ kind: 'shell', shell: shellId }) === undefined
   }
 
   function placeShellAt(target: DropTarget, shellId: string): void {
     if (!view.layout || !shells.byId(shellId)) return
     if (target.pane !== 'root' && !view.panes.some(({ id }) => id === target.pane)) return
     if (!shellAvailable(shellId)) return
-    view.splitAt(target, { kind: 'shell', shell: shellId })
+    viewPanes.splitAt(target, { kind: 'shell', shell: shellId })
   }
 
   function chooseShellAtEdge(edge: Edge, shellId: string): void {
@@ -278,7 +295,7 @@ export const useDragStore = defineStore('drag', () => {
     const chosen = pickerTarget('into')
     if (!chosen || !shells.byId(shellId)) return
     closePicker()
-    void view.fillPane(chosen.pane, { kind: 'shell', shell: shellId })
+    void viewPanes.fillPane(chosen.pane, { kind: 'shell', shell: shellId })
   }
 
   return {

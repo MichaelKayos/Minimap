@@ -30,6 +30,7 @@ it('liest Status und Verlauf ohne laufende App und ohne Claude-Prüfung', async 
     )
   ).toBe(0)
   expect(line[3]).toContain('--concurrency 3')
+  expect(line[3]).toContain('--time-limit 120m')
   expect(line[3]).toContain('one')
   expect(JSON.parse(line[2]!)).toMatchObject({
     config: { concurrency: 3 },

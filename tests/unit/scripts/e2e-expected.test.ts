@@ -40,6 +40,13 @@ const passed: Test = { status: 'expected' }
 const titles = (cases: { title: string }[]) => cases.map(({ title }) => title)
 
 describe('compareCases', () => {
+  it('nennt Eingriffe des Gerüsts in der Ausgabe, ohne den Lauf rot zu machen', () => {
+    const interventions = ['App-Start lief in die Frist und wird einmal wiederholt']
+    const verdict = compareCases(listed('a'), report({ a: passed }), { interventions })
+    expect(verdictPasses(verdict)).toBe(true)
+    expect(verdictLines(verdict)).toContain(`  Eingriff des Gerüsts: ${interventions[0]}`)
+  })
+
   it('besteht, wenn jeder gelistete Fall bestanden ist', () => {
     const verdict = compareCases(listed('a', 'b'), report({ a: passed, b: passed }))
     expect(verdict).toMatchObject({

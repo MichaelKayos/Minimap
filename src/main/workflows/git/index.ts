@@ -3,7 +3,8 @@ import type { CheckoutStatus } from '../../../shared/git/checkout-status'
 import { taskEffect } from '../../../shared/workflows/effects'
 import { gitAction, gitQuestion, type GitAction, type GitQuestion } from '../../../shared/workflows/git'
 import type { WorkflowExecution, WorkflowExecutor, WorkflowOutcome } from '../executor'
-import { safe, text, workspaces, type Sources } from './workspaces'
+import { safe, text, type Sources } from './slots'
+import { workspaces } from './workspaces'
 
 interface Parts extends Sources {
   status: (folder: AbsolutePath) => Promise<CheckoutStatus | null>

@@ -1,13 +1,17 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
-import { filteredEntries, libraryTemplates, type LibraryFilter, type Entry } from '../../workflows/library'
+import { filteredEntries, libraryTemplates, type LibraryFilter } from '../../workflows/library'
+import type { Entry } from '../../../../shared/workflows/autopilots/library'
 import { workflowPreview } from '../../../../shared/workflows/preview'
 import { useSettingsStore } from '../../stores/settings'
 import { useWorkflowSkillsStore } from '../../stores/workflow-skills'
 import { skillEntries } from '../../workflows/skill-dialog'
+import { texts } from '../../workflows/autopilots/texts'
+import AutopilotList from './autopilots/AutopilotList.vue'
+import LibraryBar from './LibraryBar.vue'
+import LibraryEmpty from './LibraryEmpty.vue'
 import WorkflowCard from './WorkflowCard.vue'
-import AppIcon from '../ui/AppIcon.vue'
 
 const props = defineProps<{ items: Entry[] }>()
 const emit = defineEmits<{ open: [file: string]; menu: [file: string]; create: [id: string]; refresh: [] }>()
@@ -17,10 +21,12 @@ const settings = useSettingsStore()
 const skills = useWorkflowSkillsStore()
 const newest = computed(() => new Set(skillEntries(props.items).map((entry) => entry.file)))
 const skillOf = (entry: Entry) => (newest.value.has(entry.file) ? skills.rows[entry.id] : undefined)
+const autopilotsTitle = computed(() => texts().title)
 const layout = computed(() => settings.values.workflowLibraryLayout)
 const query = ref('')
 const filter = ref<LibraryFilter>('active')
-const templates = ref(false)
+const tab = ref<'definitions' | 'templates' | 'autopilots'>('definitions')
+const templates = computed(() => tab.value === 'templates')
 const limit = ref(36)
 const examples = computed(() =>
   libraryTemplates(l.value).map((d) => ({
@@ -57,65 +63,46 @@ function reset() {
 </script>
 <template>
   <div class="tabs">
-    <button class="button quiet" :aria-pressed="!templates" @click="templates = false">{{ l.definitions }}</button>
-    <button class="button quiet" data-tab="templates" :aria-pressed="templates" @click="templates = true">
+    <button class="button quiet" :aria-pressed="tab === 'definitions'" @click="tab = 'definitions'">
+      {{ l.definitions }}
+    </button>
+    <button class="button quiet" data-tab="templates" :aria-pressed="templates" @click="tab = 'templates'">
       {{ l.templates }}
     </button>
-  </div>
-  <div class="bar">
-    <label class="search"
-      ><AppIcon name="search" /><input v-model="query" type="search" :placeholder="l.search" :aria-label="l.search"
-    /></label>
-    <select v-if="!templates" v-model="filter" :aria-label="l.filter">
-      <option value="active">{{ l.all }}</option>
-      <option value="published">{{ l.published }}</option>
-      <option value="draft">{{ l.drafts }}</option>
-      <option value="archived">{{ l.archived }}</option>
-    </select>
-    <div class="segments segmented" role="group" :aria-label="l.layout">
-      <button
-        v-for="mode of ['gallery', 'list'] as const"
-        :key="mode"
-        :aria-label="l[mode]"
-        :title="l[mode]"
-        :aria-pressed="layout === mode"
-        @click="settings.set('workflowLibraryLayout', mode)"
-      >
-        <AppIcon :name="mode === 'gallery' ? 'cards' : 'list'" />
-      </button>
-    </div>
-    <button class="button quiet" @click="$emit('refresh')">{{ l.refresh }}</button>
-  </div>
-  <div v-if="!rows.length" class="empty">
-    <p>{{ emptyText }}</p>
-    <button v-if="filtered" class="button" @click="reset">{{ l.reset }}</button>
-    <button v-else-if="!templates" class="button" @click="templates = true">
-      {{ l.templates }}<AppIcon name="right" />
+    <button class="button quiet" data-tab="autopilots" :aria-pressed="tab === 'autopilots'" @click="tab = 'autopilots'">
+      {{ autopilotsTitle }}
     </button>
   </div>
-  <div v-else :class="layout">
-    <WorkflowCard
-      v-for="entry in rows.slice(0, limit)"
-      :key="entry.file"
-      :layout="layout"
+  <AutopilotList v-if="tab === 'autopilots'" @definitions="tab = 'definitions'" />
+  <template v-else>
+    <LibraryBar v-model:query="query" v-model:filter="filter" :templates="templates" @refresh="$emit('refresh')" />
+    <LibraryEmpty
+      v-if="!rows.length"
+      :text="emptyText"
+      :filtered="filtered"
       :templates="templates"
-      :entry="entry"
-      :skill="skillOf(entry)"
-      @open="choose(entry)"
-      @menu="$emit('menu', $event)"
+      @reset="reset"
+      @templates="tab = 'templates'"
     />
-  </div>
-  <button v-if="rows.length > limit" class="button load" @click="limit += 36">{{ l.moreEntries }}</button>
+    <div v-else :class="layout">
+      <WorkflowCard
+        v-for="entry in rows.slice(0, limit)"
+        :key="entry.file"
+        :layout="layout"
+        :templates="templates"
+        :entry="entry"
+        :skill="skillOf(entry)"
+        @open="choose(entry)"
+        @menu="$emit('menu', $event)"
+      />
+    </div>
+    <button v-if="rows.length > limit" class="button load" @click="limit += 36">{{ l.moreEntries }}</button>
+  </template>
 </template>
 <style scoped>
-.tabs,
-.bar,
-.segments,
-.search {
+.tabs {
   display: flex;
   align-items: center;
-}
-.tabs {
   gap: 4px;
   border-bottom: 1px solid var(--line);
 }
@@ -128,37 +115,10 @@ function reset() {
   border-bottom-color: var(--accent);
   color: var(--accent);
 }
-.bar {
-  margin: 16px 0;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-.search {
-  position: relative;
-  flex: 1;
-  min-width: 12rem;
-}
-.search :deep(svg) {
-  position: absolute;
-  left: 10px;
-  color: var(--muted);
-}
-.search input {
-  padding-left: 34px;
-  width: min(100%, 360px);
-}
-.segments button {
-  padding: 4px 8px;
-}
 .gallery {
   display: grid;
   gap: 14px;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 252px), 1fr));
-}
-.empty {
-  text-align: center;
-  color: var(--muted);
-  padding: 44px 12px;
 }
 .load {
   display: flex;

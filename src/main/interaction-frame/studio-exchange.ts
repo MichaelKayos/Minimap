@@ -51,7 +51,7 @@ interface StudioExchangeParts {
   versions(id: InteractionId): readonly StoredVersion[]
   /** Die Session eines Prototyps aus den App-Daten (N14); nie aus der Datei. */
   sessionOf(environment: AbsolutePath, prototypeId: string): SessionId | undefined
-  /** Die aktuelle Bindung der Session (`InteractionGateway.boundCaller`). */
+  /** Die aktuelle Bindung der Session (`interactionRuns.boundCaller`). */
   boundCaller(
     environment: AbsolutePath,
     session: SessionId

@@ -157,7 +157,7 @@ it('hält die Erlaubnis über das Laufende hinaus, speichert sie nie und verwirf
   emit({ ...next(), kind: 'completed' })
   expect(item.snapshot.phase).toBe('free')
   expect(item.grants()).toEqual([{ kind: 'file' }])
-  const stored = JSON.stringify(data.readChecked('native-sessions.json'))
+  const stored = JSON.stringify(data.read('native-sessions.json'))
   expect(stored).toContain('approve-session')
   expect(stored).not.toMatch(/grant/i)
   const restarted = createNativeSessions(jsonNativeHistory(data), fakeNativeProvider('wait'), fakeNativeFolders()).find(

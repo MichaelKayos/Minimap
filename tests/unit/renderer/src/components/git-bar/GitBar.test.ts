@@ -10,7 +10,7 @@ import { useGitBranchesStore } from '@src/renderer/src/stores/git-branches'
 import { useGitCheckoutStore } from '@src/renderer/src/stores/git-checkout'
 import { useGitSyncStore } from '@src/renderer/src/stores/git-sync'
 import { useSettingsStore } from '@src/renderer/src/stores/settings'
-import { useViewStore } from '@src/renderer/src/stores/view'
+import { useViewOpenStore } from '@src/renderer/src/stores/view-open'
 import GitBar from '@src/renderer/src/components/git-bar/GitBar.vue'
 
 vi.mock('@src/renderer/src/errors/report-error', () => ({ reportError: vi.fn() }))
@@ -121,8 +121,8 @@ describe('GitBar (git/06)', () => {
 
   it('ein Klick auf einen Commit zeigt seine Details; eine Datei zeigt ihren Diff als Overlay', async () => {
     const { wrapper } = await mountBar()
-    const view = useViewStore()
-    const open = vi.spyOn(view, 'showOverlay').mockResolvedValue(true)
+    const viewOpen = useViewOpenStore()
+    const open = vi.spyOn(viewOpen, 'showOverlay').mockResolvedValue(true)
     await wrapper.findAll('.commit-row')[2]!.trigger('click')
     await flushPromises()
     const details = wrapper.get('.details')

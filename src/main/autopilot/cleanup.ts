@@ -1,4 +1,5 @@
 import type { AutopilotProfile } from '../ports/autopilot-profile'
+import { inHalt } from '../../shared/autopilot/run-halt'
 import type { AutopilotRun } from '../../shared/autopilot/runs'
 import { ownsTicket } from '../../shared/git/worktree-preselect'
 import { ticketLocation } from '../../shared/workflow/markdown'
@@ -9,12 +10,18 @@ import type { Session } from '../../shared/session'
 import { isLiveSession } from '../../shared/workflow/board'
 import { ownedWorktrees } from './owned-worktrees'
 
+/** Die Worktrees ohne die, deren Session für eine Fastlane ruht: Sie bleiben, wie sie sind (workflows/89). */
+export function withoutHalted(trees: readonly WorktreeView[], runs: readonly AutopilotRun[], platform: PathPlatform) {
+  const held = runs.flatMap((run) => (inHalt(run) && run.worktree ? [run.worktree] : []))
+  return trees.filter(({ path }) => !held.some((folder) => sameFolder(folder, path, platform)))
+}
+
 /** Ohne passenden Eintrag können wir die Entfernung nicht im Verlauf vermerken. */
 function latestRun(entries: readonly AutopilotRun[], tree: WorktreeView, platform: PathPlatform) {
   const run = entries.findLast(
     (item) => item.worktree && !item.reason && sameFolder(item.worktree, tree.path, platform)
   )
-  if (!run || run.cleanedAt !== undefined || run.start < tree.since - 60000) return undefined
+  if (!run || inHalt(run) || run.cleanedAt !== undefined || run.start < tree.since - 60000) return undefined
   const ticket = ticketLocation(run.ticket)
   return ticket && ownsTicket(tree.owner, ticket) ? run : undefined
 }

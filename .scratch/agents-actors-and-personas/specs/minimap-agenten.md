@@ -18,6 +18,17 @@ Ticket [69](../issues/69-grilling-minimap-agenten.md), [ADR 0034](../../../docs/
 - **M10 Vertrauen (Z5):** Ein Agent aus Projektdateien bleibt untätig, bis der Nutzer ihn auf diesem Rechner für eine Revision aktiviert. Der mitgelieferte Agent ist ab Werk aktiv.
 - **M11 Ohne Fenster (B11):** Agenten takten weiter, solange die App läuft, auch mit dem Fenster im Tray.
 
+**Nachtrag 24. Dezember 2026** ([Zielarchitektur](../../architecture/specs/zielarchitektur.md#agent-runtime-und-harness), E25 bis E33, vom Nutzer entschieden; wo er M1 bis M11 widerspricht, gilt er):
+
+- **M1** ist ersetzt (E27): Agent-Runtime und Harness sind ein Modul mit zwei Ebenen. Auch Composer, Workflows und Autopilot starten ihre Läufe über die untere Ebene.
+- **M3** ist bestätigt und erweitert (E25): Mit einem Abo ist das Big-Brain das unveränderte Programm des Herstellers; mit API-Schlüssel oder Ollama führt Minimap die Schleife.
+- **M4** gilt weiter: Das Mini-Brain erteilt keine Freigaben, und Grenzen werden nur enger. Neu ist nur, dass der Harness in nativen Sessions an festen Punkten eingreifen darf, jeder Eingriff im Journal (E26). Wer einen Eingriff entscheidet, regelt E42: zuerst die Regeln des Harness, dann die Person, zuletzt das Mini-Brain mit drei Handlungen.
+- **M7, M10** gelten auch für Werkzeuge, die ein Agent schreibt (E29). Ein Werkzeug darf Code sein (E52); er wirkt erst nach Aktivierung und läuft in einem eigenen Prozess (E55 bis E61). Das hebt H3 für Werkzeuge von Agenten auf.
+- Neu: Sub-Sessions und direkte Sessions zwischen Agenten als Operationen mit Stufe, Tiefengrenze und Kostenzähler (E30). 
+- **M8** ist geändert (E35, E36): Ein Agent liegt im Projekt, in einem Ordner `.minimap/agents/<id>/`; nutzerweite Definitionen sind Vorlagen.
+- **M10** trägt auch die Stufe (E43): Die Aktivierung je Revision gibt frei, was der Agent darf, und überdauert einen Neustart.
+- Entschieden in Runde 5 (E34 bis E45): eigene Kennung je Agent am Tor, Backlog als Sicht auf zugewiesene Tickets und Aufträge, eine Inbox mit Adressen, Autopilot als Schalter je Agent, Agenten als Ausführende in Workflows, ECS als Form des Weltbilds (Richtung, Spike steht aus), die Runtime führt nur Agenten.
+
 ## Leitbild (vom Nutzer, 2026-12-20)
 
 - **Wie ein NPC.** Ein Minimap-Agent hat einen Verhaltensbaum, der seine nächste Aktion wählt: das **Mini-Brain**.
@@ -94,7 +105,7 @@ Daraus folgt:
 - **Die Laufzeit nutzt die API wie jeder Agent.** Das Mini-Brain ruft dieselben Operationen wie ein fremder Agent, mit dem Aufrufer `minimap-agent`. Es gibt keinen Seitenweg.
 - **Andere Bereiche erfahren von Agenten nur über Ereignisse** (ADR 0027, Katalog `agent.*`). Sie importieren nichts aus dem Agenten-Modul.
 - **Der Gedankenaufbau (`agents/thought`) ist im Agenten-Modul**, kein eigener Harness-Rahmen (Z1); „Harness“ behält die Bedeutung aus #115 (das Ganze um die Schleifen der Anbieter). Er stellt zusammen, was ein Gedanke bekommt: Kontextpaket, Werkzeuge (Agenten-API über MCP mit `MINIMAP_AGENT_TOKEN`), Grenzen (laufgrenzen in #115) und die erste Nachricht.
-- **Abgrenzung zu #115:** Das Schema des Kontextpakets gehört agent-inbox/51, die Laufereignisse gehören native-agent-sessions/57 und agent-harness/03; das Journal der Agenten liest nur den Katalog (ADR 0027). Die Wahl per Baum statt GOAP ist in M2 entschieden; agents-actors-and-personas/49 geht im Spike 70 auf. Die Erweiterung des Aktionsraums (M4) über H2 aus agent-harness hinaus braucht die Bestätigung in aap/69.
+- **Abgrenzung zu #115:** Das Schema des Kontextpakets gehört agent-inbox/58, die Laufereignisse gehören native-agent-sessions/101 und agent-harness/03; das Journal der Agenten liest nur den Katalog (ADR 0027). Die Wahl per Baum statt GOAP ist in M2 entschieden; agents-actors-and-personas/49 geht im Spike 70 auf. Die Erweiterung des Aktionsraums (M4) über H2 aus agent-harness hinaus braucht die Bestätigung in aap/69.
 
 ## Deterministisch und ereignisgetrieben
 

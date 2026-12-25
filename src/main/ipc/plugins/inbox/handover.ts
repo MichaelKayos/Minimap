@@ -2,7 +2,7 @@
  * Der Port „Übergabe über die Agent Inbox“ (agent-driven-interactions/21, Q29, Q92), wie die Inbox ihn den
  * Interaktionsseiten über den Behälter gibt (`handoverInbox`). Empfänger sind Agenten der Inbox mit Claude Code, die
  * nicht abgeschaltet sind und schon eine Session haben: die ihres letzten Zugs. Nur dorthin kann eine Seite gehen,
- * denn nur ein Lauf mit Principal und Session bekommt den MCP-Server `minimap-interactions`. Zugestellt wird als neues
+ * denn nur ein Lauf mit Principal und Session erreicht die Operationen `interactions.*`. Zugestellt wird als neues
  * Gespräch der Art `handoff` an genau diesen Agenten; die Zustellung der Inbox entscheidet wie bei jeder Nachricht,
  * ob und wann ein Zug startet.
  */

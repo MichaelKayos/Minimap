@@ -39,6 +39,26 @@ export type PageKind = SimplePage | 'features' | 'board' | 'workflows' | 'workCo
  */
 export type CostScope = { kind: 'epic' | 'feature' | 'ticket' | 'session'; id: string } | { kind: 'without-ticket' }
 
+/** Welche Releases die Ansicht „Releases“ zeigt: die offenen als Bahnen oder die abgeschlossenen als Liste (D24). */
+export type ReleaseList = 'open' | 'closed'
+
+/**
+ * Wo im Feature Backlog: ohne Angabe die Übersicht der Features, mit `epic` die Seite eines Epics, mit `releases` die
+ * Ansicht „Releases“ (releases/04) und dazu mit `release` die Seite eines Releases, benannt nach seiner Datei.
+ */
+export interface BacklogPlace {
+  epic?: string
+  releases?: ReleaseList
+  release?: string
+}
+
+/** Der Ort aus einem Ereignis oder dem Gemerkten: nur, was gesetzt ist; ein Release steht nie ohne `releases`. */
+export function backlogPlace(place: { [K in keyof BacklogPlace]?: BacklogPlace[K] | undefined }): BacklogPlace {
+  if (place.releases)
+    return place.release ? { releases: place.releases, release: place.release } : { releases: place.releases }
+  return place.epic ? { epic: place.epic } : {}
+}
+
 /** Eine Auswahl gehört zum Verlauf. Ein neuer Entwurf hat erst nach der Anlage eine ID. */
 export type WorkflowTarget =
   | { definition?: string; create?: never; run?: never }
@@ -49,6 +69,8 @@ export type WorkflowTarget =
 export interface PageFacts {
   featureExists(id: string): boolean
   epicExists(id: string): boolean
+  /** Die Datei des Releases gibt es noch (releases/04); ohne Angabe gilt sie. */
+  releaseExists?(fileName: string): boolean
   /** Den Arbeitsstand gibt es im Projekt dieses Fensters (M15, Ticket 53); ohne Angabe gilt er. */
   workContextExists?(id: string): boolean
   /** Das Ticket (Pfad) gibt es noch, für eine Kostenseite (kosten/07). */
@@ -62,6 +84,7 @@ interface PageView {
   kind: string
   feature?: string
   epic?: string
+  release?: string
   id?: string
   scope?: CostScope
 }
@@ -76,7 +99,8 @@ const COST_SCOPES: Record<Exclude<CostScope['kind'], 'without-ticket'>, (id: str
 
 /** Je Seite, wann Zurück und Vor sie noch zeigen dürfen; ohne Eintrag immer. */
 const resolvers: Partial<Record<PageKind, (view: PageView, facts: PageFacts) => boolean>> = {
-  features: (view, facts) => !view.epic || facts.epicExists(view.epic),
+  features: (view, facts) =>
+    (!view.epic || facts.epicExists(view.epic)) && (!view.release || (facts.releaseExists?.(view.release) ?? true)),
   board: (view, facts) =>
     view.feature !== undefined && facts.featureExists(view.feature) && (!view.epic || facts.epicExists(view.epic)),
   // Ein Stand eines anderen Projekts oder ein gelöschter wird übersprungen (D50).

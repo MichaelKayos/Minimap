@@ -63,6 +63,8 @@ const STUDIO = [...BROWSER, 'jobs/16-minimap-einstellen/leiste-anpassen']
 // Die Stores von Studio, Browser und Autopilot laden beim Öffnen jeder Umgebung (gemessen in testarchitektur/71):
 // Sie bleiben bei der ganzen Stufe.
 const AUTOPILOT = ['jobs/07-', 'jobs/09-agenten-koordinieren/autopilot']
+/** Remote Control: Handyseite, Server und was der Rechner vom Handy annimmt. Nur Job 18 schaltet sie ein. */
+const REMOTE = ['jobs/18-']
 /** Die Leiste der Änderungen dient auch der geführten Prüfung im Backlog und den Bereichen im Rahmen. */
 const GIT_BAR = [J06, 'jobs/07-', J13]
 
@@ -113,6 +115,7 @@ export const AREAS = [
   [`${RENDERER}setup/`, SETUP],
   [`${COMPONENTS}setup/`, SETUP],
   [`${RENDERER}stores/setup`, SETUP],
+  [`${RENDERER}stores/sandbox`, [`${J01}sandbox-anlegen`, `${J01}sandbox-aufraeumen`, `${J01}sandbox-loeschen`]],
   [`${RENDERER}start/`, START],
   [`${COMPONENTS}start/`, START],
   [`${RENDERER}terminal/`, TERMINAL],
@@ -171,6 +174,10 @@ export const AREAS = [
   [`${RENDERER}composables/use-studio-`, STUDIO],
   [`${RENDERER}browser/`, BROWSER],
   [`${COMPONENTS}browser/`, BROWSER],
+  [`${RENDERER}phone/`, REMOTE],
+  [`${COMPONENTS}sessions/Remote`, REMOTE],
+  ['src/main/remote-control/', REMOTE],
+  ['src/main/adapters/remote-control/', REMOTE],
   [`${RENDERER}git-bar/`, GIT_BAR],
   [`${RENDERER}autopilot/`, AUTOPILOT],
   [`${COMPONENTS}autopilot/`, AUTOPILOT],
@@ -330,9 +337,9 @@ function unrelated(path) {
   return UNRELATED.some((prefix) => path.startsWith(prefix)) || (path.endsWith('.md') && !path.startsWith('src/'))
 }
 
-/** So viele Teile hat die erste Stufe in der CI höchstens, wie bei einem bereiten Pull Request. */
-export const CI_PARTS = 3
-/** Gemessene Sekunden je Teil in der CI: Die ganze Stufe (etwa 480 s) füllt drei Teile, der Kern (etwa 140 s) einen. */
+/** So viele Teile hat die erste Stufe im Entwurf höchstens (testarchitektur/99); ein bereiter Pull Request nimmt drei. */
+export const CI_PARTS = 2
+/** Gemessene Sekunden, ab denen ein weiterer Teil dazukommt: Der Kern (etwa 140 s) passt in einen. */
 export const CI_PART_SECONDS = 160
 
 /**

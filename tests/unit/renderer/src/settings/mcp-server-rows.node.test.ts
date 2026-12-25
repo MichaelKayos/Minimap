@@ -12,7 +12,7 @@ import {
   tokenLine
 } from '@src/renderer/src/settings/mcp-server-rows'
 import type { McpMonitorSnapshot } from '@src/shared/mcp/monitor'
-import { toolNameOf } from '@src/shared/agent-api/mcp-face'
+import { toolNameOf } from '@src/shared/agent-api/define-operation'
 import { viewCapture } from '@src/shared/agent-api/operations/see-what-the-human-sees'
 
 const TOKEN = 'mm_7Qf2xK9vR4tLp8WbN3cZ6hJdAAAAAAAAAAAAAAAAAAAAAAA'

@@ -27,6 +27,10 @@ export const useNativeChatStore = defineStore('native-chat', () => {
   function resume(id: SessionId) {
     return api.native.resume(id)
   }
+  /** Setzt mit der geänderten Anmeldung fort (mehrere-konten/20). */
+  function acceptLogin(id: SessionId) {
+    return api.native.acceptLogin(id)
+  }
   function saveDraft(input: NativeDraftWrite) {
     return api.native.saveDraft(input)
   }
@@ -64,6 +68,8 @@ export const useNativeChatStore = defineStore('native-chat', () => {
   function takeSendOnOpen(id: SessionId) {
     return sendOnOpen.delete(id)
   }
+  /** Geht beim Öffnen des Chats noch ein Auftrag ab? Dann öffnet ihn nur der Nutzer (agenten-zugriff/10). */
+  const sendsOnOpen = (id: SessionId): boolean => sendOnOpen.has(id)
   return {
     remote: api.native.remote,
     mailCommand: api.native.mailCommand,
@@ -82,8 +88,10 @@ export const useNativeChatStore = defineStore('native-chat', () => {
     fullConfirmed: (id: SessionId) => confirmedFull.has(id),
     confirmFull: (id: SessionId) => void confirmedFull.add(id),
     takeSendOnOpen,
+    sendsOnOpen,
     start,
     resume,
+    acceptLogin,
     interrupt,
     unsubscribe,
     saveAnswer

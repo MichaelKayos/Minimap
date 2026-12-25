@@ -10,7 +10,7 @@ type InstanceId = ProviderTarget['instanceId']
 /**
  * Die Rückfrage beim Abschalten einer Installation (app-rahmen/86, Entscheidung 4; Critique Runde 2, F8): Wer eine
  * Installation abhakt, wird sofort gefragt, ohne die Frist abzuwarten. Die Rückfrage steht unter der ersten neu
- * abgeschalteten Installation (`asking`); ohne eine solche (nur `direct`, oder `confirm-disable` vom Hauptprozess)
+ * abgeschalteten Installation (`asking`); ohne eine solche (`confirm-disable` vom Hauptprozess)
  * allgemein unter den Installationen. Bis zur Antwort sagt die Zeile „Wartet“. „Abbrechen“ nimmt nur das Abschalten
  * zurück, andere Änderungen bleiben und werden geschrieben; verlangte der Hauptprozess die Bestätigung, lädt es den
  * gespeicherten Stand. „Bestätigen“ schreibt mit `confirm`.

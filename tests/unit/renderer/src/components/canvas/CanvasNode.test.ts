@@ -76,6 +76,7 @@ function open({ node = {}, context = {}, selected = false, width = 200, height =
     html: () => undefined,
     file: () => undefined,
     resolved: () => undefined,
+    projectFiles: () => undefined,
     image: () => undefined,
     openFile: vi.fn(),
     editable: () => true,
@@ -213,6 +214,21 @@ describe('CanvasNode', () => {
       missing.wrapper.unmount()
     })
 
+    it('nennt eine verschobene Datei mit ihrem neuen Pfad und öffnet sie dort', async () => {
+      const moved = open({
+        node: file,
+        context: {
+          file: () => ({ kind: 'unavailable', reason: 'missing' }),
+          resolved: (path) => path,
+          projectFiles: () => ['README.md', 'archiv/plan.md']
+        }
+      })
+      expect(moved.wrapper.findAll('.card span').map((one) => one.text())).toEqual(['Verschoben', 'archiv/plan.md'])
+      await moved.wrapper.get('.card').trigger('click')
+      expect(moved.ctx.openFile).toHaveBeenCalledExactlyOnceWith('archiv/plan.md')
+      moved.wrapper.unmount()
+    })
+
     it('öffnet die Datei mit dem Ziel aus dem Hauptprozess, und nur wenn es das gibt', async () => {
       const resolved = open({ node: file, context: { resolved: () => 'Vault/Notizen/plan.md' } })
       await resolved.wrapper.get('.file-name').trigger('click')
@@ -283,6 +299,20 @@ describe('CanvasNode', () => {
       expect(wrapper.get('.group-background').attributes('style')).toContain('minimap-image://bg/')
       expect(wrapper.find('svg.shape').exists()).toBe(false)
       wrapper.unmount()
+    })
+
+    it('zeigt mit Bezug die Karte des Tickets oder der Session statt Datei oder Text (whiteboard-canvas/04)', () => {
+      const ticket = open({ node: { type: 'file', file: 'a.md', minimap: { ref: { kind: 'ticket' } } } })
+      expect(ticket.wrapper.get('.source-kind').text()).toBe('Ticket')
+      expect(ticket.wrapper.find('.file-head').exists()).toBe(false)
+      ticket.wrapper.unmount()
+      const session = open({ node: { text: 'Session', minimap: { ref: { kind: 'session', id: 'abc' } } } })
+      expect(session.wrapper.get('.source-kind').text()).toBe('Session')
+      expect(session.wrapper.find('p.plain').exists()).toBe(false)
+      session.wrapper.unmount()
+      const unknown = open({ node: { text: 'Fremd', minimap: { ref: { kind: 'studio' } } } })
+      expect(unknown.wrapper.get('p.plain').text()).toBe('Fremd')
+      unknown.wrapper.unmount()
     })
   })
 })

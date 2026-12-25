@@ -21,7 +21,7 @@ import { routeHarness } from '@tests/support/route-harness'
 import type { WindowConnection as Page } from '@src/main/ports/connection'
 import { ConnectionScope } from '@src/main/page/connection-scope'
 import { routeInterviews } from '@src/main/ipc/plugins/studio-assistants/interviews'
-import { deferred } from '../../routes/terminal-route-harness'
+import { deferred } from '@tests/support/deferred'
 
 const empty: InterviewState = {
   interviews: [],

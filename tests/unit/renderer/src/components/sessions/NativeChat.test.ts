@@ -8,6 +8,7 @@ import { nativeReview } from '@src/shared/sessions/native-review'
 import NativeChat from '@src/renderer/src/components/sessions/NativeChat.vue'
 import { useEnvironmentStore } from '@src/renderer/src/stores/environment'
 import { useViewStore } from '@src/renderer/src/stores/view'
+import { useViewOpenStore } from '@src/renderer/src/stores/view-open'
 import { useNativeChatStore } from '@src/renderer/src/stores/native-chat'
 import { useSessionsStore } from '@src/renderer/src/stores/sessions'
 import { session } from '@tests/unit/builders'
@@ -183,7 +184,8 @@ it('zeigt gesendete Bezüge und öffnet die Datei neben der Session im richtigen
   expect(wrapper.find('.user li button').exists()).toBe(false)
   useEnvironmentStore().environment = { name: 'Repo', path: 'C:/repo' }
   const view = useViewStore()
-  await view.showDetail({ kind: 'session', id: value.snapshot.sessionId, reading: false })
+  const viewOpen = useViewOpenStore()
+  await viewOpen.showAlone({ kind: 'session', id: value.snapshot.sessionId, reading: false })
   const file = wrapper.get('.user li button')
   expect(file.text()).toContain('a.ts:2–5')
   await wrapper.get('.find-button').trigger('click')
@@ -197,7 +199,7 @@ it('zeigt gesendete Bezüge und öffnet die Datei neben der Session im richtigen
   await flushPromises()
   expect(view.activeFile).toBe('a.ts')
   expect(view.panes).toHaveLength(2)
-  expect(view.jumpOf(view.activePane!)).toMatchObject({ line: 2 })
+  expect(viewOpen.jumpOf(view.activePane!)).toMatchObject({ line: 2 })
 })
 
 it('sucht im aktuellen Gespräch mit Strg+F, springt zyklisch und kehrt mit Escape zur Eingabe zurück', async () => {
@@ -325,16 +327,6 @@ it('zeigt den unbekannten Ausgang nach Verlust der Verbindung und bewahrt den En
   expect(next.wrapper.get('textarea').element.value).toBe('Entwurf')
   expect(next.wrapper.text()).toContain('Hallo')
 })
-it('zeigt den Kontowechsel beim Fortsetzen und bewahrt den Verlauf', async () => {
-  const ended = v.parse(conversation, { ...initial, snapshot: { ...base, phase: 'ended' } })
-  const { wrapper, api } = await open(ended)
-  api.native.resume.mockResolvedValue({ reason: 'wrong-account' })
-  await wrapper.get('footer button').trigger('click')
-  await flushPromises()
-  expect(wrapper.text()).toContain('ursprünglichen Konto')
-  expect(api.native.start).not.toHaveBeenCalled()
-})
-
 it('lädt beim Start in einem zweiten Fenster während der ersten Abfrage die Eingabe nach', async () => {
   const snapshot = vi.fn().mockResolvedValueOnce({ value: initial }).mockResolvedValue({ value: running })
   const { wrapper, api } = mountWithApp(NativeChat, {

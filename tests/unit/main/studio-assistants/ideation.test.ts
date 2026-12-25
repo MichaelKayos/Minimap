@@ -12,13 +12,11 @@ const html = `<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"></head>
 const insights = ['Rückgängig nach dem Ablegen testen', 'Alternative zur Ablage prüfen']
 function setup(body = html, event?: TurnEvent) {
   const started = vi.fn<(input: TurnInput, signal: AbortSignal) => void>()
-  const authStatus = vi.fn(async (): Promise<'signed-in' | 'signed-out'> => 'signed-in')
   const ports = {
     lease: async <T>(_: string, run: () => Promise<T>) => run(),
     promptText: catalogueTexts('en'),
     provider: {
       id: 'test',
-      authStatus,
       turns: {
         async *startTurn(input: TurnInput, signal: AbortSignal): AsyncGenerator<TurnEvent> {
           started(input, signal)
@@ -30,7 +28,7 @@ function setup(body = html, event?: TurnEvent) {
       }
     }
   }
-  return { ports, started, authStatus, generate: () => generateIdea(ports, env, request, undefined, signal) }
+  return { ports, started, generate: () => generateIdea(ports, env, request, undefined, signal) }
 }
 
 describe('Ideen im Studio', () => {
@@ -96,13 +94,10 @@ describe('Ideen im Studio', () => {
     expect(await setup(html, { kind: 'permission-required' }).generate()).toEqual({ reason: 'denied' })
     expect(await setup(html, { kind: 'failure', reason: 'timeout' }).generate()).toEqual({ reason: 'failed' })
   })
-  it('beginnt nach Abbruch, fehlender Anmeldung oder Fehler keine Session', async () => {
-    const { ports, started, authStatus, generate } = setup()
+  it('nennt die fehlende Anmeldung des Turns und beginnt nach Abbruch keine Session', async () => {
+    expect(await setup(html, { kind: 'failure', reason: 'signed-out' }).generate()).toEqual({ reason: 'auth' })
+    const { ports, started } = setup()
     expect(await generateIdea(ports, env, request, undefined, AbortSignal.abort())).toEqual({ reason: 'cancelled' })
-    authStatus.mockResolvedValueOnce('signed-out')
-    expect(await generate()).toEqual({ reason: 'auth' })
-    authStatus.mockRejectedValueOnce(Error('privat'))
-    expect(await generate()).toEqual({ reason: 'failed' })
     expect(started).not.toHaveBeenCalled()
   })
   it('übergibt keine vom Anbieter abgeschnittene Vorversion', async () => {

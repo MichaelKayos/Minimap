@@ -4,7 +4,7 @@ import { mountWithApp } from '@tests/unit/mount'
 import { createFakeApi } from '@tests/unit/fake-api'
 import type { FilePreview as Preview } from '@src/shared/explorer'
 import { useNoticesStore } from '@src/renderer/src/stores/notices'
-import { useViewStore } from '@src/renderer/src/stores/view'
+import { useViewPanesStore } from '@src/renderer/src/stores/view-panes'
 import TicketCopyPreview from '@src/renderer/src/components/preview/TicketCopyPreview.vue'
 import { worker } from './file-preview-worker.testutil'
 
@@ -82,7 +82,7 @@ describe('TicketCopyPreview: die Worktree-Kopie eines Tickets in der Vorschau (w
 
   it('Esc führt zurück; ein vergrößertes Feld stellt zuerst die Anordnung wieder her', async () => {
     const { wrapper } = await open()
-    const restore = vi.spyOn(useViewStore(), 'restore').mockReturnValueOnce(true)
+    const restore = vi.spyOn(useViewPanesStore(), 'restore').mockReturnValueOnce(true)
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }))
     expect(restore).toHaveBeenCalled()
     expect(wrapper.emitted('back')).toBeUndefined()

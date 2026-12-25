@@ -1,10 +1,16 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { nextTick } from 'vue'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defaultConfig } from '@src/shared/workflow/config'
+import { useLeaveGuardsStore } from '@src/renderer/src/stores/leave-guards'
 import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
 import { useWorkflowNavigationStore } from '@src/renderer/src/stores/workflow-navigation'
-import { feature, snapshot } from '../../../builders'
+import { feature, snapshot, ticket } from '../../../builders'
+import { fakeApi, useFakeApi } from '../../../api-module'
+import { createFakeApi } from '../../../fake-api'
+import { useReleasesStore } from '@src/renderer/src/stores/releases'
+import { useViewStore } from '@src/renderer/src/stores/view'
+import { releaseFile } from '../../../release-builders'
 import { gameEpics, gameFeatures } from '../../../game-repo.testutil'
 
 const titles = {
@@ -132,5 +138,98 @@ describe('Epic öffnen (workflow-board/49)', () => {
     useWorkflowNavigationStore().showBoard('solo')
     useWorkflowNavigationStore().showParent()
     expect(workflow.view).toBe('features')
+  })
+})
+
+describe('Releases (releases/04)', () => {
+  beforeEach(() => void useFakeApi(createFakeApi()))
+
+  it('führt vom Feature Backlog zu den Releases, zur Seite eines Releases und Ebene für Ebene zurück', () => {
+    const navigation = useWorkflowNavigationStore()
+    const view = useViewStore()
+    navigation.showFeatures()
+    navigation.showReleases()
+    expect(view.view).toEqual({ kind: 'features', releases: 'open' })
+    navigation.showReleases('closed')
+    navigation.showRelease('0.1.0.md')
+    expect(view.view).toEqual({ kind: 'features', releases: 'closed', release: '0.1.0.md' })
+    navigation.showParent()
+    expect(view.view).toEqual({ kind: 'features', releases: 'closed' })
+    navigation.showParent()
+    expect(view.view).toEqual({ kind: 'features' })
+  })
+
+  it('fällt still auf die Releases zurück, wenn es die Datei nicht mehr gibt, nicht bevor der Stand da ist', async () => {
+    const navigation = useWorkflowNavigationStore()
+    const view = useViewStore()
+    navigation.showRelease('0.1.0.md')
+    const release = useReleasesStore().watch()
+    await nextTick()
+    expect(view.releasePlace?.fileName).toBe('0.1.0.md')
+
+    fakeApi().emit('releases.state', { revision: 1, files: [releaseFile()], problem: null })
+    await nextTick()
+    expect(view.releasePlace?.fileName).toBe('0.1.0.md')
+    // Ein Ordner, der sich gerade nicht lesen lässt, sagt nichts über die Datei.
+    fakeApi().emit('releases.state', { revision: 2, files: [], problem: 'unreadable' })
+    await nextTick()
+    expect(view.releasePlace?.fileName).toBe('0.1.0.md')
+
+    fakeApi().emit('releases.state', { revision: 3, files: [], problem: null })
+    await nextTick()
+    expect(view.view).toEqual({ kind: 'features', releases: 'open' })
+    release()
+  })
+})
+
+describe('kommt der Wechsel nicht zustande', () => {
+  const PATH = '.scratch/a/issues/01-a.md'
+  function setup() {
+    workflow.snapshot = snapshot({
+      features: [feature({ id: 'a' }), feature({ id: 'b' })],
+      tickets: [ticket({ feature: 'a', path: PATH }), ticket({ feature: 'b', path: PATH.replace('/a/', '/b/') })]
+    })
+    const navigation = useWorkflowNavigationStore()
+    navigation.openTicket(PATH)
+    navigation.query = 'suche'
+    const stays = () => {
+      expect(workflow).toMatchObject({ view: 'board', featureId: 'a', ticketPath: PATH })
+      expect(navigation.query).toBe('suche')
+    }
+    stays()
+    return { navigation, stays }
+  }
+
+  it.each([
+    { kind: 'board', feature: 'b' },
+    { kind: 'features' },
+    { kind: 'ticket', path: PATH.replace('/a/', '/b/') }
+  ] as const)('„Abbrechen“ lässt Feature, Ticket und Suche, wie sie waren: $kind', async (target) => {
+    const { navigation, stays } = setup()
+    useLeaveGuardsStore().guardPage(
+      async () => false,
+      () => true
+    )
+    expect(await navigation.open(target)).toBe(false)
+    stays()
+  })
+
+  it('ein Wechsel ohne den Nutzer, der fragen müsste, fragt nicht und sagt es', async () => {
+    const { navigation, stays } = setup()
+    const guard = vi.fn(async () => true)
+    useLeaveGuardsStore().guardPage(guard, () => true)
+    const refused = vi.fn()
+    expect(await navigation.open({ kind: 'board', feature: 'b' }, { quiet: { mayShow: () => true, refused } })).toBe(
+      false
+    )
+    expect(refused).toHaveBeenCalledOnce()
+    expect(guard).not.toHaveBeenCalled()
+    stays()
+  })
+
+  it('ein Ticket, das es nicht gibt, ist kein Wechsel', async () => {
+    const { navigation, stays } = setup()
+    expect(await navigation.open({ kind: 'ticket', path: 'fehlt.md' })).toBe(false)
+    stays()
   })
 })

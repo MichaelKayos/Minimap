@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { cliCallMessages } from '@src/shared/i18n/cli-calls'
 import kontext from '@fixtures/vorlagenvariablen/kontext.json'
-import { isVariableName } from '@src/shared/template-variables/grammar'
+import { placeholderPattern } from '@src/shared/template-variables/grammar'
 import { requiredVariables, templateVariables } from '@src/shared/template-variables/registry'
 import type { TemplateContext } from '@src/shared/template-variables/types'
 import { config } from '../workflow/board.testutil'
@@ -39,7 +39,8 @@ describe('Verzeichnis der Vorlagenvariablen', () => {
 
   it('hat für jede Variable Namen in de und en nach der Grammatik', () => {
     for (const variable of templateVariables) {
-      for (const name of namesOf(variable)) expect(isVariableName(name), `${variable.id}: ${name}`).toBe(true)
+      for (const name of namesOf(variable))
+        expect(`{{${name}}}`.match(placeholderPattern()), `${variable.id}: ${name}`).toHaveLength(1)
     }
   })
 

@@ -11,6 +11,7 @@ export const workflowDecision = {
   choice: 'Decision',
   choose: 'Choose an option',
   evidence: 'Evidence or rationale',
+  proposed: 'Suggested by the agent',
   accept: 'Confirm',
   reject: 'Reject',
   revise: 'Revise',

@@ -39,36 +39,26 @@ function input(text: string): void {
   else drafts.set(here.value, text)
 }
 
-async function save(): Promise<void> {
-  const text = drafts.get(here.value)
-  const id = chosen.value
-  if (text === undefined || !id) return
-  const at = here.value
-  busy.value = true
-  try {
-    const reply = await store.save(id, textLanguage.value, text)
-    if ('reason' in reply) refused.set(at, reply.reason)
-    else {
-      drafts.delete(at)
-      refused.delete(at)
-    }
-  } finally {
-    busy.value = false
-  }
-}
-
-async function reset(): Promise<void> {
+/** Speichert den Entwurf oder setzt ohne Entwurf zurück; ein Grund steht am Text, der Entwurf bleibt dann. */
+async function write(text?: string): Promise<void> {
   const id = chosen.value
   if (!id) return
   const at = here.value
+  const language = textLanguage.value
   busy.value = true
-  try {
-    const reply = await store.reset(id, textLanguage.value)
-    if ('reason' in reply) refused.set(at, reply.reason)
-    else refused.delete(at)
-  } finally {
-    busy.value = false
+  const reply = await (text === undefined ? store.reset(id, language) : store.save(id, language, text))
+  busy.value = false
+  if ('reason' in reply) refused.set(at, reply.reason)
+  else {
+    refused.delete(at)
+    // Was während des Speicherns dazukam, bleibt als Entwurf.
+    if (drafts.get(at) === text) drafts.delete(at)
   }
+}
+
+function save(): void {
+  const text = drafts.get(here.value)
+  if (text !== undefined) void write(text)
 }
 
 function discard(): void {
@@ -99,7 +89,7 @@ function discard(): void {
         @input="input"
         @save="save"
         @discard="discard"
-        @reset="reset"
+        @reset="write()"
       />
     </div>
   </div>

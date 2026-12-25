@@ -1,11 +1,13 @@
+import type { RunMeter } from '../../../shared/sessions/native-meter'
 import * as v from 'valibot'
 import { actionId, subject, type NativeProfile, type tool } from '../../../shared/sessions/native-values'
 import { stripVTControlCharacters } from '../../../shared/terminal/vt-control'
-import { isSessionServerTool } from '../../../shared/agent-api/session-server'
+import { isInteractionsTool, SESSION_SERVER_PREFIX } from '../../../shared/agent-api/session-server'
+import { isSessionServerTool } from '../../../shared/agent-api/session-tools'
 import { AGENT_API_SERVER } from '../../../shared/agent-api/server-identity'
 import { CLAUDE_CHAT_PROFILES, profileText } from '../../../shared/cli-calls/profiles'
 import type { CallValues } from '../../../shared/cli-calls/types'
-import { INTERACTION_TOOL_NAMES, INTERACTIONS_SERVER } from '../../../shared/interactions/mcp'
+import { textValue } from '../../../shared/cli-calls/values'
 import type { ContextReading } from '../../../shared/sessions/native-context-usage'
 
 type Tool = v.InferOutput<typeof tool>
@@ -16,12 +18,12 @@ export interface OutputHooks {
   mapping?: CallValues | undefined
   /** Der Turn hat den Server `minimap` der Agenten-API (agenten-zugriff/11): er allein darf im init stehen. */
   agentApi?: boolean
-  /** Der Turn hat `minimap` bekommen, das init nennt ihn aber nicht. */
+  /** Der Turn hat `minimap` bekommen, das init nennt ihn aber nicht als verbunden. */
   serverMissing?(): void
-  /** Der Lauf hat den Server `minimap-interactions` bekommen; nur dann gelten er und seine Werkzeuge. */
+  /** Mit `agentApi`: Die Interaktionsseiten sind für den Ordner an, ihre Werkzeuge gehören also dazu. */
   interactions?: boolean
-  /** Mit `interactions`: was das init und die Antwort auf `mcp_set_servers` über den Server sagen (Ticket 10). */
-  servers?(outcome: 'connected' | 'missing' | 'refused'): void
+  /** Mit `interactions`: ob das init sie am verbundenen Server nennt (agenten-zugriff/27). */
+  interactionsSeen?(outcome: 'connected' | 'missing'): void
   initialized(): void
   quota?(data: unknown): void
   control(data: unknown): void
@@ -33,6 +35,7 @@ export interface OutputHooks {
   compacted?(): void
   settled?(actionId: string): void
   denied?(actionId: string): boolean
+  consumption?(inputTokens: number, outputTokens: number, costUSD: number | undefined, meter: RunMeter): void
   result?(): void
 }
 const initialization = v.object({
@@ -42,24 +45,27 @@ const initialization = v.object({
   permissionMode: v.optional(v.string()),
   mcp_servers: v.optional(v.array(v.unknown()), [])
 })
-const namedServer = v.object({ name: v.string() })
-
-/** Der Server und ob der Turn ihn bekam: `minimap-interactions` (Interaktionen), `minimap` (Agenten-API). */
-function offeredServer(name: string, hooks: OutputHooks | undefined) {
-  if (name === INTERACTIONS_SERVER) return hooks?.interactions === true
-  return name === AGENT_API_SERVER.name && hooks?.agentApi === true
-}
+const namedServer = v.object({ name: v.literal(AGENT_API_SERVER.name), status: v.optional(v.string()) })
 
 /**
- * Nur Server, die der Turn bekam, jeder höchstens einmal: `minimap-interactions` mit Interaktionen, `minimap` mit der
- * Agenten-API (agenten-zugriff/11), gleich in welchem Zustand verbunden; jeder andere bleibt verboten. Fehlt `minimap`,
- * läuft der Turn weiter (ohne die Werkzeuge der Agenten-API), meldet es aber (`serverMissing`).
+ * Nur der Server `minimap`, höchstens einmal und nur, wenn der Turn ihn bekam (agenten-zugriff/11, 27); jeder andere
+ * bleibt verboten.
  */
-function serversAllowed(servers: readonly unknown[], hooks: OutputHooks | undefined) {
-  const names = servers.map((server) => (v.is(namedServer, server) ? server.name : ''))
-  if (new Set(names).size !== names.length || !names.every((name) => offeredServer(name, hooks))) return false
-  if (hooks?.agentApi && !names.includes(AGENT_API_SERVER.name)) hooks.serverMissing?.()
-  return true
+const serversAllowed = (servers: readonly unknown[], hooks: OutputHooks | undefined): boolean =>
+  servers.length === 0 || (servers.length === 1 && hooks?.agentApi === true && v.is(namedServer, servers[0]))
+
+/**
+ * Fehlt `minimap` oder ist er nicht verbunden, läuft der Turn weiter, meldet es aber (`serverMissing`); ebenso, ob die
+ * Interaktionsseiten da sind, wenn sie es sein sollten (`interactionsSeen`).
+ */
+function reportServer({ mcp_servers, tools }: v.InferOutput<typeof initialization>, hooks: OutputHooks | undefined) {
+  if (!hooks?.agentApi) return
+  const [server] = mcp_servers
+  const connected = v.is(namedServer, server) && server.status === 'connected'
+  if (!connected) hooks.serverMissing?.()
+  if (!hooks.interactions) return
+  const seen = connected && tools.some((name) => isInteractionsTool(name.slice(SESSION_SERVER_PREFIX.length)))
+  hooks.interactionsSeen?.(seen ? 'connected' : 'missing')
 }
 const call = v.object({ id: actionId, name: v.string(), input: v.optional(v.unknown()) })
 const file = v.object({ file_path: subject })
@@ -87,30 +93,22 @@ type ShellOutput = v.InferOutput<typeof commandOutput>
 type Evidence = Pick<Tool, 'output' | 'exitCode'>
 const textParts = v.array(v.object({ type: v.literal('text'), text: v.string() }))
 
-/** Die Werkzeuge der Agenten-API (`mcp__minimap__*`) nur, wenn der Lauf den Server bekam (agenten-zugriff/11). */
-function permittedTool(name: string, hooks: OutputHooks | undefined, server = false) {
-  return isSessionServerTool(name) ? hooks?.agentApi === true : permitted(name, hooks, server)
-}
+/** Ein Werkzeug des Servers `minimap`, und der Lauf bekam ihn (agenten-zugriff/11)? */
+const ownTool = (name: string, hooks: OutputHooks | undefined) => hooks?.agentApi === true && isSessionServerTool(name)
+
 /**
  * Was das Profil des Laufs in der Abbildung des Aufrufkatalogs setzt (cli-aufrufe/28), mit den Abweichungen des
  * Nutzers, wie der Aufruf sie nahm (cli-aufrufe/29); ohne Lauf `read-only`.
  */
 function profileValue(hooks: OutputHooks | undefined, entry: string) {
-  if (hooks?.mapping) {
-    const value = hooks.mapping[entry]
-    return typeof value === 'object' && typeof value.value === 'string' ? value.value : undefined
-  }
+  if (hooks?.mapping) return textValue(hooks.mapping[entry])
   return profileText(CLAUDE_CHAT_PROFILES, { id: hooks?.profile ?? 'read-only', shell: hooks?.shell === true }, entry)
 }
 
-/**
- * Nur die Werkzeuge, die `--tools` des Profils nennt; die von `minimap-interactions` nur, wenn der Lauf den Server
- * bekam und das init ihn nennt (`--allowedTools` im Aufrufweg `claude.chat`).
- */
-function permitted(name: string, hooks: OutputHooks | undefined, server: boolean) {
+/** Nur die Werkzeuge, die `--tools` des Profils nennt, und die des Servers `minimap`. */
+function permitted(name: string, hooks: OutputHooks | undefined) {
   if (!hooks) return false
-  if (INTERACTION_TOOL_NAMES.includes(name)) return server && hooks.interactions === true
-  return profileValue(hooks, 'tools')?.split(',').includes(name) ?? false
+  return ownTool(name, hooks) || (profileValue(hooks, 'tools')?.split(',').includes(name) ?? false)
 }
 
 /**
@@ -129,14 +127,13 @@ type Described = Pick<Tool, 'action' | 'target' | 'exploration' | 'previewPath'>
 
 /**
  * Exakter Befehl für den Vergleich mit der Freigabe. Datei- und Antwortinhalte bleiben bei der CLI.
- * Was ein Werkzeug der Agenten-API tut, prüft das Tor; hier zählt nur, dass es lief.
+ * Was ein Werkzeug der Agenten-API tut, prüft das Tor; hier zählt nur, dass es lief: der Name, denn Inhalte einer
+ * Interaktion gehören nicht in den Verlauf der Werkzeuge.
  */
 function describeTool(name: string, input: unknown): Described {
   return isSessionServerTool(name) ? { action: 'other', target: name } : describe(name, input)
 }
 function describe(name: string, input: unknown): Described {
-  // Nur der Name: Inhalte einer Interaktion gehören nicht in den Verlauf der Werkzeuge.
-  if (INTERACTION_TOOL_NAMES.includes(name)) return { action: 'other', target: name }
   if (name === 'Bash') {
     const parsed = v.safeParse(bash, input)
     if (parsed.success) return { action: 'command', target: parsed.output.command }
@@ -196,21 +193,23 @@ export function activities(hooks: OutputHooks | undefined) {
   function initialize(data: unknown) {
     const parsed = v.safeParse(initialization, data)
     if (!parsed.success || !serversAllowed(parsed.output.mcp_servers, hooks)) return false
-    const server = parsed.output.mcp_servers.some(
-      (entry) => v.is(namedServer, entry) && entry.name === INTERACTIONS_SERVER
-    )
-    if (!parsed.output.tools.every((name) => permittedTool(name, hooks, server))) return false
+    const { tools, mcp_servers } = parsed.output
+    if (!tools.every((name) => permitted(name, hooks))) return false
+    // Werkzeuge des Servers ohne ihn hieße, ein anderer gäbe sich für ihn aus.
+    if (!mcp_servers.length && tools.some((name) => ownTool(name, hooks))) return false
     if (!expectedMode(parsed.output.permissionMode, hooks)) return false
-    for (const name of parsed.output.tools) names.add(name)
+    for (const name of tools) names.add(name)
+    reportServer(parsed.output, hooks)
     return true
   }
   function use(data: unknown, partial: boolean) {
     const parsed = v.safeParse(call, data)
     if (!parsed.success) return false
     const { id, name, input } = parsed.output
-    if (!names.has(name)) {
+    // Geht eine Erweiterung im Lauf an, kommen Werkzeuge von `minimap` dazu, die das init noch nicht nannte.
+    if (!names.has(name) && !ownTool(name, hooks)) {
       // Nach einem Profilwechsel kann der Modellkontext noch frühere Werkzeuge nennen.
-      blocked = ['Bash', 'Edit', 'Write'].includes(name) && !permittedTool(name, hooks)
+      blocked = ['Bash', 'Edit', 'Write'].includes(name) && !permitted(name, hooks)
       return false
     }
     const entry: Entry = entries.get(id) ?? { name }

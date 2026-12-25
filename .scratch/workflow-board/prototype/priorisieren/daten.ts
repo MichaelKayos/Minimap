@@ -57,7 +57,8 @@ function featureOf(raw: RawFeature): Feature {
     epic: raw.epic,
     sessions: [],
     specHash: `spec-${raw.id}`,
-    autopilot: false
+    autopilot: false,
+    fastlane: false
   }
 }
 

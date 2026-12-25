@@ -20,7 +20,7 @@ Done when: the PR is open and you know the increment's start: the head commit na
 
 ## 2. Describe the increment
 
-From `git log --oneline <start>..origin/<headRefName>`, the tickets the commits name (`.scratch/<area>/issues/NN-*.md`) and the PR's CI state (`gh pr checks <pr>`), draft a comment in the PR's language:
+From `git log --oneline <start>..origin/<headRefName>`, the tickets the commits name (`.scratch/<area>/issues/NN-*.md`) and the PR's CI state (`gh pr checks <pr>`), draft a comment in the PR's language. When the increment is visible, open with its picture (`docs/howto/bild-im-pull-request.md`); if the description still shows an older one, or its **Was**, **Nutzen** or **Outcome** no longer fits, bring it up to date with `update-pr`.
 
 - **Stand:** the head commit (short hash) and what is new since the start, in a few lines, by ticket.
 - **Ausprobieren:** how to get it: `npm run worktree:add -- --pr <n> <name>` or the branch, then `npm run dev`, a clickdummy (`npm run clickdummy -- <area>/<topic>`) or the screen to open.

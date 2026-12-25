@@ -7,11 +7,11 @@
  */
 import { computed, ref } from 'vue'
 import { useMessages } from '@src/renderer/src/composables/use-i18n'
-import type { CallProvider } from './call-view'
+import type { ProgramProvider } from '@src/shared/cli-calls/providers'
 import { programActions, programs } from './programm'
 import { useCallWords } from './texte'
 
-const props = defineProps<{ provider: CallProvider }>()
+const props = defineProps<{ provider: ProgramProvider }>()
 const t = useMessages()
 const p = computed(() => t.value.providerSettings)
 const words = useCallWords()

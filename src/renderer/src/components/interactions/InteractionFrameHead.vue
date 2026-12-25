@@ -12,7 +12,7 @@ import { computed, useTemplateRef } from 'vue'
 import type { FrameItem } from '../../../../shared/interactions/frame'
 import type { Session } from '../../../../shared/session'
 import { useMessages } from '../../composables/use-i18n'
-import { titleOf } from '../../sessions/status'
+import { originNameOf } from '../../interactions/origin-name'
 import AppIcon from '../ui/AppIcon.vue'
 import InteractionStatus from './InteractionStatus.vue'
 import InteractionVersions from './InteractionVersions.vue'
@@ -26,7 +26,7 @@ const props = defineProps<{ item: FrameItem; session: Session | undefined }>()
 const t = useMessages()
 const title = useTemplateRef<HTMLElement>('title')
 
-const sessionName = computed(() => (props.session ? titleOf(props.session) : t.value.interactions.unknownSession))
+const sessionName = computed(() => originNameOf(props.item, props.session, t.value))
 const sessionIcon = computed(() => props.session && (props.session.kind === 'native' ? 'chat' : 'terminal'))
 const heading = computed(() => t.value.interactions.questionName(props.item.title, props.item.question.text))
 /** Der Fragetext unter dem Titel; ohne Titel steht er schon als Überschrift da. */

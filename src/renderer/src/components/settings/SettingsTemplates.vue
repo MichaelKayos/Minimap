@@ -11,6 +11,7 @@ import { defineAsyncComponent } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
 import { useTemplateExample } from '../../composables/use-template-example'
 import { useSettingsPageStore } from '../../stores/settings-page'
+import { onTabKeys } from '../../util/tab-keys'
 import { anchorOf, TEMPLATES_TABS } from '../../workflow/templates-tabs'
 import ConfigTemplatesTab from '../workflow/ConfigTemplatesTab.vue'
 import TemplateVariableCatalog from '../workflow/TemplateVariableCatalog.vue'
@@ -20,15 +21,8 @@ const page = useSettingsPageStore()
 const example = useTemplateExample()
 const PromptTextsTab = defineAsyncComponent(() => import('../workflow/PromptTextsTab.vue'))
 
-function keydown(event: KeyboardEvent): void {
-  if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
-  event.preventDefault()
-  const list = TEMPLATES_TABS
-  const at = list.indexOf(page.templatesTab)
-  const next = list[(at + (event.key === 'ArrowRight' ? 1 : -1) + list.length) % list.length]!
-  page.templatesTab = next
-  ;(event.currentTarget as HTMLElement).querySelector<HTMLElement>(`[data-tab="${next}"]`)?.focus()
-}
+const keydown = (event: KeyboardEvent): void =>
+  onTabKeys(event, TEMPLATES_TABS, page.templatesTab, (key) => (page.templatesTab = key))
 
 /** Ein Verweis unter dem Prompt: zum Eintrag im Katalog, wie ein Treffer der Suche. */
 const reveal = (id: string): void => page.open('workflow-templates', anchorOf(id))

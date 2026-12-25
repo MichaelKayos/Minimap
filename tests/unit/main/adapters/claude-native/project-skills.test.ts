@@ -34,7 +34,7 @@ it('übernimmt nur ausgewählte statische Projekt-Skills in ihrer geprüften Fas
   await write('no spaces', 'Geheim')
   expect(await catalog.resolve([{ kind: 'skill', id: 'review' }])).toBeUndefined()
   const result = await catalog.list()
-  expect(result).toMatchObject({ value: ['review'] })
+  expect(result).toMatchObject({ value: ['review'], unreadable: ['invalid'] })
   const refs = [{ kind: 'skill' as const, id: 'review', version: result.versions?.[0]?.version }]
   expect((await catalog.resolve(refs))?.get('review')).toBe('Prüfe den Vergleich.')
   await write('review', 'Anderer Stand')
@@ -44,6 +44,27 @@ it('übernimmt nur ausgewählte statische Projekt-Skills in ihrer geprüften Fas
   const moved = projectSkills(cwd, { ...environmentFiles, resolve: async () => ({ kind: 'outside' }) })
   expect(await moved.list()).toEqual({ value: [] })
 })
+it('nimmt eine einzeilige Beschreibung mit Doppelpunkt an, ohne Hooks oder Sperren zu übersehen', async ({
+  onTestFinished
+}) => {
+  const { write, catalog } = await setup(onTestFinished)
+  await write('lang', '---\nname: lang\ndescription: Prüft "alles": Tests, Typen\n---\nPrüfe.')
+  await write('windows', '---\r\ndescription: Prüft: Tests\r\nname: windows\r\n---\r\nPrüfe.')
+  await write('hook', '---\ndescription: Prüft: Tests\nhooks: { PreToolUse: [] }\n---\nNicht ausführen')
+  await write('intern', '---\ndescription: Prüft: Tests\nuser-invocable: false\n---\nIntern')
+  await write('doppelt', '---\ndescription: Prüft: Tests\nname: a: b\n---\nTest')
+  const result = await catalog.list()
+  expect(result).toMatchObject({ value: ['lang', 'windows'], unreadable: ['doppelt'] })
+})
+
+it('liest jeden Skill dieses Projekts wie der native Chat', async () => {
+  const root = absolutePath(await realpath(process.cwd()))
+  const result = await projectSkills(root, environmentFiles).list()
+  expect(result).not.toHaveProperty('unreadable')
+  if (!('value' in result)) throw new Error(result.reason)
+  for (const id of ['live-check', 'pr-retro', 'prove-pr-done', 'start-pr']) expect(result.value).toContain(id)
+})
+
 it('sendet Anweisungen als Text über stdin, lässt die CLI-Rechte unverändert und sperrt unterschobene Inhalte', async ({
   onTestFinished
 }) => {
@@ -84,8 +105,6 @@ it('sendet Anweisungen als Text über stdin, lässt die CLI-Rechte unverändert 
     },
     { available: async () => true, permissions: async () => ({}) },
     environmentFiles,
-    undefined,
-    undefined,
     undefined,
     undefined,
     cliCallsOver(print)

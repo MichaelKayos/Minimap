@@ -5,6 +5,7 @@ import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { startTicketUnattended } from '@src/main/autopilot/start-ticket'
+import { messagesFor } from '@src/shared/i18n'
 import type { ClaudeProcess } from '@src/main/ports/claude-cli'
 import type { AutopilotStartSettings } from '@src/shared/autopilot/unattended-start'
 import type { SessionTemplate } from '@src/shared/workflow/templates'
@@ -78,6 +79,19 @@ describe('Start ohne Klick (always-on-agents/03)', () => {
     const { deps } = startDependencies(runClaude)
     await startTicketUnattended({ ...deps, withoutWindow: true, language: () => 'en' }, environment, TICKET)
     expect(launchOf(runClaude).prompt).toContain('**Frage:**')
+  })
+
+  it('sagt mit Fenster in beiden Sprachen, wie der Agent den Nutzer fragt (agent-inbox/13)', async () => {
+    for (const language of ['de', 'en'] as const) {
+      const runClaude = vi.fn<ClaudeProcess['runClaude']>(started)
+      const { deps } = startDependencies(runClaude)
+      await startTicketUnattended({ ...deps, language: () => language }, environment, TICKET)
+      const { prompt } = launchOf(runClaude)
+      expect(prompt.split('**Frage:**')).toHaveLength(2)
+      expect(prompt).toContain('## Comments')
+      expect(prompt).toContain(messagesFor(language).autopilot.questionNote('**Frage:**'))
+      expect(prompt).not.toContain(messagesFor(language).autopilot.headlessNote('**Frage:**'))
+    }
   })
 
   it('schreibt stage (Zielspalte) und sessions: in die Kopie im Worktree, der Hauptordner bleibt Byte für Byte', async () => {
@@ -159,7 +173,7 @@ describe('Start ohne Klick (always-on-agents/03)', () => {
 
     await startTicketUnattended(deps, environment, TICKET)
 
-    expect(autoModeHidden).toHaveBeenCalledWith(worktree)
+    expect(autoModeHidden).toHaveBeenCalledWith(worktree, undefined)
     expect(launchOf(runClaude).args).toContain('--permission-mode=acceptEdits')
   })
 

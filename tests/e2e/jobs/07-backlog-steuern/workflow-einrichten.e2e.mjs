@@ -1,7 +1,7 @@
 // Job 07 „Backlog steuern“, Use Case 7 (job.md).
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { Key, byRole, expect, find, keys, test } from '../../support/harness.mjs'
+import { Key, byRole, e2eRoot, expect, find, keys, test } from '../../support/harness.mjs'
 import { host } from '../../support/driver.mjs'
 import { expectWindows, showStartPage, startTitle } from '../../support/shared.mjs'
 import { nordlicht } from '../../support/nordlicht.mjs'
@@ -19,6 +19,9 @@ import {
 
 /** Der Abschnitt „Workflow › Board“ der Seite Einstellungen (app-rahmen/90), eine Region mit dem Namen seines Titels. */
 const section = () => byRole('region', 'Workflow / Board')
+
+/** Der Tab des Boards von Gamma, vorn. Er übersteht das Schließen des Fensters (app-rahmen/95). */
+const gammaInFront = '//*[@role="tab" and @aria-selected="true" and starts-with(@aria-label, "gamma")]'
 
 nordlicht(({ openProject, start }) => {
   test.describe('Backlog steuern › Workflow einrichten', () => {
@@ -63,11 +66,13 @@ nordlicht(({ openProject, start }) => {
       })
 
       await test.step('Fenster schließen, Nordlicht wieder öffnen', async () => {
+        await fileMatches(join(e2eRoot, 'profile', 'layouts.json'), (text) => text.includes('"gamma"'))
         // Erst die Startseite, dann das Fenster der Umgebung schließen: Der Treiber braucht ein offenes Fenster.
         start.window = await showStartPage()
         await host.window.closeAllExcept(startTitle)
         await expectWindows(startTitle)
-        await openProject()
+        // Das Raster steht nur kurz da, bis der gemerkte Tab es verdeckt: Bereit ist das Fenster erst mit ihm.
+        await openProject(gammaInFront)
         await openBoard('Gamma')
         await expect(column('Umsetzen', 'Gamma')).toContainText('G')
       })

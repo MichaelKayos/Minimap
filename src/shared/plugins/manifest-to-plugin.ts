@@ -19,7 +19,7 @@
 import * as v from 'valibot'
 import { settingSchemaOf, type ExtensionManifest } from '../extension-api/manifest'
 import type { Language } from '../i18n'
-import type { CatalogPart, Plugin, PluginPage, SettingLabel } from './define'
+import type { CatalogPart, Plugin, PluginCatalog, PluginPage, SettingLabel } from './define'
 
 type CommandSpec = ExtensionManifest['contributes']['commands'][string]
 
@@ -30,7 +30,7 @@ interface LocalText {
 }
 
 /** Eine Nutzer-Erweiterung im Register: Ihre Namen bekommen `<id>.` (`nameIn`). */
-export type UserPlugin = Plugin & { readonly origin: 'user' }
+export type UserPlugin = Plugin & { readonly origin: 'user'; readonly messages: PluginCatalog<CatalogPart> }
 
 const localText = v.object({ text: v.string(), lang: v.picklist(['de', 'en']) })
 
@@ -41,7 +41,7 @@ export function textIn(m: CatalogPart, key: string): LocalText | undefined {
 }
 
 /** Der Katalog je Sprache: `en` wie gegeben, `de` mit Rückfall auf `en` je Text. */
-function catalogOf({ messages }: ExtensionManifest): Plugin['messages'] {
+function catalogOf({ messages }: ExtensionManifest): PluginCatalog<CatalogPart> {
   const en = Object.entries(messages.en)
   const de = messages.de ?? {}
   const german = (key: string, text: string): LocalText => {

@@ -18,6 +18,7 @@ export const cliCalls = {
     'allow-dangerously-skip-permissions': 'Ohne Rückfrage erlaubt',
     'strict-mcp-config': 'Nur eigene MCP-Server',
     'mcp-config': 'MCP-Server',
+    'mcp-set-servers': 'Server minimap',
     'no-chrome': 'Ohne Chrome',
     settings: 'Einstellungen',
     'disable-all-hooks': 'Hooks aus',
@@ -37,6 +38,7 @@ export const cliCalls = {
     environment: 'Geerbte Variablen',
     'mcp-token': 'Token des MCP-Endpunkts',
     'mcp-port': 'Port des MCP-Endpunkts',
+    'config-dir': 'Konfigurationsordner des Kontos',
     'agent-token': 'Token der Agenten-API',
     'agent-door': 'Tür der Agenten-API',
     // Die übrigen Wege von Claude (cli-aufrufe/03).
@@ -46,13 +48,16 @@ export const cliCalls = {
     background: 'Im Hintergrund',
     name: 'Name',
     'work-context-config': 'Arbeitsstände',
-    'interactions-config': 'Entscheidungen',
+    'session-server-config': 'Server minimap',
     'dangerously-skip-permissions': 'Hinweis zu Freigaben',
     attach: 'Anhängen',
     agents: 'Sessions auflisten',
     json: 'Als JSON',
     all: 'Auch gestoppte',
     auth: 'Anmeldung',
+    console: 'Über die Console',
+    login: 'Anmelden',
+    logout: 'Abmelden',
     help: 'Hilfe',
     version: 'Version',
     stop: 'Anhalten',
@@ -86,12 +91,26 @@ export const cliCalls = {
     'shell-tool': 'Shell-Werkzeug',
     'mcp-command': 'Befehl des Servers minimap',
     'mcp-args': 'Argumente des Servers minimap',
+    'mcp-cwd': 'Ordner des Servers minimap',
     'mcp-env-vars': 'Variablen des Servers minimap',
+    'mcp-enabled': 'Server minimap an',
     'thread-sandbox': 'Sandbox des Threads',
     'thread-approval-policy': 'Freigaben im Thread',
     'thread-config': 'MCP-Server des Threads',
     'turn-approval-policy': 'Freigaben im Turn',
     'turn-sandbox-policy': 'Sandbox des Turns',
+    'project-trust': 'Vertrauen in Projekte',
+    notify: 'Benachrichtigung',
+    'web-search': 'Websuche',
+    'codex-hooks': 'Hooks',
+    'codex-apps': 'Apps',
+    'codex-plugins': 'Plugins',
+    'codex-view-image': 'Bilder ansehen',
+    'codex-image-generation': 'Bilder erzeugen',
+    'codex-goals': 'Ziele',
+    'codex-agents': 'Unteragenten',
+    'codex-skills': 'Skills im Prompt',
+    'codex-bundled-skills': 'Mitgelieferte Skills',
     'codex-home': 'Profilordner',
     'access-token': 'Zugangstoken',
     'generate-json-schema': 'Protokollschema',
@@ -124,15 +143,19 @@ export const cliCalls = {
         'background-answer': 'Antwort an Hintergrund-Session',
         terminal: 'Terminal',
         sessions: 'Befehle der Sessions',
+        'sign-in': 'An- und Abmelden',
         probe: 'Proben',
         quota: 'Kontingent',
         'commit-suggestion': 'Commit-Vorschlag'
       },
       codex: {
         chat: 'Chat',
+        turn: 'Agenten-Turn',
         probe: 'Proben',
         terminal: 'Terminal',
-        quota: 'Kontingent'
+        quota: 'Kontingent',
+        account: 'Stand der Anmeldung',
+        'sign-in': 'An- und Abmelden'
       },
       antigravity: {
         turn: 'Agenten-Turn',
@@ -179,6 +202,8 @@ export const cliCalls = {
       default: 'Vorgabe',
       changed: 'geändert',
       removed: 'entfernt',
+      /** Der abgesicherte Modus gilt nur auf einem Teil seiner Wege (cli-aufrufe/55). */
+      mixed: 'teils an',
       fixed: 'fest',
       perCall: 'je Aufruf',
       ready: 'Bereit',
@@ -186,10 +211,11 @@ export const cliCalls = {
       unknown: 'unbekannt',
       unchecked: 'nicht prüfbar'
     },
-    /** Ein Grund als Wort (`CliCallReason` und `unsaved`), wie im Autopiloten. */
+    /** Ein Grund als Wort (`CliCallReason`, dazu `unanswered` am Programm und `unsaved`), wie im Autopiloten. */
     reasons: {
       'program-missing': 'Programm fehlt',
       'program-incompatible': 'Programm unpassend',
+      unanswered: 'Antwortet nicht',
       'flag-locked': 'Flag gesperrt',
       'flag-unknown': 'Flag unbekannt',
       'value-invalid': 'Wert ungültig',
@@ -198,10 +224,14 @@ export const cliCalls = {
     },
     /** Die Folge als Wort, nur wo ein Wert die Isolation lockert (Spec „Sicherheit“, Q48: Wörter, keine Sätze). */
     consequences: {
-      'setting-sources': 'liest Hooks',
-      'strict-mcp-config': 'eigene MCP-Server',
-      'disable-all-hooks': 'Hooks laufen',
-      'windows-sandbox': 'andere Sandbox'
+      'reads-hooks': 'liest Hooks',
+      'reads-config': 'liest Claude-Konfiguration',
+      'reads-memory': 'liest Gedächtnis',
+      'own-servers': 'eigene MCP-Server',
+      'hooks-run': 'Hooks laufen',
+      'other-sandbox': 'andere Sandbox',
+      'more-tools': 'mehr Werkzeuge',
+      'uses-chrome': 'nutzt Chrome'
     }
   },
   // Die Folge einer Abweichung, die ein Profil lockert (cli-aufrufe/29, `PROFILE_CONSEQUENCES`).

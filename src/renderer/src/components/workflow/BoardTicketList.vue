@@ -3,6 +3,7 @@
 import { isArchived, isClosed, openBlockers } from '../../../../shared/workflow/board'
 import type { Ticket } from '../../../../shared/workflow/model'
 import { useMessages } from '../../composables/use-i18n'
+import { useAgentMarksStore } from '../../stores/agent-marks'
 import { useWorkflowStateStore } from '../../stores/workflow-state'
 import { useWorkflowSessionsStore } from '../../stores/workflow-sessions'
 import BoardColumnSelect from './BoardColumnSelect.vue'
@@ -18,6 +19,7 @@ import TicketState from './TicketState.vue'
 defineProps<{ rows: { ticket: Ticket; column: BoardColumn }[] }>()
 const emit = defineEmits<{ keyMove: [event: KeyboardEvent, ticket: Ticket] }>()
 const board = useWorkflowStateStore()
+const marks = useAgentMarksStore()
 const boardSessions = useWorkflowSessionsStore()
 const t = useMessages()
 
@@ -45,7 +47,12 @@ const movable = (ticket: Ticket, column: BoardColumn): boolean => canWorkOn(tick
       </tr>
     </thead>
     <tbody>
-      <tr v-for="{ ticket, column } in rows" :key="ticket.path" :class="rowClass(ticket, column)">
+      <tr
+        v-for="{ ticket, column } in rows"
+        :key="ticket.path"
+        :class="rowClass(ticket, column)"
+        :data-agent-mark="marks.ticket(ticket.path)"
+      >
         <td class="number"><BoardTicketNumber :number="ticket.number" /></td>
         <td class="title">
           <BoardTicketType v-if="ticket.type === 'bug'" mark :type="ticket.type" />

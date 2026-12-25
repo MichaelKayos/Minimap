@@ -58,6 +58,12 @@
         "patterns": ["src/main/cli-calls/**"],
         "publicFiles": ["src/main/cli-calls/index.ts"]
       },
+      // Lesen, Merken, Melden und Schreiben einer Datei der Aufrufe oder Prompttexte (cli-aufrufe/56).
+      {
+        "name": "stored-file",
+        "patterns": ["src/main/stored-file/**"],
+        "publicFiles": ["src/main/stored-file/index.ts"]
+      },
       {
         "name": "diagnostics",
         "patterns": ["src/main/diagnostics/**"],
@@ -119,6 +125,13 @@
       { "name": "prompts", "patterns": ["src/main/prompts/**"], "publicFiles": ["src/main/prompts/index.ts"] },
       { "name": "providers", "patterns": ["src/main/providers/**"], "publicFiles": ["src/main/providers/index.ts"] },
       { "name": "quit", "patterns": ["src/main/quit/**"], "publicFiles": ["src/main/quit/index.ts"] },
+      { "name": "releases", "patterns": ["src/main/releases/**"], "publicFiles": ["src/main/releases/index.ts"] },
+      // Remote Control (remote-control): was das Handy sieht und was der Rechner von ihm annimmt.
+      {
+        "name": "remote-control",
+        "patterns": ["src/main/remote-control/**"],
+        "publicFiles": ["src/main/remote-control/index.ts"]
+      },
       { "name": "rename", "patterns": ["src/main/rename/**"], "publicFiles": ["src/main/rename/index.ts"] },
       { "name": "sessions", "patterns": ["src/main/sessions/**"], "publicFiles": ["src/main/sessions/index.ts"] },
       { "name": "studio", "patterns": ["src/main/studio/**"], "publicFiles": ["src/main/studio/index.ts"] },
@@ -133,10 +146,22 @@
         "patterns": ["src/main/system-monitor/**"],
         "publicFiles": ["src/main/system-monitor/index.ts"]
       },
+      { "name": "sandbox", "patterns": ["src/main/sandbox/**"], "publicFiles": ["src/main/sandbox/index.ts"] },
+      // Die Verbindung zu Azure DevOps (azure-devops/02): nur Ports und shared.
+      {
+        "name": "azure-devops",
+        "patterns": ["src/main/azure-devops/**"],
+        "publicFiles": ["src/main/azure-devops/index.ts"]
+      },
       { "name": "setup", "patterns": ["src/main/setup/**"], "publicFiles": ["src/main/setup/index.ts"] },
       { "name": "settings", "patterns": ["src/main/settings/**"], "publicFiles": ["src/main/settings/index.ts"] },
       { "name": "terminal", "patterns": ["src/main/terminal/**"], "publicFiles": ["src/main/terminal/index.ts"] },
       { "name": "view", "patterns": ["src/main/view/**"], "publicFiles": ["src/main/view/index.ts"] },
+      {
+        "name": "whiteboards",
+        "patterns": ["src/main/whiteboards/**"],
+        "publicFiles": ["src/main/whiteboards/index.ts"]
+      },
       { "name": "windows", "patterns": ["src/main/windows/**"], "publicFiles": ["src/main/windows/index.ts"] },
       { "name": "workflow", "patterns": ["src/main/workflow/**"], "publicFiles": ["src/main/workflow/index.ts"] },
       { "name": "workflows", "patterns": ["src/main/workflows/**"], "publicFiles": ["src/main/workflows/index.ts"] },
@@ -193,9 +218,12 @@
       // Anwendungsfall 1 lesen den Stand der Ansicht je Fenster (agenten-zugriff/08).
       { "from": "agent-api", "allow": ["view"] },
       { "from": "agent-inbox", "allow": ["agent-profiles"] },
+      { "from": "azure-devops", "allow": [] },
       { "from": "claude-check", "allow": [] },
-      // Der Startdienst der CLI-Aufrufe (cli-aufrufe/02): nur Ports und shared; der Zusammenbau gibt ihn den Anbietern.
-      { "from": "cli-calls", "allow": [] },
+      // Der Startdienst der CLI-Aufrufe (cli-aufrufe/02): nur Ports, shared und der Stand seiner Datei; der Zusammenbau gibt ihn
+      // den Anbietern.
+      { "from": "cli-calls", "allow": ["stored-file"] },
+      { "from": "stored-file", "allow": [] },
       { "from": "diagnostics", "allow": [] },
       // Ein Eintrag je Ordner in einer Datei der App-Daten (Autopilot, Interaktionsseiten).
       { "from": "host", "allow": [] },
@@ -205,7 +233,7 @@
       // Der MCP-Endpunkt (mcp-server/03) kennt nur Ports und shared; Einstellungen und Fenster gibt ihm der Zusammenbau.
       { "from": "mcp-endpoint", "allow": [] },
       // Die Prompttexte (cli-aufrufe/15): Katalog aus shared, Abweichungen über den Port der App-Daten.
-      { "from": "prompts", "allow": [] },
+      { "from": "prompts", "allow": ["stored-file"] },
       { "from": "providers", "allow": [] },
       { "from": "rename", "allow": [] },
       { "from": "page", "allow": ["diagnostics", "lifecycle"] },
@@ -214,6 +242,8 @@
       { "from": "chat-preview", "allow": ["page", "terminal"] },
       { "from": "environment", "allow": ["page"] },
       { "from": "outside-file-sync", "allow": ["page"] },
+      // Die Release-Dateien (releases/03): Den Basisordner des Boards reicht der Zusammenbau.
+      { "from": "releases", "allow": ["page"] },
       { "from": "platform", "allow": [] },
       { "from": "git", "allow": ["git-ports", "page", "platform", "terminal"] },
       { "from": "settings", "allow": ["page"] },
@@ -240,13 +270,22 @@
       { "from": "costs", "allow": ["diagnostics", "page"] },
       // Board und Einrichtung nichts aus dem Explorer (architecture/37): Auflösen und Lesen gehen über den Port.
       { "from": "setup", "allow": ["workflow"] },
+      { "from": "sandbox", "allow": ["setup"] },
       { "from": "terminal", "allow": ["page", "providers", "rename"] },
+      // Whiteboards (app-whiteboards/05): Dateien über den Port, mit derselben Grenze je Lesen wie die Ordnerliste.
+      { "from": "whiteboards", "allow": ["environment"] },
       { "from": "windows", "allow": ["host", "i18n", "page", "view"] },
       // Die HTML-Vorschau drosselt Link-Anfragen und das Neuladen (diagnostics: `rateLimit`), Links mit
       // derselben Grenze wie `app.openExternal` (windows: `LINKS_PER_WINDOW`).
       { "from": "explorer", "allow": ["diagnostics", "environment", "host", "page", "windows"] },
       { "from": "quit", "allow": ["page", "terminal", "windows"] },
-      { "from": "sessions", "allow": ["environment", "page", "providers", "quit", "rename", "terminal"] },
+      // Ein nativer Auftrag bekommt seinen Grundkontext im selben Schritt (`start-native.ts`, remote-control/10).
+      {
+        "from": "sessions",
+        "allow": ["environment", "page", "providers", "quit", "rename", "terminal", "work-contexts"]
+      },
+      // Die Fernsteuerung bedient Sessions und ihre Terminals; den Grundkontext reicht sie nur durch.
+      { "from": "remote-control", "allow": ["sessions", "terminal", "work-contexts"] },
       // Die automatische unabhängige Review (verified-delivery/09): Material aus dem Worktree, Lauf über die Sessions.
       { "from": "independent-review", "allow": ["sessions"] },
       // Der Start ohne Klick (always-on-agents/03): der Start der Sessions und das Schreiben ins Ticket.
@@ -287,6 +326,7 @@
           "rename",
           "sessions",
           "settings",
+          "sandbox",
           "setup",
           "studio",
           "studio-assistants",
@@ -305,9 +345,13 @@
           "git-ports"
         ]
       },
-      // Der Host der Haupt-Teile kennt keine Erweiterung (Regel 2: `design-studio` steht nie hier).
+      // Der Host der Haupt-Teile kennt keine Erweiterung (Regel 2: `design-studio` steht nie hier). Ihre Operationen
+      // meldet er bei der Agenten-API an (agenten-zugriff/24).
       { "from": "git-entry", "allow": ["git-plugin", "git-ports"] },
-      { "from": "plugin-host", "allow": ["lifecycle", "page", "platform", "quit", "settings", "workflows"] },
+      {
+        "from": "plugin-host",
+        "allow": ["agent-api", "lifecycle", "page", "platform", "quit", "settings", "workflows"]
+      },
       // Das Studio: seine Logik, die Gäste der Chat-Vorschau, Sessions, Terminals und der Host der Teile.
       {
         "from": "design-studio",
@@ -323,6 +367,8 @@
       {
         "from": "interactions-plugin",
         "allow": [
+          // Handler ihrer Operationen am Tor (agenten-zugriff/26).
+          "agent-api",
           "agent-inbox",
           "agent-profiles",
           "chat-preview",
@@ -346,6 +392,7 @@
           "rename",
           "sessions",
           "settings",
+          "sandbox",
           "setup",
           "studio",
           "system-monitor",
@@ -368,6 +415,7 @@
           "agent-inbox",
           "agent-profiles",
           "chat-preview",
+          "azure-devops",
           "autopilot",
           "claude-check",
           "cli-calls",
@@ -388,12 +436,16 @@
           "prompts",
           "providers",
           "quit",
+          "releases",
+          "remote-control",
           "rename",
           "sessions",
           "settings",
+          "sandbox",
           "setup",
           "system-monitor",
           "terminal",
+          "whiteboards",
           "windows",
           "workflow",
           "workflows",

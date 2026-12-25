@@ -1,5 +1,6 @@
 /**
- * Das Layout einer C4-Sicht (agent-driven-interactions/50): feste, deterministische Geometrie ohne Messung im DOM.
+ * Das Layout der Änderungsfolgen (`impact`, agent-driven-interactions/58), früher auch das der C4-Sichten (50); die
+ * ordnet seit Ticket 73 `src/shared/diagrams/types/c4/scene.ts` an. Feste, deterministische Geometrie ohne Messung im DOM.
  * Elemente stehen in Spalten nach ihrem Rang entlang der Verbindungen (längster Weg, Rückkanten zählen nicht) und
  * innerhalb des Kastens ihrer Grenze; Deployment-Knoten verschachteln sich, sonst gilt nur die direkte Grenze.
  * Jeder Kasten hat dieselbe Größe, lange Namen kürzt die Oberfläche und nennt sie ganz in Auswahl und Text.

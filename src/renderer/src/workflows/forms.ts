@@ -96,7 +96,9 @@ export const completions = ['result', 'confirmation', 'artifact', 'command', 'ti
 export function completionRules(value: unknown) {
   const parsed = v.safeParse(taskSettingsSchema.entries.completion, value)
   if (!parsed.success || !parsed.output) return []
-  return Array.isArray(parsed.output) ? parsed.output : [parsed.output]
+  if (Array.isArray(parsed.output)) return parsed.output
+  // Geprüfte Bedingungen (workflows/73) stehen für sich, nicht neben einer Regel.
+  return typeof parsed.output === 'object' ? [] : [parsed.output]
 }
 export function skillName(path: string) {
   const parts = path.split('/')

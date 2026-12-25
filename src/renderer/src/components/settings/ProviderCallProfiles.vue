@@ -8,7 +8,7 @@
  * `claude.background`, Ollama) beginnen zugeklappt (Q41). Kommen die Werte aus dem Profil eines anderen Wegs (Q44:
  * `claude.background` aus „Terminal“), steht das als Wort vor dem Zustand. Ohne `pathId` (Ollama) nur lesend und ohne Flags.
  */
-import { computed, reactive } from 'vue'
+import { computed, reactive, watch } from 'vue'
 import { cliCallPath } from '../../../../shared/cli-calls/catalog'
 import type { CliCallReason, ProfileId } from '../../../../shared/cli-calls/types'
 import { useCliCallMessages } from '../../composables/use-cli-call-messages'
@@ -23,15 +23,31 @@ import { pathName } from '../../settings/call-view'
 import { useCliCallsStore } from '../../stores/cli-calls'
 import type { ProfileValue } from './ProviderCallProfileEditor.vue'
 import ProviderCallProfileRow from './ProviderCallProfileRow.vue'
+import ProviderCallReset from './ProviderCallReset.vue'
 
 const props = defineProps<{ pathId?: string | undefined; profiles: readonly ProfileView[] }>()
 const t = useCliCallMessages()
 const words = computed(() => t.value.cliCalls.view)
 const store = useCliCallsStore()
 
-/** Der Grund je Zeile, bis ein Wert gespeichert ist. */
+/** Der Grund je Zeile, je Profil und für alle Profile (`ALL`), bis das Schreiben dort gelingt. */
 const refused = reactive<Record<string, CliCallReason | 'unsaved'>>({})
+const ALL = '*'
+const wordOf = (key: string) => {
+  const reason = refused[key]
+  return reason && words.value.reasons[reason]
+}
 const keyOf = (profile: ProfileId, row: ProfileRowView) => `${profile}:${row.entry}${row.shell ? ':shell' : ''}`
+function clear(gone: (key: string) => boolean): void {
+  for (const key of Object.keys(refused)) if (gone(key)) delete refused[key]
+}
+// „Alle zurücksetzen“ schreibt auch die Profile dieses Wegs.
+watch(
+  () => store.overwritten,
+  (written) => {
+    if (written && !written.entry && written.provider === cliCallPath(props.pathId ?? '')?.provider) clear(() => true)
+  }
+)
 /** „Profile zurücksetzen“ nur mit Weg und einer Abweichung. */
 const resettable = computed(
   () => !!props.pathId && props.profiles.some((item) => item.rows.some((row) => row.state === 'changed'))
@@ -67,23 +83,43 @@ async function save(profile: ProfileId, row: ProfileRowView, value: ProfileValue
   if (!props.pathId) return
   const key = keyOf(profile, row)
   delete refused[key]
-  const { entry, shell } = row
-  const reply = await store.setProfileEntry(props.pathId, { profile, entry, shell, fallback: row.default }, value)
-  if ('reason' in reply) refused[key] = reply.reason
+  const reply = await store.setProfileEntry(props.pathId, { profile, entry: row.entry, shell: row.shell }, value)
+  settle(key, reply)
 }
 
-function reset(profile: ProfileId, row?: ProfileRowView): void {
+/**
+ * Ein Grund steht an seiner Stelle (Zeile, Profil, `ALL`). Gelungen fällt er dort weg, ebenso darunter und darüber:
+ * Das Wort am Profil gilt nicht mehr, wenn eine seiner Zeilen geschrieben ist.
+ */
+function settle(key: string, reply: Awaited<ReturnType<typeof store.reset>>): void {
+  if ('reason' in reply) refused[key] = reply.reason
+  else clear((other) => key === ALL || other === ALL || other.startsWith(`${key}:`) || key.startsWith(`${other}:`))
+}
+
+/** Setzt zurück; ein Grund steht dort, wo der Knopf ist. */
+async function reset(key: string, target: Parameters<typeof store.reset>[0]): Promise<void> {
+  delete refused[key]
+  settle(key, await store.reset(target))
+}
+
+function resetRow(profile: ProfileId, row: ProfileRowView): void {
   if (!props.pathId) return
-  if (!row) void store.reset({ scope: 'profile', path: props.pathId, profile })
-  else {
-    delete refused[keyOf(profile, row)]
-    const shell = row.shell ? { shell: true } : {}
-    void store.reset({ scope: 'profile-entry', path: props.pathId, profile, entry: row.entry, ...shell })
-  }
+  const shell = row.shell ? { shell: true } : {}
+  void reset(keyOf(profile, row), {
+    scope: 'profile-entry',
+    path: props.pathId,
+    profile,
+    entry: row.entry,
+    ...shell
+  })
+}
+
+function resetProfile(profile: ProfileId): void {
+  if (props.pathId) void reset(profile, { scope: 'profile', path: props.pathId, profile })
 }
 
 function resetAll(): void {
-  if (props.pathId) void store.reset({ scope: 'profiles', path: props.pathId })
+  if (props.pathId) void reset(ALL, { scope: 'profiles', path: props.pathId })
 }
 </script>
 
@@ -92,9 +128,13 @@ function resetAll(): void {
     <h2 class="with-action" data-setting="call-profiles">
       {{ words.profiles }}
       <span v-if="resettable" class="heading-end">
-        <button class="button quiet" type="button" data-action="reset-profiles" @click="resetAll">
-          {{ words.resetProfiles }}
-        </button>
+        <ProviderCallReset
+          :label="words.resetProfiles"
+          action="reset-profiles"
+          shown
+          :refused="wordOf(ALL)"
+          @reset="resetAll"
+        />
       </span>
     </h2>
     <details
@@ -115,15 +155,13 @@ function resetAll(): void {
             t.sessionDialogs.newSession.bypassWarning
           }}</span>
           <span class="state" role="status">{{ word }}</span>
-          <button
-            v-if="own"
-            class="button quiet"
-            type="button"
-            data-action="reset-profile"
-            @click.prevent="reset(item.profile)"
-          >
-            {{ words.reset }}
-          </button>
+          <ProviderCallReset
+            :label="words.reset"
+            action="reset-profile"
+            :shown="own"
+            :refused="wordOf(item.profile)"
+            @reset="resetProfile(item.profile)"
+          />
         </span>
       </summary>
       <ProviderCallProfileRow
@@ -134,7 +172,7 @@ function resetAll(): void {
         :locked="item.locked"
         :refused="refused[keyOf(item.profile, line.row)]"
         @save="(value) => save(item.profile, line.row, value)"
-        @reset="reset(item.profile, line.row)"
+        @reset="resetRow(item.profile, line.row)"
       />
     </details>
   </template>

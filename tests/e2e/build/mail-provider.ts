@@ -41,8 +41,8 @@ export const mailProvider: AppParts['native']['codex'] = () => {
   })
   return {
     ...provider,
-    // Mit `MINIMAP_E2E_INTERACTIONS=1` (Job 03 Use Case 12) nennt der Ersatz den Server `minimap-interactions` und
-    // nimmt Dateiverweise an: Erst dann öffnet das Plus seine Auswahl mit „Interaktiv darstellen …“. Einen Server
+    // Mit `MINIMAP_E2E_INTERACTIONS=1` (Job 03 Use Case 12) nennt der Ersatz die Interaktionsseiten am Server `minimap`
+    // und nimmt Dateiverweise an: Erst dann öffnet das Plus seine Auswahl mit „Interaktiv darstellen …“. Einen Server
     // bindet er nicht; die Bitte kommt als gewöhnliche Nachricht an. Job 09 bleibt ohne beides.
     async capabilities(...args) {
       const read = await provider.capabilities(...args)

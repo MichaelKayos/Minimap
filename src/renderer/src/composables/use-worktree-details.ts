@@ -2,7 +2,7 @@ import { onScopeDispose, ref } from 'vue'
 import type { LookSource } from '../../../shared/git/worktree-diff'
 import { api } from '../app/api'
 import { useGitCheckoutStore } from '../stores/git-checkout'
-import { useWorktreesStore } from '../stores/worktrees'
+import { useRepositoryState } from './use-repository-state'
 
 /**
  * Wann sich an einem Worktree oder am Hauptordner etwas geändert hat, als Quellen
@@ -10,10 +10,10 @@ import { useWorktreesStore } from '../stores/worktrees'
  * den Hauptordner meldet der Zustand des Checkouts (ADR 0017). Für Ansicht und Diff.
  */
 export function useWorktreeReports() {
-  const worktrees = useWorktreesStore()
+  const { worktrees } = useRepositoryState()
   const checkout = useGitCheckoutStore()
   onScopeDispose(checkout.watch())
-  return [() => worktrees.worktrees, () => checkout.checkout] as const
+  return [() => worktrees.value, () => checkout.checkout] as const
 }
 
 /**

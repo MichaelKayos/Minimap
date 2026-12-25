@@ -2,7 +2,6 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { Failed } from '@src/shared/failure'
 import {
   inspectTranscript,
   parseTranscriptEntries,
@@ -124,7 +123,7 @@ describe('gemini-provider transcript', () => {
 
     await expect(index.canReadSingle(sessionId)).resolves.toBe(true)
     const history = await index.historyOf(sessionId)
-    expect(history).toHaveLength(4)
+    expect('value' in history && history.value).toHaveLength(4)
 
     const summary = await index.summaryOf(sessionId)
     expect(summary.model).toBe('gemini-4-neon-high')
@@ -142,7 +141,7 @@ describe('gemini-provider transcript', () => {
     expect(watch?.closed).toBe(true)
   })
 
-  it('prüft authorize vor dem Lesen von historyOf und lässt unbekannte Sessions leer durch', async () => {
+  it('prüft authorize vor dem Lesen von historyOf und nennt bei unbekannten Sessions den Grund', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'minimap-agy-auth-'))
     tempDirs.push(dir)
 
@@ -153,14 +152,12 @@ describe('gemini-provider transcript', () => {
     await writeFile(join(logsDir, 'transcript.jsonl'), SAMPLE_TRANSCRIPT)
 
     const index = await watchGeminiTranscripts(dir, fakeFileWatcher(), vi.fn())
-    const deny = vi.fn(async () => {
-      throw new Failed('gone', 'denied')
-    })
+    const deny = vi.fn(async () => false)
 
-    await expect(index.historyOf(missingId, deny)).resolves.toEqual([])
+    await expect(index.historyOf(missingId, deny)).resolves.toEqual({ reason: 'missing' })
     expect(deny).not.toHaveBeenCalled()
 
-    await expect(index.historyOf(knownId, deny)).rejects.toThrow(Failed)
+    await expect(index.historyOf(knownId, deny)).resolves.toEqual({ reason: 'denied' })
     expect(deny).toHaveBeenCalledOnce()
 
     index.close()

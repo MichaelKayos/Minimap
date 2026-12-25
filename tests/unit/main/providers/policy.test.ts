@@ -19,14 +19,14 @@ const input = parse(turnInputSchema, {
   deadline: 100
 })
 const rules = (value: Record<string, unknown>) =>
-  createProviderPolicy(jsonProviderRules({ readChecked: () => ({ ok: true, value }) }), 'posix', 'test')
+  createProviderPolicy(jsonProviderRules({ read: () => ({ ok: true, value }) }), 'posix', 'test')
 const target = { instanceId: 'test', kind: 'terminal' } as const
 describe('Lokale Grenzen', () => {
   it('meldet erst einen bestätigten Turn und bei ausbleibendem Abschluss einen unbekannten Ausgang', async () => {
     const finish = vi.fn()
     const start = vi.fn(() => finish)
     const policy = createProviderPolicy(
-      jsonProviderRules({ readChecked: () => ({ ok: true, value: {} }) }),
+      jsonProviderRules({ read: () => ({ ok: true, value: {} }) }),
       'posix',
       'test',
       undefined,
@@ -48,17 +48,17 @@ describe('Lokale Grenzen', () => {
     await stream.next()
     expect(start).toHaveBeenCalledWith(input.runId, root, 'gemini')
     await stream.return?.()
-    expect(finish).toHaveBeenCalledWith('unknown')
+    expect(finish).toHaveBeenCalledWith('unknown', undefined)
     const received = []
     for await (const event of provider.startTurn(input, signal)) received.push(event.kind)
     expect(received).toEqual(['started', 'failure'])
-    expect(finish).toHaveBeenLastCalledWith('ended')
+    expect(finish).toHaveBeenLastCalledWith('ended', undefined)
   })
 
   it('fehlendes Git sperrt neue Arbeit und Automatik, ohne eine laufende Sitzung abzutrennen', () => {
     let ready = false
     const policy = createProviderPolicy(
-      jsonProviderRules({ readChecked: () => ({ ok: true, value: {} }) }),
+      jsonProviderRules({ read: () => ({ ok: true, value: {} }) }),
       'posix',
       'test',
       undefined,
@@ -107,7 +107,7 @@ describe('Lokale Grenzen', () => {
     expect(rules({ '/a': { trusted: true, program: 'fremd' } }).terminal(root)).toBe(false)
     expect(
       createProviderPolicy(
-        jsonProviderRules({ readChecked: () => ({ ok: true, value: undefined }) }),
+        jsonProviderRules({ read: () => ({ ok: true, value: undefined }) }),
         'posix',
         'test'
       ).terminal(root)
@@ -116,11 +116,7 @@ describe('Lokale Grenzen', () => {
   it.each(['io', 'corrupt', 'unsupported-version'] as const)(
     'sperrt bei %s Start, Vorbereitung und Anhängen',
     (reason) => {
-      const policy = createProviderPolicy(
-        jsonProviderRules({ readChecked: () => ({ ok: false, reason }) }),
-        'posix',
-        'test'
-      )
+      const policy = createProviderPolicy(jsonProviderRules({ read: () => ({ ok: false, reason }) }), 'posix', 'test')
       expect(policy.terminal(root)).toBe(false)
       expect(policy.setup(root)).toBe(false)
       expect(policy.attach(root)).toBe(false)

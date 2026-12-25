@@ -86,6 +86,25 @@ export function gitCliOn(platform: Pick<HostPlatform, 'runGit'>): GitCli {
     FULL_HASH.test(hash)
       ? inRepo(repo, [...isolated, ...args, hash], WORKTREE_WRITE_TIMEOUT_MS)
       : Promise.resolve(REFUSED)
+  // Eine leere `--refmap`: Die eingetragenen Refspecs des Nutzers bewegen keine weitere Referenz.
+  const fetchOne = (repo: string, from: string, refspec: string) =>
+    inRepo(
+      repo,
+      [
+        '-c',
+        'core.hooksPath=/dev/null',
+        'fetch',
+        '--no-tags',
+        '--no-prune',
+        '--no-recurse-submodules',
+        '--no-write-fetch-head',
+        '--refmap=',
+        '--',
+        from,
+        refspec
+      ],
+      WORKTREE_WRITE_TIMEOUT_MS
+    )
   return {
     guarded: (current, validate, timedOut) =>
       gitCliOn({
@@ -123,6 +142,12 @@ export function gitCliOn(platform: Pick<HostPlatform, 'runGit'>): GitCli {
           WORKTREE_WRITE_TIMEOUT_MS
         )
       ),
+    fetchBranch: (repo, remote, branch) =>
+      withRefs([remote, branch], () =>
+        fetchOne(repo, remote, `+refs/heads/${branch}:refs/remotes/${remote}/${branch}`)
+      ),
+    advanceBranch: (repo, remote, branch) =>
+      withRefs([remote, branch], () => fetchOne(repo, '.', `refs/remotes/${remote}/${branch}:refs/heads/${branch}`)),
     remoteTip: (repo, remote, branch) =>
       withRefs([remote, branch], () =>
         inRepo(repo, ['rev-parse', '--verify', '--quiet', 'refs/remotes/' + remote + '/' + branch + '^{commit}'])
@@ -172,11 +197,11 @@ export function gitCliOn(platform: Pick<HostPlatform, 'runGit'>): GitCli {
     workflowSafe: (repo) =>
       inRepo(repo, [
         'config',
-        '--local',
         '--includes',
+        '--show-scope',
         '--name-only',
         '--get-regexp',
-        '^(core\\.(worktree|fsmonitor|hookspath)|filter\\.|merge\\..*\\.driver|diff\\.external|core\\.sshcommand|includeif\\.|branch\\..*\\.mergeoptions|remote\\..*\\.promisor|extensions\\.worktreeconfig)'
+        '^(core\\.(worktree|fsmonitor|hookspath)|filter\\.|merge\\..*\\.driver|diff\\.external|core\\.sshcommand|includeif\\.|branch\\..*\\.mergeoptions|remote\\..*\\.promisor)'
       ]),
     workflowTip: (repo, branch) =>
       withRefs([branch], () =>
@@ -213,14 +238,14 @@ export function gitCliOn(platform: Pick<HostPlatform, 'runGit'>): GitCli {
         : Promise.resolve(REFUSED),
     currentBranch: (repo) => inRepo(repo, ['symbolic-ref', '--quiet', '--short', 'HEAD']),
     listBranches: (repo) => inRepo(repo, ['for-each-ref', '--format=%(refname)', 'refs/heads']),
-    addWorktree: (repo, { path, branch, base }, signal) =>
-      withRefs([branch, base], () =>
-        platform.runGit([...WORKTREE, 'add', '--no-track', '--lock', '-b', branch, '--', path, base], {
-          cwd: repo,
-          timeoutMs: WORKTREE_WRITE_TIMEOUT_MS,
-          signal
-        })
-      ),
+    addWorktree: (repo, { path, branch, base, existing }, signal) =>
+      withRefs([branch, base], () => {
+        const from = existing
+          ? ['--lock', '--', path, branch]
+          : ['--no-track', '--lock', '-b', branch, '--', path, base]
+        const options = { cwd: repo, timeoutMs: WORKTREE_WRITE_TIMEOUT_MS, signal }
+        return platform.runGit([...WORKTREE, 'add', ...from], options)
+      }),
     listWorktrees: (repo) => inRepo(repo, [...WORKTREE, 'list', '--porcelain']),
     trackedInbox: (repo) => inRepo(repo, ['ls-files', '--cached', '-z', '--', '.minimap/chats/']),
     countCommits: (repo, base, branch) =>
@@ -255,9 +280,10 @@ export function gitCliOn(platform: Pick<HostPlatform, 'runGit'>): GitCli {
     branchPatch: (repo, base, branch, paths) =>
       withRefs([base, branch], () => review(repo, ['-M', base + '...' + branch], paths)),
     openPatch: (folder, paths) => review(folder, ['HEAD'], paths),
-    changedFiles: (repo, base, branch) =>
+    changedFiles: (repo, base, branch, mode) =>
       withRefs([base, branch], () =>
         inRepo(repo, [
+          ...(mode === 'endpoints' ? ['--no-lazy-fetch', '--no-replace-objects'] : []),
           'diff',
           '--no-color',
           '--no-ext-diff',
@@ -266,13 +292,14 @@ export function gitCliOn(platform: Pick<HostPlatform, 'runGit'>): GitCli {
           '--raw',
           '--numstat',
           '-M',
-          `${base}...${branch}`,
+          mode === 'endpoints' ? `${base}..${branch}` : `${base}...${branch}`,
           '--'
         ])
       ),
     fileDiff: (folder, against, paths) => {
       const diff = (range: string) =>
         inRepo(folder, [
+          ...(against !== 'HEAD' && against.endpoints ? ['--no-lazy-fetch', '--no-replace-objects'] : []),
           '--literal-pathspecs',
           'diff',
           '--no-color',
@@ -286,7 +313,7 @@ export function gitCliOn(platform: Pick<HostPlatform, 'runGit'>): GitCli {
       if (paths.length === 0 || paths.includes('')) return Promise.resolve(REFUSED)
       if (against === 'HEAD') return diff('HEAD')
       const { base, branch } = against
-      return withRefs([base, branch], () => diff(`${base}...${branch}`))
+      return withRefs([base, branch], () => diff(against.endpoints ? `${base}..${branch}` : `${base}...${branch}`))
     },
     isMerged: (repo, branch, base) =>
       withRefs([branch, base], () => inRepo(repo, ['merge-base', '--is-ancestor', '--', branch, base])),

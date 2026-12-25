@@ -6,6 +6,7 @@ import { useSessionsStore } from '@src/renderer/src/stores/sessions'
 import { useEnvironmentStore } from '@src/renderer/src/stores/environment'
 import { useFileCursorStore } from '@src/renderer/src/stores/file-cursor'
 import { useViewStore } from '@src/renderer/src/stores/view'
+import { useViewOpenStore } from '@src/renderer/src/stores/view-open'
 import { useWorkflowNavigationStore } from '@src/renderer/src/stores/workflow-navigation'
 import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
 import { sid } from '@tests/fakes/session-id'
@@ -63,13 +64,13 @@ describe('typisierte Ansicht aus den Stores (agenten-zugriff/05)', () => {
     useSessionsStore().sessions = [
       session({ id: 's1', status: 'needs-you', title: undefined, lastMessage: 'geheimer Plan' })
     ]
-    await useViewStore().open({ kind: 'session', id: sid('s1'), reading: false })
+    await useViewOpenStore().open({ kind: 'session', id: sid('s1'), reading: false })
     expect(subject()).toEqual({ kind: 'session', sessionId: 's1', title: 'Unbenannte Session', status: 'needs-you' })
   })
 
   it('nennt eine Datei der Umgebung relativ und gibt sie als Verweis mit, eine Kopie mit ihrem Pfad', async () => {
     useEnvironmentStore().environment = { path: 'C:/repo', name: 'repo' }
-    await useViewStore().open({ kind: 'file', path: 'C:/repo/src/a.ts' })
+    await useViewOpenStore().open({ kind: 'file', path: 'C:/repo/src/a.ts' })
     expect(subject()).toEqual({ kind: 'file', entry: 'src/a.ts' })
     expect(usePageContextStore().context.file).toBe('src/a.ts')
     await useViewStore().navigate({
@@ -82,7 +83,7 @@ describe('typisierte Ansicht aus den Stores (agenten-zugriff/05)', () => {
 
   it('nennt Zeile und Auswahl nur für die Datei, in der sie gemeldet wurden', async () => {
     useEnvironmentStore().environment = { path: 'C:/repo', name: 'repo' }
-    await useViewStore().open({ kind: 'file', path: 'C:/repo/src/a.ts' })
+    await useViewOpenStore().open({ kind: 'file', path: 'C:/repo/src/a.ts' })
     const cursors = useFileCursorStore()
     cursors.report('C:/repo/src/a.ts', { line: 7, selection: { from: 5, to: 7 } })
     expect(subject()).toEqual({ kind: 'file', entry: 'src/a.ts', line: 7, selection: { from: 5, to: 7 } })
@@ -95,7 +96,7 @@ describe('typisierte Ansicht aus den Stores (agenten-zugriff/05)', () => {
 
   it('meldet die letzte Auswahl einer schnellen Folge nach Ablauf der Frist', async () => {
     useEnvironmentStore().environment = { path: 'C:/repo', name: 'repo' }
-    await useViewStore().open({ kind: 'file', path: 'C:/repo/src/a.ts' })
+    await useViewOpenStore().open({ kind: 'file', path: 'C:/repo/src/a.ts' })
     const scope = effectScope()
     scope.run(() => usePageContextStore().follow())
     const cursors = useFileCursorStore()
@@ -112,7 +113,7 @@ describe('typisierte Ansicht aus den Stores (agenten-zugriff/05)', () => {
   })
 
   it('nennt den Vergleich eines Diffs', async () => {
-    await useViewStore().open({ kind: 'gitDiff', target: { kind: 'staged', path: 'src/a.ts', from: null } })
+    await useViewOpenStore().open({ kind: 'gitDiff', target: { kind: 'staged', path: 'src/a.ts', from: null } })
     expect(subject()).toEqual({ kind: 'diff', entry: 'src/a.ts', base: 'index' })
   })
 
@@ -140,7 +141,7 @@ describe('typisierte Ansicht aus den Stores (agenten-zugriff/05)', () => {
   })
 
   it('nennt die weiteren Felder einer geteilten Ansicht', async () => {
-    await useViewStore().open({ kind: 'workflowRun', runId: 'r1', title: 'Review' })
+    await useViewOpenStore().open({ kind: 'workflowRun', runId: 'r1', title: 'Review' })
     await useViewStore().navigate({ type: 'split', edge: 'right', content: { kind: 'gitRemoteBranches' } })
     expect(subject()).toEqual({ kind: 'page', page: 'gitRemoteBranches' })
     expect(usePageContextStore().context.panes).toEqual([{ kind: 'run', title: 'Review' }])

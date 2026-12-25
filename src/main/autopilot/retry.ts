@@ -1,8 +1,9 @@
 import type { AbsolutePath } from '../../shared/brands'
 import type { PathPlatform } from '../../shared/path-containment'
-import { retryRefusal, type RetryOutcome, type SettlingStart } from '../../shared/autopilot/watch'
-import type { UnattendedStartOutcome } from '../../shared/autopilot/unattended-start'
-import { ticketClaim } from '../../shared/autopilot/queue'
+import { retryRefusal, type RetryOutcome } from '../../shared/autopilot/retry'
+import type { SettlingStart } from '../../shared/autopilot/watch'
+import type { LaunchOutcome } from './folder-starts'
+import { ticketClaim } from '../../shared/workflow/ticket-claim'
 import { sessionLookup } from '../../shared/workflow/board'
 import { queueFor, retrySettings, type Look } from './start-selection'
 import type { guardStore } from './guard-store'
@@ -17,10 +18,17 @@ interface RetryParts {
     path: AbsolutePath,
     ticket: string,
     options: { manual: boolean; settings: TicketStartSettings }
-  ): Promise<UnattendedStartOutcome>
+  ): Promise<LaunchOutcome>
 }
 
 export function manualRetry({ look, startsOf, launch, store, platform }: RetryParts) {
+  /**
+   * Ein auseinandergelaufener Branch braucht die Person (Q100). Offene Änderungen halten den Klick nicht auf: Sie sind
+   * die Arbeit, die weitergehen soll, und bleiben, wie sie sind (laufgrenzen/05). Von selbst startet der Wächter dort nie.
+   */
+  const diverged = (ticket: string, queue: ReturnType<typeof queueFor>): boolean =>
+    queue.stuck.some((entry) => entry.ticket.path === ticket && entry.syncProblem === 'diverged')
+
   /**
    * „Erneut starten“ (Q36): startet genau dieses Ticket sofort, auch wenn der
    * Autopilot aus oder angehalten ist oder alle Plätze belegt sind; zählt
@@ -33,8 +41,10 @@ export function manualRetry({ look, startsOf, launch, store, platform }: RetryPa
   return async function retry(environmentPath: AbsolutePath, ticket: string): Promise<RetryOutcome> {
     const current = await look(environmentPath)
     if (!current) return { reason: 'unknown' }
+    // Seine Session ruht nur für eine Fastlane und geht von selbst weiter (workflows/89).
+    if (current.halted?.includes(ticket)) return { reason: 'working' }
     const queue = queueFor(current, store.config(environmentPath))
-    if (queue.stuck.some((entry) => entry.ticket.path === ticket && entry.syncProblem)) return { reason: 'unknown' }
+    if (diverged(ticket, queue)) return { reason: 'diverged' }
     if (queue.remote?.some((entry) => entry.ticket === ticket)) return { reason: 'working' }
     const { sessions, worktrees, snapshot } = current
     // Nach dem Warten geprüft: Ein zweites „Erneut starten“ kann inzwischen gestartet sein.

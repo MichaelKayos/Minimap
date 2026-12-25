@@ -1,0 +1,22 @@
+# Git Control Center im Vergleich
+
+**Empfehlung für den ersten Clickdummy** – Die rechte Git-Leiste beantwortet „Was liegt in diesem Worktree an?“. Von dort öffnet sich die große Ansicht direkt an der gewählten Datei oder am gewählten Commit. Wer zurückgeht, landet wieder an derselben Stelle. So lässt sich ein Diff gründlich prüfen, ohne beim Wechsel zur Session die Orientierung zu verlieren.
+
+## Vom Überblick zum Diff
+
+[Rebased](https://github.com/DetachHead/rebased) baut auf der Git-Integration von IntelliJ auf. Für die Bedienung ist deshalb der [Log-Reiter von IntelliJ](https://www.jetbrains.com/help/idea/log-tab.html) die ergiebigere Quelle. Die folgenden Vorschläge übertragen dokumentierte Muster auf Minimap. Die verlinkten Nutzerberichte zeigen einzelne Missverständnisse und sagen nichts über deren Häufigkeit aus.
+
+| Vorbild | Beobachtung | Vorschlag für Minimap |
+| --- | --- | --- |
+| [IntelliJ IDEA](https://www.jetbrains.com/help/idea/log-tab.html) | Die Commit-Auswahl bestimmt die Dateiliste. Der Diff und das Öffnen der lokalen Datei sind eigene Aktionen. | Im Verlauf links die Commits, daneben die betroffenen Pfade, rechts der Diff mit beiden Vergleichsständen. „Lokale Datei öffnen“ getrennt anbieten. Bei historisch gelöschten Dateien bleibt der Diff lesbar. |
+| [GitKraken](https://help.gitkraken.com/gitkraken-desktop/hiding-and-soloing/) | „Solo“ beschränkt den Graphen auf ausgewählte Referenzen, ohne das Repository zu verändern. | „Nur diesen Branch zeigen“ am Graphen anbieten. Den aktiven Filter mit „Alle anzeigen“ sichtbar lassen. Der tatsächlich ausgecheckte Branch bleibt im Kopf stehen. |
+| [Lazygit](https://github.com/jesseduffield/lazygit/blob/master/docs/keybindings/Keybindings_en.md) | Tastaturaktionen hängen vom fokussierten Bereich ab. Escape führt aus der Detailansicht zurück. | Pfeiltasten bewegen die Auswahl, Eingabe führt in die nächste Ebene, Escape zurück zur auslösenden Zeile. Am schmalen Fenster dieselbe Reihenfolge nacheinander zeigen. |
+| [GitButler](https://docs.gitbutler.com/overview) | Mehrere Branches können im selben Arbeitsverzeichnis nebeneinander liegen. Änderungen lassen sich den Branches zuordnen. | Für parallele Arbeit die vorhandenen Worktrees mit Besitzer, Branch und Zustand in Worten nebeneinander auffindbar machen. Eine Session allein belegt keine Urheberschaft an einer Änderung. Mehrere Sessions können denselben [Worktree](../../../../GLOSSARY.md) nutzen. |
+
+## Drei Situationen für die Bedienprobe
+
+1. **Eine Datei hat zwei verschiedene Diffs.** [VS Code dokumentiert](https://github.com/microsoft/vscode-docs/blob/main/docs/sourcecontrol/staging-commits.md), wie eine nach dem Vormerken erneut bearbeitete Datei in beiden Gruppen erscheint. In Minimap denselben Pfad einmal unter „Vorgemerkt“ (HEAD → Index) und einmal unter „Weitere Änderungen“ (Index → Arbeitskopie) zeigen. Beim Wechsel der Gruppe muss der Diff wechseln. Prüfaufgabe „Welche Zeilen kämen jetzt in den Commit?“
+2. **Der Index ist leer.** In [VS Code #276219](https://github.com/microsoft/vscode/issues/276219) beschreibt ein Nutzer, wie „Ja“ beim unerwarteten Angebot, alles vorzumerken, zum erneuten Lesen zwingt. [#63127](https://github.com/microsoft/vscode/issues/63127) schildert den versehentlichen Tastendruck dazu. Für Minimap den Umfang vor dem Auslösen nennen. Bei leerem Index bleibt „Vorgemerktes committen“ mit Grund gesperrt. „Alles vormerken“ bleibt eine eigene Aktion. Prüfaufgabe „Drücke das Commit-Kürzel, während eine Session gerade eine neue Datei angelegt hat.“
+3. **Die Änderung gehört in einen anderen Worktree.** In [GitHub Desktop #22592](https://github.com/desktop/desktop/issues/22592) unterscheiden die Maintainer zwischen einem Branchwechsel im selben Verzeichnis und dem Öffnen einer anderen Arbeitskopie. Der [Folgewunsch #22756](https://github.com/desktop/desktop/issues/22756) betrifft ausdrücklich das Mitnehmen von Änderungen. In Minimap zeigt die Auswahl von B dessen Pfad und Zustand. Offene Änderungen bleiben in A sichtbar. Prüfaufgabe „Öffne B, finde die Änderung in A wieder und prüfe, ob die Session in A weiterarbeitet.“ Kein automatischer Stash beim Navigieren.
+
+Für schreibende Aktionen gelten die [bestehenden Regeln der Git-Leiste](../../spec.md). Besonders wichtig beim Wechsel zwischen Verlauf und Arbeitskopie ist die Trennung von betrachteter Referenz, aktivem Worktree und bestätigtem Push-Ziel. Ein Klick auf einen fremden Commit darf keines der beiden Ziele ändern.

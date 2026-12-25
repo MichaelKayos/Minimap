@@ -1,4 +1,9 @@
+import { sendTag } from './administration'
 import { removeStash } from './panel-stash'
+import { saveConflict } from './conflict-resolution'
+import { runRebasePlan } from './rebase-plan'
+import { configuredRemoteNames } from '../../shared/git/remotes'
+import { runRevision } from './revision-edit'
 import { deleteRemote } from './panel-delete'
 import { preview, discardFiles, type Selection } from './panel-discard'
 /**
@@ -17,7 +22,7 @@ import { failureReason, lastOutputLine } from '../../shared/git/action-outcome'
 import { visibleArgs } from '../../shared/git/action-args'
 import { parseCheckoutStatus } from '../../shared/git/checkout-status'
 import { panelCommit } from './panel-commit'
-import { intended, publishCommit } from './panel-push'
+import { intended, publishCommit, publishThrough } from './panel-push'
 import type { PanelRun, PanelQuestion } from './panel-run'
 import { actionResources, type Resources } from './action-resources'
 import { pathRulesFor } from '../platform'
@@ -109,8 +114,18 @@ function unsupported(action: GitAction) {
   return action.kind === 'force-push'
 }
 
+/** Keine URL und keine ausgedachte Gegenstelle aus der Oberfläche als Fetch-Quelle übernehmen. */
+async function selectedRemoteExists(run: PanelRun, action: VisibleAction) {
+  if (action.kind !== 'fetch' || !action.source) return true
+  const listed = await run.cli.pushRemotes(run.target.root)
+  return (
+    !('reason' in listed) && listed.exitCode === 0 && configuredRemoteNames(listed.stdout).has(action.source.remote)
+  )
+}
+
 export function createGitActions(parts: GitActionParts) {
-  const resources = actionResources(parts.files, parts.paths ?? pathRulesFor(parts.platform), parts.platform)
+  const paths = parts.paths ?? pathRulesFor(parts.platform)
+  const resources = actionResources(parts.files, paths, parts.platform)
   const pendingReview = new Map<string, Set<string>>()
   const runs = new Map<string, Request>()
   let disposed = false
@@ -203,6 +218,7 @@ export function createGitActions(parts: GitActionParts) {
     if (action.kind === 'push-upstream' && action.branch !== source.branch) return fail('refused')
     const to = await intended(run, source, action.kind === 'push-upstream' ? action.remote : undefined)
     if (!to) return fail('refused')
+    if (action.kind === 'push' && action.through) return publishThrough(run, to, source.head, action.through)
     return publishCommit(run, to, source.head)
   }
 
@@ -214,7 +230,7 @@ export function createGitActions(parts: GitActionParts) {
     if (action.kind === 'push' || action.kind === 'push-upstream') return push(run, action)
     const args = visibleArgs(action)
     if (!args) return fail('refused')
-    const end = await run.launch(args, async () => true)
+    const end = await run.launch(args, () => selectedRemoteExists(run, action))
     if ('reason' in end) {
       if (end.reason === 'lost') return fail('uncertain')
       if (end.reason === 'interrupted') return fail(action.kind === 'fetch' ? 'cancelled' : 'uncertain')
@@ -228,9 +244,20 @@ export function createGitActions(parts: GitActionParts) {
   function dispatch(action: GitAction, request: Request, run: PanelRun) {
     if (action.kind === 'amend' || (action.kind === 'commit' && action.manual)) return panelCommit(run, action)
     if (action.kind === 'stash-pop' || action.kind === 'stash-drop') return removeStash(run, action)
+    if (action.kind === 'publish-tag') return sendTag(run, action)
     if (action.kind === 'delete-remote-branch') return deleteRemote(run, action)
     if (action.kind === 'discard' && action.untracked.length) return discardFiles(run, action)
     if (isVisibleAction(action)) return visible(run, action, request)
+    return localAction(action, request, run)
+  }
+  function localAction(action: Exclude<GitAction, VisibleAction>, request: Request, run: PanelRun) {
+    if (action.kind === 'interactive-rebase')
+      return runRebasePlan(run, action.edit, paths.join, (validate) =>
+        quiet(run.target.root, action, request, validate)
+      )
+    if (action.kind === 'resolve-file') return saveConflict(run, action.resolution)
+    if (action.kind === 'revision')
+      return runRevision(run, action.edit, paths.join, (validate) => quiet(run.target.root, action, request, validate))
     return quiet(run.target.root, action, request, run.validate)
   }
 

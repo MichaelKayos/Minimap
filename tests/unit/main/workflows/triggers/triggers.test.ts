@@ -116,12 +116,22 @@ it('pausiert nach geänderter Fassung und behält die Wahl der zugewiesenen Pers
   await context.deliver('git.head-moved', head)
   expect(context.list()).toHaveLength(0)
   expect(ok(context.monitor.triggers.status()).entries[0]?.status).toBe('paused')
-  ok(context.monitor.triggers.deactivate('file'))
+  ok(await context.monitor.triggers.deactivate('file'))
   expect(ok(context.monitor.triggers.status()).entries).toEqual([])
+})
+it('nennt den Kreis als Grund, wenn sich ein eingeschalteter Workflow selbst auslösen würde', async () => {
+  const context = setup({ kind: 'git' })
+  ok(await context.activate())
+  const start = context.document.definition.nodes[0]
+  if (!start) throw new Error('Start fehlt')
+  start.settings = { trigger: { kind: 'completion', workflowId: 'def' } }
+  context.source.stamp = 'new'
+  await context.deliver('git.head-moved', head)
+  expect(ok(context.monitor.triggers.status()).entries[0]).toMatchObject({ status: 'paused', reason: 'cycle' })
 })
 it('weist einen rekursiven Abschluss als Auslöser zurück', async () => {
   const { activate } = setup({ kind: 'completion', workflowId: 'def' })
-  expect(await activate()).toEqual({ reason: 'invalidDefinition' })
+  expect(await activate()).toEqual({ reason: 'loop' })
 })
 it('verweigert die Übernahme eines Zeitereignisses durch eine manuelle Antwort', async () => {
   const { monitor, plan, list } = setup({ kind: 'manual' }, { kind: 'timer', minutes: 1 })
@@ -157,7 +167,7 @@ it('überspringt über Aufrufe vermittelte Zyklen und übernimmt unabhängige Ab
       lanes: [],
       flows: [{ id: 'one', sourceId: 'a', targetId: 'b' }]
     }
-    ok(runs.start(simple, runId, {}, undefined, undefined, parent ? { runId: parent, sequence: 1 } : undefined))
+    ok(runs.start(simple, runId, { source: parent ? { runId: parent, sequence: 1 } : undefined }))
   }
   finish('child', 'baseline')
   ok(await context.activate())

@@ -1,11 +1,11 @@
 import { flushPromises } from '@vue/test-utils'
 import { afterEach, describe, expect, it } from 'vitest'
 import { mountWithApp } from '@tests/unit/mount'
-import { createFakeApi } from '@tests/unit/fake-api'
-import { contract } from '@src/shared/contract'
-import { previewCall } from '@src/shared/cli-calls/preview'
+import { safeModeState, withSafeMode } from '@src/shared/cli-calls/safe-mode'
+import type { StoredPaths } from '@src/shared/cli-calls/stored'
 import type { PathOverrides } from '@src/shared/cli-calls/types'
 import ProviderClaudeSafeMode from '@src/renderer/src/components/settings/ProviderClaudeSafeMode.vue'
+import { fakeCallsMain } from './provider-call.testutil'
 
 let mounted: { unmount(): void } | undefined
 afterEach(() => {
@@ -13,29 +13,8 @@ afterEach(() => {
   mounted = undefined
 })
 
-/** Ein Hauptprozess mit den Abweichungen je Weg im Speicher, wie `createCliCallOverrides` sie liefert. */
-function withOverrides(initial: Record<string, PathOverrides> = {}) {
-  const paths = { ...initial }
-  const api = createFakeApi()
-  api.answer(contract.cliCalls.preview, ({ path }) => {
-    const overrides = paths[path] ?? {}
-    const preview = previewCall(path as 'claude.chat', overrides)
-    if ('reason' in preview) return preview
-    return { preview, overrides: JSON.parse(JSON.stringify(overrides)), profiles: [], variables: [] }
-  })
-  api.answer(contract.cliCalls.setOverride, ({ path, change }) => {
-    if (change.part === 'entry') paths[path] = { entries: { ...paths[path]?.entries, [change.entry]: change.value } }
-    return { saved: true }
-  })
-  api.answer(contract.cliCalls.resetOverride, (target) => {
-    if (target.scope === 'entry') delete paths[target.path]
-    return { saved: true }
-  })
-  return { api, paths }
-}
-
 async function row(initial: Record<string, PathOverrides> = {}, language: 'de' | 'en' = 'de') {
-  const world = withOverrides(initial)
+  const world = fakeCallsMain(initial)
   const result = mountWithApp(ProviderClaudeSafeMode, { language, api: world.api })
   mounted = result.wrapper
   await flushPromises()
@@ -43,13 +22,11 @@ async function row(initial: Record<string, PathOverrides> = {}, language: 'de' |
 }
 
 describe('Anbieter › Vorgaben: abgesicherter Modus von Claude Code (agenten-zugriff/11, cli-aufrufe/08)', () => {
-  it('ist aus, nennt die Folge in einem Satz und setzt safe-mode für Chat, Prüfung, Proben und Kontingent', async () => {
+  it('ist aus, ohne Satz zu Folgen (minimap bleibt, agenten-zugriff/27), und setzt safe-mode für Chat, Prüfung, Proben und Kontingent', async () => {
     const { wrapper, api, paths } = await row()
     const root = wrapper.get('[data-setting=claude-safe-mode]')
     expect(root.text()).toContain('Claude Code im abgesicherten Modus starten')
-    expect(root.get('.settings-row-note').text()).toBe(
-      'Claude-Sessions in Minimap starten dann ohne MCP-Server, also ohne minimap: keine Ansicht, kein Blick.'
-    )
+    expect(root.find('.settings-row-note').exists()).toBe(false)
     const box = wrapper.get<HTMLInputElement>('input[type=checkbox]')
     expect(box.element.checked).toBe(false)
     await box.setValue(true)
@@ -60,38 +37,59 @@ describe('Anbieter › Vorgaben: abgesicherter Modus von Claude Code (agenten-zu
       'claude.probe': { entries: { 'safe-mode': 'present' } },
       'claude.quota': { entries: { 'safe-mode': 'present' } }
     })
+    // Ein Schreiben im Hauptprozess für alle Wege (cli-aufrufe/55).
+    expect(api.cliCalls.setOverride.mock.calls).toEqual([[{ scope: 'safe-mode', on: true }]])
     expect(api.settings.set).not.toHaveBeenCalled()
     await box.setValue(false)
     await flushPromises()
-    expect(paths).toEqual({})
+    expect(safeModeState(paths as StoredPaths)).toBe('off')
     expect(box.element.checked).toBe(false)
   })
 
-  it('zeigt „Nicht gespeichert“, wenn einer der vier Wege nicht gespeichert wird, und schreibt die übrigen', async () => {
-    const { wrapper, api, paths } = await row()
-    api.answer(contract.cliCalls.setOverride, ({ path, change }) => {
-      if (path === 'claude.probe') return { reason: 'unsaved' }
-      if (change.part === 'entry') paths[path] = { entries: { [change.entry]: change.value } }
-      return { saved: true }
-    })
+  it('zeigt „Nicht gespeichert“ und den alten Stand, wenn das Schreiben scheitert oder abbricht', async () => {
+    const { wrapper, api } = await row()
+    const box = wrapper.get<HTMLInputElement>('input[type=checkbox]')
     expect(wrapper.find('[role=status]').exists()).toBe(false)
-    await wrapper.get<HTMLInputElement>('input[type=checkbox]').setValue(true)
+    api.cliCalls.setOverride.mockResolvedValueOnce({ reason: 'unsaved' })
+    await box.setValue(true)
     await flushPromises()
     expect(wrapper.get('[role=status]').text()).toBe('Nicht gespeichert')
-    expect(Object.keys(paths)).toEqual(['claude.chat', 'claude.sealed-review', 'claude.quota'])
-    await wrapper.get<HTMLInputElement>('input[type=checkbox]').setValue(false)
+    expect(box.element.checked).toBe(false)
+    api.cliCalls.setOverride.mockRejectedValueOnce(new Error('weg'))
+    await box.setValue(true)
+    await flushPromises()
+    expect(wrapper.get('[role=status]').text()).toBe('Nicht gespeichert')
+    await box.setValue(true)
     await flushPromises()
     expect(wrapper.find('[role=status]').exists()).toBe(false)
+    expect(box.element.checked).toBe(true)
   })
 
+  it.each([
+    ['de', 'teils an'],
+    ['en', 'partly on']
+  ] as const)(
+    'zeigt einen gemischten Stand unbestimmt und als Wort (%s); ein Klick setzt alle',
+    async (language, word) => {
+      const { wrapper, paths } = await row({ 'claude.probe': { entries: { 'safe-mode': 'present' } } }, language)
+      const box = wrapper.get<HTMLInputElement>('input[type=checkbox]')
+      expect(box.element.indeterminate).toBe(true)
+      expect(box.element.checked).toBe(false)
+      expect(wrapper.get('[role=status]').text()).toBe(word)
+      await box.setValue(true)
+      await flushPromises()
+      expect(safeModeState(paths as StoredPaths)).toBe('on')
+      expect(box.element.indeterminate).toBe(false)
+      expect(box.element.checked).toBe(true)
+      expect(wrapper.find('[role=status]').exists()).toBe(false)
+    }
+  )
+
   it('folgt cli-calls.json und spricht Englisch', async () => {
-    const { wrapper, api, paths } = await row({ 'claude.chat': { entries: { 'safe-mode': 'present' } } }, 'en')
+    const { wrapper, api, paths } = await row(withSafeMode({}, true), 'en')
     expect(wrapper.get<HTMLInputElement>('input[type=checkbox]').element.checked).toBe(true)
     expect(wrapper.text()).toContain('Start Claude Code in safe mode')
-    expect(wrapper.get('.settings-row-note').text()).toBe(
-      'Claude sessions in Minimap then start without MCP servers, so without minimap: no view, no glance.'
-    )
-    delete paths['claude.chat']
+    Object.assign(paths, withSafeMode({}, false))
     api.emit('cliCalls.changed', { paths: ['claude.chat'] })
     await flushPromises()
     expect(wrapper.get<HTMLInputElement>('input[type=checkbox]').element.checked).toBe(false)

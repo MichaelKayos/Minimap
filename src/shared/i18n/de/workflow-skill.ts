@@ -75,6 +75,8 @@ export const workflowSkill = {
   placeholder:
     'Ersetze Platzhalter in spitzen Klammern durch den passenden Befehl dieses Projekts. Findest du ihn nicht, frag den Nutzer.',
   script: 'Führe dieses Skript mit Node aus:',
+  row: (path: string, heading: string) =>
+    `Füge in ${path} unter ${heading} genau eine Tabellenzeile mit der Entscheidung an:`,
   file: (path: string) => `Schreibe die Datei ${path} mit diesem Inhalt:`,
   ticket: (path: string) => `Lege das Ticket ${path} mit diesem Inhalt an:`,
   messageUser: 'Teile dem Nutzer mit:',
@@ -92,7 +94,7 @@ export const workflowSkill = {
   pull: (head: string, base: string, title: string) =>
     `Öffne einen Pull Request als Entwurf von ${head} nach ${base} mit dem Titel „${title}“.`,
   secrets: (names: string) => `Zugangsdaten: ${names}. Hier stehen nur die Namen, die Werte gibt dir der Nutzer.`,
-  rights: { 'read-only': 'nur lesen, nichts ändern', edit: 'Dateien ändern', full: 'volle Rechte' },
+  rights: { 'read-only': 'nur lesen, nichts ändern', workspace: 'Dateien ändern', full: 'volle Rechte' },
   isolation: { worktree: 'in einem eigenen Git-Worktree arbeiten', workspace: 'direkt im Projektordner arbeiten' },
   tokens: (count: number) => `höchstens ${count} Tokens`,
   cost: (amount: number) => `Kosten höchstens ${amount}`,
@@ -137,6 +139,19 @@ export const workflowSkill = {
     artifact: 'die Datei liegt vor',
     command: 'der Befehl ist ohne Fehler beendet (Exit-Code 0)',
     ticket: 'das Ticket ist angelegt'
+  },
+  facts: {
+    checks: (pull: string) => `die CI des Pull Requests ${pull} ist auf seinem aktuellen Commit grün`,
+    draft: (pull: string, draft: boolean) => `der Pull Request ${pull} ist ${draft ? 'ein' : 'kein'} Entwurf`,
+    label: (pull: string, label: string, fresh: boolean) =>
+      `der Pull Request ${pull} hat das Label ${label}${fresh ? ', in diesem Schritt für seinen aktuellen Commit gesetzt' : ''}`,
+    review: (pull: string, verdict: 'approved' | 'changes') =>
+      verdict === 'approved'
+        ? `ein Review genehmigt den aktuellen Commit des Pull Requests ${pull}`
+        : `ein Review verlangt Änderungen am aktuellen Commit des Pull Requests ${pull}`,
+    opened: (branch: string, draft: boolean) =>
+      `ein neuer Pull Request vom Branch ${branch} ist ${draft ? 'als Entwurf ' : ''}angelegt`,
+    within: (rules: string, minutes: number) => `${rules} (Frist: ${minutes} Minuten)`
   },
   artifactAt: (path: string) => `die Datei ${path} liegt vor`,
   failure: 'Wenn es scheitert',

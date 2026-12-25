@@ -83,24 +83,53 @@ describe('macOS: claude einmal auflösen, dann direkt starten', () => {
 
     expect(await platform.locateClaude()).toBeUndefined()
     kind = 'command'
-    expect(await platform.locateClaude()).toEqual({ file: '/usr/local/bin/claude' })
+    expect(await platform.locateClaude({ fresh: true })).toEqual({ file: '/usr/local/bin/claude' })
     expect(shell).toHaveBeenCalledTimes(2)
   })
 
-  it('startet einen gewählten Pfad mit den Variablen der Login-Shell, bis die Suche wieder automatisch ist (cli-aufrufe/07)', async () => {
-    const direct = vi.fn<DirectRun>(async () => ok('[]'))
-    const platform = createMacPlatform(loginShell('alias'), direct)
+  it.each<[string, () => Promise<ReturnType<typeof ok>>, boolean]>([
+    ['die Shell kennt es nicht', async () => ok(`claude: none\n\0\0${env}`), true],
+    ['es ist ein Programm', async () => ok(`claude: command\n\0/usr/local/bin/claude\n\0${env}`), false],
+    ['es ist ein Alias', async () => ok(`claude: alias\n\0\0${env}`), false],
+    ['die Shell sagt nichts', async () => ok(''), false],
+    ['die Ausgabe bricht vor den Variablen ab', async () => ok('claude: none\n\0'), false],
+    ['die Shell scheitert oder braucht zu lange', () => Promise.reject(new Error('Zeit')), false]
+  ])('meldet claude nur dann als sicher fehlend, wenn die Shell es sagt: %s', async (_name, answer, missing) => {
+    expect(await createMacPlatform(vi.fn<LoginShell>(answer), vi.fn()).claudeMissing()).toBe(missing)
+  })
 
-    expect(await platform.locateClaude('/opt/claude/bin/claude')).toEqual({ file: '/opt/claude/bin/claude' })
-    await platform.runClaude(['agents', '--json'])
+  it('startet ein gewähltes Programm direkt mit den Variablen der Login-Shell und merkt es sich nicht (cli-aufrufe/48)', async () => {
+    const program = '/opt/claude/bin/claude'
+    const shell = loginShell('alias')
+    const direct = vi.fn<DirectRun>(async () => ok('[]'))
+    const platform = createMacPlatform(shell, direct)
+
+    await platform.runClaude(['agents', '--json'], { program })
     expect(direct).toHaveBeenLastCalledWith(
       '/opt/claude/bin/claude',
       ['agents', '--json'],
       expect.objectContaining({ PATH: '/opt/homebrew/bin:/usr/bin' }),
       undefined
     )
-    expect(platform.claudeTerminal([])).toMatchObject({ file: '/opt/claude/bin/claude' })
+    expect(platform.claudeTerminal([], program)).toMatchObject({
+      file: program,
+      env: { PATH: '/opt/homebrew/bin:/usr/bin' },
+      startMarker: null
+    })
+    expect(platform.claudeTerminal([])).toMatchObject({ file: 'zsh' })
     expect(await platform.locateClaude()).toEqual({ file: 'claude', shell: 'alias' })
+    // Die Login-Shell löste einmal auf, nicht je Start.
+    expect(shell).toHaveBeenCalledExactlyOnceWith(RESOLVE_SCRIPT)
+  })
+
+  it('startet ein gewähltes Programm auch, wenn die Login-Shell scheitert, statt ersatzweise über sie (cli-aufrufe/48)', async () => {
+    const shell = vi.fn<LoginShell>(async () => Promise.reject(new Error('Login-Shell')))
+    const direct = vi.fn<DirectRun>(async () => ok('[]'))
+    const platform = createMacPlatform(shell, direct)
+    await platform.runClaude(['agents'], { program: '/opt/claude' })
+    expect(direct.mock.calls.map(([file]) => file)).toEqual(['/opt/claude'])
+    expect(platform.claudeTerminal([], '/opt/claude')).toMatchObject({ file: '/opt/claude' })
+    expect(shell.mock.calls.map(([script]) => script)).toEqual([RESOLVE_SCRIPT])
   })
 
   it('liest die Variablen für die Einstellungen aus derselben Auflösung', async () => {
@@ -110,6 +139,27 @@ describe('macOS: claude einmal auflösen, dann direkt starten', () => {
     expect(await platform.shellVariables(['ANTHROPIC_MODEL', 'FEHLT'])).toEqual({ ANTHROPIC_MODEL: 'opus' })
     await platform.runClaude(['agents', '--json'])
     expect(shell).toHaveBeenCalledOnce()
+  })
+})
+
+describe('Grundumgebung für Codex und agy (cli-aufrufe/52)', () => {
+  it('ist die der Login-Shell, auch wenn claude ein Alias ist oder fehlt; das Terminal ergänzt seine Kennung', async () => {
+    for (const kind of ['command', 'alias', 'none']) {
+      const platform = createMacPlatform(loginShell(kind), vi.fn())
+      const login = { PATH: '/opt/homebrew/bin:/usr/bin', HOME: '/Users/alice', ANTHROPIC_MODEL: 'opus' }
+      expect(await platform.agentEnvironment(false)).toEqual(login)
+      expect(await platform.agentEnvironment(true)).toEqual({ ...login, COLORTERM: 'truecolor', LC_CTYPE: 'UTF-8' })
+    }
+  })
+
+  it('ist die der App, wenn die Login-Shell scheitert', async () => {
+    const platform = createMacPlatform(
+      vi.fn<LoginShell>(() => Promise.reject(new Error('Zeit'))),
+      vi.fn()
+    )
+    vi.stubEnv('MINIMAP_TEST_GRUND', 'app')
+    expect(await platform.agentEnvironment(false)).toMatchObject({ MINIMAP_TEST_GRUND: 'app' })
+    vi.unstubAllEnvs()
   })
 })
 

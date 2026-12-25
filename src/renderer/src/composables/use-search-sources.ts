@@ -53,9 +53,7 @@ function useExtensionActions() {
       id,
       title,
       run: () =>
-        kind === 'command'
-          ? void users.run(plugin, own)
-          : void view.navigate([{ type: 'park' }, { type: 'page', kind: id as SimplePage }])
+        kind === 'command' ? void users.run(plugin, own) : void view.navigate({ type: 'page', kind: id as SimplePage })
     }))
 }
 

@@ -173,3 +173,15 @@ it.each(['native', 'terminal'] as const)(
     native.dispose()
   }
 )
+
+it('nennt ohne bekannten Status nur die Chats der App, ohne lesbare Übersicht nichts (workflows/28)', async () => {
+  const { native, activity, terminal } = setup()
+  const open = await native.open(environment)
+  if ('reason' in open) throw Error(open.reason)
+  terminal.statusKnown.mockReturnValue(false)
+  expect(await activity.sessionsOf(environment)).toBeUndefined()
+  expect(activity.chatsOf(environment)).toMatchObject([{ id: open.value.snapshot.sessionId, kind: 'native' }])
+  vi.spyOn(native.overview, 'list').mockReturnValue({ revision: 1, sessions: [], unavailable: true })
+  expect(activity.chatsOf(environment)).toBeUndefined()
+  native.dispose()
+})

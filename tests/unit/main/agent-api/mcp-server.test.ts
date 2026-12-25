@@ -15,6 +15,7 @@ import type { AccessVerdict } from '@src/shared/agent-api/access'
 import { AGENT_API_VERSION } from '@src/shared/agent-api/define-operation'
 import { MCP_REPLY_MAX_BYTES } from '@src/shared/mcp/tool-content'
 import { codex, EXAMPLE_OPERATIONS, U } from '@tests/support/agent-api-example'
+import { deferred } from '@tests/support/deferred'
 
 const opened: McpListening[] = []
 const clients: Client[] = []
@@ -39,8 +40,11 @@ const gate = createAgentApiGate({
   access: { check: () => verdict }
 })
 
-async function connected(callerOf: CallerOf = () => codex): Promise<Client> {
-  const server = minimapMcpServer({ operations: EXAMPLE_OPERATIONS, gate, callerOf })
+async function connected(
+  callerOf: CallerOf = () => codex,
+  at: Parameters<typeof minimapMcpServer>[0]['gate'] = gate
+): Promise<Client> {
+  const server = minimapMcpServer({ gate: at, callerOf })
   const bound = await nodeMcpHttpHost().listen(0, { admit: () => ({ server: 'minimap', handler: server }) })
   if ('reason' in bound) throw new Error(`Binden scheiterte: ${bound.reason}`)
   opened.push(bound)
@@ -54,10 +58,10 @@ async function connected(callerOf: CallerOf = () => codex): Promise<Client> {
   return client
 }
 
-const refused = (reason: string) => ({
+const refused = (reason: string, detail?: object) => ({
   isError: true,
-  structuredContent: { apiVersion: AGENT_API_VERSION, ok: false, reason },
-  content: [{ type: 'text', text: `refused: ${reason}` }]
+  structuredContent: { apiVersion: AGENT_API_VERSION, ok: false, reason, ...(detail && { detail }) },
+  content: [{ type: 'text', text: `refused: ${reason}${detail ? ` ${JSON.stringify(detail)}` : ''}` }]
 })
 
 describe('Server minimap über HTTP (agenten-zugriff/14)', () => {
@@ -90,8 +94,28 @@ describe('Server minimap über HTTP (agenten-zugriff/14)', () => {
     verdict = { reason: 'access-pending', askable: false }
     const client = await connected()
     expect(await client.callTool({ name: 'demo_peek', arguments: {} })).toEqual(refused('access-pending'))
-    expect(await client.callTool({ name: 'demo_echo', arguments: { text: 1 } })).toEqual(refused('invalid-input'))
+    expect(await client.callTool({ name: 'demo_echo', arguments: { text: 1 } })).toEqual(
+      refused('invalid-input', { path: '/text', rule: 'wrong_type' })
+    )
     expect(await client.callTool({ name: 'demo.echo', arguments: {} })).toEqual(refused('unknown-operation'))
+  })
+
+  it('bricht der Client den Aufruf ab, bricht das Signal am Tor ab (agenten-zugriff/30)', async () => {
+    const began = deferred<AbortSignal | undefined>()
+    const client = await connected(undefined, {
+      ...gate,
+      answer: ({ signal }) => {
+        began.resolve(signal)
+        return new Promise(() => {})
+      }
+    })
+    const leaving = new AbortController()
+    const call = client.callTool({ name: 'demo_echo', arguments: { text: 'x' } }, undefined, { signal: leaving.signal })
+    const signal = await began.promise
+    expect(signal?.aborted).toBe(false)
+    leaving.abort()
+    await expect(call).rejects.toThrow()
+    await expect.poll(() => signal?.aborted).toBe(true)
   })
 
   it('ohne erkannten Aufrufer antwortet jeder Aufruf no-caller', async () => {
@@ -113,6 +137,8 @@ describe('Server minimap über stdio (agenten-zugriff/14)', () => {
     const asked: string[] = []
     const server = agentApiStdioServer({
       operations: EXAMPLE_OPERATIONS,
+      // Ohne Antwort der App gilt der ganze Katalog.
+      list: { ask: async () => undefined, ended: AbortSignal.abort() },
       answer: async (operation, input) => {
         asked.push(operation)
         return gate.answer({ operation, caller: codex, input })

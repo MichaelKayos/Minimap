@@ -208,7 +208,8 @@ const feature: Feature = {
   epic: '',
   sessions: [],
   specHash: 'spec',
-  autopilot: false
+  autopilot: false,
+  fastlane: false
 }
 
 const exportFeature: Feature = {
@@ -349,6 +350,8 @@ export function createSampleTransport(view: WebView, language: 'de' | 'en' = 'de
   answer(app.language, same(language))
   answer(settings.all, sampleSettings)
   answer(environments.recent, same(recent))
+  // Keine Sandbox zieht um (sandbox-projekt/09).
+  answer(contract.sandbox.moving, same([]))
   answer(contract.native.overview, () => ({ revision: 0, sessions: [] }))
   // Der MCP-Endpunkt ab Werk aus, ohne Clients (mcp-server/07); der Clickdummy mcp-server/einstellungen ersetzt das.
   const idle = { mounted: false, tools: [], callCount: 0, calls: [] }
@@ -371,6 +374,7 @@ export function createSampleTransport(view: WebView, language: 'de' | 'en' = 'de
   answer(terminal.attach, same({ ok: true, attached: true }))
   answer(terminal.showElsewhere, same(false))
   answer(setup.status, same(status))
+  answer(contract.projectMap.plans, () => ({ plans: [] }))
   answer(contract.projectMap.show, ({ days }) =>
     projectGraph({
       board: snapshot,

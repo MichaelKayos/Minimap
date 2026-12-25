@@ -1,11 +1,12 @@
 /**
  * Gründe des Startdiensts erreichen den Nutzer als Wort (cli-aufrufe/08, Review): `--bg` aus dem Dialog, der Start des
- * Autopiloten, Befehle der Sessions und `attach` nennen `flag-locked` & Co. als Art und Wort, statt wie ein
+ * Autopiloten, und Befehle der Sessions nennen `flag-locked` & Co. als Art und Wort, statt wie ein
  * gescheiterter Prozess mit Exit-Code 1 zu enden. Gestartet wird nichts.
  */
 import { describe, expect, it, vi } from 'vitest'
-import { attachCommand, checkedAttachId, claudeCli } from '@src/main/adapters/claude-cli'
+import { checkedAttachId, claudeCli } from '@src/main/adapters/claude-cli'
 import { cliCallsOn } from '@tests/fakes/cli-calls'
+import { attachCall } from '@src/shared/claude/claude-cli'
 import type { PathOverrides } from '@src/shared/cli-calls/types'
 
 /** Je Weg ein Zusatz, den Minimap selbst setzt: `--version` bei den Befehlen der Sessions, sonst `--bg`. */
@@ -35,10 +36,10 @@ describe('Gründe statt Exit-Code', () => {
     expect(runClaude).not.toHaveBeenCalled()
   })
 
-  it('attach nennt den Grund', () => {
+  it('attach nennt den Grund, bevor die PTY startet', async () => {
     const calls = cliCallsOn({ claudeTerminal: vi.fn() }, stored)
-    expect(() => attachCommand(calls, checkedAttachId('0b2bcfa8'))).toThrow(
-      expect.objectContaining({ failure: flagLocked })
-    )
+    expect(await calls.prepare('claude.terminal', attachCall(checkedAttachId('0b2bcfa8')))).toEqual({
+      reason: 'flag-locked'
+    })
   })
 })

@@ -2,11 +2,13 @@ import { flushPromises } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 import type { AutopilotView } from '@src/shared/autopilot/runs'
 import { contract } from '@src/shared/contract'
+import { messages } from '@src/shared/i18n/current'
 import { defaultConfig } from '@src/shared/workflow/config'
 import BoardCard from '@src/renderer/src/components/workflow/BoardCard.vue'
 import AutopilotTickets from '@src/renderer/src/components/dialogs/AutopilotTickets.vue'
 import { useAutopilotStore } from '@src/renderer/src/stores/autopilot'
 import { useSessionsStore } from '@src/renderer/src/stores/sessions'
+import { useWorkflowRunsStore } from '@src/renderer/src/stores/workflow-runs'
 import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
 import { createFakeApi } from '@tests/unit/fake-api'
 import { mountWithApp } from '@tests/unit/mount'
@@ -237,6 +239,24 @@ describe('Reiter „Tickets“: die übrigen Abschnitte', () => {
     expect(wrapper.get('[aria-labelledby="autopilot-next"] .empty').text()).toBe('Ready leer')
   })
 
+  it('Als Nächstes nennt ein Ticket, das ein Workflow hält, mit dem Grund als Wort (workflows/28)', async () => {
+    const { wrapper } = await mountTickets(
+      view({
+        pickable: [{ ticket: path('03') }],
+        held: [
+          { ticket: path('02'), reason: 'workflow' },
+          { ticket: path('04'), reason: 'journal' }
+        ]
+      })
+    )
+    const rows = wrapper.get('[aria-labelledby="autopilot-next"]').findAll('li')
+    expect(rows).toHaveLength(3)
+    expect(rows[0]!.text()).not.toContain('Workflow')
+    expect(rows[1]!.text()).toContain('Zwei')
+    expect(rows[1]!.text()).toContain('Workflow hält das Ticket')
+    expect(rows[2]!.text()).toContain('Laufjournal der Workflows nicht lesbar')
+  })
+
   it('In Arbeit: Punkt und Wort im Ton der Session, startet ohne Farbe', async () => {
     const { wrapper } = await mountTickets(
       view({ starting: [path('04')], runs: [{ ticket: path('02'), sessionId: sid('a'), start: 1, result: 'running' }] })
@@ -248,6 +268,42 @@ describe('Reiter „Tickets“: die übrigen Abschnitte', () => {
     expect(rows[0]!.get('.status').classes()).toContain('status-running')
     expect(rows[1]!.get('.status').classes()).not.toContain('status-running')
     expect(rows[0]!.get('.open').text()).toBe('Öffnen')
+  })
+
+  it('In Arbeit: Ein für eine Fastlane angehaltener Lauf heißt angehalten und nennt, worauf er wartet (workflows/90)', async () => {
+    const run = (number: string) => ({
+      ticket: path(number),
+      sessionId: sid('a'),
+      start: 1,
+      result: 'running' as const
+    })
+    const { wrapper } = await mountTickets(view({ runs: [run('02'), run('03')] }))
+    useWorkflowRunsStore().stack = {
+      lane: { key: 'org/demo#352', folder: 'demo', own: true, pull: 352 },
+      works: [],
+      haltedTickets: [path('02')]
+    }
+    await flushPromises()
+    const rows = wrapper.get('.working').findAll('li')
+    expect(rows.map((one) => one.get('.status').text())).toEqual(['läuft', 'angehalten'])
+    expect(rows[1]!.text()).toContain('bis PR 352 fertig ist')
+    expect(rows[0]!.text()).not.toContain('PR 352')
+    expect(rows[1]!.get('.status').classes()).toEqual(['status'])
+  })
+
+  it('In Arbeit: neben „braucht dich“ der Grund, warum die Entscheidung nicht hinausging (cli-aufrufe/53)', async () => {
+    const run = { ticket: path('02'), start: 1, result: 'needs-you' as const }
+    const { wrapper } = await mountTickets(view({ runs: [{ ...run, failure: 'flag-unknown' }] }))
+    expect(wrapper.get('.working li .cause').text()).toBe(messages().failures.refusals['flag-unknown'])
+    useAutopilotStore().view = view({ runs: [run] })
+    await flushPromises()
+    expect(wrapper.find('.working li .cause').exists()).toBe(false)
+  })
+
+  it('Hängengeblieben: Ein Lauf mit geschlossener Frage braucht dich (agent-inbox/13)', async () => {
+    const run = { ticket: path('02'), sessionId: sid('a'), start: 1, result: 'needs-you' as const }
+    const { wrapper } = await mountTickets(view({ runs: [run], stuck: [{ ticket: path('02'), worktree: '/wt/02' }] }))
+    expect(stuckOf(wrapper).get('.status-word').text()).toBe('braucht dich')
   })
 
   it('In Arbeit ohne Zeit, nur „gerade“ für ein frisch abgeholtes Ticket (Q45)', async () => {

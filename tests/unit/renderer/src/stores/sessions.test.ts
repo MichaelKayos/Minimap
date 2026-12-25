@@ -48,6 +48,25 @@ it('zeigt das erste Terminal sofort, nimmt spätere Chats auf und unterscheidet 
   expect(store.sessions).toEqual([])
 })
 
+it('hält eine fehlende Session nicht für gelöscht, solange ein Konto nicht lesbar ist (mehrere-konten/03)', async () => {
+  const api = fakeApi()
+  const row = session({ id: 's', status: 'free', location: 'background' })
+  api.native.overview.mockResolvedValue({ revision: 1, sessions: [] })
+  api.sessions.list.mockResolvedValue({ revision: 1, sessions: [row], unreadAccounts: ['claude:x'] })
+  const store = useSessionsStore()
+  const scope = effectScope()
+  scope.run(store.follow)
+  await flushPromises()
+  expect(store.sessions).toEqual([row])
+  expect(store.availability(row.id)).toBe('available')
+  expect(store.availability(sid('fehlt'))).toBe('unavailable')
+  expect(store.unreadAccounts).toEqual(['claude:x'])
+  api.emit('sessions.changed', { revision: 2, sessions: [row] })
+  expect(store.unreadAccounts).toEqual([])
+  expect(store.availability(sid('fehlt'))).toBe('missing')
+  scope.stop()
+})
+
 it('behält nach erneutem Anmelden bei kaputter Chatdatei den letzten bekannten Eintrag ohne Zugriffsbeleg', async () => {
   const api = fakeApi()
   const row = session({ id: 'c80d23f9-41e1-46e6-9375-bdf46fff93be', kind: 'native', status: 'free', location: 'app' })

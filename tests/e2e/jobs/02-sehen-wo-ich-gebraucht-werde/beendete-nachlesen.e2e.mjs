@@ -88,7 +88,7 @@ nordlicht(({ openProject }) => {
       const count = 20
       const id = sessionId(3)
       // ohne Namen: Gezählt und gemessen wird in inPage am DOM, dort gibt es kein byRole.
-      const plain = () => inPage(() => document.querySelectorAll('.message.plain').length)
+      const plain = () => inPage(() => document.querySelectorAll('[aria-label="Verlauf"] .message-body.plain').length)
       const held = () => inPage(() => window.heldRendering.length)
 
       await test.step('Die beendete Session hat zwanzig Antworten mit Markdown; Umgebung öffnen', async () => {

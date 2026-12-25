@@ -14,9 +14,10 @@ describe('Lokaler Lesestand', () => {
     const stored: Record<string, unknown> = {}
     const data = {
       ...fakeAppData(),
-      read: () => stored,
+      read: () => ({ ok: true, value: stored }) as const,
       setKey: (_file: string, key: string, value: unknown) => {
         stored[key] = value
+        return { ok: true } as const
       }
     }
     const pages = [fakePage(1), fakePage(2), fakePage(3)]

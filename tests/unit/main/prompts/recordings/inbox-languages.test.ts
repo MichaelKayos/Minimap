@@ -13,7 +13,7 @@ import { message, snapshot } from '@tests/fakes/inbox-snapshot'
 import { expectGolden } from '@tests/unit/shared/prompts/golden'
 
 function textIn(language: Language) {
-  const appData = { readChecked: () => ({ ok: true as const, value: {} }), update: () => {} }
+  const appData = { read: () => ({ ok: true as const, value: {} }), update: () => ({ ok: true as const }) }
   const prompts = createPrompts({
     file: jsonCallFiles(appData).prompts,
     language: () => language,

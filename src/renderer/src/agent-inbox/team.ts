@@ -1,8 +1,7 @@
 import type { InboxProfileFields, InboxProfileWrite } from '../../../shared/agent-inbox/profile-edit'
 import type { AgentProfile } from '../../../shared/agent-profiles/model'
-import type { Messages } from '../../../shared/i18n'
 import { profilePresets, presetRights, type ProfilePreset } from '../../../shared/agent-inbox/profile-presets'
-import { confirmsSave, editableProfile } from './profiles'
+import { confirmsSave, editableProfile, type InboxProfileTexts } from './profiles'
 
 const allRoles = Object.keys(profilePresets).filter((key): key is ProfilePreset => Object.hasOwn(profilePresets, key))
 export const teams = {
@@ -20,11 +19,7 @@ export interface Member {
   existing?: AgentProfile
 }
 
-export function newTeam(
-  team: TeamName,
-  labels: Messages['inboxProfile']['presets'],
-  profiles: AgentProfile[]
-): Member[] {
+export function newTeam(team: TeamName, labels: InboxProfileTexts['presets'], profiles: AgentProfile[]): Member[] {
   const roles = teams[team]
   return roles.map((role, index) => {
     const [id] = profilePresets[role]

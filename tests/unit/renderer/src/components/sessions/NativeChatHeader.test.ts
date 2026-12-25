@@ -90,6 +90,7 @@ describe('Kopfzeile einer Agenten-Session (native-agent-sessions/80)', () => {
       'pane-split-down',
       'pane-maximize',
       'pane-move',
+      'pane-move-tab',
       'pane-balance',
       'pane-close',
       'pane-lock',

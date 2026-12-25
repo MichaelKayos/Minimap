@@ -1,7 +1,11 @@
+import * as v from 'valibot'
 import type { WindowConnection } from '../../ports/connection'
 import { startNewSession, type LaunchHandoff } from '../../sessions'
+import { isClaudeInstance, isFurtherAccount } from '../../../shared/accounts/instance'
+import { instanceId } from '../../../shared/sessions/provider-target'
 import { targets } from '../../../shared/provider-settings'
 import { terminalPrompt } from '../../../shared/sessions/native-handoff'
+import { isCallRefusal } from '../../../shared/cli-calls/types'
 import { sessionIdFrom } from '../../../shared/brands'
 import type { NewSessionDependencies } from '../../sessions'
 import type { ShellDependencies } from './shell'
@@ -29,8 +33,10 @@ async function directTransfer(
   )
   // Nach Übernahme der Reservierung kann der Prozess bereits gestartet sein.
   if ('reason' in result && claimed) return { reason: 'unclear' }
-  if ('reason' in result)
-    return { reason: result.reason === 'permission-required' ? 'permission-required' : 'unavailable' }
+  if ('reason' in result) {
+    const { reason } = result
+    return { reason: reason === 'permission-required' || isCallRefusal(reason) ? reason : 'unavailable' }
+  }
   const key = sessionIdFrom(result.value.shellId)
   return key ? { value: key } : { reason: 'unclear' }
 }
@@ -43,7 +49,9 @@ export function chatTerminal(parts: NewSessionDependencies, shell: ShellDependen
     const id = String(input.providerId)
     if (id === targets.direct.instanceId)
       return directTransfer(shell, page, prompt, { cwd, permitted, takeWriter, recheck })
-    if (id !== targets.background.instanceId) return { reason: 'unsupported' }
+    if (!isClaudeInstance(id)) return { reason: 'unsupported' }
+    // Der Chat eines weiteren Kontos geht im Terminal desselben Kontos weiter (mehrere-konten/04).
+    const account = isFurtherAccount(id) ? { account: v.parse(instanceId, id) } : {}
     const terminalAllowed = (environment: string, folder?: string) =>
       environment === root && folder === cwd && permitted() && !!parts.terminalAllowed?.(root, cwd)
     const canLaunch = async () =>
@@ -52,7 +60,7 @@ export function chatTerminal(parts: NewSessionDependencies, shell: ShellDependen
     const result = await startNewSession(
       { ...parts, terminalAllowed, canLaunch, literalPrompt: true, reserveManual: async () => takeWriter() },
       root,
-      { folder: '', name: input.name, profile: 'approval', prompt },
+      { folder: '', name: input.name, profile: 'approval', prompt, ...account },
       page,
       (phase) => {
         if (phase === 'launching') launched = true
@@ -61,6 +69,7 @@ export function chatTerminal(parts: NewSessionDependencies, shell: ShellDependen
       cwd === root ? undefined : { kind: 'existing', path: cwd }
     )
     if (result.ok) return { value: result.sessionId }
+    if (isCallRefusal(result.failure.kind)) return { reason: result.failure.kind }
     if (result.failure.kind === 'not-started') return { reason: 'unavailable' }
     return { reason: launched ? 'unclear' : 'permission-required' }
   }

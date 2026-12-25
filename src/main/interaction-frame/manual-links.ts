@@ -8,17 +8,11 @@
 import { readManualLinks, sameTarget, MAX_MANUAL_LINKS, type LinkTarget } from '../../shared/interactions/links'
 import { refuse, type Refusal } from '../../shared/interactions/reasons'
 import { isRecord } from '../../shared/util/as-object'
-import type { ProfileDocument } from '../ports/interaction-profile'
+import type { ProfileDocument } from '../ports/profile-document'
+import { contentOf, writeFailure } from '../ports/stored-content'
 
 export function createManualLinks(saved: ProfileDocument) {
-  function stored(): Record<string, unknown> {
-    try {
-      const raw = saved.read()
-      return isRecord(raw) ? raw : {}
-    } catch {
-      return {}
-    }
-  }
+  const stored = (): Record<string, unknown> => contentOf(saved.read()) ?? {}
 
   /** Die Verknüpfungen von Hand je Interaktion, nur für die genannten IDs. */
   function list(ids: readonly string[]): Record<string, LinkTarget[]> {
@@ -36,24 +30,20 @@ export function createManualLinks(saved: ProfileDocument) {
     linked: boolean
   ): LinkTarget[] | Refusal<'limit_exceeded' | 'unavailable'> {
     let result: LinkTarget[] | Refusal<'limit_exceeded'> = []
-    try {
-      saved.update((current) => {
-        const all = isRecord(current) ? current : {}
-        const own = Object.hasOwn(all, id) ? readManualLinks(all[id]) : []
-        const rest = own.filter((one) => !sameTarget(one, target))
-        const next = linked ? [...rest, target] : rest
-        if (next.length > MAX_MANUAL_LINKS) {
-          result = refuse('limit_exceeded')
-          return undefined
-        }
-        result = next
-        const { [id]: _old, ...others } = all
-        return next.length > 0 ? { ...others, [id]: next } : others
-      })
-    } catch {
-      return refuse('unavailable')
-    }
-    return result
+    const written = saved.update((current) => {
+      const all = isRecord(current) ? current : {}
+      const own = Object.hasOwn(all, id) ? readManualLinks(all[id]) : []
+      const rest = own.filter((one) => !sameTarget(one, target))
+      const next = linked ? [...rest, target] : rest
+      if (next.length > MAX_MANUAL_LINKS) {
+        result = refuse('limit_exceeded')
+        return undefined
+      }
+      result = next
+      const { [id]: _old, ...others } = all
+      return next.length > 0 ? { ...others, [id]: next } : others
+    })
+    return writeFailure(written) ? refuse('unavailable') : result
   }
 
   return { list, set }

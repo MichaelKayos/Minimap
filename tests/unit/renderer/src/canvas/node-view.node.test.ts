@@ -38,6 +38,9 @@ describe('nodeColors', () => {
     expect(nodeColors('#f00', true)['--node-fill']).toBe('color-mix(in srgb, #f00 9%, transparent)')
     expect(nodeColors(undefined, true)['--node-fill']).toBe('color-mix(in srgb, var(--text) 3%, transparent)')
     expect(nodeColors('#f00', true)['--node-line']).toBe('#f00')
+    // Haftnotiz (whiteboard-canvas/03): kräftiger gefüllt; ohne Farbe wie ein Textknoten.
+    expect(nodeColors('#f00', false, true)['--node-fill']).toBe('color-mix(in srgb, #f00 34%, var(--surface))')
+    expect(nodeColors(undefined, false, true)).toEqual(nodeColors(undefined, false))
   })
 })
 

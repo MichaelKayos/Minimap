@@ -45,9 +45,12 @@ function setup({
     deleteBranch: gitOutput('')
   })
   const appData = {
-    read: () => ({ '/repo': { [WORKTREE]: { owner: { kind: 'none' }, base: 'main', commitsOn: BRANCH } } }),
-    setKey: vi.fn(),
-    update: vi.fn()
+    read: () => ({
+      ok: true,
+      value: { '/repo': { [WORKTREE]: { owner: { kind: 'none' }, base: 'main', commitsOn: BRANCH } } }
+    }),
+    setKey: vi.fn(() => ({ ok: true })),
+    update: vi.fn(() => ({ ok: true }))
   } as unknown as AppData
   const memory = createWorktreeMemory(jsonWorktrees(appData), { error: vi.fn() }, 'posix')
   const paths = ['/repo', WORKTREE, ...(gitFile ? [`${WORKTREE}/.git`] : [])]

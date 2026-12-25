@@ -9,7 +9,6 @@
 import { computed } from 'vue'
 import { keyLabel } from '../../../../shared/command-keys'
 import { commandKeys } from '../../../../shared/commands'
-import { sameTarget, targets } from '../../../../shared/provider-settings'
 import type { ProviderTarget } from '../../../../shared/sessions/provider-target'
 import { providerSlots } from '../../../../shared/settings'
 import { api } from '../../app/api'
@@ -34,7 +33,7 @@ const question = useDisableQuestion(entry, useProviderAutosave(entry))
 
 const label = (target: ProviderTarget): string =>
   `${providerName(target.instanceId, p.value)} · ${p.value[target.kind]}`
-const choices = computed(() => store.choices.filter((item) => draft.value?.direct || !sameTarget(item, targets.direct)))
+const choices = computed(() => store.choices)
 </script>
 
 <template>

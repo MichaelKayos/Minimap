@@ -30,7 +30,7 @@ describe('Register der Seite Einstellungen (app-rahmen/84, Entscheidungen 3, 13 
       'extensions',
       'mcp-server'
     ])
-    expect(SETTINGS_GROUPS.providers).toEqual(['providers', 'connections', 'calls', 'ollama'])
+    expect(SETTINGS_GROUPS.providers).toEqual(['providers', 'accounts', 'connections', 'calls', 'ollama'])
     expect(SETTINGS_GROUPS.inbox).toEqual([
       'inbox-messages',
       'inbox-execution',
@@ -53,6 +53,7 @@ describe('Register der Seite Einstellungen (app-rahmen/84, Entscheidungen 3, 13 
 
   it('der Titel: mit Unterpunkten der Name des Abschnitts, sonst der Name der Gruppe', () => {
     expect(sectionTitle(de, 'providers')).toBe('Vorgaben')
+    expect(sectionTitle(de, 'accounts')).toBe('Konten')
     expect(sectionTitle(de, 'connections')).toBe('Verbindungen und Diagnose')
     expect(sectionTitle(de, 'general')).toBe('Allgemein')
     expect(sectionTitle(de, 'mcp-server')).toBe('MCP-Server')

@@ -1,7 +1,7 @@
 /**
  * Die Eingabe des MCP-Prozesses (Spec-Review P1-9): Unter Windows liest die App den Griff 0 selbst, weil Electron dort
  * `process.stdin` durch einen leeren Strom ersetzt. Ob eine echte Pipe unter Windows ankommt, zeigt erst der Lauf von
- * `tests/unit/main/app/mcp-server-mode.test.ts` in der CI.
+ * `tests/unit/main/app/mcp-server-mode.platform.test.ts` in der CI.
  */
 import { closeSync, mkdtempSync, openSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'

@@ -94,9 +94,9 @@ export const useReviewReturnStore = defineStore('work-context-review-return', ()
     if (!from) return false
     const folder = environment.environment?.path
     if (returnTarget(from, folder, contexts.exists) === 'context')
-      return mainView.navigate([{ type: 'park' }, { type: 'workContext', id: from.contextId }])
+      return mainView.navigate({ type: 'workContext', id: from.contextId })
     origin.value = undefined
-    const shown = await mainView.navigate([{ type: 'park' }, { type: 'workContext' }])
+    const shown = await mainView.navigate({ type: 'workContext' })
     if (shown) showArea('workContexts')
     lost.value = shown
     return shown

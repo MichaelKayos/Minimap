@@ -64,7 +64,8 @@ describe('rememberRecentItem', () => {
     expect(jsonRecents(data).items.list(there)).toEqual([{ kind: 'file', id: 'b.md', openedAt: 3 }])
   })
 
-  it('begrenzt je Art und die Zahl der Ordner', () => {
+  // Schreibt je Eintrag wirklich auf die Platte, mit `flush`: auf ausgelasteten Rechnern langsam.
+  it('begrenzt je Art und die Zahl der Ordner', { timeout: 30_000 }, () => {
     for (let index = 0; index < RECENT_PER_KIND + 3; index++) {
       jsonRecents(data).items.remember(here, { kind: 'file', id: `${index}.md` }, index)
     }

@@ -34,6 +34,20 @@ const context = {
   trust: 'verified'
 } as const
 
+describe('Seit wann ein Auftrag wartet', () => {
+  const blocker = claim('lauf', 'uncertain')
+  const before = project(candidate('mailbox', blocker), context)!
+  const later = { ...context, now: 900, verifiedCheckout: 'neuer-commit' }
+  it('bleibt nach einem Commit im Hauptordner gleich, solange Zustand und Grund gleich sind', () => {
+    const after = project(candidate('mailbox', blocker), later, before)
+    expect(after).toMatchObject({ reason: 'recipient-busy', updatedAt: 1, managed: { checkout: 'neuer-commit' } })
+  })
+  it('beginnt mit einem anderen Grund neu', () => {
+    const after = project(candidate('mailbox', claim('lauf', 'running')), later, before)
+    expect(after).toMatchObject({ reason: 'mailbox', updatedAt: 900 })
+  })
+})
+
 describe('Belegter Empfänger', () => {
   it('übergeht den eigenen laufenden Turn, den Auftrag selbst und andere Empfänger', () => {
     const waiting = claim('neu', 'queued')

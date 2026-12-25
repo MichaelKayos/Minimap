@@ -7,7 +7,10 @@ export function git(platform: Pick<HostPlatform, 'runGit'>, check = false): GitC
   return async (cwd, args) => {
     const flags = ['--no-optional-locks', '--no-replace-objects', '--literal-pathspecs', '-c', 'core.fsmonitor=false']
     if (!check) flags.push('-c', 'core.hooksPath=/dev/null')
-    const result = await platform.runGit([...flags, ...args], { cwd, timeoutMs: args.includes('push') ? 60000 : 10000 })
+    const result = await platform.runGit([...flags, ...args], {
+      cwd,
+      timeoutMs: args.includes('push') || args.includes('fetch') ? 60000 : 10000
+    })
     if (!('reason' in result) && result.exitCode === 0) return result.stdout
   }
 }

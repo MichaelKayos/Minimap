@@ -9,11 +9,12 @@
  * bei Codex darunter die RPC-Werte, nur lesend, je gewähltem Profil (Q7).
  */
 import { computed, ref } from 'vue'
+import { CLI_PROVIDERS, type ProgramProvider } from '../../../../shared/cli-calls/providers'
 import type { ProfileId } from '../../../../shared/cli-calls/types'
 import { api } from '../../app/api'
 import { currentLanguage } from '../../composables/use-i18n'
 import { useCliCallMessages } from '../../composables/use-cli-call-messages'
-import { shownWord, variableLink, variableName, wordParts, type CallProvider } from '../../settings/call-view'
+import { shownWord, variableLink, variableName, wordParts } from '../../settings/call-view'
 import { copyLine, shellOf } from '../../settings/copy-line'
 import { useSettingsPageStore } from '../../stores/settings-page'
 import ProviderCallLine from './ProviderCallLine.vue'
@@ -33,7 +34,7 @@ const props = defineProps<{
   variables: string[]
   profiles: ProfileId[]
   program?: string | undefined
-  provider: CallProvider
+  provider: ProgramProvider
 }>()
 const profile = defineModel<ProfileId | undefined>('profile')
 const t = useCliCallMessages()
@@ -42,9 +43,7 @@ const page = useSettingsPageStore()
 const copied = ref(false)
 
 /** Ohne gefundenes Programm steht der Name der CLI da. */
-const command = computed(
-  () => props.program ?? { claude: 'claude', codex: 'codex', antigravity: 'agy' }[props.provider]
-)
+const command = computed(() => props.program ?? CLI_PROVIDERS[props.provider].program.name)
 const lines = computed(() => (props.calls ?? [{ call: '', preview: props.preview }]).map((item) => item.preview))
 /** Die Wörter jeder Zeile zum Zeigen: Variablen vorn, dann Programm, Argumente und Eingabe. */
 const shown = computed(() =>

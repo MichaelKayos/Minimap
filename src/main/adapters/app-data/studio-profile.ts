@@ -2,6 +2,7 @@ import * as v from 'valibot'
 import { sessionIdSchema, type SessionId } from '../../../shared/brands'
 import { isRecord } from '../../../shared/util/as-object'
 import { APP_FILES, type AppData } from '../../ports/app-data'
+import { contentOf } from '../../ports/stored-content'
 import { toolSessionSchema, type StudioProfile, type ToolSession } from '../../ports/studio-profile'
 import { createStudioAssignments } from './assignments'
 import { createHandoffJournal } from './handoff-journal'
@@ -9,32 +10,20 @@ import { createHandoffJournal } from './handoff-journal'
 const MAX_SESSIONS = 500
 export function jsonStudio(appData: AppData): StudioProfile {
   function sessions(): Record<string, ToolSession> {
-    try {
-      const all = appData.read(APP_FILES.studioTool)
-      if (!isRecord(all)) return {}
-      const out: Record<string, ToolSession> = {}
-      for (const [id, entry] of Object.entries(all).slice(-MAX_SESSIONS)) {
-        const parsed = v.safeParse(toolSessionSchema, entry)
-        if (v.is(sessionIdSchema, id) && parsed.success) out[id] = parsed.output
-      }
-      return out
-    } catch {
-      return {}
+    const all = contentOf(appData.read(APP_FILES.studioTool)) ?? {}
+    const out: Record<string, ToolSession> = {}
+    for (const [id, entry] of Object.entries(all).slice(-MAX_SESSIONS)) {
+      const parsed = v.safeParse(toolSessionSchema, entry)
+      if (v.is(sessionIdSchema, id) && parsed.success) out[id] = parsed.output
     }
+    return out
   }
 
   function remember(session: SessionId, entry: ToolSession): boolean {
-    try {
-      let written = false
-      appData.update(APP_FILES.studioTool, (now) => {
-        written = true
-        const kept = Object.entries(isRecord(now) ? now : {}).filter(([id]) => id !== session)
-        return Object.fromEntries([...kept.slice(-(MAX_SESSIONS - 1)), [session, entry]])
-      })
-      return written
-    } catch {
-      return false
-    }
+    return appData.update(APP_FILES.studioTool, (now) => {
+      const kept = Object.entries(isRecord(now) ? now : {}).filter(([id]) => id !== session)
+      return Object.fromEntries([...kept.slice(-(MAX_SESSIONS - 1)), [session, entry]])
+    }).ok
   }
 
   const parameters = {
@@ -51,35 +40,18 @@ export function jsonStudio(appData: AppData): StudioProfile {
     sessions,
     remember,
     activeRule(environment) {
-      try {
-        const all = appData.read(APP_FILES.studioRules)
-        const stored = v.safeParse(choice, isRecord(all) ? all[environment] : undefined)
-        if (stored.success) {
-          const { gap, revision } = stored.output
-          return stored.output.version === 1
-            ? { gap, revision }
-            : { gap, revision, definition: stored.output.definition }
-        }
-      } catch {
-        // Ohne lesbare Auswahl gilt die mitgelieferte Regel.
-      }
-      return undefined
+      const stored = v.safeParse(choice, contentOf(appData.read(APP_FILES.studioRules))?.[environment])
+      // Ohne lesbare Auswahl gilt die mitgelieferte Regel.
+      if (!stored.success) return undefined
+      const { gap, revision } = stored.output
+      return stored.output.version === 1 ? { gap, revision } : { gap, revision, definition: stored.output.definition }
     },
     selectRule(environment, rule) {
-      try {
-        let changed = false
-        appData.update(APP_FILES.studioRules, (now) => {
-          const next = Object.fromEntries(
-            Object.entries(isRecord(now) ? now : {}).filter(([key]) => key !== environment)
-          )
-          if (rule) next[environment] = { version: 2, ...rule }
-          changed = true
-          return next
-        })
-        return changed
-      } catch {
-        return false
-      }
+      return appData.update(APP_FILES.studioRules, (now) => {
+        const next = Object.fromEntries(Object.entries(isRecord(now) ? now : {}).filter(([key]) => key !== environment))
+        if (rule) next[environment] = { version: 2, ...rule }
+        return next
+      }).ok
     }
   }
 }

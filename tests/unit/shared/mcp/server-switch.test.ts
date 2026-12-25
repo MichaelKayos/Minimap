@@ -3,7 +3,7 @@
  * selbst als stdio-Server, ohne `ELECTRON_RUN_AS_NODE`, weil das ausgelieferte Paket die Fuse `runAsNode` abschaltet.
  */
 import { describe, expect, it } from 'vitest'
-import { MCP_SERVER_SWITCH, mcpServerArguments, mcpServerKind } from '@src/shared/mcp/server-switch'
+import { asksForMcpServer, MCP_SERVER_SWITCH, mcpServerArguments, mcpServerKind } from '@src/shared/mcp/server-switch'
 
 describe('Startschalter der MCP-Prozesse', () => {
   it('erkennt die Art im Schalter, egal wo er in der Kommandozeile steht', () => {
@@ -12,9 +12,19 @@ describe('Startschalter der MCP-Prozesse', () => {
     expect(mcpServerKind(['/opt/Minimap/minimap', `${MCP_SERVER_SWITCH}=minimap`])).toBe('minimap')
     // Der Zugang der Arbeitsstände (M15, Ticket 69) läuft über denselben Schalter.
     expect(mcpServerKind(['/opt/Minimap/minimap', `${MCP_SERVER_SWITCH}=work-contexts`])).toBe('work-contexts')
+    // Die Ordnerwerkzeuge eines Agenten-Turns (agent-inbox/17).
+    expect(mcpServerKind(['/opt/Minimap/minimap', `${MCP_SERVER_SWITCH}=folder`])).toBe('folder')
   })
 
-  it('ohne Schalter, ohne Art oder mit fremder Art startet die App wie immer', () => {
+  it('der Schalter mit einer Art, die es nicht mehr gibt, ist eine Bitte um einen Server, nie die App (agenten-zugriff/28)', () => {
+    const old = ['minimap', `${MCP_SERVER_SWITCH}=interactions`]
+    expect(mcpServerKind(old)).toBeUndefined()
+    expect(asksForMcpServer(old)).toBe(true)
+    expect(asksForMcpServer(['minimap', `${MCP_SERVER_SWITCH}=`])).toBe(true)
+    expect(asksForMcpServer(['minimap', '--safe-mode'])).toBe(false)
+  })
+
+  it('kennt ohne Schalter, ohne Art oder mit fremder Art keinen Server', () => {
     expect(mcpServerKind(['minimap'])).toBeUndefined()
     expect(mcpServerKind(['minimap', MCP_SERVER_SWITCH])).toBeUndefined()
     expect(mcpServerKind(['minimap', `${MCP_SERVER_SWITCH}=`])).toBeUndefined()

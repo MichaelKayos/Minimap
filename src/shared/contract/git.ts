@@ -107,7 +107,7 @@ export const details = schemaOf<WorktreeDetails>()(
 )
 
 /** Welcher Diff: eine Datei aus einer Liste der Ansicht (worktree-management/30). */
-const diffTarget = schemaOf<WorktreeDiffTarget>()(
+export const worktreeDiffTarget = schemaOf<WorktreeDiffTarget>()(
   v.object({
     worktree: v.nullable(filledPath),
     comparison: v.variant('kind', [
@@ -267,7 +267,7 @@ export const git = {
    * nimmt nur Pfade aus seiner eigenen Liste. Die Gründe: `WORKTREE_DIFF_REASONS`.
    */
   worktreeDiff: request('git.worktree-diff', {
-    in: diffTarget,
+    in: worktreeDiffTarget,
     out: v.variant('ok', [
       v.object({ ok: v.literal(true), ...diff.entries }),
       v.object({ ok: v.literal(false), reason: v.picklist(WORKTREE_DIFF_REASONS) })

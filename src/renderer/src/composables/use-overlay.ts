@@ -1,5 +1,5 @@
 import { onScopeDispose, watch } from 'vue'
-import { useOverlaysStore, type Overlay, type OverlayKind } from '../stores/overlays'
+import { useOverlaysStore, type OpenOverlay, type OverlayKind } from '../stores/overlays'
 
 /** Ein angemeldetes Overlay: Es fragt, ob es oben liegt. */
 export interface OverlayHandle {
@@ -15,7 +15,7 @@ export interface OverlayHandle {
  */
 export function useOverlay(kind: OverlayKind, open?: () => boolean): OverlayHandle {
   const overlays = useOverlaysStore()
-  let current: Overlay | undefined
+  let current: OpenOverlay | undefined
 
   function show(now: boolean): void {
     if (now && !current) current = overlays.open(kind)

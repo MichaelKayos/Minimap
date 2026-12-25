@@ -25,7 +25,8 @@ export const keyOverview: KeyOverviewMessages = {
     chooseHit: 'Choose result',
     openHit: 'Open result',
     openHitBeside: 'Open result beside',
-    nextTab: 'Next, previous tab',
+    nextSearchFilter: 'Next, previous search filter',
+    showTab: 'Show tab 1 to 8',
     closeOverlay: 'Close search, dialog or popup',
     backToGrid: 'Back to grid',
     moveBetweenTiles: 'Move between tiles',
@@ -38,7 +39,13 @@ export const keyOverview: KeyOverviewMessages = {
     copyOnly: 'Copy only',
     newLine: 'New line',
     selectText: 'Select text',
-    copyOrPaste: 'Copy selection, otherwise paste'
+    copyOrPaste: 'Copy selection, otherwise paste',
+    newNote: 'New note',
+    moveNote: 'Move note',
+    zoomSurface: 'Zoom in, zoom out',
+    fitSurface: 'Fit everything',
+    moveSurface: 'Move the view or the selection',
+    chooseItem: 'Select a card or stroke'
   },
   where: {
     readingView: 'reading view, preview',
@@ -50,7 +57,10 @@ export const keyOverview: KeyOverviewMessages = {
     focusedTicket: 'focused ticket',
     markdown: 'Markdown preview',
     selection: 'selection in a document',
-    nativeSession: 'native session'
+    nativeSession: 'native session',
+    whiteboard: 'whiteboard',
+    whiteboardNote: 'whiteboard, focused note',
+    whiteboardEditor: 'whiteboard editor, focused drawing area'
   },
   keys: {
     Home: 'Home',

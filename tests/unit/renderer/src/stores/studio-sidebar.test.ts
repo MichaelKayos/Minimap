@@ -13,6 +13,7 @@ import { useStudioStore } from '@src/renderer/src/stores/studio'
 import { useStudioSidebarStore } from '@src/renderer/src/stores/studio-sidebar'
 import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
 import { useViewStore } from '@src/renderer/src/stores/view'
+import { useViewPanesStore } from '@src/renderer/src/stores/view-panes'
 import { sid } from '@tests/fakes/session-id'
 import { fakeApi } from '../../../api-module'
 import { session } from '../../../builders'
@@ -71,6 +72,7 @@ describe('Rechte Seitenleiste folgt dem Tab (design-studio/16, Q9)', () => {
 
   it('verschiebt eine Session nicht, die als Feld offen ist, und öffnet ihr Feld auf Wunsch', async () => {
     const view = useViewStore()
+    const viewPanes = useViewPanesStore()
     await view.switchWorkspace(single('p1', { kind: 'session', id: sid('a'), reading: false }))
     const sidebar = useRightSidebarStore()
     const studioSidebar = useStudioSidebarStore()
@@ -78,7 +80,9 @@ describe('Rechte Seitenleiste folgt dem Tab (design-studio/16, Q9)', () => {
     expect(view.page).toBe('studio')
     expect(sidebar.sessionId).toBeUndefined()
     expect(studioSidebar.card).toMatchObject({ kind: 'in-pane', session: { id: 'a' } })
-    expect(view.arrangementPanes.map(({ content }) => content)).toEqual([{ kind: 'session', id: 'a', reading: false }])
+    expect(viewPanes.arrangementPanes.map(({ content }) => content)).toEqual([
+      { kind: 'session', id: 'a', reading: false }
+    ])
     studioSidebar.openInPane()
     await flushPromises()
     expect(view.page).toBeUndefined()
@@ -132,7 +136,7 @@ describe('Rechte Seitenleiste folgt dem Tab (design-studio/16, Q9)', () => {
     expect(sidebar.followsTab).toBe(false)
     expect(sidebar.sessionId).toBeUndefined()
     expect(sidebar.shellId).toBe(shell)
-    await useViewStore().navigate([{ type: 'park' }, { type: 'page', kind: 'studio' }])
+    await useViewStore().navigate({ type: 'page', kind: 'studio' })
     expect(sidebar.sessionId).toBe('a')
   })
 

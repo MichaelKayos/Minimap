@@ -32,11 +32,13 @@ export const options = v.strictObject({
   shell: v.optional(v.literal(true))
 })
 // Ein nicht bestätigter Aufwand steht als null im Lauf, auch bei einer Vorgabe im Entwurf. `abilities`: was das
-// Modell beim Start konnte, vom Anbieter gesetzt, der es weiß (Ollama, G37); so braucht „Nur Chat“ danach keinen Server.
+// Modell beim Start konnte, vom Anbieter gesetzt, der es weiß (Ollama, G37); so brauchen „Nur Chat“ und „Cloud“ danach keinen Server.
 export const config = v.strictObject({
   ...options.entries,
   cwd,
-  abilities: v.optional(v.strictObject({ tools: v.boolean(), thinking: v.boolean() }))
+  abilities: v.optional(
+    v.strictObject({ tools: v.boolean(), thinking: v.boolean(), cloud: v.optional(v.literal(true)) })
+  )
 })
 export { nativeReason, type NativeReason } from './native-reason'
 
@@ -46,6 +48,7 @@ export const tool = v.strictObject({
   durationMs: v.optional(sequence),
   exploration: v.optional(v.picklist(['read', 'search'])),
   previewPath: v.optional(subject),
+  previous: v.optional(subject),
   action: v.picklist(['command', 'file', 'read', 'other']),
   target: v.optional(subject),
   cwd: v.optional(cwd),

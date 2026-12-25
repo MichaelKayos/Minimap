@@ -101,3 +101,72 @@ Datei: `ablauf-startet-auf-einen-commit.e2e.mjs` (architecture/133)
 8. Dateien in der Seitenleiste, Minimap beenden, Commit bei geschlossener App, Minimap starten, Nordlicht öffnen → ein zweiter Lauf im Journal.
 9. → Die Aktivierung hat den Commit als Stempel, nach dem längsten Abstand der Blicke des Wächters bleibt es bei zwei Läufen, die Aktivierung ist aktiv.
 10. Workflows, „Läufe“, den wartenden Lauf öffnen und bestätigen → im Journal zwei abgeschlossene Läufe, je Commit einer.
+
+## 5. Autopilot einrichten
+
+Datei: `autopilot-einrichten.e2e.mjs` (workflows/76)
+
+- **Auslöser:** Im Reiter „Autopiloten“ der Seite Workflows „Eigener Workflow“, Name und veröffentlichten Ablauf wählen, oder eine Vorlage einrichten, „Einschalten“; danach der Schalter der Zeile und „Entfernen“ im Dialog.
+- **Ergebnis:** Ein eigener Ablauf mit Auslöser liegt veröffentlicht im Projekt und ist lokal aktiviert. Der Schalter nimmt nur diese Aktivierung heraus und setzt sie nach dem Blick auf die Rechte wieder ein. Entfernen schaltet aus und archiviert den Entwurf.
+- **Grenzen:** Dialog im Fenster, IPC, Dateisystem, Aktivierung im Profil (`workflow-triggers.json`).
+
+`useActivations()` aus `ausgangslage.mjs` löscht nach der Journey die Aktivierungen.
+
+### Journey: Ein eigener Autopilot ist eingeschaltet, geht aus und wieder an und ist nach dem Entfernen archiviert
+
+1. „E2E Review“ von außen, Nordlicht öffnen, Workflows, den Entwurf veröffentlichen, zurück zur Bibliothek.
+2. Reiter „Autopiloten“ → nur „Ticket-Autopilot“ in der Liste.
+3. „Eigener Workflow“, Name „E2E Wache“, Workflow „E2E Review“ → „Darf ohne Rückfrage“ mit dem Recht des Schritts; im Profil keine Aktivierung.
+4. „Einschalten“ → Zeile „E2E Wache“ „wartet“; im Projekt `E2E Wache.bpmn` und eine zweite Fassung, im Profil eine aktive Aktivierung.
+5. Schalter der Zeile → „aus“, im Profil keine Aktivierung.
+6. Schalter der Zeile → Dialog mit den Rechten, „Einschalten“ → „wartet“, wieder eine Aktivierung.
+7. Zeile öffnen, „Entfernen“ → Zeile weg, keine Aktivierung, der Entwurf ist archiviert.
+
+### Journey: Aus dem leeren Zustand ist eine Vorlage mit zwei Klicks eingeschaltet
+
+Die Vorlage bringt die Erweiterung Pull Requests mit, den Anbieter der Fake Claude.
+
+1. Nordlicht ohne Abläufe öffnen, Workflows, Reiter „Autopiloten“ → Vorlage „Umsetzen“, keine Fassung im Projekt.
+2. „Umsetzen einrichten“ → „Fertig, wenn“ mit „CI grün“ und „Darf ohne Rückfrage“ mit den Rechten; im Profil keine Aktivierung.
+3. „Einschalten“ → Zeile „Umsetzen“ „wartet“; im Projekt `Umsetzen.bpmn` und eine Fassung, im Profil eine aktive Aktivierung.
+4. Zeile öffnen, „Entfernen“ → Zeile weg, keine Aktivierung, der Entwurf ist archiviert.
+
+## 6. Feature Vorrang geben
+
+Datei: `feature-vorrang-geben.e2e.mjs` (workflows/87, workflows/90)
+
+- **Auslöser:** Im Feature Backlog „Als Fastlane markieren“ am Feature; im Stapel unter „Autopiloten“ der Schalter „Fastlane“.
+- **Ergebnis:** Die `spec.md` des Features trägt `fastlane: true`; das Feature steht mit seinem Lauf im Stapel des Rechners. Der Schalter nimmt beides zurück.
+- **Grenzen:** Menü im Fenster, IPC, `spec.md` auf der Platte und ihr Wächter, Durchsicht der Fastlane im Hauptprozess.
+
+`useTicketReview()` aus `ausgangslage.mjs` legt das Feature „Wegenetz“ mit einem Ticket und „E2E Ticket-Review“ aus `fixtures/workflows/ticket-review.bpmn` an (Start, sobald dieses Ticket „ready-for-agent“ wird, Aufgabe „Review“ für einen Menschen, Ende); `afterEach` löscht das Feature, `useActivations()` die Aktivierung. Der Lauf bleibt abgeschlossen im Journal.
+
+Kein Fall hier: einen Anspruch freigeben. Ihn trägt ein Pull Request auf GitHub, und im E2E gibt es kein GitHub; Rückfrage, Fokus und Fehler prüfen die Komponententests `tests/unit/renderer/src/components/pull-requests/PrStack.test.ts` und `PrClaim.test.ts`, den Schreibweg `tests/unit/main/pull-requests/`. Ebenso fehlt die Fastlane an einem Pull Request. Den Rechner umbenennen ist kein eigener Weg, sondern ein Feld im Stapel (Komponententest `PrStack.test.ts`).
+
+### Journey: Ein Feature mit Fastlane steht mit seinem Lauf im Stapel, und seine spec.md trägt die Markierung
+
+1. Feature „Wegenetz“ und „E2E Ticket-Review“ von außen, Nordlicht öffnen, Workflows, den Entwurf veröffentlichen.
+2. „Automatik · Nicht aktiviert“, Recht „Mensch · …“ ankreuzen, „Lokal aktivieren“ → „Automatik · Aktiv“.
+3. Ticket von außen auf „ready-for-agent“ setzen → ein Lauf im Journal.
+4. Feature Backlog, „Aktionen für Wegenetz“, „Als Fastlane markieren“ → „Fastlane“ in der Zeile.
+5. `spec.md` → `fastlane: true`, der übrige Text bleibt.
+6. Workflows, Reiter „Autopiloten“ → im Stapel „Wegenetz“ mit „braucht dich“, Schalter „Fastlane“ an.
+7. Schalter aus → die Zeile ist weg, die `spec.md` ohne `fastlane`.
+8. Den wartenden Lauf aus „Läufe“ bestätigen → „Abgeschlossen“.
+
+## 7. Vorschlag einschalten
+
+Datei: `vorschlag-einschalten.e2e.mjs` (workflows/78)
+
+- **Auslöser:** Ein Agent ruft `autopilots_propose` am MCP-Endpunkt auf; im Reiter „Autopiloten“ „Prüfen“ am Vorschlag, „Einschalten“.
+- **Ergebnis:** Vorher steht nur der Vorschlag in der Liste, danach liegt der Ablauf veröffentlicht im Projekt und ist lokal aktiviert.
+- **Grenzen:** HTTP-Endpunkt und Token, Anfrage im Fenster, IPC, Dateisystem, Aktivierung im Profil.
+
+Der Agent ist ein MCP-Client aus dem Testprozess (`callAsClient()` in `support/mcp-endpoint.mjs`).
+
+### Journey: Der Vorschlag eines Agenten wirkt erst, nachdem ein Mensch ihn eingeschaltet hat
+
+1. Nordlicht öffnen, Endpunkt starten, Client-Token „E2E-Agent“; der Agent schlägt vor → `access-pending`, er fragt im Fenster an.
+2. „Erteilen“, der Agent schlägt „E2E Abnahme“ aus der Vorlage „Umsetzen“ vor → angenommen, im Profil keine Aktivierung.
+3. Workflows, Reiter „Autopiloten“ → „Vorschlag von E2E-Agent“ in der Liste, keine Fassung im Projekt.
+4. „Prüfen“ → Dialog mit dem Namen des Agenten und den Rechten; „Einschalten“ → „wartet“, eine Fassung, eine aktive Aktivierung.

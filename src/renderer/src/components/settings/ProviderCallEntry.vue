@@ -6,6 +6,7 @@
 import { computed, useId } from 'vue'
 import type { CallEntry } from '../../../../shared/cli-calls/types'
 import { useCliCallMessages } from '../../composables/use-cli-call-messages'
+import ProviderCallKey from './ProviderCallKey.vue'
 
 export type EntryValue = 'present' | 'absent' | { value: string }
 
@@ -40,7 +41,7 @@ const typed = (event: Event) => (event.target as HTMLInputElement).value
   <div class="settings-row call-entry" role="group" :aria-labelledby="id" :data-setting="name" :data-state="row.state">
     <span class="settings-row-label">
       <span :id="id">{{ row.label }}</span>
-      <code class="call-name">{{ row.name }}</code>
+      <ProviderCallKey :name="row.name" />
       <small v-if="row.note" class="settings-row-scope settings-row-note">{{ row.note }}</small>
     </span>
     <span class="settings-row-control call-entry-control">
@@ -85,12 +86,6 @@ const typed = (event: Event) => (event.target as HTMLInputElement).value
 </template>
 
 <style scoped>
-.call-name {
-  color: var(--muted);
-  font: var(--text-s) / 1.4 var(--mono);
-  overflow-wrap: anywhere;
-}
-
 .call-entry-control {
   flex-wrap: wrap;
 }

@@ -1,17 +1,18 @@
 /**
  * Aufzeichnung des heutigen Texts (cli-aufrufe/14): Start einer Hintergrundsession `claude --bg`, die Argumente aus
- * `newSessionArguments` (`shared/claude/claude-cli.ts`). Der Prompt steht hinter `--`, ein einzelnes Wort mit
+ * `backgroundStartCall` (`shared/cli-calls/claude-runs.ts`). Der Prompt steht hinter `--`, ein einzelnes Wort mit
  * Leerzeichen, NUL entfernt. Aufgezeichnet wird die ganze Liste, weil der Prompt nur in ihr seine Form hat.
  * Seit cli-aufrufe/20 über den Kodierer `terminal`: Steuerzeichen entfernt, Windows-Zeilenenden `\n` (P5).
  * Seit cli-aufrufe/31 (Q45) gibt es kein Wort der CLI mehr im Start: der Modus kommt aus dem Profil `approval`
  * (`manual` statt des früheren `default`); der Prompt ist unverändert.
  */
 import { it } from 'vitest'
-import { newSessionArguments, type StartInput } from '@src/shared/claude/claude-cli'
+import type { StartInput } from '@src/shared/claude/claude-cli'
+import { backgroundArgs } from '@tests/fakes/background-args'
 import { expectGolden } from '@tests/unit/shared/prompts/golden'
 
 const start = (patch: Partial<StartInput>): string[] =>
-  newSessionArguments({ folder: '/projekt', model: 'sonnet', profile: 'approval', ...patch })
+  backgroundArgs({ folder: '/projekt', model: 'sonnet', profile: 'approval', ...patch })
 
 it('Prompt aus mehreren Zeilen', () => {
   expectGolden(

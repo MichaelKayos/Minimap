@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url'
 import { installFakeClaude } from '../fake-claude/install.mjs'
 import { seedFixtures } from './fixtures/fixtures.mjs'
 import { emptyLoginHome } from '../../scripts/lib/login-home.mjs'
+import { takeTurn } from '../../scripts/lib/machine-queue.mjs'
 import {
   KERN,
   e2eFiles,
@@ -20,7 +21,8 @@ import { affectedSpecs } from '../../scripts/lib/e2e-affected.mjs'
 import { loadImpact } from '../../scripts/lib/e2e-impact.mjs'
 import { timedSpecs } from './timed-specs.mjs'
 import { listedCases } from './listed-cases.mjs'
-import { compareCases, verdictLines, verdictPasses } from '../../scripts/lib/e2e-expected.mjs'
+import { compareCases, interventionLines, verdictLines, verdictPasses } from '../../scripts/lib/e2e-expected.mjs'
+import { keepSeededProfile } from '../../scripts/lib/e2e-profile.mjs'
 import {
   REPEAT_BUDGET_MS,
   planLine,
@@ -116,6 +118,8 @@ function affectedFilters(argv) {
 const affected = affectedFilters(process.argv)
 // `--list` mit `--affected`: nur nennen, nicht fahren.
 if (affected && process.argv.includes('--list')) process.exit(0)
+// Ein Teil aus parallel.mjs läuft unter dessen Anteil.
+await takeTurn('test:e2e')
 
 /**
  * Die Dateien des Teils nach Zeit (`--shard` der ersten Stufe), sonst `undefined`. Mit `--files`, `--kern` oder
@@ -241,11 +245,14 @@ async function playwrightPass(stage, prepare, pass, conclude) {
   const logs = pass.artifacts ?? artifactsOf(root)
   // Hierhin schreibt harness.mjs, was der Hauptprozess schickte und nicht zum Vertrag passte (testing/29).
   const mismatches = join(root, 'contract-mismatches.log')
+  // Hierhin schreibt support/interventions.mjs, was das Gerüst wiederholen oder hart beenden musste (testarchitektur/96).
+  const interventions = join(root, 'interventions.log')
   /** @type {NodeJS.ProcessEnv} */
   const env = {
     ...process.env,
     MINIMAP_E2E_ROOT: root,
     MINIMAP_E2E_MISMATCHES: mismatches,
+    MINIMAP_E2E_INTERVENTIONS: interventions,
     MINIMAP_E2E_STAGE: stage,
     // Je Stufe und Teil ein eigener Ordner für Playwright (`outputDir` in playwright.config.mjs).
     MINIMAP_E2E_OUTPUT: join(logs, pass.output),
@@ -256,6 +263,7 @@ async function playwrightPass(stage, prepare, pass, conclude) {
   }
   try {
     const after = await prepare(root, env)
+    await keepSeededProfile(root)
     const cli = fileURLToPath(import.meta.resolve('@playwright/test/cli'))
     const config = join(import.meta.dirname, 'playwright.config.mjs')
     const command = [process.execPath, cli, 'test', '--config', config, ...pass.args]
@@ -269,7 +277,14 @@ async function playwrightPass(stage, prepare, pass, conclude) {
     const report = await readFile(join(root, 'result.json'), 'utf8').catch(() => '{}')
     const mismatched = (await readFile(mismatches, 'utf8').catch(() => '')).trim()
     // Ein abgeschnittener Bericht gilt als unlesbar und steht so im Urteil (scripts/lib/e2e-expected.mjs).
-    const verdict = compareCases(list, parsedJson(report), { contract: mismatched ? mismatched.split('\n') : [] })
+    const intervened = (await readFile(interventions, 'utf8').catch(() => '')).trim()
+    const verdict = compareCases(list, parsedJson(report), {
+      contract: mismatched ? mismatched.split('\n') : [],
+      interventions: intervened ? intervened.split('\n') : []
+    })
+    // Auch ein grüner Job der CI zeigt den Eingriff als Anmerkung.
+    if (process.env.GITHUB_ACTIONS)
+      for (const line of verdict.interventions) console.log(`::warning title=E2E (${stage})::${line}`)
     return await conclude({ root, mismatches, list, report, mismatched, verdict, exitCode, signal, after })
   } finally {
     await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
@@ -308,6 +323,7 @@ async function repeatFailures(stage, prepare, verdict, { trace, name, dir }) {
     const args = fileFilters([failed.file]) ?? []
     const pass = { output, trace, grep: failed.title, args, artifacts: join(dir, folder) }
     const repeated = await playwrightPass(stage, prepare, pass, async ({ verdict }) => verdict).catch(() => undefined)
+    if (repeated?.interventions.length) console.log(interventionLines(repeated).join('\n'))
     entries.push({ path: failed.path, outcome: repeatOutcome(repeated), output: `${folder}/${output}` })
     await writeFile(summary, JSON.stringify({ cases: entries }, null, 2))
   }
@@ -336,7 +352,7 @@ async function runStage(stage, prepare) {
     await writeFile(saved('verdict'), JSON.stringify(verdict, null, 2))
     if (mismatched) {
       throw new Error(
-        `E2E (${stage}) fehlgeschlagen: Der Hauptprozess schickte, was nicht zum Vertrag passt:\n${mismatched}`
+        `E2E (${stage}) fehlgeschlagen: Der Hauptprozess schickte, was nicht zum Vertrag passt:\n${[mismatched, ...interventionLines(verdict)].join('\n')}`
       )
     }
     // Jeder Fall, den Playwright für die Auswahl listet, ist bestanden; nur `test.fixme` (Quarantäne) zählt nicht.

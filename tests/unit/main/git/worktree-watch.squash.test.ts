@@ -1,8 +1,8 @@
 import { jsonWorktrees } from '@src/main/adapters/app-data/worktree-profile'
+import { fakeAppData } from '@tests/fakes/app-data'
 import { describe, expect, it, vi } from 'vitest'
 import { createWorktrees } from '@src/main/git/worktree-watch'
 import { createConnectionScopes } from '@src/main/page/connection-scope'
-import type { AppData } from '@src/main/ports/app-data'
 import type { GitRun } from '@src/main/ports/git-cli'
 import type { WindowConnection as Page } from '@src/main/ports/connection'
 import { fakeGitCli, gitOutput } from '../../../fakes/git-cli'
@@ -32,7 +32,7 @@ describe('Zustand „zusammengeführt (Squash)“ im Beobachter (worktree-manage
       files: folders('/repo', WORKTREE),
       platform: 'posix',
       log: { error: vi.fn() },
-      worktreeProfile: jsonWorktrees({ read: () => undefined, setKey: vi.fn(), update: vi.fn() } as unknown as AppData),
+      worktreeProfile: jsonWorktrees(fakeAppData()),
       rootsChanged: vi.fn()
     })
     const stateOf = () => worktrees.viewsOf('/repo')[0]?.state
@@ -74,7 +74,7 @@ describe('Zustand „zusammengeführt (Squash)“ im Beobachter (worktree-manage
       files: folders('/repo', WORKTREE),
       platform: 'posix',
       log: { error: vi.fn() },
-      worktreeProfile: jsonWorktrees({ read: () => undefined, setKey: vi.fn(), update: vi.fn() } as unknown as AppData),
+      worktreeProfile: jsonWorktrees(fakeAppData()),
       rootsChanged: vi.fn()
     })
     const window = page(2)

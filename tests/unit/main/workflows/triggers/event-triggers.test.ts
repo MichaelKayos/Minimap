@@ -213,7 +213,7 @@ describe('Nachholen beim Öffnen der Umgebung', () => {
   it('liest für kind: event verpasste Ereignisse über den Cursor nach, je passendem einen Lauf', async () => {
     const context = harness(directory, { kind: 'event', event: 'ticket.moved', where: { to: 'done' } })
     context.happen('ticket.created', { environment: '/a', ticket: moved.ticket })
-    ok(await context.activate())
+    ok(await context.activate(undefined, 2))
     context.happen('ticket.moved', moved)
     context.happen('ticket.moved', { ...moved, to: 'review' })
     context.happen('ticket.moved', { ...moved, ticket: '.scratch/a/issues/02-b.md' })
@@ -228,7 +228,7 @@ describe('Nachholen beim Öffnen der Umgebung', () => {
     const context = harness(directory, { kind: 'event', event: 'ticket.created' })
     const payload = { environment, ticket: moved.ticket }
     context.happen('ticket.created', payload)
-    ok(await context.activate())
+    ok(await context.activate(undefined, 2))
     const first = context.happen('ticket.created', payload)
     const second = context.happen('ticket.created', { ...payload, ticket: '.scratch/a/issues/02-b.md' })
     vi.spyOn(context.journal, 'since')
@@ -282,7 +282,7 @@ describe('Wartepunkt nach dem Öffnen', () => {
     const opened = context.fresh()
     await opened.open()
     expect(read).toHaveBeenCalledTimes(2)
-    expect(read).toHaveBeenLastCalledWith(foreign.id)
+    expect(read.mock.lastCall?.[0]).toBe(foreign.id)
     await vi.waitFor(() => expect(state()).toBe('completed'))
     const count = context.list()[0]?.run.checkpoints.length
     await opened.open()
@@ -397,7 +397,7 @@ describe('Zyklen über das Laufjournal', () => {
   it('startet nicht auf den eigenen Commit, wohl auf einen fremden', async () => {
     const context = harness(directory, { kind: 'git' }, undefined, commit)
     ok(await context.activate())
-    ok(runsOf().start(context.document.definition, 'own-run', { 'commit.head': own }))
+    ok(runsOf().start(context.document.definition, 'own-run', { values: { 'commit.head': own } }))
     context.source.stamp = own
     await context.deliver('git.head-moved', head(own))
     expect(context.list()).toHaveLength(1)
@@ -418,13 +418,13 @@ describe('Zyklen über das Laufjournal', () => {
       { kind: 'ticket', path: moved.ticket }
     ]) {
       const context = harness(directory, trigger, undefined, comment)
-      expect(await context.activate()).toEqual({ reason: 'invalidDefinition' })
+      expect(await context.activate()).toEqual({ reason: 'loop' })
     }
   })
 
   it('prüft git.status-changed weiter bei der Aktivierung, nicht zur Laufzeit', async () => {
     const context = harness(directory, { kind: 'event', event: 'git.status-changed' }, undefined, commit)
-    expect(await context.activate()).toEqual({ reason: 'invalidDefinition' })
+    expect(await context.activate()).toEqual({ reason: 'loop' })
   })
 
   it('startet nicht auf das Ende eines Laufs einer anderen Umgebung', async () => {
@@ -437,7 +437,7 @@ describe('Zyklen über das Laufjournal', () => {
   it('erkennt den eigenen Commit auch für kind: event auf git.head-moved', async () => {
     const context = harness(directory, { kind: 'event', event: 'git.head-moved' }, undefined, commit)
     ok(await context.activate())
-    ok(runsOf().start(context.document.definition, 'own-run', { 'commit.head': own }))
+    ok(runsOf().start(context.document.definition, 'own-run', { values: { 'commit.head': own } }))
     await context.deliver('git.head-moved', head(own))
     expect(context.list()).toHaveLength(1)
     await context.deliver('git.head-moved', head(foreign))

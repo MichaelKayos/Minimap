@@ -15,10 +15,10 @@ import {
   type Layout,
   type LayoutNode
 } from './layout'
-import type { CostScope, SimplePage, WorkflowTarget } from './pages'
+import type { BacklogPlace, CostScope, SimplePage, WorkflowTarget } from './pages'
 
 /** Woher eine Session im Vollbild kam: aus dem Board, das darunter bleibt. */
-type Via = { kind: 'features'; epic?: string } | { kind: 'board'; feature: string; epic?: string }
+type Via = ({ kind: 'features' } & BacklogPlace) | { kind: 'board'; feature: string; epic?: string }
 
 /**
  * Eine Ansicht des Hauptbereichs. `open`: die Anordnung der Felder (`layout.ts`)
@@ -41,12 +41,20 @@ export type View =
   | { kind: 'worktree'; path: string | null }
   /** Ein Arbeitsstand im Editor; ohne `id` die Übersicht des Bereichs (M15, Ticket 53). */
   | { kind: 'workContext'; id?: string }
-  | { kind: 'features'; epic?: string }
+  | ({ kind: 'features' } & BacklogPlace)
   | { kind: 'board'; feature: string; epic?: string }
-  | { kind: 'open'; layout: Layout; via?: Via; restoreShares?: true }
-  /** Mit `under` ein Overlay: Schließen führt zu dieser Ansicht zurück statt ins Raster. */
-  | { kind: 'detail'; layout: Layout; via?: Via; under?: View }
+  /** Mit `overlay` ein Overlay im losen Tab (`Overlay`): Schließen führt dorthin zurück, wo es geöffnet wurde. */
+  | { kind: 'open'; layout: Layout; via?: Via; restoreShares?: true; overlay?: Overlay }
   | { kind: 'starting'; via?: Via }
+
+/**
+ * Woher ein Overlay kam (git-integration, app-rahmen/92): `under` war der Inhalt des losen Tabs davor, ohne ihn
+ * entstand der lose Tab erst für das Overlay; `from` ist der Tab, der davor vorn stand.
+ */
+export interface Overlay {
+  under?: View
+  from?: number
+}
 
 /** Wie viele Ansichten der Verlauf behält; die ältesten fallen heraus. */
 export const MAX_ENTRIES = 50
@@ -76,9 +84,7 @@ export const empty: History = { entries: [], index: -1 }
  */
 export function viewKey(view: View): string {
   return JSON.stringify(
-    view.kind === 'open' || view.kind === 'detail'
-      ? { kind: view.kind, via: view.via, layout: layoutKey(view.layout) }
-      : view
+    view.kind === 'open' ? { kind: view.kind, via: view.via, layout: layoutKey(view.layout) } : view
   )
 }
 
@@ -88,9 +94,7 @@ export function viewKey(view: View): string {
  */
 function entryKey(view: View): string {
   return JSON.stringify(
-    view.kind === 'open' || view.kind === 'detail'
-      ? { kind: view.kind, via: view.via, layout: structureKey(view.layout) }
-      : view
+    view.kind === 'open' ? { kind: view.kind, via: view.via, layout: structureKey(view.layout) } : view
   )
 }
 
@@ -117,7 +121,7 @@ export type Resolves = (view: View) => boolean
 
 /** Die Inhalte einer Ansicht, die auf etwas zeigen, das verschwinden kann. */
 export function contentsOf(view: View): Content[] {
-  if (view.kind !== 'open' && view.kind !== 'detail') return []
+  if (view.kind !== 'open') return []
   return panes(view.layout).flatMap((pane) => (pane.content ? [pane.content] : []))
 }
 
@@ -227,7 +231,7 @@ export function go(
  * Die Ansicht, wie der Verlauf sie sich merkt. `undefined`: etwas, das der
  * Verlauf nicht kennt, etwa die neue Session beim Start; dann bleibt der
  * letzte Eintrag, wie er ist. Die Anteile der Teiler merkt er sich nicht: Eine
- * wiederhergestellte Teilung beginnt in der Mitte (`stores/view.ts` behält die
+ * wiederhergestellte Teilung beginnt in der Mitte (der Reducer `tab-view.ts` behält die
  * Anteile, wenn schon dieselbe Teilung offen ist). Ein Workspace-Wechsel legt
  * ausdrücklich Einträge mit exakten Anteilen an.
  */

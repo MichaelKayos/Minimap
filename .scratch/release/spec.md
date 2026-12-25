@@ -9,6 +9,7 @@ epic: "early-access-release"
 Der Bereich sammelt, was einen gebauten Stand zu einem Release macht, das Fremde installieren, verstehen und bei Problemen melden können. Er baut keine neuen Funktionen. Vieles davon steht schon als Ticket in anderen Bereichen; die Tabelle unten verweist dorthin, statt es zu wiederholen. Neue Tickets hier decken nur, was keinem Bereich gehört: Release-Stand, Veröffentlichung, Doku am Release-Stand, Sicherheitsrichtlinie, Meldeweg und die Probe mit externen Nutzern.
 
 Herkunft: Produktrecherche vom 2026-12-10 („Minimap – Product Research & Competitive Review“, lokal unter `docs/research/`, nicht versioniert), Kapitel 6.1 (R01–R10) und 8 (Go/No-Go). Die Research-IDs stehen bei jedem Punkt.
+Umfang und Kriterien als Release: [releases/plan/0.1.0.md](../releases/plan/0.1.0.md).
 
 ## Vorschlag der Recherche (nicht entschieden)
 

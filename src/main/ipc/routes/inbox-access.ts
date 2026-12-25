@@ -12,8 +12,7 @@ import type { HostPlatform } from '../../ports/host-platform'
 import type { EnvironmentFiles } from '../../ports/environment-files'
 import type { InboxAccessDecision, InboxAccessResult } from '../../../shared/agent-inbox/access'
 import { inboxAccess } from '../../../shared/contract/inbox-access'
-import { composeCall } from '../../../shared/cli-calls/compose'
-import { inboxServerValues } from '../../../shared/cli-calls/minimap'
+import { inboxServerEntry } from '../../../shared/mcp/inbox-server'
 import type { AppRouter } from '../sender'
 import type { Connection } from '../../ports/connection'
 import type { WindowRegistry } from '../../ports/window-registry'
@@ -52,8 +51,7 @@ function clientServer(appFiles: AppFiles, system: HostPlatform['id'], context: s
   const command = appFiles.info().packaged
     ? appFiles.bundled('..', 'bin', program)
     : appFiles.bundled('artifacts', 'inbox', program)
-  const call = composeCall('minimap.inbox', {}, { values: inboxServerValues(context) })
-  return 'reason' in call ? undefined : { command, args: [...call.args] }
+  return inboxServerEntry(command, context)
 }
 
 async function configuration(

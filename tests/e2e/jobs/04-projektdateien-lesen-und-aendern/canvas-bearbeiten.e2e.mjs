@@ -1,12 +1,13 @@
 // Job 04 „Projektdateien lesen und ändern“, Use Case 3 (job.md). Die Canvas schreibt der Hauptprozess
-// in `plan.canvas`; die Änderung von außen schreibt die Journey selbst, der Dateiwächter ist echt.
+// in `plan.canvas` oder in ein Board der Bibliothek; die Änderung von außen schreibt die Journey selbst, der Dateiwächter ist echt.
 // Knoten, Griffe und Fläche von Vue Flow haben keine zugänglichen Namen: Die Journey zeigt mit der Maus
 // auf Stellen, die sie im Fenster misst.
 import { readFile, writeFile } from 'node:fs/promises'
 import { canvasPlan } from '../../fixtures/fixtures.mjs'
-import { Key, expect, find, fromCenter, inPage, keys, pointer, test } from '../../support/harness.mjs'
+import { Key, byRole, expect, find, findAll, fromCenter, inPage, keys, pointer, test } from '../../support/harness.mjs'
 import { nordlicht } from '../../support/nordlicht.mjs'
-import { useStartState, fileRow, inProject, showFiles } from './ausgangslage.mjs'
+import { sidebarTab } from '../../support/shared.mjs'
+import { useStartState, fileRow, inProject, read, showFiles } from './ausgangslage.mjs'
 
 const canvasFile = inProject('plan.canvas')
 const readCanvas = async () => JSON.parse(await readFile(canvasFile, 'utf8'))
@@ -92,7 +93,7 @@ async function clearSelection() {
 
 nordlicht(({ openProject }) => {
   test.describe('Projektdateien lesen und ändern › Canvas bearbeiten', () => {
-    const { resizeContent, releaseAfter } = useStartState()
+    const { resizeContent, releaseAfter, track } = useStartState()
 
     test('Verschobener Knoten, neuer Textknoten und Kante stehen in plan.canvas; eine Änderung von außen erscheint, ohne dass etwas springt', async () => {
       let moved
@@ -175,6 +176,92 @@ nordlicht(({ openProject }) => {
           still: Math.abs(after.x - standing.x) < 3 && Math.abs(after.y - standing.y) < 3,
           x: (await nodeInFile('n3')).x
         }).toEqual({ still: true, x: moved.x })
+      })
+    })
+
+    test('Ein Board der Bibliothek behält Gruppe und Strich; als Vorlage gesichert, beginnt ein neues Board mit demselben Strich', async () => {
+      const editor = (name) => byRole('region', name)
+      const createDialog = () => byRole('dialog', 'Neues Whiteboard')
+      const groupDialog = () => byRole('dialog', 'Neue Gruppe')
+      const templateDialog = () => byRole('dialog', 'Als Vorlage sichern')
+      const listed = (name) => byRole('listitem', name)
+      const strokesOf = async (path) => JSON.parse(await read(path)).metadata?.minimap?.strokes ?? []
+      const sketch = 'Whiteboards/Skizze.canvas'
+      let drawn
+
+      await test.step('Umgebung Nordlicht öffnen, Ribbon „Whiteboards“: Die Übersicht zeigt „plan“', async () => {
+        track('Whiteboards')
+        track('.minimap/whiteboards')
+        await openProject()
+        await sidebarTab('whiteboards').click()
+        await expect(byRole('button', 'plan · Ohne Gruppe')).toBeVisible()
+      })
+
+      await test.step('„Neue Gruppe“, „Planung“: Sie steht in der Seitenleiste, ohne Board', async () => {
+        await byRole('button', 'Neue Gruppe').click()
+        await byRole('textbox', 'Name', groupDialog()).fill('Planung')
+        await byRole('button', 'Erstellen', groupDialog()).click()
+        await expect(listed('Planung, 0 Whiteboards')).toBeVisible()
+      })
+
+      await test.step('„Neues Whiteboard“, „Skizze“, die Gruppe steht schon da: Der Editor zeigt es leer', async () => {
+        await byRole('button', 'Neues Whiteboard', byRole('region', 'Planung')).click()
+        await byRole('textbox', 'Name', createDialog()).fill('Skizze')
+        await expect(byRole('combobox', 'Gruppe', createDialog()).locator('option:checked')).toHaveText('Planung')
+        await byRole('button', 'Erstellen Enter', createDialog()).click()
+        await expect(editor('Skizze')).toBeVisible()
+        await expect(byRole('button', 'Rückgängig', editor('Skizze'))).toBeDisabled()
+      })
+
+      await test.step('P, einen Strich ziehen: Er steht in der Datei', async () => {
+        await keys('p')
+        await pointer.moveTo(editor('Skizze'), { x: -60, y: 40 })
+        await pointer.down()
+        await pointer.moveBy(160, 40, { duration: 80 })
+        await pointer.up()
+        await expect.poll(() => strokesOf(sketch)).toHaveLength(1)
+        drawn = (await strokesOf(sketch))[0].points
+      })
+
+      await test.step('M, den Strich mit Enter wählen, Pfeil rechts: 10 weiter rechts in der Datei', async () => {
+        await keys('m')
+        const stroke = byRole('button', 'Strich 1 von 1 · Stift')
+        await stroke.focus()
+        await keys(Key.Enter)
+        await expect(stroke).toHaveAttribute('aria-pressed', 'true')
+        await keys(Key.ArrowRight)
+        const moved = drawn.map((value, at) => (at % 2 ? value : Math.round((value + 10) * 10) / 10))
+        await expect.poll(async () => (await strokesOf(sketch))[0].points).toEqual(moved)
+      })
+
+      await test.step('„Alle Whiteboards“: Die Kachel nennt die Gruppe', async () => {
+        await listed('Alle Whiteboards').click()
+        await expect(byRole('button', 'Skizze · Planung')).toBeVisible()
+      })
+
+      await test.step('Rechtsklick, „Als Vorlage sichern …“, „Ablauf“: Sie steht unter „Vorlagen“', async () => {
+        await byRole('button', 'Skizze · Planung').click({ button: 'right' })
+        await byRole('menuitem', 'Als Vorlage sichern …').click()
+        await byRole('textbox', 'Name', templateDialog()).fill('Ablauf')
+        await byRole('button', 'Sichern Enter', templateDialog()).click()
+        await expect(templateDialog()).toHaveCount(0)
+        await listed('Vorlagen').click()
+        await expect(byRole('button', 'Ablauf')).toBeVisible()
+      })
+
+      await test.step('Rechtsklick, „Verwenden …“, „Zweite“: Der Editor zeigt den Strich', async () => {
+        await byRole('button', 'Ablauf').click({ button: 'right' })
+        await byRole('menuitem', 'Verwenden …').click()
+        await byRole('textbox', 'Name', createDialog()).fill('Zweite')
+        await byRole('button', 'Erstellen Enter', createDialog()).click()
+        // ohne Namen: Die Striche sind für Vorleser ausgeblendet.
+        await expect(findAll('.ink-layer path', editor('Zweite'))).toHaveCount(1)
+      })
+
+      await test.step('Beide Dateien haben denselben Strich', async () => {
+        const [first] = await strokesOf(sketch)
+        const [second] = await strokesOf('Whiteboards/Zweite.canvas')
+        expect(second.points).toEqual(first.points)
       })
     })
   })

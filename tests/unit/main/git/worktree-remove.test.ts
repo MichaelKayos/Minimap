@@ -18,7 +18,11 @@ const REFUSED = "fatal: '/repo.worktrees/board-12' contains modified or untracke
 function memoryOf(
   worktrees: Record<string, object> = { [WORKTREE]: { owner: { kind: 'none' }, base: 'main', commitsOn: BRANCH } }
 ) {
-  const appData = { read: () => ({ '/repo': worktrees }), setKey: vi.fn(), update: vi.fn() } as unknown as AppData
+  const appData = {
+    read: () => ({ ok: true, value: { '/repo': worktrees } }),
+    setKey: vi.fn(() => ({ ok: true })),
+    update: vi.fn(() => ({ ok: true }))
+  } as unknown as AppData
   return createWorktreeMemory(jsonWorktrees(appData), { error: vi.fn() }, 'posix')
 }
 

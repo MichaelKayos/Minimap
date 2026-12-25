@@ -1,6 +1,6 @@
 import { stringify } from 'yaml'
 import * as v from 'valibot'
-import { inboxIdSchema, messageSchema, threadSchema, type Thread } from '../../shared/agent-inbox/model'
+import { inboxIdSchema, messageSchema, prioritySchema, threadSchema, type Thread } from '../../shared/agent-inbox/model'
 
 type Message = v.InferOutput<typeof messageSchema>
 function markdown(fields: object, body: string, version = 1): string {
@@ -26,6 +26,8 @@ export function messageText(message: Message): string {
       expects_response: message.expectsResponse,
       ...(message.round ? { round: true } : {}),
       ...(message.question ? { question: message.question } : {}),
+      // Ohne Angabe gilt „normal“; so bleiben die Dateien, wie sie ohne dieses Feld waren.
+      ...(message.priority && message.priority !== 'normal' ? { priority: message.priority } : {}),
       ...(message.questionAction ? { question_action: message.questionAction } : {}),
       references: message.references,
       ...(message.schemaVersion === 2 && message.context ? { context: message.context } : {}),
@@ -60,6 +62,7 @@ export const publicationSchema = v.strictObject({
   question: fields.question,
   questionAction: fields.questionAction,
   continuation: fields.continuation,
+  priority: v.optional(prioritySchema),
   context: fields.context
 })
 
@@ -88,6 +91,7 @@ export function publicationDocument(
     question: input.question,
     questionAction: input.questionAction,
     continuation: input.continuation,
+    priority: input.priority,
     context: input.context
   }
   if (input.threadId) return { message }

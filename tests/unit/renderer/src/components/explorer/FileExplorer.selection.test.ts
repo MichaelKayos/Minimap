@@ -3,6 +3,8 @@ import { describe, expect, it, vi } from 'vitest'
 import type { FakeApi } from '@tests/unit/fake-api'
 import { useExplorerStore } from '@src/renderer/src/stores/explorer'
 import { useViewStore } from '@src/renderer/src/stores/view'
+import { useViewTabsStore } from '@src/renderer/src/stores/view-tabs'
+import { useViewOpenStore } from '@src/renderer/src/stores/view-open'
 import {
   ROOT,
   type Wrapper,
@@ -26,7 +28,7 @@ const { mountTree, open } = explorerTree(() => ++listingRevision)
 describe('FileExplorer: Mehrfachauswahl und Löschen (dateien/24)', () => {
   it('wählt mit Strg-Klick einzelne Einträge, die erste Wahl nimmt den Cursor mit', async () => {
     const { wrapper } = await mountTree()
-    vi.spyOn(useViewStore(), 'showDetail').mockResolvedValue(true)
+    vi.spyOn(useViewOpenStore(), 'showAlone').mockResolvedValue(true)
     await row(wrapper, 'README.md').trigger('click')
     await row(wrapper, 'start.txt').trigger('click', { ctrlKey: true })
     expect(selected(wrapper)).toEqual(['README.md', 'start.txt'])
@@ -37,7 +39,7 @@ describe('FileExplorer: Mehrfachauswahl und Löschen (dateien/24)', () => {
 
   it('wählt mit Cmd statt Strg unter macOS, und Strg-Klick wählt dort nichts', async () => {
     const { wrapper } = await mountTree(ROOT, { host: 'darwin' })
-    vi.spyOn(useViewStore(), 'showDetail').mockResolvedValue(true)
+    vi.spyOn(useViewOpenStore(), 'showAlone').mockResolvedValue(true)
     await row(wrapper, 'README.md').trigger('click')
     await row(wrapper, 'start.txt').trigger('click', { metaKey: true })
     expect(selected(wrapper)).toEqual(['README.md', 'start.txt'])
@@ -45,7 +47,7 @@ describe('FileExplorer: Mehrfachauswahl und Löschen (dateien/24)', () => {
 
   it('wählt mit Umschalt-Klick einen Bereich und hebt ihn mit Esc auf', async () => {
     const { wrapper } = await mountTree()
-    vi.spyOn(useViewStore(), 'showDetail').mockResolvedValue(true)
+    vi.spyOn(useViewOpenStore(), 'showAlone').mockResolvedValue(true)
     await row(wrapper, 'plan.canvas').trigger('click')
     await row(wrapper, 'start.txt').trigger('click', { shiftKey: true })
     expect(selected(wrapper)).toEqual(['plan.canvas', 'README.md', 'start.txt'])
@@ -55,7 +57,7 @@ describe('FileExplorer: Mehrfachauswahl und Löschen (dateien/24)', () => {
 
   it('erweitert die Auswahl mit Umschalt+Pfeil und verwirft sie bei einem Pfeil allein', async () => {
     const { wrapper } = await mountTree()
-    vi.spyOn(useViewStore(), 'showDetail').mockResolvedValue(true)
+    vi.spyOn(useViewOpenStore(), 'showAlone').mockResolvedValue(true)
     await row(wrapper, 'plan.canvas').trigger('click')
     await press(wrapper, 'ArrowDown', { shiftKey: true })
     expect(selected(wrapper)).toEqual(['plan.canvas', 'README.md'])
@@ -67,7 +69,7 @@ describe('FileExplorer: Mehrfachauswahl und Löschen (dateien/24)', () => {
 
   it('löscht mit Entf die Auswahl in Baumreihenfolge', async () => {
     const { wrapper, deleting } = await mountTree()
-    vi.spyOn(useViewStore(), 'showDetail').mockResolvedValue(true)
+    vi.spyOn(useViewOpenStore(), 'showAlone').mockResolvedValue(true)
     const remove = vi.spyOn(deleting, 'remove').mockResolvedValue(undefined as never)
     await row(wrapper, 'start.txt').trigger('click')
     await row(wrapper, 'plan.canvas').trigger('click', { ctrlKey: true })
@@ -102,7 +104,7 @@ describe('FileExplorer: Mehrfachauswahl und Löschen (dateien/24)', () => {
 
   it('setzt den Cursor nach dem Löschen auf den nächsten Eintrag, der bleibt, und leert die Auswahl', async () => {
     const { wrapper, deleting } = await mountTree()
-    vi.spyOn(useViewStore(), 'showDetail').mockResolvedValue(true)
+    vi.spyOn(useViewOpenStore(), 'showAlone').mockResolvedValue(true)
     await row(wrapper, 'plan.canvas').trigger('click')
     await row(wrapper, 'README.md').trigger('click', { shiftKey: true })
     expect(selected(wrapper)).toEqual(['plan.canvas', 'README.md'])
@@ -132,7 +134,7 @@ describe('FileExplorer: Mehrfachauswahl und Löschen (dateien/24)', () => {
 
   it('lässt Auswahl und Cursor stehen, wenn das Löschen abgebrochen wurde', async () => {
     const { wrapper, deleting } = await mountTree()
-    vi.spyOn(useViewStore(), 'showDetail').mockResolvedValue(true)
+    vi.spyOn(useViewOpenStore(), 'showAlone').mockResolvedValue(true)
     await row(wrapper, 'plan.canvas').trigger('click')
     await row(wrapper, 'README.md').trigger('click', { shiftKey: true })
     deleting.current = { targets: ['plan.canvas'] }
@@ -144,7 +146,7 @@ describe('FileExplorer: Mehrfachauswahl und Löschen (dateien/24)', () => {
 
   it('verliert Einträge der Auswahl, die der Baum nicht mehr zeigt', async () => {
     const { wrapper, api } = await mountTree()
-    vi.spyOn(useViewStore(), 'showDetail').mockResolvedValue(true)
+    vi.spyOn(useViewOpenStore(), 'showAlone').mockResolvedValue(true)
     await open(wrapper, api, 'docs', [file('Konzept.md')])
     await row(wrapper, 'docs/Konzept.md').trigger('click')
     await row(wrapper, 'start.txt').trigger('click', { ctrlKey: true })
@@ -171,7 +173,7 @@ describe('FileExplorer: „Neue Session mit Datei…“ (session-templates/10)',
       file('mit Leerzeichen.md'),
       file('start.txt')
     ])
-    vi.spyOn(useViewStore(), 'showDetail').mockResolvedValue(true)
+    vi.spyOn(useViewOpenStore(), 'showAlone').mockResolvedValue(true)
     // Gewählt wird andersherum, als der Baum steht.
     await row(wrapper, 'mit Leerzeichen.md').trigger('click')
     await row(wrapper, 'README.md').trigger('click', { ctrlKey: true })
@@ -196,7 +198,7 @@ describe('FileExplorer: „Neue Session mit Datei…“ (session-templates/10)',
 
   it('bietet für eine Datei außerhalb der Auswahl nur sie an, und für einen Ordner nichts', async () => {
     const { dialogs, entryMenu, wrapper, api } = await mountTree()
-    vi.spyOn(useViewStore(), 'showDetail').mockResolvedValue(true)
+    vi.spyOn(useViewOpenStore(), 'showAlone').mockResolvedValue(true)
     await row(wrapper, 'README.md').trigger('click')
     await row(wrapper, 'plan.canvas').trigger('click', { ctrlKey: true })
 
@@ -209,7 +211,7 @@ describe('FileExplorer: „Neue Session mit Datei…“ (session-templates/10)',
 
   it('gibt „Löschen …“ im Menü die ganze Auswahl mit den Ordnern, in Baumreihenfolge', async () => {
     const { entryMenu, wrapper, api } = await mountTree()
-    vi.spyOn(useViewStore(), 'showDetail').mockResolvedValue(true)
+    vi.spyOn(useViewOpenStore(), 'showAlone').mockResolvedValue(true)
     await row(wrapper, 'README.md').trigger('click')
     await row(wrapper, 'docs').trigger('click', { ctrlKey: true })
     await menuOf(wrapper, api, 'README.md')
@@ -231,5 +233,27 @@ describe('FileExplorer: erste Taste vor der ersten Messung (dateien/27)', () => 
     expect(paths(wrapper).length).toBeGreaterThan(0)
     await press(wrapper, 'p')
     expect(cursor(wrapper)).toBe('plan.canvas')
+  })
+})
+
+describe('FileExplorer: in neuem Tab öffnen (app-rahmen/92)', () => {
+  it('ein Mittelklick öffnet die Datei in einem festen Tab; an Ordnern nichts', async () => {
+    const { wrapper } = await mountTree()
+    const view = useViewStore()
+    const viewTabs = useViewTabsStore()
+    await row(wrapper, 'docs').trigger('auxclick', { button: 1 })
+    await row(wrapper, 'README.md').trigger('auxclick', { button: 1 })
+    await flushPromises()
+    expect(viewTabs.tabList.map(({ kind }) => kind)).toEqual(['loose', 'kept'])
+    expect(view.contentOf(view.activePane)).toEqual({ kind: 'file', path: 'README.md' })
+  })
+
+  it('Strg+Klick bleibt Auswahl und öffnet keinen Tab', async () => {
+    const { wrapper } = await mountTree()
+    const viewTabs = useViewTabsStore()
+    await row(wrapper, 'start.txt').trigger('click', { ctrlKey: true })
+    await flushPromises()
+    expect(selected(wrapper)).toEqual(['start.txt'])
+    expect(viewTabs.tabList).toHaveLength(1)
   })
 })

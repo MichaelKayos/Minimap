@@ -13,6 +13,8 @@ import { useSettingsStore } from '@src/renderer/src/stores/settings'
 import { useShellsStore } from '@src/renderer/src/stores/shells'
 import { useSidebarStore } from '@src/renderer/src/stores/sidebar'
 import { useViewStore } from '@src/renderer/src/stores/view'
+import { useViewTabsStore } from '@src/renderer/src/stores/view-tabs'
+import { useViewOpenStore } from '@src/renderer/src/stores/view-open'
 import { useWorkflowBoardStore } from '@src/renderer/src/stores/workflow-board'
 import { useWorkflowDialogsStore } from '@src/renderer/src/stores/workflow-dialogs'
 import EnvironmentView from '@src/renderer/src/components/frame/EnvironmentView.vue'
@@ -100,14 +102,17 @@ describe('EnvironmentView: Tastatur im Raster (sessions/40)', () => {
     expect(document.activeElement?.textContent).toBe('Live')
   })
 
-  it('eine Kachel öffnet ihre Session in der Detailansicht und behält den Workspace', async () => {
+  it('eine Kachel öffnet ihre Session im losen Tab und behält den Workspace-Tab (app-rahmen/92)', async () => {
     const { wrapper } = await view()
     const main = useViewStore()
-    await main.open({ kind: 'file', path: 'a.md' })
-    await main.park()
-    const workspace = main.parked
+    const mainTabs = useViewTabsStore()
+    const mainOpen = useViewOpenStore()
+    await mainTabs.showWorkspace()
+    await mainOpen.open({ kind: 'file', path: 'a.md' })
+    await main.navigate({ type: 'grid' })
+    const workspace = main.arrangement
     await wrapper.findAll('.raster .open-session')[1]!.trigger('click')
-    expect(main.view.kind).toBe('detail')
+    expect(mainTabs.frontTab?.kind).toBe('loose')
     expect(main.activeTerminal).toBe(finished.id)
     expect(main.arrangement).toBe(workspace)
   })

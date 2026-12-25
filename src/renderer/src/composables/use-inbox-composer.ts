@@ -49,7 +49,7 @@ export function useInboxComposer(
     patch({ to: receivers.value.filter((entry) => entry !== id), round: false })
   }
 
-  /** Nimmt `id` dazu; `at` ist die Stelle eines getippten „@“. Liefert die Stelle für die Schreibmarke. */
+  /** Nimmt `id` dazu; `at` ist die Stelle eines getippten `@`. Liefert die Stelle für die Schreibmarke. */
   function addRecipient(id: string, at: number | undefined): number | undefined {
     const { body, caret } = insertMention(draft.value.body, at, id)
     patch({ body, to: Array.from(new Set([...receivers.value, id])), round: false })

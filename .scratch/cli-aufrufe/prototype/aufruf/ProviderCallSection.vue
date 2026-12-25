@@ -8,7 +8,9 @@
 import { computed, onMounted, onUnmounted, shallowRef, watch } from 'vue'
 import type { ProfileId } from '@src/shared/cli-calls/types'
 import { api } from '@src/renderer/src/app/api'
-import { CALL_PROVIDERS, pathsOf, type CallProvider } from './call-view'
+import { PROGRAM_PROVIDERS } from '@src/shared/cli-calls/overrides'
+import type { ProgramProvider } from '@src/shared/cli-calls/providers'
+import { pathsOf } from './call-view'
 import { programs } from './programm'
 import { useCallWords } from './texte'
 import SettingsRow from '@src/renderer/src/components/settings/SettingsRow.vue'
@@ -18,7 +20,7 @@ import ProviderCallPreview from './ProviderCallPreview.vue'
 import ProviderCallProgram from './ProviderCallProgram.vue'
 import ProviderCallVariables from './ProviderCallVariables.vue'
 
-const provider = defineModel<CallProvider>('provider', { required: true })
+const provider = defineModel<ProgramProvider>('provider', { required: true })
 const path = defineModel<string>('path', { required: true })
 /** Das Profil der Vorschau; nur Wege mit RPC-Werten (Codex-Chat) zeigen die Wahl. */
 const profile = defineModel<ProfileId | undefined>('profile')
@@ -40,7 +42,7 @@ async function load(): Promise<void> {
 }
 
 /** Ein anderer Anbieter beginnt mit seinem ersten Weg. */
-function pick(next: CallProvider): void {
+function pick(next: ProgramProvider): void {
   provider.value = next
   if (!pathsOf(next).some((candidate) => candidate.id === path.value)) path.value = pathsOf(next)[0]?.id ?? ''
   profile.value = undefined
@@ -65,7 +67,7 @@ onUnmounted(() => unfollow?.())
     <div class="call-head">
       <div class="segmented" role="group" :aria-label="words.section">
         <button
-          v-for="id in CALL_PROVIDERS"
+          v-for="id in PROGRAM_PROVIDERS"
           :key="id"
           type="button"
           :aria-pressed="id === provider"

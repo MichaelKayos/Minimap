@@ -26,7 +26,7 @@ import { useWindowKey } from '../../composables/use-window-key'
 import { previewSlots } from '../../frame/pane-slots'
 import { handlesEscape } from '../../preview/escape'
 import { isMarkdownName, isOwnUpdate } from '../../preview/file-view'
-import { useViewStore } from '../../stores/view'
+import { useViewPanesStore } from '../../stores/view-panes'
 import { useWorkflowBoardStore } from '../../stores/workflow-board'
 import { visibleName } from '../../terminal/mention'
 import FileGlyph from '../explorer/FileGlyph.vue'
@@ -59,7 +59,7 @@ const emit = defineEmits<{ back: []; close: [] }>()
 const t = useMessages()
 const slots = usePluginSlotsStore()
 const settings = useSettingsStore()
-const mainView = useViewStore()
+const mainViewPanes = useViewPanesStore()
 const workflowBoard = useWorkflowBoardStore()
 /** Der Worktree im Titel: der, aus dem der Hauptprozess liest. */
 const shownWorktree = ref(props.worktree)
@@ -80,7 +80,7 @@ const { html, pending } = useRenderedPreview(text, ref(isMarkdown), name, profil
 useWindowKey((event) => {
   if (!handlesEscape(event, props.active)) return
   event.preventDefault()
-  if (!mainView.restore()) emit('back')
+  if (!mainViewPanes.restore()) emit('back')
 })
 
 /** Die Antwort des Hauptprozesses; scheitert die Anfrage, bleibt das Feld nicht beim Lesen stehen. */
@@ -141,7 +141,7 @@ onBeforeUnmount(() => {
         <MaximizeButton :pane="pane" />
         <PaneCloseButton
           :pane="pane"
-          :show-close="split || mainView.canClosePane(pane)"
+          :show-close="split || mainViewPanes.canClosePane(pane)"
           class="close"
           @close="emit('close')"
         />

@@ -69,6 +69,8 @@ interface PrepareAgainReport {
 /** „Vorbereiten“ an einem Worktree, dessen Vorbereitung nicht bis zum Ende lief (worktree-management/20). */
 export interface PrepareAgain {
   isPreparing(path: string): boolean
+  /** Hält eine Session, auch eine freie, ein Start oder ein Terminal den Worktree? Frisch gelesen. */
+  held(environmentPath: string, path: string, activity: WorktreeActivity): Promise<boolean>
   run(
     environmentPath: string,
     path: string,
@@ -79,6 +81,16 @@ export interface PrepareAgain {
 
 /** Ein neuer Worktree für eine Session (worktree-management/04), oder warum nicht. */
 export type NewWorktreeResult = { path: string; branch: string; base: string; ticket?: TicketCopy } | NewWorktreeFailure
+
+/**
+ * Was ein neuer Worktree braucht. `pullRequestBranch` gibt den Namen des Branches vor; mit `existingBranch` gibt es ihn
+ * schon, und der Worktree checkt ihn aus, statt ihn anzulegen (workflows/74).
+ */
+export type NewWorktreeRequest = Extract<WorktreeRequest, { kind: 'new' }> & {
+  packageTitle?: string
+  pullRequestBranch?: string
+  existingBranch?: boolean
+}
 
 type Failed<R extends string> = { ok: false; reason: R; gitMessage?: string }
 type Details = ({ ok: true } & WorktreeDetails) | { ok: false; reason: WorktreeDetailsReason }
@@ -104,10 +116,12 @@ export interface GitWorktrees {
   onViewsChanged(listener: (environmentPath: string) => void): Disposable
   create(
     environmentPath: string,
-    request: Extract<WorktreeRequest, { kind: 'new' }> & { packageTitle?: string; pullRequestBranch?: string },
+    request: NewWorktreeRequest,
     signal?: AbortSignal,
     origin?: 'autopilot'
   ): Promise<NewWorktreeResult>
+  /** Ein Worktree, den `git worktree list` nennt, gilt sofort als Ordner der Umgebung (workflows/74). */
+  adopt(environmentPath: string, path: string): void
   locationFolderOf(environmentPath: string): string | undefined
   form(
     environmentPath: string,
@@ -166,5 +180,7 @@ export interface GitWorktrees {
     report: PrepareReport
   ): Promise<PrepareResult>
   expectsSetup(environmentPath: string): Promise<boolean>
+  /** Fehlt einem neuen Worktree sicher die Zustimmung zu seinen Befehlen? Nur für einen Hauptordner ohne offene Änderungen. */
+  needsApproval(environmentPath: string): Promise<boolean>
   prepareAgain: PrepareAgain
 }

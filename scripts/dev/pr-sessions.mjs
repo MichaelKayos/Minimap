@@ -1,6 +1,6 @@
 // Findet die Claude-Code-Sitzungen eines Pull Requests und zählt ihre Signale für `pr-retro`:
 //   npm run pr:sitzungen -- <pr-nummer|branch> [--also <branch>]… [--projects <ordner>] [--all] [--since <iso>]
-//                           [--json] [--no-gh]
+//                           [--json] [--no-gh] [--codex]
 // Eine Sitzung gehört zum PR, wenn eine ihrer Zeilen auf dem Kopf-Branch oder einem Teil-Branch `pr-<n>/…` lief
 // (`gitBranch`) oder Claude Code sie mit dem PR verknüpfte (`pr-link`). Gesucht wird in den Sitzungsordnern
 // (`~/.claude/projects/<pfad mit - statt Trennzeichen>`) des Hauptcheckouts, der Worktrees des PRs und der Ordner
@@ -16,6 +16,7 @@ import { ghFailure, parseJson, reasonText } from '../lib/ci-failures.mjs'
 import { parseRecord } from '../lib/pr-record.mjs'
 import {
   belongsToPr,
+  commitRange,
   encodeProjectDir,
   findPrRecord,
   formatReport,
@@ -84,31 +85,34 @@ function readRecords(folder) {
 }
 
 const target =
-  args.target ?? fail('Aufruf: npm run pr:sitzungen -- <pr-nummer|branch> [--also <branch>] [--all] [--json]')
+  args.target ?? fail('Aufruf: npm run pr:sitzungen -- <pr-nummer|branch> [--also <branch>] [--all] [--json] [--codex]')
 const record = findPrRecord(readRecords(join(process.cwd(), '.minimap', 'pull-requests')), target)
-const remote = gh(['pr', 'view', target.replace('#', ''), '--json', 'number,headRefName,baseRefName,createdAt'])
+const remote = gh([
+  'pr',
+  'view',
+  target.replace('#', ''),
+  '--json',
+  'number,headRefName,baseRefName,createdAt,headRefOid,mergeCommit'
+])
 const ref = prRefOf({ target, record, remote, also: args.also })
 const head = ref.head ?? fail(`Kein Branch für PR ${target}: weder GitHub noch ein Datensatz kennt ihn.`)
 const pr = { ...ref, head }
 
 const headRef = git(['rev-parse', '--verify', '--quiet', head]) ? head : `origin/${head}`
-const commits = summarizeCommits(
-  git(['log', '--format=%H%x1f%P%x1f%aI%x1f%s', `origin/${pr.base}..${headRef}`]),
-  pr.number
-)
+const range = commitRange({ base: pr.base, head: headRef, remote })
+const commits = summarizeCommits(git(['log', '--format=%H%x1f%P%x1f%aI%x1f%s', range]), pr.number)
 const since = args.since ?? searchFrom([commits.first, pr.createdAt])
 const limits = args.since === undefined ? {} : { since: args.since }
 
 const main = dirname(git(['rev-parse', '--path-format=absolute', '--git-common-dir']))
 const prefix = encodeProjectDir(resolve(main))
-const wanted = [
-  prefix,
-  ...prWorktrees(git(['worktree', 'list', '--porcelain']), pr).map((p) => encodeProjectDir(resolve(p)))
-]
-if (pr.worktree) wanted.push(encodeProjectDir(resolve(main, pr.worktree)))
+const roots = [main, ...prWorktrees(git(['worktree', 'list', '--porcelain']), pr)]
+if (pr.worktree) roots.push(resolve(main, pr.worktree))
+const wanted = roots.map((p) => encodeProjectDir(resolve(p)))
 const projects = args.projects ?? join(homedir(), '.claude', 'projects')
-if (!existsSync(projects)) fail(`Kein Sitzungsordner unter ${projects}.`)
-const dirs = projectDirs(readdirSync(projects), { prefix, wanted, number: pr.number, all: args.all })
+const hasProjects = existsSync(projects)
+if (!hasProjects && (!args.codex || args.projects)) fail(`Kein Sitzungsordner unter ${projects}.`)
+const dirs = projectDirs(hasProjects ? readdirSync(projects) : [], { prefix, wanted, number: pr.number, all: args.all })
 const needles = needlesOf(pr)
 const scanned = { dirs: dirs.length, files: 0, badLines: 0 }
 
@@ -168,4 +172,20 @@ const inline = view
 const reviews = view ? reviewCounts(view, inline?.ok ? inline.stdout : '') : undefined
 
 const report = { pr: { head, number: pr.number }, sessions, scanned, commits, runs, reviews }
-console.log(args.json ? JSON.stringify({ ...report, ...totalsOf(sessions) }, null, 2) : formatReport(report))
+if (args.codex) {
+  const { codexReport, formatCodex } = await import('../lib/pr-codex.ts')
+  const codex = await codexReport({
+    home: process.env.CODEX_HOME || join(homedir(), '.codex'),
+    remote: git(['remote', 'get-url', 'origin']),
+    roots,
+    pr,
+    since: args.since
+  })
+  console.log(
+    args.json
+      ? JSON.stringify({ ...report, ...totalsOf(sessions), codex }, null, 2)
+      : formatReport(report) + '\n\n' + formatCodex(codex)
+  )
+} else {
+  console.log(args.json ? JSON.stringify({ ...report, ...totalsOf(sessions) }, null, 2) : formatReport(report))
+}

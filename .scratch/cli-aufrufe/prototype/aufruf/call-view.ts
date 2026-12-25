@@ -4,14 +4,11 @@
  * Wörter zeigt und die Eingabe der Zusatzargumente in Wörter trennt. Beim Bau nach `src/renderer/src/settings/`.
  */
 import { CLI_CALL_PATHS } from '@src/shared/cli-calls/catalog'
+import type { ProgramProvider } from '@src/shared/cli-calls/providers'
 import type { CallEntry, CallPath, CallValue } from '@src/shared/cli-calls/types'
 
-/** Die Anbieter mit Teil „Aufruf“ (Spec „Oberfläche“: außer Ollama); Minimaps eigene Prozesse haben keinen. */
-export const CALL_PROVIDERS = ['claude', 'codex', 'antigravity'] as const
-export type CallProvider = (typeof CALL_PROVIDERS)[number]
-
 /** Die Wege eines Anbieters in der Folge des Katalogs. */
-export const pathsOf = (provider: CallProvider): CallPath[] =>
+export const pathsOf = (provider: ProgramProvider): CallPath[] =>
   CLI_CALL_PATHS.filter((path) => path.provider === provider)
 
 /** Wie der Eintrag in der Befehlszeile steht: Flag, `-c schlüssel`, Schlüssel in `--settings`, Variable. */

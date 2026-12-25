@@ -27,7 +27,12 @@ it('öffnet die Importansicht am Ordner', async () => {
 const offer = { canInsert: false, canOpenBeside: true, inPane: false, newSession: false, newSessionFiles: 1 }
 
 /** Zeigt das Menü, wählt `choose` (wenn es dasteht) und nennt die Kennungen und was die Seite bekam. */
-async function menuFor(entry: string, choose?: string, paneLayout?: EntryMenuOffer['paneLayout']) {
+async function menuFor(
+  entry: string,
+  choose?: string,
+  paneLayout?: EntryMenuOffer['paneLayout'],
+  paneTab?: EntryMenuOffer['paneTab']
+) {
   const page = { ...fakePage(1), isClosed: () => false, send: vi.fn() } as unknown as Page
   let ids: string[] = []
   const menus: Pick<MenuHost, 'popup'> = {
@@ -37,7 +42,7 @@ async function menuFor(entry: string, choose?: string, paneLayout?: EntryMenuOff
     }
   }
   const parts = { files, host: 'win32' as const, system: {} as SystemHost, menus, claudeReady: () => false }
-  await showEntryMenu(parts, absolutePath('/u'), entryPath(entry), { ...offer, paneLayout }, page)
+  await showEntryMenu(parts, absolutePath('/u'), entryPath(entry), { ...offer, paneLayout, paneTab }, page)
   await new Promise((resolve) => setTimeout(resolve, 0))
   return { ids, sent: vi.mocked(page.send).mock.calls }
 }
@@ -76,5 +81,12 @@ describe('Feldaktionen im Dateikopf (app-rahmen/45)', () => {
     const { ids, sent } = await menuFor('a.md', 'entry-move-pane', 'free')
     expect(ids).toContain('entry-balance-panes')
     expect(sent).toEqual([[explorer.paneLayoutChosen.channel, { path: 'a.md', action: 'move' }]])
+  })
+
+  it('„In Tab verschieben …“ steht nur mit `paneTab` da und schickt die Aktion `tab` (app-rahmen/100)', async () => {
+    expect((await menuFor('a.md')).ids).not.toContain('entry-move-tab')
+    const { ids, sent } = await menuFor('a.md', 'entry-move-tab', undefined, true)
+    expect(ids).toContain('entry-move-tab')
+    expect(sent).toEqual([[explorer.paneLayoutChosen.channel, { path: 'a.md', action: 'tab' }]])
   })
 })

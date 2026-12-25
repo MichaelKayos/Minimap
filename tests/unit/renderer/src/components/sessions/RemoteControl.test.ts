@@ -11,14 +11,14 @@ it('startet erst nach dem Klick und meldet das Handy unabhängig vom Chat ab', a
     await wrapper.get('[title="Remote Control"]').trigger('click')
     await flushPromises()
     expect(remote.mock.calls.every(([request]) => request.inspect)).toBe(true)
-    remote.mockResolvedValueOnce({ url: 'https://example.test', code: 'testcode', remembered: false })
+    remote.mockResolvedValueOnce({ url: 'https://example.test', code: '123456', remembered: false })
     await wrapper.get('.remote button').trigger('click')
     await flushPromises()
-    expect(wrapper.text()).toContain('testcode')
+    expect(wrapper.text()).toContain('123 456')
     await wrapper.get('.remote button').trigger('click')
     await flushPromises()
     expect(remote).toHaveBeenLastCalledWith({ enabled: false })
-    expect(wrapper.text()).not.toContain('testcode')
+    expect(wrapper.text()).not.toContain('123 456')
   } finally {
     wrapper.unmount()
   }

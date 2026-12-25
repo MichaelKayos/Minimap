@@ -1,17 +1,12 @@
-/**
- * Gemeinsame Hilfen für Turn-Streams und Session-Lesezugriffe der AgentProvider-Adapter
- * (`claude-provider` und `gemini-provider`).
- */
 import * as v from 'valibot'
-import { failureOf } from '../../shared/failure'
-import type { TurnEvent } from '../../shared/agent-provider'
+import { callRefusalReason, type TurnEvent, type TurnInput } from '../../shared/agent-provider'
+import { isStartRefusal, type PerCall } from '../../shared/cli-calls/types'
+import type { AgentCliOptions, AgentCliResult, CliCalls } from '../ports/agent-cli'
 import type { SessionId } from '../../shared/brands'
 import { parsedJson } from '../../shared/workflow/repo-config'
-import type { AgentSessions, SessionResult } from '../ports/agent-provider'
-import type { LocatedSession, SessionMetadata } from '../ports/agent-session-data'
+import { failure, turnEvents } from './turn-events'
 
 const MAX_LINE_BYTES = 512 * 1024
-const MAX_TEXT_CHARS = 64 * 1024
 const MAX_DIAGNOSTIC_CHARS = 8192
 
 class TurnLineReader {
@@ -85,84 +80,78 @@ class TurnLineReader {
   }
 }
 
-export class TurnOutputBase {
+const counter = v.pipe(v.number(), v.integer(), v.minValue(0))
+export const usageSchema = v.object({ input_tokens: counter, output_tokens: counter })
+export type TurnExit = Extract<AgentCliResult, { exitCode: number }>
+
+export abstract class TurnOutputBase<Schema extends v.GenericSchema> {
+  protected abstract readonly envelope: Schema
+  protected abstract decode(header: v.InferOutput<Schema>, value: unknown): void
+  protected abstract finish(result: TurnExit): TurnEvent
   protected readonly reader = new TurnLineReader()
   protected sawExecution = false
-  protected bound = false
+  private binding?: SessionId
+  protected get bound(): boolean {
+    return this.binding !== undefined
+  }
   protected invalid = false
-  private emittedText = 0
 
-  protected readonly session: { kind: 'new' | 'resume'; id: SessionId }
-  protected readonly emit: (event: TurnEvent) => void
+  protected readonly session: TurnInput['session']
+  private readonly events = turnEvents()
+  private readonly input: TurnInput
 
-  constructor(session: { kind: 'new' | 'resume'; id: SessionId }, emit: (event: TurnEvent) => void) {
-    this.session = session
-    this.emit = emit
+  constructor(input: TurnInput) {
+    this.input = input
+    this.session = input.session
+  }
+
+  protected emit(event: TurnEvent): void {
+    this.events.emit(event)
+  }
+
+  /** Ein Ausgabestrom je Aufruf. Auch das Ende der Iteration beendet den Prozess. */
+  streamCliTurn(calls: Pick<CliCalls, 'start'>, request: PerCall, signal: AbortSignal): AsyncGenerator<TurnEvent> {
+    const { cwd, deadline } = this.input
+    return this.events.stream((stopped) => this.execute(calls, request, { cwd, deadline, signal: stopped }), signal)
+  }
+
+  protected abstract readonly path: 'claude.turn' | 'antigravity.turn'
+
+  private async execute(
+    calls: Pick<CliCalls, 'start'>,
+    request: PerCall,
+    options: AgentCliOptions
+  ): Promise<TurnEvent> {
+    const result = await calls.start(this.path, request, options, (chunk) =>
+      this.reader.readJson(chunk, this.envelope, (header, value) => this.decode(header, value))
+    )
+    if (isStartRefusal(result)) return failure(callRefusalReason(result.reason))
+    this.reader.flushJson(this.envelope, (header, value) => this.decode(header, value))
+    if ('reason' in result) return failure(result.reason === 'unsupported' ? 'not-installed' : result.reason)
+    if (this.invalid || this.reader.invalid) return failure('invalid-result')
+    return this.finish(result)
+  }
+
+  protected bind(id: SessionId): void {
+    if (this.bound || !this.matchesSession(id)) {
+      this.invalid = true
+      return
+    }
+    this.binding = id
+    this.emit({ kind: 'session-bound', sessionId: id })
+  }
+
+  // Bei neuen Gesprächen kann der Anbieter die ID vergeben. Danach bleibt die Bindung fest.
+  protected matchesSession(id: SessionId | undefined): boolean {
+    const expected = this.binding ?? (this.session.kind === 'resume' ? this.session.id : undefined)
+    return id === undefined || expected === undefined || id === expected
+  }
+
+  protected emitUsage(usage: v.InferOutput<typeof usageSchema> | undefined): void {
+    if (usage) this.emit({ kind: 'usage', inputTokens: usage.input_tokens, outputTokens: usage.output_tokens })
   }
 
   protected emitTextDelta(delta: string): void {
-    const text = delta.slice(0, MAX_TEXT_CHARS - this.emittedText)
-    this.emittedText += text.length
-    if (text) this.emit({ kind: 'text-delta', text })
-  }
-}
-
-export async function* streamTurnEvents(
-  signal: AbortSignal,
-  run: (combinedSignal: AbortSignal, emit: (event: TurnEvent) => void) => Promise<TurnEvent>
-): AsyncGenerator<TurnEvent> {
-  const events: TurnEvent[] = []
-  const stop = new AbortController()
-  let wake: (() => void) | undefined
-  const emit = (event: TurnEvent) => {
-    events.push(event)
-    wake?.()
-  }
-  const finished = run(AbortSignal.any([signal, stop.signal]), emit)
-    .catch((): TurnEvent => ({ kind: 'failure', reason: 'unclear' }))
-    .then((terminal) => {
-      emit(terminal)
-    })
-
-  try {
-    for (;;) {
-      const event = events.shift()
-      if (!event) {
-        await new Promise<void>((ready) => {
-          wake = ready
-        })
-        continue
-      }
-      yield event
-      if (event.kind === 'result' || event.kind === 'failure') break
-    }
-  } finally {
-    stop.abort()
-    await finished
-  }
-}
-
-export async function fromSession<T>(run: () => Promise<T>): Promise<SessionResult<T>> {
-  try {
-    return { ok: true, value: await run() }
-  } catch (error) {
-    return { ok: false, failure: failureOf(error) }
-  }
-}
-
-export function sessionReadSupport(
-  listSessions: () => Promise<LocatedSession[]>,
-  probes: AgentSessions['probes'],
-  metadata: SessionMetadata
-): Pick<AgentSessions, 'listSessions' | 'historyOf' | 'probes' | 'metadata'> {
-  return {
-    listSessions: () => fromSession(listSessions),
-    historyOf: (index, ...args) => fromSession(() => index.historyOf(...args)),
-    probes: {
-      probeList: () => probes.probeList(),
-      probeAttach: () => probes.probeAttach(),
-      version: () => probes.version()
-    },
-    metadata
+    this.events.text(delta)
   }
 }

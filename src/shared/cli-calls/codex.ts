@@ -1,15 +1,17 @@
 /**
  * Die Aufrufwege von Codex im Katalog (cli-aufrufe/04, ADR 0045): der App Server je Gespräch (`codex.chat`), die
  * Proben (`--version`, Protokollschema, `--help` je Unterbefehl), das Terminal und das Kontingent, Argument für
- * Argument der heutige Aufruf (`fixtures/cli-aufrufe/codex-*`). Jeder `-c`-Schlüssel ist ein Eintrag `config`, die
+ * Argument aufgezeichnet (`fixtures/cli-aufrufe/codex-*`), dazu Stand, An- und Abmelden der CLI (mehrere-konten/11). Jeder `-c`-Schlüssel ist ein Eintrag `config`, die
  * Parameter von `thread/start` und `turn/start` sind Einträge `rpc`, nur lesend (Q7) und je Profil (Q43): Codex meldet
  * sie zurück, und Minimap prüft die Rückmeldung (`adapters/codex/runtime.ts`).
  */
-import { codexSessionServerConfig, type SessionServerCommand } from '../agent-api/session-server'
+import { AGENT_API_SERVER } from '../agent-api/server-identity'
+import { codexTerminalServerConfig, type SessionServerCommand } from '../agent-api/session-server'
+import type { LoginAction } from '../accounts/login'
 import type { AbsolutePath } from '../brands'
-import { INTERACTION_TOOLS, INTERACTIONS_SERVER, type InteractionsMcpServers } from '../interactions/mcp'
 import { CODEX_CHAT_PROFILES, profileValues } from './profiles'
 import type { CallEntry, CallPath, CallValue, CallValues, ProfileId } from './types'
+import { jsonValue as json, placeholder, textValue, variable } from './values'
 
 /** Was App Server und Proben von der Umgebung erben (Schreibung egal); Anmeldung und API-Schlüssel nie. */
 const CODEX_ENVIRONMENT = [
@@ -29,8 +31,10 @@ const CODEX_ENVIRONMENT = [
 
 const MODEL_PROVIDER = 'openai_chatgpt_plan'
 
-const parsed = (value: CallValue | undefined): unknown =>
-  typeof value === 'object' && typeof value.value === 'string' ? JSON.parse(value.value) : undefined
+export function parsed(value: CallValue | undefined): unknown {
+  const text = textValue(value)
+  return text === undefined ? undefined : JSON.parse(text)
+}
 
 /** Die Parameter von `thread/start` und `thread/resume`; der Thread muss sie so zurückmelden. */
 export interface CodexThreadPolicy {
@@ -82,29 +86,25 @@ export function codexTurnPolicy({ profile, cwd }: { profile: ProfileId; cwd: str
 }
 
 /**
- * Der Wert des Eintrags `thread-config` (`config` in `thread/start` und `thread/resume`, agent-driven-interactions/41): nur dieser Server, jedes seiner Werkzeuge ohne
- * Rückfrage in Codex (die Freigabe liegt in Minimap); das Token steht nur in `env`. Der Eintrag ergänzt die Server
- * aus `config.toml` des Profils, ersetzt sie nicht (Ticket 25); das isolierte Profil unter den App-Daten hat keine.
- * `cwd`: der Ordner der Session, denn das Gateway löst ein Token nur aus einem Ordner der Umgebung ein. Codex 0.175.0
- * startet einen Server ohne `cwd` im Ordner des Threads und hält sich an ein angegebenes (Ticket 25); der Eintrag
- * macht den Start davon unabhängig.
+ * Der Wert des Eintrags `thread-config` (`config` in `thread/start` und `thread/resume`): nur der Server `minimap`
+ * (agenten-zugriff/27), seine Werkzeuge ohne Rückfrage in Codex, denn ob sie etwas dürfen, entscheidet das Tor. Token
+ * und Tür stehen nur in `env`. Codex mischt den Eintrag Schlüssel für Schlüssel mit einem gleichnamigen des Projekts;
+ * darum setzt Minimap Befehl, Argumente, `env`, `cwd` und `enabled` selbst (ADR 0047, Nachtrag 8). `cwd`: der Ordner
+ * der Session, aus dem ihr Token gilt.
  */
 export function codexThreadConfig(
-  servers: InteractionsMcpServers,
+  { server, variables }: { server: SessionServerCommand; variables: Readonly<Record<string, string>> },
   cwd: AbsolutePath
-): Record<string, unknown> | undefined {
-  const entry = servers[INTERACTIONS_SERVER]
-  if (!entry) return undefined
-  const tools = Object.fromEntries(INTERACTION_TOOLS.map((tool) => [tool, { approval_mode: 'approve' }]))
+): Record<string, unknown> {
   return {
     mcp_servers: {
-      [INTERACTIONS_SERVER]: {
-        command: entry.command,
-        args: [...entry.args],
-        env: { ...entry.env },
+      [AGENT_API_SERVER.name]: {
+        command: server.command,
+        args: [...server.args],
+        env: { ...variables },
         cwd,
-        default_tools_approval_mode: 'approve',
-        tools
+        enabled: true,
+        default_tools_approval_mode: 'approve'
       }
     }
   }
@@ -112,7 +112,6 @@ export function codexThreadConfig(
 
 type Label = CallEntry['label']
 type Role = CallEntry['role']
-const json = (value: unknown): CallValue => ({ value: JSON.stringify(value) })
 const absent = 'absent'
 
 const flag = (id: string, label: Label, name: string, role: Role, value: CallValue, help?: false): CallEntry => ({
@@ -124,9 +123,9 @@ const flag = (id: string, label: Label, name: string, role: Role, value: CallVal
   default: value,
   ...(help === false && { help })
 })
-type Subcommand = Extract<Label, 'app-server' | 'generate-json-schema'>
+type Subcommand = Extract<Label, 'app-server' | 'generate-json-schema' | 'login' | 'logout'>
 /** Ein Unterbefehl ist ein Wort ohne Flag (Art `argument`, wie bei agy); `--help` nennt ihn nicht. */
-const words = (name: Subcommand): CallValue => ({ value: [name] })
+const words = (...names: [Subcommand, ...string[]]): CallValue => ({ value: names })
 const subcommand = (name: Subcommand, role: Role, set = true): CallEntry => ({
   id: name,
   kind: 'argument',
@@ -136,15 +135,22 @@ const subcommand = (name: Subcommand, role: Role, set = true): CallEntry => ({
   default: set ? words(name) : absent,
   help: false
 })
-const config = (label: Label, name: string, role: Role, value?: unknown): CallEntry => ({
+export const configEntry = (
+  label: Label,
+  name: string,
+  role: Role,
+  value?: unknown,
+  loosens?: CallEntry['loosens']
+): CallEntry => ({
   id: 'config.' + name,
   kind: 'config',
   role,
   name,
   label,
-  default: value === undefined ? absent : json(value)
+  default: value === undefined ? absent : json(value),
+  ...(loosens !== undefined && { loosens })
 })
-const rpc = (id: Label, name: string, role: Role, value?: unknown): CallEntry => ({
+export const rpc = (id: Label, name: string, role: Role, value?: unknown): CallEntry => ({
   id,
   kind: 'rpc',
   role,
@@ -152,16 +158,7 @@ const rpc = (id: Label, name: string, role: Role, value?: unknown): CallEntry =>
   label: id,
   default: value === undefined ? absent : json(value)
 })
-const variable = (id: Label, name: string, secret?: true): CallEntry => ({
-  id,
-  kind: 'env',
-  role: 'protocol',
-  name,
-  label: id,
-  default: absent,
-  ...(secret && { secret })
-})
-const inherit = (value: CallValue): CallEntry => ({
+export const inherit = (value: CallValue): CallEntry => ({
   id: 'environment',
   kind: 'env',
   role: 'protocol',
@@ -171,26 +168,25 @@ const inherit = (value: CallValue): CallEntry => ({
 })
 const profileVariables = [variable('codex-home', 'CODEX_HOME', true), variable('access-token', 'ACCESS_TOKEN', true)]
 
-const provider = (label: Label, field: string, role: Role, value: unknown) =>
-  config(label, 'model_providers.' + MODEL_PROVIDER + '.' + field, role, value)
+const provider = (label: Label, field: string, role: Role, value: unknown, loosens?: CallEntry['loosens']) =>
+  configEntry(label, 'model_providers.' + MODEL_PROVIDER + '.' + field, role, value, loosens)
 
 /** Der App Server über stdio; `--listen stdio://` ist Protokoll. */
-const appServer = [
+export const appServer = [
   subcommand('app-server', 'protocol'),
   flag('listen', 'listen', '--listen', 'protocol', { value: 'stdio://' })
 ]
 
 /**
- * Die `-c`-Schlüssel des Chats in der Folge von heute: das Modell kommt nur über das Abo (Anbieter mit `ACCESS_TOKEN`),
- * das Token bleibt aus den Befehlen der Shell. `features.shell_tool` folgt dem Nachweis der Freigaben, der Server
- * `minimap` der Session (agenten-zugriff/11).
+ * Die `-c`-Schlüssel des Chats in fester Folge: das Modell kommt nur über das Abo (Anbieter mit `ACCESS_TOKEN`),
+ * das Token bleibt aus den Befehlen der Shell. `features.shell_tool` folgt dem Nachweis der Freigaben.
  */
 const chatConfig: CallEntry[] = [
-  config('model-provider', 'model_provider', 'protocol', MODEL_PROVIDER),
-  config('windows-sandbox', 'windows.sandbox', 'policy', 'unelevated'),
-  config('unified-exec', 'features.unified_exec', 'policy', false),
-  config('shell-snapshot', 'features.shell_snapshot', 'policy', false),
-  config('shell-environment-exclude', 'shell_environment_policy.exclude', 'protocol', [
+  configEntry('model-provider', 'model_provider', 'protocol', MODEL_PROVIDER),
+  configEntry('windows-sandbox', 'windows.sandbox', 'policy', 'unelevated', 'other-sandbox'),
+  configEntry('unified-exec', 'features.unified_exec', 'policy', false, false),
+  configEntry('shell-snapshot', 'features.shell_snapshot', 'policy', false, false),
+  configEntry('shell-environment-exclude', 'shell_environment_policy.exclude', 'protocol', [
     'ACCESS_TOKEN',
     'OPENAI_API_KEY',
     'CODEX_API_KEY'
@@ -201,12 +197,19 @@ const chatConfig: CallEntry[] = [
   provider('provider-wire-api', 'wire_api', 'protocol', 'responses'),
   provider('provider-requires-openai-auth', 'requires_openai_auth', 'protocol', false),
   provider('provider-supports-websockets', 'supports_websockets', 'protocol', false),
-  provider('provider-request-max-retries', 'request_max_retries', 'policy', 0),
-  provider('provider-stream-max-retries', 'stream_max_retries', 'policy', 0),
-  config('shell-tool', 'features.shell_tool', 'call'),
-  config('mcp-command', 'mcp_servers.minimap.command', 'call'),
-  config('mcp-args', 'mcp_servers.minimap.args', 'call'),
-  config('mcp-env-vars', 'mcp_servers.minimap.env_vars', 'call')
+  provider('provider-request-max-retries', 'request_max_retries', 'policy', 0, false),
+  provider('provider-stream-max-retries', 'stream_max_retries', 'policy', 0, false),
+  configEntry('shell-tool', 'features.shell_tool', 'call')
+]
+
+/** Der Server `minimap` im Terminal (`codexTerminalServerConfig`), nur wenn die Agenten-API für den Ordner an ist. */
+const terminalServer: CallEntry[] = [
+  configEntry('mcp-command', 'mcp_servers.minimap.command', 'call'),
+  configEntry('mcp-args', 'mcp_servers.minimap.args', 'call'),
+  configEntry('mcp-cwd', 'mcp_servers.minimap.cwd', 'call'),
+  configEntry('mcp-env-vars', 'mcp_servers.minimap.env_vars', 'call'),
+  configEntry('agent-door', 'mcp_servers.minimap.env.MINIMAP_AGENT_DOOR', 'call'),
+  configEntry('mcp-enabled', 'mcp_servers.minimap.enabled', 'call')
 ]
 
 /** Vorgabe der Turn-Parameter ist das Leseprofil ohne Shell; den Wert je Turn gibt `codexTurnPolicy`. */
@@ -218,7 +221,7 @@ const chatEntries: CallEntry[] = [
   // Thread und Turn folgen dem Profil (Q43); ohne Profil das Leseprofil.
   rpc('thread-sandbox', 'thread/start.sandbox', 'call', CODEX_THREAD_POLICY.sandbox),
   rpc('thread-approval-policy', 'thread/start.approvalPolicy', 'call', CODEX_THREAD_POLICY.approvalPolicy),
-  // Der Server `minimap-interactions` des Threads (agent-driven-interactions/41), nur mit einem Server, der ihn anbietet.
+  // Der Server `minimap` des Threads mit Token und Tür (agenten-zugriff/27).
   rpc('thread-config', 'thread/start.config', 'call'),
   rpc('turn-approval-policy', 'turn/start.approvalPolicy', 'call', readOnlyTurn.approvalPolicy),
   rpc('turn-sandbox-policy', 'turn/start.sandboxPolicy', 'call', readOnlyTurn.sandboxPolicy),
@@ -242,44 +245,6 @@ const probeEntries: CallEntry[] = [
   ...profileVariables
 ]
 
-export const CODEX_PATHS: readonly CallPath[] = [
-  // Der Chat bleibt auf Windows x64 begrenzt wie heute.
-  {
-    id: 'codex.chat',
-    provider: 'codex',
-    mode: 'pipe',
-    input: 'rpc-items',
-    systems: ['win32-x64'],
-    entries: chatEntries,
-    profiles: CODEX_CHAT_PROFILES
-  },
-  { id: 'codex.probe', provider: 'codex', mode: 'run', entries: probeEntries },
-  {
-    id: 'codex.terminal',
-    provider: 'codex',
-    mode: 'terminal',
-    input: 'argument',
-    // Mit der Umgebung des Systemterminals, ohne die Einstellungen des App Servers; der Prompt nach `--`.
-    entries: [inherit('present'), { ...flag('prompt', 'prompt', '--', 'protocol', absent, false), takes: 'input' }]
-  },
-  // Das Konto bleibt bei der CLI: ganze Umgebung, kein eigenes Profil; die Anfragen gehen auf stdin.
-  {
-    id: 'codex.quota',
-    provider: 'codex',
-    mode: 'pipe',
-    input: 'rpc-items',
-    entries: [...appServer, inherit('present')]
-  }
-]
-
-/** Die Werte je Start des App Servers: das Shell-Werkzeug nach dem Nachweis, der Server `minimap` der Session. */
-export function codexServerValues(shellTool: boolean, minimap?: SessionServerCommand): CallValues {
-  const server = minimap ? codexSessionServerConfig(minimap) : {}
-  const values: Record<string, CallValue> = { 'config.features.shell_tool': json(shellTool) }
-  for (const [name, value] of Object.entries(server)) values['config.' + name] = json(value)
-  return values
-}
-
 type Probe = 'version' | 'schema' | 'chat-help' | 'terminal-help'
 const present = 'present'
 
@@ -292,3 +257,100 @@ export function codexProbeValues(probe: Probe, out?: string): CallValues {
   if (probe === 'chat-help') return { ...appServer, help: present }
   return { help: present }
 }
+
+/** `codex login status` (`codex.account`): ob die CLI angemeldet ist (mehrere-konten/11). */
+export const CODEX_LOGIN_STATUS: CallValues = { login: words('login', 'status') }
+
+/** Der Befehl in der PTY (`codex.sign-in`); `codex login` öffnet die Anmeldung mit ChatGPT im Browser. */
+export const codexLoginCall = (action: LoginAction): CallValues =>
+  action === 'sign-in' ? { login: words('login') } : { logout: words('logout') }
+
+export const CODEX_PATHS: readonly CallPath[] = [
+  // Den Chat gibt es nur unter Windows x64.
+  {
+    id: 'codex.chat',
+    provider: 'codex',
+    mode: 'pipe',
+    input: 'rpc-items',
+    systems: ['win32-x64'],
+    // Der App Server läuft je Konto, nicht je Umgebung; Ordner und Modell nennt erst der Thread (RPC).
+    knows: 'app',
+    calls: 'single',
+    // Der Server kommt mit dem Thread (`thread-config`).
+    reserved: ['mcp_servers.minimap'],
+    entries: chatEntries,
+    profiles: CODEX_CHAT_PROFILES
+  },
+  {
+    id: 'codex.probe',
+    provider: 'codex',
+    mode: 'run',
+    knows: 'app',
+    calls: [
+      { call: 'version', values: codexProbeValues('version') },
+      { call: 'schema', values: codexProbeValues('schema', placeholder('out')) },
+      { call: 'chat-help', values: codexProbeValues('chat-help') },
+      { call: 'terminal-help', values: codexProbeValues('terminal-help') }
+    ],
+    unchecked: true,
+    entries: probeEntries
+  },
+  {
+    id: 'codex.terminal',
+    provider: 'codex',
+    mode: 'terminal',
+    input: 'argument',
+    knows: 'session',
+    calls: 'single',
+    helpCall: 'terminal-help',
+    // Mit der Umgebung des Systemterminals, ohne die Einstellungen des App Servers; der Prompt nach `--`.
+    entries: [
+      ...terminalServer,
+      inherit('present'),
+      { ...flag('prompt', 'prompt', '--', 'protocol', absent, false), takes: 'input' }
+    ]
+  },
+  // Das Konto bleibt bei der CLI: ganze Umgebung, kein eigenes Profil; die Anfragen gehen auf stdin.
+  {
+    id: 'codex.quota',
+    provider: 'codex',
+    mode: 'pipe',
+    input: 'rpc-items',
+    knows: 'app',
+    calls: 'single',
+    entries: [...appServer, inherit('present')]
+  },
+  {
+    id: 'codex.account',
+    provider: 'codex',
+    mode: 'run',
+    knows: 'app',
+    calls: [{ call: 'status', values: CODEX_LOGIN_STATUS }],
+    helpCall: 'terminal-help',
+    entries: [subcommand('login', 'call', false), inherit('present')]
+  },
+  // An- und Abmelden in der PTY (mehrere-konten/11), nur auf Klick.
+  {
+    id: 'codex.sign-in',
+    provider: 'codex',
+    mode: 'terminal',
+    knows: 'app',
+    calls: [
+      { call: 'login', values: codexLoginCall('sign-in') },
+      { call: 'logout', values: codexLoginCall('sign-out') }
+    ],
+    helpCall: 'terminal-help',
+    entries: [subcommand('login', 'call', false), subcommand('logout', 'call', false), inherit('present')]
+  }
+]
+
+/** Der Wert je Start des App Servers: das Shell-Werkzeug nach dem Nachweis. */
+export const codexServerValues = (shellTool: boolean): CallValues => ({
+  'config.features.shell_tool': json(shellTool)
+})
+
+/** Die Werte des Servers `minimap` für einen Start im Terminal. */
+export const codexTerminalValues = (server: SessionServerCommand, door: string, cwd: string): CallValues =>
+  Object.fromEntries(
+    Object.entries(codexTerminalServerConfig(server, door, cwd)).map(([name, value]) => ['config.' + name, json(value)])
+  )

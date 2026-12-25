@@ -6,6 +6,7 @@ import type { Session } from '@src/shared/session'
 import { useSessionsStore } from '@src/renderer/src/stores/sessions'
 import { useShellsStore } from '@src/renderer/src/stores/shells'
 import { useViewStore } from '@src/renderer/src/stores/view'
+import { useViewOpenStore } from '@src/renderer/src/stores/view-open'
 import { useWorktreesStore } from '@src/renderer/src/stores/worktrees'
 import { useWorktreePreparationStore } from '@src/renderer/src/stores/worktree-preparation'
 import { session } from '@tests/unit/builders'
@@ -133,13 +134,14 @@ describe('Reiter „Worktrees“ (worktree-management/09)', () => {
   it('auch über dem Diff einer ihrer Dateien bleibt sie markiert, nicht über dem der Git-Leiste', async () => {
     const { wrapper } = await list()
     const view = useViewStore()
+    const viewOpen = useViewOpenStore()
     const marked = () => wrapper.findAll('[aria-current="page"]').map((one) => one.attributes('data-path'))
     await view.navigate({ type: 'worktree', path: old.path })
     const target = { worktree: old.path, comparison: { kind: 'uncommitted' as const }, path: 'x.md' }
-    await view.showOverlay({ kind: 'worktreeDiff', target })
+    await viewOpen.showOverlay({ kind: 'worktreeDiff', target })
     await flushPromises()
     expect(marked()).toEqual([old.path])
-    await view.showOverlay({ kind: 'gitDiff', target: { kind: 'unstaged', path: 'x.md', from: null } })
+    await viewOpen.showOverlay({ kind: 'gitDiff', target: { kind: 'unstaged', path: 'x.md', from: null } })
     await flushPromises()
     expect(marked()).toEqual([])
   })

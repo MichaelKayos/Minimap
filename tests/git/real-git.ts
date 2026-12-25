@@ -45,7 +45,7 @@ function cliOf(scene: GitScene) {
   return fakeGitCli({
     head: answer(scene.head, line),
     currentBranch: answer(scene.branch, line),
-    workflowSafe: answer(scene.safe, (safe) => (safe ? exit(1) : gitOutput('core.hooksPath\n', 0))),
+    workflowSafe: answer(scene.safe, (safe) => (safe ? exit(1) : gitOutput('local\tcore.hookspath\n', 0))),
     isMerged: answer(scene.merged, (merged) => exit(merged ? 0 : 1)),
     changedFiles: answer(scene.changed, (changed) => gitOutput(changed === 'garbage' ? 'kaputt\0' : rawDiff(changed))),
     trackedInbox: answer(scene.tracked, (tracked) => gitOutput(tracked.map((path) => path + '\0').join(''))),

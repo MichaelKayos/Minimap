@@ -5,7 +5,7 @@ import { absolutePath } from '@src/shared/brands'
 import { fakeAppData } from '@tests/fakes/app-data'
 
 function settings(stored: Record<string, unknown>) {
-  const appData = fakeAppData({ readChecked: () => ({ ok: true, value: stored }) })
+  const appData = fakeAppData({ read: () => ({ ok: true, value: stored }) })
   return createSettings({ store: jsonSettings(appData), broadcast: vi.fn(), log: { info: vi.fn(), error: vi.fn() } })
 }
 

@@ -46,13 +46,14 @@ function plan(session: Session, call: Write): Plan | typeof missing | typeof inv
       }
     }
   }
-  const { title, to, references } = call.arguments
+  const { title, to, references, priority } = call.arguments
   if (!thread_id && !title) return invalid
   const destinations = {
     ...base,
     title,
     to,
     references,
+    priority,
     round: to.length > 1,
     mode: to.length > 1 ? 'round' : 'addressed'
   } as const

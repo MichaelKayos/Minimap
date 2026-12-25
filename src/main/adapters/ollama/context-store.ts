@@ -5,9 +5,10 @@
  * temporäre Datei und Umbenennen, nie halb. Das Modell ist je Gespräch fest (G22).
  */
 import { randomUUID } from 'node:crypto'
-import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import * as v from 'valibot'
+import { absolutePathSchema, type AbsolutePath } from '../../../shared/brands'
 import { parsedJson } from '../../../shared/workflow/repo-config'
 import type { OllamaMessage } from '../../ports/ollama-api'
 
@@ -27,7 +28,8 @@ const stored = v.object({
   model: v.nullable(name),
   messages: v.array(message),
   // Ältere Dateien haben keinen; dann fehlt er bis zum nächsten Lauf (G36).
-  system: v.optional(text)
+  system: v.optional(text),
+  origin: v.optional(v.object({ cwd: absolutePathSchema, threadId: name }))
 })
 
 /**
@@ -38,6 +40,8 @@ export interface OllamaContext {
   model: string | null
   messages: OllamaMessage[]
   system?: string
+  /** Bei einem Agenten-Turn das Gespräch, zu dem der Verlauf gehört; mit ihm verschwindet er. */
+  origin?: { cwd: AbsolutePath; threadId: string }
 }
 
 type ContextRead = { value: OllamaContext } | { reason: 'missing' | 'corrupt' | 'storage' }
@@ -60,8 +64,8 @@ export function contextStore(folder: string) {
     }
     const parsed = v.safeParse(stored, parsedJson(raw))
     if (!parsed.success) return { reason: 'corrupt' }
-    const { model, messages, system } = parsed.output
-    return { value: { model, messages, ...(system !== undefined && { system }) } }
+    const { model, messages, system, origin } = parsed.output
+    return { value: { model, messages, ...(system !== undefined && { system }), ...(origin && { origin }) } }
   }
 
   async function write(thread: string, context: OllamaContext): Promise<boolean> {
@@ -88,3 +92,46 @@ export function contextStore(folder: string) {
 }
 
 export type ContextStore = ReturnType<typeof contextStore>
+
+/** So lange bleibt der Verlauf eines Agenten-Turns liegen; danach baut die Inbox die Session bei Bedarf neu auf. */
+const TURN_KEEP_MS = 30 * 24 * 60 * 60 * 1000
+
+interface TurnStoreOptions {
+  now?: (() => number) | undefined
+  /** Ob es das Gespräch der Inbox noch gibt; im Zweifel (Laufwerk fehlt) `true`. */
+  conversation?: ((cwd: AbsolutePath, threadId: string) => Promise<boolean>) | undefined
+}
+
+/**
+ * Der Speicher der Agenten-Turns (agent-inbox/61): wie der des Chats, räumt aber einmal je Lauf der App weg, was alt ist
+ * oder zu einem gelöschten Gespräch gehört. `tidy` läuft beim Start, sonst vor dem ersten Schreiben.
+ */
+export function turnStore(folder: string, { now = Date.now, conversation }: TurnStoreOptions = {}) {
+  const store = contextStore(folder)
+  let tidied: Promise<void> | undefined
+
+  async function gone(name: string): Promise<boolean> {
+    const info = await stat(join(folder, name)).catch(() => undefined)
+    if (!info?.isFile()) return false
+    if (now() - info.mtimeMs > TURN_KEEP_MS) return true
+    if (!conversation || !name.endsWith('.json')) return false
+    const read = await store.read(name.slice(0, -'.json'.length))
+    const origin = 'value' in read ? read.value.origin : undefined
+    return origin !== undefined && !(await conversation(origin.cwd, origin.threadId).catch(() => true))
+  }
+
+  async function clean(): Promise<void> {
+    for (const name of await readdir(folder).catch(() => []))
+      if (await gone(name)) await rm(join(folder, name), { force: true }).catch(() => undefined)
+  }
+
+  const tidy = (): Promise<void> => (tidied ??= clean())
+  return {
+    ...store,
+    tidy,
+    async write(thread: string, context: OllamaContext): Promise<boolean> {
+      await tidy()
+      return store.write(thread, context)
+    }
+  }
+}

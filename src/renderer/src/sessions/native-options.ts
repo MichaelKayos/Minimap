@@ -114,10 +114,16 @@ export function sessionModel(snapshot: OptionsState | undefined): string | undef
  * Vor dem ersten Lauf, und bei Anbietern ohne Angabe, `undefined`.
  */
 export function sessionTools(snapshot: OptionsState | undefined): boolean | undefined {
-  if (!snapshot || snapshot.phase === 'draft') return undefined
-  const config = snapshot.phase === 'active' ? snapshot.config : snapshot.lastRun?.config
-  return config?.abilities?.tools
+  return sessionAbilities(snapshot)?.tools
 }
+
+function sessionAbilities(snapshot: OptionsState | undefined) {
+  if (!snapshot || snapshot.phase === 'draft') return undefined
+  return (snapshot.phase === 'active' ? snapshot.config : snapshot.lastRun?.config)?.abilities
+}
+
+/** Ob das Modell der Session in der Cloud läuft: `true` aus der Laufkonfiguration, sonst unbekannt. */
+export const sessionCloud = (snapshot: OptionsState | undefined): true | undefined => sessionAbilities(snapshot)?.cloud
 
 export function nextOptions(data: NativeCapabilities, previous?: NativeDraft['options']) {
   const model = data.models.find((item) => item.id === previous?.model) ?? data.models[0]

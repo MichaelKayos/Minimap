@@ -61,9 +61,7 @@ describe('Lokale Markdown-Entwürfe', () => {
     const failed = data()
     const first = writeMarkdownDraft(failed, folder, { path, draft, expected: null })
     if ('reason' in first) throw new Error('Sichern fehlgeschlagen')
-    vi.spyOn(failed, 'setKey').mockImplementation(() => {
-      throw new Error('ENOSPC')
-    })
+    vi.spyOn(failed, 'setKey').mockReturnValue({ ok: false, reason: 'io' })
     expect(writeMarkdownDraft(failed, folder, { path, draft: null, expected: first.revision })).toEqual({
       reason: 'unavailable'
     })

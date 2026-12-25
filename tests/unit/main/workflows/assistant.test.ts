@@ -20,17 +20,15 @@ const doc: WorkflowDefinition = {
 const instructions = 'Prüfe vor der Abnahme'
 const request = { definition: doc, instructions, mode: 'draft' as const }
 const task = { kind: 'task', type: 'human', name: 'Freigabe' }
-function setup(body: unknown = { changes: [task] }) {
+function setup(body: unknown = { changes: [task] }, first?: TurnEvent) {
   const started = vi.fn()
   const allow = vi.fn(async () => true)
-  const authStatus = vi.fn(async (): Promise<'signed-in' | 'signed-out'> => 'signed-in')
   const provider = {
     id: 'demo',
-    authStatus,
     turns: {
       async *startTurn(input: TurnInput): AsyncGenerator<TurnEvent> {
         started(input)
-        yield { kind: 'session-bound', sessionId: input.session.id }
+        yield first ?? { kind: 'session-bound', sessionId: input.session.id }
         yield { kind: 'result', decision: { kind: 'reply', body: JSON.stringify(body) } }
       }
     }
@@ -43,17 +41,16 @@ function setup(body: unknown = { changes: [task] }) {
     promptText: catalogueTexts('en')
   }
   const ask = () => askWorkflowAssistant(ports, environment, request, new AbortController().signal)
-  return { ask, started, allow, authStatus, ports }
+  return { ask, started, allow, ports }
 }
 describe('Workflow-Assistent', () => {
   it('benötigt ausdrückliche Freigabe und eine verfügbare Anmeldung', async () => {
-    const { ask, allow, authStatus, started } = setup()
+    const { ask, allow, started } = setup()
     allow.mockResolvedValueOnce(false)
     expect(await ask()).toEqual({ reason: 'denied' })
-    expect(authStatus).not.toHaveBeenCalled()
-    authStatus.mockResolvedValueOnce('signed-out')
-    expect(await ask()).toEqual({ reason: 'auth' })
     expect(started).not.toHaveBeenCalled()
+    const signedOut = setup(undefined, { kind: 'failure', reason: 'signed-out' })
+    expect(await signedOut.ask()).toEqual({ reason: 'auth' })
   })
   it('erzeugt über eine neue Lesesession einen geprüften, rückgängig zu machenden Entwurf', async () => {
     const { ask, started } = setup()

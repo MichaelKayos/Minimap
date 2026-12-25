@@ -203,6 +203,16 @@ export const removeReleaseSpec = () => rm(join(project, '.scratch', 'release'), 
 
 export { removeDecisions }
 
+/**
+ * Neustart, dann „Entscheidungen“ über dem Raster. Die Fälle prüfen, was die Fragen über den Neustart behalten,
+ * nicht die Tabs (app-rahmen/95): Solange die App zu ist, fallen die gemerkten Tabs weg, damit das Fenster mit dem
+ * Raster beginnt und keine Wiederherstellung danach eine andere Seite nach vorn holt.
+ */
+export async function openDecisionsAfterRestart(restartAndOpenProject) {
+  await restartAndOpenProject({ whileClosed: () => rm(join(e2eRoot, 'profile', 'layouts.json'), { force: true }) })
+  await byRole('button', /^Entscheidungen/, byRole('main', 'Hauptbereich')).click()
+}
+
 /** Die Definitionen eigener Komponenten in den App-Daten (Use Case 10, agent-driven-interactions/60). */
 const componentsFile = join(e2eRoot, 'profile', 'interaction-components.json')
 

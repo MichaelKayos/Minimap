@@ -51,11 +51,16 @@ export const threadSchema = v.object({
 
 const messageKind = reviewMessageKind
 
+/** Wie eilig eine Nachricht ist: Dringendes startet den Agenten ohne Ruhefenster und steht vorn (agent-inbox/55). */
+export const prioritySchema = v.picklist(['urgent', 'normal', 'low'])
+
 export const messageSchema = v.object({
   ...timeAndId,
   threadId: inboxIdSchema,
   context: v.optional(context),
   continuation: v.optional(v.picklist(['all', 'first', 'none'])),
+  // Ein Wert einer neueren Version macht die Nachricht nicht unlesbar; Eingaben prüft `prioritySchema`.
+  priority: v.fallback(v.optional(prioritySchema), undefined),
   from: participant,
   to: v.pipe(participants, v.minLength(1)),
   kind: messageKind,
@@ -68,7 +73,7 @@ export const messageSchema = v.object({
       reason: v.optional(text(8_000)),
       impact: v.optional(text(8_000)),
       recommendation: v.optional(text(8_000)),
-      priority: v.optional(v.picklist(['urgent', 'normal', 'low'])),
+      priority: v.optional(prioritySchema),
       waiting: v.optional(v.pipe(v.array(name), v.maxLength(20))),
       options: v.optional(v.pipe(v.array(name), v.maxLength(20)), [])
     })
@@ -79,11 +84,10 @@ export const messageSchema = v.object({
   body: reviewBody
 })
 
-/** Übersetzt den Profil-Anbieter der Agent-Inbox auf die Provider-ID der Registry. */
-export function inboxProviderId(provider: ProfileProvider): AgentProviderId | undefined {
+/** Übersetzt den Profil-Anbieter der Agent-Inbox auf die Provider-ID der Registry; Codex und Ollama stehen dort neben den geprüften Anbietern. */
+export function inboxProviderId(provider: ProfileProvider): AgentProviderId | 'codex' | 'ollama' | undefined {
   if (provider === 'claude-code') return 'claude'
-  if (provider === 'gemini') return 'gemini'
-  return undefined
+  return provider === 'mailbox' ? undefined : provider
 }
 
 const reason = v.picklist([
@@ -122,5 +126,10 @@ export const inboxSnapshotSchema = v.object({
 
 export type Thread = v.InferOutput<typeof threadSchema>
 export type InboxMessage = v.InferOutput<typeof inboxMessage>
+export type MessagePriority = v.InferOutput<typeof prioritySchema>
 export type InboxSnapshot = v.InferOutput<typeof inboxSnapshotSchema>
 export type InboxDiagnostic = v.InferOutput<typeof diagnostic>
+
+/** Die Priorität einer Nachricht; eine Frage aus `ask_human` trägt ihre eigene. */
+export const priorityOf = ({ priority, question }: Pick<InboxMessage, 'priority' | 'question'>) =>
+  question?.priority ?? priority

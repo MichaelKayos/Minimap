@@ -281,7 +281,7 @@ function requests(input: Sources, branches: Map<string, string>, nodes: MapNode[
       id,
       path: pr.id,
       title: pr.title,
-      number: pr.github?.number ?? 0,
+      number: pr.platform?.number ?? 0,
       worktree,
       state: prState(pr),
       asOf,

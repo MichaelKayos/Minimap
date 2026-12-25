@@ -23,6 +23,9 @@ const SECTIONS: Partial<Record<SectionId, Component>> = {
   // Anbieter › Vorgaben (app-rahmen/86)
   providers: lazy(() => import('./SettingsProviderDefaults.vue')),
 
+  // Anbieter › Konten (mehrere-konten/06)
+  accounts: lazy(() => import('./SettingsAccounts.vue')),
+
   // Anbieter › Verbindungen und Diagnose (app-rahmen/86)
   connections: lazy(() => import('./SettingsProviderChecks.vue')),
 

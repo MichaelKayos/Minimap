@@ -11,11 +11,11 @@ type Access = (id: NativeSnapshot['providerId']) => (root: string, cwd: string) 
  * Skills ohne Session, gelten die Skills des Projekts eines anderen Anbieters.
  */
 export function nativeFolderCatalog(
-  providers: ReadonlyMap<NativeSnapshot['providerId'], NativeAgentProvider>,
+  providerFor: (id: NativeSnapshot['providerId']) => NativeAgentProvider | undefined,
+  all: () => NativeAgentProvider[],
   access: Access,
   files: ContextFiles | undefined
 ) {
-  const providerFor = (id: NativeSnapshot['providerId']) => providers.get(id)
   const permitted = (root: AbsolutePath, id: NativeSnapshot['providerId']) => access(id)(root, root)
   function folderFiles(root: AbsolutePath, id: NativeSnapshot['providerId']): Promise<NativeReply<EntryPath[]>> {
     if (!providerFor(id)) return Promise.resolve({ reason: 'unsupported' })
@@ -27,7 +27,7 @@ export function nativeFolderCatalog(
     const provider = providerFor(id)
     if (!provider) return Promise.resolve({ reason: 'unsupported' })
     if (!permitted(root, id)) return Promise.resolve({ reason: 'permission-required' })
-    const source = provider.projectSkills ? provider : [...providers.values()].find((item) => item.projectSkills)
+    const source = provider.projectSkills ? provider : all().find((item) => item.projectSkills)
     return source?.projectSkills?.(root) ?? Promise.resolve({ reason: 'unsupported' })
   }
 

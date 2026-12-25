@@ -39,3 +39,4 @@ Plan: [Wertstrom](../specs/wertstrom.md) · Entscheidungen 1 bis 5
 - Offen: Das letzte Kriterium. Kein Lauf mit echten Agenten, die Antworten waren gestellt. Darum bleibt das Ticket außerhalb der Prüfspalte.
 - Bekannte Grenzen: Freigabe jeder Phase vor dem ersten Hauptlauf (64), Hauptlauf löst sich nach Neustart oder Blockade von der Phase (66), Werte tippt ein Mensch ein (63). Alle in `docs/wertstrom/luecken.md`.
 - Abweichung von der Definition of Done: Der Nutzer hat den Merge nach grüner CI am 22.12.2026 beauftragt, obwohl das letzte Kriterium offen ist und `prove-pr-done` nicht lief.
+- 2026-12-23: Die Grenzen aus 63, 64 und 66 sind in [PR 335](https://github.com/MichaelKayos/Minimap/pull/335) behoben. Offen bleibt der Lauf mit echten Agenten.

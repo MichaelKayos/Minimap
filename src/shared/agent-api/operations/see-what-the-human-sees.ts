@@ -10,10 +10,10 @@ import { glanceSchema } from '../glance'
 import { viewSnapshotSchema, viewWindowSchema, windowReferenceSchema } from '../view'
 
 /** Die eigenen Gründe des Anwendungsfalls; `outside-scope` ist ein allgemeiner (Zugriff). */
-export const VIEW_REASONS = ['no-window'] as const
+const VIEW_REASONS = { 'no-window': 'absent' } as const
 
 /** Die Gründe nur des Blicks: Fenster im Tray oder minimiert, oder die Aufnahme scheiterte. */
-export const GLANCE_REASONS = ['window-hidden', 'capture-failed'] as const
+const GLANCE_REASONS = { 'window-hidden': 'absent', 'capture-failed': 'other' } as const
 
 const windowId = windowReferenceSchema.entries.windowId
 
@@ -25,7 +25,7 @@ export const viewWindows = defineOperation({
   needsApp: true,
   input: v.object({}),
   output: v.strictObject({ windows: v.array(viewWindowSchema) }),
-  reasons: [],
+  reasons: {},
   description:
     'Lists the Minimap windows of your environment, the most recently focused first, with their visibility ' +
     '(shown, unfocused, minimized, tray). Use a window id with view_show.'
@@ -55,7 +55,7 @@ export const viewCapture = defineOperation({
   image: true,
   input: v.object({ window: v.optional(windowId) }),
   output: glanceSchema,
-  reasons: [...VIEW_REASONS, ...GLANCE_REASONS],
+  reasons: { ...VIEW_REASONS, ...GLANCE_REASONS },
   description:
     'A PNG image of a Minimap window as the human sees it (long edge at most 1568 px), with the same view as ' +
     'view_show, the capture time and the image size. Without a window id, the most recently focused window of your ' +

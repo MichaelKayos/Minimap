@@ -109,6 +109,9 @@ export function createInboxCoordinator(parts: Parts) {
     if (closed) return unavailable
     const found = await resolveInboxRoot(parts, context)
     if ('reason' in found) return found
+    // Endete der Koordinator inzwischen, gäbe niemand eine jetzt gewonnene Leihe mehr zurück, und jeder nächste
+    // Koordinator dieses Prozesses bliebe ohne Schreibrecht.
+    if (closed) return unavailable
     const pending = election(found.value)
     const lease = await pending
     if ('reason' in lease) {

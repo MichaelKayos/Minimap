@@ -83,6 +83,12 @@ export const sessionMenuCommands = {
     keys: 'Enter',
     visible: (s) => inTree(s) || s.openable
   },
+  // Ein fester Tab; steht sie schon in einem, kommt dieser nach vorn (app-rahmen/92, Entscheidung 5).
+  'session-new-tab': {
+    title: (m) => m.tabs.openInNewTab,
+    visible: (s) => inTree(s) || s.openable,
+    enabled: (s) => s.openable
+  },
   'session-beside': { title: (m) => m.sidebar.menu.beside, visible: inTree, enabled: (s) => s.canOpenBeside },
   'session-right-sidebar': { title: (m) => m.sidebar.toRightSidebar, visible: (s) => !!s.canMoveToSidebar },
   'session-rename': {
@@ -169,6 +175,8 @@ export interface FeatureMenuState {
   startBlocked: string | undefined
   /** Im geöffneten Epic (workflow-board/50). */
   inOpenEpic: boolean
+  /** Ob es Fastlane trägt (workflows/87); `undefined` an einem eingestellten Feature, dort fehlt der Eintrag. */
+  fastlane?: boolean | undefined
   /** Wo die Karte in einer Liste steht, die sich ordnen lässt (workflow-board/61); sonst keine Einträge dafür. */
   place?: ListPlace | undefined
 }
@@ -213,6 +221,16 @@ export const featureMenuCommands = {
     reason: (_m, s) => s.startBlocked
   },
   'feature-edit': { title: (m) => m.workflow.features.menu.edit, section: 'edit' },
+  'feature-set-fastlane': {
+    title: (m) => m.workflow.features.menu.setFastlane,
+    visible: (s) => s.fastlane === false,
+    section: 'edit'
+  },
+  'feature-remove-fastlane': {
+    title: (m) => m.workflow.features.menu.removeFastlane,
+    visible: (s) => s.fastlane === true,
+    section: 'edit'
+  },
   'feature-epic': { title: (m) => m.workflow.features.menu.epic, enabled: configured, section: 'edit' },
   'feature-remove-from-epic': {
     title: (m) => m.workflow.features.menu.removeFromEpic,
@@ -290,6 +308,8 @@ export const shellMenuCommands = {
     title: (m, s) => (s.restartBlocked ? m.environment.terminal.reconnect : m.environment.shellClose.reopen),
     visible: (s) => s.ended
   },
+  // Wie bei einer Session (app-rahmen/92): ein fester Tab mit dem Terminal.
+  'shell-new-tab': { title: (m) => m.tabs.openInNewTab },
   'shell-rename': { title: (m) => m.environment.shell.rename },
   'shell-right-sidebar': { title: (m) => m.sidebar.toRightSidebar, visible: (s) => !!s.canMoveToSidebar },
   'shell-close': { title: (m) => m.environment.shellClose.close, enabled: (s) => !s.locked }
@@ -300,8 +320,16 @@ type ShellMenuCommandId = keyof typeof shellMenuCommands
 /** „Ordner ▾“ in der Titelzeile, unter den zuletzt geöffneten Ordnern (app-rahmen/29). */
 export const folderMenuCommands = {
   'folder-choose': { title: (m) => m.environment.titleBar.folder.openFolder },
-  'folder-start-page': { title: (m) => m.environment.titleBar.folder.startPage }
-} as const satisfies Group<string, void>
+  'folder-sandbox': { title: (m) => m.sandbox.create },
+  'folder-start-page': { title: (m) => m.environment.titleBar.folder.startPage },
+  // Nur im Fenster einer Sandbox (sandbox-projekt/08).
+  'folder-sandbox-remove': {
+    title: (m) => m.sandbox.removal.action,
+    visible: (s) => s.sandbox,
+    section: 'remove',
+    danger: true
+  }
+} as const satisfies Group<string, { sandbox: boolean }>
 
 export type FolderMenuCommandId = keyof typeof folderMenuCommands
 

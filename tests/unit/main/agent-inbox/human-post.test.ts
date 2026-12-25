@@ -31,7 +31,14 @@ function fixture() {
   }
   const live = vi.fn().mockReturnValue(true)
   const post = (
-    patch: Partial<{ threadId: string; replyTo: string; mode: 'addressed'; idempotencyKey: string; to: string[] }>
+    patch: Partial<{
+      threadId: string
+      replyTo: string
+      mode: 'addressed'
+      idempotencyKey: string
+      to: string[]
+      priority: 'urgent'
+    }>
   ) => postFromInbox({ context, writer, coordinator, snapshot: data, live }, { ...input, mode: 'addressed', ...patch })
   return { post, coordinator, writer, live, thread, data }
 }
@@ -45,6 +52,15 @@ describe('Veröffentlichung aus dem Desktop', () => {
       expect.any(Function)
     )
     expect(writer.create).not.toHaveBeenCalled()
+  })
+  it('gibt die gewählte Priorität weiter', async () => {
+    const { post, coordinator } = fixture()
+    await post({ priority: 'urgent' })
+    expect(coordinator.publish).toHaveBeenCalledWith(
+      context,
+      expect.objectContaining({ priority: 'urgent' }),
+      expect.any(Function)
+    )
   })
   it('verknüpft eine explizite Antwort und verweigert ein fremdes Ziel', async () => {
     const { post, coordinator } = fixture()
@@ -105,7 +121,7 @@ describe('Veröffentlichung aus dem Desktop', () => {
         until
       }
     }
-    appData.readChecked = () => ({
+    appData.read = () => ({
       ok: true,
       value: { [id]: { trust: 'approval', entries: [{ connectionId: 'test', grant }] } }
     })

@@ -41,7 +41,7 @@ type Caller =
 ```
 
 - **Minimap-Agent ohne Session:** Das Mini-Brain ruft Operationen direkt am Tor, mit `agentId` und ohne `sessionId` ([minimap-agenten.md](../../agents-actors-and-personas/specs/minimap-agenten.md)). **Eine Freigabe hängt am Agenten und an der Umgebung**, nicht an einer Session. Alle Sessions des Agenten erben sie. Fremde Agenten haben keine `agentId`, für sie gilt D3.
-- **Minimap-Agent in einer Session:** Minimap setzt in jede Session, die es startet (Terminal, nativ, Codex), ein Token je Session, `MINIMAP_AGENT_TOKEN`. Das Token ist an Agent, Session und Umgebung gebunden, wie das Token des Studios (design-studio/24). CLI und stdio-MCP lesen es aus der Umgebung, HTTP-MCP als Kopfzeile. Endet oder wechselt die Session, ist das Token ungültig. Damit sind CLI und MCP für denselben Agenten **dieselbe Identität**.
+- **Minimap-Agent in einer Session:** Minimap setzt in jede Session, die es startet (Terminal, nativ, Codex), ein Token je Session, `MINIMAP_AGENT_TOKEN`. Das Token ist an Agent, Session und Umgebung gebunden, wie das Token des Studios (design-studio/24). CLI und stdio-MCP lesen es aus der Umgebung, HTTP-MCP als Kopfzeile. Endet oder wechselt die Session, ist das Token ungültig. Das Token eines Laufs, den Minimap selbst führt (Claude nativ, Codex), gilt dazu nur aus seiner Umgebung samt ihren Worktrees, für die Operationen der Interaktionsseiten nur aus seinem Arbeitsordner; ein Aufruf aus einem anderen Ordner ist `outside-scope` (agenten-zugriff/25). Damit sind CLI und MCP für denselben Agenten **dieselbe Identität**.
 - **Fremder Agent:** kommt mit dem Token des Rechners (`MINIMAP_MCP_TOKEN`) und ist nur „extern“. Name (`clientInfo`, `--client`) und Ordner behauptet er selbst. Eine Freigabe kann an ihm nicht wie an einer Session hängen, weil ein CLI-Aufruf nach einer Antwort endet. Varianten in D3.
 - **Mensch an der eigenen Shell** mit `minimap view show`: Minimap kann ihn nicht von einem Agenten in derselben Shell unterscheiden. Er gilt als extern.
 
@@ -143,7 +143,19 @@ Ohne `--json` zeigt die CLI die Textfassung, die auch das MCP-Werkzeug neben `st
 | `view.windows` | `minimap view windows` | `view_windows` | view | read | ja |
 | `view.show` | `minimap view show [--window <id>]` | `view_show` | view | read | ja |
 | `view.capture` | `minimap view capture [--window <id>] --out <datei>\|-` | `view_capture` | see | read | ja |
+| `open.view` | `minimap open view --view <ansicht> …` | `open_view` | control | navigate | ja |
+| `open.file` | `minimap open file --file <pfad> [--line <n>]` | `open_file` | control | navigate | ja |
+| `open.session` | `minimap open session --session <id>` | `open_session` | control | navigate | ja |
+| `open.ticket` | `minimap open ticket --ticket <pfad>` | `open_ticket` | control | navigate | ja |
+| `go.back` | `minimap go back` | `go_back` | control | navigate | ja |
+| `view.highlight` | `minimap view highlight --file <pfad> [--line <n>] \| --ticket <pfad> \| --session <id>` | `view_highlight` | control | navigate | ja |
+| `autopilots.events` | `minimap autopilots events` | `autopilots_events` | view | read | ja |
+| `autopilots.list` | `minimap autopilots list` | `autopilots_list` | view | read | ja |
+| `autopilots.propose` | `minimap autopilots propose --name <text> (--template <id> \| --workflow <id>) [--trigger <json>] [--parallel <n>] [--proposal <id>]` | `autopilots_propose` | control | write | ja |
+| `autopilots.withdraw` | `minimap autopilots withdraw --proposal <id>` | `autopilots_withdraw` | control | write | ja |
 | `view.watch` (später) | `minimap view watch` (Zeilen, bis Abbruch) | Benachrichtigung `notifications/resources/updated` an einer Ressource `minimap://view` | view | read | ja |
+
+`autopilots.*` gehört zum Anwendungsfall „Einen Autopiloten vorschlagen“ (workflows/78, [docs/workflows.md](../../../docs/workflows.md#vorschläge-von-agenten)): Ein Vorschlag wirkt nicht, einschalten kann nur ein Mensch.
 
 ### Daten
 
@@ -203,7 +215,7 @@ $ echo $?
 
 | Nr. | Anwendungsfall | Bereich der Kennungen | Bemerkung |
 | --- | --- | --- | --- |
-| 2 | Dem Menschen etwas zeigen | `show.*` (öffnen, markieren, zurück) | Bisher Ticket 10 „Steuern“, Entscheidungen E1, E5 |
+| 2 | Dem Menschen etwas zeigen | `open.*`, `go.back`, `view.highlight` | Gebaut mit Ticket 10 „Steuern“, Entscheidungen E1, E5 |
 | 3 | Überblick über die Arbeit | `sessions.list`, `sessions.show`, `board.show` | nur lesen |
 | 4 | Tickets pflegen | `tickets.*` | Wirkung, eigene Stufe; nutzt `files.update` |
 | 5 | Mit Agenten sprechen | `agents.*`, `chats.*` | geht in der Inbox auf (12 Werkzeuge heute) |

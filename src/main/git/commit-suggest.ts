@@ -8,6 +8,7 @@
  */
 import type path from 'node:path'
 import type { AbsolutePath } from '../../shared/brands'
+import type { ProjectStop } from '../../shared/cli-calls/types'
 import {
   buildCommitSuggestPrompt,
   cleanSuggestedMessage,
@@ -21,17 +22,18 @@ import type { PromptTextOf } from '../../shared/prompts/text-of'
 import { pathRulesFor } from '../platform'
 import { isWorktreeGitDir } from '../../shared/git/repo-path'
 import { folderKey, type PathPlatform } from '../../shared/path-containment'
-import type { CliCallReason } from '../../shared/cli-calls/types'
-import type { CliCalls } from '../ports/agent-cli'
-import type { ClaudePrintResult } from '../ports/claude-cli'
+import type { StartRefusal } from '../../shared/cli-calls/types'
+import type { AgentCliResult, CliCalls } from '../ports/agent-cli'
 import type { GitBarCli } from '../ports/git-cli'
 import type { GitFiles } from '../ports/git-files'
+
+type Calls = Pick<CliCalls, 'pipes' | 'start'>
 
 interface CommitSuggestParts {
   cli: Pick<GitBarCli, 'stagedDiff'>
   files: GitFiles
-  /** Der Startdienst; ohne Pipes kein Vorschlag (`claude-missing`). */
-  calls?: Pick<CliCalls, 'pipes' | 'start'> | undefined
+  /** Der Startdienst im Standardkonto des Ordners (mehrere-konten/08); ohne Pipes kein Vorschlag (`claude-missing`). */
+  calls?: ((folder: AbsolutePath) => Calls | { reason: ProjectStop } | undefined) | undefined
   /** Die Texte des Katalogs der Prompts in der Sprache der App (cli-aufrufe/22). */
   promptText: PromptTextOf
   platform: PathPlatform
@@ -42,7 +44,7 @@ interface CommitSuggestParts {
 
 const fail = (reason: CommitSuggestReason): CommitSuggestOutcome => ({ ok: false, reason })
 
-type StartReason = Extract<ClaudePrintResult, { reason: string }>['reason'] | CliCallReason
+type StartReason = Extract<AgentCliResult, { reason: string }>['reason'] | StartRefusal
 
 /** Ein Grund des Starts als Grund des Vorschlags; einer des Startdiensts (`program-missing`) wie ein fehlendes Claude. */
 function mapPrintReason({ reason }: { reason: StartReason }): CommitSuggestReason {
@@ -74,13 +76,13 @@ export function createCommitSuggest(parts: CommitSuggestParts) {
     return diffRun.stdout.trim() === '' ? fail('nothing-staged') : diffRun.stdout
   }
 
-  async function runInRepo(repo: string, signal: AbortSignal): Promise<CommitSuggestOutcome> {
+  async function runInRepo(calls: Calls, repo: string, signal: AbortSignal): Promise<CommitSuggestOutcome> {
     const diff = await stagedDiff(repo, signal)
     if (typeof diff !== 'string') return diff
 
     let collected = ''
     const input = { kind: 'stdin-text', value: buildCommitSuggestPrompt(diff, parts.promptText) } as const
-    const result = await parts.calls!.start(
+    const result = await calls.start(
       'claude.commit-suggestion',
       { values: {}, input },
       { cwd: repo, deadline: now() + timeoutMs, signal },
@@ -99,7 +101,9 @@ export function createCommitSuggest(parts: CommitSuggestParts) {
 
   /** Schlägt eine Commit-Nachricht für die vorgemerkten Änderungen im Ordner vor. */
   async function suggest(folder: AbsolutePath, page: number, requestId: number): Promise<CommitSuggestOutcome> {
-    if (!parts.calls?.pipes) return fail('claude-missing')
+    const calls = parts.calls?.(folder)
+    if (calls && 'reason' in calls) return fail(calls.reason)
+    if (!calls?.pipes) return fail('claude-missing')
     const key = folderKey(folder, parts.platform)
     if (busy.has(key)) return fail('busy')
     busy.add(key)
@@ -109,7 +113,7 @@ export function createCommitSuggest(parts: CommitSuggestParts) {
     try {
       const root = await checkoutRoot(folder)
       if (root === 'no-repo' || root === 'worktree') return fail(root)
-      return await runInRepo(root, controller.signal)
+      return await runInRepo(calls, root, controller.signal)
     } catch {
       return fail('failed')
     } finally {

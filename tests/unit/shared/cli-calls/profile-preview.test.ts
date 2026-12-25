@@ -77,16 +77,16 @@ describe('Profile in der Vorschau (cli-aufrufe/29)', () => {
   })
 
   it('der Aufruf eines Profils trägt die Abweichung; ohne Profil bleibt er wie bisher', () => {
-    const preview = previewCall('claude.chat', loosened, undefined, { id: 'workspace' })
+    const preview = previewCall('claude.chat', loosened, { id: 'workspace' })
     if ('reason' in preview) throw new Error(preview.reason)
     expect(preview.args[preview.args.indexOf('--permission-mode') + 1]).toBe('bypassPermissions')
     expect(preview.args).not.toContain('--restricted')
-    const turn = previewCall('claude.turn', {}, undefined, { id: 'full' })
+    const turn = previewCall('claude.turn', {}, { id: 'full' })
     if ('reason' in turn) throw new Error(turn.reason)
     expect(turn.args[turn.args.indexOf('--permission-mode') + 1]).toBe('dontAsk')
     expect(turn.args.join(' ')).toContain('"permissions":"<permissions>"')
     expect(previewCall('claude.chat', loosened)).toMatchObject({ args: expect.arrayContaining(['<permission-mode>']) })
-    expect(previewCall('claude.turn', {}, undefined, { id: 'approval' })).toEqual({ reason: 'value-invalid' })
+    expect(previewCall('claude.turn', {}, { id: 'approval' })).toEqual({ reason: 'value-invalid' })
   })
 
   it('jede Folge hat einen Text in de und en', () => {

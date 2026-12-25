@@ -22,6 +22,10 @@ appendFileSync(join(claudeDir, 'fake-calls.jsonl'), `${JSON.stringify(process.ar
 const readAgents = () => (existsSync(agentsFile) ? JSON.parse(readFileSync(agentsFile, 'utf8')) : [])
 const writeAgents = (agents) => writeFileSync(agentsFile, JSON.stringify(agents, null, 2))
 
+/** Angehalten: ohne Prozess und Status. Eine fertige Session bleibt dabei `done`, jede andere wird `stopped`. */
+const isStopped = ({ state, status, pid }) =>
+  state === 'stopped' || (state === 'done' && status === undefined && pid === undefined)
+
 function writeJob(agent, state) {
   const folder = join(claudeDir, 'jobs', agent.id)
   mkdirSync(folder, { recursive: true })
@@ -48,7 +52,7 @@ if (args.slice(-3).join(' ') === 'auth status --json') {
   process.stdout.write(JSON.stringify({ loggedIn: true, authMethod: 'claude.ai' }))
 } else if (command === 'agents' && rest[0] === '--json') {
   // Wie in agents.json und agents-all.json: Gestoppte nur mit --all.
-  const agents = readAgents().filter((agent) => rest.includes('--all') || agent.state !== 'stopped')
+  const agents = readAgents().filter((agent) => rest.includes('--all') || !isStopped(agent))
   process.stdout.write(`${JSON.stringify(agents, null, 2)}\n`)
 } else if (command === 'attach' && rest[0] === '--help') {
   process.stdout.write(sample('attach-help.stdout.txt'))
@@ -75,7 +79,7 @@ if (args.slice(-3).join(' ') === 'auth status --json') {
       .replace(' · Aufnahme', name ? ` · ${name}` : '')
   )
 } else if (command === 'attach') {
-  const agent = readAgents().find((known) => known.id === rest[0] && known.state !== 'stopped')
+  const agent = readAgents().find((known) => known.id === rest[0] && !isStopped(known))
   if (!agent) fail(`No background session ${rest[0]}.`)
   const input = join(claudeDir, `fake-input-${agent.id}`)
   writeFileSync(input, '')
@@ -101,9 +105,10 @@ if (args.slice(-3).join(' ') === 'auth status --json') {
   const agent = agents.find((known) => known.id === rest[0])
   if (!agent) fail(`No background session ${rest[0]}.`)
   if (command === 'stop') {
-    agent.state = 'stopped'
+    if (agent.state !== 'done') agent.state = 'stopped'
     delete agent.status
-    writeJob(agent, 'stopped')
+    delete agent.pid
+    writeJob(agent, agent.state)
     writeAgents(agents)
   } else writeAgents(agents.filter((known) => known !== agent))
 } else {

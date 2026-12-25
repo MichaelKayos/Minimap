@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, useTemplateRef, watch, type FunctionalComponent } from 'vue'
 import type { Session } from '../../../../shared/session'
-import { useItemDetail } from '../../composables/use-item-detail'
+import { useShowAlone } from '../../composables/use-show-alone'
 import { useMessages } from '../../composables/use-i18n'
 import { useRightDraft } from '../../composables/use-right-draft'
 import { useShownBuild } from '../../composables/use-shown-build'
@@ -41,7 +41,7 @@ const aside = computed(() => (bar.value ? undefined : slots.pageAside(mainView.p
 const drag = useDragStore()
 const shells = useShellsStore()
 const terminals = useTerminalsStore()
-const { focus } = useItemDetail()
+const { focus } = useShowAlone()
 const t = useMessages()
 // Auch geschlossen eingehängt: Die Titelzeile zeigt dann einen Entwurf hier am Schalter (M15, D53).
 useRightDraft()

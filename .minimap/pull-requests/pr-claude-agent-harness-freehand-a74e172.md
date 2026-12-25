@@ -2,30 +2,32 @@
 schema_version: 3
 id: "pr-claude-agent-harness-freehand-a74e172"
 title: "Epic Agent Harness mit Bereichen und Tickets"
-stage: "refinement"
+stage: "in-review"
 claim:
-  status: "open"
-  since: null
+  status: "claimed"
+  since: "2026-12-23T09:54:59.291Z"
 collaborators: []
 blocked_by: []
 arbeitsstand: null
 branch: "claude/agent-harness-freehand-b64312"
 base: "main"
-worktree: null
+worktree: ".claude/worktrees/claude-agent-harness-freehand-b64312"
 created_at: "2026-12-18T08:45:21Z"
-updated_at: "2026-12-21T08:07:39.327Z"
+updated_at: "2026-12-23T13:19:39.181Z"
 github:
   number: 115
   url: "https://github.com/MichaelKayos/Minimap/pull/115"
   node_id: "PR_kwDOWAAyNc8AAAABX-TRSQ"
   state: "open"
-  draft: true
+  draft: false
   author: "Luis85"
-  assignees: []
+  assignees:
+    - "Luis85"
   labels:
-    - "stage:refinement"
+    - "claimed"
+    - "stage:in-review"
   milestone: null
-  head_sha: "4e0dd469a4cbaa1cbc97fce7e49cd933896f9bdd"
+  head_sha: "799c95c269729bc89bc68dd93cccce6407b655bb"
   head_repository: "MichaelKayos/Minimap"
   cross_repository: false
   maintainer_can_modify: false
@@ -36,84 +38,91 @@ github:
   review_requests: []
   reviews: []
   checks:
-    passing: 13
+    passing: 19
     failing: 0
-    pending: 0
-    skipped: 18
+    pending: 6
+    skipped: 19
     failing_names: []
-  additions: 3485
-  deletions: 15
-  changed_files: 63
-  commits: 21
+  additions: 9820
+  deletions: 478
+  changed_files: 242
+  commits: 100
   comments: 1
   closing_issues: []
   created_at: "2026-12-18T08:45:21Z"
-  updated_at: "2026-12-21T08:07:37Z"
+  updated_at: "2026-12-23T13:19:35Z"
   closed_at: null
   merged_at: null
   merged_by: null
-  synced_at: "2026-12-21T08:07:39.327Z"
+  synced_at: "2026-12-23T13:19:39.181Z"
 ---
 
 # Epic Agent Harness mit Bereichen und Tickets
 
-`pr-claude-agent-harness-freehand-a74e172` · [#115](https://github.com/MichaelKayos/Minimap/pull/115) · Stufe: refinement
+`pr-claude-agent-harness-freehand-a74e172` · [#115](https://github.com/MichaelKayos/Minimap/pull/115) · Stufe: in-review
 
-## Summary
+## Worum es geht
 
-Neues Epic **Agent Harness**: Minimap trägt den Harness der Agenten rund um die Schleifen der Anbieter. Nur Specs und Tickets, kein Code.
+Sieben Verbesserungen an Autopilot, Workflows und Sicherheit, dazu die Grundsätze für den Umgang mit dem Harness der Agenten. Autopilot-Läufe haben jetzt eine Zeitgrenze, Autopilot und Workflows starten dasselbe Ticket nicht mehr doppelt, und Geheimnisse stehen nicht mehr im Klartext in Fehlerausgaben.
 
-```diff
- .minimap/workflow.json
-+  epic agent-harness
- .scratch/
-+├── agent-harness/          # Grundsätze, Ebenen T/N/M/H, Zuständigkeit je Anliegen, Tickets 01–07
-+│   └── research/freehand/  # was Minimap von FreeHand übernehmen kann
-+├── agentenwerkzeuge/       # Werkzeuge, die Agenten bauen und teilen (01 Spike, 02 Grilling, 03 Register)
-+├── laufgrenzen/            # Grenzen für unbeaufsichtigte Läufe, Zugangsdaten-Filter, Laufausgänge zählen
-+├── harness-evaluation/     # Prüfstand, laut Recherche später
- ├── always-on-agents/spec.md   # epic → agent-harness; Q28 für unbeaufsichtigte Läufe wieder offen
- └── session-templates/issues/
-+    └── 13-knappe-vorlage-fuer-eigene-setups.md   # FreeHand-artige Vorlage, wählbar, nie Standard
-```
+Der Plan ist mit allen Entscheidungen seit dem 18. Dezember abgeglichen: Das Epic „Agent Harness“ ist aufgelöst, der Bereich `agent-harness` bleibt als Ort der Grundsätze H1 bis H7.
 
-Grundlage ist eine Feature-Discovery-Recherche (ITER-01, sieben Perspektiven, kritisches Review in zwei Runden). Empfehlung: **umformen, Zuversicht niedrig**. Je Anliegen ein zuständiger Bereich statt eines eigenen Harness-Layers. Zuerst Grenzen für unbeaufsichtigte Läufe und ein Filter für geerbte Zugangsdaten, Werkzeuge von Agenten nur deklarativ. Laufereignisse, Prüfstand und Wahl per Verhaltensbaum kommen später. Das Dossier liegt lokal unter `docs/research/` und ist nicht versioniert.
+## Tickets
 
-Alle Tickets sind `needs-triage`. Schnitt und Prüftiefen sind Vorschläge.
+- `.scratch/workflows/issues/28-ein-ticket-anspruch-fuer-autopilot-und-workflow-ausloeser.md`: Nachprüfen
+- `.scratch/always-on-agents/issues/29-geheimnisse-in-der-fehlerausgabe-des-autopiloten.md`: Nachprüfen
+- `.scratch/security/issues/12-umgebung-gestarteter-sessions-zwei-lecks.md`: Nachprüfen
+- `.scratch/agent-inbox/issues/59-gemeinsame-funktion-fuer-zustellung-genau-einmal.md`: Nachprüfen
+- `.scratch/laufgrenzen/issues/05-zeitgrenze-fuer-autopilot-laeufe.md`: Nachprüfen
+- `.scratch/laufgrenzen/issues/04-zaehlprotokoll.md`: Nachprüfen
+- `.scratch/workflows/issues/27-gemeinsames-schema-fuer-bestaetigung.md`: Nachprüfen
+- `.scratch/session-templates/issues/13-knappe-vorlage-fuer-eigene-setups.md`: gebaut; Kriterium 3 wartet auf harness-evaluation/02
 
-## Evidence
+Neu für später: `native-agent-sessions/102` (Seite „Harness-Details“ umbenennen), `workflows/83` (Anspruch bei `ticket.*`-Ereignissen), `laufgrenzen/06` (Zählprotokoll auswerten). Zurückgestellt: `workflows/24`, `native-agent-sessions/101`. Überholt: `agentenwerkzeuge/03` und `04`.
 
-- **Before:** kein Epic; Harness-Anliegen verteilt auf rund zehn Bereiche, Laufgrenzen dreifach gefragt (laufgrenzen/01, workflows/14, agents-actors-and-personas/48).
-  **After:** `.minimap/workflow.json` parst; alle relativen Links der neuen und geänderten Specs und Tickets lösen auf; die Zuständigkeitstabelle in `agent-harness/spec.md` nennt je Anliegen einen Bereich, laufgrenzen verweist auf die vorhandenen Budgetmodelle statt ein viertes festzulegen.
+## Änderungen
 
-## Merge Danger
+- **Zeitgrenze je Lauf** (`src/shared/autopilot/run-clock.ts`, `run-limit.ts`, `src/main/autopilot/time-limit.ts`): ab Werk 120 Minuten Arbeitszeit, Wartezeit zählt nicht. Sie gilt auch bei ausgeschaltetem Autopilot, solange ein Lauf arbeitet und ein Fenster offen ist. Ein Lauf auf *braucht dich* wird nicht gestoppt. Nach drei Grenzstopps in Folge hält der Autopilot an. CLI: `--time-limit`.
+- **„Erneut starten“** funktioniert auch mit ungespeicherten Änderungen im Worktree; bei auseinandergelaufenem Branch lehnt es mit diesem Wort ab.
+- **Ein Anspruch je Ticket** (`src/main/ports/ticket-claims.ts`): Autopilot und Ticket-Auslöser der Workflows fragen dieselbe Stelle, auch nach anderen Rechnern (ADR 0029) und einem Autopiloten ohne Fenster (ADR 0030).
+- **Geheimnisse** (`src/shared/util/credentials.ts`): maskiert vor dem Schreiben und beim Lesen, ein Satz Muster für beide Masken.
+- **Kennungen fremder Claude-Sessions** (`src/shared/cli-calls/foreign-session.ts`) erben gestartete Agenten nicht mehr; Anmeldungen bleiben.
+- **Zählprotokoll** `autopilot-run-counts.json`: Wochensummen ohne Inhalte, noch ohne Anzeige.
+- Gemeinsame Zustellfunktion der Inbox (`src/shared/util/delivery-receipt.ts`), Bestätigung der Workflows (`src/shared/workflows/confirmation.ts`), Vorlage „Knapp“.
+- Doku: `docs/workflows.md`, `docs/user-flows.md`, `docs/architecture.md`, `GLOSSARY.md`, Specs. Budget des Einstiegs auf 896000 Bytes angehoben (`main`: 893600).
 
-**Door:** two-way
+## Prüfung
 
-Nur Markdown und ein neuer Eintrag in `.minimap/workflow.json`. `always-on-agents` wechselt vom Epic `agentic-development` zu `agent-harness`; Q28 ist dort als wieder offen markiert.
+- [ ] `npm run check:fast` (lokal nicht durchgelaufen: Arbeitsspeicher reicht nicht; die betroffenen Tests liefen einzeln, der Rest in der CI)
+- [x] `node tests/e2e/run.mjs --affected` (in der CI unter Linux)
+- [x] `npm run quality:change`: Exit 0, kein neuer Befund
+- [ ] `CI grün` auf dem letzten Commit (Stand siehe Pull Request auf GitHub)
+- [ ] Regeln aus `DEFINITION_OF_DONE.md` erfüllt oder unten begründet
 
-**Blast Radius:** Board
+Fünf unabhängige Reviews (Kriterien, Zusammenspiel, Projektregeln, Abgleich mit `main`, Korrekturen); alle schweren Befunde sind behoben.
 
-Der Autopilot-Bereich erscheint unter dem neuen Epic. Offene Punkte: `always-on-agents/07` und `workflows/14` sind freigegeben, stehen aber noch auf `ready-for-agent`; nicht geändert.
+## Von Hand prüfen
 
-## Bezug zu #280 (Agenten-Zugriff)
+- Autopilot-Dialog: „an Grenze gestoppt · Zeit“ in Rot unter „Hängengeblieben“, mit „Erneut starten“
+- Minimap aus einer Claude-Session starten, dort ein Terminal und eine Session mit `claude --bg` öffnen: `CLAUDE_CODE_SESSION_ID`, `CLAUDE_CODE_MESSAGING_SOCKET` und `CLAUDE_CODE_MESSAGING_TOKEN` fehlen in deren Umgebung
+- Vorlage „Knapp“ im Vorlagendialog eines Tickets: wählbar und nicht vorgewählt
 
-Damit nichts doppelt gebaut wird, ist je Anliegen ein Besitzer festgehalten (Zeilen „Bezug“/„Abgrenzung“ in den Tickets, Gegenstück in `.scratch/agenten-zugriff/spec.md` von #280):
+## Offen
 
-| Anliegen | Besitzer | Anderer Teil |
-| --- | --- | --- |
-| Werkzeuge in nativen Claude-Sessions, `--safe-mode` | agentenwerkzeuge/04 hier | #280 (agenten-zugriff/11) gibt `minimap` über `--mcp-config` und wartet auf 04: Spike 01 zeigt, dass `--safe-mode` den Server weglässt |
-| Register der Werkzeuge | #280 (ADR 0034, Katalog der Agenten-API) für Minimaps eigene | agentenwerkzeuge/03 nur für gebaute und fremde |
-| Recht eines Werkzeugs | agentenwerkzeuge/02 | rechnet mit der Stufe des Aufrufers aus #280 |
-| Verhaltensmodell, H2 | agent-harness H2 hier | #280 schlägt in M4 eine Erweiterung vor, Entscheidung in aap/69 |
-| Umgebung gestarteter Sessions | security/11 | #280 trägt `MINIMAP_AGENT_TOKEN`, `MINIMAP_CLIENT_TOKEN`, `MINIMAP_AGENT_DOOR` in `ENV_HANDOFFS` ein |
-| Identität | aap/68 | `Caller` aus #280 ist ein gebauter Verbraucher |
-| „Harness“ | dieser PR (das Ganze) | #280 nennt sein Modul `agents/thought` |
-
+- Schläft der Rechner während eines Laufs, zählt diese Zeit gegen die Grenze.
+- Beginnen zwei Rechner gleichzeitig, können beide dasselbe Ticket starten (ADR 0029 nimmt das in Kauf). Auslöser auf allgemeine Ereignisse beanspruchen kein Ticket (`workflows/83`).
+- #333 und #335 ändern teils dieselben Dateien; wer zuletzt gemergt wird, löst Konflikte.
+- Nicht erkannt werden beim Maskieren unter anderem `--password x` und rein alphabetische Werte hinter `name:`.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
 ## Übergaben
+
+## Kommentare
+
+- 2026-12-23 · Luis85 · Fortgesetzt: in-review, main gemergt und gepusht, danach Prüfung von Hand (laufgrenzen/05, security/12), Blocker: keine, Rückmeldung: noch nicht
+- 2026-12-24 · Luis85 · main erneut gemergt (19 Konflikte, dazu #342 und #347), Gegenprobe zu security/12 wiederholt; Auftrag: bei grüner CI mergen
+- 2026-12-24 · Luis85 · main nach #267 (mehrere-konten) gemergt, 14 Konflikte: Zeitgrenze und Kontolimit nebeneinander
 
 ## Kommentare auf GitHub
 

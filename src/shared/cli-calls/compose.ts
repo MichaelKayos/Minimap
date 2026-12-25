@@ -1,16 +1,19 @@
 /**
  * Die Zusammensetzung eines Aufrufs (cli-aufrufe/02, ADR 0045): rein, für Start und Vorschau dieselbe. Folge:
  * Protokolleinträge und Richtlinieneinträge (Vorgabe oder Abweichung), die Abbildung des gewählten Profils
- * (cli-aufrufe/28) und die Werte je Aufruf in der Folge des Katalogs, dann Zusatzargumente (mit gefüllten
- * Vorlagenvariablen auf jedem Weg, cli-aufrufe/35, Q26); Umgebung aus Zusatzvariablen und zuletzt Protokollvariablen, damit keine
- * Zusatzvariable sie verdeckt. Ergebnis `CallPlan` oder ein Grund, nie eine Ausnahme.
+ * (cli-aufrufe/28), die Werte je Aufruf in der Folge des Katalogs und auf ihnen die Regel eines unbeaufsichtigten Wegs
+ * (`CallPath.unattended`, cli-aufrufe/54), dann Zusatzargumente (mit gefüllten
+ * Vorlagenvariablen auf jedem Weg, cli-aufrufe/35, Q26); Umgebung aus den Variablen des Worktrees, darüber die
+ * Zusatzvariablen und zuletzt die Protokollvariablen, damit keine sie verdeckt (cli-aufrufe/52). Ergebnis `CallPlan` oder ein Grund, nie eine Ausnahme.
  */
 import type { Refused } from '../file-problem'
 import { CLI_CALL_PATHS, cliCallPath } from './catalog'
 import { profileOverridesProblem, effectiveProfile } from './profile-overrides'
+import { isConfigFolderVariable } from './config-folder'
+import { layeredVariables } from './environment'
 import { extraArgsProblem } from './extras'
 import { fillExtras } from './template'
-import { hasNul, valueProblem } from './values'
+import { hasNul, textValue, valueProblem } from './values'
 import { isRecord } from '../util/as-object'
 import type { ComposedInput } from '../prompts/compose'
 import type { CallEntry, CallPath, CallPlan, CallValue, CliCallReason, PathOverrides, PerCall } from './types'
@@ -88,11 +91,24 @@ function applyProfile(
   return values ? applyValues(byId, effective, values) : 'value-invalid'
 }
 
-/** Der wirksame Wert je Eintrag: Vorgabe, Abweichung (nur `policy`), Profil oder Wert je Aufruf (nur `call`). */
+/** Wendet die Regel eines unbeaufsichtigten Wegs auf den wirksamen Modus an; andere Wege bleiben, wie sie sind. */
+function applyUnattended({ unattended }: CallPath, effective: Effective, hiddenModes: readonly string[] = []) {
+  const mode = unattended && textValue(effective.get(unattended.entry))
+  if (!unattended || mode === undefined) return
+  const { never, hidden } = unattended
+  const allowed = Object.hasOwn(never, mode) ? never[mode]! : mode
+  const value = hiddenModes.includes(allowed) && Object.hasOwn(hidden, allowed) ? hidden[allowed]! : allowed
+  effective.set(unattended.entry, { value })
+}
+
+/**
+ * Der wirksame Wert je Eintrag: Vorgabe, Abweichung (nur `policy`), Profil oder Wert je Aufruf (nur `call`), zuletzt die
+ * Regel eines unbeaufsichtigten Wegs.
+ */
 function effectiveValues(
   path: CallPath,
   overrides: PathOverrides,
-  perCall: Pick<PerCall, 'values' | 'profile'>,
+  perCall: Pick<PerCall, 'values' | 'profile' | 'hiddenModes'>,
   input?: ComposedInput
 ): Composed<Effective> {
   const byId = new Map(path.entries.map((entry) => [entry.id, entry]))
@@ -102,12 +118,10 @@ function effectiveValues(
     applyProfile(byId, effective, path, overrides, perCall.profile) ??
     applyValues(byId, effective, perCall.values)
   if (problem) return refuse(problem)
+  applyUnattended(path, effective, perCall.hiddenModes)
   for (const entry of path.entries) if (entry.takes) effective.set(entry.id, takenValue(entry, input))
   return [...effective.values()].some(hasNul) ? refuse('value-invalid') : effective
 }
-
-const text = (value: CallValue | undefined): string | undefined =>
-  typeof value === 'object' && typeof value.value === 'string' ? value.value : undefined
 
 /**
  * Legt einen Wert unter seinen Namen; ein Punkt trennt Ebenen (`permissions.ask`). Zwei Einträge mit demselben
@@ -129,7 +143,7 @@ function settingsJson(path: CallPath, effective: Map<string, CallValue>): Compos
   const settings: Record<string, unknown> = {}
   for (const entry of path.entries) {
     if (entry.kind !== 'settings-key') continue
-    const value = text(effective.get(entry.id))
+    const value = textValue(effective.get(entry.id))
     if (value === undefined) continue
     try {
       place(settings, entry.name, JSON.parse(value))
@@ -152,7 +166,7 @@ function flagArgs(entry: CallEntry, value: CallValue | undefined, settings: stri
 
 /** Codex `-c name=wert`: der Wert steht schon als JSON-Text im Eintrag. */
 function configArgs(entry: CallEntry, value: CallValue | undefined): string[] {
-  const json = text(value)
+  const json = textValue(value)
   return json === undefined ? [] : ['-c', entry.name + '=' + json]
 }
 
@@ -162,10 +176,19 @@ function rpcValues(path: CallPath, effective: Map<string, CallValue>): Record<st
   if (!entries.length) return undefined
   return Object.fromEntries(
     entries.flatMap((entry) => {
-      const value = text(effective.get(entry.id))
+      const value = textValue(effective.get(entry.id))
       return value === undefined ? [] : [[entry.name, value]]
     })
   )
+}
+
+/** Was auf stdin geht: die Zeilen der Einträge `stdin`, dann die Eingabe; nimmt ein Eintrag die Eingabe, nichts davon. */
+function stdinText(path: CallPath, effective: Map<string, CallValue>, input: string): string {
+  const lines = path.entries.flatMap((entry) => {
+    const line = entry.kind === 'stdin' ? textValue(effective.get(entry.id)) : undefined
+    return line === undefined ? [] : [line + '\n']
+  })
+  return lines.join('') + (path.entries.some((entry) => entry.takes === 'input') ? '' : input)
 }
 
 /** Die Argumente der Einträge; die Eingabe (`takes: 'input'`) steht hinten, nach den Zusatzargumenten. */
@@ -178,7 +201,7 @@ function entryArgs(path: CallPath, effective: Map<string, CallValue>): Composed<
     if (entry.kind === 'config') head.push(...configArgs(entry, effective.get(entry.id)))
     if (entry.kind !== 'flag' && entry.kind !== 'argument') continue
     const drop = entry.dropWith
-    if (drop && text(effective.get(drop.entry)) === drop.value) continue
+    if (drop && textValue(effective.get(drop.entry)) === drop.value) continue
     ;(entry.takes === 'input' ? tail : head).push(...flagArgs(entry, effective.get(entry.id), settings))
   }
   return { head, tail }
@@ -202,24 +225,38 @@ export function variableProblem({ name, value }: { name: string; value: string }
   return undefined
 }
 
+/**
+ * Wie `variableProblem`, für schon gespeicherte Zusatzvariablen: Ein `CLAUDE_CONFIG_DIR` von vor den Konten
+ * (mehrere-konten/04) bleibt gültig, damit das erste Konto nicht still in einem anderen Ordner startet. Neu setzen lässt
+ * es sich nicht, und ein weiteres Konto legt seinen Ordner als Protokollvariable darüber.
+ */
+export const storedVariableProblem = (variable: { name: string; value: string }): CliCallReason | undefined => {
+  const problem = variableProblem(variable)
+  return problem === 'flag-locked' && isConfigFolderVariable(variable.name) ? undefined : problem
+}
+
+/**
+ * Die Variablen des Aufrufs, an dieser einen Stelle geschichtet: Worktree, Zusatzvariablen, Protokoll. Jede Schreibung
+ * bleibt in dieser Folge stehen; ob `Path` und `PATH` dieselbe sind, entscheidet der Start (`launchEnvironment`).
+ */
 function environment(
   path: CallPath,
   overrides: PathOverrides,
-  own: PerCall['env']
+  { env: own, worktree = {} }: Pick<PerCall, 'env' | 'worktree'>
 ): Composed<{ env: Record<string, string> }> {
   const variables = path.entries.filter((entry) => entry.kind === 'env' && entry.name !== '*')
   const fixed = new Set(variables.map((entry) => entry.name.toUpperCase()))
-  const env: Record<string, string> = {}
+  if (Object.values(worktree).some((value) => value.includes('\0'))) return refuse('value-invalid')
   for (const variable of overrides.env ?? []) {
-    const problem = variableProblem(variable)
+    const problem = storedVariableProblem(variable)
     if (problem) return refuse(problem)
-    env[variable.name] = variable.value
   }
   // Protokollvariablen zuletzt: nur die, die der Weg nennt.
   const protocol = Object.entries(own ?? {})
   if (protocol.some(([name, value]) => !fixed.has(name.toUpperCase()) || value.includes('\0')))
     return refuse('value-invalid')
-  return { env: { ...env, ...Object.fromEntries(protocol) } }
+  const extra = (overrides.env ?? []).map(({ name, value }) => ({ [name]: value }))
+  return { env: layeredVariables(false, worktree, ...extra, own ?? {}) }
 }
 
 /** Ob es den Weg auf diesem System (`<plattform>-<arch>`) gibt; ohne `systems` überall. */
@@ -256,11 +293,12 @@ export function composeFilled(pathId: string, overrides: PathOverrides, perCall:
   const extra = overrides.extra ?? []
   const extraProblem = extraArgsProblem(path, extra, perCall.help)
   if (extraProblem) return refuse(extraProblem)
-  const variables = environment(path, overrides, perCall.env)
+  const set = path.entries.filter(({ id }) => (effective.get(id) ?? 'absent') !== 'absent')
+  if (extra.some((arg) => set.some(({ bars }) => bars?.includes(arg.split('=', 1)[0]!)))) return refuse('flag-locked')
+  const variables = environment(path, overrides, perCall)
   if ('reason' in variables) return variables
   const { id, provider, mode } = path
-  // Nimmt ein Eintrag die Eingabe, geht nichts auf stdin.
-  const stdin = path.entries.some((entry) => entry.takes === 'input') ? '' : (input?.value ?? '')
+  const stdin = stdinText(path, effective, input?.value ?? '')
   const rpc = rpcValues(path, effective)
   const plan = { path: id, provider, mode, args: [...args.head, ...extra, ...args.tail], env: variables.env, stdin }
   return rpc ? { ...plan, rpc } : plan

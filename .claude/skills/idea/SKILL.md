@@ -41,7 +41,7 @@ Diese Regel gilt für beide Interviews, auch beim Einsatz von `grilling`. Aktual
 
 Nutze die Abschnitte aus `PULL_REQUEST_TEMPLATE.md` im Beschreibungsteil vor `## Übergaben` oder `## Kommentare`, je nachdem, was zuerst kommt. Ergänze fehlende Abschnitte. Halte die Zusammenfassung knapp.
 
-- **Ergebnisse** unter `## Worum es geht` halten Problem, Zielgruppe, gewünschtes Ergebnis und aktuellen Lösungsansatz fest. Kennzeichne Annahmen ausdrücklich.
+- **Ergebnisse** stehen unter `## Worum es geht` in den drei Zeilen der Vorlage: **Was** (aktueller Lösungsansatz), **Nutzen** (Zielgruppe und ihr Problem) und **Outcome** (gewünschtes Ergebnis und woran man es erkennt), in Alltagssprache. Kennzeichne Annahmen ausdrücklich. Sobald ein Clickdummy eine Richtung zeigt, folgt sein Bild nach `docs/howto/bild-im-pull-request.md`.
 - **Entscheidungen** unter `## Änderungen` erhalten stabile Nummern wie D1, eine kurze Begründung und die Folge für den Umfang. Nur bestätigte Festlegungen zählen. Bei Kurswechseln verweise von der ersetzten Entscheidung auf die neue. Übernimm dieselben Nummern später in die Spezifikation.
 - **Offene Fragen** unter `## Offen` stehen in der Reihenfolge ihrer Abhängigkeiten, die nächste Frage zuerst. Überführe geklärte Punkte in Ergebnisse oder Entscheidungen und entferne sie aus der offenen Liste. Halte nötige Recherche und ausstehende Clickdummy-Prüfungen sichtbar.
 

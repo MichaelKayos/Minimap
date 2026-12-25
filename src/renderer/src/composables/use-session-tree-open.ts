@@ -19,7 +19,11 @@ interface TreeOpenServices {
   /** Hängt schon ein Terminal an der Session? Dann geht sie auch ohne bekannten Ort auf. */
   attached: (id: Session['id']) => boolean
   open: (session: Session) => void
-  /** Zeigt ein Terminal in der Detailansicht; wahr, wenn es dort steht. */
+  /** Mod+Klick und Mittelklick (app-rahmen/92): die Session oder das Terminal in einem neuen Tab. */
+  openInNewTab: (target: { session: Session } | { shell: string }) => void
+  /** Öffnet der Klick in einem neuen Tab (`useNewTabClick`)? */
+  newTabClick: (event: MouseEvent) => boolean
+  /** Zeigt ein Terminal allein im losen Tab; wahr, wenn es dort steht. */
   showShell: (id: string) => Promise<boolean>
   closeDrawer: () => void
   openShellHere: () => void
@@ -36,7 +40,7 @@ interface TreeOpenServices {
 
 /**
  * Öffnen aus dem Session-Baum (infrastructure/24): Eine Session geht im Vollbild auf, ein Terminal
- * in der Detailansicht, Überschriften klappen auf und zu. Lässt sich eine Session nicht
+ * allein im losen Tab, Überschriften klappen auf und zu. Lässt sich eine Session nicht
  * öffnen, zeigt ihre Zeile den Grund (`failedId`), bis sie weg ist oder sich öffnen lässt;
  * `failures` zählt mit, damit Vorleser auch einen wiederholten Fehlschlag melden. Bekommt
  * eine Session eine neue ID (Fortsetzen, `/bg`), wandert die alte in `replaces`; der Fehler
@@ -47,7 +51,7 @@ export function useSessionTreeOpen(services: TreeOpenServices) {
   const failedId = ref<string>()
   const failures = ref(0)
 
-  function openSession(session: Session): void {
+  function openSession(session: Session, newTab = false): void {
     services.hideTip()
     if (!canOpen(session) && !services.attached(session.id)) {
       failedId.value = session.id
@@ -57,10 +61,11 @@ export function useSessionTreeOpen(services: TreeOpenServices) {
     }
     failedId.value = undefined
     focusKey.value = `s:${session.id}`
-    services.open(session)
+    if (newTab) services.openInNewTab({ session })
+    else services.open(session)
   }
 
-  /** Ein Terminal aus dem Baum öffnet sich in der Detailansicht. */
+  /** Ein Terminal aus dem Baum öffnet sich allein im losen Tab. */
   function openShell(id: string): void {
     services.hideTip()
     failedId.value = undefined
@@ -94,10 +99,39 @@ export function useSessionTreeOpen(services: TreeOpenServices) {
     openRow(row, false)
   }
 
+  /**
+   * Mod+Klick oder Mittelklick auf eine Session oder ein Terminal: ein neuer Tab statt des losen (app-rahmen/92).
+   * Wahr, wenn der Klick dafür war; Überschriften klappen davon nicht.
+   */
+  function openedInNewTab(row: TreeRow, event: MouseEvent): boolean {
+    if (!services.newTabClick(event)) return false
+    const { node } = row
+    if (node.kind === 'session') {
+      openSession(node.session, true)
+      return true
+    }
+    if (node.kind !== 'shell') return event.button === 1
+    services.hideTip()
+    failedId.value = undefined
+    focusKey.value = shellKey(node.shell.id)
+    services.openInNewTab({ shell: node.shell.id })
+    return true
+  }
+
   /** Ein Klick; der Pfeil einer Session klappt nur. */
   function clicked(row: TreeRow, event: MouseEvent): void {
     focusKey.value = row.node.key
-    openRow(row, !!(event.target as Element).closest('.chevron'))
+    const chevron = !!(event.target as Element).closest('.chevron')
+    if (!chevron && openedInNewTab(row, event)) return
+    openRow(row, chevron)
+  }
+
+  /** Der Mittelklick kommt als `auxclick`, nicht als `click`. */
+  function auxclicked(row: TreeRow, event: MouseEvent): void {
+    if (event.button !== 1) return
+    event.preventDefault()
+    focusKey.value = row.node.key
+    openedInNewTab(row, event)
   }
 
   /** Ist die Session weg oder lässt sie sich inzwischen öffnen, gilt ihr Fehler nicht mehr. */
@@ -133,6 +167,7 @@ export function useSessionTreeOpen(services: TreeOpenServices) {
     retry,
     activate,
     clicked,
+    auxclicked,
     dropStaleFailure,
     failedHere
   }

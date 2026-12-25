@@ -34,8 +34,8 @@ const file = new URL('../../../.github/workflows/flakes.yml', import.meta.url)
 const { on, jobs } = v.parse(workflow, parse(readFileSync(file, 'utf8')))
 const named = (name: string) => jobs.flakes.steps.find((one) => one.name === name)
 
-it('läuft nachts und von Hand mit fünf Durchgängen als Vorgabe', () => {
-  expect(on.schedule).toHaveLength(1)
+it('läuft wöchentlich und von Hand mit fünf Durchgängen als Vorgabe (testarchitektur/105)', () => {
+  expect(on.schedule.map(({ cron }) => cron)).toEqual([expect.stringMatching(/^\d+ \d+ \* \* [0-6]$/)])
   expect(on.workflow_dispatch.inputs.wiederholungen.default).toBe('5')
   expect(jobs.plan.steps[0]?.run).toContain('^([1-9]|10)$')
 })
@@ -50,6 +50,8 @@ it('wiederholt Fake-Stufe und test:web, ohne beim ersten roten Durchgang aufzuh�
   const loop = named('Wiederhole Fake-Stufe und test:web')?.run ?? ''
   expect(loop).toContain('node tests/e2e/run.mjs --stage=fake || ')
   expect(loop).toContain('fake-result.json')
+  // Die Eingriffe des Gerüsts liest „Nachtlauf melden“ (testarchitektur/96).
+  expect(loop).toContain('"$MINIMAP_E2E_ARTIFACTS/fake-verdict.json" "$temp/flakes/fake-$i-eingriffe.json"')
   expect(loop).toMatch(/--reporter=list,json \$WEB \\\s+\|\| /)
 })
 

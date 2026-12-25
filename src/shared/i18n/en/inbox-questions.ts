@@ -29,5 +29,6 @@ export const questions = {
   inform: 'Notify sender',
   failed: 'failed',
   uncertain: 'uncertain',
+  runEnded: 'Not delivered: the run has ended.',
   addressedTo: 'To'
 }

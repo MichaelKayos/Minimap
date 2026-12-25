@@ -5,5 +5,6 @@
 import * as v from 'valibot'
 
 export const instanceId = v.pipe(v.string(), v.regex(/^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$/), v.brand('InstanceId'))
+export type InstanceId = v.InferOutput<typeof instanceId>
 export const providerTarget = v.strictObject({ instanceId, kind: v.picklist(['terminal', 'native']) })
 export type ProviderTarget = v.InferOutput<typeof providerTarget>

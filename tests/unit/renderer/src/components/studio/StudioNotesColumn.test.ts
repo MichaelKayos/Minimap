@@ -294,7 +294,7 @@ describe('Rechte Leiste mit Reitern bei 1030 px (N6)', () => {
     useSidebarStore().windowWidth = 1030
     useSidebarStore().setCollapsed(true)
     useDrawerStore().revealRight()
-    await useViewStore().navigate([{ type: 'park' }, { type: 'page', kind: 'studio' }])
+    await useViewStore().navigate({ type: 'page', kind: 'studio' })
     await flushPromises()
     const tabs = wrapper.findAll('[role="tab"]')
     expect(tabs.map((tab) => tab.text())).toEqual(['Chat', 'Rückmeldungen (3)'])

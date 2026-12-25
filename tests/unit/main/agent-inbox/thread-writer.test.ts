@@ -198,6 +198,10 @@ describe('Schreiben in die Inbox', () => {
         decision: { ...answer.decision, target: 'agent:unbekannt' }
       })
     ).resolves.toEqual({ reason: 'unauthorized' })
+    // Die Antwort auf ein Bündel gilt allen Absendern, aber nur erlaubten (agent-inbox/55).
+    const reply = { ...answer, decision: { kind: 'reply' as const, body: 'Beides erledigt' } }
+    const senders = ['agent:implementer', 'agent:unbekannt']
+    await expect(writeInboxAnswer(writer, root, { ...reply, senders })).resolves.toEqual({ reason: 'unauthorized' })
   })
 
   it('verweigert das Veröffentlichen einer unvollständigen Übergabe', async () => {

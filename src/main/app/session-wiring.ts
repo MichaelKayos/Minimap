@@ -1,5 +1,5 @@
 import type { SessionId } from '../../shared/brands'
-import type { InteractionSessions } from '../ports/interaction-launch'
+import type { SessionServerFiles } from '../ports/session-server-files'
 import {
   createSessions,
   sessionActions,
@@ -28,6 +28,7 @@ type Shared = Pick<SessionOptions, 'platform' | 'cli' | 'data'> & Pick<ActionOpt
 type OwnSessionOptions = Omit<
   SessionOptions,
   | keyof Shared
+  | 'gitFiles'
   | 'isAttached'
   | 'onAttachmentsChanged'
   | 'sessionCleared'
@@ -39,8 +40,8 @@ type OwnSessionOptions = Omit<
 /** `sessionTools`: die Anbieter von `session-tools`; vor jedem Fortsetzen fragt `wake` sie alle (erweiterungen/36). */
 type OwnActionOptions = Omit<ActionOptions, keyof Shared | 'terminals' | 'worktrees' | 'wake'> & {
   sessionTools?: SessionToolsRegister | undefined
-  /** Danach ein neues Token für `minimap-interactions` (Q96); ohne Erweiterung leert der Behälter die Datei (R5). */
-  contributions?: { interactionSessions: Pick<InteractionSessions, 'wake'> } | undefined
+  /** Danach ein neues Token in der Datei des Servers `minimap` (agenten-zugriff/27). */
+  sessionServerFiles?: Omit<SessionServerFiles, 'start'> | undefined
 }
 
 /**
@@ -48,27 +49,44 @@ type OwnActionOptions = Omit<ActionOptions, keyof Shared | 'terminals' | 'worktr
  * reicht der Zusammenbau einmal, beide Seiten nehmen sich daraus, was sie brauchen.
  */
 export function wireSessions(
-  shared: Shared & { terminals: SessionTerminals; worktrees: SessionWorktrees },
+  shared: Shared & Pick<SessionOptions, 'gitFiles'> & { terminals: SessionTerminals; worktrees: SessionWorktrees },
   own: OwnSessionOptions,
   action: OwnActionOptions
 ): { sessions: Sessions; actions: ReturnType<typeof sessionActions> } {
-  const { terminals, worktrees, ...common } = shared
-  const sessions = createSessions({
+  const { terminals, worktrees, gitFiles, ...common } = shared
+  const { sessionTools, sessionServerFiles, ...actionParts } = action
+  const watched = createSessions({
     ...common,
     ...own,
+    gitFiles,
     isAttached: terminals.isAttached,
     onAttachmentsChanged: terminals.onAttachmentsChanged,
-    sessionCleared: terminals.clearedTerminal,
+    sessionCleared(sessionId, movedTo) {
+      terminals.clearedTerminal(sessionId, movedTo)
+      sessionServerFiles?.moved(sessionId, movedTo)
+    },
     isStopping: terminals.isStopping,
     worktreeRootsOf: worktrees.rootsOf,
     removedWorktreesOf: worktrees.removedOf,
     sessionCwdsChanged: worktrees.sessionsChanged
   })
-  const { sessionTools, contributions, ...actionParts } = action
+  // Wer eine Session beendet, vergisst ihren Ort; ohne Fenster meldet kein Ereignis ihr Ende (agenten-zugriff/29). Geht
+  // danach wieder ein Fenster auf, zählt, was in der Zwischenzeit endete.
+  const sessions: Sessions = {
+    ...watched,
+    forgetLocation(sessionId) {
+      watched.forgetLocation(sessionId)
+      void sessionServerFiles?.end(sessionId)
+    },
+    watchStatus() {
+      watched.watchStatus()
+      void sessionServerFiles?.endGone()
+    }
+  }
   const tools = sessionToolsWaker(sessionTools)
   const wake = async (sessionId: SessionId): Promise<void> => {
     await tools(sessionId)
-    await contributions?.interactionSessions.wake(sessionId)
+    await sessionServerFiles?.wake(sessionId)
   }
   return { sessions, actions: sessionActions(sessions, { ...common, ...actionParts, wake, terminals, worktrees }) }
 }

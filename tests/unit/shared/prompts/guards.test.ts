@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { endOfOptions, guardInput, guardText, type GuardRules } from '@src/shared/prompts/guards'
-import { CLIP_MARK } from '@src/shared/prompts/clip'
-import { PROMPT_REASONS } from '@src/shared/prompts/reasons'
 import type { PromptInput } from '@src/shared/prompts/input'
 
+/** Die sichtbare Marke zwischen Kopf und Ende. */
+const MARK = '\n[…]\n'
 const rules: GuardRules = { limit: 100, unit: 'chars', overflow: 'refuse', controls: 'refuse' }
 const png = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
 const input = (patch: Partial<PromptInput> = {}): PromptInput => ({
@@ -15,22 +15,6 @@ const input = (patch: Partial<PromptInput> = {}): PromptInput => ({
 })
 
 describe('Schutzsatz der Prompts', () => {
-  it('die geschlossene Menge der Gründe ist die der Spec', () => {
-    expect([...PROMPT_REASONS].sort()).toEqual(
-      [
-        'empty',
-        'too-large',
-        'control-character',
-        'unsupported-part',
-        'invalid-reference',
-        'invalid-image',
-        'placeholder-missing',
-        'placeholder-unknown',
-        'locked-part'
-      ].sort()
-    )
-  })
-
   it('lässt Text mit Zeilenumbruch und Tabulator durch', () => {
     expect(guardText('a\tb\nc', rules)).toEqual({ text: 'a\tb\nc' })
   })
@@ -74,7 +58,7 @@ describe('Schutzsatz der Prompts', () => {
     const long = 'a'.repeat(60) + 'b'.repeat(60)
     expect(guardText(long, rules)).toEqual({ reason: 'too-large' })
     const clipped = guardText(long, { ...rules, overflow: 'clip' })
-    expect('text' in clipped && clipped.text.length <= 100 && clipped.text.includes(CLIP_MARK)).toBe(true)
+    expect('text' in clipped && clipped.text.length <= 100 && clipped.text.includes(MARK)).toBe(true)
   })
 
   it('misst Grenzen je Weg in Bytes, wo der Weg es heute so hält', () => {

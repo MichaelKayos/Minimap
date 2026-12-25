@@ -48,7 +48,7 @@ function source(): Parameters<typeof projectGraph>[0] {
           worktree: null,
           contextId: null,
           stage: null,
-          github: null,
+          platform: null,
           merged: false,
           closed: false,
           blockers: [],

@@ -1,34 +1,8 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { writeJsonFile } from '../../src/main/adapters/app-data/json-file'
 import * as v from 'valibot'
 import { sessionIdSchema } from '../../src/shared/brands'
-import { attachIdFrom } from '../../src/shared/claude/claude-cli'
-import type { AutopilotQuestionRuns } from '../../src/main/ports/autopilot-questions'
 import { parsedJson } from '../../src/shared/workflow/repo-config'
-
-const rootSchema = v.pipe(v.string(), v.brand('AbsolutePath'))
-const entry = v.object({
-  root: rootSchema,
-  run: v.object({
-    ticket: v.string(),
-    startedAt: v.number(),
-    checkout: v.nullable(v.string()),
-    cwd: rootSchema,
-    sessionId: sessionIdSchema,
-    actor: v.string(),
-    threadId: v.string(),
-    questionId: v.string(),
-    phase: v.picklist(['active', 'holding', 'waiting', 'resuming', 'resumed', 'uncertain']),
-    stoppedId: v.optional(
-      v.pipe(
-        v.string(),
-        v.transform((value: string) => attachIdFrom(value))
-      )
-    ),
-    answer: v.optional(v.object({ id: v.string(), body: v.string() }))
-  })
-})
 
 const agent = v.object({
   sessionId: sessionIdSchema,
@@ -37,49 +11,24 @@ const agent = v.object({
   status: v.optional(v.string()),
   state: v.optional(v.string()),
   cwd: v.optional(v.string()),
+  pid: v.optional(v.number()),
   startedAt: v.optional(v.number())
 })
 const actors = v.array(agent)
 export const AUTOPILOT_FIXTURE_ID = '13a70caf'
 
-export function fakeAutopilotQuestionRuns(directory: string): AutopilotQuestionRuns {
-  const file = join(directory, 'inbox-autopilot-run.json')
-  let pending = Promise.resolve(true)
-  async function fromDisk() {
-    const saved = await readFile(file, 'utf8').catch(() => undefined)
-    const result = v.safeParse(entry, parsedJson(saved))
-    return result.success ? result.output : undefined
-  }
-  return {
-    async find(root, questionId) {
-      const current = await fromDisk()
-      return current?.root === root && current.run.questionId === questionId ? current.run : undefined
-    },
-    update(root, expected, change) {
-      const next = pending.then(async () => {
-        const current = await fromDisk()
-        if (!current || current.root !== root || JSON.stringify(current.run) !== JSON.stringify(expected)) return false
-        // Die E2E-Prüfung liest gleichzeitig aus einem anderen Prozess.
-        writeJsonFile(file, { root, run: { ...current.run, ...change } }, { retryBusy: process.platform === 'win32' })
-        return true
-      })
-      pending = next.catch(() => false)
-      return pending
-    }
-  }
-}
+/** Angehalten wie beim echten Claude: Eine fertige Session bleibt `done`, jede andere wird `stopped` (agent-inbox/62). */
+const isStopped = ({ state, status, pid }: Pick<FakeAgent, 'state' | 'status' | 'pid'>): boolean =>
+  state === 'stopped' || (state === 'done' && status === undefined && pid === undefined)
 
 export function visibleFakeAgents(raw: string, all: boolean): string {
   const values = v.safeParse(actors, parsedJson(raw))
   if (!values.success || all) return raw
   // Die Ersatzliste ohne --all zeigt nur die laufenden Hintergrundprozesse.
-  if (!values.output.some(({ id, state }) => id === AUTOPILOT_FIXTURE_ID && state === 'stopped')) return raw
+  const hidden = values.output.map((entry) => entry.id === AUTOPILOT_FIXTURE_ID && isStopped(entry))
+  if (!hidden.includes(true)) return raw
   const originals: unknown[] = JSON.parse(raw)
-  return JSON.stringify(
-    originals.filter(
-      (_item, index) => values.output[index]?.id !== AUTOPILOT_FIXTURE_ID || values.output[index]?.state !== 'stopped'
-    )
-  )
+  return JSON.stringify(originals.filter((_item, index) => !hidden[index]))
 }
 
 type FakeAgent = v.InferOutput<typeof agent>
@@ -104,7 +53,7 @@ async function fixtureAgent(file: string): Promise<FixtureAgent | undefined> {
 /** Setzt genau den angehaltenen Autopiloten fort: `--bg --resume <Session> -- <Auftrag>`. */
 function resumesStopped(args: readonly string[], found: FakeAgent): boolean {
   const expected = ['--bg', '--resume', found.sessionId, '--']
-  return args.length === 5 && found.state === 'stopped' && expected.every((part, index) => args[index] === part)
+  return args.length === 5 && isStopped(found) && expected.every((part, index) => args[index] === part)
 }
 
 /** Fortsetzen im Hintergrund: merkt die Argumente und meldet die kurze ID wie `claude --bg`. */
@@ -132,7 +81,12 @@ export async function fakeAutopilotPrint(
   const fixture = await fixtureAgent(file)
   if (!fixture) return failed()
   if (stopping) {
-    fixture.originals[fixture.index] = { ...fixture.found, status: undefined, state: 'stopped' }
+    fixture.originals[fixture.index] = {
+      ...fixture.found,
+      pid: undefined,
+      status: undefined,
+      state: fixture.found.state === 'done' ? 'done' : 'stopped'
+    }
   } else if (!(await resumeFixture(directory, args, fixture, stdout))) {
     return failed()
   }

@@ -18,8 +18,9 @@
  * (always-on-agents/07) schreibt er bei jedem Start und nach jeder Lesung in
  * `autopilot-runs.json`; die Entscheidungen stehen in `src/shared/autopilot/runs.ts`.
  *
- * Er liest seltener (always-on-agents/12, Q47): nur, solange er an ist oder ein
- * Fenster des Ordners den Dialog „Autopilot“ offen hat (`watching`), und bei den
+ * Er liest seltener (always-on-agents/12, Q47): nur, solange er an ist, ein
+ * Fenster des Ordners den Dialog „Autopilot“ offen hat oder ein Lauf offen ist,
+ * dessen Zeitgrenze gilt (`watching`, laufgrenzen/05), und bei den
  * Sessions nur, wenn sich ihr Fingerabdruck ändert (`sessionPrint`: Liste,
  * Status, Ort), nicht bei jedem Zuwachs eines Transkripts. Einschalten,
  * Ausschalten, „Fortsetzen“, das Öffnen des Dialogs und ein Start lesen sofort.
@@ -29,12 +30,16 @@ import type { AutopilotConfig } from '../../shared/autopilot/config'
 import { createPrSelection } from './pr-selection'
 import { selectionOffer, type AdoptOutcome } from '../../shared/autopilot/selection-offer'
 import { adoptSelection } from './adopt-selection'
-import { printOf, watcherRead } from './watcher-read'
+import { printOf, waitsOf, watcherRead } from './watcher-read'
 import { queueFor, selectedSettings, type Look } from './start-selection'
 import type { TicketStartSettings } from './start-ticket'
 import { manualRetry } from './retry'
+import { timeLimit } from './time-limit'
+import { waker, type Wake } from './wake'
+import { hasOpenRun, holdAtLimit } from '../../shared/autopilot/run-limit'
+import { folderStarts, reserveTicket, type LaunchOutcome } from './folder-starts'
+import { ticketHolder } from './ticket-held'
 import { observedRuns, runsView, startedRun, type AutopilotView } from '../../shared/autopilot/runs'
-import { keptOutput, type UnattendedStartOutcome } from '../../shared/autopilot/unattended-start'
 import { adoptedFailures, occupyingSessions, reservedSlots } from '../../shared/autopilot/slots'
 import {
   afterStart,
@@ -43,14 +48,11 @@ import {
   SETTLE_MS,
   stillSettling,
   stillWaiting,
-  ticketsToStart,
   unknownState,
   unlistedWorktrees,
   watchState,
   type AutopilotMemory,
-  type AutopilotState,
-  type SettlingStart,
-  type WaitingWorktree
+  type AutopilotState
 } from '../../shared/autopilot/watch'
 import { folderKey } from '../../shared/path-containment'
 import type { Session } from '../../shared/session'
@@ -59,8 +61,14 @@ import type { Connection } from '../ports/connection'
 import { afterTimeout, syncSchedule, syncReader } from './sync'
 import type { AutopilotDependencies } from './watcher-dependencies'
 export type { AutopilotDependencies } from './watcher-dependencies'
-import { sameTarget, bindIncrement, limitQueue } from './rank-queue'
+import { sameTarget, bindIncrement } from './rank-queue'
 import { guardStore } from './guard-store'
+import { limitAlarm, limitStore } from './limit-store'
+import { cleanedWorktrees } from './cleaned-worktrees'
+import { accountWaits } from './account-wait'
+import { boundTo, laneStarts } from './lane-starts'
+import { ticketHalts } from './ticket-halt'
+import { ticketLanes } from './ticket-lanes'
 
 /** So lange sammelt der Wächter Meldungen, bevor er liest. */
 const COLLECT_MS = 150
@@ -84,24 +92,15 @@ interface Folder {
   readonly follower: Follower
   state: AutopilotView | undefined
   sent: string
-  cancelWake?: (() => void) | undefined
+  wake?: Wake | undefined
+  /** Weckt, wenn das Limit des Kontos endet (mehrere-konten/10). */
+  readonly alarm: ReturnType<typeof limitAlarm>
   /** Eine Lesung scheiterte zuletzt: Das Protokoll nennt es einmal, bis eine gelingt. */
   failing: boolean
 }
 
-/** Die Starts eines Ordners, auch ohne Fenster. */
-interface FolderStarts {
-  /** Laufende Starts; nie zwei eines Tickets. */
-  readonly starting: Set<string>
-  /** Gelungene Starts, bis die Warteschlange sie als beansprucht sieht. */
-  settling: SettlingStart[]
-  /** Fehlstarts mit Worktree, bis die Worktrees ihn melden (`WaitingWorktree`). */
-  waiting: WaitingWorktree[]
-  /** Tickets, deren Worktree ein frisches `git worktree list` nicht mehr kennt (`unlistedWorktrees`). */
-  readonly gone: Set<string>
-  /** Wann ein Ticket zuletzt so geprüft wurde; laufende Prüfungen ohne Zeit. */
-  readonly checked: Map<string, number | undefined>
-}
+/** Ein Start: über „Erneut starten“ oder von der Automatik, mit seinen Einstellungen. */
+type Launch = { manual: boolean; settings: TicketStartSettings }
 
 /** Die Wächter aller Ordner, einmal im Zusammenbau angelegt. */
 
@@ -110,37 +109,23 @@ export function createAutopilot(deps: AutopilotDependencies) {
   const later = deps.later ?? afterTimeout
   /** Alle Maps je Ordner unter `folderKey`: Fenster und Sessions schreiben denselben Ordner verschieden. */
   const keyOf = (environmentPath: string): string => folderKey(environmentPath, deps.platform)
-  const store = guardStore(deps.store, deps.locks, keyOf)
+  const store = limitStore(guardStore(deps.store, deps.locks, keyOf), deps.limitOf, now, keyOf)
   const folders = new Map<string, Folder>()
-  /** Die Starts je Ordner; gilt über das Fenster hinaus. */
-  const startsByFolder = new Map<string, FolderStarts>()
+  const startsOf = folderStarts(keyOf)
+  const accounts = accountWaits({
+    ask: (root) => deps.accountNeed?.(root, store.config(root)),
+    active: (root) => !!folders.get(keyOf(root))?.on,
+    changed: (root) => touch(root),
+    ...{ keyOf, later, log }
+  })
 
-  function startsOf(environmentPath: AbsolutePath): FolderStarts {
-    const key = keyOf(environmentPath)
-    let starts = startsByFolder.get(key)
-    if (!starts) {
-      starts = { starting: new Set(), settling: [], waiting: [], gone: new Set(), checked: new Map() }
-      startsByFolder.set(key, starts)
-    }
-    return starts
-  }
-
-  /**
-   * Stellt den Wecker des Ordners auf die früheste Frist von „gerade gestartet“
-   * und „wartet auf den Worktree“: Dann liest der Wächter neu, auch wenn sonst
-   * nichts meldet. Ein Wecker je Ordner, keine Schleife.
-   */
-  function wake(environmentPath: AbsolutePath, deadlines: readonly { until: number }[]): void {
-    const folder = folders.get(keyOf(environmentPath))
-    if (!folder) return
-    folder.cancelWake?.()
-    folder.cancelWake = undefined
-    if (deadlines.length === 0) return
-    const until = Math.min(...deadlines.map((one) => one.until))
-    folder.cancelWake = later(Math.max(0, until - now()), () => touch(environmentPath))
-  }
-
+  const wake = waker({ ...deps, store }, later, touch)
+  const checkGone = cleanedWorktrees(deps, startsOf, read)
   const look = watcherRead(deps, remember, (root) => folders.get(keyOf(root)))
+  const enforceLimit = timeLimit(deps, store)
+  const lanes = ticketLanes({ ...deps, keyOf, startsOf, touch })
+  const laneOf = (root: AbsolutePath, { increments }: Look) => laneStarts((one) => lanes.turnOf(root, one), increments)
+  const halts = ticketHalts(deps, store, lanes, (root) => !!accounts.need(root))
 
   /** Der Stand mit den Läufen des Ordners, wie die Fenster ihn bekommen. */
   const withRuns = (environmentPath: AbsolutePath, state: AutopilotState): AutopilotView => ({
@@ -152,7 +137,8 @@ export function createAutopilot(deps: AutopilotDependencies) {
   function show(environmentPath: AbsolutePath, found: AutopilotState): void {
     const folder = folders.get(keyOf(environmentPath))
     if (!folder) return
-    const state = withRuns(environmentPath, { ...found, syncProblem: folder.sync.problem() })
+    const [syncProblem, account] = [folder.sync.problem(), accounts.need(environmentPath)]
+    const state = withRuns(environmentPath, { ...found, syncProblem, account })
     folder.state = state
     const text = JSON.stringify(state)
     if (text === folder.sent) return
@@ -163,15 +149,16 @@ export function createAutopilot(deps: AutopilotDependencies) {
   async function currentQueue(environmentPath: AbsolutePath, prior: Look, path: string) {
     const fresh = await look(environmentPath)
     const current = store.config(environmentPath)
+    if (store.refuses(environmentPath, path)) return undefined
     if (!fresh || !current.on || store.memory(environmentPath).paused) return undefined
     if (!sameTarget(path, prior.increments, fresh.increments)) return
-    return limitQueue(
-      queueFor(fresh, current, path),
-      fresh.increments,
-      deps.runs.runs(environmentPath),
-      startsOf(environmentPath).starting,
-      path
-    )
+    const ticket = boundTo(path, fresh.increments)
+    if (lanes.refuses(environmentPath, ticket)) return undefined
+    const runs = deps.runs.runs(environmentPath)
+    const queue = holdAtLimit(queueFor(fresh, current, path), runs)
+    const leads = lanes.turnOf(environmentPath, ticket) === 'first'
+    const work = { runs, starting: startsOf(environmentPath).starting }
+    return laneOf(environmentPath, fresh).limit(queue, leads, work, path)
   }
 
   function pendingTickets(folder: Folder | undefined, candidates: string[], synced: boolean) {
@@ -181,32 +168,43 @@ export function createAutopilot(deps: AutopilotDependencies) {
   /** Entscheidet nach einer Lesung: Gedächtnis aufräumen, starten, Stand melden. */
   function decide(environmentPath: AbsolutePath, found: Look | undefined, synced: boolean): void {
     const config = store.config(environmentPath)
-    if (store.busy(environmentPath))
+    if (store.busy(environmentPath)) {
+      lanes.ready(environmentPath, [])
       return show(environmentPath, unknownState(config, store.memory(environmentPath), new Set()))
+    }
     let memory = store.memory(environmentPath)
+    const folder = folders.get(keyOf(environmentPath))
+    folder?.alarm.set(memory.limit)
     const starts = startsOf(environmentPath)
     const { starting } = starts
-    // Ohne Lesung (Board mit Problem, Worktrees nicht gemeldet) liest erst die nächste Meldung von Board oder
-    // Worktrees wieder, nicht jede Meldung der Sessions mit gleichem Fingerabdruck (always-on-agents/12).
-    if (!found) return show(environmentPath, unknownState(config, memory, starting))
-    const folder = folders.get(keyOf(environmentPath))
-    if (folder) folder.failing = false
-    const { workflow, snapshot, sessions, seenSince, deciding } = found
-    const queue = limitQueue(queueFor(found, config), found.increments, deps.runs.runs(environmentPath), starting)
+    // Ohne Lesung (Board mit Problem, Worktrees nicht gemeldet) oder ohne Inkrementplan liest erst die nächste Meldung
+    // von Board oder Worktrees wieder, nicht jede Meldung der Sessions mit gleichem Fingerabdruck
+    // (always-on-agents/12); ist ein Lauf offen, auch der Wecker seiner Zeitgrenze.
+    if (!found || found.planMissing) {
+      if (folder) wake.retry(folder)
+      return show(environmentPath, unknownState(config, memory, starting))
+    }
+    // Auch den Schalter: Die Sperre kann der Stopp an der Grenze genommen haben, bevor `store.watch` ihre Freigabe sah.
+    if (folder) Object.assign(folder, { failing: false, on: config.on })
+    const { snapshot, sessions, seenSince } = found
+    // Erst die an der Grenze gestoppten Tickets zurückhalten: Sie sollen keinen Platz ihres PRs belegen.
+    const before = deps.runs.runs(environmentPath)
+    const all = holdAtLimit(queueFor(found, config), before)
+    const lane = laneOf(environmentPath, found)
+    const queue = lane.limit(all, lane.leads(all, { ...starts, memory }), { runs: before, starting })
     const settling = stillSettling(starts.settling, queue, now(), { sessions, gone: [...starts.gone] })
     starts.settling = settling
     const waiting = stillWaiting(starts.waiting, queue, now())
     starts.waiting = waiting
-    wake(environmentPath, [...settling, ...waiting, ...(queue.remote ?? [])])
+    starts.held = starts.held.filter(({ until }) => now() < until)
+    const waits = [...settling, ...waiting, ...starts.held, ...(queue.remote ?? [])]
+    if (folder) wake.set(folder, [...waits, ...halts.deadlines(environmentPath, found)])
     deps.runs.update(environmentPath, (runs) =>
       observedRuns(runs, {
-        workflow,
+        ...found,
         tickets: snapshot.tickets,
-        sessions,
         pending: [...starting, ...settling.map(({ ticket }) => ticket), ...snapshot.unreadable],
         stuck: queue.stuck.map(({ ticket }) => ticket.path),
-        deciding,
-        seenSince,
         now: now()
       })
     )
@@ -234,18 +232,22 @@ export function createAutopilot(deps: AutopilotDependencies) {
       memory = { ...memory, failures }
       store.saveMemory(environmentPath, memory)
     }
-    const facts = { queue, config, memory, starting, settling, waiting, running, reserved }
-    const candidates = ticketsToStart(facts)
-    for (const ticket of pendingTickets(folder, candidates, synced)) {
+    const holds = { limitReading: store.reading(environmentPath), account: accounts.need(environmentPath) }
+    const claims = { settling, waiting, held: starts.held }
+    const facts = { queue, config, memory, starting, ...claims, running, reserved, ...holds }
+    const next = lane.next(facts, { sessions, runs: deps.runs.runs(environmentPath) })
+    for (const ticket of pendingTickets(folder, next.starts, synced)) {
       const settings = selectedSettings(ticket, queue, config, () => currentQueue(environmentPath, found, ticket))
       if (settings)
         void store.writing(environmentPath, () =>
           bindIncrement(found.increments, ticket, settings, (options) => launch(environmentPath, ticket, options))
         )
     }
+    lanes.ready(environmentPath, next.ready)
     // Solange eine alte lokale Auswahl gespeichert ist, das Angebot, sie zu übernehmen (Q109).
     const offer = selectionOffer(config.scope, snapshot.features)
-    show(environmentPath, { ...watchState(facts), ...(offer && { selectionOffer: offer }) })
+    // Die Starts eben riefen schon `reserveTicket`; `facts` hält noch die Liste davor.
+    show(environmentPath, { ...watchState({ ...facts, held: starts.held }), ...(offer && { selectionOffer: offer }) })
   }
 
   /** Speichert die Konfiguration; der Wächter liest neu und holt danach. */
@@ -257,6 +259,7 @@ export function createAutopilot(deps: AutopilotDependencies) {
       folder.on = saved.on
       folder.sync.schedule(saved)
     }
+    void accounts.recheck(environmentPath)
     read(environmentPath)
   }
 
@@ -280,60 +283,37 @@ export function createAutopilot(deps: AutopilotDependencies) {
     return next
   }
 
-  /**
-   * Fragt Git frisch, ob der Worktree eines Fehlstarts aufgeräumt ist, den die
-   * Worktrees nicht mehr melden (Q37): Erst dann fällt der Fehlstart weg. Melden
-   * sie ihn nur noch nicht, bleibt er (Q13); scheitert Git, auch (Q84). Je Ticket höchstens eine Frage je
-   * `SETTLE_MS`; eine Antwort „aufgeräumt“ liest neu.
-   */
-  function checkGone(environmentPath: AbsolutePath, tickets: readonly string[]): void {
-    const { gone, checked } = startsOf(environmentPath)
-    for (const ticket of tickets) {
-      if (gone.has(ticket) || checked.has(ticket)) {
-        const at = checked.get(ticket)
-        if (gone.has(ticket) || at === undefined || now() < at + SETTLE_MS) continue
-      }
-      checked.set(ticket, undefined)
-      void deps
-        .ticketWorktree(environmentPath, ticket)
-        .then((found) => {
-          if (found !== undefined) return
-          gone.add(ticket)
-          read(environmentPath)
-        })
-        .catch((error: unknown) => log.error(`Autopilot prüft den Worktree von ${ticket}`, error))
-        .finally(() => checked.set(ticket, now()))
+  /** Startet ein Ticket, das kein Workflow hält; reserviert, bis Verlauf und Gedächtnis den Start kennen. */
+  async function launch(environmentPath: AbsolutePath, ticket: string, options: Launch): Promise<LaunchOutcome> {
+    const claim = reserveTicket(deps, startsOf(environmentPath), environmentPath, ticket)
+    if ('reason' in claim) {
+      read(environmentPath)
+      return claim
     }
+    return launchReserved(environmentPath, ticket, options).finally(() => claim.dispose())
   }
 
-  /**
-   * Startet ein Ticket und merkt sich das Ergebnis. Ein Wurf (darf nicht
-   * vorkommen) gilt als *Start gescheitert* mit der Meldung als Ausgabe.
-   */
-  async function launch(
-    environmentPath: AbsolutePath,
-    ticket: string,
-    { manual, settings }: { manual: boolean; settings: TicketStartSettings }
-  ): Promise<UnattendedStartOutcome> {
+  /** Startet das reservierte Ticket, wenn das Konto geht (`account-wait.ts`), und merkt sich das Ergebnis. */
+  async function launchReserved(environmentPath: AbsolutePath, ticket: string, { manual, settings }: Launch) {
     const starts = startsOf(environmentPath)
     starts.starting.add(ticket)
+    lanes.tell(environmentPath)
     read(environmentPath)
     starts.gone.delete(ticket)
     starts.checked.delete(ticket)
-    let result: UnattendedStartOutcome
-    try {
-      result = await deps.start(environmentPath, ticket, settings)
-    } catch (error) {
-      log.error(`Autopilot startet ${ticket}`, error)
-      result = { reason: 'start-failed', output: keptOutput(error instanceof Error ? error.message : String(error)) }
-    } finally {
-      starts.starting.delete(ticket)
-    }
+    const run = () => deps.start(environmentPath, ticket, settings)
+    const { result, held } = await accounts.start(environmentPath, ticket, manual, run)
+    starts.starting.delete(ticket)
     const at = now()
-    store.saveMemory(environmentPath, afterStart(store.memory(environmentPath), ticket, result, { now: at, manual }))
-    deps.runs.update(environmentPath, (runs) =>
-      startedRun(runs, ticket, result, { now: at, manual, pullRequest: settings.pullRequest })
-    )
+    // Hielten Konto, Limit oder eine Fastlane den Start an, lief nichts: kein Fehlstart, das Ticket bleibt für danach.
+    const refused = [store, lanes].filter((one) => one.wasRefused(environmentPath, ticket)).length > 0
+    if ((!refused && !held) || !('reason' in result)) {
+      store.saveMemory(environmentPath, afterStart(store.memory(environmentPath), ticket, result, { now: at, manual }))
+      deps.runs.update(environmentPath, (runs) =>
+        startedRun(runs, ticket, result, { now: at, manual, pullRequest: settings.pullRequest })
+      )
+      if ('failure' in result && result.failure === 'rate-limited') store.reached(environmentPath)
+    }
     if (!('reason' in result)) {
       starts.settling = [...starts.settling, { ticket, sessionId: result.sessionId, until: at + SETTLE_MS }]
     } else if (result.worktree !== undefined || result.reason === 'no-window') {
@@ -344,8 +324,12 @@ export function createAutopilot(deps: AutopilotDependencies) {
     return result
   }
 
-  /** Liest der Wächter gerade? An, oder ein Fenster hat den Dialog offen (Q47). */
-  const watching = (folder: Folder): boolean => folder.on || folder.dialogs.size > 0
+  /**
+   * Liest der Wächter gerade? An, ein Fenster hat den Dialog offen (Q47), oder ein Lauf ist offen: Seine Grenze gilt
+   * auch ausgeschaltet. Vor der ersten Lesung steht er nur im gespeicherten Verlauf (laufgrenzen/05).
+   */
+  const watching = (folder: Folder): boolean =>
+    folder.on || folder.dialogs.size > 0 || hasOpenRun(folder.state?.runs ?? deps.runs.runs(folder.environmentPath))
 
   /** Etwas hat sich geändert: neu lesen, wenn der Wächter gerade liest (`watching`). */
   function touch(environmentPath: string): void {
@@ -365,8 +349,8 @@ export function createAutopilot(deps: AutopilotDependencies) {
 
   /**
    * Die Sessions wurden neu gelesen (`sessions.onListed`, etwa alle 250 ms,
-   * solange Agents arbeiten): neu lesen nur bei geändertem Fingerabdruck (Q47). Zu ihm gehören die Sessions mit
-   * offener Entscheidungsanmeldung: Endet eine ohne Fortsetzen, bleibt die Liste gleich, der Lauf aber nicht (I9).
+   * solange Agents arbeiten): neu lesen nur bei geändertem Fingerabdruck (Q47). Zu ihm gehört, worauf ihre
+   * Läufe warten (`waitsOf`): Endet ein Warten ohne Fortsetzen, bleibt die Liste gleich, der Lauf aber nicht (I9).
    */
   async function sessionsListed(environmentPath: string): Promise<void> {
     const folder = folders.get(keyOf(environmentPath))
@@ -374,7 +358,7 @@ export function createAutopilot(deps: AutopilotDependencies) {
     let print: string
     try {
       const sessions = await deps.sessionsOf(folder.environmentPath)
-      print = printOf(sessions, (await deps.decidingSessions?.(folder.environmentPath)) ?? [])
+      print = printOf(sessions, await waitsOf(deps, folder.environmentPath))
     } catch {
       // Die Lesung scheitert dann ebenso und meldet es (`failed`); die nächste gelungene Abfrage liest wieder.
       folder.print = undefined
@@ -387,7 +371,9 @@ export function createAutopilot(deps: AutopilotDependencies) {
 
   function close(key: string, folder: Folder): void {
     folder.endLock?.()
-    folder.cancelWake?.()
+    folder.wake?.cancel()
+    folder.alarm.close()
+    accounts.clear(folder.environmentPath)
     folder.sync.close()
     folder.follower.close()
     if (folders.get(key) === folder) folders.delete(key)
@@ -396,12 +382,11 @@ export function createAutopilot(deps: AutopilotDependencies) {
   function createFolder(environmentPath: AbsolutePath): Folder {
     const sync = syncSchedule(later, () => read(environmentPath))
     const config = () => store.config(environmentPath)
-    const reader = syncReader(
-      deps,
-      environmentPath,
-      () => folders.get(keyOf(environmentPath))?.sync === sync && config().on
-    )
+    /** Noch dieser Wächter: Das Fenster kann während einer Lesung schließen und neu öffnen. */
+    const live = () => folders.get(keyOf(environmentPath))?.sync === sync
+    const reader = syncReader(deps, environmentPath, () => live() && config().on)
     let synced = false
+    const watchedSince = now()
     return {
       sync,
       reader,
@@ -412,11 +397,14 @@ export function createAutopilot(deps: AutopilotDependencies) {
       print: undefined,
       state: undefined,
       sent: '',
+      alarm: limitAlarm(now, later, () => touch(environmentPath)),
       failing: false,
       follower: follow<Look | undefined>({
         read: async () => {
           synced = await sync.beforeRead(() => store.writing(environmentPath, reader.run), config)
-          return look(environmentPath)
+          const found = await look(environmentPath, 'without-plan')
+          const current = await enforceLimit(environmentPath, found, { since: watchedSince, live })
+          return halts.follow(environmentPath, current, live)
         },
         same: () => false,
         publish: (found) => decide(environmentPath, found, synced),
@@ -425,6 +413,7 @@ export function createAutopilot(deps: AutopilotDependencies) {
         // geänderte Session liest wieder, nicht jede Meldung der Sessions (always-on-agents/12).
         failed: (error) => {
           const folder = folders.get(keyOf(environmentPath))
+          if (folder) wake.retry(folder)
           if (folder?.failing) return
           if (folder) folder.failing = true
           log.error(`Autopilot in ${environmentPath}`, error)
@@ -469,6 +458,10 @@ export function createAutopilot(deps: AutopilotDependencies) {
     attach,
     /** Board oder Worktrees des Ordners haben sich geändert: neu lesen, wenn er gerade liest. */
     touch,
+    /** Über das Limit eines Kontos ist etwas Neues bekannt (mehrere-konten/10). */
+    limitsChanged: () => folders.forEach((folder) => touch(folder.environmentPath)),
+    /** An den Konten hat sich etwas geändert, etwa eine Anmeldung (mehrere-konten/04, 08). */
+    accountsChanged: () => folders.forEach((folder) => void accounts.recheck(folder.environmentPath)),
     sessionsListed,
     /** Ein Fenster öffnet oder schließt den Dialog „Autopilot“ (Q47); Öffnen liest sofort. */
     dialog(environmentPath: AbsolutePath, page: Connection, open: boolean): void {
@@ -476,6 +469,7 @@ export function createAutopilot(deps: AutopilotDependencies) {
       if (!open) return folders.forEach((folder) => folder.dialogs.delete(page.id))
       attach(environmentPath, page)
       folders.get(keyOf(environmentPath))?.dialogs.add(page.id)
+      void accounts.recheck(environmentPath)
       read(environmentPath)
     },
     /** Der Stand für den Dialog; ohne Wächter aus dem Gespeicherten. */
@@ -483,11 +477,7 @@ export function createAutopilot(deps: AutopilotDependencies) {
       folders.get(keyOf(environmentPath))?.state ??
       withRuns(
         environmentPath,
-        unknownState(
-          store.config(environmentPath),
-          store.memory(environmentPath),
-          startsByFolder.get(keyOf(environmentPath))?.starting ?? new Set()
-        )
+        unknownState(store.config(environmentPath), store.memory(environmentPath), startsOf(environmentPath).starting)
       ),
     configOf: (environmentPath: AbsolutePath): AutopilotConfig => store.config(environmentPath),
     /** Dialog und Abschnitt Autopilot (app-rahmen/89): speichert, der Wächter liest neu und holt danach. */
@@ -503,11 +493,15 @@ export function createAutopilot(deps: AutopilotDependencies) {
         mark: (features) => deps.markFeatures(environmentPath, features),
         save: (config) => saveConfig(environmentPath, config)
       }),
-    /** „Fortsetzen“: hebt „angehalten“ auf (Q14). */
+    /** „Fortsetzen“: hebt „angehalten“ (Q14) und das Warten auf ein Limit ohne Zeitpunkt auf. */
     resume(environmentPath: AbsolutePath): void {
-      store.saveMemory(environmentPath, resumed(store.memory(environmentPath)))
+      store.saveMemory(environmentPath, resumed(store.memory(environmentPath), now()))
       read(environmentPath)
     },
+    /** Wer hält das Ticket? Für den Anspruch der Workflow-Auslöser (workflows/28). */
+    ticketHeld: ticketHolder(deps, { folder: (root) => folders.get(keyOf(root)), elsewhere: store.elsewhere }),
+    /** Der Platz des Ordners an der Fastlane des Rechners (workflows/89). */
+    ticketLane: lanes.connect,
     retry: manualRetry({ look, startsOf, launch, store, platform: deps.platform }),
     dispose(): void {
       for (const [key, folder] of [...folders]) close(key, folder)

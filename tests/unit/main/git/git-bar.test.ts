@@ -286,6 +286,14 @@ describe('readPatch (git/06)', () => {
 })
 
 describe('readSyncInfo (git-integration/08)', () => {
+  it('erkennt einen flachen Klon ohne Netzabfrage', async () => {
+    const deps = sources({}).sources
+    const files: GitFiles = {
+      ...repoFiles,
+      kind: async (path) => (path === '/repo/.git/shallow' ? 'file' : repoFiles.kind(path))
+    }
+    expect(await readSyncInfo('/repo', { ...deps, files })).toMatchObject({ ok: true, shallow: true })
+  })
   it('liest FETCH_HEAD mtime und Remotes aus .git/config ohne git zu starten', async () => {
     const cli = fakeGitCli({})
     const files: GitFiles = {

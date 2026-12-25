@@ -1,5 +1,5 @@
 /**
- * Ob eine Umgebung den MCP-Server `minimap-interactions` bekommt (Q75, Ticket 10): lokal in
+ * Ob eine Umgebung die Operationen `interactions.*` bekommt (Q75, Ticket 10): lokal in
  * `userData/interaction-settings.json`, ein Eintrag je Umgebung (`{ enabled: true }` ein, `{ enabled: false }`
  * aus), ohne Eintrag gilt die globale Vorgabe (Einstellung `interactionsDefault` der Erweiterung, aus ohne
  * Angabe). Rangfolge nach Q92: Erweiterung aus vor Umgebung vor Vorgabe; ist die Erweiterung aus, läuft dieser

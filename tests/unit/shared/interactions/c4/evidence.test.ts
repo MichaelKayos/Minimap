@@ -57,7 +57,7 @@ describe('Belege gegen eine freigegebene Kopie', () => {
     expect(groups.evidenced).toEqual(['answers', 'entry', 'send'])
   })
 
-  it('liest eine Kopie nur mit Valibot und weist fremde Felder und Pfade außerhalb von src/ ab', () => {
+  it('liest eine Kopie nur mit Valibot und weist fremde Felder und Pfade außerhalb des Projekts ab', () => {
     expect(readEvidenceCopy({ ...fixture.copies.current, extra: 1 })).toMatchObject({ reason: 'invalid_input' })
     expect(readEvidenceCopy({ ...fixture.copies.current, scope: ['../x'] })).toMatchObject({ reason: 'invalid_input' })
     expect(readEvidenceCopy({ ...fixture.copies.current, scope: ['/etc/'] })).toMatchObject({ reason: 'invalid_input' })

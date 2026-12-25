@@ -72,6 +72,8 @@ export declare const ROOT_ENTRY: EntryPath;
  * ohne Teile ist es die Umgebung selbst.
  */
 export declare function entryPath(...parts: string[]): EntryPath;
+/** Ein Pfad aus gespeicherten oder fremden Daten. Ob er voll ist und wohin er zeigt, prüft, wer ihn benutzt. */
+export declare const absolutePathSchema: v.SchemaWithPipe<readonly [v.StringSchema<undefined>, v.NonEmptyAction<string, undefined>, v.BrandAction<string, "AbsolutePath">]>;
 /** Ein voller Pfad, den eben das System geliefert hat (`realpath`, ein Dialog, die Ordner der App). Nur an den Rändern. */
 export declare function absolutePath(fromSystem: string): AbsolutePath;
 /**

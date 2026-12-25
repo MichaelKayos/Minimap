@@ -26,7 +26,7 @@ import NativeGlanceButton from './NativeGlanceButton.vue'
 import { imageFile } from '../../../../shared/sessions/native-context'
 import { composerKey, composerSettings, composing, offersInteractions } from '../../sessions/native-composer'
 import { useNativeComposerTexts } from '../../composables/use-native-composer-texts'
-import { sessionModel, sessionTools } from '../../sessions/native-options'
+import { sessionCloud, sessionModel, sessionTools } from '../../sessions/native-options'
 
 const props = defineProps<{
   mail?: NativeMail
@@ -57,7 +57,8 @@ const sessionWords = computed(() => ({
   tokens: props.tokens,
   providerId: props.snapshot?.providerId ?? props.draftProvider,
   model: sessionModel(props.snapshot) ?? draft.options?.model,
-  tools: sessionTools(props.snapshot)
+  tools: sessionTools(props.snapshot),
+  cloud: sessionCloud(props.snapshot)
 }))
 const controls = computed(() => props.snapshot && props.mail)
 const page = useTemplateRef('page')
@@ -95,7 +96,7 @@ const referenceInput = useNativeReferences(props, draft, field, (range) => {
   props.mail?.open('targets', range)
   return true
 })
-const { query, active, matches, loading, problem, open, update, choose, key } = referenceInput
+const { query, active, matches, unavailable, loading, problem, open, update, choose, key } = referenceInput
 const { remove, drop, dismiss, moved, insertPaths, paste, resolveCollision, images } = referenceInput
 const references = useTemplateRef('references')
 /** Eine Meldung über dem Feld: zuerst der Fehler der Auswahl, sonst Bilder ohne Unterstützung. */
@@ -166,6 +167,7 @@ function leave(event: FocusEvent) {
       @update:filter="active = 0"
       @navigate="key"
       :matches="matches"
+      :unavailable="unavailable"
       :active="active"
       :loading="loading"
       :list-id="listId"

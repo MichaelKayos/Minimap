@@ -62,7 +62,11 @@ function completed(start: Response, data: unknown): Response | undefined {
 }
 
 /** Der letzte Hauptaufruf bestimmt die Belegung, das Ergebnis liefert nur das Limit dieses Modells. */
-export function contextUsage(notify: OutputHooks['usage'], compacted?: OutputHooks['compacted']) {
+export function contextUsage(
+  notify: OutputHooks['usage'],
+  compacted?: OutputHooks['compacted'],
+  observe?: (type: string, data: unknown) => void
+) {
   let pending: Response | undefined
   let final: Response | undefined
   function reset() {
@@ -97,6 +101,7 @@ export function contextUsage(notify: OutputHooks['usage'], compacted?: OutputHoo
     const parsed = v.safeParse(stream, data)
     if (!parsed.success) return
     const event = parsed.output.event
+    observe?.(event.type, event.message)
     if (event.type === 'message_start') {
       reset()
       const initial = v.safeParse(message, event.message)

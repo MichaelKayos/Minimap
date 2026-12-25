@@ -12,7 +12,9 @@ interface CoveringFacts {
   rightDrawer: boolean
   /** Der Stapel der Hinweise unten rechts. */
   operations: boolean
+  /** Das Whiteboard, auch mit dem Laserpointer, der nicht im Stapel der Overlays liegt (app-whiteboards/04). */
+  whiteboard: boolean
 }
 
 export const coversGuest = (facts: CoveringFacts): boolean =>
-  facts.overlays > 0 || facts.drawer || facts.rightDrawer || facts.operations
+  facts.overlays > 0 || facts.drawer || facts.rightDrawer || facts.operations || facts.whiteboard

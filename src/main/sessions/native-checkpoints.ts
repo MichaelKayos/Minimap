@@ -48,8 +48,8 @@ export async function workingText(files: ContextFiles, cwd: NativeEntry['cwd'], 
   return read.reason === 'missing' ? null : undefined
 }
 
-// Die Prüfstände enthalten lokalen Quelltext. Sie bleiben im Hauptprozess,
-// getrennt vom gespeicherten Gespräch und vom Anbieterkontext.
+// Vollständige Prüfstände bleiben im Hauptprozess. Das optionale Protokoll
+// übernimmt nur maskierte, geprüfte Änderungsblöcke, getrennt vom Anbieterkontext.
 export function checkpoints(entry: NativeEntry, files: ContextFiles | undefined) {
   const pending = new Map<string, Baseline>()
   const done = new Map<string, Promise<Pair | undefined>>()

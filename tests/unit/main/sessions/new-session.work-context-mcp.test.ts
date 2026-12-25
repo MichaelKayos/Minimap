@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { fakePage } from '@tests/fakes/connection'
 import { startNewSession } from '@src/main/sessions/new-session'
-import { newSessionArguments } from '@src/shared/claude/claude-cli'
+import { backgroundArgs } from '@tests/fakes/background-args'
 import { sid } from '@tests/fakes/session-id'
 import { dependencies, folder, pageId, releaseNewSessionsOf } from './new-session-fakes'
 
@@ -79,7 +79,7 @@ describe('Start mit Arbeitsstand-Zugang (Ticket 69)', () => {
   })
 
   it('setzt den Schalter als ein Argument, auch für einen Pfad mit Leerzeichen', () => {
-    expect(newSessionArguments({ folder: '', workContextConfig: 'C:/Users/A B/wc.json' })).toEqual([
+    expect(backgroundArgs({ folder: '', workContextConfig: 'C:/Users/A B/wc.json' })).toEqual([
       '--bg',
       '--mcp-config=C:/Users/A B/wc.json'
     ])

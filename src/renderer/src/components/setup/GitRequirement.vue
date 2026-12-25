@@ -4,10 +4,10 @@ import type { GitRequirement } from '../../../../shared/git/git-requirement'
 import { gitMinimum } from '../../../../shared/git/git-version'
 import { api } from '../../app/api'
 import { useDomEvent } from '../../composables/use-dom-event'
-import { useMessages } from '../../composables/use-i18n'
+import { useStartMessages } from '../../composables/use-start-i18n'
 
 const props = defineProps<{ project: boolean }>()
-const t = useMessages()
+const t = useStartMessages()
 const words = computed(() => t.value.gitActions.installation)
 const status = shallowRef<GitRequirement>()
 const checking = ref(false)

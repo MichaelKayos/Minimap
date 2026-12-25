@@ -26,6 +26,7 @@ function put(document: Document, path: string[], value: unknown): void {
 const placed = (fields: EnvironmentFields): [FieldKey, string[], unknown][] => [
   ['name', ['name'], fields.name],
   ['backlog', ['backlog'], fields.backlog],
+  ['whiteboards', ['whiteboards'], fields.whiteboards],
   ['setup', ['setup'], fields.setup],
   ...DOC_KEYS.map((key): [FieldKey, string[], unknown] => ['docs', ['docs', key], fields.docs[key] ?? null])
 ]
@@ -57,7 +58,9 @@ function editedYaml(yaml: string, fields: EnvironmentFields, keep: readonly Fiel
   if (!document) return undefined
   if (!document.has('version')) document.set('version', ENVIRONMENT_VERSION)
   if (!keep.includes('docs')) dropUnlessMap(document)
-  for (const [key, path, value] of placed(fields)) if (!keep.includes(key)) put(document, path, value)
+  for (const [key, path, value] of placed(fields)) {
+    if (value !== undefined && !keep.includes(key)) put(document, path, value)
+  }
   dropEmptyDocs(document)
   return document.toString({ lineWidth: 0 }).replace(/\n$/, '')
 }

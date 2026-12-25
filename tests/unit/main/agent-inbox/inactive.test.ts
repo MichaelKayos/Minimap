@@ -60,7 +60,7 @@ describe('Ordnung in der Inbox', () => {
         writer: createInboxThreadWriter(files),
         current: () => view,
         live: () => true,
-        data: jsonInbox({ ...fakeAppData(), read: () => ({ [root]: memory }) }),
+        data: jsonInbox({ ...fakeAppData(), read: () => ({ ok: true, value: { [root]: memory } }) }),
         delivery: { read: async () => base },
         coordinator: { run: async (context, work) => work({ id: 'local', context, root, checkout: null }) }
       })

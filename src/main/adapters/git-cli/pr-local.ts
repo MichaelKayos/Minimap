@@ -3,28 +3,29 @@ import type { PullRequest, PrInspection } from '../../../shared/pull-requests'
 import { isSafeRefName } from '../../../shared/git/ref-name'
 import { parseWorktreeList } from '../../../shared/git/worktree-output'
 import type { PrWrite, PrReply } from '../../ports/pull-request-git'
+import type { PullRequestPlatform } from '../../ports/pull-request-platform'
 import { ready } from './publish-access'
 import { oid, type GitCall } from './publish-status'
 
 type BranchPair = PullRequest & { branch: string; base: string }
 
-export async function remote(run: GitCall, env: string) {
+/** `origin` mit der Plattform, die seine Adresse kennt; ohne eine solche `undefined`. */
+export async function remote(run: GitCall, env: string, platforms: readonly PullRequestPlatform[]) {
   const url = (await run(env, ['remote', 'get-url', '--all', 'origin']))?.trim()
   if (!url) return
-  const path = url
-    .replace(/^(https:\/\/github\.com\/|git@github\.com:|ssh:\/\/git@github\.com\/)/i, '')
-    .replace(/\.git$/, '')
-  if (!/^(https:\/\/github\.com\/|git@github\.com:|ssh:\/\/git@github\.com\/)/i.test(url)) return
-  if (!/^[a-z0-9][a-z0-9-]*\/[a-z0-9_-][a-z0-9_.-]*$/i.test(path)) return
-  return { repository: path, url }
+  for (const platform of platforms) {
+    const repository = platform.repositoryOf(url)
+    if (repository !== undefined) return { repository, url, platform }
+  }
+  return
 }
 
 export function paired(pr: PullRequest): pr is BranchPair {
   return !!pr.branch && !!pr.base && pr.branch !== pr.base && isSafeRefName(pr.branch) && isSafeRefName(pr.base)
 }
 
-async function resolve(run: GitCall, env: string, branch: string) {
-  const value = (await run(env, ['rev-parse', '--verify', 'refs/heads/' + branch + '^{commit}']))?.trim()
+async function resolve(run: GitCall, env: string, branch: string, space = 'refs/heads/') {
+  const value = (await run(env, ['rev-parse', '--verify', space + branch + '^{commit}']))?.trim()
   return value && oid.test(value) ? value : undefined
 }
 
@@ -61,35 +62,64 @@ async function integratedHead(run: GitCall, env: string, head: string, base: str
   return head !== base && (await run(env, ['merge-base', '--is-ancestor', head, base])) === ''
 }
 
-export async function compare(run: GitCall, env: string, pr: BranchPair): Promise<PrReply<PrInspection>> {
+// Feste Vorsätze: Eigene Einstellungen des Nutzers (`diff.noprefix`) ändern sonst die Pfade im Diff.
+const DIFF = ['--no-ext-diff', '--no-textconv', '--no-color', '--src-prefix=a/', '--dst-prefix=b/']
+
+/** Diff und Commits zwischen zwei lokal vorhandenen Commits; `undefined`, wenn einer fehlt. */
+export async function changesBetween(run: GitCall, env: string, head: string, base: string) {
+  if (!oid.test(head) || !oid.test(base)) return
+  const [diff, log] = await Promise.all([
+    run(env, ['diff', ...DIFF, base + '...' + head, '--']),
+    run(env, ['log', '--no-show-signature', '--format=%h %s', '-100', base + '..' + head, '--'])
+  ])
+  if (diff === undefined || log === undefined) return
+  return { diff, commits: log.split(/\r?\n/).filter(Boolean) }
+}
+
+export async function compare(
+  run: GitCall,
+  env: string,
+  pr: BranchPair,
+  platforms: readonly PullRequestPlatform[]
+): Promise<PrReply<PrInspection>> {
   const [head, base, folder, origin] = await Promise.all([
     resolve(run, env, pr.branch),
     resolve(run, env, pr.base),
     tree(run, env, pr.branch),
-    remote(run, env)
+    remote(run, env, platforms)
   ])
   if (!head || !base) return { reason: 'missing' }
   if (folder === undefined) return { reason: 'busy' }
-  const [integrated, diff, log, dirty] = await Promise.all([
+  const [integrated, changes, dirty] = await Promise.all([
     integratedHead(run, env, head, base),
-    run(env, ['diff', '--no-ext-diff', '--no-textconv', '--no-color', base + '...' + head, '--']),
-    run(env, ['log', '--no-show-signature', '--format=%h %s', '-100', base + '..' + head, '--']),
+    changesBetween(run, env, head, base),
     folder === null ? false : clean(run, folder).then((ok) => !ok)
   ])
-  if (diff === undefined || log === undefined) return { reason: 'unavailable' }
+  if (!changes) return { reason: 'unavailable' }
   return {
     value: {
       head,
       base,
-      diff,
+      ...changes,
       dirty,
       integrated,
-      commits: log.split(/\r?\n/).filter(Boolean),
       checks: [],
       comments: [],
       ...(origin ? { repository: origin.repository } : {})
     }
   }
+}
+
+/** Der letzte bekannte Stand eines PRs, soweit seine Commits lokal liegen; das Ziel ist der zuletzt geholte Stand. */
+export async function compareKnown(run: GitCall, env: string, pr: PullRequest): Promise<PrReply<PrInspection>> {
+  const head = pr.platform?.head
+  if (!head || !pr.base || !isSafeRefName(pr.base)) return { reason: 'no-diff' }
+  const base = (await resolve(run, env, pr.base, 'refs/remotes/origin/')) ?? (await resolve(run, env, pr.base))
+  // Enthält das Ziel den PR schon, wäre der Vergleich leer, obwohl der PR etwas geändert hat.
+  if (!base || (await integratedHead(run, env, head, base))) return { reason: 'no-diff' }
+  const changes = await changesBetween(run, env, head, base)
+  if (!changes) return { reason: 'no-diff' }
+  return { value: { head, base, ...changes, dirty: false, checks: [], comments: [] } }
 }
 
 // Ein Konflikt lässt weder Index noch Arbeitsverzeichnis in einem halben Merge zurück.

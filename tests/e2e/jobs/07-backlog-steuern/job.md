@@ -232,6 +232,23 @@ Andere Grenze: der gespeicherte Schalter in den App-Daten, gelesen beim Öffnen 
 3. → `02-zwei.md` im Hauptordner unverändert.
 4. `autopilot-runs.json` → ein Lauf für #02 mit der Session, „läuft“.
 
+### Abzweig: Ein Lauf über der Zeitgrenze wird gestoppt und wartet unter „Hängengeblieben“ auf „Erneut starten“
+
+Andere Grenze: `claude stop` durch den Wächter (laufgrenzen/05). `autopilotRunOverLimit()` baut einen Lauf nach, der seit drei Stunden arbeitet: Worktree, Kopie, Session und Verlauf mit laufender Uhr (`clock`).
+
+1. `autopilot.json` mit `on: true`, Minimap neu starten, Umgebung Nordlicht öffnen → der Knopf „Autopilot · …“ steht da.
+2. `autopilot-runs.json` → der Lauf mit `limit-stopped`, `limit: time` und Ende.
+3. Dateien → die Kopie im Worktree mit „An Grenze gestoppt: Zeit, 120 Minuten“, `02-zwei.md` im Hauptordner unverändert.
+4. Knopf „Autopilot“ → „Zwei“ unter „Hängengeblieben“, „an Grenze gestoppt · Zeit“, „Erneut starten“.
+
+### Abzweig: Am Limit ohne Zeitpunkt wartet der Autopilot über den Neustart, bis „Fortsetzen“ ihn weiterholen lässt
+
+Andere Grenze: das gemerkte Limit des Kontos in `autopilot.json` (mehrere-konten/10). Einen Zeitpunkt und den Wecker prüft `watcher-limit.test.ts`.
+
+1. `autopilot.json` mit `on: true` und `limit` ohne Zeitpunkt, Minimap neu starten, Umgebung Nordlicht öffnen → Knopf „Autopilot · wartet · Limit erreicht“.
+2. Knopf → Dialog mit „wartet · Limit erreicht“, „Zwei“ unter „Als Nächstes“, kein Lauf in `autopilot-runs.json`.
+3. „Fortsetzen“ → „Zwei“ unter „In Arbeit“, die Kopie im Worktree mit `stage: build` und der Session.
+
 ## 10. Anforderungen importieren
 
 Datei: `anforderungen-importieren.e2e.mjs` (workflow-board/62)
@@ -316,6 +333,50 @@ Datei: `inkrement-planen.e2e.mjs`
 2. Alpha als Paket „Lieferung“ speichern und die PR-Datei im zugehörigen Worktree prüfen.
 3. Das Paket vormerken und die beiden offenen Tickets in der Auswahl prüfen.
 4. Drei abwählen. Nur Zwei bleibt vorgemerkt. Kein Lauf hat begonnen.
+
+## 15. Release anlegen
+
+Datei: `release-anlegen.e2e.mjs`
+
+- **Auslöser:** Im Feature Backlog zu „Releases“ wechseln und „Neues Release …“ wählen, danach ein Feature im Backlog daneben einplanen, auf der Bahn „Neues Ticket …“ und auf der Seite „Veröffentlichen …“ wählen.
+- **Ergebnis:** Das Release steht als Bahn mit dem Feature und seinem Fortschritt da, und `.scratch/releases/plan/<version>.md` liegt im Ordner; veröffentlicht nennt sie die ausgelieferten Tickets.
+- **Grenzen:** IPC, Dateisystem (Ordner und Datei neu) und der Wächter, der die Datei meldet.
+
+### Journey: Das neue Release steht als Bahn da, nimmt ein Feature auf und lässt sich veröffentlichen
+
+1. Umgebung Nordlicht öffnen, im Feature Backlog zu „Releases“ wechseln.
+2. „Neues Release …“ mit Version, Name und Zieldatum ausfüllen; der Dialog nennt die Datei.
+3. Den Diff der neuen Datei ansehen.
+4. „Release anlegen“: Die Bahn erscheint mit Status und Zieldatum.
+5. Die Datei liegt im Ordner.
+6. Alpha im Backlog über das Menü ⋯ einplanen; geschrieben ist noch nichts.
+7. „Neues Ticket …“ ohne Feature: Die Datei liegt unter „Ohne Feature“, die Karte ist ungespeichert.
+8. „Speichern …“ zeigt den Diff, „Speichern“ schreibt ihn.
+9. Die Bahn zeigt den Fortschritt als Wort.
+10. „Veröffentlichen …“ auf der Seite nennt die drei offenen Tickets und das Datum.
+11. Der Diff zeigt das erledigte Ticket als ausgeliefert; geschrieben ist noch nichts.
+12. „Veröffentlichen“: Die Datei hält den Stand fest, die Seite bietet kein Ändern mehr.
+
+## 16. Backlog aus Azure DevOps abrufen
+
+Datei: `backlog-aus-azure-devops-abrufen.e2e.mjs` (azure-devops/03, 04, 05, 14)
+
+- **Auslöser:** „Azure DevOps“ im Ribbon, „Verbinden“, dann „Abrufen“.
+- **Ergebnis:** Jedes offene Work Item liegt als `.minimap/azure-devops/backlog/<id>.md` im Projekt, erledigte sind weg, und von Hand Geändertes bleibt auf Wunsch.
+- **Grenzen:** Klick im Fenster, IPC, der Adapter mit einem Prozess an Stelle von `az` (`tests/fakes/azure-cli.mjs`, Antworten in `azure-cli/az.json` im Testprofil), Dateien auf der Platte. Das echte `az` startet nie. `afterEach` trennt die Verbindung und löscht `.minimap/azure-devops/` und die Antworten.
+
+### Journey: Die Dateien folgen den offenen Work Items, von Hand Geändertes bleibt
+
+1. Umgebung Nordlicht öffnen, „Azure DevOps“ im Ribbon → Formular mit „Verbinden“.
+2. Organisation und Projekt eintragen, verbinden, Rückfrage bestätigen → „Noch nicht abgerufen“.
+3. „Abrufen“ → „2 offen“; 8 steht unter 7, mit Typ und Status als Wort.
+4. `7.md` und `8.md` liegen im Projekt, mit Herkunft, als Markdown und ohne Mailadresse; `az` bekam nur lesende Aufrufe. Das Team „Portal“ wählen → „1 offen“, 7 steht als „Nicht im Team“ darüber; „Alle“ → „2 offen“, ohne Aufruf von `az`.
+5. `7.md` außerhalb ergänzen → die Liste nennt sie „Von Hand geändert“, ohne Abruf.
+6. Nach „Import“ filtern, mit den Tasten zu 8, Enter → `8.md` ist offen; „Zurück“ → der Fokus steht wieder auf 8.
+7. „Abrufen“, dann „Abbrechen“ → „Abruf abgebrochen“; `az` ist beendet, und keine Datei ist geändert.
+8. In Azure DevOps ist 7 umbenannt, 8 erledigt und 9 neu. „Abrufen“ → Rückfrage nennt `7.md`.
+9. „Behalten“ → „Stehen gelassen“ nennt `7.md`; sie ist unverändert, `8.md` ist weg, `9.md` da.
+10. Noch einmal „Abrufen“ → keine Frage zum selben Stand, `7.md` bleibt und ist weiter genannt.
 
 ## Projektbezug im Studio nachlesen
 

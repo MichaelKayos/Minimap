@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { renderMarkdownFile, renderMessageMarkdown } from '@src/renderer/src/preview/markdown'
+import { renderMarkdownFile } from '@src/renderer/src/preview/markdown'
+import { renderMessageMarkdown } from '@src/renderer/src/preview/markdown-message'
 
 const loaded = vi.hoisted(() => vi.fn())
 vi.mock('katex', async (original) => {

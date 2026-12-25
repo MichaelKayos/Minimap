@@ -18,7 +18,7 @@ export function inboxProfileId(name: string): string {
 
 const profileModelSchema = v.union([
   v.picklist(inboxProfileModels),
-  v.pipe(v.string(), v.regex(/^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$/))
+  v.pipe(v.string(), v.regex(/^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,199}$/))
 ])
 
 const profileFields = v.strictObject({

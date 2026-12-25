@@ -25,11 +25,10 @@ it('verwehrt fremden Fenstern und anderen Projektordnern den Zugriff', async ({ 
     nativeSessions: sessions,
     automations: automationStore(nativeAppData()),
     boardConfig: jsonBoardConfig({
-      inspect: vi.fn(),
       removeHistoryVersion: vi.fn(),
       ...nativeAppData(),
-      read: vi.fn(),
-      setKey: vi.fn()
+      read: vi.fn(() => ({ ok: true, value: undefined }) as const),
+      setKey: vi.fn(() => ({ ok: true }) as const)
     }),
     registry: { environmentPages: () => [{ page: a, environment: { name: 'Root', path: root } }] },
     files: memoryFiles({

@@ -20,6 +20,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { corePlugins } from '@src/shared/plugins'
 import {
   CONTRACT_LIST,
+  MESSAGES_LIST,
   isFixed,
   listedIds,
   PLUGIN_LISTS,
@@ -141,6 +142,18 @@ describe('withoutPlugin', () => {
       const after = textOf(withoutPlugin(before, id))
       expect(after, id).not.toContain(`from './${id}/contract'`)
       for (const other of coreIds.filter((one) => one !== id)) expect(after).toContain(`from './${other}/contract'`)
+    }
+  })
+
+  it('nimmt aus der Liste der Texte je ID Import aus `./<id>/messages` und Eintrag, der Rest bleibt', () => {
+    const before = read(repo, MESSAGES_LIST)
+    const bindings = (text: string) => text.match(/\b\w+Messages\b/g) ?? []
+    for (const id of coreIds) {
+      const after = textOf(withoutPlugin(before, id))
+      expect(after, id).not.toContain(`from './${id}/messages'`)
+      // Import und Eintrag nennen die Bindung je einmal.
+      expect(bindings(before).length - bindings(after).length, id).toBe(2)
+      for (const other of coreIds.filter((one) => one !== id)) expect(after).toContain(`from './${other}/messages'`)
     }
   })
 

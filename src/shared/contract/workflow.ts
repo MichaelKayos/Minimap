@@ -22,7 +22,7 @@ import {
   ticketImageTypes,
   triageStatuses,
   type EpicAssignment,
-  type FeatureAutopilotWrite,
+  type FeatureMarkWrite,
   type WorkflowConfigState,
   type RootProblem,
   type BoardTicketChange,
@@ -56,6 +56,12 @@ import {
 const MAX_REFERENCE_PATHS = 200
 /** So viele Features ordnet die Oberfläche höchstens auf einmal einem Epic zu. */
 const MAX_ASSIGNED_FEATURES = 1_000
+/** Die Features, an denen ein Schalter eine Markierung setzt oder entfernt. */
+const markedFeatures = v.pipe(
+  v.array(v.pipe(v.string(), v.nonEmpty(), v.maxLength(200))),
+  v.maxLength(MAX_ASSIGNED_FEATURES)
+)
+const markWrites = schemaOf<FeatureMarkWrite[]>()(v.array(v.object({ feature: v.string(), result: featureEditResult })))
 
 /** Eine Prioritätsliste (workflow-board/60): dieselben Grenzen wie `featureIdList`. */
 const priorityList = v.pipe(
@@ -187,9 +193,11 @@ const snapshot = schemaOf<PublishedWorkflowSnapshot>()(
         epic: v.string(),
         ideas: v.exactOptional(v.array(v.string())),
         studio: v.exactOptional(v.string()),
+        withoutFeature: v.exactOptional(v.literal(true)),
         sessions: v.array(sessionId),
         specHash: v.string(),
-        autopilot: v.boolean()
+        autopilot: v.boolean(),
+        fastlane: v.boolean()
       })
     ),
     tickets: v.array(ticket),
@@ -306,7 +314,8 @@ export const workflow = {
   }),
   createTicket: request('workflow.create-ticket', {
     in: v.object({
-      feature: v.pipe(v.string(), v.nonEmpty(), v.maxLength(200)),
+      /** Der Ordnername des Features; `null`: ohne Feature, dann im Feature „Ohne Feature“ (releases/09). */
+      feature: v.nullable(v.pipe(v.string(), v.nonEmpty(), v.maxLength(200))),
       title: v.pipe(v.string(), v.trim(), v.nonEmpty(), v.maxLength(200)),
       type: v.pipe(v.string(), v.regex(/^[a-z][a-z-]{0,30}$/)),
       description: text(5_000),
@@ -395,7 +404,9 @@ export const workflow = {
       /** Fehlt: `epic:` bleibt, wie es ist; leer entfernt die Zeile (workflow-board/50). */
       epic: v.optional(epicOrNone),
       /** Fehlt: `autopilot:` bleibt, wie es ist; sonst setzt oder entfernt es die Markierung (always-on-agents/20). */
-      autopilot: v.optional(v.boolean())
+      autopilot: v.optional(v.boolean()),
+      /** Ebenso `fastlane:` (workflows/87). */
+      fastlane: v.optional(v.boolean())
     }),
     out: featureEditResult
   }),
@@ -454,14 +465,16 @@ export const workflow = {
     in: v.union([
       v.object({
         autopilot: v.boolean(),
-        features: v.pipe(
-          v.array(v.pipe(v.string(), v.nonEmpty(), v.maxLength(200))),
-          v.maxLength(MAX_ASSIGNED_FEATURES)
-        )
+        features: markedFeatures
       }),
       v.object({ autopilot: v.boolean(), epic: epicId })
     ]),
-    out: schemaOf<FeatureAutopilotWrite[]>()(v.array(v.object({ feature: v.string(), result: featureEditResult })))
+    out: markWrites
+  }),
+  /** Schalter „Fastlane“ am Feature (workflows/87): wie „Autopilot“ für `fastlane: true`, ohne Epic. */
+  setFeatureFastlane: request('workflow.set-feature-fastlane', {
+    in: v.object({ fastlane: v.boolean(), features: markedFeatures }),
+    out: markWrites
   }),
   /**
    * Stellt ein Feature ein (`reason`, auch leer) oder belebt es wieder (ohne):

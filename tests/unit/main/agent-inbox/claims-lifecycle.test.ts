@@ -59,6 +59,12 @@ describe('Frist und Abschluss eines Anspruchs', () => {
     expect(accepted(await bench.claims().list(bench.context))).toMatchObject([{ state: 'completed' }])
     expect(await bench.reserve(row)).toHaveProperty('reason')
   }, 30000)
+  it('schließt auch eine nie abgeholte einfache Nachricht ab (agent-inbox/53)', async () => {
+    const row = await bench.offered('message')
+    expect(await bench.change(row, { kind: 'complete', note: 'Erledigt' })).toMatchObject({
+      value: { state: 'completed' }
+    })
+  })
   it('beauftragt nach dem Scheitern denselben Empfänger mit genau einem neuen Auftrag', async () => {
     await bench.recipient('reviewer')
     const failure = await failed()

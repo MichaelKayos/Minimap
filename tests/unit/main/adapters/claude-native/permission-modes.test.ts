@@ -2,10 +2,11 @@ import * as v from 'valibot'
 import { describe, expect, it, vi } from 'vitest'
 import { readOutput } from '@src/main/adapters/claude-native/output'
 import { unattendedModes } from '@src/main/adapters/claude-native/protocol'
-import { capabilities, printArgs, claudeInput } from '@src/main/adapters/claude-native/request'
+import { capabilities, claudeInput } from '@src/main/adapters/claude-native/request'
 import { nativeCapabilities, nativeStart, permittedNativeProfiles } from '@src/shared/sessions/native-provider'
 import { nativeSessionId, type NativeProfile } from '@src/shared/sessions/native-values'
 import { help } from './test-protocol'
+import { printArgs } from '@tests/fakes/print-args'
 
 // Ausschnitt aus `claude --help` 2.1.347, mit dem Zeilenumbruch der CLI.
 const modeHelp = `${help}

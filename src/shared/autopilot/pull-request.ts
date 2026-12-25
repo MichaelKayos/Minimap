@@ -1,4 +1,5 @@
 import * as v from 'valibot'
+import { CLAIM_REASONS } from '../workflow/ticket-claim'
 
 const label = v.pipe(v.string(), v.nonEmpty(), v.maxLength(512))
 export const prBinding = v.object({ id: label, contextId: label, branch: label, head: label })
@@ -22,6 +23,7 @@ const prHolds = [
   'capacity',
   'headless',
   'reviewLimit',
+  'accountLimit',
   'expired'
 ] as const
 const refused = v.object({ reason: v.picklist(prHolds) })
@@ -46,6 +48,8 @@ export const prOutcome = v.union([
   v.object({
     started: v.array(v.string()),
     failed: v.array(v.string()),
+    /** Nicht gestartet, weil ein Workflow das Ticket hält oder halten könnte (workflows/28); kein Fehlstart. */
+    held: v.exactOptional(v.array(v.object({ path: v.string(), reason: v.picklist(CLAIM_REASONS) }))),
     unlinked: v.exactOptional(v.array(v.string()))
   })
 ])

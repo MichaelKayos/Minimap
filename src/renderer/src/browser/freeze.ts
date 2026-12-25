@@ -23,7 +23,8 @@ export interface FreezeEffects {
   frame(): Promise<void>
 }
 
-type Freezing = { kind: 'freezing'; tabId: string; cancelled: boolean }
+/** `outdated`: Während der Aufnahme sollte neu eingefroren werden; das folgt gleich danach. */
+type Freezing = { kind: 'freezing'; tabId: string; cancelled: boolean; outdated: boolean }
 
 type State = { kind: 'idle' } | Freezing | { kind: 'frozen'; tabId: string } | { kind: 'concealed'; tabId: string }
 
@@ -44,6 +45,8 @@ export function createFreezer(effects: FreezeEffects): Freezer {
   let state: State = { kind: 'idle' }
   /** Je Tab höchstens eine Aufnahme unterwegs; ein Tab, der vorher wieder vorne ist, übernimmt sie. */
   const pending = new Map<string, Freezing>()
+  /** Der Tab, über dem gerade eine Fläche liegen soll; `renew` wartet dazwischen und fragt danach noch einmal. */
+  let wanted: string | undefined
   /** Ein Bild liegt über der Gastfläche. */
   let painted = false
 
@@ -84,6 +87,7 @@ export function createFreezer(effects: FreezeEffects): Freezer {
   }
 
   async function uncover(): Promise<void> {
+    wanted = undefined
     const current = state
     if (current.kind === 'freezing') {
       current.cancelled = true
@@ -99,6 +103,7 @@ export function createFreezer(effects: FreezeEffects): Freezer {
   }
 
   async function cover(tabId: string): Promise<void> {
+    wanted = tabId
     const current = state
     if (current.kind !== 'idle' && current.tabId === tabId) {
       // Wieder bedeckt, bevor die Aufnahme kam: Sie gilt doch.
@@ -116,10 +121,33 @@ export function createFreezer(effects: FreezeEffects): Freezer {
       state = waiting
       return
     }
-    const attempt: Freezing = { kind: 'freezing', tabId, cancelled: false }
+    await shoot(tabId)
+  }
+
+  /** Nimmt die Seite auf; wurde sie dabei überholt, gleich noch einmal. */
+  async function shoot(tabId: string): Promise<void> {
+    const attempt: Freezing = { kind: 'freezing', tabId, cancelled: false, outdated: false }
     state = attempt
     pending.set(tabId, attempt)
     await settle(attempt, await effects.freeze(tabId))
+    if (attempt.outdated && wanted === tabId) await renew(tabId)
+  }
+
+  async function renew(tabId: string): Promise<void> {
+    const current = state
+    if (current.kind === 'idle' || current.tabId !== tabId) return
+    if (current.kind === 'freezing') {
+      current.outdated = true
+      return
+    }
+    state = { kind: 'idle' }
+    if (current.kind === 'concealed') effects.reveal(tabId)
+    else effects.thaw(tabId)
+    await effects.frame()
+    await effects.frame()
+    if (state.kind !== 'idle') return
+    if (wanted === tabId) await cover(tabId)
+    else if (painted) paint(undefined)
   }
 
   return {
@@ -128,15 +156,6 @@ export function createFreezer(effects: FreezeEffects): Freezer {
     },
     cover,
     uncover,
-    async renew(tabId) {
-      const current = state
-      if (current.kind === 'idle' || current.kind === 'freezing' || current.tabId !== tabId) return
-      state = { kind: 'idle' }
-      if (current.kind === 'concealed') effects.reveal(tabId)
-      else effects.thaw(tabId)
-      await effects.frame()
-      await effects.frame()
-      if (state.kind === 'idle') await cover(tabId)
-    }
+    renew
   }
 }

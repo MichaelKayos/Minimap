@@ -29,13 +29,14 @@ describe('Worktrees mit dem Schalter der Liste (erweiterungen/08, nur die Verwal
       view: useCapabilitiesStore().get('worktree-view') !== undefined
     })
     // Ein Hinweis am Ticket und die Dialoge kommen vom Studio („Im Studio öffnen“, erweiterungen/36), ein Hinweis und
-    // ein Dialog von den Interaktionsseiten (Entscheidungen am Ticket, „Zur Entscheidung stellen“, Tickets 19 und 20).
-    const on = { sources: 2, dialogs: 3, hints: 3, view: true }
+    // ein Dialog von den Interaktionsseiten (Entscheidungen am Ticket, „Zur Entscheidung stellen“, Tickets 19 und 20),
+    // ein Dialog von der Canvas („Neues Whiteboard“).
+    const on = { sources: 2, dialogs: 4, hints: 3, view: true }
     expect(filled()).toEqual(on)
 
     usePluginStates().setEnabled('worktrees', false)
     await nextTick()
-    expect(filled()).toEqual({ sources: 1, dialogs: 2, hints: 2, view: false })
+    expect(filled()).toEqual({ sources: 1, dialogs: 3, hints: 2, view: false })
 
     usePluginStates().setEnabled('worktrees', true)
     await nextTick()

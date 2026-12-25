@@ -100,3 +100,21 @@ Datei: `ansicht-an-einen-fremden-agenten-geben.e2e.mjs` (agenten-zugriff/08)
 6. Statusleiste öffnen → die Liste nennt „E2E-Client“ mit „Beenden“.
 7. „Einstellungen“ → dieselbe Liste unter *Zugriff*; dort „Beenden“ → „Kein Zugriff“.
 8. `view_show` → `access-revoked`.
+
+## 7. Sich vom Agenten etwas zeigen lassen
+
+Datei: `sich-vom-agenten-etwas-zeigen-lassen.e2e.mjs` (agenten-zugriff/10)
+
+- **Auslöser:** Ein fremder Agent mit der Stufe Steuern ruft `open_view` auf.
+- **Ergebnis:** Hat der Nutzer die Hände frei, steht das Board da, und „Zurück“ führt zur Ansicht davor. Liegt der Fokus in einem Feld oder klickte er eben, bleibt die Ansicht, und ein Vorschlag mit „Öffnen“ steht da.
+- **Grenzen:** MCP-Endpunkt über HTTP, Tor und Zugriffe im Hauptprozess, die Nachricht ans Fenster und seine Antwort, Verlauf der Ansichten, Fokus.
+
+### Journey: Der Agent öffnet das Board, der Nutzer geht zurück; beim Tippen kommt nur ein Vorschlag
+
+1. Nordlicht mit dem Feature „Zeigen“ öffnen, Endpunkt starten, `README.md` öffnen, Client-Token „E2E-Zeiger“ anlegen → die Vorschau zeigt die Datei.
+2. `open_view` (Board) → `access-pending`; Anfrage öffnen, Stufe Steuern ist gewählt, „Erteilen“ → die Anfrage schließt.
+3. `open_view`, sobald der Nutzer zwei Sekunden nichts tat → `shown`, das Board steht da, kein Vorschlag.
+4. „Zurück“ → wieder die Datei.
+5. `open_view` nach ebenso langer Ruhe → wieder das Board; Fokus ins Suchfeld, `open_file` mit `README.md` → `suggested`, das Board bleibt, der Vorschlag nennt „Datei · README.md“, der Fokus bleibt im Feld.
+6. „Öffnen“ → die Datei, der Vorschlag ist weg.
+7. `open_file` mit `../fremd.md` → `outside-scope`, die Datei bleibt.

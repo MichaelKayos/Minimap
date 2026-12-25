@@ -14,7 +14,7 @@ import {
   type View
 } from '@src/renderer/src/frame/view-history'
 import { setShare, single } from '@src/renderer/src/frame/layout'
-import { next, type ViewEvent } from '@src/renderer/src/frame/main-view'
+import { next, type ViewEvent } from '@src/renderer/src/frame/view-reducer'
 import { openView } from '../../../builders'
 import { sid } from '@tests/fakes/session-id'
 

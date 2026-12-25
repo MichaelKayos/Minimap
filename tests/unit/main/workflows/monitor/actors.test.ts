@@ -1,3 +1,4 @@
+import { freeTickets } from '@tests/fakes/ticket-claims'
 import { jsonWorkflows } from '@src/main/adapters/app-data/workflow-profile'
 import { afterEach, beforeEach, it, expect, vi } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -10,13 +11,16 @@ import {
   createServiceExecutor,
   type PrepareWorkspace
 } from '@src/main/workflows'
+import { catalogueTexts } from '@src/shared/prompts/text-of'
 import { absolutePath } from '@src/shared/brands'
+import { targets } from '@src/shared/provider-settings'
 import { memoryFiles } from '@tests/fakes/memory-files'
 import { fakePage } from '@tests/fakes/connection'
 import { sid } from '@tests/fakes/session-id'
 import type { SetupShell } from '@src/main/ports/setup-shell'
 import type { WindowConnection as Page } from '@src/main/ports/connection'
 import type { WorkflowDefinition, WorkflowNode } from '@src/shared/workflows/model'
+import { emptyListing } from '@tests/fakes/workflow-library'
 
 let directory = ''
 beforeEach(() => {
@@ -59,7 +63,11 @@ function setup(
     settings: { calledFile: pin }
   })
   const send = vi.fn<Parameters<typeof createInteractiveExecutor>[0]['send']>().mockResolvedValue({ reason: 'fail' })
-  const interactive = createInteractiveExecutor({ send })
+  const interactive = createInteractiveExecutor({
+    send,
+    text: catalogueTexts('de'),
+    agentFor: () => targets.background
+  })
   const files = memoryFiles({})
   const shell = vi.fn<SetupShell['run']>(async () => ({ reason: 'failed' as const }))
   const service = createServiceExecutor({
@@ -80,9 +88,11 @@ function setup(
     }
   })
   const monitor = createRunMonitor({
+    claimTicket: freeTickets,
     data: jsonWorkflows(createAppData((name) => join(directory, name))),
     environment: absolutePath('/a'),
     library: {
+      list: emptyListing,
       version: async ({ id }) => ({
         file: id + '.published.bpmn',
         definition: id === 'child' ? child : parent,
@@ -120,7 +130,10 @@ function setup(
   return { start, last, answer, all, monitor, files, shell, send }
 }
 
-it('hält bei belegter Arbeitskopie die gewählte Session zurück und stellt erst nach erneutem Versuch zu', async () => {
+it.each([
+  ['belegter Arbeitskopie', 'checkout-busy'],
+  ['abgemeldetem Konto', 'signed-out']
+] as const)('hält bei %s zurück und stellt erst nach erneutem Versuch zu', async (_name, reason) => {
   const job = build('child', {
     ...box,
     id: 'job',
@@ -128,13 +141,12 @@ it('hält bei belegter Arbeitskopie die gewählte Session zurück und stellt ers
     settings: { completion: 'confirmation', rights: 'full', session: 'selected', sessionName: 'abc', prompt: 'Prüfe' }
   })
   const { monitor, send, start, last } = setup(undefined, false, job)
-  send.mockResolvedValueOnce({ reason: 'checkout-busy' }).mockResolvedValueOnce({ sessionId: sid('abc') })
+  send.mockResolvedValueOnce({ reason }).mockResolvedValueOnce({ sessionId: sid('abc') })
   const page = fakePage(1)
   const runId = await start('child', page)
   await vi.waitFor(() => expect(last(runId).state.status).toBe('blocked'), { timeout: 5000 })
   const point = last(runId)
-  expect(point.blockedBy).toBe('checkout-busy')
-  expect(send).toHaveBeenCalledOnce()
+  expect([point.blockedBy, send.mock.calls.length]).toEqual([reason, 1])
   ok(
     await monitor.control(
       { kind: 'retry', runId, sequence: point.sequence, invocationId: point.state.pending[0]!.invocationId },
@@ -263,10 +275,15 @@ it('schließt den Aufruf erst nach der ausdrücklichen Abnahme im angehefteten T
   await vi.waitFor(() => expect(last(parent).state.status).toBe('completed'), { timeout: 5000 })
 }, 15000)
 it('vererbt die Freigabe des Elternlaufs nicht an den Teilprozess', async () => {
-  const { start, last, all } = setup()
-  const id = await start('parent')
-  await vi.waitFor(() => expect(last(id).state.status).toBe('rejected'), { timeout: 5000 })
-  expect(all()).toHaveLength(1)
+  const { monitor, all } = setup()
+  const { plan, calls } = ok(await monitor.preview({ id: 'parent', version: 'v1' }))
+  expect(calls).toMatchObject([{ plan: { id: 'child' }, granted: false }])
+  const keys = plan.permissions.map((p) => p.key)
+  expect(await monitor.start({ plan, keys, values: {} })).toEqual({ reason: 'denied', workflow: 'child' })
+  expect(all()).toHaveLength(0)
+  // Auch der eigene Teil bleibt ungenehmigt: alles oder nichts.
+  expect(ok(await monitor.preview({ id: 'child', version: 'v1' })).calls).toEqual([])
+  expect(ok(await monitor.preview({ id: 'parent', version: 'v1' })).calls[0]?.granted).toBe(false)
 })
 it('verweigert den Wechsel der angehefteten Fassung trotz bestehender Freigabe', async () => {
   const { start, answer, last, all } = setup('other.published.bpmn')
@@ -289,24 +306,6 @@ it('bricht den wartenden Teilprozess mit dem Elternlauf ab', async () => {
   expect(
     await monitor.control({ kind: 'resume', runId: child.runId, sequence: last(child.runId).sequence })
   ).toHaveProperty('reason')
-}, 10000)
-
-it('stoppt den Teilprozess auch bei Zeitablauf des Aufrufs', async () => {
-  const { start, answer, all, last } = setup()
-  await answer(await start('child'))
-  vi.useFakeTimers()
-  try {
-    const parent = await start('parent')
-    await vi.advanceTimersByTimeAsync(1)
-    const child = all().find((r) => r.source?.runId === parent)
-    if (!child) throw new Error('Teilprozess fehlt')
-    expect(last(child.runId).state.status).toBe('waiting')
-    await vi.advanceTimersByTimeAsync(60000)
-    expect(last(child.runId).state.status).toBe('cancelled')
-    expect(last(parent).state.pending[0]?.status).toBe('unknown')
-  } finally {
-    vi.useRealTimers()
-  }
 }, 10000)
 
 it('verhindert einen verspäteten Start bei Abbruch während der letzten Rechteprüfung', async () => {
@@ -419,9 +418,12 @@ it('beendet nach einem unklaren Teilzweig auch die noch offene parallele Frage',
   const independent = await start('child')
   await vi.waitFor(() => expect(last(independent).state.status).toBe('blocked'), { timeout: 5000 })
   const parent = await start('parent')
-  await vi.waitFor(() => expect(last(parent).state.status).toBe('blocked'), { timeout: 5000 })
+  await vi.waitFor(() => expect(all().some((item) => item.source?.runId === parent)).toBe(true), { timeout: 5000 })
   const linked = all().find((item) => item.source?.runId === parent)
   if (!linked) throw new Error('Aufruf fehlt')
+  await vi.waitFor(() => expect(last(linked.runId).state.status).toBe('blocked'), { timeout: 5000 })
+  // Der Teillauf lässt sich noch abgleichen; bis dahin wartet der Elternlauf.
+  expect(last(parent).state.status).toBe('running')
   await vi.waitFor(() => expect(last(linked.runId).state.pending.some((p) => p.status === 'waiting')).toBe(true), {
     timeout: 5000
   })

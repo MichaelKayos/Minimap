@@ -3,6 +3,7 @@ import type { Print } from '@src/main/adapters/claude-native/access'
 import { inspectClaude } from '@src/main/adapters/claude-native/protocol'
 import { help } from './test-protocol'
 import { cliCallsOver } from '@tests/fakes/cli-calls'
+import { safeStored } from '@tests/fakes/safe-mode'
 function fixture(text: string, version = '2.1.346 (Claude Code)') {
   const print = vi.fn<Print>(async (args, options, stdout) => {
     expect(options.stdin).toBe('')
@@ -41,8 +42,11 @@ it.each([
 it('verlangt --safe-mode nur für den abgesicherten Modus der Turns (agenten-zugriff/11)', async () => {
   const { print } = fixture(help.replace('--safe-mode', ''))
   const inspect = (safeMode: boolean) =>
-    inspectClaude(cliCallsOver(print), async () => true, new AbortController().signal, false, safeMode)
+    inspectClaude(
+      cliCallsOver(print, undefined, safeMode ? safeStored : undefined),
+      async () => true,
+      new AbortController().signal
+    )
   expect(await inspect(false)).toMatchObject({ protocol: 'approval', reason: null })
   expect(await inspect(true)).toEqual({ version: '2.1.346', reason: 'incompatible', protocol: 'blocked' })
-  for (const [args] of print.mock.calls) expect(args).not.toContain('--safe-mode')
 })

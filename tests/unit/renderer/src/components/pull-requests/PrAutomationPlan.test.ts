@@ -23,7 +23,7 @@ const pr: PullRequest = {
   closed: false,
   merged: false,
   approval: null,
-  github: null,
+  platform: null,
   tickets: [],
   notes: [],
   blockers: [],
@@ -78,7 +78,9 @@ describe('Vorbereitung eines PR-Auftrags', () => {
       number: 7,
       threads: [{ id: 11, title: 'Kommentar' }]
     }
-    const view = mount(PrRemoteDiscussion, { props: { pr, remote, busy: false, draft: 'Hallo', reply: null } })
+    const view = mount(PrRemoteDiscussion, {
+      props: { pr, platform: 'GitHub', remote, busy: false, draft: 'Hallo', reply: null }
+    })
     await view.get('select').setValue('11')
     expect(view.emitted('update:reply')).toEqual([[11]])
     for (const button of view.findAll('button')) await button.trigger('click')

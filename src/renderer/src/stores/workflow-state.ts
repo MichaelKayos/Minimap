@@ -26,7 +26,7 @@ import type { PendingChange } from '../workflow/ticket-view'
 import { useViewStore } from './view'
 import { epicActions } from './workflow-epics'
 import { priorityActions } from './workflow-priority'
-import { autopilotActions } from './workflow-autopilot'
+import { markActions } from './workflow-marks'
 import { configWrites } from './workflow-config-writes'
 
 type WorkflowView = 'features' | 'board'
@@ -172,7 +172,9 @@ export const useWorkflowStateStore = defineStore('workflow-state', () => {
   /** Die Priorität im Feature Backlog ordnen (workflow-board/61). */
   const priorityWork = priorityActions({ features: () => features.value, update: writes.update })
   /** Der Schalter „Autopilot“ an Feature und Epic (workflow-board/62). */
-  const autopilotWork = autopilotActions({ features: () => features.value })
+  const autopilotWork = markActions('autopilot', { features: () => features.value })
+  /** Der Schalter „Fastlane“ am Feature (workflows/87). */
+  const fastlaneWork = markActions('fastlane', { features: () => features.value })
 
   return {
     beginAssignment,
@@ -188,6 +190,7 @@ export const useWorkflowStateStore = defineStore('workflow-state', () => {
     epicWork,
     priorityWork,
     autopilotWork,
+    fastlaneWork,
     tickets,
     reviewTickets,
     doneInMain,

@@ -72,6 +72,32 @@ export async function open({ path = 'plan.canvas', pane = 'p1', active = true, t
   return { ...mounted, update, vueFlow }
 }
 
+/** Öffnet ein Board des Projekts; `written` liest, was es zuletzt schrieb. */
+export async function openBoard(text = TEXT) {
+  const save = vi.fn((_: { text: string }) => Promise.resolve<CanvasSaveResult>({ kind: 'saved', hash: 'h2' }))
+  const mounted = mountWithApp(CanvasView, {
+    props: { path: 'plan.canvas', scope: 'project', active: true, name: 'Skizze' },
+    api: { canvas: { save } },
+    attach: true
+  })
+  opened.push(mounted.wrapper)
+  mounted.api.emit('whiteboardLibrary.update', {
+    scope: 'project',
+    path: 'plan.canvas',
+    state: { kind: 'text', text, hash: HASH }
+  })
+  await flushPromises()
+  const written = () => JSON.parse(save.mock.calls.at(-1)![0].text) as WrittenBoard
+  return { ...mounted, save, written, vueFlow: () => mounted.wrapper.getComponent({ name: 'VueFlow' }) }
+}
+
+/** Ein geschriebenes Board, so weit die Fälle es lesen. */
+interface WrittenBoard {
+  nodes: Record<string, unknown>[]
+  edges: Record<string, unknown>[]
+  metadata?: { minimap: { strokes: Record<string, unknown>[] } }
+}
+
 /** Der Text, den die Ansicht zuletzt zum Schreiben gab. */
 export function written(api: Awaited<ReturnType<typeof open>>['api']): {
   nodes: { id: string; [k: string]: unknown }[]

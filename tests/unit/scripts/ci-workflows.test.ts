@@ -1,54 +1,13 @@
 import { readFileSync } from 'node:fs'
-import { parse } from 'yaml'
 import * as v from 'valibot'
 import { describe, expect, it } from 'vitest'
-
-const workflow = v.object({
-  jobs: v.record(
-    v.string(),
-    v.object({
-      needs: v.optional(v.union([v.string(), v.array(v.string())])),
-      if: v.optional(v.unknown()),
-      uses: v.optional(v.string()),
-      with: v.optional(v.record(v.string(), v.unknown())),
-      'runs-on': v.optional(v.unknown()),
-      permissions: v.optional(v.record(v.string(), v.string())),
-      strategy: v.optional(
-        v.object({ 'fail-fast': v.optional(v.union([v.boolean(), v.string()])), matrix: v.unknown() })
-      ),
-      steps: v.optional(
-        v.array(
-          v.object({
-            run: v.optional(v.string()),
-            uses: v.optional(v.string()),
-            with: v.optional(v.record(v.string(), v.unknown())),
-            if: v.optional(v.unknown()),
-            shell: v.optional(v.string()),
-            env: v.optional(v.record(v.string(), v.unknown()))
-          })
-        ),
-        []
-      )
-    })
-  )
-})
-
-const raw = (name: string): unknown =>
-  parse(readFileSync(new URL(`../../../.github/workflows/${name}`, import.meta.url), 'utf8'))
-const jobsOf = (name: string) => v.parse(workflow, raw(name)).jobs
-
-const needsOf = (needs: string | string[] | undefined) => (typeof needs === 'string' ? [needs] : (needs ?? []))
-const runs = (jobs: ReturnType<typeof jobsOf>) =>
-  Object.entries(jobs).flatMap(([job, { steps }]) => steps.flatMap(({ run }) => (run ? [[job, run] as const] : [])))
-
-const runList = (jobs: ReturnType<typeof jobsOf>, job: string) => runs({ [job]: jobs[job]! }).map(([, run]) => run)
-const condition = (jobs: ReturnType<typeof jobsOf>, job: string) => String(jobs[job]?.if ?? '')
+import { condition, jobsOf, needsOf, raw, runList, runs } from './ci-workflows.testutil'
 
 describe('Schnellprüfung als erstes Tor (infrastructure/18)', () => {
   it.each([
     ['checks.yml', ['schnellpruefung', 'umfang', 'gruen']],
     // `timings` prüft nichts: Er zieht nach dem Linux-Strang die E2E-Zeiten nach (testarchitektur/70).
-    ['electron-e2e.yml', ['schnellpruefung', 'timings']]
+    ['electron-e2e.yml', ['stand', 'schnellpruefung', 'timings']]
   ])('%s: jeder prüfende Job wartet auf sie', (name, exempt) => {
     const jobs = jobsOf(name)
     expect(jobs['schnellpruefung']?.uses).toBe('./.github/workflows/schnellpruefung.yml')
@@ -56,13 +15,19 @@ describe('Schnellprüfung als erstes Tor (infrastructure/18)', () => {
       if (!exempt.includes(job)) expect(needsOf(needs), job).toContain('schnellpruefung')
   })
 
-  it('prüft Format, oxlint, fallow ohne Coverage und Typen, die billigen Schritte zuerst', () => {
+  it('prüft Format, oxlint, fallow ohne Coverage, ADR-Nummern und Typen, die billigen Schritte zuerst, im Entwurf ESLint für Geändertes', () => {
     expect(runs(jobsOf('schnellpruefung.yml')).map(([, run]) => run)).toEqual([
       'npm run format:check',
       'npx oxlint',
       'npm run quality:static',
-      'npm run typecheck'
+      'npx vitest run --project lint tests/lint/adr-nummern.test.ts',
+      'npm run typecheck',
+      'node scripts/quality/eslint-geaendert.mjs "$BASIS"'
     ])
+    expect(jobsOf('schnellpruefung.yml')['schnellpruefung']?.steps.at(-1)?.if).toBe("inputs.basis != ''")
+    expect(jobsOf('checks.yml')['schnellpruefung']?.with).toEqual({
+      basis: "${{ github.event.pull_request.draft && format('origin/{0}', github.base_ref) || '' }}"
+    })
   })
 
   it('läuft je Push auf einen Pull Request einmal: die Linux-E2E ist ein Job in checks.yml (infrastructure/23)', () => {
@@ -71,7 +36,7 @@ describe('Schnellprüfung als erstes Tor (infrastructure/18)', () => {
       with: { platform: 'linux' }
     })
     const e2e = jobsOf('electron-e2e.yml')
-    expect(condition(e2e, 'schnellpruefung')).toMatch(/alle-systeme/)
+    expect(condition(e2e, 'stand')).toMatch(/alle-systeme/)
     expect(condition(e2e, 'linux')).toBe("github.event_name != 'pull_request'")
   })
 })
@@ -213,48 +178,13 @@ describe('macOS und Windows sparsam (infrastructure/22, infrastructure/23)', () 
     expect(condition(checks, 'node26')).toMatch(/needs\.umfang\.outputs\.abhaengigkeiten == 'true'/)
   })
 
-  it('hat unter macOS und Windows je einen Job: Addon, PTY und Paket, Unit ohne Coverage nur unter macOS', () => {
-    const matrix = v.parse(v.object({ platform: v.string() }), checks['plattform']?.strategy?.matrix)
-    // Ohne Teil beide Systeme (siehe „Teile für pakete.yml“).
-    expect(matrix.platform).toContain(`|| '["macos","windows"]') }}`)
-    expect(checks['plattform']?.['runs-on']).toBe("${{ matrix.platform == 'macos' && 'macos-15' || 'windows-2025' }}")
-    expect(runList(checks, 'plattform')).toEqual([
-      'npm run native:job-object',
-      'npx vitest run',
-      'npm run test:pty',
-      'npm run build:${{ env.PACKAGE }}',
-      'node scripts/package/smoke-${{ env.PACKAGE }}-package.mjs'
-    ])
-    expect(checks['plattform']?.steps.find(({ run }) => run === 'npx vitest run')?.if).toBe(
-      "matrix.platform == 'macos'"
-    )
-    const others = Object.entries(checks).filter(
-      ([job]) => !['plattform', 'plattform-tests', 'schnellpruefung'].includes(job)
-    )
-    for (const [job, { 'runs-on': runner, uses }] of others) if (!uses) expect(String(runner), job).toMatch(/^ubuntu-/)
-  })
-
-  it('teilt die Unit-Tests unter Windows in zwei Jobs ohne Coverage, unter macOS nicht (testarchitektur/72)', () => {
-    expect(checks['plattform-tests']?.['runs-on']).toBe('windows-2025')
-    expect(checks['plattform-tests']?.strategy).toEqual({ 'fail-fast': false, matrix: { teil: [1, 2] } })
-    expect(runList(checks, 'plattform-tests')).toEqual(['npx vitest run --shard=${{ matrix.teil }}/2'])
-    expect(checks['plattform-tests']?.steps.at(-1)?.env).toEqual({ MINIMAP_SERIAL_IO: '1' })
-  })
-
-  it('startet macOS und Windows nicht beim Push auf main', () => {
-    for (const job of ['plattform', 'plattform-tests'])
-      expect(condition(checks, job), job).toMatch(/github\.event_name != 'push'/)
-  })
-
-  it('läuft nachts auf main und bricht nur bei Pull Requests den alten Lauf ab', () => {
+  it('bricht nur bei Pull Requests den alten Lauf ab', () => {
     const top = v.parse(
       v.object({
-        on: v.object({ schedule: v.array(v.object({ cron: v.string() })) }),
         concurrency: v.object({ group: v.string(), 'cancel-in-progress': v.string() })
       }),
       raw('checks.yml')
     )
-    expect(top.on.schedule).toHaveLength(1)
     expect(top.concurrency['cancel-in-progress']).toBe("${{ github.event_name == 'pull_request' }}")
     expect(top.concurrency.group).toContain('github.sha')
   })
@@ -263,20 +193,12 @@ describe('macOS und Windows sparsam (infrastructure/22, infrastructure/23)', () 
 describe('Doku-PRs und das Tor „CI grün“ (infrastructure/23)', () => {
   const checks = jobsOf('checks.yml')
 
-  it('überspringt bei reiner Doku alle prüfenden Jobs außer der Schnellprüfung', () => {
-    for (const job of ['eslint', 'unit', 'coverage', 'build', 'plattform', 'plattform-tests', 'e2e']) {
-      expect(needsOf(checks[job]?.needs), job).toContain('umfang')
-      expect(condition(checks, job), job).toMatch(/needs\.umfang\.outputs\.code == 'true'/)
-    }
-    expect(runList(checks, 'umfang').join('\n')).toContain('node scripts/quality/ci-umfang.mjs')
-    // Ohne zusätzliches Recht: pakete.yml ruft checks.yml nur mit `contents: read` auf.
-    expect(checks['umfang']?.permissions).toBeUndefined()
-  })
-
   it('fasst die Linux-Jobs zusammen, ohne macOS und Windows, und wird bei failure oder cancelled rot', () => {
-    expect(checks['gruen']?.if).toBe("${{ !cancelled() && inputs.teil != 'windows' && inputs.teil != 'macos' }}")
+    expect(checks['gruen']?.if).toBe(
+      "${{ !cancelled() && inputs.teil != 'windows' && inputs.teil != 'macos' && inputs.teil != 'nacht' }}"
+    )
     expect(needsOf(checks['gruen']?.needs).sort()).toEqual(
-      ['build', 'coverage', 'e2e', 'eslint', 'node26', 'schnellpruefung', 'umfang', 'unit'].sort()
+      ['build', 'coverage', 'e2e', 'eslint', 'node26', 'schnellpruefung', 'umfang', 'unit', 'unit-entwurf'].sort()
     )
     const run = runList(checks, 'gruen').join('\n')
     expect(run).toContain('failure')
@@ -287,16 +209,14 @@ describe('Doku-PRs und das Tor „CI grün“ (infrastructure/23)', () => {
 describe('Probe „Entfernen“ je Kern-Erweiterung (erweiterungen/22)', () => {
   const checks = jobsOf('checks.yml')
 
-  it('liest die Matrix mit --list ohne npm ci und läuft nur, wenn umfang probe meldet', () => {
+  it('liest die Matrix mit --list ohne npm ci', () => {
     expect(runList(checks, 'probe-liste')).toEqual([
       'echo "ids=$(node scripts/quality/plugin-removal.mjs --list)" >> "$GITHUB_OUTPUT"'
     ])
     expect(checks['probe-liste']?.steps.map(({ uses }) => uses)).not.toContain('./.github/actions/setup')
-    for (const job of ['probe-liste', 'probe-entfernen']) {
-      expect(needsOf(checks[job]?.needs), job).toEqual(expect.arrayContaining(['schnellpruefung', 'umfang']))
-      expect(condition(checks, job), job).toBe("needs.umfang.outputs.probe == 'true'")
-    }
-    expect(runList(checks, 'umfang').join('\n')).toContain("printf 'code=true\\nabhaengigkeiten=true\\nprobe=true\\n'")
+    expect(runList(checks, 'umfang').join('\n')).toContain(
+      "printf 'code=true\\nabhaengigkeiten=true\\nprobe=true\\nplattform=true\\n'"
+    )
   })
 
   it('fährt je ID einen Job ohne fail-fast mit npm run probe:remove', () => {
@@ -329,34 +249,20 @@ describe('Teile für pakete.yml (release-workflow/07)', () => {
   })
 
   // Ohne Aufruf ist `inputs.teil` leer: Jede Stelle muss dann wie ohne Teile wirken. `!=` gegen einen Teil ist dann
-  // wahr, `contains` falsch, `&&` leer.
-  it('läuft ohne Teil (Push, Pull Request, nachts, von Hand) wie bisher: jede Stelle mit dem Teil ist leer-sicher', () => {
+  // wahr, `==` und `contains` falsch, `&&` leer.
+  it('läuft ohne Teil (Push, Pull Request, von Hand) wie bisher: jede Stelle mit dem Teil ist leer-sicher', () => {
     const code = text
       .split('\n')
       .filter((line) => !line.trimStart().startsWith('#'))
       .join('\n')
       .replaceAll(/\s+/g, ' ')
     const safe = [
-      /inputs\.teil != '(linux|windows|macos)'/g,
+      /inputs\.teil (!=|==) '(linux|windows|macos|nacht)'/g,
       /contains\(fromJSON\('\["macos","windows"\]'\), inputs\.teil\) && format\('\["\{0\}"\]', inputs\.teil\)/g,
       /inputs\.teil && format\('-\{0\}', inputs\.teil\) \|\| ''/g
     ]
     expect(code).toContain('inputs.teil')
     expect(safe.reduce((rest, pattern) => rest.replaceAll(pattern, ''), code)).not.toContain('inputs.teil')
-  })
-
-  it('überspringt die Schnellprüfung in den Teilen windows und macos; die Plattform-Jobs laufen dann trotzdem', () => {
-    expect(condition(checks, 'schnellpruefung')).toBe("inputs.teil != 'windows' && inputs.teil != 'macos'")
-    for (const job of ['plattform', 'plattform-tests']) {
-      const plattform = condition(checks, job).replaceAll(/\s+/g, ' ')
-      expect(plattform, job).toMatch(/^!cancelled\(\) && needs\.umfang\.result == 'success' && /)
-      expect(plattform, job).toContain(
-        "(needs.schnellpruefung.result == 'success' || needs.schnellpruefung.result == 'skipped')"
-      )
-      expect(plattform, job).toContain("inputs.teil != 'linux'")
-    }
-    // Die Windows-Teile laufen im Teil windows und ohne Teil, nicht im Teil macos.
-    expect(condition(checks, 'plattform-tests')).toContain("inputs.teil != 'macos'")
   })
 
   it('wählt im Teil windows oder macos nur dieses System, sonst beide', () => {
@@ -396,7 +302,7 @@ describe('Neustart ohne Runner (infrastructure/23)', () => {
   it('startet nur neu, wenn jeder rote Job ohne Schritt blieb und der Stand noch aktuell ist', () => {
     const run = runList(jobs, 'nachstarten').join('\n')
     expect(run).toContain('.steps | length')
-    expect(run).toContain('CI grün')
+    expect(run).toContain('.name != "CI grün" and .name != "Entwurf grün"')
     expect(run).toContain('gh run rerun "$RUN" --failed')
   })
 })
@@ -415,7 +321,7 @@ describe('Setup sparen (infrastructure/21)', () => {
   })
 
   it('richtet jeden Job über die gemeinsame Aktion ein, mit npm ci nur dort', () => {
-    const light = ['screenshots', 'umfang', 'gruen', 'timings', 'probe-liste']
+    const light = ['screenshots', 'gruen', 'stand', 'timings', 'probe-liste']
     for (const name of ['checks.yml', 'electron-e2e.yml', 'electron-e2e-plattform.yml', 'schnellpruefung.yml']) {
       const jobs = jobsOf(name)
       // Nur das Paket und der Plattform-Job bauen das Addon selbst: check-win-package.mjs vergleicht mit build/Release/.
@@ -437,66 +343,5 @@ describe('Setup sparen (infrastructure/21)', () => {
     const action = readFileSync(new URL('../../../.github/actions/setup/action.yml', import.meta.url), 'utf8')
     expect(action).toContain('echo "electron_config_cache=$RUNNER_TEMP/electron-cache" >> "$GITHUB_ENV"')
     expect(action).toContain('echo "PLAYWRIGHT_BROWSERS_PATH=$RUNNER_TEMP/ms-playwright" >> "$GITHUB_ENV"')
-  })
-})
-
-describe('Entwürfe mit der Linux-E2E der betroffenen Specs (testarchitektur/65)', () => {
-  const triggers = (name: string) => {
-    const on = v.object({ pull_request: v.object({ types: v.array(v.string()) }) })
-    return v.parse(v.object({ on }), raw(name)).on.pull_request.types
-  }
-  const checks = jobsOf('checks.yml')
-  const platform = jobsOf('electron-e2e-plattform.yml')
-  const affected = "inputs.auswahl == 'affected'"
-
-  it('checks.yml: startet neu, sobald der Pull Request bereit ist', () => {
-    expect(triggers('checks.yml')).toEqual(['opened', 'synchronize', 'reopened', 'ready_for_review'])
-  })
-
-  it('electron-e2e.yml: startet neu, sobald der Pull Request bereit ist, und mit dem Label', () => {
-    expect(triggers('electron-e2e.yml')).toEqual(['opened', 'synchronize', 'reopened', 'ready_for_review', 'labeled'])
-  })
-
-  it('checks.yml: im Entwurf die Linux-Prüfungen samt E2E, macOS und Windows erst, wenn er bereit ist', () => {
-    for (const job of ['schnellpruefung', 'umfang', 'eslint', 'unit', 'coverage', 'build', 'e2e'])
-      expect(condition(checks, job), job).not.toMatch(/draft/)
-    for (const job of ['plattform', 'plattform-tests'])
-      expect(condition(checks, job), job).toMatch(/!github\.event\.pull_request\.draft/)
-    expect(condition(checks, 'e2e')).toBe("github.event_name == 'pull_request' && needs.umfang.outputs.code == 'true'")
-    expect(needsOf(checks['gruen']?.needs)).toContain('e2e')
-  })
-
-  it('checks.yml: wählt im Entwurf die betroffenen Specs gegen die Basis, bereit die ganze Suite', () => {
-    expect(checks['e2e']?.with).toMatchObject({
-      auswahl: "${{ github.event.pull_request.draft && 'affected' || 'alle' }}",
-      basis: 'origin/${{ github.base_ref }}'
-    })
-  })
-
-  it('electron-e2e-plattform.yml: wählt einmal im Testbuild, mit Geschichte und nur für affected', () => {
-    const steps = platform['build']?.steps ?? []
-    expect(steps[0]?.with).toMatchObject({ 'fetch-depth': "${{ inputs.auswahl == 'affected' && '0' || '1' }}" })
-    const choice = steps.find(({ run }) => run?.includes('e2e-auswahl.mjs'))
-    expect(choice).toMatchObject({ if: affected, env: { BASIS: '${{ inputs.basis }}' } })
-    expect(choice?.run).toBe(
-      'git diff --name-only --no-renames "$BASIS...HEAD" | node scripts/quality/e2e-auswahl.mjs | tee -a "$GITHUB_OUTPUT"'
-    )
-  })
-
-  it('electron-e2e-plattform.yml: im Entwurf ohne weitere Stufen und Paket, Vorgabe die ganze Suite', () => {
-    for (const job of ['electron-stages', 'package'])
-      expect(condition(platform, job), job).toBe("inputs.auswahl != 'affected'")
-    const inputs = v.parse(
-      v.object({ on: v.object({ workflow_call: v.object({ inputs: v.record(v.string(), v.unknown()) }) }) }),
-      raw('electron-e2e-plattform.yml')
-    ).on.workflow_call.inputs
-    expect(inputs['auswahl']).toMatchObject({ default: 'alle' })
-  })
-
-  it('electron-e2e.yml: bei Entwürfen kein Job', () => {
-    for (const [job, { if: when }] of Object.entries(jobsOf('electron-e2e.yml')))
-      expect(String(when), job).toMatch(
-        /!github\.event\.pull_request\.draft|^github\.event_name != 'pull_request'$|^github\.event_name == 'schedule'$/
-      )
   })
 })

@@ -58,10 +58,11 @@ describe('SessionHeader', () => {
     expect(html).not.toContain('button stop')
   })
 
-  it('zeigt „Übernehmen“ nur auf Wunsch', async () => {
-    const without = await renderHtml(SessionHeader, { sessionId: 's1', sessions: [session()] })
-    const withTakeOver = await renderHtml(SessionHeader, { sessionId: 's1', sessions: [session()], takeOver: true })
-    expect(without).not.toContain('Übernehmen')
-    expect(withTakeOver).toContain('<button type="button" class="button take-over">Übernehmen</button>')
+  it('hat in der Leseansicht weder „Fortsetzen“ noch „Übernehmen“: Beides steht dort unten (remote-control/04)', async () => {
+    const ended = { sessionId: 's1', sessions: [session({ status: 'ended', location: 'nowhere' })] }
+    expect(await renderHtml(SessionHeader, ended)).toContain('Fortsetzen')
+    expect(await renderHtml(SessionHeader, { ...ended, reading: true })).not.toContain('Fortsetzen')
+    const terminal = { sessionId: 's1', sessions: [session({ location: 'terminal' })], reading: true }
+    expect(await renderHtml(SessionHeader, terminal)).not.toContain('Übernehmen')
   })
 })

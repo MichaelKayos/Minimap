@@ -1,5 +1,5 @@
 import type { Content } from '../frame/layout'
-import { useViewStore } from './view'
+import { useViewOpenStore } from './view-open'
 import { defineStore } from 'pinia'
 import { computed, watch } from 'vue'
 import type { GIT_BAR_SECTIONS, SettingValues } from '../../../shared/settings'
@@ -47,7 +47,7 @@ export const useGitBarStore = defineStore('git-bar', () => {
     { flush: 'sync' }
   )
   async function showInWorkspace(content: Extract<Content, { kind: 'gitDiff' | 'gitRemoteBranches' }>) {
-    const shown = await useViewStore().showOverlay(content)
+    const shown = await useViewOpenStore().showOverlay(content)
     if (shown && drawer.rightDrawerVisible && open.value) {
       drawer.closeRightDrawer()
       drawer.focusWorkspace = true

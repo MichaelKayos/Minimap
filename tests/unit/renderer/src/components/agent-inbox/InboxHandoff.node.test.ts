@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { handoffSections } from '@src/renderer/src/preview/markdown'
+import { handoffSections } from '@src/renderer/src/preview/markdown-message'
 
 describe('Übergabeabschnitte', () => {
   it('erhält Reihenfolge, Vorspann und Code mit scheinbaren Zwischenüberschriften', () => {

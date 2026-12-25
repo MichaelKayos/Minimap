@@ -5,7 +5,9 @@ import { recordMainLine, recordPageError, recordRendererLine } from './logged-er
 
 /**
  * Gibt Warnungen und Fehler aus Haupt- und Renderer-Prozess aus (wie `captureMainProcessLogs`) und sammelt die
- * Fehler für den laufenden Fall (support/logged-errors.mjs, testarchitektur/75).
+ * Fehler für den laufenden Fall (support/logged-errors.mjs, testarchitektur/75). Gibt zurück, was die Zeilen des
+ * Hauptprozesses nicht mehr annimmt, bevor das Gerüst ihn hart beendet (testarchitektur/96).
+ * @param {import('@playwright/test').ElectronApplication} app
  */
 export function forwardLogs(app) {
   /** @param {'main' | 'renderer'} source @param {import('@playwright/test').ConsoleMessage} message @param {string} level */
@@ -20,7 +22,9 @@ export function forwardLogs(app) {
     if (mismatches && source === 'main' && level === 'error' && message.text().includes('passt nicht zum Vertrag'))
       appendFileSync(mismatches, message.text().split('\n')[0] + '\n')
   }
-  app.on('console', (message) => show('main', message, recordMainLine(message)))
+  /** @param {import('@playwright/test').ConsoleMessage} message */
+  const showMain = (message) => show('main', message, recordMainLine(message))
+  app.on('console', showMain)
   /** @param {import('@playwright/test').Page} page */
   const follow = (page) => {
     page.on('console', (message) => {
@@ -31,4 +35,5 @@ export function forwardLogs(app) {
   }
   app.windows().forEach(follow)
   app.on('window', follow)
+  return () => void app.off('console', showMain)
 }

@@ -13,6 +13,7 @@ import EnvironmentView from '@src/renderer/src/components/frame/EnvironmentView.
 import { useEnvironmentStore } from '@src/renderer/src/stores/environment'
 import { useSessionFilters } from '@src/renderer/src/stores/session-filters'
 import { useViewStore } from '@src/renderer/src/stores/view'
+import { useViewOpenStore } from '@src/renderer/src/stores/view-open'
 import { useWorktreeFilesStore } from '@src/renderer/src/stores/worktree-files'
 
 // Der Weg Liste → Diff → Liste in der ganzen Umgebung (worktree-management/30, Q49, Q53, Q54).
@@ -279,11 +280,12 @@ describe('EnvironmentView: Diff einer Datei aus der Ansicht eines Worktrees (wor
     await click(wrapper.get('.commit-body button.more'))
     await click(diffButton('src/f21.ts in bbbbbbbb'))
     const main = useViewStore()
+    const mainOpen = useViewOpenStore()
     const target = main.active!.content
     await main.navigate({ type: 'grid' })
     await flushPromises()
     expect(wrapper.find('.worktree-commits').exists()).toBe(false)
-    await main.showOverlay(target as never)
+    await mainOpen.showOverlay(target as never)
     await vi.dynamicImportSettled()
     await flushPromises()
     await click(wrapper.get('button.back'))
@@ -295,7 +297,7 @@ describe('EnvironmentView: Diff einer Datei aus der Ansicht eines Worktrees (wor
   it('ist der Commit inzwischen zu, hat er selbst den Fokus (34)', async () => {
     const { wrapper, open, click } = await view()
     await open(PATH)
-    await useViewStore().showOverlay({
+    await useViewOpenStore().showOverlay({
       kind: 'worktreeDiff',
       target: { worktree: PATH, comparison: { kind: 'commit', hash: 'b'.repeat(40) }, path: 'src/f1.ts' }
     })
@@ -308,7 +310,7 @@ describe('EnvironmentView: Diff einer Datei aus der Ansicht eines Worktrees (wor
   it('steht die Datei nicht mehr in der Liste, holt sie den Fokus auch später nicht', async () => {
     const { wrapper, open, click } = await view()
     await open(PATH)
-    await useViewStore().showOverlay({
+    await useViewOpenStore().showOverlay({
       kind: 'worktreeDiff',
       target: { worktree: PATH, comparison: { kind: 'branch' }, path: 'src/weg.ts' }
     })
@@ -333,10 +335,11 @@ describe('EnvironmentView: Diff einer Datei aus der Ansicht eines Worktrees (wor
     const { wrapper, open, click } = await view()
     await open(PATH)
     const main = useViewStore()
+    const mainOpen = useViewOpenStore()
     await main.navigate({ type: 'grid' })
     await flushPromises()
     expect(wrapper.find('.worktree-files').exists()).toBe(false)
-    await main.showOverlay({
+    await mainOpen.showOverlay({
       kind: 'worktreeDiff',
       target: { worktree: PATH, comparison: { kind: 'branch' }, path: 'src/f24.ts' }
     })

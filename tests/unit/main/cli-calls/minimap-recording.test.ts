@@ -1,14 +1,20 @@
 /**
  * Aufzeichnung der Aufrufe von Minimaps eigenen Prozessen (cli-aufrufe/06): der MCP-Server der App
  * (`<app> --minimap-mcp-server=<art> --user-data-dir=…`) je Art, Paket oder Entwicklung und System, die Einträge, die
- * Minimap daraus für Claude (`--mcp-config`) und Codex (`-c`) schreibt, wie vor der Migration auf den Katalog, unter
+ * Minimap daraus für Claude und Codex schreibt, wie vor der Migration auf den Katalog, unter
  * `fixtures/cli-aufrufe/minimap-mcp-server/`; der Eintrag des Inbox-Programms für Clients steht in
  * `tests/unit/main/ipc/routes/inbox-access-recording.test.ts`. Neu geschrieben wird nur mit `UPDATE_GOLDEN=1`.
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { expect, it } from 'vitest'
-import { claudeSessionServerConfig, codexSessionServerConfig } from '@src/shared/agent-api/session-server'
+import {
+  claudeServersRequest,
+  claudeSessionServerFile,
+  codexTerminalServerConfig
+} from '@src/shared/agent-api/session-server'
+import { absolutePath } from '@src/shared/brands'
+import { codexThreadConfig } from '@src/shared/cli-calls/codex'
 import { mcpServerArguments, type McpServerKind } from '@src/shared/mcp/server-switch'
 
 const ROOT = join(import.meta.dirname, '../../../../fixtures/cli-aufrufe')
@@ -23,7 +29,7 @@ function expectRecorded(name: string, value: unknown) {
   expect(bytes, 'Aufzeichnung ' + name).toBe(readFileSync(file, 'utf8'))
 }
 
-const KINDS: readonly McpServerKind[] = ['studio', 'extensions', 'minimap', 'work-contexts']
+const KINDS: readonly McpServerKind[] = ['studio', 'extensions', 'minimap', 'work-contexts', 'folder']
 const SYSTEMS = ['win32', 'darwin', 'linux'] as const
 
 it('MCP-Server der App wie aufgezeichnet: je Art, Paket oder Entwicklung und System', () => {
@@ -40,13 +46,16 @@ it('MCP-Server der App wie aufgezeichnet: je Art, Paket oder Entwicklung und Sys
   expectRecorded('minimap-mcp-server/argumente', calls)
 })
 
-it('Einträge für Claude (`--mcp-config`) und Codex (`-c`) wie aufgezeichnet', () => {
+it('Einträge für Claude (stdin, Datei) und Codex (`config` des Threads, `-c` im Terminal) wie aufgezeichnet', () => {
   const server = {
     command: '/opt/Minimap/minimap',
     args: mcpServerArguments({ kind: 'minimap', profile: '/daten/agent-api/server/server', system: 'linux' })
   }
+  const variables = { MINIMAP_AGENT_TOKEN: 'TOKEN', MINIMAP_AGENT_DOOR: 'TUER' }
   expectRecorded('minimap-mcp-server/eintraege', {
-    claude: claudeSessionServerConfig(server),
-    codex: codexSessionServerConfig(server)
+    claudeStdin: JSON.parse(claudeServersRequest(server)) as unknown,
+    claudeDatei: JSON.parse(claudeSessionServerFile(server, variables)) as unknown,
+    codexThread: codexThreadConfig({ server, variables }, absolutePath('/projekt')),
+    codexTerminal: codexTerminalServerConfig(server, 'TUER', '/projekt')
   })
 })

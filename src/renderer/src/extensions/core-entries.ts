@@ -8,6 +8,7 @@ import * as v from 'valibot'
 import type { Language } from '../../../shared/i18n'
 import { nameIn, type CatalogPart, type Plugin, type SettingLabel } from '../../../shared/plugins/define'
 import type { FailureReason } from '../../../shared/plugins/failure'
+import { messagesOfPlugin } from '../../../shared/plugins/messages'
 import type { PluginState } from '../../../shared/plugins/order'
 import {
   declaresIntercepts,
@@ -21,9 +22,10 @@ import {
 
 /** Was eine Beschriftung je Sprache liefert; ohne Text in beiden Sprachen `undefined`. */
 function inBoth(plugin: Plugin, read: (m: CatalogPart) => string | undefined): Localized | undefined {
-  const en = read(plugin.messages.en)
+  const texts = messagesOfPlugin(plugin)
+  const en = read(texts.en)
   if (en === undefined) return undefined
-  const de = read(plugin.messages.de)
+  const de = read(texts.de)
   return de === undefined ? { en } : { de, en }
 }
 

@@ -16,7 +16,7 @@ import { ConnectionScope } from '@src/main/page/connection-scope'
 import type { WindowConnection as Page } from '@src/main/ports/connection'
 import { ideation } from '@src/shared/contract/ideation'
 import { routeIdeation } from '@src/main/ipc/plugins/studio-assistants/ideation'
-import { deferred } from '../../routes/terminal-route-harness'
+import { deferred } from '@tests/support/deferred'
 
 let root: AbsolutePath
 beforeEach(async () => {

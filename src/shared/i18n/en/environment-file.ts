@@ -10,7 +10,7 @@ export const environmentFile: EnvironmentFileMessages = {
     outside: 'link outside',
     'too-large': 'frontmatter too large'
   },
-  fields: { name: 'Name', docs: 'Documents', backlog: 'Backlog', setup: 'Setup' },
+  fields: { name: 'Name', docs: 'Documents', backlog: 'Backlog', whiteboards: 'Whiteboards', setup: 'Setup' },
   docs: {
     product: 'Product',
     glossary: 'Glossary',

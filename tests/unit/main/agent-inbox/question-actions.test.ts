@@ -60,7 +60,9 @@ function snapshot(...messages: InboxMessage[]): InboxSnapshot {
   }
 }
 function delivery(status: Delivery['status'], attempt: number): Delivery {
-  return { id: 'delivery', threadId, messageId: requestId, recipient: 'reviewer', status, attempt, updatedAt: 12 }
+  // Nach der Frage entstanden: In „Braucht dich“ steht der länger wartende Eintrag oben (agent-inbox/57).
+  const updatedAt = Date.parse(source.createdAt) + 1
+  return { id: 'delivery', threadId, messageId: requestId, recipient: 'reviewer', status, attempt, updatedAt }
 }
 const root = absolutePath('C:/projekt')
 

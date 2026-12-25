@@ -35,6 +35,8 @@ const element = useTemplateRef('element')
 const failed = ref(false)
 const source = computed(() => '.minimap/chats/' + props.message.threadId + '/' + props.message.id + '.md')
 const sender = computed(() => profileOf(props.message.from, props.profiles))
+// Die Karte einer Entscheidung nennt ihre Priorität selbst.
+const priority = computed(() => (props.message.priority === 'normal' ? undefined : props.message.priority))
 const canRespond = computed(() => props.writable && !['decision_request', 'question'].includes(props.message.kind))
 function answer(forward = false) {
   close()
@@ -129,6 +131,7 @@ function time(timestamp: string): string {
         <span v-if="role" class="role">{{ role }}</span><span class="kind">{{ t.inbox.kinds[message.kind] }}</span
         ><span class="to">{{ recipients }}</span></template
       >
+      <span v-if="priority" class="kind">{{ t.inbox.questions.priority[priority] }}</span>
       <time :datetime="message.createdAt">{{ time(message.createdAt) }}</time>
       <button v-if="canReply" class="button quiet quick small" type="button" @click="emit('respond', message, false)">
         {{ words.reply }}

@@ -1,5 +1,5 @@
 import { openDetails, button, path } from './ticket-details.testutil'
-import { useViewStore } from '@src/renderer/src/stores/view'
+import { useViewOpenStore } from '@src/renderer/src/stores/view-open'
 import { flushPromises, type VueWrapper } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 import { feature, session } from '@tests/unit/builders'
@@ -271,7 +271,7 @@ describe('TicketDetails', () => {
 
   it('„Als Datei öffnen“ zeigt die Ticketdatei in der Vorschau, ohne den Hauptprozess zu fragen; Esc schließt die Details', async () => {
     const { wrapper, api, workflow } = await openDetails('02')
-    const show = vi.spyOn(useViewStore(), 'showFile').mockResolvedValue()
+    const show = vi.spyOn(useViewOpenStore(), 'showFile').mockResolvedValue(true)
     expect(wrapper.find('.head-actions [aria-label^="Ticketdatei"]').exists()).toBe(false)
     await wrapper.get('button.open-file').trigger('click')
     expect(show).toHaveBeenCalledWith(path('02'))

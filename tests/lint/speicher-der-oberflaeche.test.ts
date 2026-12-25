@@ -31,6 +31,12 @@ describe('Kein Speicher des Webview in der Oberfläche (user-interface/07)', { t
     expect(await storageUses(renderer, `export const x = ${code}\n`)).toHaveLength(1)
   })
 
+  it('erlaubt ihn auf der Handyseite nur für den Zugang (remote-control/03)', async () => {
+    const code = "export const x = localStorage.getItem('a')\n"
+    expect(await storageUses('src/renderer/src/phone/token-store.ts', code)).toEqual([])
+    expect(await storageUses('src/renderer/src/phone/route.ts', code)).toHaveLength(1)
+  })
+
   it('lässt die App-Daten über api durch und gilt nur für die Oberfläche', async () => {
     expect(await storageUses(renderer, 'export const x = api.app.sidebarTabs()\n')).toEqual([])
     expect(await storageUses(probe.mainRoot, "export const x = localStorage.getItem('a')\n")).toEqual([])

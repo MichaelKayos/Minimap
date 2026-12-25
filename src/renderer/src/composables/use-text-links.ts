@@ -1,5 +1,5 @@
 import type { TextLinks } from '../search/sources/text'
-import { useViewStore } from '../stores/view'
+import { useViewOpenStore } from '../stores/view-open'
 import { useWorkflowNavigationStore } from '../stores/workflow-navigation'
 import { useWorkflowStateStore } from '../stores/workflow-state'
 import { useOpenFile } from './use-open-file'
@@ -10,7 +10,7 @@ import { useOpenFile } from './use-open-file'
  * Textsuche nach (`use-search-sources.ts`), dann ist Pinia schon da.
  */
 export function textLinks(): TextLinks {
-  const view = useViewStore()
+  const viewOpen = useViewOpenStore()
   const workflow = useWorkflowStateStore()
   const navigation = useWorkflowNavigationStore()
   const openFile = useOpenFile()
@@ -22,7 +22,7 @@ export function textLinks(): TextLinks {
       return { number: ticket.number, title: ticket.title, feature: feature?.title ?? ticket.feature }
     },
     showFile: (path, target, mode) =>
-      mode === 'beside' ? view.showFileBeside(path, 'right', target) : void openFile(path, target),
+      mode === 'beside' ? viewOpen.showFileBeside(path, 'right', target) : void openFile(path, target),
     openTicket: (path) => navigation.openTicket(path)
   }
 }

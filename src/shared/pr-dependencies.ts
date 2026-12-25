@@ -1,5 +1,6 @@
 import * as v from 'valibot'
 import { isSafeRefName } from './git/ref-name'
+import { prReference, type PrPlatform } from './pr-platform'
 
 const reference = v.pipe(v.string(), v.trim(), v.nonEmpty(), v.maxLength(512), v.regex(/^[^\r\n\0]+$/))
 export const prDependencySchema = v.union([
@@ -13,7 +14,7 @@ interface Node {
   base: string | null
   branch: string | null
   blockers: string[]
-  github: { number: number } | null
+  platform: Pick<PrPlatform, 'kind' | 'number'> | null
 }
 
 type Index = Map<string, Node | null>
@@ -26,7 +27,7 @@ function graph(items: readonly Node[]) {
   for (const item of items) {
     if (item.branch) register(branches, item.branch, item)
     register(refs, item.id, item)
-    if (item.github) register(refs, '#' + item.github.number, item)
+    if (item.platform) register(refs, prReference(item.platform), item)
   }
   return (item: Node) => {
     const parents = item.blockers.map((ref) => refs.get(ref))
@@ -62,4 +63,26 @@ function acyclic(start: Node, parents: ReturnType<typeof graph>) {
     }
   }
   return true
+}
+/** Nur eindeutige offene Bezüge ordnen. Kreise und Mehrdeutigkeiten bekommen keine scheinbare Reihenfolge. */
+export function stackOrder<T extends Node>(items: readonly T[]) {
+  const parents = graph(items)
+  const rows = items.map((item) => ({ item, links: parents(item) }))
+  const through = new Set<string>()
+  const result: { item: T; level: number | null; parents: string[] }[] = []
+  let level = 1
+  while (through.size < items.length) {
+    const next = rows.filter(
+      (row) =>
+        !through.has(row.item.id) && row.links.every((link) => link === undefined || (!!link && through.has(link.id)))
+    )
+    if (!next.length) break
+    for (const row of next) {
+      through.add(row.item.id)
+      result.push({ item: row.item, level, parents: row.links.flatMap((link) => (link ? [link.id] : [])) })
+    }
+    level++
+  }
+  for (const item of items) if (!through.has(item.id)) result.push({ item, level: null, parents: [] })
+  return result
 }

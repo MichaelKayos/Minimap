@@ -11,6 +11,7 @@ import {
   dragToEdge,
   fields,
   fileRow,
+  gridHeading,
   keptShells,
   openTile,
   received,
@@ -96,8 +97,10 @@ nordlicht(({ openProject }) => {
       })
 
       await test.step('Feld schließen', async () => {
+        // Die Shell stand allein im losen Tab (app-rahmen/92): Schließen führt ihn ins Raster zurück.
         await goTo('closePane')
-        await expect(byRole('heading', 'Leeres Feld')).toBeVisible()
+        await expect(gridHeading()).toBeVisible()
+        expect(await keptShells()).toEqual([shell])
       })
 
       await test.step('README.md anklicken', async () => {

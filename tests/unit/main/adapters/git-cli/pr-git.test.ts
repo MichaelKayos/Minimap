@@ -14,7 +14,7 @@ const pr: PullRequest = {
   stage: 'in-review',
   contextId: null,
   worktree: null,
-  github: null,
+  platform: null,
   merged: false,
   closed: false,
   local: true,

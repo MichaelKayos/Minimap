@@ -1,6 +1,7 @@
 // Prüft nach `npm run build` den gebauten Einstieg (quality/33), Teil von `npm run check`:
 //   - der Einstieg der Oberfläche (out/renderer/assets/index-*.js samt statischen Importen) bleibt unter
-//     dem Budget in scripts/quality/entry-budget.json, und @xyflow/vue und shiki stehen nicht darin;
+//     dem Budget in scripts/quality/entry-budget.json, und verbotene Pakete, Module
+//     und Texte außerhalb der Startseite stehen nicht darin;
 //   - jedes gebündelte Paket aus devDependencies steht in toolingDependencies von .fallowrc.jsonc,
 //     sonst fehlt seine Lizenz in der Lizenzdatei (scripts/package/licenses.mjs).
 // Exit 0 eingehalten, 1 verletzt, 2 kein Bericht (der Build fehlt).

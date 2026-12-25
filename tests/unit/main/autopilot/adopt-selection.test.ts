@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { adoptSelection, type AdoptParts } from '@src/main/autopilot/adopt-selection'
 import { DEFAULT_AUTOPILOT, type AutopilotConfig, type AutopilotScope } from '@src/shared/autopilot/config'
-import type { Feature, FeatureAutopilotWrite, FeatureEditResult } from '@src/shared/workflow/model'
+import type { Feature, FeatureMarkWrite, FeatureEditResult } from '@src/shared/workflow/model'
 import { feature } from '../../builders'
 
 /** „Auswahl ins Repo übernehmen“ (always-on-agents/20, Q109): markiert die Features der alten lokalen Auswahl (Q3). */
@@ -11,7 +11,7 @@ const board: Feature[] = [feature({ id: 'a' }), feature({ id: 'b', epic: 'welt' 
 /** Die lokale Konfiguration im Speicher und ein Schreiber, der je Feature antwortet, wie der Test es will. */
 function parts(scope: AutopilotScope, answer: (id: string) => FeatureEditResult = () => ({ kind: 'saved' })) {
   let config: AutopilotConfig = { ...DEFAULT_AUTOPILOT, on: true, concurrency: 2, scope }
-  const mark = vi.fn(async (ids: readonly string[]): Promise<FeatureAutopilotWrite[]> =>
+  const mark = vi.fn(async (ids: readonly string[]): Promise<FeatureMarkWrite[]> =>
     ids.map((id) => ({ feature: id, result: answer(id) }))
   )
   const deps: AdoptParts = {

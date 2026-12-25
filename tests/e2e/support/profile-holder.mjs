@@ -42,6 +42,16 @@ function profileHolders(profile) {
 }
 
 /**
+ * Die PIDs der Apps dieses Laufs, die das Profil noch halten: Prozesse mit genau diesem `--user-data-dir`. Das Profil
+ * liegt im temporären Ordner des Laufs, also hat das Gerüst sie selbst gestartet (testarchitektur/96).
+ * @param {string} profile
+ */
+export const profileOwners = async (profile) =>
+  (await profileHolders(profile))
+    .filter((line) => line.includes(`--user-data-dir=${profile}`))
+    .map((line) => Number.parseInt(line, 10))
+
+/**
  * Ergänzt einen gescheiterten Start um die Prozesse, die das Profil noch halten.
  * @param {unknown} error
  * @param {string} profile

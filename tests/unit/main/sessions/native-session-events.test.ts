@@ -139,9 +139,7 @@ it('Verbindung verloren ohne Wiederanbindung meldet einmal session.ended', async
 
 it('scheitert das Speichern einer neuen Session, kommt gar kein Ereignis, auch kein session.ended', async () => {
   const data = nativeAppData()
-  vi.spyOn(data, 'update').mockImplementation(() => {
-    throw Error('voll')
-  })
+  vi.spyOn(data, 'update').mockReturnValue({ ok: false, reason: 'io' })
   const { registry, reported } = registryWith('wait', data)
 
   expect(await registry.open(root)).toEqual({ reason: 'storage' })

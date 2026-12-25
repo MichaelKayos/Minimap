@@ -8,6 +8,8 @@ import type { Content } from '@src/renderer/src/frame/layout'
 import { useSessionsStore } from '@src/renderer/src/stores/sessions'
 import { useShellsStore } from '@src/renderer/src/stores/shells'
 import { useViewStore } from '@src/renderer/src/stores/view'
+import { useViewTabsStore } from '@src/renderer/src/stores/view-tabs'
+import { useViewPanesStore } from '@src/renderer/src/stores/view-panes'
 import { useEnvironmentStore } from '@src/renderer/src/stores/environment'
 import { useEditingStore } from '@src/renderer/src/stores/editing'
 import { tid } from '@tests/fakes/terminal-id'
@@ -24,6 +26,9 @@ beforeEach(() => {
 })
 
 const contents = (): (Content | undefined)[] => view.panes.map(({ content }) => content)
+/** Ein Workspace-Tab vorn (app-rahmen/92), mit `content` im einzigen Feld, sonst leer. */
+const workspace = (content?: Content) =>
+  view.navigate(content ? [{ type: 'workspace' }, { type: 'open', content, edge: 'right' }] : { type: 'workspace' })
 
 describe('Shells des Fensters (terminal/42)', () => {
   it('behält den eigenen Namen auch bei einem späteren Titel der Shell', () => {
@@ -51,8 +56,8 @@ describe('Shells des Fensters (terminal/42)', () => {
     expect(shells.hasKeys('1')).toBe(true)
   })
 
-  it('mit Anordnung: ein neues Feld neben dem aktiven, das aktiv wird; das aktive bleibt (Entscheidung 22)', () => {
-    void view.navigate({ type: 'show', content: file('a.md') })
+  it('mit Workspace-Tab vorn: ein neues Feld neben dem aktiven, das aktiv wird; das aktive bleibt (Entscheidung 22)', () => {
+    void workspace(file('a.md'))
     shells.openNew()
     expect(contents()).toEqual([file('a.md'), shell('1')])
     expect(view.activePane).toBe(shells.paneOf('1'))
@@ -60,6 +65,7 @@ describe('Shells des Fensters (terminal/42)', () => {
   })
 
   it('jede neue Shell bekommt eine neue Nummer und steht hinter den übrigen', () => {
+    void workspace()
     shells.openNew()
     shells.openNew()
     expect(shells.shells.map(({ id }) => id)).toEqual(['1', '2'])
@@ -67,21 +73,11 @@ describe('Shells des Fensters (terminal/42)', () => {
     expect([...shells.ids]).toEqual(['1', '2'])
   })
 
-  it('ein Klick auf die Kachel zeigt die Shell allein und behält den Workspace', async () => {
-    shells.openNew()
-    void view.navigate({ type: 'split', edge: 'right', content: file('a.md') })
-    expect(shells.hasKeys('1')).toBe(false)
-    const workspace = view.arrangement
-    await shells.show('1')
-    expect(contents()).toEqual([shell('1')])
-    expect(view.arrangement).toBe(workspace)
-    expect(shells.hasKeys('1')).toBe(true)
-  })
-
-  it('trägt „in der Anordnung“, auch solange die Anordnung hinter dem Raster wartet', () => {
+  it('trägt „in der Anordnung“, auch solange der Workspace-Tab hinter dem Raster wartet', () => {
+    void workspace()
     shells.openNew()
     expect(shells.inArrangement).toEqual(new Set(['1']))
-    void view.park()
+    void view.navigate({ type: 'grid' })
     expect(shells.paneOf('1')).toBeUndefined()
     expect(shells.inArrangement).toEqual(new Set(['1']))
   })
@@ -377,16 +373,16 @@ describe('Ende und Schließen (terminal/43)', () => {
     expect(view.layout).toBeUndefined()
   })
 
-  it('`exit` mit Code 0 in einer Teilung: nur ihr Feld schließt; aus der Anordnung hinter dem Raster fällt sie ebenso', () => {
-    void view.navigate({ type: 'show', content: file('a.md') })
+  it('`exit` mit Code 0 in einer Teilung: nur ihr Feld schließt; aus dem Workspace-Tab hinter dem Raster fällt sie ebenso', () => {
+    void workspace(file('a.md'))
     shells.openNew()
     shells.openNew()
     shells.exited('1', exit(0))
     expect(contents()).toEqual([file('a.md'), shell('2')])
-    void view.park()
+    void view.navigate({ type: 'grid' })
     shells.exited('2', exit(0))
     expect(shells.shells).toEqual([])
-    void view.unpark()
+    void useViewTabsStore().showWorkspace()
     expect(contents()).toEqual([file('a.md')])
   })
 
@@ -466,7 +462,7 @@ describe('Ende und Schließen (terminal/43)', () => {
   it('„Terminal schließen“ entfernt das Shell-Feld und lässt das Nachbarfeld stehen', async () => {
     const api = fakeApi()
     api.answer(contract.shell.program, () => ({ running: false }))
-    void view.navigate({ type: 'show', content: file('a.md') })
+    void workspace(file('a.md'))
     shells.openNew()
     await shells.close('1')
     expect(shells.shells).toEqual([])
@@ -476,12 +472,12 @@ describe('Ende und Schließen (terminal/43)', () => {
 
   it('„Neu öffnen“: eine neue Shell im selben Ordner an derselben Stelle im Raster und im selben Feld; die alte vergisst der Hauptprozess', () => {
     const api = fakeApi()
-    void view.navigate({ type: 'show', content: file('a.md') })
+    void workspace(file('a.md'))
     shells.openNew('src')
     shells.openNew()
     const pane = shells.paneOf('1')
     shells.exited('1', exit(1))
-    view.activate(view.panes[0]!.id)
+    useViewPanesStore().activate(view.panes[0]!.id)
     shells.reopen('1')
     expect(api.shell.forget).toHaveBeenCalledExactlyOnceWith({ shellId: '1' })
     expect(shells.shells.map(({ id, state, startIn }) => ({ id, state, startIn }))).toEqual([
@@ -493,10 +489,11 @@ describe('Ende und Schließen (terminal/43)', () => {
     expect(view.activePane).toBe(pane)
   })
 
-  it('„Neu öffnen“ in der Anordnung hinter dem Raster ersetzt die Shell dort; eine offene öffnet nicht neu', () => {
+  it('„Neu öffnen“ im Workspace-Tab hinter dem Raster ersetzt die Shell dort; eine offene öffnet nicht neu', () => {
     fakeApi()
+    void workspace()
     shells.openNew()
-    void view.park()
+    void view.navigate({ type: 'grid' })
     shells.reopen('1')
     expect(shells.shells.map(({ id }) => id)).toEqual(['1'])
     shells.exited('1', exit(1))

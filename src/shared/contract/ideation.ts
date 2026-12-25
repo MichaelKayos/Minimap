@@ -1,3 +1,4 @@
+import { CALL_REFUSALS } from '../cli-calls/types'
 import * as v from 'valibot'
 import { isStudioId } from '../studio/ids'
 import { request, none, nothing } from './define'
@@ -39,7 +40,7 @@ const refused = v.object({
     'auth',
     'unavailable',
     'invalid',
-    'too-large',
+    ...CALL_REFUSALS,
     'sensitive',
     'cancelled',
     'failed',

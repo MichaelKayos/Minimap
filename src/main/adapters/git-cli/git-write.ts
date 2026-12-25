@@ -4,6 +4,10 @@
  * (unsicherer Name oder Pfad) startet kein `git`.
  */
 import { writeArgs } from '../../../shared/git/action-args'
+import { revisionArgs } from '../../../shared/git/revision-edit'
+import { selectedPatch } from '../../../shared/git/partial-index'
+import { withIndexPatch } from './native-index'
+import { interactiveRebase } from './rebase'
 import type { GitRun } from '../../ports/git-cli'
 import type { GitWriteCommands } from '../../ports/git-write'
 import type { HostPlatform } from '../../ports/host-platform'
@@ -20,6 +24,26 @@ export function gitWriteOn(platform: Pick<HostPlatform, 'runGit'>): GitWriteComm
   const run = (repo: string, args: string[] | undefined): Promise<GitRun> =>
     args ? platform.runGit(args, { cwd: repo, timeoutMs: WRITE_TIMEOUT_MS }) : Promise.resolve(REFUSED)
   return {
+    interactiveRebase: (repo, edit) => interactiveRebase(edit, (args) => run(repo, args)),
+    async applySelection(repo, selection) {
+      const patch = selectedPatch(selection)
+      if (!patch) return REFUSED
+      return (
+        (await withIndexPatch(patch, (file) =>
+          run(repo, [
+            '--no-replace-objects',
+            'apply',
+            '--cached',
+            '--recount',
+            '--whitespace=nowarn',
+            ...(selection.staged ? ['--reverse'] : []),
+            '--',
+            file
+          ])
+        )) ?? { reason: 'failed' }
+      )
+    },
+    editRevision: (repo, edit) => run(repo, revisionArgs(edit)),
     stage: (repo, paths) => run(repo, writeArgs.stage(paths)),
     unstage: (repo, paths) => run(repo, writeArgs.unstage(paths)),
     switchBranch: (repo, branch) => run(repo, writeArgs.switchBranch(branch)),

@@ -82,6 +82,7 @@ describe('ENVIRONMENT.md schreiben', () => {
       name: 'nordlicht',
       docs: { product: 'PRODUCT.md', decisions: 'docs/adr' },
       backlog: '.scratch',
+      whiteboards: null,
       setup: []
     })
   })
@@ -103,18 +104,22 @@ describe('ENVIRONMENT.md schreiben', () => {
     await vi.waitFor(() => expect(parts.states).toHaveLength(1), settle)
     const read = parts.states[0]?.state
     const version = read?.state === 'valid' ? read.version : ''
-    const change = { fields: { ...EMPTY_FIELDS, name: 'Polarlicht', backlog: '.scratch' }, version }
+    const change = {
+      fields: { ...EMPTY_FIELDS, name: 'Polarlicht', backlog: '.scratch', whiteboards: 'docs/Skizzen' },
+      version
+    }
     const preview = await parts.environmentFile.preview(ROOT, change)
     expect(
       'diff' in preview && preview.diff.hunks.flatMap((hunk) => hunk.lines.filter((l) => l.kind !== 'context'))
     ).toEqual([
       expect.objectContaining({ kind: 'removed', text: 'name: Nordlicht # Name' }),
       expect.objectContaining({ kind: 'added', text: 'name: Polarlicht # Name' }),
-      expect.objectContaining({ kind: 'added', text: 'backlog: .scratch' })
+      expect.objectContaining({ kind: 'added', text: 'backlog: .scratch' }),
+      expect.objectContaining({ kind: 'added', text: 'whiteboards: docs/Skizzen' })
     ])
     expect(await parts.environmentFile.save(ROOT, change)).toEqual({ ok: true })
     expect(parts.text()).toBe(
-      '---\nversion: 1\nname: Polarlicht # Name\nwiki: eigen\nbacklog: .scratch\n---\n\nText bleibt.\n'
+      '---\nversion: 1\nname: Polarlicht # Name\nwiki: eigen\nbacklog: .scratch\nwhiteboards: docs/Skizzen\n---\n\nText bleibt.\n'
     )
     expect(await parts.environmentFile.save(ROOT, change)).toEqual({ reason: 'changed' })
     expect(await parts.environmentFile.preview(ROOT, change)).toEqual({ reason: 'changed' })

@@ -3,7 +3,7 @@ import { shallowRef } from 'vue'
 import type { Language } from '../../../shared/i18n'
 import type { SkillStatus, SkillTarget, SkillWriteResult } from '../../../shared/workflows/skill'
 import { api } from '../app/api'
-import type { Entry } from '../workflows/library'
+import type { Entry } from '../../../shared/workflows/autopilots/library'
 import { connectedTargets, skillEntries, skillRow, type SkillRow } from '../workflows/skill-dialog'
 
 interface SkillRequest {

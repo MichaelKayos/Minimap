@@ -1,0 +1,30 @@
+{
+  "file": "<codex>",
+  "args": [
+    "-c",
+    "mcp_servers.minimap.command=\"C:\\\\Minimap\\\\Minimap.exe\"",
+    "-c",
+    "mcp_servers.minimap.args=[\"--minimap-mcp-server=minimap\"]",
+    "-c",
+    "mcp_servers.minimap.cwd=\"PROJEKT\"",
+    "-c",
+    "mcp_servers.minimap.env_vars=[\"MINIMAP_AGENT_TOKEN\"]",
+    "-c",
+    "mcp_servers.minimap.env.MINIMAP_AGENT_DOOR=\"TUER\"",
+    "-c",
+    "mcp_servers.minimap.enabled=true",
+    "--",
+    "Los jetzt"
+  ],
+  "env": {
+    "ACCESS_TOKEN": "fremd",
+    "CODEX_HOME": "C:\\Nutzer\\.codex",
+    "HOME": "/home/nutzer",
+    "LC_ALL": "de_DE.UTF-8",
+    "OPENAI_API_KEY": "fremd",
+    "PATH": "<bin>",
+    "SystemRoot": "C:\\Windows",
+    "TEMP": "C:\\Temp",
+    "windir": "C:\\Windows"
+  }
+}

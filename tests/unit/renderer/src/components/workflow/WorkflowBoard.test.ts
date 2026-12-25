@@ -67,6 +67,18 @@ describe('WorkflowBoard', () => {
     expect(blocked.find('.blocker.missing').text()).toBe('#09')
   })
 
+  it('zeigt ein Ticket aus „Ohne Feature“ wie jedes andere (releases/09)', async () => {
+    const id = 'alpha'
+    const loose = ticket('01', { title: 'Lose Schraube', status: 'needs-triage' })
+    const { wrapper } = await mountBoard({
+      features: [feature({ id, title: 'Ohne Feature', withoutFeature: true })],
+      tickets: [loose]
+    })
+    expect(wrapper.get('h1').text()).toBe('Ohne Feature')
+    expect(cardsIn(wrapper, 'Eingang')).toEqual(['#01'])
+    expect(wrapper.get('article.card').text()).toContain('Lose Schraube')
+  })
+
   it('sucht und zählt die Treffer', async () => {
     const { wrapper } = await mountBoard()
     await wrapper.get('input[type="search"]').setValue('zwei')

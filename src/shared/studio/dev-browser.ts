@@ -7,6 +7,7 @@
  * einem ohne Angabe. Unbekannte Felder (etwa `url`, `path`) sind `invalid`. Öffnen gibt keine Prüffreigabe (die
  * wählt der Nutzer, 62); der Stand nennt nur Kennung, Prototyp, Umfang und Frist, nie Eingaben oder Inhalte.
  */
+import { providerOfInstance } from '../accounts/instance'
 import * as v from 'valibot'
 import { checkCapability, type CheckScope } from './check-tab'
 import type { Session } from '../session'
@@ -112,7 +113,7 @@ export type DevTargetProblem = (typeof DEV_TARGET_REASONS)[number]
  * eine native Session bekommt keinen Prototyp zugeordnet (`receivesStudioFeedback`).
  */
 export function devProviderCapability(session: Partial<Pick<Session, 'kind' | 'providerId'>>, via?: ResultWay) {
-  const instance = session.providerId ?? 'claude'
+  const instance = providerOfInstance(session.providerId ?? 'claude')
   const provider =
     instance === 'antigravity'
       ? 'antigravity'

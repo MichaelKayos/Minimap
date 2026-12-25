@@ -150,7 +150,9 @@ describe('createWorktrees', () => {
       platform: 'posix',
       log: { error: vi.fn() },
       worktreeProfile: jsonWorktrees(
-        fakeAppData({ read: () => ({ '/repo': { '/repo.worktrees/a': { commitsOn: 'minimap/a' } } }) })
+        fakeAppData({
+          read: () => ({ ok: true, value: { '/repo': { '/repo.worktrees/a': { commitsOn: 'minimap/a' } } } })
+        })
       ),
       rootsChanged
     })

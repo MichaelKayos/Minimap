@@ -10,7 +10,7 @@ import {
 import { renameBlock, type Session, type SessionMenuChoice } from '../../../shared/session'
 import { api } from '../app/api'
 import { followOnce } from '../composables/use-followers'
-import { useItemDetail } from '../composables/use-item-detail'
+import { useShowAlone } from '../composables/use-show-alone'
 import { m } from '../composables/use-i18n'
 import { titleOf } from '../sessions/status'
 import { useDialogsStore } from './dialogs'
@@ -19,6 +19,7 @@ import { useRightSidebarStore } from './right-sidebar'
 import { useStartupStore } from './startup'
 import { stopOption, useTerminalsStore } from './terminals'
 import { useViewStore } from './view'
+import { useViewTabsStore } from './view-tabs'
 import { useWorkflowStateStore } from './workflow-state'
 import { canOpen, openable } from '../sessions/session-facts'
 import { canOpenBeside } from '../sessions/session-tree'
@@ -37,8 +38,9 @@ export const useSessionMenuStore = defineStore('sessionMenu', () => {
   const startup = useStartupStore()
   const board = useWorkflowStateStore()
   const view = useViewStore()
+  const viewTabs = useViewTabsStore()
   const sidebar = useRightSidebarStore()
-  const { openSession: openDetail } = useItemDetail()
+  const { openSession: openAlone, openSessionInNewTab } = useShowAlone()
   let requestId = 0
   /** Sessions, deren Feld das Beenden geschlossen hat: „Fortsetzen“ holt sie dorthin zurück. */
   const closedPanes = new Set<string>()
@@ -60,7 +62,7 @@ export const useSessionMenuStore = defineStore('sessionMenu', () => {
       if (!result.ok || !result.stopped) return
       // Ein gescheitertes Terminal hatte kein `attach` mehr, das enden konnte.
       if (terminals.openIds.includes(id)) terminals.showStopped(id)
-      const pane = view.paneOfSession(id)
+      const pane = viewTabs.paneOfSession(id)
       if (pane !== undefined) {
         closedPanes.add(id)
         void terminals.closePane(pane)
@@ -106,7 +108,7 @@ export const useSessionMenuStore = defineStore('sessionMenu', () => {
       place,
       openable: openable(session, terminals.openIds),
       // Nur, was in keinem Feld steht (app-rahmen/39).
-      canOpenBeside: canOpenBeside({ openable: canOpen(session), inField: view.sessionsInPanes.has(session.id) }),
+      canOpenBeside: canOpenBeside({ openable: canOpen(session), inField: viewTabs.sessionsInPanes.has(session.id) }),
       canMoveToSidebar: sidebar.canMoveSession(session),
       renameBlocked: renameBlock(session, m()),
       ended: session.location === 'nowhere',
@@ -146,9 +148,10 @@ export const useSessionMenuStore = defineStore('sessionMenu', () => {
     else if (action === 'session-rename') dialogs.openRename(session)
     else if (action === 'session-resume') {
       // In der Leseansicht ist auch die Meldung zu sehen, falls es scheitert. Sie ersetzt nur das
-      // aktive Feld, wie ein Klick auf die Kachel; eine behaltene Anordnung kommt dabei zurück (app-rahmen/43).
+      // aktive Feld, wie ein Klick auf die Kachel; steht sie schon in einem Tab, kommt dieser nach vorn (app-rahmen/92).
       void terminals.openSession(session).then(() => terminals.resume(sessionId))
-    } else if (action === 'session-open') void openDetail(session)
+    } else if (action === 'session-open') void openAlone(session)
+    else if (action === 'session-new-tab') void openSessionInNewTab(session)
     else if (action === 'session-right-sidebar') void sidebar.showSession(session)
   }
 

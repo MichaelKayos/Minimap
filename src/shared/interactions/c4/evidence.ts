@@ -18,17 +18,13 @@ import * as v from 'valibot'
 import { localIdSchema } from '../ids'
 import { invalidInput, type Refusal } from '../reasons'
 import type { C4Model } from './model'
+import { isProjectPath, sourceOf } from './source'
 
 export const EVIDENCE_STATES = ['evidenced', 'assumption', 'unchecked', 'missing', 'stale'] as const
 export type EvidenceState = (typeof EVIDENCE_STATES)[number]
 
-/** Ein Pfad unter `src/` ohne `..`, Rückstrich und Laufwerk; ein Ordner endet mit `/`. */
-const pathSchema = v.pipe(
-  v.string(),
-  v.maxLength(500),
-  v.regex(/^src\/[a-zA-Z0-9_./-]*$/),
-  v.check((path) => !path.split('/').includes('..'))
-)
+/** Ein Pfad im Projekt; ein Ordner endet mit `/`. */
+const pathSchema = v.pipe(v.string(), v.maxLength(500), v.check(isProjectPath))
 
 const MAX_FILES = 500
 
@@ -70,12 +66,6 @@ export interface C4Evidence {
   elements: ElementEvidence[]
 }
 
-/** `src/…:Zeile` in Pfad und Zeile; das Modell hat die Form schon geprüft (`invalid_source`). */
-function sourceOf(source: string): { path: string; line: number } {
-  const at = source.lastIndexOf(':')
-  return { path: source.slice(0, at), line: Number(source.slice(at + 1)) }
-}
-
 const granted = (scope: readonly string[], path: string): boolean =>
   scope.some((entry) => (entry.endsWith('/') ? path.startsWith(entry) : path === entry))
 
@@ -85,18 +75,32 @@ function unchangedSince(copy: EvidenceCopy, revision: string, path: string): boo
   return copy.changed?.since === revision && !copy.changed.paths.includes(path)
 }
 
+/**
+ * Der Zustand eines gelesenen Belegs: `lines` ist die Zeilenzahl seiner Datei (ohne Datei `undefined`), `unchanged`, ob
+ * die Datei noch dem Stand des Modells entspricht. Dieselbe Regel gilt für die App und das Kommando `check`.
+ */
+export function readSourceState(
+  lines: number | undefined,
+  line: number,
+  unchanged: boolean
+): 'missing' | 'evidenced' | 'stale' {
+  if (lines === undefined || line > lines) return 'missing'
+  return unchanged ? 'evidenced' : 'stale'
+}
+
 function stateOf(copy: EvidenceCopy | undefined, revision: string, path: string, line: number): EvidenceState {
   if (!copy || !granted(copy.scope, path)) return 'unchecked'
   const file = copy.files.find((each) => each.path === path)
-  if (!file || line > file.lines) return 'missing'
-  return unchangedSince(copy, revision, path) ? 'evidenced' : 'stale'
+  return readSourceState(file?.lines, line, unchangedSince(copy, revision, path))
 }
 
 /** Die Belege des Modells gegen die Kopie; ohne Kopie ist jede Quelle ungeprüft. */
 export function c4Evidence(model: C4Model, copy: EvidenceCopy | undefined): C4Evidence {
   const elements = model.elements.map((element): ElementEvidence => {
-    if (element.source === undefined) return { id: element.id, state: 'assumption' }
-    const { path, line } = sourceOf(element.source)
+    // Das Modell hat die Form des Belegs schon geprüft (`invalid_source`).
+    const source = element.source === undefined ? undefined : sourceOf(element.source)
+    if (!source) return { id: element.id, state: 'assumption' }
+    const { path, line } = source
     return { id: element.id, state: stateOf(copy, model.revision, path, line), path, line }
   })
   return { modelRevision: model.revision, ...(copy && { copyRevision: copy.revision }), elements }

@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { createInteractionPins } from '@src/main/interaction-frame/pins'
 import { APP_FILES } from '@src/main/ports/app-data'
 import { MAX_PINS } from '@src/shared/interactions/pins'
-import { fakeAppData, memoryAppData } from '../../../fakes/app-data'
+import { failingAppData, memoryAppData } from '../../../fakes/app-data'
 import { interactionProfileOf } from '@tests/fakes/interaction-profile'
 
 describe('Angeheftete Interaktionen (Ticket 23)', () => {
@@ -53,14 +53,7 @@ describe('Angeheftete Interaktionen (Ticket 23)', () => {
   })
 
   it('ein unlesbarer Speicher gilt als leer, ein nicht schreibbarer ist unavailable', () => {
-    const broken = fakeAppData({
-      read: () => {
-        throw new Error('kaputt')
-      },
-      update: () => {
-        throw new Error('gesperrt')
-      }
-    })
+    const broken = failingAppData({ read: 'io', write: 'io' })
     const pins = createInteractionPins(interactionProfileOf(broken).pins)
     expect(pins.list(['int-1'])).toEqual({})
     expect(pins.set('int-1', 'favorite')).toEqual({ reason: 'unavailable' })

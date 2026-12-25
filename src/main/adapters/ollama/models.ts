@@ -17,7 +17,7 @@ const fatal: ReadonlySet<OllamaReason> = new Set(['server-unreachable', 'server-
 
 /** Das Modell mit seinen Fähigkeiten; ohne `completion` (etwa ein Embedding-Modell) keines, es kann nicht chatten. */
 export function chatModel(
-  model: Pick<OllamaModel, 'name' | 'size' | 'contextLength'>,
+  model: Pick<OllamaModel, 'name' | 'size' | 'contextLength' | 'cloud' | 'thinksAlways'>,
   capabilities: readonly OllamaCapability[]
 ): OllamaModel | undefined {
   if (!capabilities.includes('completion')) return undefined
@@ -27,7 +27,16 @@ export function chatModel(
 function modelOf(tag: OllamaTag, show: OllamaShow | undefined): OllamaModel | undefined {
   const capabilities = show?.capabilities.length ? show.capabilities : (tag.capabilities ?? [])
   const contextLength = show?.contextLength ?? tag.contextLength ?? null
-  return chatModel({ name: tag.name, size: tag.size, contextLength }, capabilities)
+  return chatModel(
+    {
+      name: tag.name,
+      size: tag.size,
+      contextLength,
+      ...((show?.cloud || tag.cloud) && { cloud: true as const }),
+      ...(show?.thinksAlways && { thinksAlways: true as const })
+    },
+    capabilities
+  )
 }
 
 export async function readModels(api: OllamaApi, signal?: AbortSignal): Promise<OllamaReply<OllamaModel[]>> {

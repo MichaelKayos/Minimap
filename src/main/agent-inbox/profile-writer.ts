@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { stringify } from 'yaml'
 import * as v from 'valibot'
 import type { AbsolutePath } from '../../shared/brands'
+import { coversCapability } from '../../shared/agent-provider'
 import { agentProfileFile } from '../../shared/agent-profiles/files'
 import type { AgentProfile } from '../../shared/agent-profiles/model'
 import {
@@ -61,11 +62,10 @@ function automaticRoleChanged(current: AgentProfile, fields: InboxProfileFields)
 
 function widerRights(current: AgentProfile | undefined, fields: InboxProfileFields) {
   if (changedProvider(current, fields)) return true
-  const rank = { 'read-only': 0, workspace: 1, full: 2 }
   const targets = current?.allowedTargets ?? ['human:owner']
   if (fields.allowedTargets.some((target) => !targets.includes(target))) return true
   if ((current?.provider ?? fields.provider) === 'mailbox') return false
-  if (rank[fields.capabilityProfile] > rank[current?.capabilityProfile ?? 'read-only']) return true
+  if (!coversCapability(current?.capabilityProfile ?? 'read-only', fields.capabilityProfile)) return true
   if (!current || fields.activation !== 'addressed') return false
   return automaticRoleChanged(current, fields)
 }

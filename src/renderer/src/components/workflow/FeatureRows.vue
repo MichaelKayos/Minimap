@@ -6,7 +6,7 @@ import { usePrEntry } from '../../composables/use-pr-entry'
  * Session im Feature starten, das Feature bearbeiten. Wie im Session-Baum in
  * der Oberfläche (`ContextMenu`), mit Pfeiltasten; Esc gibt den Fokus zurück.
  * Die Übersicht, ihre Abschnitte, die Suche und die Seite eines Epics nutzen sie.
- * Neben dem ⋯-Knopf der Schalter „Autopilot“ des Features (workflow-board/62, Q116).
+ * Neben dem ⋯-Knopf der Schalter „Autopilot“ des Features (workflow-board/62, Q116); Fastlane schaltet das Menü (workflows/87).
  */
 import { computed, ref, useTemplateRef, type ComponentPublicInstance } from 'vue'
 import type { Feature } from '../../../../shared/workflow/model'
@@ -31,7 +31,7 @@ import FeatureRow from './FeatureRow.vue'
 import { focusMenuOpener } from '../../composables/use-menu-focus'
 import { useRowDeparture } from '../../composables/use-row-departure'
 import { useListOrder } from '../../composables/use-list-order'
-import { useAutopilotSwitch } from '../../composables/use-autopilot-switch'
+import { useAutopilotSwitch, useFastlaneSwitch } from '../../composables/use-mark-switch'
 
 const props = defineProps<{
   features: readonly Feature[]
@@ -55,6 +55,7 @@ const overlays = useOverlaysStore()
 const prEntry = usePrEntry()
 const t = useMessages()
 const autopilot = useAutopilotSwitch()
+const fastlane = useFastlaneSwitch()
 
 const statsOf = (id: string): FeatureStats => props.stats.get(id) ?? NO_STATS
 
@@ -92,12 +93,15 @@ const menuItems = computed<MenuItem[]>(() => {
     configured: !!board.config,
     startBlocked: feature.sunset ? words.sunset : startup.sessionBlockText,
     inOpenEpic,
+    fastlane: feature.sunset ? undefined : fastlane.isOn(feature),
     place: order.place(feature.id)
   }
   const entries = toMenuItems(menuEntries(featureMenuCommands, t.value, state, api.host.id), {
     'feature-open': () => navigation.showBoard(feature.id),
     'feature-start-session': () => void workflow.startBoardSession(feature.id),
     'feature-edit': () => workflowDialogs.editFeature(feature.id),
+    'feature-set-fastlane': () => void fastlane.switchFeature(feature, true),
+    'feature-remove-fastlane': () => void fastlane.switchFeature(feature, false),
     'feature-epic': () => {
       if (inOpenEpic) departure.plan(feature.id)
       workflowDialogs.openEpic({ kind: 'pick', feature: feature.id })
@@ -173,6 +177,7 @@ function closeMenu(restoreFocus: boolean): void {
         :stats="statsOf(feature.id)"
         :data-feature="feature.id"
         :epic="epicOf?.(feature)"
+        :fastlane="!feature.sunset && fastlane.isOn(feature)"
         :draggable="order.enabled() ? 'true' : undefined"
         :class="{ 'menu-open': menu?.feature.id === feature.id }"
         @click="navigation.showBoard(feature.id)"

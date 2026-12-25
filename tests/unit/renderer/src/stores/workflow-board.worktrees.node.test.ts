@@ -16,7 +16,7 @@ import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
 import { useWorkflowTemplatesStore } from '@src/renderer/src/stores/workflow-templates'
 import { useWorkflowBoardStore } from '@src/renderer/src/stores/workflow-board'
 import { useWorktreesStore } from '@src/renderer/src/stores/worktrees'
-import { useViewStore } from '@src/renderer/src/stores/view'
+import { useViewOpenStore } from '@src/renderer/src/stores/view-open'
 import { sids } from '@tests/fakes/session-id'
 
 const titles = {
@@ -168,7 +168,7 @@ describe('„Datei öffnen“ eines Tickets (worktree-management/23)', () => {
   // Welche Fassung gilt: ticketFileTarget in ticket-view.test.ts; den Klick auf die Datei prüft TicketDetails.
   it('öffnet die Fassung aus einem Worktree als Kopie in der Vorschau', () => {
     const path = '.scratch/alpha/issues/02-t.md'
-    const open = vi.spyOn(useViewStore(), 'open').mockResolvedValue(true)
+    const open = vi.spyOn(useViewOpenStore(), 'open').mockResolvedValue(true)
     useWorkflowBoardStore().openTicketFile({ path, worktree: '/repo.worktrees/alpha' })
     expect(open).toHaveBeenCalledWith({ kind: 'ticketCopy', path, worktree: '/repo.worktrees/alpha' })
   })

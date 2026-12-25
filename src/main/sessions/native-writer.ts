@@ -33,8 +33,8 @@ export async function claimConversationFolder(
 }
 
 /** Das native Profil hat je Anbieter und Konto einen eigenen Speicher. Es ist nicht das CLI-Profil. */
-export function nativeWriter(ownership: SessionOwnership, snapshot: NativeSnapshot) {
-  const { sessionId, providerId, accountId, threadId } = snapshot
+export function nativeWriter(ownership: SessionOwnership, current: () => NativeSnapshot) {
+  const { sessionId } = current()
   let lease: WriterLease | undefined
   let retiring = false
   // Ein abgebrochener Transport ist keine Bestätigung des Prozessendes.
@@ -48,6 +48,7 @@ export function nativeWriter(ownership: SessionOwnership, snapshot: NativeSnapsh
     retiring = false
   }
   function reserve() {
+    const { providerId, accountId, threadId } = current()
     lease ??= ownership.reserve(sessionId, {
       provider: providerId,
       instance: providerId,
@@ -60,6 +61,11 @@ export function nativeWriter(ownership: SessionOwnership, snapshot: NativeSnapsh
   function closed() {
     lease?.release(true)
     lease = undefined
+  }
+  /** Der Anbieter führt das Gespräch auf einem neuen Thread: Die Belegung folgt ihm. Ob er frei war. */
+  function follow() {
+    closed()
+    return reserve()
   }
   // Ein fehlgeschlagener Wiederanbindungsversuch belegt kein Ende einer zuvor verlorenen Quelle.
   async function bind<T>(run: () => Promise<NativeReply<T>>): Promise<NativeReply<T>> {
@@ -75,5 +81,5 @@ export function nativeWriter(ownership: SessionOwnership, snapshot: NativeSnapsh
       closed()
     return reply
   }
-  return { reserve, closed, bind, retire, retiring: () => retiring }
+  return { reserve, closed, follow, bind, retire, retiring: () => retiring }
 }

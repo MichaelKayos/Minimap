@@ -7,12 +7,14 @@ import { projectName } from '../../fixtures/fixtures.mjs'
 import {
   environmentReady,
   expectWindows,
+  goTo,
   pick,
   project,
   switchFolder,
   switchToNewWindow,
   withDialogs,
-  sidebarTab
+  sidebarTab,
+  tabNames
 } from '../../support/shared.mjs'
 import { nordlicht } from '../../support/nordlicht.mjs'
 import { useStartState, bufferText, newTerminal, other, otherName, shellInput } from './ausgangslage.mjs'
@@ -85,6 +87,42 @@ nordlicht(({ openProject }) => {
 
       await test.step('In der Shell Strg+C: das Programm lief noch und endet jetzt', async () => {
         await expect(shellInput()).toBeFocused()
+        await keys(Key.Ctrl, 'c')
+        await expect.poll(bufferText).toContain('WARTEN ENDE')
+      })
+    })
+
+    // „Gehe zu › Tab schließen“ ist Mod+W: Das Menü nimmt die Taste und schickt den Befehl ans Fenster (app-rahmen/98).
+    test('Mod+W schließt erst den Tab; am letzten fragt es wie das Schließen des Fensters', async () => {
+      await test.step('Umgebung Nordlicht öffnen, „Neues Terminal“, `warten`', async () => {
+        await shellWithProgram(openProject)
+        await expect.poll(bufferText).toContain('WARTEN')
+      })
+
+      const tabCount = async () => (await tabNames()).length
+
+      await test.step('„Gehe zu › Neuer Workspace-Tab“, dann Mod+W: nur der neue Tab schließt, ohne Rückfrage', async () => {
+        await expect.poll(tabCount).toBe(1)
+        await goTo('newTab')
+        await expect.poll(tabCount).toBe(2)
+        await goTo('closeTab')
+        await expect.poll(tabCount).toBe(1)
+        await expect(closeQuestion()).toHaveCount(0)
+      })
+
+      await test.step('Mod+W am letzten Tab: die Rückfrage des Fensters', async () => {
+        await goTo('closeTab')
+        await expect(closeQuestion()).toBeVisible()
+      })
+
+      await test.step('„Abbrechen“: die Rückfrage geht, das Fenster bleibt', async () => {
+        await byRole('button', 'Abbrechen Esc', closeQuestion()).click()
+        await expect(closeQuestion()).toHaveCount(0)
+        await expectWindows(projectName)
+      })
+
+      await test.step('In der Shell Strg+C: das Programm lief noch und endet jetzt', async () => {
+        await shellInput().click()
         await keys(Key.Ctrl, 'c')
         await expect.poll(bufferText).toContain('WARTEN ENDE')
       })

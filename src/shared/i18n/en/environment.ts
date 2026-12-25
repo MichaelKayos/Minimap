@@ -82,7 +82,6 @@ export const environment: EnvironmentMessages = {
     noneNeedsYou: 'No session needs you right now.',
     besideNeedsContent: 'Open a session or file first, then you can split it.',
     mainArea: 'Main area',
-    itemDetail: 'Item details',
     pageLoading: 'Loading …',
     backToGrid: 'Back to sessions',
     grid: 'Sessions',

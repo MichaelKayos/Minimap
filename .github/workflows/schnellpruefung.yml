@@ -1,11 +1,17 @@
 name: Schnellprüfung
 
 # Erstes Tor beider Workflows (checks.yml, electron-e2e.yml; infrastructure/18): Formatprüfung, oxlint, fallow ohne Coverage
-# (toter Code, Zyklen, Grenzen, Duplikate) und die Typprüfung auf Linux, die billigen Schritte zuerst. Alle übrigen
+# (toter Code, Zyklen, Grenzen, Duplikate), die ADR-Nummern und die Typprüfung auf Linux, die billigen Schritte zuerst. Alle übrigen
 # Jobs hängen mit `needs` an diesem; ein Formatfehler oder ein ungenutzter Export wird nach wenigen Minuten rot.
-# ESLint, Unit-Tests und fallow mit Coverage (Komplexität, CRAP) laufen danach in checks.yml.
+# ESLint, Unit-Tests und fallow mit Coverage (Komplexität, CRAP) laufen danach in checks.yml. Bei Entwürfen läuft dort kein
+# ESLint: Mit `basis` prüft es hier die geänderten Dateien (testarchitektur/99).
 on:
   workflow_call:
+    inputs:
+      basis:
+        description: Ref, gegen den ESLint die geänderten Dateien bestimmt, etwa origin/main; leer heißt ohne ESLint
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -14,17 +20,27 @@ jobs:
   schnellpruefung:
     name: Format, oxlint, fallow und Typprüfung
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     env:
       TZ: Etc/UTC
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+          # Mit `basis` samt Geschichte, ohne Inhalte alter Dateien. '0' als Text: Die Zahl 0 wäre im Ausdruck falsch.
+          fetch-depth: ${{ inputs.basis != '' && '0' || '1' }}
+          filter: ${{ inputs.basis != '' && 'blob:none' || '' }}
       - uses: ./.github/actions/setup
       - run: npm run format:check
       - run: npx oxlint
       - run: npm run quality:static
+      # Doppelte ADR-Nummern (infrastructure/34); bei reiner Doku prüft sie die Suite Doku (checks.yml, Job „Umfang“).
+      - run: npx vitest run --project lint tests/lint/adr-nummern.test.ts
       - run: npm run typecheck
         env:
           NODE_OPTIONS: --max-old-space-size=4096
+      - run: node scripts/quality/eslint-geaendert.mjs "$BASIS"
+        if: inputs.basis != ''
+        shell: bash
+        env:
+          BASIS: ${{ inputs.basis }}

@@ -78,27 +78,41 @@ async function ticketsOf(write: Files, root: EntryPath, feature: string): Promis
   }))
 }
 
+/** Die Namen unter `root` und die Feature-Ordner darunter. */
+export async function listFolders(
+  write: Files,
+  root: EntryPath
+): Promise<{ names: string[]; folders: string[] } | 'unreadable'> {
+  const entries = await listed(write, root)
+  if (entries === 'unreadable') return entries
+  const folders = entries.filter(({ kind, name }) => kind === 'folder' && !name.startsWith('.')).map(({ name }) => name)
+  return { names: entries.map(({ name }) => name), folders }
+}
+
+/** Je Feature-Ordner der Anfang von `spec.md`, leer ohne sie. */
+export const readSpecs = (write: Files, root: EntryPath, folders: readonly string[]): Promise<ExistingBoard['specs']> =>
+  inBatches(folders, async (folder) => {
+    const at = childEntry(root, folder)
+    return { folder, text: await headOf(write, at && childEntry(at, 'spec.md')) }
+  })
+
 /** Alle Feature-Ordner mit `spec.md` und Tickets, oder warum nicht. */
 async function readBoard(
   write: Files,
   root: EntryPath
 ): Promise<Omit<ExistingBoard, 'epics'> | Refused<ImportExistingReason>> {
-  const entries = await listed(write, root)
-  if (entries === 'unreadable') return { reason: 'existing-unreadable' }
-  const folders = entries.filter(({ kind, name }) => kind === 'folder' && !name.startsWith('.')).map(({ name }) => name)
+  const found = await listFolders(write, root)
+  if (found === 'unreadable') return { reason: 'existing-unreadable' }
+  const { names, folders } = found
   if (folders.length > EXISTING_LIMITS.features) return { reason: 'too-many-existing' }
   const tickets: Ticket[] = []
   for (const folder of folders) {
-    const found = await ticketsOf(write, root, folder)
-    if (found === 'unreadable') return { reason: 'existing-unreadable' }
-    tickets.push(...found)
+    const read = await ticketsOf(write, root, folder)
+    if (read === 'unreadable') return { reason: 'existing-unreadable' }
+    tickets.push(...read)
     if (tickets.length > EXISTING_LIMITS.tickets) return { reason: 'too-many-existing' }
   }
-  const specs = await inBatches(folders, async (folder) => {
-    const at = childEntry(root, folder)
-    return { folder, text: await headOf(write, at && childEntry(at, 'spec.md')) }
-  })
-  return { names: entries.map(({ name }) => name), specs, tickets }
+  return { names, specs: await readSpecs(write, root, folders), tickets }
 }
 
 /** Was im Basisordner schon steht, für den Plan; ohne Basisordner: nichts. */

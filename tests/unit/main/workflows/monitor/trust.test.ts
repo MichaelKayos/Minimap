@@ -1,3 +1,4 @@
+import { freeTickets } from '@tests/fakes/ticket-claims'
 import { jsonWorkflows } from '@src/main/adapters/app-data/workflow-profile'
 import { afterEach, beforeEach, it, expect, vi } from 'vitest'
 import { mkdtempSync, rmSync, readFileSync, existsSync } from 'node:fs'
@@ -9,6 +10,7 @@ import { createAppData } from '@src/main/adapters/app-data'
 import { APP_FILES } from '@src/main/ports/app-data'
 import type { WorkflowDefinition } from '@src/shared/workflows/model'
 import type { WorkflowCipher } from '@src/main/ports/workflow-cipher'
+import { emptyListing } from '@tests/fakes/workflow-library'
 
 const shape = { x: 1, y: 1, width: 20, height: 30 }
 const secret = 'privater-Testwert-17'
@@ -61,10 +63,12 @@ function setup() {
   }))
   const fresh = (storage: WorkflowCipher = cipher) =>
     createRunMonitor({
+      claimTicket: freeTickets,
       data: jsonWorkflows(data),
       environment: absolutePath('/projekt'),
       cipher: storage,
       library: {
+        list: emptyListing,
         version: async ({ id }) => {
           const definition = docs.find((doc) => doc.id === id)
           return definition
@@ -97,12 +101,12 @@ it('verweigert den Zyklus zweier Auslöser auch nach Neustart', async () => {
   const { monitor, input, fresh } = setup()
   value(await monitor.triggers.activate(await input('first')))
   const result = await fresh().triggers.activate(await input('second'))
-  expect(result).toEqual({ reason: 'invalidDefinition' })
+  expect(result).toEqual({ reason: 'loop' })
   expect(value(monitor.triggers.status()).entries).toHaveLength(1)
 })
 it('lässt bei zeitgleicher Anmeldung keinen Zyklus und keine undurchsichtigen Schreibziele zu', async () => {
   const { monitor, input } = setup()
-  expect(await monitor.triggers.activate(await input('shell'))).toEqual({ reason: 'invalidDefinition' })
+  expect(await monitor.triggers.activate(await input('shell'))).toEqual({ reason: 'loop' })
   const plans = await Promise.all([input('first'), input('second')])
   await Promise.all(plans.map((p) => monitor.triggers.activate(p)))
   expect(value(monitor.triggers.status()).entries).toHaveLength(1)

@@ -7,11 +7,14 @@
  * Zustände und Gründe stehen als Wort. Unter den Werten der Block „Profile“ (cli-aufrufe/31).
  */
 import { computed, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
-import type { ProfileId } from '../../../../shared/cli-calls/types'
+import type { CliCallReason, ProfileId } from '../../../../shared/cli-calls/types'
 import { api } from '../../app/api'
 import { useCliCallMessages } from '../../composables/use-cli-call-messages'
-import { CALL_PROVIDERS, lockedEntries, pathName, pathsOf, type CallProvider } from '../../settings/call-view'
+import { PROGRAM_PROVIDERS } from '../../../../shared/cli-calls/overrides'
+import type { ProgramProvider } from '../../../../shared/cli-calls/providers'
+import { lockedEntries, pathName, pathsOf } from '../../settings/call-view'
 import { useCliCallsStore } from '../../stores/cli-calls'
+import { latest } from '../../util/latest'
 import SettingsRow from './SettingsRow.vue'
 import ProviderCallEntries from './ProviderCallEntries.vue'
 import ProviderCallExtras from './ProviderCallExtras.vue'
@@ -23,7 +26,7 @@ import ProviderCallVariables from './ProviderCallVariables.vue'
 const t = useCliCallMessages()
 const words = computed(() => t.value.cliCalls.view)
 const store = useCliCallsStore()
-const provider = ref<CallProvider>('claude')
+const provider = ref<ProgramProvider>('claude')
 const path = ref('claude.chat')
 /** Das Profil der Vorschau, auf jedem Weg mit Abbildung (Q37); ein anderer Weg beginnt ohne. */
 const profile = ref<ProfileId>()
@@ -36,17 +39,29 @@ const paths = computed(() => pathsOf(provider.value))
 const program = computed(() => store.programs[provider.value])
 const locked = computed(() => lockedEntries(shown.value?.profiles ?? []))
 
+/** Der Grund, wenn „Alle zurücksetzen“ scheitert; ein anderer Anbieter beginnt ohne. */
+const unreset = ref<CliCallReason | 'unsaved'>()
+const next = latest()
+
 async function load(): Promise<void> {
-  const id = path.value
+  const isLast = next()
   const reply = await Promise.resolve()
-    .then(() => api.cliCalls.preview({ path: id, ...(profile.value && { profile: profile.value }) }))
+    .then(() => api.cliCalls.preview({ path: path.value, ...(profile.value && { profile: profile.value }) }))
     .catch(() => undefined)
-  if (id === path.value) read.value = reply
+  if (isLast()) read.value = reply
+}
+
+async function resetAll(): Promise<void> {
+  const of = provider.value
+  unreset.value = undefined
+  const reply = await store.reset({ scope: 'provider', provider: of })
+  if (of === provider.value && 'reason' in reply) unreset.value = reply.reason
 }
 
 /** Ein anderer Anbieter beginnt mit seinem ersten Weg. */
-function pick(next: CallProvider): void {
+function pick(next: ProgramProvider): void {
   provider.value = next
+  unreset.value = undefined
   if (!pathsOf(next).some((candidate) => candidate.id === path.value)) path.value = pathsOf(next)[0]?.id ?? ''
 }
 
@@ -68,7 +83,7 @@ onUnmounted(() => unfollow?.())
     <div class="call-head">
       <div class="segmented" role="group" :aria-label="words.call">
         <button
-          v-for="id in CALL_PROVIDERS"
+          v-for="id in PROGRAM_PROVIDERS"
           :key="id"
           type="button"
           :aria-pressed="id === provider"
@@ -78,13 +93,10 @@ onUnmounted(() => unfollow?.())
           {{ words.providers[id] }}
         </button>
       </div>
-      <button
-        class="button quiet call-reset-all"
-        type="button"
-        @click="store.reset({ scope: 'provider', provider: provider })"
-      >
-        {{ words.resetAll }}
-      </button>
+      <span class="call-head-end">
+        <span v-if="unreset" class="state error" role="status">{{ words.reasons[unreset] }}</span>
+        <button class="button quiet call-reset-all" type="button" @click="resetAll">{{ words.resetAll }}</button>
+      </span>
     </div>
 
     <ProviderCallProgram :provider="provider" />
@@ -139,6 +151,17 @@ onUnmounted(() => unfollow?.())
   margin: 8px 0 4px;
 }
 
+.call-head-end {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.call-head-end .state {
+  font-size: var(--text-s);
+}
+
+.call-head-end .state,
 .call-refused {
   color: var(--red);
 }

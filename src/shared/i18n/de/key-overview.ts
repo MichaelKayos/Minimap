@@ -32,7 +32,8 @@ export const keyOverview = {
     chooseHit: 'Treffer wählen',
     openHit: 'Treffer öffnen',
     openHitBeside: 'Treffer daneben öffnen',
-    nextTab: 'Nächster, voriger Reiter',
+    nextSearchFilter: 'Nächster, voriger Filter der Suche',
+    showTab: 'Tab 1 bis 8 zeigen',
     closeOverlay: 'Suche, Dialog oder Popup schließen',
     backToGrid: 'Zurück ins Raster',
     moveBetweenTiles: 'Zur Kachel daneben',
@@ -45,7 +46,13 @@ export const keyOverview = {
     copyOnly: 'Nur kopieren',
     newLine: 'Neue Zeile',
     selectText: 'Text markieren',
-    copyOrPaste: 'Markierung kopieren, sonst einfügen'
+    copyOrPaste: 'Markierung kopieren, sonst einfügen',
+    newNote: 'Neue Notiz',
+    moveNote: 'Notiz verschieben',
+    zoomSurface: 'Vergrößern, verkleinern',
+    fitSurface: 'Alles einpassen',
+    moveSurface: 'Ausschnitt oder Auswahl verschieben',
+    chooseItem: 'Karte oder Strich wählen'
   },
   /** Der Ort, an dem ein Kürzel gilt, wenn die Überschrift ihn nicht schon nennt. */
   where: {
@@ -58,7 +65,10 @@ export const keyOverview = {
     focusedTicket: 'Ticket mit Fokus',
     markdown: 'Markdown-Vorschau',
     selection: 'Auswahl im Dokument',
-    nativeSession: 'native Session'
+    nativeSession: 'native Session',
+    whiteboard: 'Whiteboard',
+    whiteboardNote: 'Whiteboard, Notiz mit Fokus',
+    whiteboardEditor: 'Whiteboard-Editor, Fläche mit Fokus'
   },
   /** Tasten, deren Name je Sprache anders ist; der Schlüssel ist der Name im Accelerator. */
   keys: {

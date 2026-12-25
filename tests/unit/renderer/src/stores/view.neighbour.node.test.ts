@@ -2,6 +2,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { activate, single, split, type Layout } from '@src/renderer/src/frame/layout'
 import { useViewStore } from '@src/renderer/src/stores/view'
+import { useViewPanesStore } from '@src/renderer/src/stores/view-panes'
 
 /** Vier Felder als Raster: p1 links oben, p2 rechts oben, p3 links unten, p4 rechts unten. */
 function openGrid(active: string) {
@@ -20,13 +21,13 @@ beforeEach(() => setActivePinia(createPinia()))
 describe('Nachbarfeld aktiv machen (app-rahmen/41)', () => {
   it('wechselt in alle vier Richtungen zum angrenzenden Feld', () => {
     const view = openGrid('p1')
-    view.activateNeighbour('right')
+    useViewPanesStore().activateNeighbour('right')
     expect(view.activePane).toBe('p2')
-    view.activateNeighbour('bottom')
+    useViewPanesStore().activateNeighbour('bottom')
     expect(view.activePane).toBe('p4')
-    view.activateNeighbour('left')
+    useViewPanesStore().activateNeighbour('left')
     expect(view.activePane).toBe('p3')
-    view.activateNeighbour('top')
+    useViewPanesStore().activateNeighbour('top')
     expect(view.activePane).toBe('p1')
   })
 
@@ -61,40 +62,42 @@ describe('Nachbarfeld aktiv machen (app-rahmen/41)', () => {
       }
     }
     const view = useViewStore()
+    const viewPanes = useViewPanesStore()
     await view.navigate({ type: 'arrange', layout })
-    view.measured({ width: 900, height: 480 })
+    viewPanes.measured({ width: 900, height: 480 })
 
-    view.activateNeighbour('right')
+    viewPanes.activateNeighbour('right')
 
     expect(view.activePane).toBe('unten')
   })
 
   it('tut ohne Nachbarn nichts', () => {
     const view = openGrid('p1')
-    view.activateNeighbour('left')
-    view.activateNeighbour('top')
+    useViewPanesStore().activateNeighbour('left')
+    useViewPanesStore().activateNeighbour('top')
     expect(view.activePane).toBe('p1')
   })
 
   it('stellt ein vergrößertes Feld wieder her und macht dabei das Nachbarfeld aktiv', () => {
     const view = openGrid('p1')
-    view.toggleMaximized()
-    expect(view.maximized).toBe('p1')
-    view.activateNeighbour('right')
-    expect(view.maximized).toBeUndefined()
+    useViewPanesStore().toggleMaximized()
+    expect(useViewPanesStore().maximized).toBe('p1')
+    useViewPanesStore().activateNeighbour('right')
+    expect(useViewPanesStore().maximized).toBeUndefined()
     expect(view.activePane).toBe('p2')
   })
 
   it('bei einem vergrößerten Feld ohne Nachbarn bleibt es vergrößert', () => {
-    const view = openGrid('p1')
-    view.toggleMaximized()
-    view.activateNeighbour('left')
-    expect(view.maximized).toBe('p1')
+    openGrid('p1')
+    useViewPanesStore().toggleMaximized()
+    useViewPanesStore().activateNeighbour('left')
+    expect(useViewPanesStore().maximized).toBe('p1')
   })
 
   it('ohne Anordnung geschieht nichts', () => {
     const view = useViewStore()
-    view.activateNeighbour('right')
+    const viewPanes = useViewPanesStore()
+    viewPanes.activateNeighbour('right')
     expect(view.activePane).toBeUndefined()
   })
 })

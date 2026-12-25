@@ -10,13 +10,14 @@ import {
   type OperationIdOf,
   type ReasonOf
 } from '@src/shared/agent-api/define-operation'
+import { KERNEL_OPERATIONS } from '@src/shared/agent-api/kernel-operations'
 import { ACCESS_REASONS } from '@src/shared/agent-api/access'
 import { EXAMPLE_OPERATIONS, peek } from '@tests/support/agent-api-example'
 
 describe('defineOperation (agenten-zugriff/14)', () => {
   it('nimmt eine Operation mit allen Angaben und gibt sie unverändert zurück', () => {
     expect(peek).toMatchObject({ id: 'demo.peek', access: 'see', effect: 'navigate', needsApp: false })
-    expect(peek.reasons).toEqual(['no-window'])
+    expect(peek.reasons).toEqual({ 'no-window': 'absent' })
     expect(findOperation(EXAMPLE_OPERATIONS, 'demo.peek')).toBe(peek)
     expect(findOperation(EXAMPLE_OPERATIONS, 'demo.nichts')).toBeUndefined()
   })
@@ -36,25 +37,41 @@ describe('defineOperation (agenten-zugriff/14)', () => {
     defineOperation({ ...peek, id: 'demo.off', access: 'off' })
   })
 
-  it('der Katalog hat Anwendungsfall 1 (agenten-zugriff/08, 09), die Fassung Hauptnummer.Nebennummer', () => {
-    expect(AGENT_OPERATIONS.map(({ id }) => id)).toEqual(['view.windows', 'view.show', 'view.capture'])
+  it('der Kern hat Anwendungsfall 1, 2 und die Autopiloten (workflows/78), die Fassung Hauptnummer.Nebennummer', () => {
+    // Bewusst wörtlich: Eine neue Operation fällt hier auf, auch eine, die einschaltet oder Rechte erweitert.
+    expect(KERNEL_OPERATIONS.map(({ id }) => id)).toEqual([
+      'view.windows',
+      'view.show',
+      'view.capture',
+      'open.view',
+      'open.file',
+      'open.session',
+      'open.ticket',
+      'go.back',
+      'view.highlight',
+      'autopilots.events',
+      'autopilots.list',
+      'autopilots.propose',
+      'autopilots.withdraw'
+    ])
     expect(AGENT_API_VERSION).toMatch(/^\d+\.\d+$/)
   })
 
   it('jeder allgemeine Grund hat eine Klasse; Zugriff ist 3, Eingabe 2, App 5, Sonst 1', () => {
-    expect(reasonClass('invalid-input')).toBe('input')
-    expect(reasonClass('unknown-operation')).toBe('input')
-    for (const reason of [...ACCESS_REASONS, 'no-caller']) expect(reasonClass(reason)).toBe('access')
-    expect(reasonClass('no-window')).toBe('absent')
-    expect(reasonClass('app-not-running')).toBe('app')
-    expect(reasonClass('api-version-mismatch')).toBe('app')
-    expect(reasonClass('reply-too-large')).toBe('other')
-    expect(reasonClass('operation-failed')).toBe('other')
-    expect(AGENT_API_REASONS.map((reason) => REASON_EXIT_CODES[reasonClass(reason)])).not.toContain(0)
+    expect(reasonClass(AGENT_OPERATIONS, 'invalid-input')).toBe('input')
+    expect(reasonClass(AGENT_OPERATIONS, 'unknown-operation')).toBe('input')
+    for (const reason of [...ACCESS_REASONS, 'no-caller']) expect(reasonClass(AGENT_OPERATIONS, reason)).toBe('access')
+    expect(reasonClass(AGENT_OPERATIONS, 'no-window')).toBe('absent')
+    expect(reasonClass(AGENT_OPERATIONS, 'app-not-running')).toBe('app')
+    expect(reasonClass(AGENT_OPERATIONS, 'api-version-mismatch')).toBe('app')
+    expect(reasonClass(AGENT_OPERATIONS, 'extension-off')).toBe('app')
+    expect(reasonClass(AGENT_OPERATIONS, 'reply-too-large')).toBe('other')
+    expect(reasonClass(AGENT_OPERATIONS, 'operation-failed')).toBe('other')
+    expect(AGENT_API_REASONS.map((reason) => REASON_EXIT_CODES[reasonClass(AGENT_OPERATIONS, reason)])).not.toContain(0)
   })
 
   it('revision-changed, ein Grund des Fachs, ist ein Konflikt mit Exitcode 6', () => {
-    expect(reasonClass('revision-changed')).toBe('conflict')
+    expect(reasonClass(AGENT_OPERATIONS, 'revision-changed')).toBe('conflict')
     expect(REASON_EXIT_CODES.conflict).toBe(6)
     expect(new Set(Object.values(REASON_EXIT_CODES)).size).toBe(Object.keys(REASON_EXIT_CODES).length)
   })

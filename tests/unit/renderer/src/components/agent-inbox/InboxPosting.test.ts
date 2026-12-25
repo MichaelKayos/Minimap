@@ -80,6 +80,35 @@ describe('Nachrichten veröffentlichen', () => {
       expect.objectContaining({ expectsResponse: false, replyTo: source.id })
     )
   })
+  it('sendet die gewählte Priorität und beginnt die nächste Nachricht wieder normal', async () => {
+    const data = snapshot([message(1, { from: 'agent:tester', to: ['human:owner'], kind: 'status' })])
+    const { wrapper, pinia, api } = mountWithApp(InboxComposer, {
+      props: { thread: data.threads[0]! },
+      api: {
+        inbox: {
+          chatDraft: vi.fn().mockResolvedValue(null),
+          saveChatDraft: vi.fn().mockResolvedValue({ ok: true }),
+          sendMessage: vi.fn().mockResolvedValue({ ok: true, id: message(2).id })
+        }
+      }
+    })
+    mounted = wrapper
+    useInboxStore(pinia).snapshot = data
+    await flushPromises()
+    const priority = () =>
+      wrapper
+        .findAll('label')
+        .find((label) => label.text().startsWith('Priorität'))!
+        .get('select')
+    expect(priority().element.value).toBe('normal')
+    await priority().setValue('urgent')
+    expect(priority().element.selectedOptions[0]?.text).toBe('Dringend')
+    await wrapper.get('textarea').setValue('Bitte sofort')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(api.inbox.sendMessage).toHaveBeenCalledWith(expect.objectContaining({ priority: 'urgent' }))
+    expect(priority().element.value).toBe('normal')
+  })
   it('beginnt mit dem Text und adressiert ein externes Postfach ohne Aktivierung', async () => {
     const data = snapshot([message(1)])
     data.profiles[0]!.provider = 'mailbox'
@@ -100,6 +129,8 @@ describe('Nachrichten veröffentlichen', () => {
     expect(wrapper.find('input,textarea,select').element.tagName).toBe('TEXTAREA')
     expect(wrapper.get('.activation').text()).toContain('Nur Postfach')
     await wrapper.get('textarea').setValue('Bitte gegenlesen')
+    await wrapper.get('textarea').trigger('keydown', { key: 'Enter', ctrlKey: true, repeat: true })
+    expect(api.inbox.createChat).not.toHaveBeenCalled()
     await wrapper.get('form').trigger('submit')
     await flushPromises()
     expect(api.inbox.createChat).toHaveBeenCalledWith(
@@ -146,5 +177,35 @@ describe('Nachrichten veröffentlichen', () => {
     expect(calls[0]?.[0].idempotencyKey).toBeTruthy()
     expect(calls[1]?.[0].idempotencyKey).toBe(calls[0]?.[0].idempotencyKey)
     expect(drafts.values.get(thread.id)).toBeNull()
+  })
+  it('sendet mit Strg+Enter einmal: nicht beim Zusammensetzen, nicht mit gehaltener Taste, nicht unterwegs', async () => {
+    const data = snapshot([message(1, { from: 'agent:tester', to: ['human:owner'], kind: 'status' })])
+    let respond: (result: { reason: 'failed' }) => void = () => {}
+    const sendMessage = vi.fn(() => new Promise<{ reason: 'failed' }>((resolve) => (respond = resolve)))
+    const saveChatDraft = vi.fn().mockResolvedValue({ ok: true })
+    const { wrapper, pinia } = mountWithApp(InboxComposer, {
+      props: { thread: data.threads[0]! },
+      api: { inbox: { chatDraft: vi.fn().mockResolvedValue(null), sendMessage, saveChatDraft } }
+    })
+    mounted = wrapper
+    useInboxStore(pinia).snapshot = data
+    await flushPromises()
+    const field = wrapper.get('textarea')
+    await field.setValue('Einmal')
+    const press = async (init: KeyboardEventInit = {}) => {
+      await field.trigger('keydown', { key: 'Enter', ctrlKey: true, ...init })
+      await flushPromises()
+    }
+    await press({ isComposing: true })
+    expect(sendMessage).not.toHaveBeenCalled()
+    await press()
+    await press()
+    expect(sendMessage).toHaveBeenCalledOnce()
+    respond({ reason: 'failed' })
+    await flushPromises()
+    await press({ repeat: true })
+    expect(sendMessage).toHaveBeenCalledOnce()
+    await press()
+    expect(sendMessage).toHaveBeenCalledTimes(2)
   })
 })

@@ -12,11 +12,12 @@ import * as v from 'valibot'
  * (`MINIMAP_E2E_GREP` wählt darüber), `path` Datei und Titelpfad für die Ausgabe.
  * @typedef {'list' | 'result'} ReportKind Die Fallliste vor dem Lauf oder der Bericht danach.
  * @typedef {{ listed: number, passed: number, missing: Case[], notRun: Case[], skipped: Case[], failed: Case[],
- *   quarantined: Case[], outside: string[], contract: string[], invalid: ReportKind[] }} Verdict
+ *   quarantined: Case[], outside: string[], contract: string[], invalid: ReportKind[], interventions: string[] }} Verdict
  * `missing`: fehlt im Bericht; `notRun`: im Bericht, aber ohne Lauf und ohne Grund, etwa die übrigen Fälle einer Datei,
  * deren `beforeAll` scheiterte, oder nach einem Abbruch. `outside`: die erste Zeile jedes Fehlers außerhalb der Fälle;
  * `contract`: was der Hauptprozess schickte und nicht zum Vertrag passte (testing/29); `invalid`: welcher Bericht
- * nicht zum Schema passte.
+ * nicht zum Schema passte; `interventions`: Eingriffe des Gerüsts, etwa ein wiederholter Start der App
+ * (testarchitektur/96). Sie machen den Lauf nicht rot, die Ausgabe nennt sie.
  */
 
 /**
@@ -115,13 +116,14 @@ const EMPTY = { suites: [], errors: [] }
 /**
  * Vergleicht die Liste vor dem Lauf mit dem Bericht danach. Ein Fall ohne Eintrag im Bericht fehlt, einer ohne Lauf
  * und ohne Grund lief nicht; einer mit `skip` ist übersprungen, einer mit `fixme` in Quarantäne. Dazu die Fehler
- * außerhalb der Fälle aus dem Bericht und die Abweichungen vom Vertrag (`contract`, Zeilen aus dem Protokoll).
+ * außerhalb der Fälle aus dem Bericht, die Abweichungen vom Vertrag (`contract`) und die Eingriffe des Gerüsts
+ * (`interventions`), beide als Zeilen aus dem Protokoll.
  * @param {unknown} list Bericht von `--list --reporter=json`
  * @param {unknown} result `result.json` des Laufs
- * @param {{ contract?: readonly string[] }} [extra]
+ * @param {{ contract?: readonly string[], interventions?: readonly string[] }} [extra]
  * @returns {Verdict}
  */
-export function compareCases(list, result, { contract = [] } = {}) {
+export function compareCases(list, result, { contract = [], interventions = [] } = {}) {
   const reports = { list: readReport(list), result: readReport(result) }
   /** @type {ReportKind[]} */
   const invalid = /** @type {const} */ (['list', 'result']).filter((kind) => 'reason' in reports[kind])
@@ -139,7 +141,8 @@ export function compareCases(list, result, { contract = [] } = {}) {
     quarantined: [],
     outside: actualReport.errors.map(({ message }) => firstLine(message)),
     contract: [...contract],
-    invalid
+    invalid,
+    interventions: [...interventions]
   }
   for (const [id, expected] of casesOf(expectedReport)) {
     verdict.listed++
@@ -181,6 +184,12 @@ const invalidLine = {
 }
 
 /**
+ * Je Eingriff des Gerüsts eine Zeile.
+ * @param {Verdict} verdict
+ */
+export const interventionLines = ({ interventions }) => interventions.map((line) => `  Eingriff des Gerüsts: ${line}`)
+
+/**
  * Die Ausgabe zum Urteil: eine Zeile mit den Zahlen, dann je Fall, was mit ihm war, und was außerhalb der Fälle war.
  * @param {Verdict} verdict
  * @returns {string[]}
@@ -189,7 +198,8 @@ export function verdictLines(verdict) {
   const beyond = [
     ...verdict.invalid.map((kind) => `  ${invalidLine[kind]}`),
     ...verdict.outside.map((message) => `  Außerhalb der Fälle: ${message}`),
-    ...verdict.contract.map((line) => `  Vertrag: ${line}`)
+    ...verdict.contract.map((line) => `  Vertrag: ${line}`),
+    ...interventionLines(verdict)
   ]
   if (!verdict.listed) return ['Playwright listet für diese Auswahl keinen Fall: Filter oder Specs prüfen.', ...beyond]
   return [

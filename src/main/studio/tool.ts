@@ -167,10 +167,9 @@ export function createStudioTool(parts: StudioToolParts) {
     const records = journal.of(grant.environment).filter(({ session }) => session === grant.session)
     const record = records.find(({ id }) => id === task) ?? records.find(({ state }) => state === 'sent')
     if (!record) return
-    try {
-      journal.patch(grant.environment, record.id, change)
-    } catch (error) {
-      log.error('Verlauf des Studio-Werkzeugs merken', error)
+    const written = journal.patch(grant.environment, record.id, change)
+    if ('reason' in written) {
+      log.error('Verlauf des Studio-Werkzeugs merken', written.reason)
       return
     }
     for (const listener of listeners) listener(grant.environment)

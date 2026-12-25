@@ -8,6 +8,7 @@ import { statusClass } from '../../sessions/status'
 import { useSessionBranch } from '../../composables/use-session-branch'
 import { useNativeChatStore, type Draft } from '../../stores/native-chat'
 import { providerLabel } from '../../sessions/session-identity'
+import { useAccountsStore } from '../../stores/accounts'
 import { useSessionsStore } from '../../stores/sessions'
 import { targets } from '../../../../shared/provider-settings'
 import NativeSystemPrompt from './NativeSystemPrompt.vue'
@@ -16,7 +17,13 @@ const props = defineProps<{ snapshot: NativeSnapshot; draft: Draft; cwd?: string
 const messages = useMessages()
 const t = computed(() => messages.value.nativeOptions)
 const sessions = useSessionsStore()
-const account = computed(() => sessions.sessions?.find((row) => row.id === props.snapshot.sessionId)?.accountNumber)
+const accounts = useAccountsStore()
+/** Der Kontoname, wenn der Anbieter mehrere hat, sonst die Nummer wie im Filter. */
+const account = computed(
+  () =>
+    accounts.nameOf({ kind: 'native', providerId: props.snapshot.providerId }) ??
+    sessions.sessions?.find((row) => row.id === props.snapshot.sessionId)?.accountNumber
+)
 const status = computed(() => nativeStatus(props.snapshot))
 const current = computed(() =>
   props.snapshot.phase === 'active' ? props.snapshot.config : props.snapshot.lastRun?.config

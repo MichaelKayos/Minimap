@@ -10,6 +10,7 @@ const recentEnvironments = schemaOf<RecentEnvironment[]>()(
       name: v.string(),
       path: v.string(),
       openedAt: v.number(),
+      sandbox: v.exactOptional(v.literal(true)),
       missing: v.exactOptional(v.literal(true))
     })
   )

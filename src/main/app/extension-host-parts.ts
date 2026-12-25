@@ -152,6 +152,8 @@ export function extensionHostParts(options: Options): Disposable &
     /** Die Befehle der Nutzer-Erweiterungen für das App-Menü (erweiterungen/28). */
     userMenu: UserMenu
     start(): void
+    /** Ein Neustart ist vorgemerkt: Das Beenden gilt dann nur ihm (sandbox-projekt/09). */
+    restarting(): boolean
     /** Das letzte Fenster der Umgebung `root` ist zu. */
     closed(root: AbsolutePath): void
   } {
@@ -315,6 +317,7 @@ export function extensionHostParts(options: Options): Disposable &
       userExtensions.release(root)
       void host.refresh()
     },
+    restarting: () => relaunch !== undefined,
     name: 'extensions.relaunch',
     shutdown() {
       if (relaunch !== undefined) parts?.relaunch(relaunch)

@@ -1,23 +1,19 @@
-import { it, expect, vi } from 'vitest'
-import type { RemoteChat } from '@src/main/ports/remote-control'
+/** Die Freigabe über die Route `native.remote`, und was die Fenster von Sessions erfahren, die sie nicht selbst begannen. */
+import { describe, expect, it, vi } from 'vitest'
+import type { RemoteControl } from '@src/main/ports/remote-control'
+import { startNative } from '@src/main/sessions'
+import { absolutePath } from '@src/shared/brands'
 import { native } from '@src/shared/contract/native'
+import { fakeRemoteShare } from '@tests/fakes/remote-share'
 import { setup } from './native-harness'
 
-async function share(mode: 'complete' | 'question' | 'wait' = 'complete') {
-  const dispose = vi.fn()
-  const invite = vi.fn()
-  const manage = vi.fn(async () => {})
-  const host = vi.fn(async (_chat: RemoteChat) => ({
-    url: 'https://example.test',
-    code: 'test',
-    remembered: () => false,
-    forget: async () => {},
-    dispose,
-    invite,
-    manage
-  }))
-  const { a, b, other, open, call, send, windows, provider } = setup(
-    mode,
+const root = absolutePath('/root')
+
+it('gehört keinem Fenster: Eines beginnt die Freigabe, ein anderes beendet sie', async () => {
+  const share = fakeRemoteShare()
+  const host = vi.fn<RemoteControl>(async () => share)
+  const { a, other, call } = setup(
+    'complete',
     undefined,
     undefined,
     undefined,
@@ -27,103 +23,33 @@ async function share(mode: 'complete' | 'question' | 'wait' = 'complete') {
     undefined,
     host
   )
-  const draft = await open()
-  const { sessionId } = draft
-  await call(native.snapshot, sessionId, a)
-  await call(native.start, draft, a)
-  expect(await call(native.remote, { enabled: true }, b)).toHaveProperty('code', 'test')
-  const chat = host.mock.calls[0]![0]
-  const rows = await chat.list()
-  expect(rows).toHaveLength(1)
-  const id = rows[0]!.id
-  return {
-    chat,
-    invite,
-    manage,
-    provider,
-    id,
-    dispose,
-    windows,
-    open,
-    call,
-    a,
-    b,
-    other,
-    stop: () => call(native.remote, { enabled: false }, other),
-    leave: () => send(native.unsubscribe, sessionId, a)
-  }
-}
-it('schaltet einmal frei und trennt Nachrichten auch bei gleichem Stand', async () => {
-  const { chat, id, dispose, stop, open, leave, call, a } = await share()
-  const first = await chat.read(id)
-  expect(first?.turns).toEqual([{ prompt: 'Test', answer: 'Hallo' }])
-  leave()
-  const second = await open()
-  await call(native.start, { ...second, prompt: 'Zwei' }, a)
-  const rows = await chat.list()
-  expect(rows).toHaveLength(2)
-  const other = rows.find((row) => row.id !== id)!
-  const sequence = first!.sequence
-  expect(await Promise.all([chat.send(id, 'Weiter', sequence), chat.send(id, 'Doppelt', sequence)])).toEqual([
-    true,
-    false
-  ])
-  expect((await chat.read(id))?.turns.at(-1)?.prompt).toBe('Weiter')
-  expect((await chat.read(other.id))?.turns.at(-1)?.prompt).toBe('Zwei')
-  expect(await chat.send('fremd', 'Nein', 0)).toBe(false)
-  await stop()
-  expect(dispose).toHaveBeenCalledOnce()
-  expect(await chat.read(id)).toBeUndefined()
-})
-it('sperrt geschlossene Projekte sofort und lässt Rückfragen am Rechner', async () => {
-  const { chat, id, windows, leave } = await share('question')
-  leave()
-  const state = await chat.read(id)
-  expect(state).toMatchObject({ status: 'needs-you', writable: false })
-  expect(await chat.send(id, 'Weiter', state!.sequence)).toBe(false)
-  windows.splice(0, 2)
-  expect(await chat.read(id)).toBeUndefined()
-  expect(await chat.list()).toEqual([])
+  expect(await call(native.remote, { enabled: true }, a)).toHaveProperty('code', 'test')
+  expect(await call(native.remote, { enabled: true }, other)).toHaveProperty('code', 'test')
+  expect(host).toHaveBeenCalledOnce()
+  expect(await call(native.remote, { enabled: false }, other)).toEqual({ reason: 'off' })
+  expect(share.dispose).toHaveBeenCalledOnce()
 })
 
-it('reicht eine Nachricht an den laufenden Auftrag weiter, ohne ihn neu zu starten', async () => {
-  const { chat, id, provider } = await share('wait')
-  const steer = vi.fn(async () => ({ value: true as const }))
-  provider.steer = steer
-  const state = await chat.read(id)
-  expect(state).toMatchObject({ status: 'running', writable: true })
-  expect(await chat.send(id, 'Zusatz', state!.sequence)).toBe(true)
-  expect(steer).toHaveBeenCalledWith(expect.objectContaining({ text: 'Zusatz' }))
-})
+describe('Beleg: ohne Fenster, das fragt', () => {
+  it('legt der Hauptprozess einen Chat an und startet ihn, und das offene Fenster erfährt davon ohne Neuladen', async () => {
+    const { sessions, call, a } = setup('complete')
+    expect(await call(native.overview, undefined, a)).toMatchObject({ sessions: [] })
+    a.send.mockClear()
 
-it('bindet Antworten an Gerät, Lauf, Anfrage und Aktion und meldet den Abschluss', async () => {
-  const { chat, id } = await share('question')
-  const state = await chat.read(id)
-  const request = state!.requests![0]!
-  const { requestId, actionId, runId } = request
-  const answer = { id, requestId, actionId, runId, sequence: state!.sequence, decision: 'reply' as const, text: 'Ja' }
-  const changed = vi.fn()
-  const watch = chat.watch!(id, changed)
-  try {
-    expect(await chat.act!(answer, () => false)).toBe(false)
-    expect(await chat.act!({ ...answer, actionId: 'anders' }, () => true)).toBe(false)
-    expect(await chat.act!({ ...answer, decision: 'approve' }, () => true)).toBe(false)
-    expect(await chat.act!(answer, () => true)).toBe(true)
-    expect(changed).toHaveBeenCalled()
-    expect(await chat.act!(answer, () => true)).toBe(false)
-  } finally {
-    watch.dispose()
-  }
-})
+    const opened = await sessions.open(root)
+    if ('reason' in opened) throw Error(opened.reason)
+    const { sessionId } = opened.value.snapshot
+    const found = sessions.find(root, sessionId)
+    if ('reason' in found) throw Error(found.reason)
+    const options = { model: 'm', effort: null, profile: 'read-only' as const }
+    const draft = { sessionId, commandId: 'eins', options, prompt: 'Vom Handy', references: [] }
+    expect(await startNative(found.value, draft, { current: () => true })).toHaveProperty('value')
 
-it('verwaltet Geräte und liest auch einen neuen Chat ohne bisherigen Auftrag', async () => {
-  const { chat, a, call, open, invite, manage, id } = await share()
-  const device = crypto.randomUUID()
-  await call(native.remote, { enabled: true, invite: true }, a)
-  await call(native.remote, { enabled: true, device, control: true }, a)
-  expect(invite).toHaveBeenCalledOnce()
-  expect(manage).toHaveBeenCalledWith(device, true)
-  await open()
-  const fresh = (await chat.list()).find((row) => row.id !== id)!
-  expect(await chat.read(fresh.id)).toMatchObject({ status: 'free', turns: [] })
+    await expect
+      .poll(() => a.send.mock.calls.at(-1))
+      .toMatchObject([
+        native.overviewChanged.channel,
+        { sessions: [{ id: sessionId, title: 'Vom Handy', kind: 'native' }] }
+      ])
+  })
 })

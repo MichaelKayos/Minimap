@@ -11,7 +11,7 @@ import { useMessages } from '../../composables/use-i18n'
 import { canRemoveStash, stashFileRows } from '../../git-bar/stash-rows'
 import type { StashFilesRead } from '../../stores/git-stashes'
 import LoadingNotice from '../ui/LoadingNotice.vue'
-import GitDetailsFiles from './GitDetailsFiles.vue'
+import GitDetailsFiles from '../git-review/GitDetailsFiles.vue'
 
 const props = defineProps<{
   stash: Stash

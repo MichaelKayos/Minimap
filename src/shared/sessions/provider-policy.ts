@@ -26,18 +26,25 @@ export interface ProviderUse {
   profile?: v.InferOutput<typeof profile> | undefined
   // Nur Angebot oder Öffnen eines leeren Chats. Vor dem Senden gilt die konkrete Auswahl.
   preview?: boolean
+  /**
+   * Laufende Arbeit, das Lesen einer bestehenden Session oder eine Vorprüfung, der eine des Kontos folgt: Welche Konten im Projekt an sind, gilt dafür nicht
+   * (mehrere-konten/19, D20). Alle anderen Regeln gelten weiter.
+   */
+  existing?: boolean
 }
 
-function permitsTarget(rule: EnvironmentPolicy, use: ProviderUse) {
+function permitsTarget(rule: EnvironmentPolicy, use: ProviderUse, provider: string) {
   if (!rule.trusted) return false
-  if (rule.instances && !rule.instances.some((id) => id === use.instanceId)) return false
+  // Eine Regel nennt Anbieter: `claude` gilt für jedes seiner Konten (D21), wie beim Abschalten eines Anbieters.
+  if (rule.instances && !rule.instances.some((id) => id === use.instanceId || id === provider)) return false
   if (rule.kinds && !rule.kinds.includes(use.kind)) return false
   if (use.autonomous && rule.autonomous === false) return false
   return !use.handoff || rule.handoffs !== false
 }
 
-export function permitsProvider(rule: EnvironmentPolicy, use: ProviderUse) {
-  if (!permitsTarget(rule, use)) return false
+/** `provider`: der Anbieter der Instanz, wenn sie eins von mehreren seiner Konten ist. */
+export function permitsProvider(rule: EnvironmentPolicy, use: ProviderUse, provider = use.instanceId) {
+  if (!permitsTarget(rule, use, provider)) return false
   if (rule.models && !use.preview && !use.git && (!use.model || !rule.models.includes(use.model))) return false
   // Der Planmodus eines Turns garantiert keine native Sandbox.
   if (!rule.readOnly) return true

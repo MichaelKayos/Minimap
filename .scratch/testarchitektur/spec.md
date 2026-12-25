@@ -31,6 +31,10 @@ Dieser Baustein sagt, ob eine Änderung in Ordnung ist. Er umfasst die Tests all
 
 [specs/karte.md](specs/karte.md)
 
+## Pläne
+
+- [Teststufen](specs/teststufen.md): billig im Entwurf, teurer bis zum Merge; Suites, Nachtlauf mit Stryker, Warteschlange je Rechner
+
 ## Verwandte Dokumente
 
 - ADRs: [0010 Komponententests mit happy-dom](../../docs/adr/0010-komponententests-mit-happy-dom.md), [0014 Ausgaben und Ereignisse als Schemas](../../docs/adr/0014-ausgaben-und-ereignisse-als-schemas.md), [0022 E2E prüft Journeys nach Jobs](../../docs/adr/0022-e2e-prueft-journeys-nach-jobs.md), [0023 E2E in Pull Requests nur unter Linux](../../docs/adr/0023-e2e-in-pull-requests-nur-unter-linux.md)

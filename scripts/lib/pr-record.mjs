@@ -2,7 +2,8 @@
 // Der Datensatz ist der PR (lokal zuerst): eigene ID, Stufe, Zuweisungen, Mitarbeitende, Arbeitsstand, Branch, Basis,
 // Worktree, Kommentare; `github` bleibt null, bis der PR auf GitHub verknüpft ist. Das Kommandozeilenprogramm dazu ist
 // .claude/skills/claim-pr/pr-record.mjs. Fassung 1 (Datei <nummer>-<slug>.md, GitHub-Felder oben) wird beim Lesen
-// zu Fassung 3.
+// zu Fassung 3. Fassung 4 (mit Azure DevOps gekoppelt, ADR 0058) schreibt nur Minimap selbst: Hier gilt sie als nicht
+// lesbar, damit kein Schritt sie zurückstuft.
 import { createHash } from 'node:crypto'
 import { parse } from 'yaml'
 
@@ -49,6 +50,15 @@ export function idFor(branch, seed) {
 /** Die Zeile, die eine lokal entstandene ID in der Beschreibung auf GitHub festhält. */
 export function idMarker(id) {
   return `<!-- minimap-pr: ${id} -->`
+}
+
+/** Die Vorlage als leere Beschreibung: ohne ihre Kommentare; Zeilen, in denen mehr als der Kommentar steht, bleiben. */
+export function emptyDescription(template) {
+  return template
+    .replaceAll('\r\n', '\n')
+    .replace(/^<!--[\s\S]*?-->\n*/gm, '')
+    .replace(/[ \t]*<!--[\s\S]*?-->/g, '')
+    .trim()
 }
 
 /** Die ID aus der Markierung einer Beschreibung, oder null. */
@@ -348,11 +358,21 @@ export function updateMeta(previous, pr, options) {
   }
 }
 
-/** Liest einen Datensatz: Frontmatter (als Fassung 3), Beschreibung und die behaltenen Abschnitte. */
+/** Die Fassung, wenn sie neuer ist, als dieses Skript kennt; sonst null. */
+export function newerVersion(text) {
+  const head = /^---\r?\n([\s\S]*?)\r?\n---\r?\n/.exec(text)?.[1] ?? ''
+  const version = Number(/^schema_version:\s*["']?(\d+)/m.exec(head)?.[1])
+  return version > SCHEMA_VERSION ? version : null
+}
+
+/**
+ * Liest einen Datensatz: Frontmatter (als Fassung 3), Beschreibung und die behaltenen Abschnitte; null ohne Frontmatter
+ * oder bei einer neueren Fassung.
+ */
 export function parseRecord(text) {
   const normalized = text.replace(/\r\n/g, '\n')
   const match = /^---\n([\s\S]*?)\n---\n/.exec(normalized)
-  if (!match) return null
+  if (!match || newerVersion(normalized)) return null
   const { description, sections } = splitBody(normalized.slice(match[0].length))
   return { meta: migrate(parse(match[1] ?? '') ?? {}, description), description, sections }
 }

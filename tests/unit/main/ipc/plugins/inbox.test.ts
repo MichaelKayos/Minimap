@@ -146,6 +146,8 @@ describe('Haupt-Teil der Inbox (erweiterungen/08)', () => {
     const given = added.get('inbox')
     expect(Object.keys(given ?? {}).sort()).toEqual(
       [
+        // Die Frage eines Ticketlaufs an den Nutzer (agent-inbox/13).
+        'askAutopilotQuestion',
         'closing',
         // Entscheidungen, die auf eine Übergabe warten, und die Übergabe über die Inbox (agent-driven-interactions/21).
         'decisionWaits',
@@ -242,7 +244,9 @@ describe('Haupt-Teil der Inbox (erweiterungen/08)', () => {
     const verdict = vi.fn(async () => ({ kind: 'open', cause: 'missing' }) as const)
     const { added, ledger } = start({
       autopilotDecisions: createAutopilotDecisionStore(appData, { error: vi.fn() }, 'posix'),
-      agentProvider: { sessions: { listAgents: vi.fn(), backgroundTurns: { stop: vi.fn(), resume: vi.fn() } } },
+      agentProvider: {
+        sessions: { listAgents: vi.fn(), backgroundTurns: { resumable: vi.fn(), stop: vi.fn(), resume: vi.fn() } }
+      },
       terminals: {
         withBackgroundLease: (_id: unknown, work: () => Promise<unknown>) => work(),
         isAttached: () => false
@@ -278,7 +282,9 @@ describe('Haupt-Teil der Inbox (erweiterungen/08)', () => {
     const given = start({
       autopilotDecisions: createAutopilotDecisionStore(appData, { error: vi.fn() }, 'posix'),
       autopilot: { stateOf },
-      agentProvider: { sessions: { listAgents: vi.fn(), backgroundTurns: { stop: vi.fn(), resume: vi.fn() } } },
+      agentProvider: {
+        sessions: { listAgents: vi.fn(), backgroundTurns: { resumable: vi.fn(), stop: vi.fn(), resume: vi.fn() } }
+      },
       terminals: {
         withBackgroundLease: (_id: unknown, work: () => Promise<unknown>) => work(),
         isAttached: () => false

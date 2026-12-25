@@ -1,6 +1,6 @@
 import * as v from 'valibot'
 import { toJsonSchema } from '@valibot/to-json-schema'
-import { inboxIdSchema as id, messageSchema } from '../../shared/agent-inbox/model'
+import { inboxIdSchema as id, messageSchema, prioritySchema } from '../../shared/agent-inbox/model'
 import { profileIdSchema } from '../../shared/agent-profiles/model'
 import { registrationSchema } from '../../shared/agent-inbox/access'
 
@@ -17,7 +17,8 @@ const destination = {
   thread_id: v.optional(id),
   title: v.optional(text),
   context: fields.context,
-  references: fields.references
+  references: fields.references,
+  priority: v.optional(prioritySchema)
 }
 
 function tool<const Name extends string, const Fields extends v.ObjectEntries>(
@@ -105,7 +106,7 @@ const tools = [
     impact: text,
     options: v.pipe(v.array(name), v.maxLength(20)),
     recommendation: v.optional(text),
-    priority: v.optional(v.picklist(['urgent', 'normal', 'low'])),
+    priority: destination.priority,
     waiting: v.optional(v.pipe(v.array(name), v.maxLength(20)))
   }),
   tool(

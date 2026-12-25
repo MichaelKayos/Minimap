@@ -41,7 +41,7 @@ export async function claimsBench() {
   const inboxId = accepted(await coordinator.resolve(context)).id
   const clock = { now: 1000 }
   const claims = () => createInboxClaims(coordinator, () => clock.now)
-  const offered = async () => {
+  const offered = async (kind: 'assignment' | 'message' = 'assignment') => {
     const post = await coordinator.publish(
       context,
       {
@@ -50,7 +50,7 @@ export async function claimsBench() {
         idempotencyKey: randomUUID(),
         to: [actor],
         body: 'Prüfen',
-        kind: 'assignment',
+        kind,
         expectsResponse: true,
         references: []
       },

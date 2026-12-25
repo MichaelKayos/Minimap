@@ -90,19 +90,27 @@ function patch(path: string, before: string | null, after: string | null) {
 
 // Der Patch wird nur aus frisch gelesenen lokalen Fassungen aufgebaut.
 // Git prüft den vollständigen alten Indexinhalt unter der eigenen Sperre.
-async function apply(run: Run, cwd: string, content: string) {
+export async function withIndexPatch<T>(
+  content: string,
+  consume: (file: string) => Promise<T>
+): Promise<T | undefined> {
   let dir: string | undefined
   try {
     dir = await mkdtemp(join(tmpdir(), 'minimap-index-'))
     const file = join(dir, 'change.patch')
     await writeFile(file, content, { flag: 'wx', mode: 0o600 })
-    const result = await run(cwd, ['apply', '--cached', '--whitespace=nowarn', '--', file])
-    return result !== undefined
+    return await consume(file)
   } catch {
-    return false
+    return undefined
   } finally {
     if (dir) await rm(dir, { recursive: true, force: true }).catch(() => undefined)
   }
+}
+async function apply(run: Run, cwd: string, content: string) {
+  return (
+    (await withIndexPatch(content, (file) => run(cwd, ['apply', '--cached', '--whitespace=nowarn', '--', file]))) !==
+    undefined
+  )
 }
 
 // Nur den von Git bestätigten Inhalt verwenden. Insbesondere auf Windows

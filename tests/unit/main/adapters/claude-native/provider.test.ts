@@ -63,9 +63,8 @@ function setup(
     undefined,
     owners,
     undefined,
-    undefined,
-    undefined,
-    cliCallsOver(print)
+    // Eine andere Version oder Hilfe heiÃŸt: Das Programm wurde ausgetauscht (cli-aufrufe/49).
+    cliCallsOver(print, () => JSON.stringify(cli))
   )
   const events: NativeEvent[] = []
   const emit = (event: NativeEvent) => events.push(v.parse(nativeEvent, event))
@@ -279,7 +278,7 @@ it('misst nur die letzte Hauptantwort mit dem passenden Modellfenster einschlieÃ
   ])
   provider.dispose()
 })
-it('verwendet nur die bestehende Abo-Anmeldung ohne An- oder Abmeldung', async () => {
+it('verwendet nur die bestehende Anmeldung ohne An- oder Abmeldung', async () => {
   const { provider, print, account, policy } = setup()
   for (const method of [provider.signIn, provider.cancelSignIn, provider.signOut]) {
     const info = await method()
@@ -287,15 +286,6 @@ it('verwendet nur die bestehende Abo-Anmeldung ohne An- oder Abmeldung', async (
     expect(JSON.stringify(info)).not.toContain(auth.email)
   }
   expect(print.mock.calls.every(([args]) => args.join(' ') === '--setting-sources  auth status --json')).toBe(true)
-  for (const denied of [
-    { authMethod: 'api_key' },
-    { apiProvider: 'thirdParty' },
-    { subscriptionType: null },
-    { orgId: '' }
-  ]) {
-    account({ ...auth, ...denied })
-    expect(await provider.connection()).toMatchObject({ reason: 'not-entitled' })
-  }
   account({ loggedIn: false })
   expect(await provider.connection()).toMatchObject({ state: 'sign-in-required' })
   account({})

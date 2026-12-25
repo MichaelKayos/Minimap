@@ -1,4 +1,5 @@
 import ignore, { type Ignore } from 'ignore'
+import { BACKLOG_FOLDER } from '../../shared/azure-devops/connection'
 import { childEntry, ROOT_ENTRY, type AbsolutePath, type EntryPath } from '../../shared/brands'
 import { WindowPart, type ConnectionScope } from '../page/connection-scope'
 import type { EnvironmentFiles, FolderEntry } from '../ports/environment-files'
@@ -13,6 +14,9 @@ type Folder = { path: EntryPath; rules: Rules }
 // Auch ohne .gitignore weder Fremdpakete noch Buildprodukte lesen.
 const excluded =
   /^(?:\.git|node_modules|vendor|\.venv|\.next|\.nuxt|build|dist|out|out-e2e|out-e2e-real|target|coverage|artifacts)$/i
+/** Ordner der Umgebung, die nur Abbilder enthalten: Reviews und das Backlog aus Azure DevOps (azure-devops/03). */
+const copies: readonly string[] = ['.minimap/reviews', BACKLOG_FOLDER]
+const leftOut = (path: EntryPath, name: string): boolean => excluded.test(name) || copies.includes(path.toLowerCase())
 const maxFolders = 10000
 const maxDocuments = 5000
 const maxFilePaths = 10000
@@ -68,7 +72,7 @@ async function scan(
 
   async function consider(folder: EntryPath, entry: FolderEntry, rules: Rules) {
     const path = childEntry(folder, entry.name)
-    if (!path || excluded.test(entry.name) || path.toLowerCase() === '.minimap/reviews') return
+    if (!path || leftOut(path, entry.name)) return
     if (entry.kind === 'folder') {
       if (ignored(path, true, rules)) return
       if (folders.length < maxFolders) folders.push({ path, rules })

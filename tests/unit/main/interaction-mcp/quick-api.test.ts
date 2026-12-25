@@ -8,6 +8,7 @@ import { readDoc } from '@src/shared/interactions/docs'
 import { eventIdFrom, interactionIdFrom, type InteractionId } from '@src/shared/interactions/ids'
 import { memoryInteractionStore } from '../../../fakes/interaction-store'
 import { quickRenderer } from '../../../fakes/quick-renderer'
+import { TOOL_DESCRIPTIONS } from '@src/shared/interactions/tool-descriptions'
 import { startHarness, type Harness } from './harness'
 
 const T0 = Date.parse('2026-12-19T10:00:00Z')
@@ -74,8 +75,7 @@ describe('api über MCP', () => {
     const agent = await harness.agent()
     const capabilities = await agent.call('get_capabilities')
     expect(capabilities.structured).toMatchObject({ contentTypes: expect.arrayContaining(['api']) })
-    const { tools } = await agent.client.listTools()
-    expect(tools.find((tool) => tool.name === 'create_interaction')?.description).toContain('api (')
+    expect(TOOL_DESCRIPTIONS.create_interaction).toContain('api (')
     expect(readDoc('quick/api')).toMatchObject({
       value: { returns: '{policy:"preserve"|"version"|"defer",changeIds:[all change ids],note}' }
     })

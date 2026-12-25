@@ -20,7 +20,8 @@ const claude = v.parse(providerId, 'claude')
 /** Die installierte CLI-Version, nur mit Freigabe zum Nachsehen (wie „Laufzeit prüfen“ in den Einstellungen). */
 export function cliVersionOf(sessions: NativeSessions) {
   return async (root: AbsolutePath) => {
-    if (!sessions.canProbe(root, claude)) return undefined
+    // Die Version hängt an keinem Konto, darum zählt die Kontoauswahl des Projekts nicht (mehrere-konten/18).
+    if (!sessions.canProbe(root, claude, { existing: true })) return undefined
     const report = await sessions.providerFor(claude)?.inspectRuntime?.()
     return report?.version ?? undefined
   }
@@ -30,17 +31,24 @@ export function cliVersionOf(sessions: NativeSessions) {
 const ACCOUNT_CACHE_MS = 30_000
 
 /** Das heutige Konto von Claude für die unabhängige Review, nur mit Freigabe zum Nachsehen (77.3). */
-export function accountOf(sessions: NativeSessions, now = Date.now) {
-  let known: { at: number; account: Promise<string | undefined> } | undefined
+export function accountOf(
+  sessions: NativeSessions,
+  /** Das Standardkonto des Ordners (mehrere-konten/08): In ihm läuft die Review. */
+  reviewer: (root: AbsolutePath) => string | undefined,
+  now = Date.now
+) {
+  const cached = new Map<string, { at: number; account: Promise<string | undefined> }>()
   return (root: AbsolutePath): Promise<string | undefined> => {
-    if (!sessions.canProbe(root, claude)) return Promise.resolve(undefined)
+    const instance = v.safeParse(providerId, reviewer(root))
+    if (!instance.success || !sessions.canProbe(root, instance.output)) return Promise.resolve(undefined)
+    const known = cached.get(instance.output)
     if (known && now() - known.at <= ACCOUNT_CACHE_MS) return known.account
-    const asked = sessions.providerFor(claude)?.connection()
+    const asked = sessions.providerFor(instance.output)?.connection()
     const account = (asked ?? Promise.resolve(undefined)).then(
       (connection) => (connection?.state === 'ready' ? connection.accountId : undefined),
       () => undefined
     )
-    known = { at: now(), account }
+    cached.set(instance.output, { at: now(), account })
     return account
   }
 }
@@ -54,6 +62,8 @@ interface Parts {
   /** Die eigene Lesung des Worktrees für das Material der Review (Port `Git`, architecture/134). */
   git: { review: Pick<GitReview, 'read'>; worktrees: Pick<GitWorktrees, 'ticketWorktree' | 'onViewsChanged'> }
   nativeSessions: NativeSessions
+  /** Das Konto, in dem die Review eines Ordners läuft: sein Standardkonto (mehrere-konten/08). */
+  reviewer: (root: AbsolutePath) => string | undefined
   /** Der Sink: Ein neuer Stand eines Reviews ist `ticket.review-changed` (architecture/135). */
   events: Pick<EventSink, 'publish'>
   log: Logger
@@ -84,13 +94,14 @@ export function createReviewBoard(
 }
 
 export function wireReviews(parts: Parts) {
-  const { board, git, reviewProfile, nativeSessions, registry, events, log } = parts
+  const { board, git, reviewProfile, nativeSessions, registry, events, log, reviewer } = parts
   const { worktrees } = git
   const service = createAutomaticReview({
     reviewProfile,
     review: nativeSessions.review,
     cliVersion: cliVersionOf(nativeSessions),
-    account: accountOf(nativeSessions),
+    account: accountOf(nativeSessions, reviewer),
+    provider: reviewer,
     finding: (root, path) => board.state.reviewHistory?.record(root, path, 'finding'),
     async material(root, item) {
       const original = board.state.assignments?.read(root, item.path)

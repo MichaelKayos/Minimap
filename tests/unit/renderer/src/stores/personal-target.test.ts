@@ -13,6 +13,7 @@ import { usePersonalTargetStore } from '@src/renderer/src/stores/personal-target
 import { useEnvironmentStore } from '@src/renderer/src/stores/environment'
 import { useDialogsStore } from '@src/renderer/src/stores/dialogs'
 import { useSettingsStore } from '@src/renderer/src/stores/settings'
+import { messages } from '@src/shared/i18n/current'
 import type { PersonalTarget } from '@src/shared/pull-requests'
 
 const openWorkContext = vi.hoisted(() => vi.fn())
@@ -32,7 +33,7 @@ const target: PersonalTarget = {
     branch: 'workspaces/me',
     base: 'main',
     worktree: path,
-    github: null,
+    platform: null,
     assignees: [],
     stage: 'ideation',
     local: true,
@@ -147,6 +148,27 @@ describe('Persönliche Arbeitskopie', () => {
     )
     expect(await store.startTerminal({ requestId: 2 }, () => false)).toMatchObject({ ok: false })
     expect(api.newSession.start).toHaveBeenCalledTimes(1)
+  })
+  it('nennt beim Start im Terminal den Grund einer Ablehnung; „abgebrochen“ heißt nur ein Abbruch (native-pull-requests/26)', async () => {
+    const store = usePersonalTargetStore()
+    const words = messages().workContexts.personal
+    const start = () => store.startTerminal({ requestId: 1 }, () => true)
+    for (const reason of ['unsafe-config', 'missing', 'conflict', 'blocked'] as const) {
+      api.answer(pullRequests.personal, () => ({ reason }))
+      expect(await start()).toEqual({
+        ok: false,
+        failure: { kind: 'checkout-unavailable', message: words.problems[reason] }
+      })
+      expect(store.problem).toBe(words.problems[reason])
+    }
+    api.answer(pullRequests.personal, () => ({ reason: 'offline' }))
+    expect(await start()).toMatchObject({ failure: { kind: 'checkout-unavailable', message: words.unavailable } })
+    api.answer(pullRequests.personal, () => ({ value: { ...target, sync: 'busy' } }))
+    expect(await start()).toMatchObject({ failure: { kind: 'checkout-unavailable', message: words.busy } })
+    api.answer(pullRequests.personal, () => ({ value: { ...target, sync: 'diverged' } }))
+    vi.spyOn(useDialogsStore(), 'confirm').mockResolvedValue(false)
+    expect(await start()).toMatchObject({ failure: { kind: 'worktree-cancelled' } })
+    expect(api.newSession.start).not.toHaveBeenCalled()
   })
   it('verweigert fehlende oder belegte Kopien und verwirft veraltete Antworten', async () => {
     const store = usePersonalTargetStore()

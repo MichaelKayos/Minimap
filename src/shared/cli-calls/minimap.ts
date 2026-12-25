@@ -3,7 +3,7 @@
  * stdio; Minimap schreibt nur ihren Aufruf in dessen Konfiguration:
  *
  * - `minimap.mcp-server`: das Programm der App mit dem Startschalter (`shared/mcp/server-switch.ts`), für die Server
- *   „studio“, „extensions“, „interactions“ (`minimap-interactions`), „minimap“ und „work-contexts“; Claude bekommt
+ *   „studio“, „extensions“, „minimap“, „work-contexts“ und „folder“; Claude bekommt
  *   ihn über `--mcp-config` oder `mcp_set_servers` auf stdin, Codex über `-c` oder `config` des Threads.
  * - `minimap.inbox`: das Inbox-Programm (`minimap-inbox inbox --environment <pfad>`), im Eintrag für Clients
  *   (`ipc/routes/inbox-access.ts`) und in der MCP-Konfiguration der Inbox-Turns (`claude-provider/turns.ts`).
@@ -13,21 +13,12 @@
  * `server-switch.ts`, das über die Zusammensetzung diesen Katalog lädt.
  */
 import type { CallEntry, CallPath, CallValues } from './types'
+import { variable } from './values'
 
 export const MCP_SERVER_SWITCH = '--minimap-mcp-server'
 
 /** Protokoll, dessen Wert Minimap je Aufruf setzt; als ein Argument mit „=“, wie die App es liest. */
 const perCall = { role: 'protocol', default: 'absent', perCall: true, help: false } as const
-
-const variable = (id: CallEntry['label'], name: string, secret?: true): CallEntry => ({
-  id,
-  kind: 'env',
-  name,
-  label: id,
-  role: 'protocol',
-  default: 'absent',
-  ...(secret && { secret })
-})
 
 const serverEntries: readonly CallEntry[] = [
   // Beim Entwickeln das Hauptbündel, das Electron laden soll; im Paket fehlt es.
@@ -54,9 +45,11 @@ const inboxEntries: readonly CallEntry[] = [
   variable('inbox-turn', 'MINIMAP_INBOX_TURN', true)
 ]
 
+const own = { provider: 'minimap', mode: 'pipe', knows: 'none', calls: 'single' } as const
+
 export const MINIMAP_PATHS: readonly CallPath[] = [
-  { id: 'minimap.mcp-server', provider: 'minimap', mode: 'pipe', entries: serverEntries },
-  { id: 'minimap.inbox', provider: 'minimap', mode: 'pipe', entries: inboxEntries }
+  { id: 'minimap.mcp-server', ...own, entries: serverEntries },
+  { id: 'minimap.inbox', ...own, entries: inboxEntries }
 ]
 
 /** Die Werte für den MCP-Server: Art, Profil, beim Entwickeln das Bündel, unter Linux ohne Anzeige. */

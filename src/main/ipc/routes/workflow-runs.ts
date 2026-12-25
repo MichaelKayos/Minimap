@@ -1,39 +1,61 @@
 import type { BoardConfig } from '../../ports/board-config'
 import { poll } from '../../../shared/util/follow'
 import { asObject } from '../../../shared/util/as-object'
-import type { AbsolutePath, EventId } from '../../../shared/brands'
-import { workflowRuns } from '../../../shared/contract/workflow-runs'
+import type { AbsolutePath, EventId, SessionId } from '../../../shared/brands'
+import { workflowRuns, type StartableAgent } from '../../../shared/contract/workflow-runs'
 import type { WindowRegistry } from '../../ports/window-registry'
 import type { Connection, WindowConnection } from '../../ports/connection'
 import type { WorkflowProfile } from '../../ports/workflow-profile'
 import type { EventSink } from '../../ports/event-sink'
+import type { Disposable } from '../../ports/disposable'
 import type { EnvironmentFiles } from '../../ports/environment-files'
+import type { HaltSessions } from '../../ports/halt-sessions'
+import type { ClaimTicket } from '../../ports/ticket-claims'
 import type { WorkflowCipher } from '../../ports/workflow-cipher'
 import type { WorkflowDecisions } from '../../ports/workflow-decisions'
+import type { PullRequestClaims } from '../../ports/pull-request-claims'
+import type { PullRequestFacts } from '../../ports/pull-request-facts'
 import { publish } from '../../page/publish'
+import type { Sessions } from '../../sessions'
 import {
+  createFastlane,
   projectEvents,
   createRunMonitor,
   createWorkflowLibrary,
   type Interceptors,
   type WorkflowExecutor,
   type WorkflowAuthority,
-  type PrepareWorkspace
+  type PrepareWorkspace,
+  type SessionActivity,
+  type TriggerSources
 } from '../../workflows'
+import type { Autopilot } from '../../autopilot'
 import type { AppRouter } from '../sender'
 import { environmentPathIn, windowStillIn } from './window'
-import { createBackgroundChecks, workflowConfigOf, type Board } from '../../workflow'
+import { createStackViews } from './workflow-stack'
+import { createBackgroundChecks, fastlaneFeature, workflowConfigOf, type Board } from '../../workflow'
 import type { GitReview, GitWorkflow, GitWorktrees } from '../../ports/git'
 import { planIndexes, matchesRepeat, type RepeatInput } from '../../../shared/workflow/repeat-check'
+import type { WorkflowDefinition } from '../../../shared/workflows/model'
 import type { Ticket } from '../../../shared/workflow/model'
 import { columnOf, isReviewColumn } from '../../../shared/workflow/board'
-import { runningInJournal, type JournalPage } from '../../workflows'
+import { runningInJournal } from '../../workflows'
 import type { CoreEvent } from '../../../shared/contract/events'
 
 export interface RunActors {
   prepareWorkspace?: PrepareWorkspace | undefined
   executors: WorkflowExecutor[]
   authority: WorkflowAuthority
+  /** Womit ein Auftrag gerade starten kann, für die Wahl im Editor (workflows/82). */
+  agents?: ((environment: AbsolutePath) => StartableAgent[]) | undefined
+  /** Ob die Session eines geprüften Schritts noch arbeitet (workflows/73). */
+  sessionActivity?: ((environment: AbsolutePath, session: SessionId) => Promise<SessionActivity>) | undefined
+  /** Beendet und weckt die Sessions angehaltener Läufe (workflows/84). */
+  haltSessions?: HaltSessions | undefined
+  /** Ob die Anbieter noch geprüft werden (workflows/74). */
+  checking?: (() => boolean) | undefined
+  /** Ob jeder Agentenschritt ohne Menschen starten kann (workflows/74). */
+  unattended?: ((environment: AbsolutePath, definitions: readonly WorkflowDefinition[]) => boolean) | undefined
 }
 interface Options {
   trackActivity?: import('../../../shared/registration').TrackActivity
@@ -47,15 +69,29 @@ interface Options {
   registry: WindowRegistry
   workflowCipher?: WorkflowCipher | undefined
   workflowActors?: RunActors | undefined
+  /** Der Ticket-Autopilot hält ebenso für eine Fastlane an (workflows/89). */
+  autopilot?: Pick<Autopilot, 'ticketLane'> | undefined
   /**
    * Benannte Entscheidungen der Interaktionsseiten für wartende Zweige (agent-driven-interactions/22), aus dem Behälter
-   * der Beiträge; fehlt er, startet kein Workflow mit einem Entscheidungsschritt.
+   * der Beiträge; fehlt er, startet kein Workflow mit einem Entscheidungsschritt. Der Stand der Pull Requests für
+   * geprüfte Bedingungen (workflows/73) kommt ebenso; fehlt er, gilt keine als erfüllt. Die Ansprüche auf Pull Requests
+   * (workflows/85) auch; fehlen sie, startet dort kein Autopilot.
    */
-  contributions?: { workflowDecisions(): WorkflowDecisions | undefined } | undefined
+  contributions?:
+    | {
+        workflowDecisions(): WorkflowDecisions | undefined
+        pullRequestFacts(): PullRequestFacts | undefined
+        pullRequestClaims(): PullRequestClaims | undefined
+      }
+    | undefined
   /** Ereignisse der Läufe, Aufgaben und Aktivierungen (architecture/128). */
   events?: Pick<EventSink, 'publish'> | undefined
   /** Der Strom im Hauptprozess und das Journal: Auslöser und Warteknoten hören darauf (architecture/129). */
   feed?: TriggerFeed | undefined
+  /** Reserviert ein Ticket gegen den Autopiloten, bevor ein Auslöser darauf startet (workflows/28). */
+  claimTicket(environment: AbsolutePath, ticket: string): ReturnType<ClaimTicket>
+  /** Die Sessions einer Umgebung sind neu gelesen: Auslöser, die auf ihren Status warten, versuchen es noch einmal. */
+  list?: Pick<Sessions, 'onListed'> | undefined
   /** Die Eingreifer der App vor Lauf und Aufgabe (architecture/136). */
   interceptors?: Interceptors | undefined
 }
@@ -64,7 +100,7 @@ interface Options {
 export interface TriggerFeed {
   accepts?(event: CoreEvent): boolean
   every(handler: (event: CoreEvent) => void): () => void
-  since(cursor: EventId): Promise<JournalPage>
+  since: NonNullable<TriggerSources['since']>
 }
 
 function validRequest(item: Ticket, input: RepeatInput) {
@@ -95,9 +131,12 @@ export function routeWorkflowRuns(router: AppRouter, parts: Options) {
     {
       local: ReturnType<typeof createRunMonitor>
       timer: ReturnType<typeof poll>
-      ticks: import('../../ports/disposable').Disposable | undefined
+      ticks: Disposable | undefined
     }
   >()
+  /** Eine Stelle für alle Umgebungen: Eine Fastlane gilt auf dem ganzen Rechner (workflows/88). */
+  const fastlane = createFastlane(parts.workflows)
+  const stack = createStackViews(() => fastlane.overview(), parts.registry)
   const pageOf = (environment: AbsolutePath) =>
     parts.registry.environmentPages().find((item) => item.environment.path === environment)?.page
   /** Das neueste Ereignis, das der Hauptprozess sah: Cursor neuer Aktivierungen und Warteknoten. */
@@ -123,15 +162,37 @@ export function routeWorkflowRuns(router: AppRouter, parts: Options) {
       void (opened ? local.open(page) : local.wake(event, page)).catch(() => undefined)
     }
   })
+  const relisted = parts.list?.onListed((environment) => {
+    const page = pageOf(environment)
+    if (page)
+      void monitors
+        .get(environment)
+        ?.local.listed(page)
+        .catch(() => undefined)
+  })
   function monitor(sender: WindowConnection) {
     const environment = path(sender)
     const existing = monitors.get(environment)
     if (existing) return existing.local
+    const sources = {
+      facts: () => parts.contributions?.pullRequestFacts(),
+      claims: () => parts.contributions?.pullRequestClaims()
+    }
+    const halting = parts.workflowActors?.haltSessions
     const local = createRunMonitor({
+      ...sources,
+      lane: fastlane.seat({
+        ...sources,
+        environment,
+        page: () => pageOf(environment),
+        feature: (folder) => fastlaneFeature(parts, environment, folder),
+        tickets: halting && parts.autopilot?.ticketLane(environment, halting, () => !parts.workflowActors?.checking?.())
+      }),
       manualRepeat: (ticket) => parts.board?.state.reviewHistory?.record(environment, ticket, 'repeat'),
       environment,
       events: parts.events,
       interceptors: parts.interceptors,
+      claimTicket: (ticket) => parts.claimTicket(environment, ticket),
       triggers: {
         ...projectEvents(environment, parts.files, parts.git.workflow),
         refreshTickets: () => {
@@ -143,6 +204,10 @@ export function routeWorkflowRuns(router: AppRouter, parts: Options) {
         accepts: parts.feed?.accepts
       },
       decisions: () => parts.contributions?.workflowDecisions(),
+      sessionActivity: parts.workflowActors?.sessionActivity,
+      haltSessions: halting,
+      unattended: (definitions) => parts.workflowActors?.unattended?.(environment, definitions) === true,
+      checking: parts.workflowActors?.checking,
       owns: (page) => !closed && !!page && windowStillIn(parts.registry, page, environment),
       data: parts.workflows,
       library: createWorkflowLibrary(parts.files, environment),
@@ -162,6 +227,7 @@ export function routeWorkflowRuns(router: AppRouter, parts: Options) {
         if (live()) {
           ticks?.notify()
           await local.tick(page)
+          stack.tell()
         }
         return true
       },
@@ -216,6 +282,10 @@ export function routeWorkflowRuns(router: AppRouter, parts: Options) {
   const routes = router.area(workflowRuns, {
     basis: ({ runId, head }, sender) => monitor(sender).basis(runId, head),
     repeat: (input, sender) => repeat(path(sender), sender, input),
+    stack: (_, sender) => {
+      monitor(sender)
+      return stack.view(sender, path(sender))
+    },
     triggers: (_, sender) => monitor(sender).triggers.status(),
     activate: (input, sender) => monitor(sender).triggers.activate(input),
     deactivate: (input, sender) => monitor(sender).triggers.deactivate(input.file),
@@ -227,6 +297,7 @@ export function routeWorkflowRuns(router: AppRouter, parts: Options) {
       const background = checks.status(path(sender))
       return 'items' in result && background.length ? { ...result, background } : result
     },
+    agents: (_, sender) => parts.workflowActors?.agents?.(path(sender)) ?? [],
     preview: (input, sender) => monitor(sender).preview(input),
     testService: (input, sender) => monitor(sender).testService(input, sender),
     start: (input, sender) => monitor(sender).start(input, sender),
@@ -248,6 +319,7 @@ export function routeWorkflowRuns(router: AppRouter, parts: Options) {
     dispose() {
       closed = true
       listening?.()
+      relisted?.dispose()
       watch?.dispose()
       trees?.dispose()
       for (const { timer, ticks } of monitors.values()) {

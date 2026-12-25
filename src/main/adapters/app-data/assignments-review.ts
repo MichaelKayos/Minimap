@@ -3,6 +3,7 @@ import type { AbsolutePath } from '../../../shared/brands'
 import { assignment, type Assignment } from '../../../shared/workflow/assignment'
 import { asObject, isRecord } from '../../../shared/util/as-object'
 import { APP_FILES, type AppData } from '../../ports/app-data'
+import { writeFailure } from '../../ports/stored-content'
 
 const file = APP_FILES.assignments
 const keyOf = (environment: AbsolutePath, path: string) => JSON.stringify([environment, path])
@@ -33,7 +34,7 @@ export function prunedAssignments(entries: Record<string, unknown>, keep: string
 
 export function jsonAssignments(data: AppData) {
   function read(environment: AbsolutePath, path: string) {
-    const stored = data.readChecked(file)
+    const stored = data.read(file)
     if (!stored.ok) return null
     const found = v.safeParse(assignment, stored.value?.[keyOf(environment, path)])
     return found.success && found.output.path === path ? found.output : null
@@ -41,8 +42,7 @@ export function jsonAssignments(data: AppData) {
 
   function capture(environment: AbsolutePath, original: Assignment) {
     const key = keyOf(environment, original.path)
-    if (!data.readChecked(file).ok) return false
-    data.update(
+    const written = data.update(
       file,
       (current) => {
         const entries = asObject(current)
@@ -51,7 +51,7 @@ export function jsonAssignments(data: AppData) {
       },
       { onCorrupt: 'preserve' }
     )
-    return !!read(environment, original.path)
+    return !writeFailure(written) && !!read(environment, original.path)
   }
   return { assignment: read, capture }
 }

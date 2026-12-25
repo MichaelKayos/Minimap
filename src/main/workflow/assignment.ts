@@ -4,7 +4,7 @@ import type { Assignment } from '../../shared/workflow/assignment'
 import { sessionPhase } from '../../shared/workflow/board'
 import { readTicket } from '../../shared/workflow/markdown'
 import type { Ticket, WorkflowConfig } from '../../shared/workflow/model'
-import { relativePath } from '../../shared/workflow/paths'
+import { featureFolderOf, relativePath } from '../../shared/workflow/paths'
 import { ticketTarget } from '../../shared/workflow/write-plan'
 import type { ReviewProfile } from '../ports/review-profile'
 import type { EnvironmentFiles } from '../ports/environment-files'
@@ -27,7 +27,7 @@ async function source(files: EnvironmentFiles, base: AbsolutePath, path: string)
 }
 
 async function sourcesOf(files: EnvironmentFiles, base: AbsolutePath, ticket: Ticket) {
-  const spec = ticket.path.split('/').slice(0, -2).join('/') + '/spec.md'
+  const spec = featureFolderOf(ticket.path) + '/spec.md'
   const sources: Source[] = []
   // Die optionale Spezifikation ist nur dann Teil des Auftrags, wenn sie existiert oder ausdrücklich verknüpft ist.
   let remaining = 4_000_000

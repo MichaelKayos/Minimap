@@ -4,7 +4,7 @@ import type { BrowserMessages } from '../de/browser'
 export const browser: BrowserMessages = {
   heading: 'Studio',
   model: 'Product model',
-  tabs: 'Tabs',
+  tabs: 'Browser tabs',
   draftUnavailable: 'The source of this comment is unavailable.',
   resumeDraft: 'Resume comment',
   draftFailure: {

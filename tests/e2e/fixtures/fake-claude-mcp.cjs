@@ -74,6 +74,21 @@ function startServer(name, spec) {
   return { name, child, send, request }
 }
 
+/**
+ * Der Wert einer Antwort: `minimap` antwortet mit der Hülle der Agenten-API in `structuredContent` (`result`, bei einer
+ * Ablehnung die Hülle mit `reason`), andere Server mit einem JSON-Text.
+ */
+function readValue(result) {
+  const envelope = result?.structuredContent
+  if (envelope?.apiVersion) return envelope.ok ? envelope.result : envelope
+  const text = result?.content?.[0]?.text
+  try {
+    return text === undefined ? undefined : JSON.parse(text)
+  } catch {
+    return text
+  }
+}
+
 async function main() {
   const specs = configs.flatMap((given) => {
     const config = JSON.parse(given.trim().startsWith('{') ? given : readFileSync(given, 'utf8'))
@@ -110,15 +125,9 @@ async function main() {
         const reply = entry
           ? await entry.server.request('tools/call', { name: call.tool, arguments: call.input ?? {} })
           : { error: { message: 'unknown-server' } }
-        // Die Werkzeuge antworten mit einem JSON-Text; der Test liest ihn als Wert.
-        const text = reply.result?.content?.[0]?.text
-        let value = text
-        try {
-          value = text === undefined ? undefined : JSON.parse(text)
-        } catch {
-          value = text
-        }
-        const answer = { index: done, tool: call.tool, isError: !!reply.result?.isError, value, error: reply.error }
+        // Ohne Antwort des Servers (Zeitgrenze, unbekannter Name) gilt der Aufruf als abgewiesen.
+        const isError = !!reply.error || !!reply.result?.isError
+        const answer = { index: done, tool: call.tool, isError, value: readValue(reply.result), error: reply.error }
         appendFileSync(answersFile, `${JSON.stringify(answer)}\n`)
       }
     } finally {

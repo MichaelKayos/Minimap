@@ -3,12 +3,13 @@
  * „Feature bearbeiten“: Name und Beschreibung in spec.md. Der Ordner bleibt,
  * damit Tickets, Sessions und Verweise gültig bleiben
  * (.scratch/workflow-board/issues/18-feature-bearbeiten.md). Hier wird ein
- * Feature auch eingestellt und wiederbelebt. Der Schalter „Autopilot“ setzt die
- * Markierung in spec.md mit „Speichern“, wie die übrigen Felder (workflow-board/62).
+ * Feature auch eingestellt und wiederbelebt. „Autopilot“ und „Fastlane“ setzen ihre
+ * Markierung in spec.md mit „Speichern“, wie die übrigen Felder (workflow-board/62, workflows/87).
  */
 import { computed, ref } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
 import { useMadeEpic } from '../../composables/use-made-epic'
+import { useMarkFields } from '../../composables/use-mark-fields'
 import { errorText } from '../../errors/readable-error'
 import { useWorkflowStateStore } from '../../stores/workflow-state'
 import { useWorkflowNoticesStore } from '../../stores/workflow-notices'
@@ -55,17 +56,10 @@ function leave(): void {
   emit('close')
 }
 const epicDirty = computed(() => epicChanged(epic.value, board.feature?.epic ?? ''))
-/**
- * Für den Autopilot markiert (always-on-agents/20); nur für ein aktives Feature.
- * Beginnt mit dem Wert, den der Schalter zeigt (auch einem, der gerade geschrieben
- * wird), und zählt als Änderung nur, wenn der Haken davon abweicht: Ein Stand,
- * der nach dem Öffnen kommt, schreibt so keinen alten Wert zurück.
- */
-const autopilotAtOpen = board.feature ? board.autopilotWork.isOn(board.feature) : false
-const autopilot = ref(autopilotAtOpen)
-const autopilotDirty = computed(() => !!board.feature && autopilot.value !== autopilotAtOpen)
+/** Die Markierungen, nur für ein aktives Feature. */
+const { values: marks, changes: markChanges, changed: marksChanged } = useMarkFields()
 const dirty = computed(() =>
-  editDirty(board.feature, title.value, description.value, epicDirty.value || autopilotDirty.value)
+  editDirty(board.feature, title.value, description.value, epicDirty.value || marksChanged.value)
 )
 /** Tickets, die beim Einstellen wontfix wurden und es noch sind. */
 const restorable = computed(() => (board.featureId ? board.restorableOf(board.featureId).length : 0))
@@ -131,7 +125,7 @@ async function save(): Promise<void> {
         title.value,
         description.value,
         { changed: epicDirty.value, id: epicId },
-        autopilotDirty.value ? autopilot.value : undefined
+        markChanges.value
       )
     )
     const effect = editEffect(result)
@@ -164,10 +158,16 @@ async function save(): Promise<void> {
       <textarea v-model="description" rows="4" maxlength="2000"></textarea>
     </label>
     <EpicField v-if="board.config" v-model="epic" :invalid="epicInvalid && !epicChoiceReady(epic)" />
-    <label v-if="board.feature && !board.feature.sunset" class="toggle" data-field="autopilot">
-      <input v-model="autopilot" type="checkbox" />
-      {{ t.autopilot.name }}
-    </label>
+    <template v-if="board.feature && !board.feature.sunset">
+      <label class="toggle" data-field="autopilot">
+        <input v-model="marks.autopilot" type="checkbox" />
+        {{ t.autopilot.name }}
+      </label>
+      <label class="toggle" data-field="fastlane">
+        <input v-model="marks.fastlane" type="checkbox" />
+        {{ t.workflow.features.fastlane }}
+      </label>
+    </template>
     <div class="field">
       <span class="caption">{{ t.workflow.editFeature.folder }}</span>
       <p class="path">{{ board.feature?.path }}/</p>

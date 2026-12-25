@@ -5,30 +5,38 @@
  * darüber. Einmal ausgeführt (`runClaude`) und in der PTY (`claudeTerminal`) erbt `claude` die Umgebung der Plattform;
  * die Variablen des Aufrufs kommen dazu. Ohne Variablen bleibt der Aufruf an der Plattform, wie er war.
  */
-import type { AgentCli } from '../../ports/agent-cli'
+import type { AgentCli, PreparedCall } from '../../ports/agent-cli'
 import type { ClaudeProcess } from '../../ports/claude-cli'
+import type { HostPlatform } from '../../ports/host-platform'
+import { layeredVariables } from '../../../shared/cli-calls/environment'
 
-const variables = (env: Readonly<Record<string, string>>) => (Object.keys(env).length ? { env } : {})
+/** Variablen und gewähltes Programm des Aufrufs (cli-aufrufe/48, 52), nur wo es welche gibt. */
+const own = ({ environment, program }: PreparedCall) => ({
+  ...(Object.keys(environment).length && { env: environment }),
+  ...(program !== undefined && { program })
+})
 
 /** `run` und `terminal` nur, wenn die Plattform sie kann; sonst nennt der Startdienst `path-unsupported`. */
-export function claudeAgentCli(process: Partial<ClaudeProcess>): AgentCli {
+export function claudeAgentCli(process: Partial<ClaudeProcess> & Partial<Pick<HostPlatform, 'id'>>): AgentCli {
   const { runClaude, claudeTerminal } = process
   return {
     pipes: !!process.printClaude,
-    async spawn({ args, env, stdin }, options, stdout) {
+    async spawn(plan, options, stdout) {
       if (!process.printClaude) return { reason: 'not-installed' }
-      return process.printClaude(args, { ...options, ...variables(env), stdin }, stdout)
+      return process.printClaude(plan.args, { ...options, ...own(plan), stdin: plan.stdin }, stdout)
     },
     ...(runClaude && {
-      async run({ args, env }, options) {
-        const given = { ...options, ...variables(env) }
-        return Object.keys(given).length ? runClaude(args, given) : runClaude(args)
+      async run(plan, options) {
+        const given = { ...options, ...own(plan) }
+        return Object.keys(given).length ? runClaude(plan.args, given) : runClaude(plan.args)
       }
     }),
     ...(claudeTerminal && {
-      terminal({ args, env }) {
-        const command = claudeTerminal(args)
-        return Object.keys(env).length ? { ...command, env: { ...command.env, ...env } } : command
+      terminal({ args, environment, program }) {
+        if (!Object.keys(environment).length)
+          return program === undefined ? claudeTerminal(args) : claudeTerminal(args, program)
+        const command = claudeTerminal(args, program, environment)
+        return { ...command, env: layeredVariables(process.id === 'win32', command.env ?? {}, environment) }
       }
     })
   } satisfies AgentCli

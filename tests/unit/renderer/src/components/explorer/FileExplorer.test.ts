@@ -6,6 +6,7 @@ import { openView } from '@tests/unit/builders'
 import { useExplorerStore } from '@src/renderer/src/stores/explorer'
 import { useStartReportStore } from '@src/renderer/src/stores/start-report'
 import { useViewStore } from '@src/renderer/src/stores/view'
+import { useViewOpenStore } from '@src/renderer/src/stores/view-open'
 import {
   ROOT,
   ROW_PX,
@@ -161,7 +162,7 @@ describe('FileExplorer: Baum', () => {
 
   it('öffnet eine Datei mit Klick über den Store und meldet sie danach', async () => {
     const { wrapper } = await mountTree()
-    const show = vi.spyOn(useViewStore(), 'showDetail').mockResolvedValue(true)
+    const show = vi.spyOn(useViewOpenStore(), 'showAlone').mockResolvedValue(true)
     await row(wrapper, 'README.md').trigger('click')
     await flushPromises()
     expect(show).toHaveBeenCalledWith({ kind: 'file', path: 'README.md' })
@@ -263,7 +264,7 @@ describe('FileExplorer: Tastatur', () => {
 
   it('öffnet die Datei unter dem Cursor mit Enter, aber nicht beim Halten der Taste', async () => {
     const { wrapper } = await mountTree()
-    const show = vi.spyOn(useViewStore(), 'showDetail').mockResolvedValue(true)
+    const show = vi.spyOn(useViewOpenStore(), 'showAlone').mockResolvedValue(true)
     await press(wrapper, 'End')
     await press(wrapper, 'Enter', { repeat: true })
     expect(show).not.toHaveBeenCalled()
@@ -282,7 +283,7 @@ describe('FileExplorer: Tastatur', () => {
 
   it('lässt Tasten mit Strg oder Alt dem Fenster', async () => {
     const { wrapper } = await mountTree()
-    const show = vi.spyOn(useViewStore(), 'showDetail').mockResolvedValue(true)
+    const show = vi.spyOn(useViewOpenStore(), 'showAlone').mockResolvedValue(true)
     await press(wrapper, 'Enter', { ctrlKey: true })
     await press(wrapper, 'Enter', { altKey: true })
     expect(show).not.toHaveBeenCalled()

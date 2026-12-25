@@ -6,6 +6,7 @@
  */
 import { homedir, userInfo } from 'node:os'
 import { basename, join } from 'node:path'
+import { absolutePath } from '../../../shared/brands'
 import type { HostPlatform } from '../../ports/host-platform'
 import { BASH_RESOLVE_SCRIPT, RESOLVE_SCRIPT } from './darwin-runtime'
 import type { ShellHost } from './shell-launch'
@@ -31,6 +32,9 @@ export function linuxShellFor(shellPath: string | undefined): Pick<UnixFlavor, '
 /** Wie `XDG_CONFIG_HOME`, sonst `~/.config`. */
 const configHome = (): string => process.env['XDG_CONFIG_HOME'] || join(homedir(), '.config')
 
+/** Wie `XDG_DATA_HOME`, sonst `~/.local/share`. */
+const dataHome = (): string => process.env['XDG_DATA_HOME'] || join(homedir(), '.local', 'share')
+
 export function linuxFlavor(shellPath = loginShellPath()): UnixFlavor {
   return {
     id: 'linux',
@@ -39,7 +43,11 @@ export function linuxFlavor(shellPath = loginShellPath()): UnixFlavor {
     // Wie Claude Code unter Linux.
     managedSettingsDir: '/etc/claude-code',
     // Eine Claude-Desktop-App gibt es für Linux nicht offiziell; fehlt der Ordner, ist die Liste leer.
-    desktopSessionsDirs: () => [join(configHome(), 'Claude', 'claude-code-sessions')]
+    desktopSessionsDirs: () => [join(configHome(), 'Claude', 'claude-code-sessions')],
+    defaultProfileDirs: () => ({
+      userData: absolutePath(join(configHome(), 'Minimap')),
+      sandboxes: absolutePath(join(dataHome(), 'minimap', 'sandboxes'))
+    })
   }
 }
 

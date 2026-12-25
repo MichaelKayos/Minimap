@@ -10,6 +10,8 @@ import { sources } from './quellen'
 
 /** Datei → warum sie nach der Uhr sieht. */
 const TIMERS: Record<string, string> = {
+  'src/renderer/src/composables/use-turn-log.ts':
+    'Nur auf der sichtbaren Harness-Seite: Werkzeugzeiten, Teilantworten und Terminalverlauf ohne Session-Übernahme lesen. Diese Zwischenstände meldet der Ereigniskatalog nicht.',
   'src/extension-host/run.ts':
     'Der Takt für files.poll der API v1: Eine Erweiterung sieht nach einer Datei, nicht nach einer Tatsache.',
   'src/main/adapters/electron/diagnostics.ts': 'Messwerte jede Sekunde, solange die Diagnose aufzeichnet.',

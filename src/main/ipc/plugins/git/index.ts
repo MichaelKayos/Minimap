@@ -47,6 +47,7 @@ interface GitCore {
   worktreeHolds: WorktreeHoldChecks
   /** Der Startdienst über `claude` für den Commit-Vorschlag (cli-aufrufe/03). */
   claudeCalls: GitBarRouteParts['claudeCalls']
+  unattendedAccount: GitBarRouteParts['unattendedAccount']
   /** Die Prompttexte in der Sprache der App (cli-aufrufe/22). */
   prompts: Pick<Prompts, 'filled'>
 }
@@ -68,6 +69,7 @@ export function bindGit(internals: GitInternals) {
       nativeSessions: { claimWriter: true },
       worktreeHolds: true,
       claudeCalls: true,
+      unattendedAccount: { of: true, stopIn: true },
       prompts: { filled: true }
     } satisfies CoreFields<GitCore>,
     // Die Wächter von Branch und Checkout je Fenster: einmal je Start, sie enden mit der Erweiterung. Was sie und der
@@ -95,6 +97,7 @@ export function bindGit(internals: GitInternals) {
         checkouts: provided.checkouts,
         sessions: parts.list,
         claudeCalls: parts.claudeCalls,
+        unattendedAccount: parts.unattendedAccount,
         promptText: (id) => parts.prompts.filled(id)
       })
       return {

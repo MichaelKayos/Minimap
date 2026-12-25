@@ -20,7 +20,8 @@ function catalog(options: { permitted?: boolean; claudeSkills?: boolean } = {}) 
   const providers = [first, second]
   const list = vi.fn(async () => [{ kind: 'file' as const, name: 'README.md' }])
   const tested = nativeFolderCatalog(
-    new Map(providers.map((item) => [item.id, item])),
+    (id) => providers.find((item) => item.id === id),
+    () => providers,
     () => () => options.permitted ?? true,
     { list, readText: vi.fn() }
   )

@@ -6,7 +6,8 @@ const texts: NoticeTexts = {
   overwritten: (what, more) => `überschrieben: ${what} +${more}`,
   saveFailed: (message) => `Fehler: ${message}`,
   invalid: 'ungültig',
-  deleted: 'gelöscht'
+  deleted: 'gelöscht',
+  newerFormat: 'neuer'
 }
 const mine: CanvasDoc = {
   nodes: [{ id: 'n1', type: 'text', x: 0, y: 0, width: 1, height: 1, text: 'Erste Zeile' }],
@@ -40,6 +41,8 @@ describe('noticeView', () => {
     })
     expect(noticeView({ kind: 'invalid' }, texts)).toEqual({ kind: 'invalid', text: 'ungültig' })
     expect(noticeView({ kind: 'deleted' }, texts)).toEqual({ kind: 'deleted', text: 'gelöscht' })
+    expect(noticeView({ kind: 'newerFormat' }, texts)).toEqual({ kind: 'newerFormat', text: 'neuer' })
+    expect(noticeActions('newerFormat')).toEqual([])
   })
 })
 

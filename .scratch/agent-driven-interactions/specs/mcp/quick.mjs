@@ -181,9 +181,9 @@ const catalog = {
 }
 const tools = [
   {
-    name: 'create_interaction',
+    name: 'interactions_create',
     description:
-      'Ask in the current Minimap session. For a choice send requestKey and content {type:"choice",question,options:[{id,label},…]}. Reuse the key on retry. For other types get_docs("quick/<type>"). pending means wait, never ask twice.',
+      'Ask in the current Minimap session. For a choice send requestKey and content {type:"choice",question,options:[{id,label},…]}. Reuse the key on retry. For other types interactions_docs("quick/<type>"). pending means wait, never ask twice.',
     inputSchema: object(
       {
         ...common,
@@ -199,7 +199,7 @@ const tools = [
     outputSchema: output
   },
   {
-    name: 'wait_for_response',
+    name: 'interactions_wait',
     description: 'Resume the same interaction with its last acknowledged cursor. Timing out does not answer it.',
     inputSchema: object({ interactionId: id, afterSequence: integer(0, 2147483647), waitMs: common.waitMs }, [
       'waitMs'
@@ -207,19 +207,19 @@ const tools = [
     outputSchema: output
   },
   {
-    name: 'get_capabilities',
+    name: 'interactions_capabilities',
     description: 'List supported interaction types, limits and defaults for this session.',
     inputSchema: object({})
   },
   {
-    name: 'get_docs',
+    name: 'interactions_docs',
     description: 'Get exactly one quick schema, a sample call and its response contract.',
     inputSchema: object({ path: { enum: types.map((t) => 'quick/' + t) } })
   },
   {
-    name: 'define_component',
+    name: 'interactions_define-component',
     description:
-      'Validate a reusable form or save an immutable local version. No scripts, credentials or user responses. Use create_interaction with type component to instantiate.',
+      'Validate a reusable form or save an immutable local version. No scripts, credentials or user responses. Use interactions_create with type component to instantiate.',
     inputSchema: object({ requestKey: id, action: { enum: ['validate', 'save'] }, definition }),
     outputSchema: object({
       componentId: partId,
@@ -255,7 +255,7 @@ function example(type) {
   return {
     intent: catalog[type],
     inputSchema: input(type),
-    call: { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'create_interaction', arguments: args } },
+    call: { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'interactions_create', arguments: args } },
     payload: resultKeys[type]
   }
 }
@@ -366,7 +366,7 @@ if (key === 'check') {
   console.log(
     JSON.stringify(
       {
-        name: 'define_component',
+        name: 'interactions_define-component',
         arguments: { requestKey: 'release-check-1', action: 'save', definition: globalThis.starterDefinition }
       },
       null,

@@ -41,7 +41,8 @@ const item = (id: string, threadId: string, messageId: string, title: string): I
   threadId,
   messageId,
   kind: 'question',
-  title
+  title,
+  since: 0
 })
 
 const words = {

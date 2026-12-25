@@ -2,8 +2,8 @@ import type { AbsolutePath } from '../../shared/brands'
 import type { PrBatch, PrBinding, PrOutcome, PrPreview, PrRefusal } from '../../shared/autopilot/pull-request'
 import { occupyingSessions, reservedSlots, occupiedSlots } from '../../shared/autopilot/slots'
 import { ticketsToStart, type WatchFacts } from '../../shared/autopilot/watch'
-import type { UnattendedStartOutcome } from '../../shared/autopilot/unattended-start'
-import type { guardStore } from './guard-store'
+import { heldLaunch, type LaunchOutcome } from './folder-starts'
+import type { limitStore } from './limit-store'
 import type { AutopilotProfile } from '../ports/autopilot-profile'
 import { queueFor, type Look, selectedSettings } from './start-selection'
 import type { TicketStartSettings } from './start-ticket'
@@ -19,6 +19,7 @@ type Check = () => Promise<Scope | PrRefusal>
 function planSelection(scope: Scope, facts: WatchFacts): PrPreview {
   if (facts.config.on) return { reason: 'busy' }
   if (facts.memory.paused) return { reason: 'inactive' }
+  if (facts.memory.limit) return { reason: 'accountLimit' }
   const { queue, config } = facts
   if (queue.waitingReview) return { reason: 'reviewLimit' }
   const free = Math.max(0, config.concurrency - occupiedSlots(facts))
@@ -54,7 +55,7 @@ function sameBinding(a: PrBinding, b: PrBinding) {
 }
 
 interface Parts {
-  store: ReturnType<typeof guardStore>
+  store: ReturnType<typeof limitStore>
   look(env: AbsolutePath): Promise<Look | undefined>
   now(): number
   runs: AutopilotProfile['runs']
@@ -63,7 +64,7 @@ interface Parts {
     env: AbsolutePath,
     path: string,
     options: { manual: boolean; settings: TicketStartSettings }
-  ): Promise<UnattendedStartOutcome>
+  ): Promise<LaunchOutcome>
 }
 
 function current(parts: Parts, env: AbsolutePath, found: Look): WatchFacts {
@@ -86,16 +87,17 @@ async function verified(scope: Scope, batch: PrBatch) {
   return true
 }
 
-async function report(
-  scope: Scope,
-  batch: PrBatch,
-  results: (UnattendedStartOutcome | undefined)[]
-): Promise<PrOutcome> {
+async function report(scope: Scope, batch: PrBatch, results: (LaunchOutcome | undefined)[]): Promise<PrOutcome> {
   const started: string[] = [],
     failed: string[] = [],
-    unlinked: string[] = []
+    unlinked: string[] = [],
+    held: Extract<PrOutcome, { started: unknown }>['held'] = []
   for (const [index, result] of results.entries()) {
     const path = batch.tickets[index]!.path
+    if (heldLaunch(result)) {
+      held.push({ path, reason: result.reason })
+      continue
+    }
     if (!result || 'reason' in result) {
       failed.push(path)
       continue
@@ -104,7 +106,7 @@ async function report(
     // Eine verlorene Bestätigung der Verknüpfung darf niemals einen zweiten Agenten starten.
     if (scope.link && !(await scope.link(result.sessionId).catch(() => false))) unlinked.push(path)
   }
-  return { started, failed, ...(unlinked.length ? { unlinked } : {}) }
+  return { started, failed, ...(held.length ? { held } : {}), ...(unlinked.length ? { unlinked } : {}) }
 }
 
 interface Dispatch {
@@ -124,6 +126,7 @@ async function refresh(parts: Parts, { check, batch, env, deadline }: Dispatch, 
   if (!(await fresh.verify(path, hash))) return
   const found = await parts.look(env)
   if (!found || parts.now() >= deadline || !parts.store.take(env)) return
+  if (parts.store.refuses(env, path)) return
   const facts = current(parts, env, found)
   return withinBudget(facts) ? facts.queue : undefined
 }

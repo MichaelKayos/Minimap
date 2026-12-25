@@ -93,11 +93,11 @@ const at = (content: Json, pointer: string): unknown =>
     )
 
 describe('quick.mjs all gegen den echten Handler (agent-driven-interactions/46)', () => {
-  it('nennt alle elf Basistypen mit einem kopierbaren create_interaction', () => {
+  it('nennt alle elf Basistypen mit einem kopierbaren interactions_create', () => {
     for (const type of BASE) {
       const example = examples.get(type)
       expect(example, type).toBeDefined()
-      expect(example?.call).toMatchObject({ method: 'tools/call', params: { name: 'create_interaction' } })
+      expect(example?.call).toMatchObject({ method: 'tools/call', params: { name: 'interactions_create' } })
     }
   })
 

@@ -29,7 +29,7 @@ import { applyProviderOverrides, isEpicLink, templatePreset, type SessionLink } 
 import { useNewSessionStore } from './new-session'
 import { useNoticesStore } from './notices'
 import { useTerminalsStore } from './terminals'
-import { useViewStore } from './view'
+import { useViewOpenStore } from './view-open'
 import { useWorkflowNavigationStore } from './workflow-navigation'
 import { useWorkflowNoticesStore } from './workflow-notices'
 import { useWorkflowSessionsStore } from './workflow-sessions'
@@ -432,10 +432,10 @@ export const useWorkflowBoardStore = defineStore('workflow', () => {
    * Hauptprozess beim Lesen, nicht die Seite. Sonst zeigt sie die Datei.
    */
   function openTicketFile(ticket: TicketCopy): void {
-    const view = useViewStore()
+    const viewOpen = useViewOpenStore()
     const target = ticketFileTarget(ticket)
-    if (target.kind === 'ticketCopy') void view.open(target)
-    else void view.showFile(target.path)
+    if (target.kind === 'ticketCopy') void viewOpen.open(target)
+    else void viewOpen.showFile(target.path)
   }
 
   /**
@@ -469,7 +469,7 @@ export const useWorkflowBoardStore = defineStore('workflow', () => {
         return
       }
     }
-    void useViewStore().showFile(asset)
+    void useViewOpenStore().showFile(asset)
   }
 
   return {

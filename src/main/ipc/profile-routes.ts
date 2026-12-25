@@ -17,4 +17,5 @@ export interface ProfileRoutes extends Pick<
   inboxProfile: Profile['inbox']
   interactionProfile: Profile['interactions']
   autopilotDecisions: Profile['autopilot']['decisions']
+  autopilotQuestions: Profile['autopilot']['questions']
 }

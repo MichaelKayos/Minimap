@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, useTemplateRef, onMounted } from 'vue'
 import { useWorkflowRunsStore } from '../../../stores/workflow-runs'
-import { useViewStore } from '../../../stores/view'
+import { useViewOpenStore } from '../../../stores/view-open'
 import { useMessages } from '../../../composables/use-i18n'
 import { nodeStatuses } from '../../../workflows/run-report'
 import WorkflowCanvas from '../WorkflowCanvas.vue'
@@ -12,7 +12,7 @@ import RunInspector from './RunInspector.vue'
 const props = defineProps<{ runId: string; active: boolean; embedded?: boolean }>()
 defineEmits<{ close: [] }>()
 const store = useWorkflowRunsStore()
-const view = useViewStore()
+const viewOpen = useViewOpenStore()
 const t = useMessages()
 const l = computed(() => t.value.workflows.monitor)
 const canvas = useTemplateRef('canvas')
@@ -25,7 +25,7 @@ const history = computed(() => run.value && { present: run.value.definition, pas
 const statuses = computed(() => (point.value ? nodeStatuses(point.value.state, t.value.workflows) : {}))
 function openPane() {
   if (!run.value) return
-  void view.open({ kind: 'workflowRun', runId: props.runId, title: run.value.definition.name })
+  void viewOpen.open({ kind: 'workflowRun', runId: props.runId, title: run.value.definition.name })
 }
 onMounted(() => {
   if (!item.value) void store.refresh()

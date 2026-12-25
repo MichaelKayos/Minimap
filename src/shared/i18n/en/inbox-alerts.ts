@@ -12,5 +12,8 @@ export const inboxAlerts: typeof German = {
     completed: 'Completed tasks',
     message: 'New messages'
   },
+  quiet: 'Quiet hours',
+  from: 'Quiet hours from',
+  to: 'Quiet hours to',
   failed: 'Could not save settings.'
 }

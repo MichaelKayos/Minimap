@@ -7,6 +7,13 @@ import type { GitFacts } from '../../shared/git/git-location'
 
 /** Der Zugriff auf die Dateien außerhalb der App. */
 export interface GitFiles extends GitFacts {
+  replaceConflict?(
+    root: string,
+    path: string,
+    before: string,
+    after: string,
+    validate: () => Promise<boolean>
+  ): Promise<boolean>
   fileStamp?(root: string, path: string): Promise<string | undefined>
   recoveryFolder?(gitDir: string): Promise<string | undefined>
   secureFile?(root: string, folder: string, path: string, stamp: string): Promise<'saved' | 'changed' | 'refused'>

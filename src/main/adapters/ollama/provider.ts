@@ -1,5 +1,5 @@
 /**
- * Anbieter „Ollama“ (ADR 0029): nur nativer Chat (G1), festes Konto „local“ (G11). Dieses Modul liefert Verbindung,
+ * Anbieter „Ollama“ (ADR 0029): nativer Chat (G1) und Agenten-Turns der Inbox (agent-inbox/61, `agent-turns.ts`), festes Konto „local“ (G11). Dieses Modul liefert Verbindung,
  * Verfügbarkeit, Modelle und Fähigkeiten; die Gespräche mit der eigenen Schleife stehen in `sessions.ts`
  * (ollama-integration/06). Ohne `chat` (nur Probe) lehnen Öffnen und Start mit `unsupported` ab, und `capabilities`
  * bestätigt keinen Weg.
@@ -9,10 +9,12 @@ import type { SessionId } from '../../../shared/brands'
 import { targets } from '../../../shared/provider-settings'
 import type { NativeCapabilities, NativeConnection } from '../../../shared/sessions/native-provider'
 import { accountId, providerId, type NativeReason } from '../../../shared/sessions/native-values'
+import type { ProviderAuthStatus } from '../../../shared/agent-provider'
 import type { OllamaAvailability } from '../../../shared/sessions/ollama'
 import type { NativeAgentProvider, NativeReply } from '../../ports/native-agent-provider'
 import type { OllamaApi, OllamaReason } from '../../ports/ollama-api'
 import type { ProviderInstance } from '../../ports/provider-instance'
+import { ollamaTurns, type OllamaTurnsDeps } from './agent-turns'
 import { readModels } from './models'
 import type { ConversationDeps } from './conversation'
 import { ollamaSessions } from './sessions'
@@ -27,6 +29,8 @@ const reasons: Record<OllamaReason, NativeReason> = {
   timeout: 'timeout',
   canceled: 'canceled',
   'model-missing': 'missing',
+  'signed-out': 'signed-out',
+  'rate-limited': 'rate-limited',
   rejected: 'failed',
   'invalid-reply': 'invalid-result'
 }
@@ -79,9 +83,11 @@ interface OllamaDeps {
   installed: () => Promise<boolean>
   /** Kontextdateien, `AGENTS.md`, Werkzeuge und `num_ctx` für die Gespräche; ohne nur die Probe. */
   chat?: Omit<ConversationDeps, 'api' | 'mail'> | undefined
+  /** Verläufe und Werkzeuge der Agenten-Turns (agent-inbox/61); ohne sie nimmt Ollama keine Aufträge der Inbox. */
+  turns?: Omit<OllamaTurnsDeps, 'api'> | undefined
 }
 
-export function ollamaProvider({ api, installed, chat }: OllamaDeps) {
+export function ollamaProvider({ api, installed, chat, turns }: OllamaDeps) {
   const availability = (signal?: AbortSignal) => ollamaAvailability(api, installed, signal)
   const models = (signal?: AbortSignal) => readModels(api, signal)
   // Anmelden und Abmelden tun nichts und liefern nur den Zustand (G11).
@@ -96,10 +102,10 @@ export function ollamaProvider({ api, installed, chat }: OllamaDeps) {
       const listed = found.value.map((model) => ({ id: model.name, efforts: [], defaultEffort: null }))
       return { value: { version: state.version, models: listed, profiles: [], features: {} } }
     }
-    // „Denken“ (G20) als Aufwand `high`, nur bei Modellen mit `thinking`; aus ist die Vorgabe.
+    // „Denken“ (G20) als Aufwand `high`, nur bei Modellen, die mit und ohne können; aus ist die Vorgabe.
     const listed = found.value.map((model) => ({
       id: model.name,
-      efforts: model.thinking ? ['high'] : [],
+      efforts: model.thinking && !model.thinksAlways ? ['high'] : [],
       defaultEffort: null
     }))
     return { value: { version: state.version, models: listed, profiles: offeredProfiles(OLLAMA_PROFILES), features } }
@@ -123,7 +129,14 @@ export function ollamaProvider({ api, installed, chat }: OllamaDeps) {
           close: unsupported
         })
   }
-  const instance: ProviderInstance = { instanceId: id, native }
+  // Eine Anmeldung gibt es nicht (G11): Der Server antwortet oder nicht.
+  const authStatus = async (): Promise<ProviderAuthStatus> =>
+    (await availability()).state === 'ready' ? 'signed-in' : 'unavailable'
+  const instance: ProviderInstance = {
+    instanceId: id,
+    native,
+    ...(turns && { authStatus, turns: ollamaTurns({ api, ...turns }) })
+  }
   return {
     instance,
     availability,

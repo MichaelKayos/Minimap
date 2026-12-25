@@ -1,109 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import * as v from 'valibot'
-import { createAutopilotQuestions } from '@src/main/agent-inbox'
-import type { AutopilotQuestionSessions } from '@src/main/agent-inbox'
 import { answerInboxQuestion } from '@src/main/agent-inbox/question-actions'
-import type { AutopilotQuestionRun, AutopilotQuestionRuns } from '@src/main/ports/autopilot-questions'
-import { absolutePath } from '@src/shared/brands'
-import { attachIdFrom } from '@src/shared/claude/claude-cli'
-import { inboxSnapshotSchema, type InboxMessage, type InboxSnapshot } from '@src/shared/agent-inbox/model'
-import { sid } from '@tests/fakes/session-id'
-
-const root = absolutePath('/repo')
-const actor = 'agent:orchestrator'
-const sessionId = sid('00000000-0000-4000-8000-000000000001')
-const threadId = '00000000-0000-4000-8000-000000000002'
-const questionId = '00000000-0000-4000-8000-000000000003'
-const receiptId = '00000000-0000-4000-8000-000000000004'
-const attachId = attachIdFrom('frage13')!
-const createdAt = '2026-12-11T00:00:00Z'
-const ticket = '.scratch/inbox/issues/13.md'
-const question: InboxMessage = {
-  id: questionId,
-  threadId,
+import type { InboxMessage } from '@src/shared/agent-inbox/model'
+import {
+  actor,
+  attachId,
+  fixture,
+  question,
+  questionId,
+  receiptId,
+  root,
   sessionId,
-  createdAt,
-  from: actor,
-  to: ['human:owner'],
-  kind: 'question',
-  correlationId: questionId,
-  replyTo: null,
-  references: [{ kind: 'ticket', path: ticket }],
-  expectsResponse: true,
-  isNew: true,
-  fingerprint: questionId,
-  body: 'Darf ich weitermachen?'
-}
-
-function snapshot(messages = [question], revision = 1): InboxSnapshot {
-  return v.parse(inboxSnapshotSchema, {
-    revision,
-    baseline: 1,
-    checkout: 'main',
-    profiles: [],
-    diagnostics: [],
-    threads: [
-      {
-        id: threadId,
-        title: 'Rückfrage',
-        createdAt,
-        createdBy: 'human:owner',
-        participants: ['human:owner', actor],
-        mode: 'addressed',
-        lifecycle: 'open',
-        references: [],
-        body: '',
-        messages
-      }
-    ]
-  })
-}
-
-function fixture(initial: InboxSnapshot, initialPhase: AutopilotQuestionRun['phase'] = 'active') {
-  let run: AutopilotQuestionRun = {
-    ticket,
-    startedAt: Date.parse(createdAt) - 1000,
-    checkout: 'main',
-    cwd: root,
-    sessionId,
-    actor,
-    threadId,
-    questionId,
-    phase: initialPhase,
-    ...(initialPhase === 'waiting' && { stoppedId: attachId })
-  }
-  let emit: (next: InboxSnapshot) => void = () => undefined
-  const runs: AutopilotQuestionRuns = {
-    find: vi.fn(async (_root, id) => (id === run.questionId ? run : undefined)),
-    async update(_root, expected, change) {
-      if (expected.phase !== run.phase || expected.answer?.id !== run.answer?.id) return false
-      run = { ...run, ...change }
-      return true
-    }
-  }
-  let state: Awaited<ReturnType<AutopilotQuestionSessions['inspect']>> = { state: 'busy' }
-  const sessions: AutopilotQuestionSessions = {
-    lease: async (_id, work) => work(),
-    inspect: vi.fn(async () => state),
-    stop: vi.fn(async () => true),
-    resume: vi.fn(async () => true)
-  }
-  const inbox = {
-    subscribe(_root: unknown, receive: (snapshot: InboxSnapshot) => void) {
-      emit = receive
-      return { read: async () => initial, dispose() {} }
-    }
-  }
-  return {
-    service: createAutopilotQuestions({ runs, sessions, inbox }),
-    read: () => run,
-    send: (next: InboxSnapshot) => emit(next),
-    state: (next: typeof state) => {
-      state = next
-    },
-    sessions
-  }
-}
+  snapshot,
+  threadId,
+  ticket
+} from './autopilot-questions.testutil'
 
 describe('Fragen aus einem bekannten Autopilot-Lauf', () => {
   beforeEach(() => vi.useFakeTimers())
@@ -165,12 +75,13 @@ describe('Fragen aus einem bekannten Autopilot-Lauf', () => {
 
   it('versucht nach einem unbestätigten Stoppen keinen zweiten Prozessbefehl', async () => {
     const { service, sessions, read, state } = fixture(snapshot())
-    vi.mocked(sessions.stop).mockResolvedValue(false)
+    vi.mocked(sessions.stop).mockResolvedValue({ reason: 'failed' })
     state({ state: 'free', attachId })
     const scope = service.follow(root)
     try {
       await vi.advanceTimersByTimeAsync(4500)
-      expect(read().phase).toBe('uncertain')
+      // Die Frage lässt sich weiter beantworten; erst nach einer Minute folgt ein zweiter Versuch.
+      expect(read().phase).toBe('holding')
       expect(sessions.stop).toHaveBeenCalledTimes(1)
       expect(sessions.resume).not.toHaveBeenCalled()
     } finally {
@@ -194,7 +105,7 @@ describe('Fragen aus einem bekannten Autopilot-Lauf', () => {
     const scope = service.follow(root)
     try {
       await vi.advanceTimersByTimeAsync(4500)
-      expect(read().phase).toBe('waiting')
+      expect(read().phase).toBe('dismissed')
       expect(sessions.resume).not.toHaveBeenCalled()
     } finally {
       scope.dispose()

@@ -1,7 +1,13 @@
 import * as v from 'valibot'
+import { CODEX_ACCOUNT } from '../../shared/accounts/account'
 import type { AccountQuota } from '../ports/account-quota'
 import { createQuotaService } from './quota'
 export { createProviderPreferences, type ProviderPreferencesPort, type CodexProgram } from './preferences'
+export { createAccounts, type AccountRegister } from './accounts'
+export { accountTurns } from './account-turns'
+export { createUnattendedAccount } from './unattended-account'
+export { createAccountStates } from './account-states'
+export { createAccountLogins, type AccountLogins, type LoginTerminal } from './account-login'
 export { createProviderPolicy, type ProviderPolicy } from './policy'
 import { nativeCapabilities, permittedNativeProfiles } from '../../shared/sessions/native-provider'
 import {
@@ -73,6 +79,11 @@ export function createProviderRegistry(
     instances.set(parsed.output, { ...instance })
     return { value: true } as const
   }
+  /** Nimmt die Instanz eines entfernten Kontos heraus (mehrere-konten/04); die festen Instanzen bleiben immer. */
+  function unregister(id: string) {
+    const parsed = v.safeParse(instanceId, id)
+    return parsed.success && instances.delete(parsed.output)
+  }
   /** Nur intern im Hauptprozess. Bereits laufende Arbeit bleibt auch nach Deaktivierung steuerbar. */
   function resolve(id: string, purpose: 'start' | 'existing' = 'start') {
     const parsed = v.safeParse(instanceId, id)
@@ -111,9 +122,11 @@ export function createProviderRegistry(
     sources,
     active,
     () => targets().map((t) => t.instanceId),
-    (id) => resolve(id)?.native?.quota?.() ?? []
+    (id) => resolve(id)?.native?.quota?.() ?? [],
+    (id) => resolve(id)?.native?.limit?.(),
+    (id) => id === CODEX_ACCOUNT.id
   )
-  return { register, targets, offer, resolve, agent, agents, quota }
+  return { register, unregister, targets, offer, resolve, agent, agents, quota }
 }
 export type ProviderRegistry = ReturnType<typeof createProviderRegistry>
 export { readOnlyReply, type ReplyPorts } from './read-only-reply'

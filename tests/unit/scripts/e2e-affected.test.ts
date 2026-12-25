@@ -79,6 +79,10 @@ describe('affectedSpecs', () => {
     ['src/renderer/src/composables/use-studio-draft.ts', studio],
     ['src/renderer/src/browser/tabs.ts', browser],
     ['src/renderer/src/components/browser/StudioView.vue', browser],
+    ['src/renderer/src/phone/views/SessionList.vue', ['jobs/18-']],
+    ['src/renderer/src/components/sessions/RemoteControl.vue', ['jobs/18-']],
+    ['src/main/remote-control/starts.ts', ['jobs/18-']],
+    ['src/main/adapters/remote-control/index.ts', ['jobs/18-']],
     ['src/renderer/src/git-bar/diff-rows.ts', ['jobs/06-', 'jobs/07-', 'jobs/13-']],
     ['src/renderer/src/autopilot/rows.ts', autopilot],
     ['src/renderer/src/components/autopilot/AutopilotPanel.vue', autopilot],
@@ -181,10 +185,10 @@ describe('affectedSpecs', () => {
 describe('ciSelection', () => {
   const timings = Object.fromEntries(specs.map((spec) => [spec, 30]))
 
-  it('fährt bei Unbekanntem die ganze Stufe in drei Teilen, ohne Dateiliste', () => {
+  it('fährt bei Unbekanntem die ganze Stufe in zwei Teilen, ohne Dateiliste', () => {
     const selection = ciSelection(['src/shared/x.ts'], specs, timings)
     expect(selection).toEqual({ scope: 'all', reason: 'src/shared/x.ts', files: [], parts: CI_PARTS })
-    expect(ciSelectionOutput(selection)).toBe('dateien=\nteile=[1,2,3]\n')
+    expect(ciSelectionOutput(selection)).toBe('dateien=\nteile=[1,2]\n')
   })
 
   it('fährt ohne Treffer den Kern als genaue Dateien', () => {
@@ -195,7 +199,7 @@ describe('ciSelection', () => {
     expect(ciSelectionLine(selection)).toMatch(/^Betroffen: keine Spec-Datei, es läuft der Kern, in 1 Teil: /)
   })
 
-  it('nimmt so viele Teile, wie die gemessene Zeit braucht, höchstens drei', () => {
+  it('nimmt so viele Teile, wie die gemessene Zeit braucht, höchstens zwei', () => {
     const spec = 'jobs/07-backlog-steuern/ticket-anlegen.e2e.mjs'
     expect(ciSelection([`tests/e2e/${spec}`], specs, timings)).toEqual({ scope: 'files', files: [spec], parts: 1 })
     const many = ciSelection(['src/renderer/src/sessions/x.ts'], specs, timings)

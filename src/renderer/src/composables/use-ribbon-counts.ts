@@ -3,7 +3,7 @@ import { areaCounts, ribbonBadges, type AreaCounts } from '../frame/ribbon-count
 import type { RibbonArea } from '../../../shared/ribbon-areas'
 import { usePluginSlotsStore } from '../stores/plugin-slots'
 import { useSessionsStore } from '../stores/sessions'
-import { useViewStore } from '../stores/view'
+import { useViewPanesStore } from '../stores/view-panes'
 import { useWorkflowNavigationStore } from '../stores/workflow-navigation'
 import { useWorkflowRunsStore } from '../stores/workflow-runs'
 import { useWorkflowSessionsStore } from '../stores/workflow-sessions'
@@ -27,7 +27,7 @@ export function useRibbonCounts(): {
   )
   const navigation = useWorkflowNavigationStore()
   const runs = useWorkflowRunsStore()
-  const view = useViewStore()
+  const viewPanes = useViewPanesStore()
   const slots = usePluginSlotsStore()
 
   const sources = computed(() => ({
@@ -36,7 +36,7 @@ export function useRibbonCounts(): {
     pendingReviews: board.reviewTickets.length,
     features: visibleFeatures(board.features, navigation.showSunset).length,
     runs: runs.active.length,
-    panes: view.arrangementPanes.length,
+    panes: viewPanes.arrangementPanes.length,
     plugins: slots.counts
   }))
   return { counts: computed(() => areaCounts(sources.value)), badges: computed(() => ribbonBadges(sources.value)) }

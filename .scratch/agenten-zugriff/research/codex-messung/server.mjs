@@ -49,6 +49,13 @@ const tools = [
     description: 'Pretends to change something. Not read-only.',
     inputSchema: { type: 'object', properties: {} },
     annotations: { readOnlyHint: false, destructiveHint: true }
+  },
+  // Wie `open_view` und die übrigen Aktionen zum Zeigen (agenten-zugriff/10): ohne `readOnlyHint`.
+  {
+    name: 'probe_navigate',
+    description: 'Shows a view to the user. Changes no data.',
+    inputSchema: { type: 'object', properties: {} },
+    annotations: { destructiveHint: false, idempotentHint: true, openWorldHint: false }
   }
 ]
 

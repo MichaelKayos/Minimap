@@ -8,6 +8,7 @@ import {
   exists,
   expect,
   find,
+  findAll,
   inPage,
   page,
   pause,
@@ -30,6 +31,14 @@ import {
   showStartPage,
   project
 } from './shared.mjs'
+
+/** Der vordere Tab in der Leiste über dem Hauptbereich (app-rahmen/92), gleich, was er zeigt. */
+const frontTab = '//*[@role="tablist" and @aria-label="Tabs"]//*[@role="tab" and @aria-selected="true"]'
+/** Sein Titel, der Anfang des Namens („Studio, loser Tab, Tab 1 von 1“); ohne Tab `undefined`. */
+async function frontTabTitle() {
+  const [name] = await findAll(frontTab).evaluateAll((tabs) => tabs.map((tab) => tab.getAttribute('aria-label')))
+  return name?.split(', ')[0]
+}
 
 /**
  * Der Rahmen für alle Journeys und Eigenschaften mit dem Beispielprojekt: Jede Datei ruft ihn mit ihren Fällen auf;
@@ -93,17 +102,23 @@ export function nordlicht(define) {
           // Was der Fall im Fenster eingestellt hat und ein Neuladen überlebt.
           await host.viewport.clear()
           await host.media.emulate({ reducedMotion: null })
-          // Jeder Fall beginnt ohne gemerkte Anordnung (app-rahmen/43): Das Neuladen schreibt, was wartet.
-          await inPage(() => window.minimap.app.setLayout(null))
           // Erst warten, bis der Hauptprozess die Sessions der Vorlage wieder als einzige kennt, dann neu
           // laden: Sonst zeigt die neu geladene Seite aus seiner letzten Abfrage noch die Kacheln der eben
           // entfernten Sessions und hängt sie an, und er protokolliert je Kachel „Keine kurze ID“ (testarchitektur/75).
           // Auch wenn `agents.json` jetzt wie vorher ist: Ein Fall kann sie geändert und im `finally` selbst
           // zurückgeschrieben haben. Ohne Änderung ist das eine Abfrage.
           await waitForSeededActivity()
-          // Neu laden beendet, was die Seite im Hauptprozess hielt (`page/window-scope.ts`), und
+          // Die neue Seite beendet, was die alte im Hauptprozess hielt (`page/connection-scope.ts`), und
           // Canvas schreibt Offenes weg, wie beim Schließen. Vor dem nächsten Fall, nicht in ihm.
-          await keptWindow.reload()
+          // Jeder Fall beginnt ohne gemerkte Tabs (app-rahmen/43, 95). Ein `setLayout(null)` aus der Seite hielte
+          // nicht: Die Seite kennt ihre Tabs noch und schreibt sie bei der nächsten Änderung wieder, etwa wenn ihr
+          // Ticket verschwindet; beim Neuladen schreibt der Hauptprozess, was wartet. Darum erst die Seite
+          // verlassen: Mit der neuen Seite endet ihr Bereich, ihr Schreiber schreibt, was wartet, und ist fort.
+          // Dann die Datei löschen, die keine Seite mehr überschreibt, und die Umgebung wieder laden.
+          const url = keptWindow.url()
+          await keptWindow.goto('about:blank')
+          await forgetLayouts()
+          await keptWindow.goto(url)
           return
         } catch (error) {
           // Der Weg von vorher über die Startseite. Er kostet mehr, geht aber immer.
@@ -241,14 +256,17 @@ export function nordlicht(define) {
       return startWindow
     }
 
-    /** Die Umgebung ist offen, und die Startseite hat sich geschlossen. */
-    async function switchToProjectWindow() {
-      const projectWindow = await switchToNewWindow([startWindow], environmentReady)
+    /**
+     * Die Umgebung ist offen, und die Startseite hat sich geschlossen. `ready` ist das Zeichen dafür; ohne steht
+     * das Raster vorn.
+     */
+    async function switchToProjectWindow(ready = environmentReady) {
+      const projectWindow = await switchToNewWindow([startWindow], ready)
       await expectWindows(projectName)
       return projectWindow
     }
 
-    async function openProject() {
+    async function openProject(ready = environmentReady) {
       const kept = keptWindow
       keptWindow = undefined
       if (kept && !kept.isClosed()) {
@@ -256,7 +274,7 @@ export function nordlicht(define) {
         // Noch einmal neu laden: Die Seite liest dann Sessions und Dateien wie ein neues Fenster,
         // auch was der Fall oder sein `beforeEach` eben erst angelegt hat.
         await kept.reload()
-        await expect(find(environmentReady)).toBeVisible()
+        await expect(find(ready)).toBeVisible()
         await expectWindows(projectName)
         return kept
       }
@@ -265,17 +283,28 @@ export function nordlicht(define) {
       startWindow = page()
       // Unter macOS geht das Fenster mit der Karte gelegentlich noch während des Klicks zu.
       await clickClosingWindow(projectCard())
-      return switchToProjectWindow()
+      return switchToProjectWindow(ready)
     }
 
-    /** Startet Electron mit demselben Profil neu und öffnet Nordlicht von der frischen Startseite aus. */
-    async function restartAndOpenProject() {
+    /**
+     * Startet Electron mit demselben Profil neu (`options` wie bei `restartApp`) und öffnet Nordlicht von der frischen
+     * Startseite aus. Die Tabs
+     * überstehen den Neustart (app-rahmen/95): Vorn steht, was vorher vorn stand, nicht unbedingt das Raster.
+     * Bereit ist das Fenster darum, sobald wieder der Tab vorn steht, der es vorher war; was er zeigt, prüft der Fall.
+     * Irgendein vorderer Tab genügt nicht: Zuerst steht kurz ein vorläufiger Tab „Sessions“ da, mit offener Seitenleiste,
+     * die das Studio gleich darauf einklappt (testarchitektur/98). Mit `options` kann ein anderer Tab vorn stehen, etwa
+     * nach `whileClosed`; dann zählt jeder.
+     */
+    async function restartAndOpenProject(options) {
       const previousWindow = page()
-      await restartApp()
+      const before = options ? undefined : await frontTabTitle()
+      await restartApp(options)
       expect(previousWindow.isClosed()).toBe(true)
       await expect(find('h1=Startseite')).toBeVisible()
       await expect(projectCard()).toBeEnabled()
-      return openProject()
+      const projectWindow = await openProject(frontTab)
+      if (before !== undefined) await expect.poll(frontTabTitle).toBe(before)
+      return projectWindow
     }
 
     // Die Fälle lesen und setzen das Startfenster, das dieser Rahmen für den `afterEach` führt.

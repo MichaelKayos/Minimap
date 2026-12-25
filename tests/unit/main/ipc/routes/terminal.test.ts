@@ -10,7 +10,8 @@ import type { AttachSessionResult } from '@src/shared/terminal'
 import type { WindowConnection as Page } from '@src/main/ports/connection'
 import { aid, sid } from '@tests/fakes/session-id'
 
-import { deferred, ENVIRONMENT, world } from './terminal-route-harness'
+import { deferred } from '@tests/support/deferred'
+import { ENVIRONMENT, world } from './terminal-route-harness'
 import { fakePage } from '@tests/fakes/connection'
 
 /** Die Ergebnisse von `terminal.attach` (sessions/50: Fehler als Ergebnis, nicht als Ausnahme). */

@@ -8,7 +8,8 @@ import { join, sep } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { TextLineMatch } from '@src/shared/text-search'
 import type { TextSearchRun } from '@src/main/ports/text-search'
-import { ripgrepTextSearch, runRipgrep, unpackedPath } from '@src/main/adapters/ripgrep/text-search'
+import { unpackedPath } from '@src/main/adapters/ripgrep/process'
+import { ripgrepTextSearch, runRipgrep } from '@src/main/adapters/ripgrep/text-search'
 
 let root: string
 

@@ -7,6 +7,8 @@ import { useNewSessionStore } from '@src/renderer/src/stores/new-session'
 import { useOverlaysStore } from '@src/renderer/src/stores/overlays'
 import { useEntryMenuStore } from '@src/renderer/src/stores/entry-menu'
 import { useViewStore } from '@src/renderer/src/stores/view'
+import { useViewPanesStore } from '@src/renderer/src/stores/view-panes'
+import { useViewOpenStore } from '@src/renderer/src/stores/view-open'
 
 /** Die Fake-API dieses Tests (`tests/unit/setup-dom.ts` legt je Test eine frische an). */
 let api: FakeApi
@@ -26,15 +28,17 @@ beforeEach(() => {
 it('sperrt das Feld nur aus dem Dateimenü der Vorschau', async () => {
   const menu = useEntryMenuStore()
   const view = useViewStore()
+  const viewOpen = useViewOpenStore()
+  const viewPanes = useViewPanesStore()
   menu.follow()
-  await view.showDetail({ kind: 'file', path: 'a.md' })
+  await viewOpen.showAlone({ kind: 'file', path: 'a.md' })
   const pane = view.activePane
   menu.showEntryMenu('a.md', undefined, false)
   expect(api.explorer.showMenu.mock.lastCall?.[0]).not.toHaveProperty('paneLocked')
   menu.showEntryMenu('a.md', undefined, false, { pane })
   expect(api.explorer.showMenu).toHaveBeenLastCalledWith(expect.objectContaining({ paneLocked: false }))
   api.emit('explorer.paneLockChosen', 'a.md')
-  expect(view.isPaneLocked(pane)).toBe(true)
+  expect(viewPanes.isPaneLocked(pane)).toBe(true)
   menu.showEntryMenu('a.md', undefined, false, { pane })
   expect(api.explorer.showMenu).toHaveBeenLastCalledWith(expect.objectContaining({ paneLocked: true }))
 })
@@ -42,8 +46,9 @@ it('sperrt das Feld nur aus dem Dateimenü der Vorschau', async () => {
 it('lädt die Datei nur aus dem Kopfmenü der Vorschau neu, die das Menü zeigte', async () => {
   const menu = useEntryMenuStore()
   const view = useViewStore()
+  const viewOpen = useViewOpenStore()
   menu.follow()
-  await view.showDetail({ kind: 'file', path: 'a.md' })
+  await viewOpen.showAlone({ kind: 'file', path: 'a.md' })
   const reload = vi.fn()
   menu.showEntryMenu('a.md', undefined, false)
   expect(api.explorer.showMenu.mock.lastCall?.[0]).not.toHaveProperty('reload')

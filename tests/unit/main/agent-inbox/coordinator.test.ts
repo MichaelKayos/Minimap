@@ -19,13 +19,17 @@ describe('Ein Schreiber pro bestätigter Inbox', () => {
   const worktrees: AbsolutePath[] = []
   let tracked = ''
   const services: ReturnType<typeof createInboxCoordinator>[] = []
+  /** Hält die Frage nach den Worktrees an, bis der Test sie freigibt. */
+  let hold: Promise<void> | undefined
   function start(desktop: boolean, failReceipt = () => false) {
     const host = inboxHost((...names) => absolutePath(join(base, 'userdata', ...names)))
-    const listWorktrees = async () => ({
-      value: [root, ...worktrees]
-        .map((path) => `worktree ${path}\nHEAD ${head}\nbranch refs/heads/${branch}\n\n`)
-        .join('')
-    })
+    const listWorktrees = async () => {
+      await hold
+      const listed = [root, ...worktrees].map(
+        (path) => `worktree ${path}\nHEAD ${head}\nbranch refs/heads/${branch}\n\n`
+      )
+      return { value: listed.join('') }
+    }
     const service = createInboxCoordinator({
       host: {
         ...host,
@@ -61,6 +65,7 @@ describe('Ein Schreiber pro bestätigter Inbox', () => {
     common = join(root, '.git')
     worktrees.length = 0
     tracked = ''
+    hold = undefined
     branch = 'main'
     head = 'a'.repeat(40)
     await mkdir(common, { recursive: true })
@@ -79,6 +84,19 @@ describe('Ein Schreiber pro bestätigter Inbox', () => {
   afterEach(async () => {
     await Promise.all(services.splice(0).map((service) => service.dispose()))
     await rm(base, { recursive: true, force: true })
+  })
+
+  it('nimmt nach dem Beenden keine Leihe mehr: Der nächste Koordinator darf schreiben', async () => {
+    const first = start(true)
+    expect(await first.writable(root)).toBe(root)
+    // Eine Lesung fragt noch Git, während die Inbox endet (Abschalten, Neustart im selben Prozess).
+    let release = () => undefined as void
+    hold = new Promise((resolve) => (release = resolve))
+    const late = first.scan(root)
+    await first.dispose()
+    release()
+    expect(await late).toEqual({ reason: 'unavailable' })
+    expect(await start(true).writable(root)).toBe(root)
   })
 
   it('ordnet beide Prüfverläufe nur dem registrierten Hauptordner zu', async () => {

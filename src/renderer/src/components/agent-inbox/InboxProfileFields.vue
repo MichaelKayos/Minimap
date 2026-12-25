@@ -1,23 +1,32 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { agentSymbols, agentAccents, type InboxMark } from '../../../../shared/agent-inbox/view-memory'
-import {
-  inboxActivations,
-  inboxCapabilities,
-  type InboxProfileFields
-} from '../../../../shared/agent-inbox/profile-edit'
+import { inboxActivations, type InboxProfileFields } from '../../../../shared/agent-inbox/profile-edit'
 import type { SessionTemplate } from '../../../../shared/workflow/templates'
-import { useMessages } from '../../composables/use-i18n'
+import { offeredCapabilities, providerLimits } from '../../agent-inbox/profiles'
+import { useInboxProfileMessages } from '../../composables/use-inbox-profile-messages'
 
+import InboxOllamaModel from './InboxOllamaModel.vue'
 import InboxProfileRuntime from './InboxProfileRuntime.vue'
 const props = defineProps<{ id: string; targets: { value: string; label: string }[]; templates: SessionTemplate[] }>()
 const fields = defineModel<InboxProfileFields>({ required: true })
-const t = useMessages()
+const t = useInboxProfileMessages()
 const mark = defineModel<InboxMark>('mark', { required: true })
 const strategy = ref<'me' | 'selected' | 'all'>(
   fields.value.allowedTargets.length === 1 && fields.value.allowedTargets[0] === 'human:owner' ? 'me' : 'selected'
 )
 const mailbox = computed(() => fields.value.provider === 'mailbox')
+const limits = computed(() => providerLimits(fields.value, t.value))
+const capabilityChoices = computed(() => offeredCapabilities(fields.value.provider))
+// Bietet der neue Anbieter das gewählte Recht nicht an, gilt das nächstkleinere.
+watch(
+  capabilityChoices,
+  (offered) => {
+    if (!offered.includes(fields.value.capabilityProfile))
+      fields.value.capabilityProfile = offered.at(-1) ?? 'read-only'
+  },
+  { immediate: true }
+)
 const abilities = ref((fields.value.capabilities ?? []).join(', '))
 function capabilities() {
   fields.value.capabilities = Array.from(new Set(abilities.value.split(/[,\s]+/).filter(Boolean)))
@@ -67,9 +76,12 @@ function changeTargets() {
       <select v-model="fields.provider" @change="fields.model = 'default'">
         <option value="mailbox">{{ t.inboxProfile.mailbox }}</option>
         <option value="claude-code">{{ t.inboxProfile.claude }}</option>
+        <option value="codex">{{ t.providerSettings.codex }}</option>
         <option value="gemini">{{ t.providerSettings.gemini }}</option>
+        <option value="ollama">{{ t.providerSettings.ollama }}</option>
       </select>
     </label>
+    <InboxOllamaModel v-if="fields.provider === 'ollama'" v-model="fields.model" />
     <p>{{ t.inboxProfile.reviewHint }}</p>
     <p v-if="mailbox">{{ t.inboxProfile.external }} · {{ t.inboxProfile.mailbox }}</p>
     <template v-else>
@@ -90,11 +102,12 @@ function changeTargets() {
       <fieldset>
         <legend class="caption">{{ t.inboxProfile.capability }}</legend>
         <div class="radio-row">
-          <label v-for="capability in inboxCapabilities" :key="capability" class="check-toggle">
+          <label v-for="capability in capabilityChoices" :key="capability" class="check-toggle">
             <input v-model="fields.capabilityProfile" type="radio" name="inbox-capability" :value="capability" />
             {{ t.inboxProfile.capabilities[capability] }}
           </label>
         </div>
+        <p v-if="limits.length" class="meta" data-provider-limits>{{ limits.join(' · ') }}</p>
       </fieldset>
     </template>
     <label class="field"

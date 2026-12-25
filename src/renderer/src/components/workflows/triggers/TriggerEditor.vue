@@ -7,9 +7,11 @@ import { triggerSchema, waitSchema } from '../../../../../shared/workflows/trigg
 import { asObject } from '../../../../../shared/util/as-object'
 import TriggerSchedule from './TriggerSchedule.vue'
 import TriggerEvent from './TriggerEvent.vue'
+import TriggerInputs from './TriggerInputs.vue'
+import TriggerOwner from './TriggerOwner.vue'
 import { coreEventNames } from '../../../../../shared/contract/events'
 
-const props = defineProps<{ value: unknown; wait?: boolean }>()
+const props = defineProps<{ value: unknown; wait?: boolean; settings?: unknown }>()
 const emit = defineEmits<{ change: [value: Record<string, unknown> | undefined] }>()
 const store = useWorkflowRunsStore()
 const t = useMessages()
@@ -28,6 +30,8 @@ function patch(fields: Record<string, unknown>) {
   const result: Record<string, unknown> = { kind: kind.value, ...raw.value, ...fields }
   if (result['owner'] === undefined) delete result['owner']
   if (result['where'] === undefined) delete result['where']
+  // Ein anderes Ereignis hat eine andere Nutzlast.
+  if (result['inputs'] === undefined || 'event' in fields) delete result['inputs']
   emit('change', result)
 }
 function select(next: string) {
@@ -41,10 +45,6 @@ function select(next: string) {
   if (next === 'timer') item['minutes'] = 5
   if (next === 'event') item['event'] = coreEventNames[0]
   emit('change', item)
-}
-function assign(value: string) {
-  patch({ owner: value === 'personal' ? undefined : '' })
-  if (value === 'assigned') void store.loadTriggers()
 }
 </script>
 <template>
@@ -68,30 +68,8 @@ function assign(value: string) {
     /></label>
     <TriggerSchedule v-if="kind === 'schedule' || kind === 'timer'" :raw="raw" @patch="patch" />
     <TriggerEvent v-if="kind === 'event'" :raw="raw" @patch="patch" />
-    <template v-if="!wait">
-      <label class="field"
-        ><span class="caption">{{ l.owner }}</span>
-        <select :value="owned ? 'assigned' : 'personal'" @change="assign(($event.target as HTMLSelectElement).value)">
-          <option value="personal">{{ l.personal }}</option>
-          <option value="assigned">{{ l.assigned }}</option>
-        </select></label
-      >
-      <template v-if="owned">
-        <label class="field"
-          ><span>{{ l.localHint }}</span>
-          <input :value="raw['owner']" @change="patch({ owner: ($event.target as HTMLInputElement).value.trim() })"
-        /></label>
-        <button
-          type="button"
-          class="button"
-          :disabled="!store.automation"
-          @click="patch({ owner: store.automation?.actor })"
-        >
-          {{ l.myId }}
-        </button>
-        <p class="hint">{{ store.automation?.actor }}</p>
-      </template>
-    </template>
+    <TriggerInputs v-if="kind === 'event' && !wait" :raw="raw" :settings="settings" @patch="patch" />
+    <TriggerOwner v-if="!wait" :raw="raw" @patch="patch" />
     <p v-if="!valid" class="error" role="alert">{{ l.invalid }}</p>
   </details>
 </template>

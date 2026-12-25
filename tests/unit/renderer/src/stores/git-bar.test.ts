@@ -1,5 +1,6 @@
 import { useDocumentFocusStore } from '@src/renderer/src/stores/document-focus'
 import { useViewStore } from '@src/renderer/src/stores/view'
+import { useViewOpenStore } from '@src/renderer/src/stores/view-open'
 import { useDrawerStore } from '@src/renderer/src/stores/drawer'
 import { useSidebarStore } from '@src/renderer/src/stores/sidebar'
 import { createPinia, setActivePinia } from 'pinia'
@@ -131,7 +132,8 @@ it('im Dokumentfokus sperrt die ausgeblendete Git-Ansicht nach dem Verkleinern n
   const focus = useDocumentFocusStore()
   useGitBarStore().toggle()
   const view = useViewStore()
-  await view.showOverlay({ kind: 'gitRemoteBranches' })
+  const viewOpen = useViewOpenStore()
+  await viewOpen.showOverlay({ kind: 'gitRemoteBranches' })
   expect(view.activePane).toBeDefined()
   focus.enter(view.activePane!)
   expect(focus.active).toBe(true)

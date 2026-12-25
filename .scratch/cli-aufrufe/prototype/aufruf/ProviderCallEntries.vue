@@ -31,8 +31,6 @@ const consequence = (entry: CallEntry) => {
   const key = looseningOf(entry, props.overrides[entry.id])
   return key ? words.value.consequences[key as keyof typeof words.value.consequences] : undefined
 }
-const safeModeNote = (entry: CallEntry) =>
-  entry.label === 'safe-mode' && effective(entry) === 'present' ? t.value.providerSettings.claudeSafeModeNote : undefined
 const stateWord = (entry: CallEntry) => words.value.states[entryState(props.overrides[entry.id])]
 
 function fixedValue(entry: CallEntry): string {
@@ -73,8 +71,8 @@ const typed = (event: Event) => (event.target as HTMLInputElement).value
     <span class="settings-row-label">
       <span :id="`${id}-${entry.id}`">{{ label(entry) }}</span>
       <code class="call-name">{{ entryName(entry) }}</code>
-      <small v-if="consequence(entry) ?? safeModeNote(entry)" class="settings-row-scope settings-row-note">{{
-        consequence(entry) ?? safeModeNote(entry)
+      <small v-if="consequence(entry)" class="settings-row-scope settings-row-note">{{
+        consequence(entry)
       }}</small>
     </span>
     <span class="settings-row-control call-entry-control">

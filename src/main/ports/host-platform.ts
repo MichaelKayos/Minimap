@@ -3,7 +3,8 @@
  * Texte und Kürzel für Oberfläche und Menü stehen dort, nach `id`.
  * Umgesetzt in `adapters/platform/` (`darwin.ts`, `linux.ts`, `win32.ts`).
  */
-import type { FoundProgram } from './agent-cli'
+import type { AbsolutePath } from '../../shared/brands'
+import type { FoundProgram, ProgramSearch } from './agent-cli'
 import type { ClaudeProcess } from './claude-cli'
 import type { GitRun } from './git-cli'
 import type { GitInstallation } from '../../shared/git/git-requirement'
@@ -48,15 +49,22 @@ export interface HostPlatform extends ClaudeProcess {
   /** Für die wenigen Stellen, die je System anders aussehen, etwa das Menü. */
   readonly id: PlatformId
   /**
-   * Sucht Claude Code neu (Start der App, „Erneut prüfen“; ADR 0007), nur für die Programmsuche `AgentPrograms`
-   * (cli-aufrufe/07). Mit `chosen` startet die Plattform danach diesen Pfad statt des gefundenen, bis zur nächsten Suche
-   * ohne. `undefined`: nicht gefunden.
+   * Wo Claude Code liegt (ADR 0007), nur für die Programmsuche `AgentPrograms` (cli-aufrufe/07): das Gemerkte, mit
+   * `fresh` neu gesucht (Start der App, „Erneut prüfen“). Ein gemerktes Fehlen oder eine verschwundene Datei gilt nicht. Einen gewählten Pfad kennt die Plattform nicht; ein Start
+   * nennt ihn als `program` (cli-aufrufe/48). `undefined`: nicht gefunden.
    */
-  locateClaude(chosen?: string): Promise<FoundProgram | undefined>
+  locateClaude(search?: ProgramSearch): Promise<FoundProgram | undefined>
+  /**
+   * Ob Claude Code sicher fehlt: Dort, wo Minimap es sucht, liegt nichts mit seinem Namen. `false` auch bei jedem
+   * Zweifel, etwa wenn etwas da ist, aber nicht startet, oder die Suche scheitert. Strenger als `locateClaude`, denn
+   * das Löschen einer Sandbox schließt daraus, dass dort keine Session läuft (ADR 0048). Einen gewählten Pfad kennt es
+   * nicht: Danach fragt der Aufrufer die Programmsuche.
+   */
+  claudeMissing(): Promise<boolean>
   /**
    * Startet `git` aus dem PATH der Benutzerumgebung, ohne Shell und ohne Rückfrage
-   * nach Zugangsdaten. Nur die Adapter von `GitCli` und `NativeIndex` rufen das mit den
-   * Befehlen aus ADR 0016, 0017, 0020 und 0021 auf. Unter macOS zählt `/usr/bin/git` nur mit den Command Line Tools.
+   * nach Zugangsdaten. Nur die Adapter von `GitCli`, `NativeIndex` und `SandboxGit` rufen das mit den
+   * Befehlen aus ADR 0016, 0017, 0020, 0021 und 0048 auf, dazu `hooksFoldersOn` lesend für die Hook-Ordner (agent-inbox/61). Unter macOS zählt `/usr/bin/git` nur mit den Command Line Tools.
    */
   runGit(args: readonly string[], options: GitRunOptions): Promise<GitRun>
   /** Ob Claude Code die lokale Einstellungsdatei an der Wurzel des Repositorys sucht. */
@@ -66,12 +74,22 @@ export interface HostPlatform extends ClaudeProcess {
    * Was nicht gesetzt ist, fehlt.
    */
   shellVariables<Name extends string>(names: readonly Name[]): Promise<Partial<Record<Name, string>>>
+  /**
+   * Die Grundumgebung, mit der jeder Agent startet, dieselbe wie bei Claude Code (cli-aufrufe/52): unter macOS und Linux
+   * die der Login-Shell (ADR 0007), mit `terminal` dazu Farben und eine Locale; scheitert die Login-Shell, die der App.
+   */
+  agentEnvironment(terminal: boolean): Promise<Record<string, string | undefined>>
   /** Ordner mit den Einstellungen, die eine Firma für Claude Code vorgibt. */
   managedSettingsDir(): string
   /** Ordner, in dem Claude Code seine Daten ablegt. */
   claudeDir(): string
   /** Ordner, in denen die Claude-Desktop-App je Code-Session einen Datensatz ablegt. */
   desktopSessionsDirs(): string[]
+  /**
+   * Die Ordner des Standardprofils (ADR 0048): `userData`, den die App ohne `--user-data-dir` benutzt, und
+   * `sandboxes`, der Sandbox-Ordner dazu, lokal und nie im Temp-Ordner des Systems. Keiner davon muss da sein.
+   */
+  defaultProfileDirs(): { userData: AbsolutePath; sandboxes: AbsolutePath }
   /** Der Hostname dieses Rechners, so wie das System ihn nennt; für die Momentaufnahme fürs Team (kosten/09). */
   machineName(): string
   /** Befehl, den der Nutzer selbst eintippt, um Claude Code zu installieren. */

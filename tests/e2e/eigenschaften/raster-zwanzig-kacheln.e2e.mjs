@@ -104,11 +104,16 @@ nordlicht(({ openProject }) => {
       })
 
       await test.step('Vier Shells dazu: zwanzig Kacheln, vier davon Shells', async () => {
+        // Jede neue Shell ersetzt die vorige im losen Tab (app-rahmen/92); die vorige läuft weiter, ihre Kachel steht
+        // im Raster. Gezählt werden darum die Shells im Hauptprozess, im Bild steht je eine mit ihrem Terminal.
+        const keptShells = async () => (await inPage(() => window.minimap.shell.kept())).length
         for (let shell = 0; shell < 4; shell += 1) {
           await backToGrid()
           // ohne Namen: Der Knopf „Neues Terminal“ steht neben „Neue Session“ und heißt wie der Eintrag im Menü.
           await find('.new-actions button.new-terminal').click()
-          await expect(findAll('.shell-pane .stage .xterm')).toHaveCount(shell + 1)
+          await expect.poll(keptShells).toBe(shell + 1)
+          // ohne Namen: Das Terminal einer Shell hängt an Elementen ohne Namen.
+          await expect(findAll('.shell-pane .stage .xterm').filter({ visible: true })).toHaveCount(1)
         }
         await backToGrid()
         await expect.poll(async () => (await tiles()).length).toBe(20)

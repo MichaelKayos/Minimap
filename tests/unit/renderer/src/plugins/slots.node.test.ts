@@ -100,6 +100,13 @@ describe('Behälter des Rahmens (erweiterungen/05)', () => {
     expect(slotsOf([defineRendererPlugin(probe, { pages: {} })]).settingsGroups).toEqual({})
   })
 
+  it('der Stapel der Autopiloten (workflows/90): der der ersten Erweiterung, die einen bietet, als Lader', () => {
+    const load = async () => ({ default: {} })
+    const part = defineRendererPlugin(probe, { pages: {}, autopilotStack: load })
+    expect(slotsOf([defineRendererPlugin(probe, { pages: {} }), part]).autopilotStack).toBe(load)
+    expect(slotsOf([]).autopilotStack).toBeUndefined()
+  })
+
   it('ein Teil ohne Beiträge trägt nichts bei; von den Kern-Erweiterungen von heute Git und die Inbox', () => {
     expect(slotsOf([defineRendererPlugin(probe, { pages: {} })]).statusItems).toEqual([])
     expect(slotsOf([defineRendererPlugin(probe, { pages: {} })]).rightBars).toEqual([])

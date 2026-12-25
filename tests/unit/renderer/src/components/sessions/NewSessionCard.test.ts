@@ -33,7 +33,6 @@ describe('NewSessionCard ohne Claude Code (app-rahmen/32)', () => {
       primary: targets.background,
       folder: targets.direct,
       last: null,
-      direct: true,
       remember: false,
       disabled: [],
       file: null,

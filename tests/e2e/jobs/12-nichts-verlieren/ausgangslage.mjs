@@ -50,6 +50,9 @@ export function useStartState() {
     await writeFile(inProject(name), content)
   }
 
+  /** Räumt weg, was die App selbst unter `name` in der Umgebung anlegt. */
+  const cleanUp = (name) => void created.add(inProject(name))
+
   /** Legt einen leeren Ordner neben Nordlicht an, als zweite Umgebung. */
   async function makeFolder(name) {
     const folder = join(e2eRoot, name)
@@ -90,7 +93,7 @@ export function useStartState() {
   /** Eine Mitschrift, die erst eine spätere Session anlegt (etwa nach „Fortsetzen“), räumt `afterEach` mit auf. */
   const forget = (attachId) => created.add(join(e2eRoot, `eingabe-${attachId}`))
 
-  return { make, makeFolder, runInBackground, forget }
+  return { make, cleanUp, makeFolder, runInBackground, forget }
 }
 
 /**

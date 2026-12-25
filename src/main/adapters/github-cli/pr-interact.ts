@@ -1,5 +1,5 @@
 import * as v from 'valibot'
-import type { PrRemote } from '../../../shared/pr-remote'
+import { sameText, type PrRemote } from '../../../shared/pr-remote'
 import type { PullRequest } from '../../../shared/pull-requests'
 import type { PrReply } from '../../ports/pull-request-git'
 import type { GitHubCall } from './command'
@@ -19,9 +19,7 @@ const pageSchema = v.array(comment)
 // Derselbe Text vom selben Konto im selben Thread gilt auch nach verlorener Antwort als zugestellt.
 function identical(row: v.InferOutput<typeof comment>, input: Comment) {
   return (
-    row.user?.login === input.login &&
-    (row.in_reply_to_id ?? null) === input.reply &&
-    row.body.replaceAll('\r\n', '\n') === input.body.replaceAll('\r\n', '\n')
+    row.user?.login === input.login && (row.in_reply_to_id ?? null) === input.reply && sameText(row.body, input.body)
   )
 }
 
@@ -65,7 +63,7 @@ export async function pairRemote(
   if (row.state !== 'open' || row.head.repo?.full_name.toLowerCase() !== input.repository.toLowerCase())
     return { reason: 'forbidden' }
   if (!sameBranches(row, pr, input)) return { reason: 'stale' }
-  return { value: { ...pr, github: item(input.repository, row).github, approval: null } }
+  return { value: { ...pr, platform: item(input.repository, row).platform, approval: null } }
 }
 
 const changed = v.object({ body: v.string(), number: v.number() })

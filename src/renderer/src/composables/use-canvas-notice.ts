@@ -6,7 +6,9 @@ import { useMessages } from './use-i18n'
 /** Der Hinweis über einer Canvas und was jeder seiner Knöpfe tut; `close` schließt das Feld. */
 export function useCanvasNotice(canvas: ReturnType<typeof createCanvasDocument>, close: () => void) {
   const t = useMessages()
-  const notice = computed(() => noticeView(canvas.notice.value, t.value.canvas.edit))
+  const notice = computed(() =>
+    noticeView(canvas.notice.value, { ...t.value.canvas.edit, newerFormat: t.value.whiteboardInk.newerFormat })
+  )
 
   /** Was jeder Knopf im Hinweis tut; welche es gibt, bestimmt `noticeActions`. */
   const noticeButtons = computed(() => {

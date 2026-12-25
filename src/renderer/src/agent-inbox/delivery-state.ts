@@ -1,4 +1,10 @@
-import type { Delivery, DeliveryControl, DeliveryStatus } from '../../../shared/agent-inbox/delivery'
+import {
+  isProviderStop,
+  type Delivery,
+  type DeliveryControl,
+  type DeliveryStatus
+} from '../../../shared/agent-inbox/delivery'
+import { isAccountHold } from '../../../shared/cli-calls/types'
 import type { InboxThread } from './threads'
 
 const priority: readonly DeliveryStatus[] = ['uncertain', 'failed', 'awaiting_approval', 'blocked', 'running', 'queued']
@@ -19,7 +25,7 @@ export function chatDeliveryStatus(deliveries: readonly Delivery[]): DeliverySta
 
 type Action = DeliveryControl['action']
 
-// Nur die frühere, direkt gesteuerte Zustellung erlaubt Wiederholen und Abbrechen.
+// Nur die frühere, direkt gesteuerte Zustellung erlaubt Abbrechen und das Wiederholen eines Laufs.
 // Ein koordinierter Anspruch bleibt bis zur ausdrücklichen Klärung beim Empfänger.
 const legacyActions: Record<DeliveryStatus, readonly Action[]> = {
   running: ['stop'],
@@ -35,16 +41,24 @@ export function deliveryActions({ status, reason, coordinated }: Delivery): read
   if (coordinated) {
     if (status === 'awaiting_approval') return ['run']
     if (status === 'running' && !reason) return ['stop']
+    // Am Limit begann er noch nicht; der Nutzer kann trotzdem ausführen.
+    if (status === 'blocked' && reason === 'rate-limited') return ['retry']
     return []
   }
   if (status === 'awaiting_approval' && reason === 'permission-contact-unavailable') return ['cancel']
-  if (status === 'blocked' && reason === 'provider-unavailable') return ['retry', 'cancel']
+  if (status === 'blocked' && isProviderStop(reason)) return ['retry', 'cancel']
   return legacyActions[status]
 }
 
-/** Ein koordinierter Auftrag ohne Ergebnis: Der Mensch schließt ihn ab oder beauftragt neu. */
-export function needsDecision({ status, coordinated }: Delivery): boolean {
-  return coordinated === true && (status === 'failed' || status === 'uncertain')
+/**
+ * Ein koordinierter Auftrag ohne Ergebnis, einer, der hängt, oder einer, dessen Konto nicht bereit ist: Der Mensch
+ * schließt ihn ab oder beauftragt neu.
+ */
+export function needsDecision({ status, reason, coordinated, stuck }: Delivery): boolean {
+  if (!coordinated) return false
+  return (
+    status === 'failed' || status === 'uncertain' || stuck === true || (status === 'blocked' && isAccountHold(reason))
+  )
 }
 
 export function currentChainId(thread: InboxThread): string | undefined {

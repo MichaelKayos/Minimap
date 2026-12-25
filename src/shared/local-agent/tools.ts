@@ -15,14 +15,27 @@ import { MCP_REASONS } from './mcp-servers'
 /**
  * Woher ein Werkzeug kommt (G8, G12): `own` die eigenen Werkzeuge der Schleife; Minimaps eigene MCP-Werkzeuge direkt
  * im Prozess (ollama-integration/10): `extensions` (Werkzeugsatz „extensions“), `studio` (`report_result`) und
- * `mail` (Inbox-Mail über `bindMail`); `foreign-mcp` die eines fremden MCP-Servers (ollama-integration/11, G13).
+ * `mail` (Inbox-Mail über `bindMail`); `inbox` die Werkzeuge der Inbox in einem Agenten-Turn (agent-inbox/61); `foreign-mcp` die eines fremden MCP-Servers (ollama-integration/11, G13).
  */
-export type ToolSource = 'own' | 'extensions' | 'studio' | 'mail' | 'foreign-mcp'
+export type ToolSource = 'own' | 'extensions' | 'studio' | 'mail' | 'inbox' | 'foreign-mcp'
 
 /** Ob ein Aufruf vor dem Ausführen eine Freigabe braucht. Ein fremdes MCP-Werkzeug fragt immer (G13). */
 export type ToolApproval = 'none' | 'required'
 
-export const OWN_TOOL_NAMES = ['read_file', 'list_dir', 'search', 'edit_file', 'write_file'] as const
+/**
+ * Minimaps eigene Werkzeuge. Der Chat lokaler Modelle bekommt die ersten fünf (`ownTools`); `find_files`, `grep` und
+ * `view_image` gehören zu den Ordnerwerkzeugen der Agenten-Turns (`folderTools`, agent-inbox/17).
+ */
+export const OWN_TOOL_NAMES = [
+  'read_file',
+  'list_dir',
+  'search',
+  'edit_file',
+  'write_file',
+  'find_files',
+  'grep',
+  'view_image'
+] as const
 export type OwnToolName = (typeof OWN_TOOL_NAMES)[number]
 
 /**
@@ -36,6 +49,8 @@ export type OwnToolName = (typeof OWN_TOOL_NAMES)[number]
  * - `search-unavailable`: Die Textsuche läuft auf diesem Rechner nicht (kein ripgrep).
  * - `not-granted`: Die Session hat das Recht des Werkzeugs (nicht mehr), etwa keine Erweiterung im Arbeitsordner
  *   oder kein Grant des Studios (G28: wirksam ist die Schnittmenge aus Werkzeug und Session).
+ * - `protected`: Ein Agenten-Turn wollte etwas ändern, das ohne Aufsicht niemand ändert (`protected-entries.ts`).
+ * - `not-an-image`: `view_image` an einer Datei, die kein Bild ist.
  * - die Gründe eines fremden MCP-Servers (`MCP_REASONS`, ollama-integration/11).
  */
 export const TOOL_REASONS = [
@@ -49,9 +64,17 @@ export const TOOL_REASONS = [
   'no-change',
   'search-unavailable',
   'not-granted',
+  'protected',
+  'not-an-image',
   ...MCP_REASONS
 ] as const
 export type ToolReason = (typeof TOOL_REASONS)[number]
+
+/**
+ * Diese Gründe heißen in einem Agenten-Turn: Das Profil deckt den Aufruf nicht, der Turn braucht einen Menschen. Alles
+ * andere, auch eine Datei ohne Leserecht des Systems (`denied`), ist ein gewöhnlicher Fehler des Werkzeugs.
+ */
+export const FORBIDDEN_REASONS = ['outside', 'protected'] as const satisfies readonly ToolReason[]
 
 /** Die Grenzen der eigenen Werkzeuge (G14): knappe Ausgaben für kleine Modelle. */
 export const OWN_TOOL_LIMITS = {
@@ -74,17 +97,41 @@ export const OWN_TOOL_LIMITS = {
   diffContext: 3
 } as const
 
+/** Die Grenzen der Ordnerwerkzeuge (agent-inbox/17): so weit wie Read, Glob und Grep von Claude Code. */
+export const FOLDER_TOOL_LIMITS = {
+  readLines: 2000,
+  /** So viele Dateien nennt `find_files` höchstens. */
+  files: 200,
+  matches: 250,
+  matchesPerFile: 50,
+  matchLineLength: 500,
+  patternLength: 1000,
+  /** So groß darf ein Bild sein; in base64 bleibt die Antwort unter `MCP_REPLY_MAX_BYTES`. */
+  imageBytes: 2_900_000
+} as const
+
 const path = (what: string) => v.pipe(v.string(), v.maxLength(1024), v.description(what))
 const text = (what: string) => v.pipe(v.string(), v.maxLength(OWN_TOOL_LIMITS.textLength), v.description(what))
 const lineNumber = (what: string) => v.pipe(v.number(), v.integer(), v.minValue(1), v.description(what))
 
-/** Die Eingaben der eigenen Werkzeuge (G14). Pfade relativ zum Arbeitsordner, mit `/`. */
-export const ownToolInputs = {
-  read_file: v.strictObject({
+const readFileInput = (lines: number) =>
+  v.strictObject({
     path: path('File path relative to the working folder.'),
     offset: v.optional(lineNumber('First line to read, starting at 1. Default 1.')),
-    limit: v.optional(lineNumber(`Number of lines to read, at most ${OWN_TOOL_LIMITS.readLines}.`))
-  }),
+    limit: v.optional(lineNumber(`Number of lines to read, at most ${lines}.`))
+  })
+const readFileDescription = (lines: number): string =>
+  `Read a text file. Returns up to ${lines} lines, each prefixed with its line number. Use offset and limit to read further.`
+
+const pattern = (what: string) =>
+  v.pipe(v.string(), v.minLength(1), v.maxLength(FOLDER_TOOL_LIMITS.patternLength), v.description(what))
+
+const writeFileInput = (what: string) =>
+  v.strictObject({ path: path(what), content: text('Full content of the new file.') })
+
+/** Die Eingaben der eigenen Werkzeuge (G14). Pfade relativ zum Arbeitsordner, mit `/`. */
+export const ownToolInputs = {
+  read_file: readFileInput(OWN_TOOL_LIMITS.readLines),
   list_dir: v.strictObject({
     path: v.optional(path('Folder path relative to the working folder. Default: the working folder itself.'))
   }),
@@ -107,9 +154,19 @@ export const ownToolInputs = {
     ),
     new: text('Replacement text.')
   }),
-  write_file: v.strictObject({
-    path: path('Path of the new file relative to the working folder. Its folder must exist.'),
-    content: text('Full content of the new file.')
+  write_file: writeFileInput('Path of the new file relative to the working folder. Its folder must exist.'),
+  find_files: v.strictObject({
+    pattern: pattern('Glob pattern such as **/*.ts or src/**/*.{js,json}.'),
+    path: v.optional(path('Only look in this folder, relative to the working folder.'))
+  }),
+  grep: v.strictObject({
+    pattern: pattern('Regular expression (Rust syntax) to find in the lines of the files.'),
+    path: v.optional(path('Only search in this folder or file, relative to the working folder.')),
+    glob: v.optional(pattern('Only search in files that match this glob pattern, such as *.ts.')),
+    ignore_case: v.optional(v.pipe(v.boolean(), v.description('Match upper and lower case alike. Default false.')))
+  }),
+  view_image: v.strictObject({
+    path: path('Path of a PNG, JPEG, GIF or WebP file relative to the working folder.')
   })
 } as const satisfies Readonly<Record<OwnToolName, v.GenericSchema>>
 
@@ -117,13 +174,22 @@ export type OwnToolInput<N extends OwnToolName> = v.InferOutput<(typeof ownToolI
 
 /** Was die eigenen Werkzeuge dem Modell über sich sagen. */
 export const ownToolDescriptions: Readonly<Record<OwnToolName, string>> = {
-  read_file: `Read a text file. Returns up to ${OWN_TOOL_LIMITS.readLines} lines, each prefixed with its line number. Use offset and limit to read further.`,
+  read_file: readFileDescription(OWN_TOOL_LIMITS.readLines),
   list_dir: 'List the entries of one folder (one level, folders end with /). Files ignored by .gitignore are left out.',
   search: `Find an exact text (case-insensitive, not a regular expression) in the files of the working folder. Returns at most ${OWN_TOOL_LIMITS.searchMatches} matches as path:line: text.`,
   edit_file:
     'Replace text in an existing file. old must occur exactly once; include enough surrounding lines to make it unique. The user approves the change first.',
   write_file:
-    'Create a new file with the given content. Fails if the file exists; use edit_file to change it. The user approves the file first.'
+    'Create a new file with the given content. Fails if the file exists; use edit_file to change it. The user approves the file first.',
+  find_files: `Find files by name with a glob pattern. Returns at most ${FOLDER_TOOL_LIMITS.files} paths. Leaves out .git and node_modules unless path names them.`,
+  grep: `Find lines with a regular expression in the files of the working folder. Returns at most ${FOLDER_TOOL_LIMITS.matches} matches as path:line: text. Leaves out what .gitignore excludes unless path names it.`,
+  view_image: 'Look at an image file of the working folder.'
+}
+
+/** `read_file` für einen Agenten-Turn: dasselbe Werkzeug mit weiterer Grenze. */
+export const folderReadTool = {
+  input: readFileInput(FOLDER_TOOL_LIMITS.readLines),
+  description: readFileDescription(FOLDER_TOOL_LIMITS.readLines)
 }
 
 /** Der Satz eines Grunds im Katalog; ein neuer Grund ohne Text fällt beim Typprüfen auf. */
@@ -138,3 +204,14 @@ export const toolResultText = (
   result: { text: string } | { reason: ToolReason },
   text: PromptTextOf = catalogueTexts('en')
 ): string => ('reason' in result ? toolReasonMessage(result.reason, text) : result.text)
+
+/** Die Schreibwerkzeuge eines Agenten-Turns, ohne den Satz von der Freigabe (agent-inbox/61). */
+export const folderWriteDescriptions = {
+  edit_file:
+    'Replace text in an existing file. old must occur exactly once; include enough surrounding lines to make it unique.',
+  write_file:
+    'Create a new file with the given content, along with missing folders. Fails if the file exists; use edit_file to change it.'
+} as const
+
+/** `write_file` eines Agenten-Turns legt fehlende Ordner mit an; im Chat muss der Ordner da sein. */
+export const folderWriteFileInput = writeFileInput('Path of the new file relative to the working folder.')

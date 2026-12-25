@@ -2,7 +2,7 @@
 // (je Journey mit eigener attachId) und drei Dateien im Projekt. Das nachgebaute `claude attach`
 // (tests/e2e/fixtures/terminal-fixture.cjs) schreibt jede Eingabe in `eingabe-<attachId>`; die Shell
 // ist `tests/e2e/fixtures/fake-shell.cjs`.
-import { readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { sessionTitles } from '../../fixtures/fixtures.mjs'
 import { byRole, e2eRoot, find, findAll, inPage, pointer, test } from '../../support/harness.mjs'
@@ -132,6 +132,20 @@ export function useStartState({ startPage } = {}) {
 
   return { runInBackground, attachStarted }
 }
+
+const scratch = join(project, '.scratch')
+/** Das Feature Alpha unter `.scratch/` mit dem Ticket „Zwei“, das die Session `sessionId` nennt; vor `openProject()`. */
+export async function ticketWithSession(sessionId) {
+  const issues = join(scratch, 'alpha', 'issues')
+  await mkdir(issues, { recursive: true })
+  await writeFile(join(scratch, 'alpha', 'spec.md'), '# Alpha\n')
+  await writeFile(
+    join(issues, '02-zwei.md'),
+    `---\nsessions: ["${sessionId}"]\n---\n# 02: Zwei\n\n**Status:** ready-for-agent\n`
+  )
+}
+/** Entfernt, was `ticketWithSession` angelegt hat. */
+export const removeTickets = () => rm(scratch, { recursive: true, force: true })
 
 function writeFiles() {
   return Promise.all(Object.entries(files).map(([name, text]) => writeFile(join(project, name), text)))

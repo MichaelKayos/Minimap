@@ -2,11 +2,11 @@
 import { computed, ref } from 'vue'
 import { agentAccents, type InboxLabel } from '../../../../shared/agent-inbox/view-memory'
 import { useInboxViewStore } from '../../stores/inbox-view'
-import { useMessages } from '../../composables/use-i18n'
+import { useInboxProfileMessages } from '../../composables/use-inbox-profile-messages'
 import AppIcon from '../ui/AppIcon.vue'
 const props = defineProps<{ thread: string }>()
 const memory = useInboxViewStore()
-const t = useMessages()
+const t = useInboxProfileMessages()
 const name = ref('')
 const accent = ref<NonNullable<InboxLabel['accent']>>('neutral')
 const labels = computed(() => memory.state.labels?.[props.thread] ?? [])

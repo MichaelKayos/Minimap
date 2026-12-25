@@ -10,6 +10,7 @@ import type { AppCommands } from '../ports/menu-host'
 import type { PtyPort } from '../ports/pty'
 import type { AppWindows } from '../windows'
 import type { WindowRegistry } from '../ports/window-registry'
+import type { SandboxOrphans } from '../sandbox'
 import type { AppLanguage } from '../i18n'
 import type { MenuParts } from '../menu'
 import type { AppParts } from './app-parts'
@@ -43,6 +44,8 @@ interface ReadyParts {
   windows: Pick<AppWindows, 'showStartWindow' | 'bringAppToFront' | 'hasVisibleWindow'>
   registry: Pick<WindowRegistry, 'startPage' | 'pages'>
   startupStatus: Pick<ReturnType<typeof composeStartupStatus>, 'start'>
+  /** Sandboxes aus einem früheren Lauf (sandbox-projekt/06). */
+  orphans: Pick<SandboxOrphans, 'start'>
   quitting: { isQuitting(): boolean }
 }
 
@@ -86,6 +89,8 @@ export function startWhenReady(
       ready.startReport.window(registry.startPage()?.pageId)
       // Nach dem ersten Fenster: Es lädt seine Projekte, während die Anbieter antworten.
       ready.startupStatus.start()
+      // Nicht abgewartet. Zuletzt angemeldet, beim Beenden also zuerst zu Ende: Danach löscht das Beenden selbst.
+      own(ready.orphans.start())
       // Erst nach „bereit“: Wer die App über das Dock aktiviert (macOS), bekommt die Startseite
       // oder, sind alle Fenster verborgen, das zuletzt benutzte (app-rahmen/79).
       ready.on('activate', () => {

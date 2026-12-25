@@ -1,6 +1,7 @@
-import { caller, inheritedEnd } from './family'
+import { caller, inheritedEnd, openCalls } from './family'
 import { testGraph } from './service-test'
-import { readDecision, readDecisionId } from '../../../shared/workflows/decision'
+import { humanQuestion, readFactsMarker } from '../../../shared/workflows/facts'
+import { decisionEvidence, readDecision, readDecisionId } from '../../../shared/workflows/decision'
 import type { AbsolutePath } from '../../../shared/brands'
 import {
   startWorkflow,
@@ -19,6 +20,7 @@ import {
   type HoldReason
 } from '../../../shared/workflows/journal'
 import type { Intervention } from '../../../shared/workflows/intercept'
+import type { RunHalt } from '../../../shared/workflows/halt'
 import type { WorkflowDefinition } from '../../../shared/workflows/model'
 import type { WorkflowProfile } from '../../ports/workflow-profile'
 import type { EventSink } from '../../ports/event-sink'
@@ -33,9 +35,30 @@ interface Options {
 }
 type Step =
   | EngineEvent
+  | { kind: 'pause'; halt: RunHalt }
   | { kind: 'blocked'; blockedBy: HoldReason; invocationId: number }
   | { kind: 'start' | 'restart' | 'fork' | 'recover' | 'intercepted' }
-type Origin = Pick<WorkflowRun, 'definition' | 'source' | 'approved' | 'occurrence' | 'testNodeId' | 'review'>
+type Origin = Pick<
+  WorkflowRun,
+  'definition' | 'source' | 'approved' | 'occurrence' | 'testNodeId' | 'review' | 'pull' | 'unattended'
+>
+/** Was ein Lauf von seiner Aktivierung oder seinem Aufrufer übernimmt (workflows/74). */
+type Inherited = Pick<WorkflowRun, 'pull' | 'unattended'>
+
+/** Was ein neuer Lauf außer Definition und Kennung mitbekommt; `source` nennt den Aufrufer. */
+interface StartOptions extends Pick<Origin, 'approved' | 'source' | 'occurrence' | 'review'>, Inherited {
+  values?: EngineValues | undefined
+  limits?: Partial<EngineLimits> | undefined
+  gate?: RunGate | undefined
+}
+
+/**
+ * Neu starten und abzweigen tut ein Mensch: Der Lauf bleibt am Pull Request und in demselben Worktree, seine Sessions
+ * fragen aber wieder nach.
+ */
+function byHand({ pull, runId }: WorkflowRun): Inherited {
+  return pull ? { pull: { ...pull, owner: pull.owner ?? runId } } : {}
+}
 
 /**
  * Was die Eingreifer vor dem Lauf sagten (architecture/136): ihre Einträge fürs Journal, und ob sie ihn anhielten
@@ -47,12 +70,12 @@ export interface RunGate {
   limits?: Partial<EngineLimits> | undefined
 }
 
-/** Nur die belegte Auswahl und die geprüfte Ziel-ID, nie den Freitext übernehmen. */
+/** Die belegte Auswahl, die geprüfte Ziel-ID und der Grund; Geheimnisse darin weist die Ablage ab (workflows/65). */
 function resolution(
   origin: Origin,
   prior: WorkflowCheckpoint[],
   step: Step
-): Pick<WorkflowCheckpoint, 'decision' | 'targetId'> {
+): Pick<WorkflowCheckpoint, 'decision' | 'targetId' | 'evidence'> {
   if (step.kind === 'revise' || step.kind === 'compensate') return { targetId: step.targetId }
   if (step.kind !== 'answer') return {}
   const pending = prior.at(-1)?.state.pending.find((p) => p.invocationId === step.invocationId)
@@ -67,8 +90,9 @@ function resolution(
   const run = { ...origin, runId: step.runId, checkpoints: prior }
   const result = readDecision(run, node, step.questionId, step.answer)
   if (!result) return {}
-  if (result.kind === 'revise') return { decision: 'revise', targetId: result.targetId }
-  return { decision: result.kind === 'complete' ? 'accept' : 'reject' }
+  const evidence = decisionEvidence(step.answer)
+  if (result.kind === 'revise') return { decision: 'revise', targetId: result.targetId, evidence }
+  return { decision: result.kind === 'complete' ? 'accept' : 'reject', evidence }
 }
 function record(
   origin: Origin,
@@ -80,12 +104,12 @@ function record(
 ): Change {
   if ('reason' in transition) return transition
   const { state, commands } = transition
-  // Freitext einer Antwort geht nur an den Empfänger. Im Journal reicht die Zuordnung.
   const checkpoint: WorkflowCheckpoint = {
     sequence: prior.length + 1,
     at,
     kind: step.kind,
     blockedBy: step.kind === 'blocked' ? step.blockedBy : undefined,
+    halt: 'halt' in step ? step.halt : undefined,
     ...(interventions.length ? { interventions } : {}),
     state,
     issued: commands.map((cmd) => cmd.invocationId),
@@ -102,6 +126,8 @@ function record(
       occurrence: origin.occurrence,
       review: origin.review,
       testNodeId: origin.testNodeId,
+      pull: origin.pull,
+      unattended: origin.unattended,
       runId: state.runId,
       checkpoints: [...prior, checkpoint]
     },
@@ -109,9 +135,13 @@ function record(
   }
 }
 
-/** Abgleich statt Wiederholung. Auch eine Abzweigung übernimmt keinen laufenden Schreiber. */
-function uncertain(previous: EngineState, runId: string): EngineState {
+/**
+ * Abgleich statt Wiederholung. Auch eine Abzweigung übernimmt keinen laufenden Schreiber. Die Aufträge in `open` sind
+ * belegt, weil ihr aufgerufener Lauf im Journal weitergeht (workflows/66).
+ */
+function uncertain(previous: EngineState, runId: string, open: ReadonlySet<number> = new Set()): EngineState {
   const pending = previous.pending.map((p) => {
+    if (open.has(p.invocationId)) return p
     if (p.status === 'running' || (p.status === 'waiting' && runId !== previous.runId)) {
       return { ...p, runId, questionId: undefined, status: 'unknown' as const }
     }
@@ -176,16 +206,11 @@ export function createWorkflowRuns(data: WorkflowProfile, environment: AbsoluteP
   function start(
     definition: WorkflowDefinition,
     runId: string,
-    values?: EngineValues,
-    limits?: Partial<EngineLimits>,
-    approved?: WorkflowRun['approved'],
-    source?: WorkflowRun['source'],
-    occurrence?: WorkflowRun['occurrence'],
-    review?: WorkflowRun['review'],
-    gate?: RunGate
+    { values, limits, source, gate, ...begun }: StartOptions = {}
   ): Change {
     if (!definition.version || definition.settings?.['archived'] === true) return { reason: 'invalidDefinition' }
-    const origin = { definition, approved, source: source && { ...source, kind: 'call' as const }, occurrence, review }
+    const called = source && { ...source, kind: 'call' as const }
+    const origin = { definition, source: called, ...begun }
     const bounded = { ...limits, ...gate?.limits }
     if (gate?.hold) return hold(origin, [], runId, values ?? {}, bounded, gate)
     const transition = startWorkflow(definition, runId, values, bounded)
@@ -229,15 +254,16 @@ export function createWorkflowRuns(data: WorkflowProfile, environment: AbsoluteP
   function recover(runId: string, expected: number): Change {
     const last = latest(runId, expected)
     if ('reason' in last) return last
+    const listed = storage.list()
+    if ('reason' in listed) return listed
     if (caller(last.run) && !['stopped', 'cancelled', 'completed'].includes(last.state.status)) {
-      const listed = storage.list()
-      if ('reason' in listed) return listed
       const end = inheritedEnd(last.run, listed.runs)
       if (end) return apply({ kind: end, runId, revision: last.state.revision }, expected)
     }
-    if (intercepted(last.run) || !last.state.pending.some((p) => p.status === 'running'))
+    const open = openCalls(last.run, listed.runs)
+    if (intercepted(last.run) || !last.state.pending.some((p) => p.status === 'running' && !open.has(p.invocationId)))
       return { run: last.run, commands: [] }
-    const state = uncertain(last.state, runId)
+    const state = uncertain(last.state, runId, open)
     return storage.commit(
       record(last.run, last.run.checkpoints, now(), { kind: 'recover' }, { state, commands: [] }),
       expected
@@ -251,7 +277,8 @@ export function createWorkflowRuns(data: WorkflowProfile, environment: AbsoluteP
     const origin = {
       definition: last.run.definition,
       approved: last.run.approved,
-      source: { runId, sequence: expected, kind: 'restart' as const }
+      source: { runId, sequence: expected, kind: 'restart' as const },
+      ...byHand(last.run)
     }
     const { initial, limits } = last.state
     if (gate?.hold) return hold(origin, [], newRunId, initial, { ...limits, ...gate.limits }, gate)
@@ -283,7 +310,8 @@ export function createWorkflowRuns(data: WorkflowProfile, environment: AbsoluteP
     const origin = {
       definition: parent.run.definition,
       approved: parent.run.approved,
-      source: { runId, sequence, kind: 'fork' as const }
+      source: { runId, sequence, kind: 'fork' as const },
+      ...byHand(parent.run)
     }
     if (gate?.hold) return hold(origin, [], newRunId, state.initial, state.limits, gate)
     return storage.commit(record(origin, [], now(), { kind: 'fork' }, { state, commands: [] }, gate?.interventions), 0)
@@ -316,6 +344,32 @@ export function createWorkflowRuns(data: WorkflowProfile, environment: AbsoluteP
     return storage.commit(record(run, run.checkpoints, now(), { kind }, transition, gate.interventions), expected)
   }
 
+  /** Pausiert den Lauf für einen Halt oder schreibt dessen nächste Phase (workflows/84). */
+  function halt(runId: string, expected: number, halt: RunHalt): Change {
+    const last = latest(runId, expected)
+    if ('reason' in last) return last
+    const { run, state } = last
+    const paused = advanceWorkflow(run.definition, state, { kind: 'pause', runId, revision: state.revision })
+    return storage.commit(record(run, run.checkpoints, now(), { kind: 'pause', halt }, paused), expected)
+  }
+
+  /**
+   * Nach einem gescheiterten Halt (workflows/84): Der Auftrag wartet auf einen Menschen, mit dem Grund. Geprüfte
+   * Bedingungen werden dieselbe Frage an ihn (`humanQuestion`).
+   */
+  function needHuman(runId: string, expected: number, invocationId: number, blockedBy: HoldReason): Change {
+    const last = latest(runId, expected)
+    if ('reason' in last) return last
+    const state = structuredClone(last.state)
+    const pending = state.pending.find((p) => p.invocationId === invocationId)
+    if (pending?.status !== 'waiting') return { reason: 'stale' }
+    const facts = readFactsMarker(pending.questionId)
+    if (facts) pending.questionId = humanQuestion({ ...facts, invocationId })
+    state.status = 'blocked'
+    const step: Step = { kind: 'blocked', invocationId, blockedBy }
+    return storage.commit(record(last.run, last.run.checkpoints, now(), step, { state, commands: [] }), expected)
+  }
+
   function block(
     runId: string,
     expected: number,
@@ -334,7 +388,9 @@ export function createWorkflowRuns(data: WorkflowProfile, environment: AbsoluteP
     const node = last.run.definition.nodes.find((n) => n.id === pending.nodeId)
     if (source?.questionId && !node?.settings?.['wait']) {
       pending.status = 'waiting'
-      pending.questionId = source.questionId
+      // Geprüfte Bedingungen (workflows/73) brauchen dann einen Menschen: Der Takt fragte sonst alle paar Sekunden neu.
+      const facts = readFactsMarker(source.questionId)
+      pending.questionId = facts ? humanQuestion({ ...facts, invocationId }) : source.questionId
     } else pending.status = 'failed'
     state.status = 'blocked'
     const step: Step = { kind: 'blocked', invocationId, blockedBy }
@@ -347,6 +403,8 @@ export function createWorkflowRuns(data: WorkflowProfile, environment: AbsoluteP
     start,
     test,
     hold: block,
+    halt,
+    needHuman,
     apply,
     recover,
     restart,

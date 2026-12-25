@@ -9,6 +9,7 @@ import { useDialogsStore } from '@src/renderer/src/stores/dialogs'
 import { useDragStore } from '@src/renderer/src/stores/drag'
 import { useEntryMenuStore } from '@src/renderer/src/stores/entry-menu'
 import { useViewStore } from '@src/renderer/src/stores/view'
+import { useViewPanesStore } from '@src/renderer/src/stores/view-panes'
 import { paneNumber } from '@src/shared/pane'
 import { useNoticesStore } from '@src/renderer/src/stores/notices'
 import { useSessionMenuStore } from '@src/renderer/src/stores/session-menu'
@@ -31,6 +32,7 @@ let dialogs: ReturnType<typeof useDialogsStore>
 let drag: ReturnType<typeof useDragStore>
 let entryMenu: ReturnType<typeof useEntryMenuStore>
 let mainView: ReturnType<typeof useViewStore>
+let mainViewPanes: ReturnType<typeof useViewPanesStore>
 let notices: ReturnType<typeof useNoticesStore>
 let sessionMenu: ReturnType<typeof useSessionMenuStore>
 
@@ -64,6 +66,7 @@ beforeEach(() => {
   drag = useDragStore()
   entryMenu = useEntryMenuStore()
   mainView = useViewStore()
+  mainViewPanes = useViewPanesStore()
   notices = useNoticesStore()
   sessionMenu = useSessionMenuStore()
 })
@@ -89,7 +92,7 @@ describe('Zurück ins Raster aus der Teilung', () => {
     expect(mainView.activeTerminal).toBeUndefined()
     expect(mainView.activeFile).toBeUndefined()
     expect(mainView.layout).toBeUndefined()
-    expect(mainView.arrangementPanes).toHaveLength(2)
+    expect(mainViewPanes.arrangementPanes).toHaveLength(2)
     // Die Kachel zeigt das Terminal weiter.
     expect(store.openIds).toEqual(['a'])
 
@@ -350,7 +353,7 @@ describe('„In Session einfügen“ für die aktive Session', () => {
     expect(second).toHaveBeenCalledWith('x')
     expect(first).not.toHaveBeenCalled()
 
-    mainView.activate(base()?.id)
+    mainViewPanes.activate(base()?.id)
     entryMenu.insertText('y')
     expect(first).toHaveBeenCalledWith('y')
   })
@@ -483,24 +486,24 @@ describe('Feld an der Kopfzeile verschieben (app-rahmen/40)', () => {
 
   it('der Beginn des Ziehens stellt zuerst die Anordnung wieder her', async () => {
     await twoPanes()
-    mainView.toggleMaximized('p2')
-    expect(mainView.maximized).toBe('p2')
+    mainViewPanes.toggleMaximized('p2')
+    expect(mainViewPanes.maximized).toBe('p2')
     paneDragStarted('p2')
-    expect(mainView.maximized).toBeUndefined()
+    expect(mainViewPanes.maximized).toBeUndefined()
     expect(mainView.panes).toHaveLength(2)
   })
 
   it('stellt nach Abbruch das vergrößerte Feld wieder her und lässt es nach einem Verschieben normal', async () => {
     await twoPanes()
-    mainView.toggleMaximized('p2')
+    mainViewPanes.toggleMaximized('p2')
     paneDragStarted('p2')
     drag.fileDragEnded()
-    expect(mainView.maximized).toBe('p2')
+    expect(mainViewPanes.maximized).toBe('p2')
     expect(mainView.activePane).toBe('p2')
 
     paneDragStarted('p2')
     drag.dropAtEdge({ pane: 'p1', edge: 'left' }, { pane: 'p2' })
-    expect(mainView.maximized).toBeUndefined()
+    expect(mainViewPanes.maximized).toBeUndefined()
     expect(mainView.activePane).toBe('p2')
     expect(mainView.panes[0]?.id).toBe('p2')
   })

@@ -30,6 +30,7 @@ const fields = schemaOf<EnvironmentFields>()(
       architecture: docPath
     }),
     backlog: text(LIMITS.path),
+    whiteboards: v.exactOptional(text(LIMITS.path)),
     setup: v.pipe(v.array(v.pipe(v.string(), v.maxLength(LIMITS.text))), v.maxLength(LIMITS.setup))
   })
 )

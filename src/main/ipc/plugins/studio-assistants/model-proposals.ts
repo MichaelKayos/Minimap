@@ -53,10 +53,14 @@ export async function proposeModel(
   signal: AbortSignal,
   current: () => boolean
 ) {
-  const resolve = () => parts.providers?.resolve(target.instanceId)?.native?.review
+  // Das Standardkonto des Ordners, eines für den ganzen Vorschlag (mehrere-konten/08).
+  const account = parts.accounts ? parts.accounts.of(root) : target.instanceId
+  if (!account) return unavailable
+  const use = { ...target, instanceId: account }
+  const resolve = () => parts.providers?.resolve(account)?.native?.review
   const review = resolve()
   if (!review) return unavailable
-  const allowed = () => current() && !signal.aborted && resolve() === review && !!parts.policy?.allows(root, target)
+  const allowed = () => current() && !signal.aborted && resolve() === review && !!parts.policy?.allows(root, use)
   if (!allowed()) return denied
   const data = JSON.stringify({ idea: input.idea, revision: input.revision, types: input.types })
   if (hasCredentials(data)) return sensitive

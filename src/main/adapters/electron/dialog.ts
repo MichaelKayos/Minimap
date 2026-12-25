@@ -34,7 +34,10 @@ export function electronDialog(windowOfPage: (page: WindowConnection) => BaseWin
       const path = await choose(windowOf(page), { properties: ['openFile'], filters: [filter] })
       return path === null ? null : absolutePath(path)
     },
-    chooseFolder: (page) => choose(windowOf(page), { properties: ['openDirectory', 'createDirectory'] }),
+    chooseFolder: (page, { hidden } = { hidden: false }) =>
+      choose(windowOf(page), {
+        properties: ['openDirectory', 'createDirectory', ...(hidden ? (['showHiddenFiles'] as const) : [])]
+      }),
 
     async chooseSaveFile(page, { suggestedName, extension }) {
       const options: SaveDialogOptions = {

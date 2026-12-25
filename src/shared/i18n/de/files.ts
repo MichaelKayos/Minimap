@@ -222,6 +222,8 @@ export const files = {
     keepMine: 'Meine Fassung behalten',
     saveFailed: (reason: string) => `Das Speichern ist fehlgeschlagen: ${reason}`,
     unsaved: (name: string) => `„${name}“ hat ungespeicherte Änderungen.`,
+    unsavedMany: (names: readonly string[]) =>
+      `${names.map((name) => `„${name}“`).join(', ')} haben ungespeicherte Änderungen.`,
     unsavedDetail: 'Speichern oder verwerfen?',
     changedOutside: (name: string) => `„${name}“ wurde außerhalb geändert.`,
     changedOutsideDetail: 'Speichern überschreibt die Änderungen von außen.',
@@ -235,23 +237,20 @@ export const files = {
   comparison,
   markdown,
   reading: {
-    /** Der Ort, am Anfang des Bereichs über dem Verlauf. Kein Statuswort: „läuft“ ist ein Status. */
+    /** Unter dem Verlauf, an der Stelle des Eingabefelds; darunter der Ort. */
+    readOnly: 'Nur lesen',
     place: {
       terminal: 'Im Terminal',
       desktop: 'In der Claude-Desktop-App',
-      vscode: 'In VS Code'
+      vscode: 'In VS Code',
+      background: 'Im Hintergrund',
+      ended: 'Beendet'
     },
-    /** Was die App hier kann, solange die Session woanders läuft. */
-    readOnly: 'Du liest mit, schreiben geht nur dort.',
-    howTakeOver: 'Wie übernehmen?',
-    /** Um `<code>/bg</code>` herum. */
-    takeOverBefore: 'Tippe im Terminal',
-    takeOverAfter:
-      'oder drücke dort bei leerer Eingabe ←. Danach erscheint die Session hier von selbst, als dieselbe Session.',
-    /** Nach `<code>/bg</code>` im Knopf. */
-    copy: 'kopieren',
+    /** Nach `<code>/bg</code>`, statt des Orts. */
     copied: 'Kopiert. Füge es im Terminal ein.',
-    /** Am Ende des Verlaufs, nach dem Wort für *braucht dich*. */
+    /** Über einer offenen Frage am Ende des Verlaufs. */
+    questions: (count: number): string => (count === 1 ? 'Frage' : 'Fragen'),
+    /** Darunter: Minimap zeigt sie nur. */
     answerThere: 'Antworte dort, wo sie läuft.',
     toEnd: 'Zum Ende',
     /** Eine Zeile eingeklappter Werkzeug-Aufrufe. */

@@ -10,10 +10,16 @@ import { describe, expect, it } from 'vitest'
 
 /**
  * Was der Build neben dem Hauptprozess ablegt und der Hauptprozess lädt: der Ordner der Oberfläche (security/06), der
- * Preload, der Einstieg des Erweiterungs-Host-Prozesses (erweiterungen/12, `mainInputs` in electron.vite.config.ts)
- * und das Hauptbündel selbst, mit dem Electron beim Entwickeln die MCP-Prozesse startet (Spec-Review P1-9).
+ * Preload, die Handyseite (remote-control/03, vite.config.phone.ts), der Einstieg des Erweiterungs-Host-Prozesses
+ * (erweiterungen/12, `mainInputs` in electron.vite.config.ts) und das Hauptbündel selbst, mit dem Electron beim Entwickeln die MCP-Prozesse startet (Spec-Review P1-9).
  */
-const BUILD_FILES = ['out/renderer', 'out/preload/index.cjs', 'out/main/extension-host.js', 'out/main/index.js']
+const BUILD_FILES = [
+  'out/renderer',
+  'out/phone',
+  'out/preload/index.cjs',
+  'out/main/extension-host.js',
+  'out/main/index.js'
+]
 
 const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as { main: string }
 const bundleDir = resolve(dirname(pkg.main))

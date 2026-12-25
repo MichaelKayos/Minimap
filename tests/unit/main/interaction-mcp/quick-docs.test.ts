@@ -69,7 +69,7 @@ describe('Typauskunft über MCP', () => {
   it('get_capabilities nennt die Typen mit Handler und die Fassung der Doku', async () => {
     const agent = await harness.agent()
     const capabilities = (await agent.call('get_capabilities')).structured
-    expect(capabilities).toMatchObject({ docs: 25, contentTypes: ['custom', ...QUICK_TYPE_NAMES] })
+    expect(capabilities).toMatchObject({ docs: 26, contentTypes: ['custom', ...QUICK_TYPE_NAMES] })
     for (const type of QUICK_TYPE_NAMES)
       expect((await agent.call('get_docs', { path: `quick/${type}` })).isError, type).toBe(false)
   })

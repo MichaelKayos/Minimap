@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import FilePreviewBar from '@src/renderer/src/components/preview/FilePreviewBar.vue'
 import TicketCopyPreview from '@src/renderer/src/components/preview/TicketCopyPreview.vue'
 import { useViewStore } from '@src/renderer/src/stores/view'
+import { useViewOpenStore } from '@src/renderer/src/stores/view-open'
 import { useWorktreeFilesStore } from '@src/renderer/src/stores/worktree-files'
 import type { WorktreeDiffTarget } from '@src/shared/git/worktree-diff'
 import { mountWithApp } from '@tests/unit/mount'
@@ -48,7 +49,7 @@ describe('„Diff“ in der Vorschau', () => {
     await button.trigger('click')
     await flushPromises()
     expect(view.active?.content).toEqual({ kind: 'worktreeDiff', target: diff })
-    view.closeOverlay(view.activePane!)
+    useViewOpenStore().closeOverlay(view.activePane!)
     await flushPromises()
     expect(view.activeFile).toBe('src/a.ts')
   })

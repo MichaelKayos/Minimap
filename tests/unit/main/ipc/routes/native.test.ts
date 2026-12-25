@@ -3,6 +3,7 @@ import { native } from '@src/shared/contract/native'
 import { nativeAppData } from '@tests/fakes/native-app-data'
 import { setup, page } from './native-harness'
 import { parse } from 'valibot'
+import { sid } from '@tests/fakes/session-id'
 import { absolutePath } from '@src/shared/brands'
 import { actionId as actionIdSchema } from '@src/shared/sessions/native-values'
 describe('Native Sessions am Router', () => {
@@ -16,6 +17,8 @@ describe('Native Sessions am Router', () => {
     expect(targets.find((target) => target.id === first.sessionId)?.providerId).toBe('fake')
     expect(targets.find((target) => target.id === sessionId)?.providerId).toBe('claude')
     expect(sessions.claudeIds()).toEqual([sessionId])
+    // Führt die App die Session eines weiteren Kontos unter eigenem Namen, gilt die Sperre diesem (mehrere-konten/03).
+    expect(sessions.claudeIds((account, id) => sid(account + id))).toEqual(['claude' + sessionId])
     sessions.dispose()
     const next = setup('complete', data)
     const wrong = vi.spyOn(next.provider, 'resume')
@@ -59,9 +62,7 @@ describe('Native Sessions am Router', () => {
     expect(await call(native.deleteHistory, id, other)).toEqual({ reason: 'missing' })
     expect(await call(native.deleteHistory, id, a)).toEqual({ reason: 'busy' })
     send(native.unsubscribe, id, b)
-    vi.spyOn(data, 'update').mockImplementationOnce(() => {
-      throw Error('Speicher')
-    })
+    vi.spyOn(data, 'update').mockReturnValueOnce({ ok: false, reason: 'io' })
     expect(await call(native.deleteHistory, id, a)).toEqual({ reason: 'storage' })
     expect(await call(native.deleteHistory, id, a)).toEqual({ value: true })
     expect(close).toHaveBeenCalledOnce()
@@ -71,7 +72,7 @@ describe('Native Sessions am Router', () => {
     const { a, data, open } = setup()
     const { sessionId } = await open()
     const again = setup('wait', data)
-    vi.spyOn(data, 'readChecked')
+    vi.spyOn(data, 'read')
       .mockReturnValueOnce({ ok: false, reason: 'corrupt' })
       .mockReturnValueOnce({ ok: false, reason: 'unsupported-version' })
     expect(await again.call(native.overview, undefined, a)).toMatchObject({ reason: 'corrupt' })
@@ -333,5 +334,5 @@ it('liefert die Erlaubnis für die Session nur mit dem Snapshot aus dem Speicher
   vi.spyOn(found.value, 'grants').mockReturnValue([{ kind: 'file' }])
   expect(await call(native.snapshot, draft.sessionId, a)).toMatchObject({ value: { grants: [{ kind: 'file' }] } })
   expect(await call(native.snapshot, draft.sessionId, b)).toMatchObject({ value: { grants: [{ kind: 'file' }] } })
-  expect(JSON.stringify(data.readChecked('native-sessions.json'))).not.toMatch(/grant/i)
+  expect(JSON.stringify(data.read('native-sessions.json'))).not.toMatch(/grant/i)
 })

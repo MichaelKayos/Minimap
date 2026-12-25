@@ -3,7 +3,7 @@ import { expect, it, vi } from 'vitest'
 import { createCliCalls } from '@src/main/cli-calls'
 import type { AgentCli } from '@src/main/ports/agent-cli'
 import type { ClaudeProcess } from '@src/main/ports/claude-cli'
-import { cliCallsOn, pipeOnly } from '@tests/fakes/cli-calls'
+import { cliCallsOn, pipeOnly, terminalCommand } from '@tests/fakes/cli-calls'
 
 const options = { cwd: '/repo', deadline: Date.now() + 1000, signal: new AbortController().signal }
 const request = {
@@ -18,7 +18,7 @@ it('startet den zusammengesetzten Aufruf über den Port, mit Zusatzvariablen und
   })
   const stdout = vi.fn()
   const overrides = { env: [{ name: 'HTTPS_PROXY', value: 'http://127.0.0.1:3128' }] }
-  const result = await createCliCalls(pipeOnly(spawn)).start('claude.chat', { ...request, overrides }, options, stdout)
+  const result = await createCliCalls(pipeOnly(spawn), () => overrides).start('claude.chat', request, options, stdout)
   expect(result).toEqual({ exitCode: 0, stderr: '' })
   expect(stdout).toHaveBeenCalledWith('ausgabe')
   const [plan, given] = spawn.mock.calls[0]!
@@ -30,8 +30,8 @@ it('startet den zusammengesetzten Aufruf über den Port, mit Zusatzvariablen und
 it('gibt den Grund der Zusammensetzung zurück und startet dann nichts', async () => {
   const spawn = vi.fn<AgentCli['spawn']>()
   const calls = createCliCalls(pipeOnly(spawn))
-  const locked = { ...request, overrides: { env: [{ name: 'MINIMAP_AGENT_TOKEN', value: 'mma_x' }] } }
-  expect(await calls.start('claude.chat', locked, options, () => {})).toEqual({ reason: 'flag-locked' })
+  const locked = createCliCalls(pipeOnly(spawn), () => ({ env: [{ name: 'MINIMAP_AGENT_TOKEN', value: 'mma_x' }] }))
+  expect(await locked.start('claude.chat', request, options, () => {})).toEqual({ reason: 'flag-locked' })
   expect(await calls.start('codex.chat', request, options, () => {})).toEqual({ reason: 'path-unsupported' })
   expect(spawn).not.toHaveBeenCalled()
 })
@@ -65,7 +65,7 @@ it('startet je Art über den passenden Weg des Ports: Pipes, einmal ausgeführt 
     { cwd: '/w', timing: 'bg' }
   )
   expect(runClaude).toHaveBeenLastCalledWith(['--bg'], { cwd: '/w', timing: 'bg', env })
-  expect(calls.terminal('claude.terminal', attach)).toEqual({
+  expect(await terminalCommand(calls, attach)).toEqual({
     file: 'claude',
     args: ['attach', '0b2bcfa8'],
     env: { PATH: '/bin' },
@@ -77,7 +77,8 @@ it('startet je Art über den passenden Weg des Ports: Pipes, einmal ausgeführt 
   expect(await calls.start('claude.terminal', attach, options, () => {})).toEqual(refused)
   expect(await calls.start('claude.sessions', version, options, () => {})).toEqual(refused)
   expect(await calls.run('claude.probe', version)).toEqual(refused)
-  expect(calls.terminal('claude.sessions', version)).toEqual(refused)
+  const sessions = await calls.prepare('claude.sessions', version)
+  expect('reason' in sessions ? sessions : calls.terminal(sessions)).toEqual(refused)
   expect(printClaude).toHaveBeenCalledTimes(1)
   expect(runClaude).toHaveBeenCalledTimes(2)
   expect(claudeTerminal).toHaveBeenCalledTimes(1)
@@ -105,7 +106,7 @@ it('füllt gespeicherte Zusatzargumente und Zusatzvariablen mit dem Kontext des 
   await calls.run('claude.background', started, { cwd: '/w' })
   expect(runClaude.mock.calls[0]![0]).toEqual(expect.arrayContaining(['--add-dir', '/projekte/minimap/docs']))
   expect(runClaude.mock.calls[0]![1]).toMatchObject({ env: { ORT: 'minimap {{ticket-titel}}' } })
-  const command = calls.terminal('claude.terminal', started)
+  const command = await terminalCommand(calls, started)
   expect('args' in command && command.args).toEqual(expect.arrayContaining(['--add-dir', '/projekte/minimap/docs']))
 })
 

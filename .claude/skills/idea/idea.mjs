@@ -5,7 +5,7 @@ import { parseArgs } from 'node:util'
 import { randomUUID } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import * as v from 'valibot'
-import { newMeta, parseRecord, renderRecord } from '../../../scripts/lib/pr-record.mjs'
+import { emptyDescription, newMeta, parseRecord, renderRecord } from '../../../scripts/lib/pr-record.mjs'
 import { parseWorktrees, worktreeFolder } from '../../../scripts/lib/worktree-plan.mjs'
 import { board, inside, line, read } from './board.mjs'
 import { value, withContexts } from './context.mjs'
@@ -13,6 +13,7 @@ import { value, withContexts } from './context.mjs'
 const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8', windowsHide: true }).trim()
 const trees = () => parseWorktrees(git('.', '-c', 'core.quotePath=false', 'worktree', 'list', '--porcelain'))
 const records = '.minimap/pull-requests'
+const template = fileURLToPath(new URL('../../../PULL_REQUEST_TEMPLATE.md', import.meta.url))
 const slug = v.pipe(v.string(), v.regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/), v.maxLength(70))
 
 function studioIdeas(root) {
@@ -79,8 +80,9 @@ function append(text, heading, lines) {
   if (!fresh.length) return text
   const label = '## ' + heading
   const body = fresh.join('\n')
-  const re = new RegExp('^' + label + '[ \\t]*$', 'm')
-  if (re.test(text)) return text.replace(re, () => label + '\n\n' + body)
+  // Ein eingeklappter Abschnitt nimmt die Zeilen innen auf, unter seiner Zusammenfassung.
+  const re = new RegExp('^' + label + '[ \\t]*$(?:\\n\\n<details>\\n<summary>.*</summary>$)?', 'm')
+  if (re.test(text)) return text.replace(re, (head) => head.trimEnd() + '\n\n' + body)
   const pos = text.search(/^## (Kommentare|Übergaben)|^<!-- minimap-pr:/m)
   if (pos < 0) return text.trimEnd() + '\n\n' + label + '\n\n' + body + '\n'
   return text.slice(0, pos) + label + '\n\n' + body + '\n\n' + text.slice(pos)
@@ -137,15 +139,7 @@ async function setup(contexts, root, state, input) {
   const tickets = plan.refs.filter((l) => l.kind === 'ticket').map((l) => '- `' + l.ref + '`')
   const initial = '# ' + title + '\n\n[Pull Request](../pull-requests/' + meta.id + '.md)\n\n## Bezüge\n'
   writeChanged(note, oldNote, append(oldNote ?? initial, 'Bezüge', [...refs, ...tickets]))
-  const description = [
-    '## Worum es geht',
-    title,
-    '## Tickets',
-    '## Änderungen',
-    '## Prüfung',
-    '## Von Hand prüfen',
-    '## Offen'
-  ].join('\n\n')
+  const description = emptyDescription(read(template)).replace('**Was:**', () => '**Was:** ' + title)
   const text = prior ?? renderRecord(meta, description, '')
   const linked = append(text, 'Änderungen', ['- Idee `' + idea + '`', ...refs])
   writeChanged(path, prior, append(linked, 'Tickets', tickets))

@@ -9,7 +9,7 @@ import type { FrameItem } from '../../../../shared/interactions/frame'
 import { useMessages } from '../../composables/use-i18n'
 import { liveFieldLabels } from '../../interactions/feedback-view'
 import { problemWordOf } from '../../interactions/frame-words'
-import { titleOf } from '../../sessions/status'
+import { originNameOf } from '../../interactions/origin-name'
 import { useInteractionFeedbackStore } from '../../stores/interaction-feedback'
 import { useSessionsStore } from '../../stores/sessions'
 
@@ -27,7 +27,7 @@ const busy = computed(() => feedback.sending === props.item.interactionId)
 const problem = computed(() => feedback.problems[props.item.interactionId])
 const recipient = computed(() => {
   const session = sessions.sessions?.find((one) => one.id === props.item.sessionId)
-  return words.value.liveRecipient(session ? titleOf(session) : t.value.interactions.unknownSession)
+  return words.value.liveRecipient(originNameOf(props.item, session, t.value))
 })
 const labels = computed(() =>
   released.value.map((id) => fields.value.find((field) => field.id === id)?.label ?? id).join(', ')

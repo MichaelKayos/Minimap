@@ -3,12 +3,64 @@
  * von den dargestellten Nachrichten gilt. Reine Entscheidungen ohne Oberfläche.
  */
 import type { Language } from '../../../shared/i18n'
-import type { HistoryEntry, Session, SessionStatus } from '../../../shared/session'
-import { sessionStatusWord, statusHint, waitingWord } from './status'
+import {
+  runsInBackground,
+  type HistoryEntry,
+  type HostApp,
+  type OpenQuestion,
+  type Session
+} from '../../../shared/session'
+import { waitingWord } from './status'
 
 /** Übernehmen geht nur aus einem Terminal ohne Host-App: Dort lässt sich `/bg` tippen. */
 export const canTakeOver = (session: Pick<Session, 'location' | 'hostApp'> | undefined): boolean =>
   session?.location === 'terminal' && !session.hostApp
+
+/** Wo eine Session läuft, in die Minimap nicht schreibt, als Schlüssel im Katalog (`files.reading.place`). */
+type ReadingPlace = HostApp | 'terminal' | 'background' | 'ended'
+
+/** Der Ort unter dem Verlauf. `undefined`: Er ist noch unbekannt. */
+export function readingPlace({
+  location,
+  status,
+  hostApp
+}: Pick<Session, 'location' | 'status' | 'hostApp'>): ReadingPlace | undefined {
+  if (location === 'terminal') return hostApp ?? 'terminal'
+  if (runsInBackground(location)) return 'background'
+  return location === 'nowhere' || status === 'ended' ? 'ended' : undefined
+}
+
+/** Worauf eine Session wartet, in die Minimap nicht schreibt. */
+export interface WaitingRequest {
+  /** Leer, wenn das Transkript keine offene Frage nennt. */
+  questions: OpenQuestion[]
+  /** Der Grund laut Anbieter; nur er steht da, wenn es keine Frage gibt. */
+  reason: string | undefined
+  /** Ob eine Antwort das Warten beendet; ein erreichtes Limit läuft nur ab. */
+  answerable: boolean
+}
+
+/**
+ * Die offene Frage einer Session, sonst nur der Grund des Wartens. `undefined`, wenn sie nicht wartet oder nichts davon
+ * bekannt ist: Eine Freigabe sieht im Transkript aus wie ein laufendes Werkzeug, darum rät Minimap nicht.
+ */
+export function waitingRequest(
+  session: Pick<Session, 'status' | 'waitingFor' | 'limitUntil'> | undefined,
+  history: readonly HistoryEntry[]
+): WaitingRequest | undefined {
+  if (session?.status !== 'needs-you') return undefined
+  const questions = history.flatMap((entry) => (entry.kind === 'tool' ? (entry.questions ?? []) : []))
+  const reason = waitingWord(session)
+  const answerable = questions.length > 0 || session.waitingFor !== 'rate-limited'
+  return questions.length || reason ? { questions, reason, answerable } : undefined
+}
+
+/** Der Verlauf neben der Karte: Was sie fragt, zählt nicht noch einmal als Werkzeug. */
+export const besideRequest = (
+  history: readonly HistoryEntry[],
+  request: WaitingRequest | undefined
+): readonly HistoryEntry[] =>
+  request?.questions.length ? history.filter((entry) => entry.kind !== 'tool' || !entry.questions) : history
 
 type ScrollBox = { scrollHeight: number; scrollTop: number; clientHeight: number }
 
@@ -75,10 +127,17 @@ interface ToolTally {
   count: number
 }
 
+/** Ein einzelner Aufruf in einer solchen Zeile. */
+interface ToolCall {
+  name: string
+  /** Datei, Befehl, Suchmuster oder Adresse; fehlt, wenn unbekannt. */
+  target?: string | undefined
+}
+
 /** Eine Zeile des Verlaufs: eine Nachricht oder eine Reihe Werkzeug-Aufrufe in einer Zeile. */
 export type ReadingRow =
   | { kind: 'message'; entry: Extract<HistoryEntry, { kind: 'message' }>; key: number }
-  | { kind: 'tools'; tools: ToolTally[]; count: number; subagents: number; key: number }
+  | { kind: 'tools'; tools: ToolTally[]; calls: ToolCall[]; count: number; subagents: number; key: number }
 
 /** Wie viele verschiedene Werkzeuge eine Zeile nennt, bevor „…“ folgt. */
 const TOOL_NAMES_SHOWN = 4
@@ -89,20 +148,25 @@ const isMcp = (name: string): boolean => name.startsWith('mcp__')
  * Fasst aufeinanderfolgende Werkzeug-Aufrufe zu einer Zeile zusammen: Zehn
  * `Read` hintereinander sind kein Inhalt, sondern der Weg zur nächsten Nachricht.
  * Je Werkzeug zählt sie die Aufrufe, in der Reihenfolge des ersten Aufrufs;
- * Werkzeuge von MCP-Servern (oft Buchhaltung wie Pläne) stehen hinten.
+ * Werkzeuge von MCP-Servern (oft Buchhaltung wie Pläne) stehen hinten. `calls`
+ * behält jeden Aufruf in der Reihenfolge des Verlaufs. Beginnt der Ausschnitt später, sagt `from`, an welcher Stelle:
+ * So behält jede Zeile ihren Schlüssel, wenn davor Älteres dazukommt.
  */
-export function groupHistory(entries: readonly HistoryEntry[]): ReadingRow[] {
+export function groupHistory(entries: readonly HistoryEntry[], from = 0): ReadingRow[] {
   const rows: ReadingRow[] = []
   entries.forEach((entry, index) => {
     if (entry.kind === 'message') {
-      rows.push({ kind: 'message', entry, key: index })
+      rows.push({ kind: 'message', entry, key: from + index })
       return
     }
     const last = rows.at(-1)
     const row =
-      last?.kind === 'tools' ? last : { kind: 'tools' as const, tools: [], count: 0, subagents: 0, key: index }
+      last?.kind === 'tools'
+        ? last
+        : { kind: 'tools' as const, tools: [], calls: [], count: 0, subagents: 0, key: from + index }
     if (row !== last) rows.push(row)
     row.count += 1
+    row.calls.push({ name: entry.name, target: entry.target })
     if (entry.subagent) row.subagents += 1
     const tally = row.tools.find(({ name }) => name === entry.name)
     if (tally) tally.count += 1
@@ -130,21 +194,4 @@ export function toolSummary(tools: readonly ToolTally[], shown = TOOL_NAMES_SHOW
     .slice(0, shown)
     .map(({ name, count }) => (count > 1 ? `${toolLabel(name)} ×${count}` : toolLabel(name)))
   return tools.length > shown ? `${parts.join(', ')} …` : parts.join(', ')
-}
-
-/**
- * Am Ende des Verlaufs, wo man liest: was die Session gerade tut. Bei *braucht dich* dazu,
- * worauf sie wartet, und dass die Antwort dort hingehört (`answerThere`). Beendete brauchen
- * das nicht, ein leerer oder gescheiterter Verlauf (`shown` falsch) auch nicht.
- */
-export function liveLine(
-  session: Pick<Session, 'status' | 'waitingFor'> | undefined,
-  shown: boolean,
-  answerThere: string
-): { status: SessionStatus; word: string; detail: string | undefined } | undefined {
-  const status = session?.status
-  if (!status || status === 'ended' || !shown) return undefined
-  const waiting = waitingWord(session)
-  const detail = waiting ? `${waiting.charAt(0).toUpperCase()}${waiting.slice(1)}. ${answerThere}` : statusHint(status)
-  return { status, word: sessionStatusWord(status), detail }
 }

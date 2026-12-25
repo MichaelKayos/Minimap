@@ -144,8 +144,6 @@ it('meldet die Überlegung über den Anbieter als eigene Ereignisse mit Zeitpunk
     undefined,
     undefined,
     undefined,
-    undefined,
-    undefined,
     // Der Startdienst über demselben Ersatz (cli-aufrufe/02): ohne ihn keine Turns.
     cliCallsOver(print)
   )

@@ -12,9 +12,9 @@ function documentKey(root: AbsolutePath, path: string): string {
 }
 
 export function readMarkdownDraft(data: AppData, root: AbsolutePath, path: string): DraftRead {
-  const inspected = data.inspect(APP_FILES.markdownDrafts)
-  if (inspected.kind === 'unavailable') return unavailable
-  const raw = inspected.kind === 'read' ? inspected.value[documentKey(root, path)] : undefined
+  const read = data.read(APP_FILES.markdownDrafts)
+  if (!read.ok) return unavailable
+  const raw = read.value?.[documentKey(root, path)]
   if (raw === undefined) return { draft: null }
   const parsed = safeParse(storedDraft, raw)
   return parsed.success ? { draft: parsed.output } : unavailable
@@ -26,11 +26,6 @@ export function writeMarkdownDraft(data: AppData, root: AbsolutePath, change: Dr
   if ('reason' in current) return current
   if ((current.draft?.revision ?? null) !== change.expected) return { reason: 'changed' }
   const record = change.draft && { ...change.draft, revision: randomUUID() }
-  try {
-    if (data.setKey(APP_FILES.markdownDrafts, documentKey(root, change.path), record ?? undefined) === false)
-      return unavailable
-    return { revision: record?.revision ?? null }
-  } catch {
-    return unavailable
-  }
+  const written = data.setKey(APP_FILES.markdownDrafts, documentKey(root, change.path), record ?? undefined)
+  return written.ok ? { revision: record?.revision ?? null } : unavailable
 }

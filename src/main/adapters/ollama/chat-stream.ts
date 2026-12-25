@@ -49,9 +49,16 @@ function lines(response: IncomingMessage, part: (chunk: OllamaChatPart) => void,
   })
 }
 
-/** Ein HTTP-Fehler als Grund: 404 heißt, das Modell fehlt; jeder andere ist `rejected`, nie nach dem Text. */
+/** Die Status mit eigener Bedeutung; 401 und 429 kommen von Modellen der Ollama-Cloud. */
+const STATUS_REASONS: Partial<Record<number, OllamaReason>> = {
+  401: 'signed-out',
+  404: 'model-missing',
+  429: 'rate-limited'
+}
+
+/** Ein HTTP-Fehler als Grund; jeder ohne eigene Bedeutung ist `rejected`, nie nach dem Text. */
 export function statusReason(status: number): OllamaReason {
-  return status === 404 ? 'model-missing' : 'rejected'
+  return STATUS_REASONS[status] ?? 'rejected'
 }
 
 export function chatStream(

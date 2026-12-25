@@ -46,6 +46,7 @@ One short block, every bullet with a value or "keine":
 - **Tickets:** the tickets under `## Tickets` of the record (or named in the PR's commits) that are not done, each with its column (`stage` in its frontmatter, see `docs/agents/issue-tracker.md`) and unticked criteria.
 - **CI:** the last push's run (`gh pr checks <n>`, names of failing checks); for a record without `github`: "lokal".
 - **Von main:** `git log --oneline --no-merges $BEFORE..HEAD` and `git diff --stat $BEFORE HEAD`, in a few lines; "nichts Neues" when HEAD did not move.
+- **Überblick:** the PR's undertaking (`**Vorhaben:**` in its description, or "neben der Roadmap") and the line of `npm run ueberblick -- kurz`.
 - **Fast loop:** green, red with the failing part, or not run.
 
 Done when: the user has the block.

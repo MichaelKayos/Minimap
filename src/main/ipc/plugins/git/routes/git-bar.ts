@@ -4,6 +4,8 @@ import {
   readBranches,
   readCommit,
   readHistory,
+  readInspection,
+  readComparison,
   readPatch,
   readStashes,
   readStashFiles,
@@ -25,13 +27,21 @@ export function routeGitBar(
   const environmentPath = (sender: Parameters<WindowRegistry['environmentOf']>[0]) =>
     registry.environmentOf(sender)?.path
   return router.area(gitBar, {
+    compare: async (query, sender) => {
+      const path = environmentPath(sender)
+      return path ? readComparison(path, query, sources) : unknown
+    },
     workingState: async (_input, sender) => {
       const path = environmentPath(sender)
       return path ? readWorkingState(path, sources) : unknown
     },
-    history: async ({ count }, sender) => {
+    inspect: async (query, sender) => {
       const path = environmentPath(sender)
-      return path ? readHistory(path, count, sources) : unknown
+      return path ? readInspection(path, query, sources) : unknown
+    },
+    history: async ({ count, scope }, sender) => {
+      const path = environmentPath(sender)
+      return path ? readHistory(path, count, sources, scope) : unknown
     },
     commit: async ({ hash }, sender) => {
       const path = environmentPath(sender)

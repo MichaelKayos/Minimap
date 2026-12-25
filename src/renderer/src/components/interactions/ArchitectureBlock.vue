@@ -16,7 +16,7 @@ import { resolveC4View } from '../../../../shared/interactions/c4/resolve'
 import { useC4Proposal } from '../../composables/use-c4-proposal'
 import { useMessages } from '../../composables/use-i18n'
 import { useInteractionExportStore } from '../../stores/interaction-export'
-import { layoutC4View } from '../../../../shared/interactions/c4/layout'
+import { c4Scene } from '../../../../shared/diagrams/types/c4/scene'
 import {
   backView,
   childViewOf,
@@ -74,7 +74,7 @@ watch(
 )
 
 const shown = computed(() => model.value && nav.value && resolveC4View(model.value, nav.value.viewId))
-const layout = computed(() => model.value && shown.value && layoutC4View(model.value, shown.value))
+const scene = computed(() => model.value && shown.value && c4Scene(model.value, shown.value, t.value))
 const text = computed(() => model.value && shown.value && textAlternativeOf(model.value, shown.value))
 const selected = computed(() => shown.value?.elements.find((item) => item.element.id === nav.value?.selectedId))
 const lower = computed(() => {
@@ -137,10 +137,9 @@ function zoom(direction: -1 | 0 | 1): void {
       <span v-if="shown.view.environment" class="view-kind">{{ t.environment(shown.view.environment) }}</span>
     </h3>
     <C4Diagram
-      v-if="display === 'diagram' && layout"
-      :model="model"
+      v-if="display === 'diagram' && scene"
       :shown="shown"
-      :layout="layout"
+      :scene="scene"
       :zoom="nav.zoom"
       :selected-id="nav.selectedId"
       @select="select"

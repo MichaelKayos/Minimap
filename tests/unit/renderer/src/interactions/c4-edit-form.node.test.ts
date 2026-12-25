@@ -26,7 +26,7 @@ describe('Formulare des C4-Editors', () => {
   })
 
   it('behält ein leeres Pflichtfeld, damit die Prüfung die Stelle nennt', () => {
-    expect(relationEditOf({ id: 'r', from: 'a', to: 'b', label: ' ', protocol: 'IPC' })).toMatchObject({
+    expect(relationEditOf({ id: 'r', from: 'a', to: 'b', label: ' ', protocol: 'IPC', source: '' })).toMatchObject({
       relation: { label: '' }
     })
   })
@@ -56,7 +56,15 @@ describe('Formulare des C4-Editors', () => {
     const model = v.parse(c4ModelSchema, c4.model)
     const relation = model.relations[0]!
     expect(relationDraftOf(relation, model)).toEqual(relation)
-    expect(relationDraftOf(undefined, model)).toEqual({ id: '', from: 'user', to: 'user', label: '', protocol: '' })
-    expect(relationDraftOf()).toEqual({ id: '', from: '', to: '', label: '', protocol: '' })
+    expect(relationEditOf(relationDraftOf(relation, model))).toEqual({ op: 'relation', relation })
+    expect(relationDraftOf(undefined, model)).toEqual({
+      id: '',
+      from: 'user',
+      to: 'user',
+      label: '',
+      protocol: '',
+      source: ''
+    })
+    expect(relationDraftOf()).toEqual({ id: '', from: '', to: '', label: '', protocol: '', source: '' })
   })
 })

@@ -4,19 +4,24 @@ import { createPinia, setActivePinia } from 'pinia'
 import { describe, it, expect } from 'vitest'
 import { contract } from '@src/shared/contract'
 import { fakeApi } from '@tests/unit/api-module'
+import { useAutopilotStore } from '@src/renderer/src/stores/autopilot'
+import { useWorkflowRunsStore } from '@src/renderer/src/stores/workflow-runs'
+import type { AutopilotView } from '@src/shared/autopilot/runs'
 import { usePullRequestsStore } from '@src/renderer/src/stores/pull-requests'
 import PrRemote from '@src/renderer/src/components/pull-requests/PrRemote.vue'
 import PrAutomation from '@src/renderer/src/components/pull-requests/PrAutomation.vue'
 import PrApproval from '@src/renderer/src/components/pull-requests/PrApproval.vue'
 import PrFinding from '@src/renderer/src/components/pull-requests/PrFinding.vue'
 import PrReview from '@src/renderer/src/components/pull-requests/PrReview.vue'
-import type { PrAction, PrGithub, PrInspection, PrSnapshot, PullRequest } from '@src/shared/pull-requests'
+import type { PrPlatform } from '@src/shared/pr-platform'
+import type { PrAction, PrInspection, PrSnapshot, PullRequest } from '@src/shared/pull-requests'
 import { prDefaults } from '@src/shared/autopilot/pr-options'
 import type { PrBatch } from '@src/shared/autopilot/pull-request'
 import { PROMPT_CATALOGUE } from '@src/shared/prompts/catalogue'
 import { promptTextViews } from '@src/shared/prompts/prompt-file'
 
-const github: PrGithub = {
+const github: PrPlatform = {
+  kind: 'github',
   repository: 'team/demo',
   number: 17,
   url: 'https://github.com/team/demo/pull/17',
@@ -47,7 +52,7 @@ function item(overrides: Partial<PullRequest> = {}): PullRequest {
     merged: false,
     closed: false,
     local: true,
-    github: null,
+    platform: null,
     tickets: ['A'],
     notes: [],
     blockers: [],
@@ -95,11 +100,11 @@ async function press(view: VueWrapper, text: string) {
 describe('PR-Details und bestätigte GitHub-Aktionen', () => {
   it('bietet nur passende externe Gegenstücke an und bindet die Bestätigung an beide Commit-IDs', async () => {
     const { store, pr, changes, global } = setup()
-    const remote = item({ id: 'remote', github, local: false })
+    const remote = item({ id: 'remote', platform: github, local: false })
     store.snapshot!.items.push(
       remote,
       { ...remote, id: 'wrong', branch: 'anderer' },
-      { ...remote, id: 'stale', github: { ...github, head: 'alt' } },
+      { ...remote, id: 'stale', platform: { ...github, head: 'alt' } },
       { ...remote, id: 'closed', closed: true },
       { ...remote, id: 'base', base: 'release' }
     )
@@ -117,7 +122,7 @@ describe('PR-Details und bestätigte GitHub-Aktionen', () => {
         request: { op: 'pair', number: 17, repository: 'team/demo', head: 'abc', base: 'def' }
       }
     ])
-    await view.setProps({ pr: item({ github }) })
+    await view.setProps({ pr: item({ platform: github }) })
     await press(view, 'Verknüpfung lösen')
     await press(view, 'Abbrechen')
     expect(changes).toHaveLength(1)
@@ -127,7 +132,7 @@ describe('PR-Details und bestätigte GitHub-Aktionen', () => {
     view.unmount()
   })
   it('behält eine öffentliche Antwort bis zur Bestätigung und zeigt Änderungen beider Beschreibungen vorab', async () => {
-    const { pr, changes, global, store } = setup(item({ github }))
+    const { pr, changes, global, store } = setup(item({ platform: github }))
     const view = mount(PrRemote, { props: { pr }, global })
     await view.get('select').setValue('78')
     await view.get('textarea').setValue('Antwort')
@@ -140,7 +145,7 @@ describe('PR-Details und bestätigte GitHub-Aktionen', () => {
       request: { op: 'comment', login: 'Ada', body: 'Antwort', reply: 78 }
     })
     expect([...store.drafts.values()]).not.toContain('Antwort')
-    await press(view, 'GitHub-Beschreibung verwenden')
+    await press(view, 'Beschreibung von GitHub verwenden')
     expect(view.findAll('pre').map((p) => p.text())).toEqual(['Lokal', 'Remote'])
     await press(view, 'Vorschau bestätigen')
     expect(changes[1]).toMatchObject({ request: { op: 'pull', local: 'Lokal', previous: 'Remote' } })
@@ -220,8 +225,11 @@ describe('Prüfung am Commit', () => {
     blocked()
     await view.setProps({ pr, inspection: { ...inspection, dirty: true } })
     blocked()
-    await view.setProps({ pr: item({ github }), inspection })
+    await view.setProps({ pr: item({ platform: github }), inspection })
     blocked()
+    await view.setProps({ pr, inspection: { ...inspection, incomplete: true } })
+    blocked()
+    expect(view.text()).toContain('Diff unvollständig')
     await view.setProps({
       pr,
       inspection: {
@@ -230,7 +238,7 @@ describe('Prüfung am Commit', () => {
       }
     })
     blocked()
-    await view.setProps({ pr: item({ github }), inspection: { ...inspection, checksPassed: true } })
+    await view.setProps({ pr: item({ platform: github }), inspection: { ...inspection, checksPassed: true } })
     await view.get('button').trigger('click')
     expect(changes).toEqual([{ kind: 'approve', id: 'csv', head: 'abc', base: 'def' }])
     await view.setProps({ pr: item({ approval: 'abc:def' }) })
@@ -270,7 +278,7 @@ describe('Prüfung am Commit', () => {
     view.unmount()
   })
   it('liest den Prüfstand je nach Verfügbarkeit aus lokaler Inspektion oder GitHub und sperrt Notizen ohne Stand', async () => {
-    const { pr, global, store, changes } = setup(item({ github: { ...github, head: 'remote' } }))
+    const { pr, global, store, changes } = setup(item({ platform: { ...github, head: 'remote' } }))
     store.tab = 'discussion'
     const view = mount(PrReview, { props: { pr }, global })
     expect(view.getComponent(PrFinding).props('head')).toBe('abc')
@@ -348,6 +356,17 @@ describe('PR-Aufträge über den Autopiloten', () => {
     expect(view.text()).toContain('Gestartet')
     view.unmount()
   })
+  it('nennt ein für eine Fastlane angehaltenes Ticket angehalten (workflows/90)', async () => {
+    const { view } = await automate()
+    const run = { ticket: 'A', start: 1, result: 'running' as const, pullRequest: { id: 'csv' } }
+    useAutopilotStore().view = { runs: [run] } as unknown as AutopilotView
+    await flushPromises()
+    expect(view.text()).toContain('A · läuft')
+    useWorkflowRunsStore().stack = { works: [], haltedTickets: ['A'] }
+    await flushPromises()
+    expect(view.text()).toContain('A · angehalten')
+    view.unmount()
+  })
   it('belässt die Stufe bei abgelehnter oder unvollständiger Übergabe und meldet fehlende Verknüpfungen', async () => {
     const { api, view, changes, start } = await automate(item({ stage: 'in-development' }))
     api.answer(contract.autopilot.prStart, () => ({ reason: 'stale' }))
@@ -356,6 +375,11 @@ describe('PR-Aufträge über den Autopiloten', () => {
     api.answer(contract.autopilot.prStart, () => ({ started: [], failed: ['A'] }))
     await start()
     expect(view.text()).toContain('Start fehlgeschlagen')
+    const held = [{ path: 'A', reason: 'workflow' as const }]
+    api.answer(contract.autopilot.prStart, () => ({ started: [], failed: [], held }))
+    await start()
+    expect(view.text()).toContain('Workflow hält das Ticket · A')
+    expect(view.text()).not.toContain('Start fehlgeschlagen')
     api.answer(contract.autopilot.prStart, () => ({ started: ['A'], failed: [], unlinked: ['A'] }))
     await start()
     expect(view.text()).toContain('Zuordnung prüfen')

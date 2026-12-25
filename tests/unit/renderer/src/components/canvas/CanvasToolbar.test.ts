@@ -88,4 +88,24 @@ describe('CanvasToolbar', () => {
     expect(wrapper.get('input').attributes('aria-invalid')).toBe('false')
     wrapper.unmount()
   })
+  it('steht im Board senkrecht mit Symbolen, Auswahl, Rückgängig und Wiederholen (whiteboard-canvas/07)', async () => {
+    const props = { disabled: false, vertical: true, canUndo: true, canRedo: true }
+    const { wrapper } = mountWithApp(CanvasToolbar, { props, attach: true })
+    const bar = wrapper.get('[role=toolbar]')
+    expect(bar.attributes('aria-label')).toBe('Zeichenwerkzeuge')
+    expect(bar.attributes('aria-orientation')).toBe('vertical')
+    const byLabel = (label: string) => wrapper.findAll('button').find((b) => b.attributes('aria-label') === label)!
+    expect(byLabel('Auswahl').attributes('aria-pressed')).toBe('true')
+    await byLabel('Text').trigger('click')
+    await byLabel('Rückgängig').trigger('click')
+    await byLabel('Wiederholen').trigger('click')
+    expect(Object.keys(wrapper.emitted()).filter((k) => ['text', 'undo', 'redo'].includes(k))).toEqual([
+      'text',
+      'undo',
+      'redo'
+    ])
+    await byLabel('Link').trigger('click')
+    expect(wrapper.find('form.link input').exists()).toBe(true)
+    wrapper.unmount()
+  })
 })

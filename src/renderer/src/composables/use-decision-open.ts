@@ -11,5 +11,5 @@ import { useViewStore } from '../stores/view'
 export function showDecision(interactionId: string): Promise<boolean> {
   useInteractionsStore().choose(interactionId)
   useDrawerStore().close()
-  return useViewStore().navigate([{ type: 'park' }, { type: 'page', kind: 'decisions' }])
+  return useViewStore().navigate({ type: 'page', kind: 'decisions' })
 }

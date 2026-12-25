@@ -3,6 +3,8 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { createWorkflowLibrary } from '@src/main/workflows'
+import { buildPlan } from '@src/main/workflows/policy/plan'
+import { permitsSessionReuse, promptLevel } from '@src/shared/workflows/effects'
 import { environmentFiles } from '@src/main/adapters/node-files/text-files'
 import { absolutePath } from '@src/shared/brands'
 import { readBpmn, writeBpmn } from '@src/shared/workflows/bpmn'
@@ -37,6 +39,19 @@ describe('Projekt-Workflows', () => {
     const written = writeBpmn(doc.definition)
     if ('reason' in written) throw new Error(written.reason)
     expect(readBpmn(written.text)).toMatchObject({ definition: doc.definition })
+  })
+
+  it('Autopilot verlangt für jeden Auftrag nur Rechte, die die App vergibt', async () => {
+    const { library } = await projectLibrary()
+    const doc = await library.open({ file: 'autopilot.bpmn' })
+    if ('reason' in doc) throw new Error(doc.reason)
+    // Dieselbe Regel wie `localAuthority` in src/main/app/workflow-actors.ts.
+    const plan = buildPlan(absolutePath('/a'), { ...doc.definition, version: '1' }, 'f', ({ node, effect }) => ({
+      allowed: true,
+      connected: effect.right !== 'prompt' || effect.target === 'new' || permitsSessionReuse(node, effect),
+      level: effect.right === 'prompt' ? promptLevel(node, effect) : 'full'
+    }))
+    expect(plan).toHaveProperty('plan')
   })
 
   it('Autopilot verzweigt nach rotem oder grünem Check und lässt Urteil und Schließen dem Team', async () => {

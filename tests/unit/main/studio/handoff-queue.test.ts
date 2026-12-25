@@ -27,14 +27,17 @@ function memoryAppData(): AppData & { stored: Map<AppFile, unknown> } {
   const stored = new Map<AppFile, unknown>()
   return {
     stored,
-    read: (file) => stored.get(file),
-    inspect: vi.fn(),
     removeHistoryVersion: vi.fn(),
-    readChecked: (file) => ({ ok: true, value: stored.get(file) as Record<string, unknown> | undefined }),
-    setKey: (file, key, value) => void stored.set(file, { ...(stored.get(file) as object), [key]: value }),
+    read: (file) => ({ ok: true, value: stored.get(file) as Record<string, unknown> | undefined }),
+    setKey: (file, key, value) => {
+      stored.set(file, { ...(stored.get(file) as object), [key]: value })
+      return { ok: true }
+    },
     update: (file, change) => {
       const next = change(stored.get(file))
-      if (next !== undefined) stored.set(file, JSON.parse(JSON.stringify(next)))
+      if (next === undefined) return { ok: false, reason: 'unchanged' }
+      stored.set(file, JSON.parse(JSON.stringify(next)))
+      return { ok: true }
     }
   }
 }
@@ -300,9 +303,7 @@ describe('Auftrag anlegen und zustellen (Q10, N5, S5, S8)', () => {
     const queue = make()
     await queue.send(world.env, await request(), kunde)
     const update = world.appData.update
-    world.appData.update = () => {
-      throw new Error('App-Daten gesperrt')
-    }
+    world.appData.update = () => ({ ok: false, reason: 'io' })
     world.listed[kunde] = free
     expect(await queue.deliver(world.env, handoff)).toEqual({ ok: true, state: 'sent' })
     world.appData.update = update
@@ -317,9 +318,7 @@ describe('Auftrag anlegen und zustellen (Q10, N5, S5, S8)', () => {
   it('nach gescheitertem Journal und geänderter Vorschau: keine Übernahme der alten Datei, exists', async () => {
     const queue = make()
     const update = world.appData.update
-    world.appData.update = () => {
-      throw new Error('App-Daten gesperrt')
-    }
+    world.appData.update = () => ({ ok: false, reason: 'io' })
     const wanted = await request()
     expect(await queue.send(world.env, wanted, kunde)).toEqual({ reason: 'failed' })
     world.appData.update = update
@@ -331,9 +330,7 @@ describe('Auftrag anlegen und zustellen (Q10, N5, S5, S8)', () => {
   it('Journal nicht schreibbar beim Anlegen: Grund failed statt Ausnahme; ein zweites „Senden“ übernimmt die Datei', async () => {
     const queue = make()
     const update = world.appData.update
-    world.appData.update = () => {
-      throw new Error('App-Daten gesperrt')
-    }
+    world.appData.update = () => ({ ok: false, reason: 'io' })
     const wanted = await request()
     expect(await queue.send(world.env, wanted, kunde)).toEqual({ reason: 'failed' })
     expect(world.terminals[kunde]!.written).toEqual([])
@@ -346,9 +343,7 @@ describe('Auftrag anlegen und zustellen (Q10, N5, S5, S8)', () => {
   it('nach gescheitertem Journal und geänderter Vorschau: keine Übernahme der alten Datei, exists', async () => {
     const queue = make()
     const update = world.appData.update
-    world.appData.update = () => {
-      throw new Error('App-Daten gesperrt')
-    }
+    world.appData.update = () => ({ ok: false, reason: 'io' })
     const wanted = await request()
     expect(await queue.send(world.env, wanted, kunde)).toEqual({ reason: 'failed' })
     world.appData.update = update
@@ -362,9 +357,7 @@ describe('Auftrag anlegen und zustellen (Q10, N5, S5, S8)', () => {
     const queue = make()
     await queue.send(world.env, await request(), kunde)
     const update = world.appData.update
-    world.appData.update = () => {
-      throw new Error('App-Daten gesperrt')
-    }
+    world.appData.update = () => ({ ok: false, reason: 'io' })
     expect(queue.hold(world.env, handoff)).toEqual({ reason: 'failed' })
     world.listed[kunde] = free
     await new Promise((done) => setTimeout(done, 40))

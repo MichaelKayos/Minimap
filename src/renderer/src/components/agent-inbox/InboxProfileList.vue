@@ -1,13 +1,19 @@
 <script setup lang="ts">
 import type { InboxDiagnostic } from '../../../../shared/agent-inbox/model'
 import type { AgentProfile } from '../../../../shared/agent-profiles/model'
-import { invalidProfileName, modelChoice, profileProblem, repairableProfile } from '../../agent-inbox/profiles'
-import { useMessages } from '../../composables/use-i18n'
+import {
+  invalidProfileName,
+  modelName,
+  profileProblem,
+  providerName,
+  repairableProfile
+} from '../../agent-inbox/profiles'
+import { useInboxProfileMessages } from '../../composables/use-inbox-profile-messages'
 
 defineProps<{ profiles: AgentProfile[]; diagnostics: InboxDiagnostic[]; busy: boolean }>()
 defineEmits<{ edit: [id: string] }>()
 
-const t = useMessages()
+const t = useInboxProfileMessages()
 </script>
 
 <template>
@@ -19,7 +25,7 @@ const t = useMessages()
         <span :class="{ 'fact-separator': profile.description }">{{
           profile.provider === 'mailbox'
             ? t.inboxProfile.external
-            : t.inboxProfile.providerModel(t.inboxProfile.claude, t.inboxProfile.models[modelChoice(profile.model)])
+            : t.inboxProfile.providerModel(providerName(profile.provider, t), modelName(profile, t))
         }}</span>
         <span class="fact-separator">{{
           profile.provider === 'mailbox' ? t.inboxProfile.mailbox : t.inbox.involvement[profile.activation]

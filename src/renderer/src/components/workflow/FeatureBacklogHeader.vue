@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/** Der Kopf des Feature Backlogs: Titel, Basisordner und Zählung, „braucht dich“, die Aktionen, darunter „Kosten“ (kosten/06), und „⋯“. */
+/** Der Kopf des Feature Backlogs: Titel, der Umschalter zu den Releases (releases/04), Basisordner und Zählung, „braucht dich“, die Aktionen, darunter „Kosten“ (kosten/06), und „⋯“. */
 import { computed } from 'vue'
 import type { NeedsYouEntry } from '../../../../shared/workflow/backlog'
 import { useMessages } from '../../composables/use-i18n'
@@ -10,6 +10,7 @@ import { useWorkflowStateStore } from '../../stores/workflow-state'
 import AppIcon from '../ui/AppIcon.vue'
 import BacklogMoreMenu from './BacklogMoreMenu.vue'
 import FeatureNeedsYouLine from './FeatureNeedsYouLine.vue'
+import BacklogViewSwitch from './releases/BacklogViewSwitch.vue'
 
 defineEmits<{ package: [] }>()
 const props = defineProps<{
@@ -45,7 +46,10 @@ function newEpic(): void {
   <header>
     <div class="title-row">
       <div class="heading">
-        <h1 id="features-title" tabindex="-1" class="page-title">{{ t.workflow.features.title }}</h1>
+        <div class="title-line">
+          <h1 id="features-title" tabindex="-1" class="page-title">{{ t.workflow.features.title }}</h1>
+          <BacklogViewSwitch />
+        </div>
         <p v-if="board.snapshot" class="meta">
           <span class="visually-hidden">{{ t.workflow.features.rootLabel }}</span>
           <code class="root" :title="t.workflow.features.rootLabel">{{ board.snapshot.root }}/</code>

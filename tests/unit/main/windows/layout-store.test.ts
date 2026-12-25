@@ -8,6 +8,7 @@ import { createAppData } from '@src/main/adapters/app-data'
 import type { AppData } from '@src/main/ports/app-data'
 import { createLayoutStore, LAYOUT_WRITE_DELAY_MS, missingFiles, missingPaths } from '@src/main/windows/layout-store'
 import type { StoredLayout } from '@src/shared/contract/stored-layout'
+import { legacyMirror, rememberedTabs, type StoredTabs } from '@src/shared/contract/stored-tabs'
 import { sid } from '@tests/fakes/session-id'
 
 let folder: string
@@ -30,6 +31,17 @@ const twoPanes: StoredLayout = {
   active: 1
 }
 
+/** Ein unbenannter Workspace-Tab mit `layout`, vorn. */
+const asTabs = (layout: StoredLayout): StoredTabs => ({
+  version: 2,
+  tabs: [{ kind: 'workspace', layout, number: 1 }],
+  front: 0,
+  workspace: 0
+})
+const tabs = asTabs(twoPanes)
+/** So steht ein Eintrag in der Datei: die Tabs und daneben die Anordnung für ältere Fassungen. */
+const written = (stored: StoredTabs) => ({ ...legacyMirror(stored), ...stored })
+
 beforeEach(() => {
   vi.useFakeTimers()
   folder = realpathSync.native(mkdtempSync(join(tmpdir(), 'minimap-layouts-')))
@@ -48,24 +60,24 @@ const stored = () => JSON.parse(readFileSync(file, 'utf8'))
 describe('layouts.json (app-rahmen/43)', () => {
   it('schreibt gedrosselt: nach etwa 500 ms die letzte Anordnung, mit version und je Pfad der Umgebung', async () => {
     const writer = createLayoutStore(jsonWindowProfile(data, log).layouts, log).writer()
-    const old = writer.set(environment, { ...twoPanes, active: 0 })
-    const last = writer.set(environment, twoPanes)
+    const old = writer.set(environment, asTabs({ ...twoPanes, active: 0 }))
+    const last = writer.set(environment, tabs)
     vi.advanceTimersByTime(LAYOUT_WRITE_DELAY_MS - 1)
     expect(readdirSync(folder)).toEqual([])
     vi.advanceTimersByTime(1)
     await expect(old).resolves.toBe('superseded')
     await expect(last).resolves.toBe('stored')
-    expect(stored()).toEqual({ version: 1, [environment]: twoPanes })
+    expect(stored()).toEqual({ version: 1, [environment]: written(tabs) })
     // Atomar: Neben der Datei bleibt nichts liegen.
     expect(readdirSync(folder)).toEqual(['layouts.json'])
   })
 
   it('schreibt, was noch wartet, beim Schließen des Fensters (dispose)', async () => {
     const writer = createLayoutStore(jsonWindowProfile(data, log).layouts, log).writer()
-    const result = writer.set(environment, twoPanes)
+    const result = writer.set(environment, tabs)
     writer.dispose()
     await expect(result).resolves.toBe('stored')
-    expect(stored()).toEqual({ version: 1, [environment]: twoPanes })
+    expect(stored()).toEqual({ version: 1, [environment]: written(tabs) })
   })
 
   it('überschreibt beim späten Dispose einer älteren Seite keinen neueren Stand', async () => {
@@ -73,21 +85,19 @@ describe('layouts.json (app-rahmen/43)', () => {
     const old = store.writer()
     const current = store.writer()
     const obsolete = old.set(environment, null)
-    const latest = current.set(environment, twoPanes)
+    const latest = current.set(environment, tabs)
     current.dispose()
     old.dispose()
 
     await expect(latest).resolves.toBe('stored')
     await expect(obsolete).resolves.toBe('superseded')
-    expect(stored()).toEqual({ version: 1, [environment]: twoPanes })
+    expect(stored()).toEqual({ version: 1, [environment]: written(tabs) })
   })
 
   it('bestätigt eine fehlgeschlagene Revision nicht und hält die letzte Datei lesbar', async () => {
     writeFileSync(file, JSON.stringify({ version: 1, [environment]: twoPanes }))
-    const update = vi.fn(() => {
-      throw new Error('Zugriff verweigert')
-    })
-    const writer = createLayoutStore(jsonWindowProfile({ ...data, update }, log).layouts, log).writer()
+    const setKey = vi.fn(() => ({ ok: false, reason: 'io' }) as const)
+    const writer = createLayoutStore(jsonWindowProfile({ ...data, setKey }, log).layouts, log).writer()
     const result = writer.set(environment, null)
     writer.dispose()
 
@@ -99,27 +109,28 @@ describe('layouts.json (app-rahmen/43)', () => {
     writeFileSync(file, JSON.stringify({ version: 1, [environment]: twoPanes }))
     const store = createLayoutStore(jsonWindowProfile(data, log).layouts, log)
     const user = store.writer()
-    const newer = { ...twoPanes, active: 0 }
+    const newer = asTabs({ ...twoPanes, active: 0 })
+    const loaded = rememberedTabs(twoPanes)!.tabs
     const correction = store.writer()
     const result = user.set(environment, newer)
-    expect(await correction.set(environment, null, twoPanes)).toBe('superseded')
+    expect(await correction.set(environment, null, loaded)).toBe('superseded')
     user.dispose()
     await expect(result).resolves.toBe('stored')
 
-    const late = correction.set(environment, null, twoPanes)
+    const late = correction.set(environment, null, loaded)
     correction.dispose()
     expect(await late).toBe('superseded')
-    expect(store.remembered(environment)).toEqual(newer)
+    expect(store.remembered(environment)).toEqual({ tabs: newer })
   })
 
   it('liest die gemerkte Anordnung wieder; andere Umgebungen bleiben beim Schreiben, null entfernt nur die eigene', async () => {
     writeFileSync(file, JSON.stringify({ version: 1, '/anderes': twoPanes }))
     const store = createLayoutStore(jsonWindowProfile(data, log).layouts, log)
     const writer = store.writer()
-    const written = writer.set(environment, twoPanes)
+    const written = writer.set(environment, tabs)
     writer.dispose()
     await expect(written).resolves.toBe('stored')
-    expect(store.remembered(environment)).toEqual(twoPanes)
+    expect(store.remembered(environment)).toEqual({ tabs })
     const again = store.writer()
     const cleared = again.set(environment, null)
     again.dispose()
@@ -134,7 +145,7 @@ describe('layouts.json (app-rahmen/43)', () => {
     writeFileSync(file, '{ kaputt')
     expect(store.remembered(environment)).toBe('unavailable')
     writeFileSync(file, JSON.stringify({ [environment]: twoPanes }))
-    expect(store.remembered(environment)).toEqual(twoPanes)
+    expect(store.remembered(environment)).toEqual({ tabs: rememberedTabs(twoPanes)!.tabs, legacy: true })
     const broken = { ...twoPanes, root: { ...twoPanes.root, shares: [100] } }
     writeFileSync(file, JSON.stringify({ version: 1, [environment]: broken }))
     expect(store.remembered(environment)).toBe('unavailable')
@@ -153,10 +164,73 @@ describe('layouts.json (app-rahmen/43)', () => {
     const store = createLayoutStore(jsonWindowProfile(data, log).layouts, log)
     expect(store.remembered(environment)).toBe('unavailable')
     const writer = store.writer()
-    const result = writer.set(environment, twoPanes)
+    const result = writer.set(environment, tabs)
     writer.dispose()
     expect(await result).toBe('failed')
     expect(readFileSync(file, 'utf8')).toBe(newer)
+  })
+})
+
+describe('Tabs je Ordner (app-rahmen/95)', () => {
+  const second: StoredTabs = {
+    version: 2,
+    tabs: [
+      { kind: 'kept', view: { kind: 'page', page: { kind: 'archive' } } },
+      { kind: 'saved', workspace: '8f0d2c64-3b7e-4c1a-9a55-2f6c1e0b7d11' }
+    ],
+    front: 1
+  }
+
+  it('zwei Fenster eines Ordners: Es gilt der Stand des zuletzt geschlossenen', async () => {
+    const store = createLayoutStore(jsonWindowProfile(data, log).layouts, log)
+    const first = store.writer()
+    const other = store.writer()
+    const one = first.set(environment, tabs)
+    const two = other.set(environment, second)
+    first.dispose()
+    other.dispose()
+    // Beim Schließen schreibt jedes Fenster seinen eigenen Stand; ein späteres Ändern des ersten gewönne ebenso.
+    await expect(one).resolves.toBe('superseded')
+    await expect(two).resolves.toBe('stored')
+    expect(store.remembered(environment)).toEqual({ tabs: second })
+
+    const again = store.writer()
+    const last = again.set(environment, tabs)
+    again.dispose()
+    await expect(last).resolves.toBe('stored')
+    expect(store.remembered(environment)).toEqual({ tabs })
+  })
+
+  it('ein Schreibfehler behält die zuletzt geschriebenen Tabs (wie app-rahmen/55)', async () => {
+    const store = createLayoutStore(jsonWindowProfile(data, log).layouts, log)
+    const writer = store.writer()
+    const first = writer.set(environment, tabs)
+    writer.dispose()
+    await expect(first).resolves.toBe('stored')
+    const setKey = vi.fn(() => ({ ok: false, reason: 'io' }) as const)
+    const failing = createLayoutStore(jsonWindowProfile({ ...data, setKey }, log).layouts, log).writer()
+    const result = failing.set(environment, second)
+    failing.dispose()
+
+    expect(await result).toBe('failed')
+    expect(log.error).toHaveBeenCalledWith('layouts.write', 'io')
+    expect(stored()).toEqual({ version: 1, [environment]: written(tabs) })
+    expect(store.remembered(environment)).toEqual({ tabs })
+  })
+
+  it('ohne unbenannten Workspace-Tab steht keine alte Anordnung daneben; ein kaputter Tab fällt beim Lesen weg', async () => {
+    const store = createLayoutStore(jsonWindowProfile(data, log).layouts, log)
+    const writer = store.writer()
+    const result = writer.set(environment, second)
+    writer.dispose()
+    await expect(result).resolves.toBe('stored')
+    expect(stored()[environment]).toEqual(second)
+
+    writeFileSync(
+      file,
+      JSON.stringify({ version: 1, [environment]: { ...second, tabs: [{ kind: 'kaputt' }, ...second.tabs], front: 2 } })
+    )
+    expect(store.remembered(environment)).toEqual({ tabs: second })
   })
 })
 
@@ -165,13 +239,40 @@ describe('missingFiles', () => {
     const kind = vi.fn((_environment: string, path: string) =>
       Promise.resolve(path === 'docs/notiz.md' ? ('folder' as const) : ('file' as const))
     )
-    expect(await missingFiles({ kind }, environment, twoPanes)).toEqual({ missing: ['docs/notiz.md'] })
+    expect(await missingFiles({ kind }, environment, tabs)).toEqual({ missing: ['docs/notiz.md'] })
     expect(kind).toHaveBeenCalledWith(environment, 'docs/notiz.md')
+  })
+
+  it('prüft die Dateien aller Tabs mit Anordnung, jede einmal', async () => {
+    const kind = vi.fn(async () => 'missing' as const)
+    const more: StoredTabs = {
+      ...tabs,
+      tabs: [
+        ...tabs.tabs,
+        {
+          kind: 'loose',
+          view: {
+            kind: 'layout',
+            layout: { root: { kind: 'pane', content: { kind: 'file', path: 'docs/notiz.md' } }, active: 0 }
+          }
+        },
+        {
+          kind: 'kept',
+          view: {
+            kind: 'layout',
+            layout: { root: { kind: 'pane', content: { kind: 'file', path: 'b.md' } }, active: 0 }
+          }
+        }
+      ]
+    }
+    expect(await missingFiles({ kind: kind as never }, environment, more)).toEqual({
+      missing: ['docs/notiz.md', 'b.md']
+    })
   })
 
   it('eine verweigerte Prüfung ergibt einen unvollständigen Stand', async () => {
     const kind = vi.fn(async () => ({ reason: 'denied' as const }))
-    expect(await missingFiles({ kind }, environment, twoPanes)).toEqual({
+    expect(await missingFiles({ kind }, environment, tabs)).toEqual({
       missing: ['docs/notiz.md'],
       incomplete: true
     })

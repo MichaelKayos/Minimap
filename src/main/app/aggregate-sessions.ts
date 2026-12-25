@@ -6,17 +6,23 @@
  * Fehler einzelner Zusatz-Anbieter werden abgefangen, damit der Standardanbieter
  * unabhängig arbeitsfähig bleibt.
  */
+import { refusalFailure } from '../../shared/cli-calls/refusal'
+import { isCallRefusal } from '../../shared/cli-calls/types'
 import { messages } from '../../shared/i18n/current'
 import { directAliases, translatedCatalogue } from './direct-aliases'
 import type { DirectBindings } from '../ports/session-origins'
 import type { SessionOwnership } from '../providers'
 import type { DirectTerminalSessions } from '../ports/agent-provider'
 import type { SessionId } from '../../shared/brands'
-import { Failed } from '../../shared/failure'
-import type { HistoryEntry } from '../../shared/session'
 import type { ListedAgent } from '../../shared/sessions/provider-io'
 import type { AgentProvider, AgentSessions, SessionListingOptions } from '../ports/agent-provider'
-import type { LocatedSession, TranscriptChange, TranscriptIndex, TranscriptSummary } from '../ports/agent-session-data'
+import type {
+  LocatedSession,
+  TranscriptChange,
+  TranscriptIndex,
+  TranscriptSummary,
+  HistoryRead
+} from '../ports/agent-session-data'
 import type { SessionPreferences } from '../ports/claude-data'
 import type { ProviderRegistry } from '../providers'
 import { sessionParts } from './session-parts'
@@ -60,17 +66,16 @@ function mergeTranscriptIndexes(primary: TranscriptIndex, extras: readonly Trans
       }
       return [...seen]
     },
+    /** Der erste Verlauf mit Einträgen. Sonst, was am meisten sagt: Ein fehlendes Transkript zählt am wenigsten. */
     async historyOf(sessionId, authorize) {
-      const primaryEntries = await primary.historyOf(sessionId, authorize)
-      if (primaryEntries.length > 0) return primaryEntries
+      let found = await primary.historyOf(sessionId, authorize)
       for (const index of extras) {
-        const entries = await index.historyOf(sessionId, authorize).catch((error: unknown): HistoryEntry[] => {
-          if (error instanceof Failed) throw error
-          return []
-        })
-        if (entries.length > 0) return entries
+        if ('value' in found ? found.value.length > 0 : found.reason === 'denied') return found
+        const read = await index.historyOf(sessionId, authorize).catch((): HistoryRead => ({ reason: 'unreadable' }))
+        const says = 'value' in read ? read.value.length > 0 : read.reason === 'denied'
+        if (says || ('reason' in found && found.reason === 'missing')) found = read
       }
-      return primaryEntries
+      return found
     },
     jobOf: (sessionId) => primary.jobOf(sessionId),
     close() {
@@ -185,8 +190,10 @@ export function composeSessionParts(
             const { model, effort, profile, prompt } = input
             const launched = await terminal.launch(cwd, { model, effort, profile }, prompt, env)
             if ('value' in launched) return { ok: true, value: launched.value }
+            if (isCallRefusal(launched.reason)) return { ok: false, failure: refusalFailure(launched.reason) }
             return { ok: false, failure: { kind: 'not-started', message: messages().failures.common.launchDenied } }
           }
+          if (isCallRefusal(offer.reason)) return { ok: false, failure: refusalFailure(offer.reason) }
         }
         return { ok: false, failure: { kind: 'invalid-input', message: messages().failures.common.executionDenied } }
       },

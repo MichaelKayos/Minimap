@@ -100,7 +100,9 @@ describe('Quelle „Aktionen“ aus dem Befehlsregister (suche/02, Q3)', () => {
     ['en', 'Work Contexts', 'go-workContexts'],
     ['de', 'Worktrees', 'go-worktrees'],
     ['de', 'Studio', 'go-studio'],
-    ['en', 'Studio', 'go-studio']
+    ['en', 'Studio', 'go-studio'],
+    ['de', 'Whiteboards', 'go-whiteboards'],
+    ['en', 'Whiteboards', 'go-whiteboards']
   ] as const)(
     'findet die Ribbon-Bereiche unter „Gehe zu“ unter ihrem Titel (%s: %s, app-rahmen/64)',
     (lang, title, id) => {

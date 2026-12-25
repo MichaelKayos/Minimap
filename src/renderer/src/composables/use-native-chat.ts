@@ -10,6 +10,9 @@ import { nextOptions } from '../sessions/native-options'
 import * as messages from '../sessions/native-queue'
 import { beginPlan, rejectPlan } from '../sessions/native-plan'
 import { api } from '../app/api'
+import { accountAllowed } from '../../../shared/accounts/instance'
+import { isProjectStop } from '../../../shared/cli-calls/types'
+import { useProviderSettingsStore } from '../stores/provider-settings'
 import { useNativeChatStore, type Draft } from '../stores/native-chat'
 import { useMarkdownHandoffStore } from '../stores/markdown-handoff'
 import { useWorkContextSessionsStore } from '../stores/work-context-sessions'
@@ -86,6 +89,7 @@ export function useNativeChat(sessionId: SessionId, pane?: PaneId) {
     try {
       const result = await api.native.capabilities(state.providerId)
       if ('reason' in result) {
+        if (isProjectStop(result.reason)) reason.value = result.reason
         refused.value = true
         return
       }
@@ -118,6 +122,12 @@ export function useNativeChat(sessionId: SessionId, pane?: PaneId) {
       requested.profile = 'read-only'
       delete requested.shell
     }
+  }
+  /** Gründe am Konto stehen auch bei Zwischenruf und Warteschlange da, samt Knopf (mehrere-konten/19, 20). */
+  function accountStopped(cause: NativeReason) {
+    if (!isProjectStop(cause) && cause !== 'wrong-account') return
+    reason.value = cause
+    refused.value = true
   }
   async function sendMessage(
     message: ReturnType<typeof messages.capture>,
@@ -162,7 +172,10 @@ export function useNativeChat(sessionId: SessionId, pane?: PaneId) {
     busy.value = true
     try {
       const result = await store.steer({ sessionId, runId: state.runId, text })
-      if ('reason' in result) return false
+      if ('reason' in result) {
+        accountStopped(result.reason)
+        return false
+      }
       if (draft.text === text) draft.text = ''
       return true
     } catch {
@@ -191,6 +204,7 @@ export function useNativeChat(sessionId: SessionId, pane?: PaneId) {
       const result = await sendMessage(item, commandId, after)
       if ('reason' in result) {
         queue.failed = true
+        accountStopped(result.reason)
         return
       }
       queue.items.shift()
@@ -244,11 +258,19 @@ export function useNativeChat(sessionId: SessionId, pane?: PaneId) {
   // Rückfrage und Bitte um Darstellung (native-agent-sessions/47): nur Text, nur lesend, nur bei freier Session.
   const free = () => available() && status.value === 'free'
   const sendText = useNativeText({ draft, free, busy, sendMessage, feed })
-  async function resume() {
-    if (feed.observing.value || busy.value || status.value !== 'ended') return
+  const resume = async () => {
+    if (status.value === 'ended') await reopen(store.resume)
+  }
+  /** Der Klick des Nutzers nach einer geänderten Anmeldung (mehrere-konten/20); der Entwurf bleibt und geht nicht mit. */
+  const acceptLogin = () => {
+    pause()
+    return reopen(store.acceptLogin)
+  }
+  async function reopen(request: typeof store.resume) {
+    if (feed.observing.value || busy.value) return
     busy.value = true
     try {
-      const result = await store.resume(sessionId)
+      const result = await request(sessionId)
       reason.value = 'reason' in result ? result.reason : undefined
       refused.value = 'reason' in result
       if ('value' in result) {
@@ -281,6 +303,12 @@ export function useNativeChat(sessionId: SessionId, pane?: PaneId) {
     await feed.sync()
     await loadOptions()
   }
+  // Ist das Konto wieder an, geht es ohne weiteren Klick weiter (mehrere-konten/19).
+  const settings = useProviderSettingsStore()
+  watch(
+    () => !!snapshot.value && accountAllowed(settings.current, snapshot.value.providerId),
+    (on) => void (on && isProjectStop(reason.value) && retry())
+  )
   return {
     snapshot,
     draftConflict: feed.persisted.conflict,
@@ -302,6 +330,7 @@ export function useNativeChat(sessionId: SessionId, pane?: PaneId) {
     implement: () => submit(true),
     sendText,
     resume,
+    acceptLogin,
     interrupt,
     retry
   }

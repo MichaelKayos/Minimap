@@ -5,6 +5,7 @@ import { messages } from '../../../shared/i18n/current'
 import { relativePath } from '../../../shared/workflow/paths'
 import type { AbsolutePath } from '../../../shared/brands'
 import { readAgentProfile } from '../../agent-profiles'
+import { whileOpen } from '../../page/connection-scope'
 import type { EnvironmentFiles } from '../../ports/environment-files'
 import { askWorkflowAssistant } from '../../workflows'
 import type { AppRouter } from '../sender'
@@ -30,11 +31,9 @@ export function routeWorkflowAssistant(router: AppRouter, parts: Parts) {
     async ask(input, page) {
       const scope = parts.scopeOf(page)
       const root = path(page)
-      const stop = new AbortController()
-      const cancel = scope.own({ dispose: () => stop.abort() })
       const labels = messages().workflows.canvas.assistant
-      try {
-        return await askWorkflowAssistant(
+      return whileOpen(scope, (signal) =>
+        askWorkflowAssistant(
           {
             provider: parts.provider,
             lease: parts.lease,
@@ -54,11 +53,9 @@ export function routeWorkflowAssistant(router: AppRouter, parts: Parts) {
           },
           root,
           input,
-          stop.signal
+          signal
         )
-      } finally {
-        scope.disown(cancel)
-      }
+      )
     }
   })
 }

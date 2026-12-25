@@ -3,8 +3,9 @@
  * Session-Terminals gehen über den PTY-Port (`withEnvironment`); Turns ohne Terminal (`claude -p`, Hintergrund-Sessions)
  * über die Plattform (`withAgentEnvironment`), Codex und Gemini CLI über ihre Adapter mit derselben Quelle. Der
  * Projekteintrag liest daraus `${MINIMAP_MCP_TOKEN}` und `${MINIMAP_MCP_PORT}`. Programm und Argumente bleiben, wie sie
- * sind: Eigene Sessions behalten `--mcp-config` und `--strict-mcp-config` über stdio (Q6).
+ * sind: Eigene Sessions bekommen den Server `minimap` weiter über stdio (Q6).
  */
+import type { RunProvider } from '../../shared/agent-api/caller'
 import type { SessionId } from '../../shared/brands'
 import type { ClaudeProcess } from '../ports/claude-cli'
 import type { PtyPort } from '../ports/pty'
@@ -41,25 +42,42 @@ export function withAgentEnvironment<P extends Pick<ClaudeProcess, 'runClaude' |
 interface SpawnedSession {
   readonly cwd: string
   readonly sessionId?: SessionId
+  /**
+   * Der Anbieter eines Laufs: Sein Token gilt für Operationen nur für eigene Läufe nur aus diesem Ordner, für die
+   * übrigen aus seiner Umgebung (agenten-zugriff/25). Ohne Anbieter fehlen der Session die Interaktionsseiten.
+   */
+  readonly provider?: RunProvider
+  /**
+   * Ein dauerhaftes Token für eine Session im Terminal (`claude --bg`, Codex; agenten-zugriff/27, 29): Nur sein Halter
+   * beendet es, und die übrigen Operationen hat sie damit aus jedem Ordner.
+   */
+  readonly lasting?: boolean
 }
 
 /**
  * Das Token je Session für einen Start (`MINIMAP_AGENT_TOKEN`), mit seinem Ende; `undefined`, wenn die Session keines
- * bekommt (etwa ein Ordner außerhalb jeder offenen Umgebung). Die Agenten-API gibt es dem Zusammenbau.
+ * bekommt (etwa ein Ordner außerhalb jeder Umgebung). Die Agenten-API gibt es dem Zusammenbau.
  */
-export type SessionVariables = (
-  session: SpawnedSession
-) => { readonly variables: Readonly<Record<string, string>>; end(): void } | undefined
+export type SessionVariables = (session: SpawnedSession) =>
+  | {
+      readonly variables: Readonly<Record<string, string>>
+      end(): void
+      /** Nennt die Session eines dauerhaften Tokens nach. */
+      bind(session: SessionId): void
+    }
+  | undefined
 
 /**
- * Der PTY-Port, der einer Session in der PTY (`agentSession`, direkte Sessions) ihr Token je Session gibt; es endet mit
- * dem Prozess. Shells und andere Terminals ohne `agentSession` bleiben ohne. Das Feld geht nicht an den Port weiter.
+ * Der PTY-Port, der einer Session in der PTY (`agentSession`, direkte Sessions; `agentRun`, Codex im Terminal) ihr
+ * Token je Session gibt; es endet mit dem Prozess. Das eines Laufs ist dauerhaft wie bei `claude --bg` und gleich an
+ * die Session gebunden. Shells und andere Terminals ohne beides bleiben ohne. Die Felder gehen nicht an den Port weiter.
  */
 export function withSessionTokens(pty: PtyPort, issue: SessionVariables): PtyPort {
   return {
     ...pty,
-    spawn: ({ agentSession, ...request }) => {
-      const issued = agentSession === undefined ? undefined : issue({ cwd: request.cwd, sessionId: agentSession })
+    spawn: ({ agentSession, agentRun, ...request }) => {
+      const session = agentRun ? { ...agentRun, lasting: true } : agentSession && { sessionId: agentSession }
+      const issued = session && issue({ cwd: request.cwd, ...session })
       if (!issued) return pty.spawn(request)
       try {
         const handle = pty.spawn({ ...request, env: { ...request.env, ...issued.variables } })
@@ -92,7 +110,7 @@ export function withPrintSessionTokens<P extends Pick<ClaudeProcess, 'printClaud
       const issued =
         options.cwd === undefined || agentSession === undefined
           ? undefined
-          : issue({ cwd: options.cwd, sessionId: agentSession })
+          : issue({ cwd: options.cwd, sessionId: agentSession, provider: 'claude' })
       if (!issued) return printClaude.call(platform, args, options, stdout)
       try {
         return await printClaude.call(

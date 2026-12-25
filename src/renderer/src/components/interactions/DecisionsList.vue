@@ -19,7 +19,7 @@ import {
   sessionChoices,
   STATUS_FILTERS
 } from '../../interactions/decision-list'
-import { titleOf } from '../../sessions/status'
+import { originNameOf } from '../../interactions/origin-name'
 import { useInteractionsStore } from '../../stores/interactions'
 import { useInteractionPinsStore } from '../../stores/interaction-pins'
 import { useSessionsStore } from '../../stores/sessions'
@@ -35,11 +35,8 @@ const sessions = useSessionsStore()
 const actions = useSidebarActions()
 
 const sessionOf = (item: FrameItem) => sessions.sessions?.find((row) => row.id === item.sessionId)
-/** Der Name der Session einer Frage; ohne bekannte Session „Unbekannte Session“. */
-const nameOf = (item: FrameItem): string => {
-  const session = sessionOf(item)
-  return session ? titleOf(session) : t.value.interactions.unknownSession
-}
+/** Der Name der Session einer Frage; ohne bekannte Session ihr Anbieter oder „Unbekannte Session“. */
+const nameOf = (item: FrameItem): string => originNameOf(item, sessionOf(item), t.value)
 const pins = useInteractionPinsStore()
 const sections = computed(() =>
   decisionSections(store.items, store.filters, { now: Date.now(), nameOf, pinned: pins.pinned })

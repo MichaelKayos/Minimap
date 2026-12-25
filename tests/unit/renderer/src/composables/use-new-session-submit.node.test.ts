@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import type { DirectStart } from '@src/renderer/src/composables/use-direct-start'
 import { useNewSessionSubmit, type SubmitServices } from '@src/renderer/src/composables/use-new-session-submit'
 import type { DialogPreset } from '@src/renderer/src/sessions/dialog-preset'
 import { emptyNewSessionInput, type NewSessionInput } from '@src/renderer/src/sessions/new-session-form'
@@ -25,7 +26,7 @@ function setup(way: Way = 'terminal', options: Options = {}) {
   const input = { ...emptyNewSessionInput(), name: 'Neu', prompt: 'Los', folder: 'src', ...options.input }
   const agent = { canStart: true, accepted: false, start: vi.fn(async () => session) }
   const services = {
-    launchDirect: vi.fn(async () => true as unknown),
+    launchDirect: vi.fn(async (): Promise<DirectStart> => ({ value: true })),
     remember: vi.fn(),
     showAgent: vi.fn(),
     start: vi.fn(),
@@ -84,12 +85,17 @@ describe('useNewSessionSubmit (Neue Session starten)', () => {
     ok.form.submit()
     await vi.waitFor(() => expect(ok.services.close).toHaveBeenCalled())
     expect(ok.services.launchDirect).toHaveBeenCalledWith(target, { name: 'Neu', prompt: 'Los', folder: 'src' })
-    expect(ok.form.directFailed.value).toBe(false)
-    for (const answer of [() => Promise.resolve(false), () => Promise.reject(new Error('weg'))]) {
+    expect(ok.form.directFailure.value).toBeUndefined()
+    const unavailable = { reason: 'unavailable' } as const
+    for (const [answer, reason] of [
+      [() => Promise.resolve(unavailable), 'unavailable'],
+      [() => Promise.resolve({ reason: 'flag-unknown' } as const), 'flag-unknown'],
+      [() => Promise.reject(new Error('weg')), 'unavailable']
+    ] as const) {
       const failing = setup('direct')
       failing.services.launchDirect.mockImplementationOnce(answer)
       failing.form.submit()
-      await vi.waitFor(() => expect(failing.form.directFailed.value).toBe(true))
+      await vi.waitFor(() => expect(failing.form.directFailure.value).toBe(reason))
       expect(failing.services.close).not.toHaveBeenCalled()
       expect(failing.form.directPending.value).toBe(false)
     }
@@ -97,11 +103,11 @@ describe('useNewSessionSubmit (Neue Session starten)', () => {
 
   it('während des direkten Starts ist er gesperrt', async () => {
     const { form, services } = setup('direct')
-    const answer = deferred<unknown>()
+    const answer = deferred<DirectStart>()
     services.launchDirect.mockReturnValueOnce(answer.promise)
     form.submit()
     expect(form.directPending.value).toBe(true)
-    answer.resolve(true)
+    answer.resolve({ value: true })
     await vi.waitFor(() => expect(form.directPending.value).toBe(false))
   })
 

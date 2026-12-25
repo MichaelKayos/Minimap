@@ -55,12 +55,11 @@ Datei: `shell-beenden.e2e.mjs`
 ### Journey: ✕ schließt nur das Feld, „Terminal schließen“ beendet die Shell
 
 1. Umgebung Nordlicht öffnen, „Neues Terminal“ → Kopfzeile „Terminal · Nordlicht“.
-2. ✕ „Feld schließen“ → leeres Feld mit „Session oder Terminal wählen“.
-3. Zurück zum Raster → Kachel mit „offen“.
-4. Kachel öffnen → die Tastatur ist in der Shell.
-5. „Weitere Aktionen“ → Menü mit „Terminal schließen“.
-6. „Terminal schließen“ → ohne Rückfrage; Kachel und Feld sind weg.
-7. Hauptprozess → hält keine Shell mehr.
+2. ✕ „Feld schließen“ → der lose Tab zeigt das Raster, die Kachel trägt „offen“; die Shell läuft weiter.
+3. Kachel öffnen → die Tastatur ist in der Shell.
+4. „Weitere Aktionen“ → Menü mit „Terminal schließen“.
+5. „Terminal schließen“ → ohne Rückfrage; Kachel und Feld sind weg.
+6. Hauptprozess → hält keine Shell mehr.
 
 ### Journey (Abzweig, Ende der PTY): `exit 3` lässt die Shell „beendet (Code 3)“ stehen, „Neu öffnen“ startet eine neue, `exit` nimmt sie mit
 
@@ -77,7 +76,7 @@ Datei: `shell-beenden.e2e.mjs`
 Datei: `shell-uebersteht-das-neuladen.e2e.mjs`
 
 - **Auslöser:** Neuladen des Fensters, während in der Shell Programme laufen.
-- **Ergebnis:** Die Shell läuft weiter, ohne Rückfrage; die neue Seite zeigt Kachel, Namen und Ausgabe von vorher und von währenddessen, ohne zweiten Prozess. Eine neue Shell bekommt eine eigene Nummer.
+- **Ergebnis:** Die Shell läuft weiter, ohne Rückfrage; die neue Seite zeigt sie wieder vorn mit Namen und Ausgabe von vorher und von währenddessen, das Raster ihre Kachel, ohne zweiten Prozess. Eine neue Shell bekommt eine eigene Nummer.
 - **Grenzen:** Neuladen (Bereich des Fensters im Hauptprozess), PTY ohne Fenster, Fensterlayout (gekürzter Name).
 
 ### Journey: Die benannte Shell läuft durch das Neuladen weiter, ohne Rückfrage und ohne Lücke in der Ausgabe
@@ -86,10 +85,10 @@ Datei: `shell-uebersteht-das-neuladen.e2e.mjs`
 2. „Weitere Aktionen“ › „Terminal umbenennen“ → Feld „Terminalname“ mit der Tastatur.
 3. Langen Namen eintragen, „Umbenennen“ → Kopfzeile mit dem Namen.
 4. `warten` und `ticken` → `tick n` im Puffer.
-5. Neu laden → Kachel mit dem Namen.
-6. Kachel → der Name gekürzt vor „Terminal umbenennen“ und ✕, in einer Reihe.
-7. Puffer → die Ausgabe von vorher, das Programm schreibt weiter, keine Zeile fehlt.
-8. → keine Rückfrage zum laufenden Programm.
+5. Neu laden → das Terminal steht wieder vorn im losen Tab, Kopfzeile mit dem Namen (die Tabs kommen wieder, app-rahmen/95).
+6. Puffer → die Ausgabe von vorher, das Programm schreibt weiter, keine Zeile fehlt.
+7. → keine Rückfrage zum laufenden Programm.
+8. Zurück zum Raster → Kachel mit dem Namen; der Name gekürzt vor „Terminal umbenennen“ und ✕, in einer Reihe.
 9. Kachel öffnen → die Tastatur ist in der Shell.
 10. Strg+C → `WARTEN ENDE`, sobald der Kindprozess geschlossen ist.
 11. Noch einmal Strg+C → `TICKEN ENDE`.
@@ -99,7 +98,7 @@ Datei: `shell-uebersteht-das-neuladen.e2e.mjs`
 
 Datei: `laufendes-programm-nicht-verlieren.e2e.mjs`
 
-- **Auslöser:** Minimap beenden, Fenster schließen oder die Umgebung wechseln, während in einer Shell ein Programm läuft.
+- **Auslöser:** Minimap beenden, Fenster schließen (auch Mod+W am letzten Tab) oder die Umgebung wechseln, während in einer Shell ein Programm läuft.
 - **Ergebnis:** Eine Rückfrage nennt das Terminal, bevor etwas endet; „Abbrechen“ lässt Fenster und Programm; beim Wechsel fragt sie, bevor das neue Fenster öffnet. Ohne laufendes Programm fragt nichts.
 - **Grenzen:** Prozessbaum (echtes Kindprogramm), Beenden der App, Schließen des Fensters, Ordnerwahl des Systems, neues Fenster.
 
@@ -117,6 +116,14 @@ Datei: `laufendes-programm-nicht-verlieren.e2e.mjs`
 2. Fenster schließen → Rückfrage „Fenster schließen? 1 Terminal wird geschlossen.“
 3. „Abbrechen“ → Rückfrage weg, das Fenster bleibt.
 4. Strg+C in der Shell → `WARTEN ENDE`.
+
+### Journey (Abzweig, Mod+W): Mod+W schließt erst den Tab; am letzten fragt es wie das Schließen des Fensters
+
+1. Umgebung Nordlicht öffnen, „Neues Terminal“, `warten` → `WARTEN` im Puffer, ein Tab.
+2. „Gehe zu › Neuer Workspace-Tab“, dann „Gehe zu › Tab schließen“ (Mod+W) → zwei Tabs, dann wieder einer, keine Rückfrage (app-rahmen/98).
+3. Mod+W am letzten Tab → Rückfrage „Fenster schließen? 1 Terminal wird geschlossen.“
+4. „Abbrechen“ → Rückfrage weg, das Fenster bleibt.
+5. In die Shell, Strg+C → `WARTEN ENDE`.
 
 ### Journey (Abzweig, Ordnerwahl und neues Fenster): Ein Wechsel der Umgebung fragt vor dem Öffnen nur mit laufendem Programm; „Fenster schließen“ öffnet ohne zweite Frage
 

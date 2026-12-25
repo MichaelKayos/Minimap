@@ -48,6 +48,7 @@ export function routeExplorer(router: AppRouter, parts: ExplorerParts): Disposab
         reload,
         paneLocked,
         paneLayout,
+        paneTab,
         newSession,
         newSessionFiles = 1
       },
@@ -66,6 +67,7 @@ export function routeExplorer(router: AppRouter, parts: ExplorerParts): Disposab
           reload,
           paneLocked,
           paneLayout,
+          paneTab,
           newSession,
           newSessionFiles
         },

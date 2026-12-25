@@ -53,6 +53,8 @@ it('erhält eine eingegebene Absatzfrage bei einer neuen Dateifassung und sperrt
   await vi.waitFor(() => expect(wrapper.find('.review-question textarea').exists()).toBe(true), { timeout: 10000 })
   const selector = '.review-question textarea'
   await wrapper.get(selector).setValue('Meine Frage')
+  // Die Übergabe erscheint mit der Prüfsumme des Dokuments; `flushPromises` wartet darauf nicht (testarchitektur/97).
+  await vi.waitFor(() => expect(wrapper.find('.handoff-copy').exists()).toBe(true))
   await send(text('Neue Fassung', 'h2'))
   await flushPromises()
   expect(wrapper.get<HTMLTextAreaElement>(selector).element.value).toBe('Meine Frage')

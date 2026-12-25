@@ -11,10 +11,13 @@ export const environmentFile = {
     outside: 'Verweis nach außen',
     'too-large': 'Frontmatter zu groß'
   } satisfies Record<EnvironmentProblem, string>,
-  fields: { name: 'Name', docs: 'Dokumente', backlog: 'Backlog', setup: 'Einrichten' } satisfies Record<
-    FieldKey,
-    string
-  >,
+  fields: {
+    name: 'Name',
+    docs: 'Dokumente',
+    backlog: 'Backlog',
+    whiteboards: 'Whiteboards',
+    setup: 'Einrichten'
+  } satisfies Record<FieldKey, string>,
   docs: {
     product: 'Produkt',
     glossary: 'Glossar',

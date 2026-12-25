@@ -5,7 +5,7 @@
  */
 import { describe, expect, it, vi } from 'vitest'
 import * as v from 'valibot'
-import { probePrint } from '@src/main/adapters/claude-native/access'
+import { probeLogin } from '@src/main/adapters/claude-native/access'
 import { readOutput } from '@src/main/adapters/claude-native/output'
 import { startPrint } from '@src/main/adapters/claude-native/request'
 import type { CliCalls } from '@src/main/ports/agent-cli'
@@ -18,7 +18,7 @@ const call = { path: 'claude.chat', request: { values: {} } }
 describe('Gründe bleiben erhalten', () => {
   it('Turn und Probe behalten den Grund', async () => {
     expect(await startPrint(refusing('flag-locked'), call, options, vi.fn())).toEqual({ reason: 'flag-locked' })
-    expect(await probePrint(refusing('flag-unknown'), {}, options, vi.fn())).toEqual({ reason: 'flag-unknown' })
+    expect(await probeLogin(refusing('flag-unknown'), options)).toEqual({ reason: 'flag-unknown' })
     expect(await startPrint(refusing('program-missing'), call, options, vi.fn())).toEqual({ reason: 'not-installed' })
   })
 

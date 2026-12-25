@@ -16,4 +16,18 @@ describe('Claude Code bereit (app-rahmen/32)', () => {
     claude.set(false)
     expect(changed).toHaveBeenCalledOnce()
   })
+
+  it('prüft, bis die Prüfung zu Ende ist; „nicht bereit“ gilt erst danach', () => {
+    const claude = createClaudeReady()
+    expect(claude.checking()).toBe(true)
+    claude.set(false, true)
+    expect(claude.checking()).toBe(true)
+    claude.set(false)
+    expect(claude.checking()).toBe(false)
+    // Eine zweite Prüfung im Betrieb ist wieder offen; ein bereiter Anbieter reicht schon vorher.
+    claude.set(false, true)
+    expect(claude.checking()).toBe(true)
+    claude.set(true, true)
+    expect(claude.checking()).toBe(false)
+  })
 })

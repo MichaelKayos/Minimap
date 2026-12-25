@@ -4,6 +4,7 @@ import type { TeamLaunch, TeamEvidence } from '../../../shared/sessions/native-t
 import { teamPrompt } from '../../../shared/sessions/native-team'
 import { permittedNativeProfiles, type NativeCapabilities } from '../../../shared/sessions/native-provider'
 import type { ChangeQuery } from '../../../shared/sessions/native-changes'
+import { isProjectStop } from '../../../shared/cli-calls/types'
 import { MAX_PROMPT } from '../../../shared/contract/values'
 import { api } from '../app/api'
 import { useNativeReviews } from '../stores/native-reviews'
@@ -131,6 +132,7 @@ export function useNativeTeam(props: Inputs, notify: () => void, sending: (busy:
   })
   onScopeDispose(() => generation++)
   function problem(reason: string) {
+    if (isProjectStop(reason)) return words.value.failures.refusals[reason]
     if (reason === 'invalid-input') return t.value.stale
     if (reason === 'busy' || reason === 'missing-folder') return t.value.conflict
     if (reason === 'wrong-account' || reason === 'permission-required' || reason === 'signed-out')

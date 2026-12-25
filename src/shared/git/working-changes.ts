@@ -38,6 +38,7 @@ export interface CommitReview {
 
 /** Was die Leiste oben und unter „Änderungen“ zeigt. */
 export interface WorkingState {
+  rebasePause?: { split: boolean; stamp: string }
   mergeSubject?: string
   review?: CommitReview
   /** Der Commit von `HEAD`; `null` ohne Commit. */

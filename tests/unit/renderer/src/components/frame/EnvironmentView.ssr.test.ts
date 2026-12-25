@@ -56,13 +56,17 @@ describe('EnvironmentView', () => {
     expect(html).toMatch(
       /^<div class="environment"[^>]*> <nav id="environment-ribbon" class="ribbon"[^>]*aria-label="Bereiche"[^>]*> <ul class="ribbon-areas"> <li[^>]*> <button [^>]*id="ribbon-workspace"/
     )
-    expect(html).not.toContain('role="tablist"')
+    // Die einzige tablist sind die Tabs über dem Hauptbereich (app-rahmen/92), auch mit nur einem Tab.
+    expect(html.match(/role="tablist"/g)).toHaveLength(1)
+    expect(html).toMatch(
+      /<main class="workspace" aria-label="[^"]+"> <div class="tab-bar"[^>]*> <div class="tab-row" role="tablist" aria-label="Tabs"> <div role="tab" class="active loose tab"[^>]*aria-label="Sessions, loser Tab, Tab 1 von 1"/
+    )
     expect(html).not.toContain('class="views"')
     // „Alle zuklappen“ steht in den Kopfzeilen von Dateien und Sessions (suche/07, app-rahmen/66).
     expect(html.match(/<button type="button" class="icon-button square" data-action="collapse"/g)).toHaveLength(2)
     expect(html).not.toContain('data-workspace-quick')
     expect(html).toMatch(
-      /<main class="workspace" aria-label="[^"]+"> <div class="content"> <div class="overview"> <div class="raster-top top"> <div class="overview-title"> <h1 tabindex="-1" class="page-title">Sessions<\/h1> <div class="list-buttons">/
+      /<main class="workspace" aria-label="[^"]+"> <div class="tab-bar".*?<\/div> <div id="main-tabpanel" class="content" role="tabpanel" aria-labelledby="main-tab-0"> <div class="overview"> <div class="raster-top top"> <div class="overview-title"> <h1 tabindex="-1" class="page-title">Sessions<\/h1> <div class="list-buttons">/
     )
     expect(html).not.toContain('context-top')
     expect(html).not.toContain('features-button')
@@ -139,13 +143,14 @@ describe('EnvironmentView', () => {
     terminals.openIds = sids('a')
     const html = await render()
     expect(html).toMatch(
-      /<main class="workspace" aria-label="[^"]+"> <div class="content"> <div class="hidden overview">/
+      /<main class="workspace" aria-label="[^"]+"> <div class="tab-bar".*?<\/div> <div id="main-tabpanel" class="content" role="tabpanel" aria-labelledby="main-tab-0"> <div class="hidden overview">/
     )
     expect(html).not.toContain('context-top')
+    // Allein im losen Tab (app-rahmen/92) nimmt das Feld selbst den Fokus.
     // Felder gehören zu keinem Bereich: Das Ribbon behält den gewählten, ohne gemerkten Workspace.
     expect(html).toMatch(/<button [^>]*id="ribbon-workspace"[^>]*aria-current="true"/)
     expect(html).toMatch(
-      /<div class="arrangement" role="group" aria-label="Workspace"> <div class="canvas" style="width:240px;height:160px;"> <section class="field" style="left:0px;top:0px;width:240px;height:160px;" id="workspace-pane-p1" data-pane="p1"> <div class="fullscreen" style=""> <header class="bar status-running"[^>]*>.*?<h1 class="title" title="Titel a">.*?<\/header> <div class="terminal-frame"> <div class="stage">/
+      /<div class="arrangement" role="group" aria-label="Workspace"> <div class="canvas" style="width:240px;height:160px;"> <section class="alone field" style="left:0px;top:0px;width:240px;height:160px;" tabindex="-1" id="workspace-pane-p1" data-pane="p1"> <div class="fullscreen" style=""> <header class="bar status-running"[^>]*>.*?<h1 class="title" title="Titel a">.*?<\/header> <div class="terminal-frame"> <div class="stage">/
     )
     // Unter dem Rahmen des Terminals die Fußzeile mit den Angaben der Session (sessions/65).
     expect(html).toMatch(
@@ -157,7 +162,7 @@ describe('EnvironmentView', () => {
     // Der aktive Workspace steht in der Kopfzeile der Seitenleiste, nicht mehr in der Statusleiste.
     expect(html).not.toContain('workspace-context')
     expect(html).toMatch(
-      /<button type="button" class="workspace-trigger" data-workspace-side[^>]*aria-label="Workspace: Aktuelle Anordnung, wechseln"[^>]*> <span class="workspace-current">Aktuelle Anordnung<\/span>/
+      /<button type="button" class="workspace-trigger" data-workspace-side[^>]*aria-label="Workspace: Workspace, wechseln"[^>]*> <span class="workspace-current">Workspace<\/span>/
     )
     // Ein Feld allein: ✕ (es bleibt leer stehen), kein Teiler, nicht hervorgehoben.
     expect(html).toContain('close-pane')

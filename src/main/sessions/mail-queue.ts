@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { AbsolutePath, SessionId } from '../../shared/brands'
+import type { ProjectStop } from '../../shared/cli-calls/types'
 import type { MailJob, MailSummary } from '../../shared/sessions/native-mail'
 import type { PromptTextOf } from '../../shared/prompts/text-of'
 import type { NativeSessions } from './native-sessions'
@@ -165,6 +166,8 @@ export function mailQueue(
   }
   function ready(source: NativeConversation, job: MailJob, part: Part) {
     if (!valid(source, part, job.sessionId)) {
+      // Der Entzug der Freigabe hat den Auftrag schon beendet und gespeichert.
+      if (part.status !== 'waiting') return false
       part.status = grants.has(part) ? 'cancelled' : 'paused'
       persist(source, job)
       return false
@@ -179,9 +182,22 @@ export function mailQueue(
     }
     return !localWork(item.value)
   }
+  /** Ist das Konto von Absender oder Empfänger aus, endet das Warten sofort, auch hinter einem laufenden Auftrag (D26). */
+  function stopped(source: NativeConversation, job: MailJob, part: Part) {
+    const id = recipient(job, part)
+    const peer = id ? sessions.find(source.entry.environment, id) : undefined
+    for (const { entry, snapshot } of peer && 'value' in peer ? [source, peer.value] : [source]) {
+      const off = sessions.accountStop(entry.environment, snapshot.providerId, entry.cwd)
+      if (!off) continue
+      fail(part, off)
+      persist(source, job)
+      return true
+    }
+    return false
+  }
   function launchWaiting(source: NativeConversation, job: MailJob, occupied: Set<SessionId>, count: number) {
     for (const part of parts(job)) {
-      if (part.status !== 'waiting') continue
+      if (part.status !== 'waiting' || stopped(source, job, part)) continue
       const id = recipient(job, part)
       if (id && occupied.has(id)) continue
       if (id) occupied.add(id)
@@ -227,13 +243,15 @@ export function mailQueue(
         if ('value' in item) refresh(item.value, job)
       }
   }
-  function revoke(grant: Grant) {
+  /** `off`: Das Konto gilt im Projekt nicht mehr. Dann nennt der Auftrag das und wartet auf „Erneut“ (D26). */
+  function revoke(grant: Grant, off?: ProjectStop) {
     const { source } = grant
     for (const job of source.entry.mail ?? []) {
       let changed = false
       for (const part of parts(job)) {
         if (grants.get(part) !== grant || part.status !== 'waiting') continue
-        part.status = 'cancelled'
+        if (off) fail(part, off)
+        else part.status = 'cancelled'
         changed = true
       }
       if (changed) persist(source, job)

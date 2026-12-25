@@ -42,7 +42,10 @@ const request = (format: 'svg' | 'model' | 'html' | 'json', viewId?: string) => 
 
 /** Nichts, was ohne App etwas tun oder nachladen würde. */
 function expectOffline(text: string) {
-  expect(text).not.toMatch(/<script|javascript:|minimap:|minimap-interaction:|https?:\/\/(?!www\.w3\.org\/2000\/svg)/i)
+  // „Minimap: beantwortet Frage“ ist lesbarer Text; ein Verweis hat nach dem Doppelpunkt kein Leerzeichen.
+  expect(text).not.toMatch(
+    /<script|javascript:|minimap:(?=\S)|minimap-interaction:|https?:\/\/(?!www\.w3\.org\/2000\/svg)/i
+  )
   expect(text).not.toMatch(/\son[a-z]+=/i)
   expect(text).not.toMatch(/(?:href|src)=/i)
 }
@@ -62,13 +65,14 @@ describe('Export einer Architekturansicht (Ticket 52)', () => {
     expect(await exporter.run(interaction, request('svg'), 'w1')).toEqual({ status: 'written' })
     const svg = [...written.entries()].find(([path]) => path.endsWith('.svg'))?.[1] ?? ''
     expect(svg).toMatch(/^<svg xmlns="http:\/\/www.w3.org\/2000\/svg"/)
-    expect(svg).toContain('<title>Systemkontext · ')
+    expect(svg).toContain('<title>Minimap im Kontext</title>')
+    expect(svg).toContain('Systemkontext · Stand ')
     expect(svg).toContain('Minimap')
     expectOffline(svg)
     written.clear()
     expect(await exporter.run(interaction, request('svg', 'component'), 'w1')).toEqual({ status: 'written' })
     const component = [...written.values()][0] ?? ''
-    expect(component).toContain('<title>Komponenten · ')
+    expect(component).toContain('<title>Im Hauptprozess</title>')
   })
 
   it('weist eine unbekannte Sicht und SVG für einen anderen Typ ab', async () => {
