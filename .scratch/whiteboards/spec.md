@@ -27,7 +27,7 @@ epic: "whiteboards"
 16. Beim Kopieren und Verschieben gültige Verweise erhalten. Die Vorschau zeigt ersetzte Verweise vor der Freigabe. Nur wenn das Ziel dieselbe erlaubte Quelle erreicht, den relativen Pfad bei Bedarf neu berechnen. Sonst einen neutralen Platzhalter ohne Quellinhalt oder privaten Pfad verwenden. Keine referenzierte private Datei mitkopieren. Danach das Ziel ohne Pin öffnen.
 17. Ein Feature kann über das Ribbon und den Feature-Kontext dieselbe Arbeitsfläche nutzen. Fokusboards erhalten einen Rückweg zur Ausgangsauswahl. Die [Studio-Integration](../whiteboard-canvas/specs/produktstudio.md) bleibt bis zur gemeinsamen Freigabe zurückgestellt. Die Bibliothek, der Editor und Vorlagen funktionieren unabhängig davon.
 
-[Abnahme und Übergabe des Epics](specs/uebergabe.md)
+[Abnahme und Übergabe des Epics](specs/uebergabe.md) · [Zweiter Pull Request](specs/bibliothek-und-editor.md)
 
 ## Tickets
 
