@@ -4,8 +4,8 @@ id: "pr-feature-workflows-skill-agenten-a6b0d39"
 title: "workflows: Skill meldet sich über die Agenten-API, wenn Minimap läuft"
 stage: "ideation"
 claim:
-  status: "claimed"
-  since: "2026-12-21T10:04:24.740Z"
+  status: "released"
+  since: null
 collaborators: []
 blocked_by:
   - ref: ".scratch/agenten-zugriff/issues/24-operationen-aus-kern-erweiterungen.md"
@@ -19,9 +19,9 @@ blocked_by:
 arbeitsstand: null
 branch: "feature/workflows-skill-agenten-api"
 base: "main"
-worktree: ".claude/worktrees/feature-workflows-skill-agenten-api"
+worktree: null
 created_at: "2026-12-21T10:04:24.740Z"
-updated_at: "2026-12-23T09:43:05.810Z"
+updated_at: "2026-12-25T18:01:38.758Z"
 github:
   number: 297
   url: "https://github.com/MichaelKayos/Minimap/pull/297"
@@ -29,41 +29,39 @@ github:
   state: "open"
   draft: true
   author: "Luis85"
-  assignees:
-    - "Luis85"
+  assignees: []
   labels:
-    - "claimed"
     - "stage:ideation"
     - "blocked"
   milestone: null
-  head_sha: "c1a0cd5a834134629035c21ca16056c4b9873289"
+  head_sha: "a84fbdae3d3dc64ffe561671aef2e01323df31ce"
   head_repository: "MichaelKayos/Minimap"
   cross_repository: false
   maintainer_can_modify: false
-  mergeable: "unknown"
-  merge_state: "unknown"
+  mergeable: "mergeable"
+  merge_state: "clean"
   auto_merge: false
   review_decision: null
   review_requests: []
   reviews: []
   checks:
-    passing: 0
+    passing: 11
     failing: 0
     pending: 0
-    skipped: 0
+    skipped: 14
     failing_names: []
-  additions: 156
+  additions: 161
   deletions: 7
   changed_files: 4
-  commits: 9
+  commits: 10
   comments: 3
   closing_issues: []
   created_at: "2026-12-21T10:04:49Z"
-  updated_at: "2026-12-23T09:43:05Z"
+  updated_at: "2026-12-25T18:01:37Z"
   closed_at: null
   merged_at: null
   merged_by: null
-  synced_at: "2026-12-23T09:43:05.810Z"
+  synced_at: "2026-12-25T18:01:38.758Z"
 ---
 
 # workflows: Skill meldet sich über die Agenten-API, wenn Minimap läuft
@@ -103,3 +101,9 @@ Noch nichts gebaut (Stufe ideation); Entscheidungen und Kriterien liegen in Plan
 - 2026-12-21 · Luis85 · **Blockiert durch** ([Link](https://github.com/MichaelKayos/Minimap/pull/297#issuecomment-7908535742))
 - 2026-12-23 · Luis85 · Blocker gelöst: #280 (Agenten-API) und #276 (Workflows als Skills) sind gemergt; `origin/main` ist in den Branch gemergt ([Link](https://github.com/MichaelKayos/Minimap/pull/297#issuecomment-7986844418))
 - 2026-12-23 · Luis85 · **Blockiert durch** ([Link](https://github.com/MichaelKayos/Minimap/pull/297#issuecomment-7986922266))
+
+## Übergaben
+
+### 2026-12-25 · Luis85
+
+Freigegeben. Der Arbeitsstand ist gepusht (`a84fbdae3`), Stufe `ideation`; lokal liegt nichts mehr. Wer weitermacht, beginnt mit `claim-pr` und arbeitet zuerst `main` ein.
