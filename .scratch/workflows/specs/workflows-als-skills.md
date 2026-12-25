@@ -86,7 +86,17 @@ Minimap ist an keinen Anbieter gebunden (Stand `claude/produktwissen-anbieter`, 
 
 ### Später
 
-- **S18 Mit Minimap berichten (Q5):** ein freiwilliger Abschnitt, der Fortschritt über die Agenten-API meldet (ADR 0034), wenn Minimap läuft. Ticket 33, zurückgestellt.
+- **S18 Mit Minimap berichten (Q5):** ein freiwilliger Abschnitt, der Fortschritt und Rückfragen über die Agenten-API meldet (ADR 0034), wenn Minimap läuft. Ticket 33, zurückgestellt, bis die Vorlage „Fortschritt eines Laufs“ besteht (agent-driven-interactions/82); Fortschritt und Rückfragen sind seit agenten-zugriff/24 und agenten-zugriff/26 Operationen des Katalogs (ADR 0047). Im Grilling vom 23.12.2026 ausgestaltet in S24 bis S33 (Nutzer).
+- **S24 Wann der Abschnitt gilt (23.12.2026, Nutzer):** Minimap läuft, wenn der Agent die Werkzeuge des Servers `minimap` hat. Ohne sie (fremder Client, App zu, Erweiterung aus) überspringt er den Abschnitt; kein Prüfen von Port, CLI oder Prozess. Das folgt ADR 0047, Frage 3: Interaktionen nur für eigene Sessions.
+- **S25 Rückfragen als eigene Seite (23.12.2026, Nutzer):** Jede menschliche Aufgabe („Rückfrage“) wird eine eigene Interaktionsseite aus der Vorlage `decision` oder `grilling`, je nach Art der Frage, getrennt von der Fortschrittsseite. Der Agent ruft die wartende Operation (heute `wait_for_response`, je Aufruf höchstens 30 s) wiederholt, bis eine Antwort kommt, ohne Zeitgrenze. Wird die Seite ohne Antwort geschlossen, fragt er im Chat wie ohne Minimap.
+- **S26 Eine Fortschrittsseite je Lauf (23.12.2026, Nutzer):** Der Lauf legt eine Seite aus der Vorlage „Fortschritt eines Laufs“ an, aktualisiert sie bei jedem Schritt und schließt sie am Ende mit dem Ergebnis. Ein Schritt mit offener Rückfrage steht dort als *wartet*. Die Zustandswörter sind *offen*, *läuft*, *wartet*, *fertig*, *fehlgeschlagen* und *übersprungen*, aus dem Katalog, auf Deutsch und Englisch, wie in der Laufansicht der Workflows.
+- **S27 Ein Abschnitt am Ende (23.12.2026, Nutzer):** Der Skill bekommt einen abschließenden Abschnitt „Wenn Minimap läuft“; jeder Schritt verweist mit einer kurzen Wendung darauf. Ohne Minimap lesen sich die Schritte wie bisher (S6), und der Abschnitt lässt sich ohne Bruch weglassen. Beide Kopien (S12) bekommen denselben Abschnitt, ohne Wendung eines Anbieters.
+- **S28 Haken im Dialog (23.12.2026, Nutzer):** Ein Haken „Mit Minimap berichten“, nicht vorbelegt, gemerkt je Workflow-ID wie der Name (S5); „Skill aktualisieren …“ behält ihn.
+- **S29 Namen aus dem Katalog (23.12.2026, Nutzer):** Der Erzeuger nimmt Operations- und Werkzeugnamen aus dem Katalog (`AGENT_OPERATIONS`, Ableitung des MCP-Gesichts), nie aus dem Textkatalog. Ein Test scheitert, wenn der Abschnitt eine Operation nennt, die der Katalog nicht hat.
+- **S30 Veraltet ohne eigenen Mechanismus (23.12.2026, Nutzer):** Ändert sich der Katalog (Umbenennung, neue `AGENT_API_VERSION`), weicht der erzeugte Skill vom geschriebenen ab, und der Vergleich aus 32 zeigt *veraltet*. Kein Fassungsfeld im Skill.
+- **S31 Ausfall unterwegs (23.12.2026, Nutzer):** Scheitert ein Aufruf an Minimap (ein `reason`, etwa `extension-off`), lässt der Agent den Abschnitt für den Rest des Laufs weg und arbeitet weiter wie ohne Minimap; der Workflow hält deswegen nie an.
+- **S32 Hinweis vor dem Schreiben (23.12.2026, Nutzer):** Ist der Haken gesetzt, die Erweiterung `interactions` für den Ordner aber aus, zeigt die Prüfung (30) einen Hinweis, keine Sperre; der Skill kann woanders laufen.
+- **S33 Kein Clickdummy für S18 (23.12.2026, Nutzer):** Der Haken folgt dem Dialog aus Q22, die Vorlage „Fortschritt eines Laufs“ dem Aussehen der vorhandenen Vorlagen.
 - **S19 Evals (Q19):** Testanfragen (`evals/`) für den Auslöser und für das Ergebnis erzeugen. Ticket 36, zurückgestellt.
 
 ## Berührungspunkte
@@ -104,7 +114,8 @@ Minimap ist an keinen Anbieter gebunden (Stand `claude/produktwissen-anbieter`, 
 | [30](../issues/30-skill-pruefen-vor-dem-schreiben.md) | Prüfung vor dem Schreiben | 29 |
 | [31](../issues/31-skill-ordner-schreiben-und-zustaende.md) | Ordner schreiben, Marker, Zustände, Entfernen | 29, 30 |
 | [32](../issues/32-als-skill-speichern-in-der-bibliothek.md) | Dialog und Zustandswort in der Bibliothek | 31 |
-| [33](../issues/33-mit-minimap-berichten.md) | Später: Abschnitt „Wenn Minimap läuft“ | 32, agenten-zugriff/14 |
+| [agent-driven-interactions/82](../../agent-driven-interactions/issues/82-vorlage-fortschritt-eines-laufs.md) | Vorlage „Fortschritt eines Laufs“ (S26) | agenten-zugriff/26 |
+| [33](../issues/33-mit-minimap-berichten.md) | Später: Abschnitt „Wenn Minimap läuft“ | 32, agenten-zugriff/14, agenten-zugriff/24, agenten-zugriff/26, agent-driven-interactions/82 |
 | [34](../issues/34-vorlage-projekt-aufsetzen.md) | Vorlage „Projekt aufsetzen“ | — |
 | [35](../issues/35-doku-und-zusage-fuer-skills.md) | Doku, `PRODUCT.md` und Nachtrag in ADR 0028 | 31 |
 | [36](../issues/36-evals-fuer-workflow-skills.md) | Später: Evals | 32 |
