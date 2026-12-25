@@ -3,25 +3,63 @@ schema_version: 3
 id: "pr-feature-releases-nachschliff-9ae9997"
 title: "Releases: Nachschliff und Release am Ticket"
 stage: "refinement"
-assignees:
-  - "Luis85"
-collaborators: []
 claim:
   status: "claimed"
   since: "2026-12-25T16:48:08.832Z"
+collaborators: []
 blocked_by: []
 arbeitsstand: null
 branch: "feature/releases-nachschliff"
 base: "main"
 worktree: ".claude/worktrees/releases"
 created_at: "2026-12-25T16:48:08.832Z"
-updated_at: "2026-12-25T16:48:08.832Z"
-github: null
+updated_at: "2026-12-25T16:54:03.122Z"
+github:
+  number: 380
+  url: "https://github.com/MichaelKayos/Minimap/pull/380"
+  node_id: "PR_kwDOWAAyNc8AAAABaKlLaQ"
+  state: "open"
+  draft: true
+  author: "Luis85"
+  assignees:
+    - "Luis85"
+  labels:
+    - "claimed"
+    - "stage:refinement"
+  milestone: null
+  head_sha: "2b76d9d08352cc5cd0669f871bfae33bc98fd3ca"
+  head_repository: "MichaelKayos/Minimap"
+  cross_repository: false
+  maintainer_can_modify: false
+  mergeable: "mergeable"
+  merge_state: "unstable"
+  auto_merge: false
+  review_decision: null
+  review_requests: []
+  reviews: []
+  checks:
+    passing: 0
+    failing: 0
+    pending: 1
+    skipped: 21
+    failing_names: []
+  additions: 494
+  deletions: 2
+  changed_files: 15
+  commits: 1
+  comments: 0
+  closing_issues: []
+  created_at: "2026-12-25T16:53:51Z"
+  updated_at: "2026-12-25T16:54:02Z"
+  closed_at: null
+  merged_at: null
+  merged_by: null
+  synced_at: "2026-12-25T16:54:03.122Z"
 ---
 
 # Releases: Nachschliff und Release am Ticket
 
-`pr-feature-releases-nachschliff-9ae9997` · noch nicht auf GitHub · Stufe: refinement
+`pr-feature-releases-nachschliff-9ae9997` · [#380](https://github.com/MichaelKayos/Minimap/pull/380) · Stufe: refinement
 
 ## Worum es geht
 
@@ -78,5 +116,9 @@ nichts
 - [ ] Regeln aus `DEFINITION_OF_DONE.md` erfüllt oder unter „Offen“ begründet
 
 </details>
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+<!-- minimap-pr: pr-feature-releases-nachschliff-9ae9997 -->
 
 ## Kommentare
