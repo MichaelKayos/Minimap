@@ -1,0 +1,379 @@
+{
+  "schemaVersion": 1,
+  "repo": "MichaelKayos/Minimap",
+  "generatedAt": "2026-12-22T19:01:52.912Z",
+  "total": {
+    "from": "2026-11-02T00:00:00.000Z",
+    "to": "2026-12-22T19:01:52.912Z",
+    "metrics": {
+      "throughput": 133,
+      "cycleHours": {
+        "median": 6.679722222222222,
+        "p85": 38.193333333333335,
+        "count": 133
+      },
+      "pullHours": {
+        "median": 3.4925,
+        "p85": 26.348333333333333,
+        "count": 133
+      },
+      "reviewHours": {
+        "median": 0.9869444444444444,
+        "p85": 6.884166666666666,
+        "count": 57
+      },
+      "flow": {
+        "active": 130.4427777777778,
+        "waiting": 6.661666666666666,
+        "share": 0.9514117380099519,
+        "count": 18
+      },
+      "buildMinutes": {
+        "median": 10.033333333333333,
+        "p85": 17.683333333333334,
+        "count": 87
+      },
+      "pullBuildMinutes": {
+        "median": 8.775,
+        "p85": 17.216666666666665,
+        "count": 532
+      },
+      "pullBuildFailures": {
+        "failed": 363,
+        "total": 895,
+        "rate": 0.40558659217877097
+      },
+      "changeFailures": {
+        "failed": 15,
+        "total": 102,
+        "rate": 0.14705882352941177
+      },
+      "recoveryHours": {
+        "median": 1.7783333333333333,
+        "p85": 14.299444444444445,
+        "count": 7
+      },
+      "greenShare": 0.8801385935673937,
+      "deployments": 1,
+      "defects": 109,
+      "coverage": {
+        "at": "2026-12-22T18:54:31Z",
+        "statements": 0.8924248075684107,
+        "branches": 0.8367218973868606
+      }
+    }
+  },
+  "weeks": [
+    {
+      "from": "2026-11-02T00:00:00.000Z",
+      "to": "2026-11-09T00:00:00.000Z",
+      "metrics": {
+        "throughput": 0,
+        "cycleHours": null,
+        "pullHours": null,
+        "reviewHours": null,
+        "flow": null,
+        "buildMinutes": null,
+        "pullBuildMinutes": null,
+        "pullBuildFailures": null,
+        "changeFailures": null,
+        "recoveryHours": null,
+        "greenShare": null,
+        "deployments": 0,
+        "defects": 0,
+        "coverage": null
+      }
+    },
+    {
+      "from": "2026-11-09T00:00:00.000Z",
+      "to": "2026-11-16T00:00:00.000Z",
+      "metrics": {
+        "throughput": 0,
+        "cycleHours": null,
+        "pullHours": null,
+        "reviewHours": null,
+        "flow": null,
+        "buildMinutes": null,
+        "pullBuildMinutes": null,
+        "pullBuildFailures": null,
+        "changeFailures": null,
+        "recoveryHours": null,
+        "greenShare": null,
+        "deployments": 0,
+        "defects": 0,
+        "coverage": null
+      }
+    },
+    {
+      "from": "2026-11-16T00:00:00.000Z",
+      "to": "2026-11-23T00:00:00.000Z",
+      "metrics": {
+        "throughput": 0,
+        "cycleHours": null,
+        "pullHours": null,
+        "reviewHours": null,
+        "flow": null,
+        "buildMinutes": null,
+        "pullBuildMinutes": null,
+        "pullBuildFailures": null,
+        "changeFailures": null,
+        "recoveryHours": null,
+        "greenShare": null,
+        "deployments": 0,
+        "defects": 0,
+        "coverage": null
+      }
+    },
+    {
+      "from": "2026-11-23T00:00:00.000Z",
+      "to": "2026-11-30T00:00:00.000Z",
+      "metrics": {
+        "throughput": 2,
+        "cycleHours": {
+          "median": 1.7822222222222222,
+          "p85": 3.1980555555555554,
+          "count": 2
+        },
+        "pullHours": {
+          "median": 1.7755555555555556,
+          "p85": 3.191666666666667,
+          "count": 2
+        },
+        "reviewHours": null,
+        "flow": null,
+        "buildMinutes": null,
+        "pullBuildMinutes": null,
+        "pullBuildFailures": null,
+        "changeFailures": null,
+        "recoveryHours": null,
+        "greenShare": null,
+        "deployments": 0,
+        "defects": 0,
+        "coverage": null
+      }
+    },
+    {
+      "from": "2026-11-30T00:00:00.000Z",
+      "to": "2026-12-07T00:00:00.000Z",
+      "metrics": {
+        "throughput": 10,
+        "cycleHours": {
+          "median": 3.4829166666666667,
+          "p85": 44.95805555555555,
+          "count": 10
+        },
+        "pullHours": {
+          "median": 3.4731944444444443,
+          "p85": 19.259722222222223,
+          "count": 10
+        },
+        "reviewHours": {
+          "median": 17.782222222222224,
+          "p85": 20.561944444444446,
+          "count": 2
+        },
+        "flow": null,
+        "buildMinutes": {
+          "median": 1.7583333333333333,
+          "p85": 2.25,
+          "count": 6
+        },
+        "pullBuildMinutes": {
+          "median": 1.85,
+          "p85": 2.1666666666666665,
+          "count": 39
+        },
+        "pullBuildFailures": {
+          "failed": 6,
+          "total": 45,
+          "rate": 0.13333333333333333
+        },
+        "changeFailures": {
+          "failed": 0,
+          "total": 6,
+          "rate": 0
+        },
+        "recoveryHours": null,
+        "greenShare": 1,
+        "deployments": 0,
+        "defects": 12,
+        "coverage": null
+      }
+    },
+    {
+      "from": "2026-12-07T00:00:00.000Z",
+      "to": "2026-12-14T00:00:00.000Z",
+      "metrics": {
+        "throughput": 33,
+        "cycleHours": {
+          "median": 3.8875,
+          "p85": 20.081666666666667,
+          "count": 33
+        },
+        "pullHours": {
+          "median": 1.406111111111111,
+          "p85": 8.887777777777778,
+          "count": 33
+        },
+        "reviewHours": {
+          "median": 0.07583333333333334,
+          "p85": 0.85,
+          "count": 6
+        },
+        "flow": null,
+        "buildMinutes": {
+          "median": 14.708333333333332,
+          "p85": 22.7,
+          "count": 14
+        },
+        "pullBuildMinutes": {
+          "median": 7.983333333333333,
+          "p85": 18.25,
+          "count": 174
+        },
+        "pullBuildFailures": {
+          "failed": 88,
+          "total": 262,
+          "rate": 0.33587786259541985
+        },
+        "changeFailures": {
+          "failed": 2,
+          "total": 16,
+          "rate": 0.125
+        },
+        "recoveryHours": {
+          "median": 3.0905555555555555,
+          "p85": 5.394444444444445,
+          "count": 2
+        },
+        "greenShare": 0.963207671957672,
+        "deployments": 0,
+        "defects": 52,
+        "coverage": null
+      }
+    },
+    {
+      "from": "2026-12-14T00:00:00.000Z",
+      "to": "2026-12-21T00:00:00.000Z",
+      "metrics": {
+        "throughput": 67,
+        "cycleHours": {
+          "median": 9.741111111111111,
+          "p85": 33.63944444444444,
+          "count": 67
+        },
+        "pullHours": {
+          "median": 6.244166666666667,
+          "p85": 25.700555555555557,
+          "count": 67
+        },
+        "reviewHours": {
+          "median": 1.3816666666666666,
+          "p85": 6.884166666666666,
+          "count": 35
+        },
+        "flow": null,
+        "buildMinutes": {
+          "median": 9.65,
+          "p85": 13.283333333333333,
+          "count": 55
+        },
+        "pullBuildMinutes": {
+          "median": 10,
+          "p85": 18.483333333333334,
+          "count": 228
+        },
+        "pullBuildFailures": {
+          "failed": 140,
+          "total": 368,
+          "rate": 0.3804347826086957
+        },
+        "changeFailures": {
+          "failed": 7,
+          "total": 62,
+          "rate": 0.11290322580645161
+        },
+        "recoveryHours": {
+          "median": 1.6865277777777776,
+          "p85": 24.061944444444446,
+          "count": 4
+        },
+        "greenShare": 0.8280373677248677,
+        "deployments": 1,
+        "defects": 35,
+        "coverage": null
+      }
+    },
+    {
+      "from": "2026-12-21T00:00:00.000Z",
+      "to": "2026-12-22T19:01:52.912Z",
+      "metrics": {
+        "throughput": 21,
+        "cycleHours": {
+          "median": 7.574722222222222,
+          "p85": 54.85138888888889,
+          "count": 21
+        },
+        "pullHours": {
+          "median": 1.7966666666666666,
+          "p85": 51.85666666666667,
+          "count": 21
+        },
+        "reviewHours": {
+          "median": 0.6704166666666667,
+          "p85": 1.645,
+          "count": 14
+        },
+        "flow": {
+          "active": 130.4427777777778,
+          "waiting": 6.661666666666666,
+          "share": 0.9514117380099519,
+          "count": 18
+        },
+        "buildMinutes": {
+          "median": 10.716666666666667,
+          "p85": 17.05,
+          "count": 12
+        },
+        "pullBuildMinutes": {
+          "median": 9.533333333333333,
+          "p85": 14.883333333333333,
+          "count": 91
+        },
+        "pullBuildFailures": {
+          "failed": 129,
+          "total": 220,
+          "rate": 0.5863636363636363
+        },
+        "changeFailures": {
+          "failed": 6,
+          "total": 18,
+          "rate": 0.3333333333333333
+        },
+        "recoveryHours": {
+          "median": 14.299444444444445,
+          "p85": 14.299444444444445,
+          "count": 1
+        },
+        "greenShare": 0.6676971639394398,
+        "deployments": 0,
+        "defects": 10,
+        "coverage": {
+          "at": "2026-12-22T18:54:31Z",
+          "statements": 0.8924248075684107,
+          "branches": 0.8367218973868606
+        }
+      }
+    }
+  ],
+  "notMeasured": [
+    {
+      "metric": "Uptime",
+      "reason": "Minimap ist eine Desktop-App ohne Dienst; ersatzweise steht „main grün“ im Bericht."
+    },
+    {
+      "metric": "Fehlerrate im Betrieb",
+      "reason": "Die App sendet keine Telemetrie."
+    }
+  ]
+}
