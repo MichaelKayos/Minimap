@@ -8,7 +8,7 @@
 
 **Blocked by:** –
 
-**Status:** ready-for-agent
+**Status:** ready-for-human
 
 Plan: [Politur](../../architecture/specs/politur.md), Paket 4.4, Größe L, Modell `opus`. Belege im [Review](../../../docs/review/foundation-review-2.md).
 
@@ -46,3 +46,5 @@ Bezug: Ausblick 3.4; Review 6. **Was:** `stores/workflow.ts` (heute 1.512 Zeilen
 - 2026-12-10, Ende Welle 4: `npm run check` grün (534 Testdateien, 6010 Tests), `test:e2e` grün, `quality:change` gegen PR 20 ohne neuen Befund, Standards- und Spec-Review durch, CI auf PR 20 grün (`49afee36`, Windows und macOS). Kriterium 1 nicht wörtlich: Die Workflow-Stores liegen alle bei höchstens 398 Zeilen, aber `stores/terminals.ts` hat 686 (Spec-Review Welle 4); dazu `max-lines` (quality/37). Bleibt in der Spalte.
 
 - 2026-12-12, Die Workflow-Stores sind aufgeteilt. Die allgemein formulierte Grenze von 500 physischen Zeilen trifft weiterhin andere Stores (terminals.ts, view.ts, worktrees.ts). Die ESLint-Grenze von 400 Codezeilen misst etwas anderes. Kein Häkchen für eine andere Metrik.
+
+- 2026-12-24, Person (Luis): Die Workflow-Stores sind geteilt; das offene Kriterium trifft nur noch andere Stores (dazu die Tickets 02 und 03). Es fehlt das Urteil des Nutzers. Der Autopilot soll das Ticket nicht neu starten.

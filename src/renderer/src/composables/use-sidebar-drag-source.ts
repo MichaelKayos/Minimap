@@ -1,4 +1,4 @@
-import { startSessionDrag, startShellDrag, type SidebarDragItem } from '../explorer/file-drag'
+import type { SidebarDragItem } from '../frame/drag-data'
 import { useDragStore } from '../stores/drag'
 import { useRightSidebarStore } from '../stores/right-sidebar'
 
@@ -10,8 +10,8 @@ export function useSidebarDragSource() {
   function start(event: DragEvent, item: SidebarDragItem): void {
     const data = event.dataTransfer
     if (!data || !sidebar.canDock(item)) return event.preventDefault()
-    if ('sessionId' in item) startSessionDrag(data, item.sessionId)
-    else startShellDrag(data, item.shellId)
+    if ('sessionId' in item) drag.marks.startSessionDrag(data, item.sessionId)
+    else drag.marks.startShellDrag(data, item.shellId)
     drag.contentDragStarted(item, true)
   }
 

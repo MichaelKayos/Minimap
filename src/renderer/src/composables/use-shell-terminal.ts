@@ -1,10 +1,11 @@
-import { computed, onMounted, onUnmounted, type ComputedRef, type Ref } from 'vue'
+import { computed, onMounted, onUnmounted, watch, type ComputedRef, type Ref } from 'vue'
 import type { TerminalData, TerminalExit } from '../../../shared/terminal'
 import { terminalNotice } from '../../../shared/terminal-notice'
 import { api } from '../app/api'
 import { reportError } from '../errors/report-error'
 import { useDialogsStore } from '../stores/dialogs'
 import { useDragStore } from '../stores/drag'
+import { useEditingStore } from '../stores/editing'
 import { useEnvironmentStore } from '../stores/environment'
 import { useOverlaysStore } from '../stores/overlays'
 import { useShellsStore } from '../stores/shells'
@@ -20,7 +21,7 @@ import {
 } from '../terminal/shell-stream'
 import { titlePerFrame } from '../terminal/shell-title'
 import { pasteAllowed } from '../terminal/terminal-actions'
-import { dialogKeepsKeys, focusStep, holdsFocus } from '../terminal/terminal-focus'
+import { dialogKeepsKeys, focusStep, holdsFocus, menuToRelease } from '../terminal/terminal-focus'
 import { terminalKeysFor } from '../terminal/terminal-keys'
 import { fitScheduler } from '../terminal/terminal-sizing'
 import { m } from './use-i18n'
@@ -93,6 +94,21 @@ export function useShellTerminal(props: ShellTerminalProps): ShellTerminal {
       () => shells.byId(props.shellId)?.state
     ],
     activate
+  )
+
+  /** Nach „Terminal schließen“ aus ⋯ und „Abbrechen“ landet das Weitertippen wieder in der Shell (`menuToRelease`). */
+  const editing = useEditingStore()
+  watch(
+    () => !!editing.asking,
+    (asking) => {
+      if (asking) return
+      const state = { fullscreen: props.fullscreen, hasKeys: hasKeys.value, covered: overlays.covered }
+      const menu = menuToRelease(state, props.target?.closest('.shell-pane'))
+      if (!menu) return
+      menu.blur()
+      void focus.afterMove()
+    },
+    { flush: 'post' }
   )
 
   /**
@@ -205,6 +221,7 @@ export function useShellTerminal(props: ShellTerminalProps): ShellTerminal {
     system: api.host.id,
     root: () => environment.environment?.path,
     pathOfFile: (file) => api.pathOfFile(file),
+    droppedEntry: drag.marks.droppedEntry,
     paste: (text) => terminal.paste(text),
     focus: () => {
       if (props.fullscreen && hasKeys.value) terminal.focus()

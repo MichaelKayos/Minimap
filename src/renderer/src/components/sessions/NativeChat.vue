@@ -264,6 +264,7 @@ function quote(text: string) {
               :busy="busy"
               :grants="grants"
               :tokens="usage"
+              :dropped-path="drag.marks.droppedPath"
               @submit="submit"
               @interrupt="interrupt"
               @context="showContext"

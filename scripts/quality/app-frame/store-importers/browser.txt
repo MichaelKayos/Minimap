@@ -1,0 +1,8 @@
+Zeilen: 7
+src/renderer/src/components/browser/BrowserModeBar.vue → src/renderer/src/stores/plugin-slots.ts
+src/renderer/src/components/browser/StudioView.vue → src/renderer/src/stores/environment.ts
+src/renderer/src/composables/use-guest-freeze.ts → src/renderer/src/stores/drawer.ts
+src/renderer/src/composables/use-guest-freeze.ts → src/renderer/src/stores/notices.ts
+src/renderer/src/composables/use-guest-freeze.ts → src/renderer/src/stores/overlays.ts
+src/renderer/src/stores/browser-tabs.ts → src/renderer/src/stores/plugin-register.ts
+src/renderer/src/stores/browser-tabs.ts → src/renderer/src/stores/view.ts

@@ -1,6 +1,6 @@
 # Entwicklungsmetriken
 
-`npm run metriken -- [--wochen=<1–26>] [--repo=<besitzer>/<repo>]` liest Pull Requests, CI-Läufe und Releases über die GitHub CLI sowie Bug-Tickets aus dem Git-Verlauf. Der Befehl ändert nichts auf GitHub. Er schreibt `dist/metriken/metriken.md` und `metriken.json` (Felder: `Report` in `scripts/lib/metriken.d.mts`). Der Workflow „Entwicklungsmetriken“ läuft montags und von Hand; die Tabelle steht in seiner Zusammenfassung, die Dateien im Artefakt `metriken`.
+`npm run metriken -- [--wochen=<1–26>] [--repo=<besitzer>/<repo>]` liest Pull Requests, CI-Läufe und Releases über die GitHub CLI sowie Bug-Tickets aus dem Git-Verlauf. Der Befehl ändert nichts auf GitHub. Er schreibt `artifacts/metriken/metriken.md` und `metriken.json` (Felder: `Report` in `scripts/lib/metriken.d.mts`). Der Workflow „Entwicklungsmetriken“ läuft montags und von Hand; die Tabelle steht in seiner Zusammenfassung, die Dateien im Artefakt `metriken`.
 
 Bis auf die Coverage rechnet jeder Aufruf den Verlauf neu aus den Quellen. Wochen beginnen montags um 00:00 UTC, die laufende ist unvollständig.
 

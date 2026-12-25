@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useSessionsStore } from '../../stores/sessions'
-import { useTerminalsStore } from '../../stores/terminals'
+import { useSessionPanesStore } from '../../stores/session-panes'
 import { useMessages } from '../../composables/use-i18n'
 import SessionListLabel from './SessionListLabel.vue'
 import SessionListPage from './SessionListPage.vue'
@@ -12,7 +12,7 @@ import './session-list-title.css'
 defineEmits<{ back: [] }>()
 
 const store = useSessionsStore()
-const terminals = useTerminalsStore()
+const sessionPanes = useSessionPanesStore()
 const t = useMessages()
 </script>
 
@@ -31,7 +31,7 @@ const t = useMessages()
           type="button"
           class="title"
           :title="t.sessionDialogs.lists.openReading"
-          @click="terminals.openSession(session)"
+          @click="sessionPanes.openSession(session)"
         >
           <SessionListLabel :session="session" />
           <!-- Ein Klick öffnet die Leseansicht: der Pfeil sagt es (F19). -->

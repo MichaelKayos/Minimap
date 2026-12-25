@@ -142,7 +142,7 @@ const active = computed(() => mainView.isSplit && props.pane !== undefined && ma
         <PaneCloseButton
           :pane="pane"
           :show-close="mainViewPanes.canClosePane(pane)"
-          @close="terminals.closePane(pane)"
+          @close="mainViewPanes.closePane(pane)"
         />
       </div>
     </div>

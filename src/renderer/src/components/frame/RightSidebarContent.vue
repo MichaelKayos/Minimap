@@ -5,7 +5,6 @@ import { useShowAlone } from '../../composables/use-show-alone'
 import { useMessages } from '../../composables/use-i18n'
 import { useRightDraft } from '../../composables/use-right-draft'
 import { useShownBuild } from '../../composables/use-shown-build'
-import { startSessionDrag, startShellDrag } from '../../explorer/file-drag'
 import { startTitle } from '../../sessions/session-facts'
 import { sessionStatusWord } from '../../sessions/status'
 import { useDrawerStore } from '../../stores/drawer'
@@ -103,8 +102,8 @@ async function clear(): Promise<void> {
 function startReturnDrag(event: DragEvent): void {
   const data = event.dataTransfer
   if (!data) return event.preventDefault()
-  if (sidebar.sessionId) startSessionDrag(data, sidebar.sessionId)
-  else if (sidebar.shellId) startShellDrag(data, sidebar.shellId)
+  if (sidebar.sessionId) drag.marks.startSessionDrag(data, sidebar.sessionId)
+  else if (sidebar.shellId) drag.marks.startShellDrag(data, sidebar.shellId)
   else return event.preventDefault()
   drag.sidebarReturnStarted()
 }

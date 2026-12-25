@@ -1,16 +1,8 @@
 import type { PaneId } from '../../../shared/pane'
 import type { LeaveDecision } from '../explorer/edit-guard'
 import type { Layout } from './layout'
-import {
-  advance,
-  heldLayoutsOf,
-  leavingOf,
-  viewOf,
-  workspaceFrame,
-  type Frame,
-  type NavigationStep,
-  type Step
-} from './main-view'
+import { leavingOf } from './content-queries'
+import { advance, heldLayoutsOf, viewOf, workspaceFrame, type Frame, type NavigationStep, type Step } from './main-view'
 import type { View } from './view-history'
 
 interface NavigationHost {

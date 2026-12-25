@@ -8,7 +8,7 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import type { Ticket } from '../../../../shared/workflow/model'
 import { api } from '../../app/api'
-import { droppedPath, isFileDrag } from '../../explorer/file-drag'
+import { isFileDrag } from '../../frame/drag-data'
 import { useMessages } from '../../composables/use-i18n'
 import { reportError } from '../../errors/report-error'
 import { useViewOpenStore } from '../../stores/view-open'
@@ -95,7 +95,7 @@ function drop(event: DragEvent): void {
   dropping.value = false
   if (!isFileDrag(event.dataTransfer) || props.readOnly) return
   event.preventDefault()
-  const path = droppedPath(event.dataTransfer)
+  const path = drag.marks.droppedPath(event.dataTransfer)
   if (path === undefined) return boardNotices.notifyHint(t.value.workflow.ticket.folderNotFile)
   addReference(path)
 }

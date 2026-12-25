@@ -79,6 +79,7 @@ const { clicked, pointed, dragStarted } = explorerPointer(
     toggle: (path) => store.toggle(path),
     showFile: (path) => mainViewOpen.showAlone({ kind: 'file', path }),
     opened: (path) => emit('open-file', path),
+    startFileDrag: drag.marks.startFileDrag,
     fileDragStarted: (path) => drag.fileDragStarted(path)
   }
 )

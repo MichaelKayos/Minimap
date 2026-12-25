@@ -1,0 +1,4 @@
+Zeilen: 3
+src/renderer/src/components/autopilot/AutopilotButton.vue → src/renderer/src/stores/dialogs.ts
+src/renderer/src/components/dialogs/AutopilotDialog.vue → src/renderer/src/stores/plugin-slots.ts
+src/renderer/src/components/dialogs/AutopilotWorkingRow.vue → src/renderer/src/stores/plugin-slots.ts

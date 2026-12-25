@@ -7,7 +7,7 @@ import { nativeSnapshot } from '@src/shared/sessions/native-session'
 import { destination } from '@src/shared/sessions/native-handoff'
 import { nativeBlock, type NativeBlock } from '@src/shared/sessions/native-blocks'
 import { targets } from '@src/shared/provider-settings'
-import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
+import { useSessionPanesStore } from '@src/renderer/src/stores/session-panes'
 import { newDraft } from '@src/renderer/src/sessions/native-queue'
 import type { BlockRow } from '@src/renderer/src/sessions/native-block-timeline'
 import type { NativeRow } from '@src/renderer/src/sessions/native-timeline'
@@ -95,7 +95,7 @@ async function setup(rows: NativeRow[] = blocks, sequence = 3) {
     }
   })
   mounted.push(wrapper)
-  vi.spyOn(useTerminalsStore(), 'openSession').mockResolvedValue(undefined)
+  vi.spyOn(useSessionPanesStore(), 'openSession').mockResolvedValue(undefined)
   await flushPromises()
   async function choose(keys: string[]) {
     await wrapper.get('.destination').setValue('native:claude')

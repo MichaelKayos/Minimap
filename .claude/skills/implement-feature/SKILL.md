@@ -58,6 +58,7 @@ Inside the run, a merged ticket counts as built for the tickets that depend on i
 
 - First step: load `EnterWorktree` (`ToolSearch select:EnterWorktree`) and call it with `path` set to the writer's worktree. It switches only that agent. If it is refused, the writer stops and reports the refusal.
 - Every shell call starts with `cd <worktree> &&`; every file path is absolute under the worktree; no other worktree is touched, `node_modules` is never deleted.
+- Redirected output goes to `artifacts/logs/`, scratch files to `artifacts/tmp/`, both inside the writer's worktree.
 - `npm run check:fast` with `MINIMAP_TEST_WORKERS` sized to the budget. A test that times out under load and has nothing to do with the ticket is re-run alone; the report gives both results.
 
 State lives in the tickets (`stage`, `## Comments`), the branches and the commits; after a context reset, re-read them and continue with the first wave not yet merged.

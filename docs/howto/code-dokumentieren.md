@@ -1,6 +1,6 @@
 # Code dokumentieren
 
-Die [Code-Dokumentation](../code-doku.md) entsteht aus den Doc-Kommentaren unter `src/` und den Dokumenten unter `docs/`. Die erzeugten Seiten liegen in `dist/code-doku/` und nie im Repository: Wer dort etwas ändern will, ändert den Kommentar oder das Dokument. Gründe: [ADR 0051](../adr/0051-code-dokumentation-aus-dem-quelltext.md).
+Die [Code-Dokumentation](../code-doku.md) entsteht aus den Doc-Kommentaren unter `src/` und den Dokumenten unter `docs/`. Die erzeugten Seiten liegen in `artifacts/code-doku/` und nie im Repository: Wer dort etwas ändern will, ändert den Kommentar oder das Dokument. Gründe: [ADR 0051](../adr/0051-code-dokumentation-aus-dem-quelltext.md).
 
 ## Was wohin
 
@@ -61,4 +61,4 @@ npm run code-doku                        # alles, mit Prüfung der Links
 npm run code-doku:suche -- composeCall   # im Terminal, direkt aus dem Quelltext
 ```
 
-Die Seite öffnet sich über `dist/code-doku/index.html`. In der CI baut sie der Workflow „Code-Dokumentation“ und legt sie als Artefakt `code-doku` ab.
+Die Seite öffnet sich über `artifacts/code-doku/index.html`. In der CI baut sie der Workflow „Code-Dokumentation“ und legt sie als Artefakt `code-doku` ab.

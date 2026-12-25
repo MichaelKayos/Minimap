@@ -14,6 +14,7 @@
   "scripts": {
     "dev": "npm run build:phone && electron-vite dev",
     "live": "node scripts/dev/live.mjs",
+    "clean": "node scripts/dev/clean.mjs",
     "ci:fehler": "node scripts/dev/ci-fehler.mjs",
     "e2e:zeiten": "node scripts/dev/e2e-zeiten.mjs",
     "metriken": "node scripts/measure/metriken.mjs",

@@ -12,21 +12,27 @@ import AppIcon from '../ui/AppIcon.vue'
 import ModalDialog from '../ui/ModalDialog.vue'
 import { dialogShortcuts, submitOnShortcut } from '../../workflow/dialog-shortcut'
 
-const props = defineProps<{
-  title: string
-  wide?: boolean
-  /** Läuft das Schreiben, bricht Esc nicht scheinbar ab: Es liefe im Hintergrund weiter. */
-  busy?: boolean
-  /** Eine Rückfrage: Abbrechen, Bestätigen und `answer` zählen zusammen nur einmal (siehe `ModalDialog`). */
-  once?: boolean
-  /**
-   * Ein Druck auf einen Knopf nimmt dem Feld nicht den Fokus. Für Dialoge, die mit der offenen Liste eines Suchfelds
-   * wachsen: Sonst ginge sie mit dem Druck zu, der Dialog schrumpfte, und der Klick ginge daneben.
-   */
-  keepFocus?: boolean
-  /** Beim Verschwinden bekommt das Element den Fokus zurück, das ihn vorher hatte (siehe `ModalDialog`). */
-  returnFocus?: boolean
-}>()
+const props = withDefaults(
+  defineProps<{
+    title: string
+    wide?: boolean
+    /** Läuft das Schreiben, bricht Esc nicht scheinbar ab: Es liefe im Hintergrund weiter. */
+    busy?: boolean
+    /** Eine Rückfrage: Abbrechen, Bestätigen und `answer` zählen zusammen nur einmal (siehe `ModalDialog`). */
+    once?: boolean
+    /**
+     * Ein Druck auf einen Knopf nimmt dem Feld nicht den Fokus. Für Dialoge, die mit der offenen Liste eines Suchfelds
+     * wachsen: Sonst ginge sie mit dem Druck zu, der Dialog schrumpfte, und der Klick ginge daneben.
+     */
+    keepFocus?: boolean
+    /**
+     * Wie in `ModalDialog`: Ohne Angabe geht der Fokus an den Auslöser zurück. Die Vorgabe steht auch hier, denn aus
+     * einer fehlenden Angabe macht Vue `false`, und das reichte dieser Rahmen sonst weiter.
+     */
+    returnFocus?: boolean
+  }>(),
+  { returnFocus: true }
+)
 const emit = defineEmits<{ close: []; submit: [] }>()
 defineSlots<{
   default(): unknown

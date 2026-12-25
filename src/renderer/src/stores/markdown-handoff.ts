@@ -9,7 +9,7 @@ import { m } from '../composables/use-i18n'
 import { useNativeChatStore, type Draft, type ReviewSource, type PendingReview } from './native-chat'
 import { useNoticesStore } from './notices'
 import { useEditingStore } from './editing'
-import { useTerminalsStore } from './terminals'
+import { useSessionPanesStore } from './session-panes'
 import { useSessionsStore } from './sessions'
 import { titleOf } from '../sessions/status'
 
@@ -61,7 +61,7 @@ export const useMarkdownHandoffStore = defineStore('markdown-handoff', () => {
   const chats = useNativeChatStore()
   const sessions = useSessionsStore()
   const editing = useEditingStore()
-  const terminals = useTerminalsStore()
+  const sessionPanes = useSessionPanesStore()
   const notices = useNoticesStore()
   const targets = computed(() =>
     (sessions.sessions ?? []).filter(eligible).map((session) => ({
@@ -86,7 +86,7 @@ export const useMarkdownHandoffStore = defineStore('markdown-handoff', () => {
     if (!empty(draft)) return 'occupied'
     draft.review = { ...source, expected, sequence: result.sequence, state: 'ready' }
     draft.text = prompt
-    await terminals.openSession(result.session)
+    await sessionPanes.openSession(result.session)
     return 'prepared'
   }
 

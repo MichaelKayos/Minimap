@@ -1,7 +1,6 @@
 import { flushPromises } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { mountWithApp } from '@tests/unit/mount'
-import { startFileDrag, startSessionDrag } from '@src/renderer/src/explorer/file-drag'
 import { useDragStore } from '@src/renderer/src/stores/drag'
 import { useEnvironmentStore } from '@src/renderer/src/stores/environment'
 import { useShellsStore } from '@src/renderer/src/stores/shells'
@@ -69,7 +68,7 @@ describe('ShellTerminal: Dateien und Ordner hineinziehen (terminal/61)', () => {
 
   function fromTree(path: string, kind: 'file' | 'folder' = 'file'): DataTransfer {
     const data = new DataTransfer()
-    startFileDrag(data, `@${path}`, path, kind)
+    useDragStore().marks.startFileDrag(data, `@${path}`, path, kind)
     return data
   }
 
@@ -172,7 +171,7 @@ describe('ShellTerminal: Dateien und Ordner hineinziehen (terminal/61)', () => {
     fake.setData('application/x-minimap-file', 'erfunden')
     dragOn('drop', target, fake)
     const session = new DataTransfer()
-    startSessionDrag(session, sid('abc'))
+    useDragStore().marks.startSessionDrag(session, sid('abc'))
     expect(dragOn('dragover', target, session).defaultPrevented).toBe(false)
     dragOn('drop', target, session)
     expect(terminal.pasted).toEqual([])

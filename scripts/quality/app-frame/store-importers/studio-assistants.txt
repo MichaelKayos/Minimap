@@ -1,0 +1,11 @@
+Zeilen: 10
+src/renderer/src/components/studio-assistants/InterviewList.vue → src/renderer/src/stores/environment.ts
+src/renderer/src/components/studio-assistants/InterviewList.vue → src/renderer/src/stores/sidebar.ts
+src/renderer/src/components/studio-assistants/StudioPersonas.vue → src/renderer/src/stores/environment.ts
+src/renderer/src/stores/studio-assistants/interviews.ts → src/renderer/src/stores/drawer.ts
+src/renderer/src/stores/studio-assistants/interviews.ts → src/renderer/src/stores/environment.ts
+src/renderer/src/stores/studio-assistants/interviews.ts → src/renderer/src/stores/sidebar.ts
+src/renderer/src/stores/studio-assistants/interviews.ts → src/renderer/src/stores/view.ts
+src/renderer/src/stores/studio-assistants/personas.ts → src/renderer/src/stores/environment.ts
+src/renderer/src/stores/studio-assistants/research-pool.ts → src/renderer/src/stores/environment.ts
+src/renderer/src/stores/studio-assistants/studio-ideas.ts → src/renderer/src/stores/environment.ts

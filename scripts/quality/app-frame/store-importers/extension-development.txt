@@ -1,0 +1,3 @@
+Zeilen: 2
+src/renderer/src/stores/extension-development.ts → src/renderer/src/stores/notices.ts
+src/renderer/src/stores/extension-development.ts → src/renderer/src/stores/user-extensions.ts

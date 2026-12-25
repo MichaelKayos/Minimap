@@ -5,18 +5,18 @@ import type { SessionId } from '../../../shared/brands'
 import { api } from '../app/api'
 import { followOnce } from '../composables/use-followers'
 import { m } from '../composables/use-i18n'
-import { useTerminalsStore } from './terminals'
+import { useSessionPanesStore } from './session-panes'
 import { useNoticesStore, NOTICE_TTL } from './notices'
 
 export const useNativeAutomations = defineStore('native-automations', () => {
   const notices = useNoticesStore()
-  const terminals = useTerminalsStore()
+  const sessionPanes = useSessionPanesStore()
   const revision = ref(0)
   async function open(id: SessionId) {
     const list = await api.native.overview()
     const row = list.sessions.find((item) => item.id === id)
     if (!row) return false
-    await terminals.openSession(row)
+    await sessionPanes.openSession(row)
     return true
   }
   function notify(notice: AutomationNotice) {

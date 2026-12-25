@@ -37,6 +37,8 @@ Die Oberfläche zeigt, was der Hauptprozess weiß, und schickt Wünsche zurück.
 ## Karte und Pläne
 
 - [Karte des Bausteins](specs/karte.md)
+- [App-Rahmen als reine Hülle](specs/app-rahmen-als-huelle.md): Der Rahmen kennt nur Regionen und Register; Kernbereiche melden sich als feste Kern-Erweiterungen an, Ansichten lassen sich je Typ ersetzen.
+- [Komponenten-Bibliothek des Rahmens](specs/komponenten-bibliothek.md): Basis-Komponenten und Dienste für Dialoge, Hinweise und Fehler, die der Rahmen den Erweiterungen herausgibt; Nuxt UI als Vorbild.
 
 Verwandte Entscheidungen: [ADR 0005](../../docs/adr/0005-eigener-katalog-statt-vue-i18n.md) (eigener Katalog), [ADR 0009](../../docs/adr/0009-vue-flow-fuer-canvas.md) (Vue Flow), [ADR 0010](../../docs/adr/0010-komponententests-mit-happy-dom.md) (Logik außerhalb der Komponente), [ADR 0011](../../docs/adr/0011-rueckfragen-in-der-oberflaeche-statt-als-systemmeldung.md) (Rückfragen in der Oberfläche), [ADR 0012](../../docs/adr/0012-eigener-fensterrahmen-mit-titlebaroverlay.md) (Fensterrahmen), [ADR 0026](../../docs/adr/0026-ein-terminal-modell.md) (ein Terminal-Modell).
 

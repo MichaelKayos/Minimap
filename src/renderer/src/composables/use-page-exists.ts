@@ -5,7 +5,7 @@
 import { pageResolves, type PageFacts } from '../frame/pages'
 import type { View } from '../frame/view-history'
 import { useCostsStore } from '../stores/costs'
-import { useReleasesStore } from '../stores/releases'
+import { useViewStore } from '../stores/view'
 import { useWorkContextsStore } from '../stores/work-contexts'
 import { useWorkflowStateStore } from '../stores/workflow-state'
 import { useWorktreesStore } from '../stores/worktrees'
@@ -15,7 +15,7 @@ export function usePageExists() {
   const worktrees = useWorktreesStore()
   const workContexts = useWorkContextsStore()
   const costs = useCostsStore()
-  const releases = useReleasesStore()
+  const mainView = useViewStore()
 
   const featureExists = (id: string): boolean => board.features.some((one) => one.id === id)
 
@@ -40,7 +40,7 @@ export function usePageExists() {
     epicExists,
     ticketExists,
     sessionExists,
-    releaseExists: releases.exists,
+    releaseExists: mainView.releaseExists,
     workContextExists: (id) => workContexts.exists(id)
   }
 

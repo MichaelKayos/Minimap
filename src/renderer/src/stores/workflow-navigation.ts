@@ -45,6 +45,7 @@ export const useWorkflowNavigationStore = defineStore('workflow-navigation', () 
   const mainView = useViewStore()
   const settings = useSettingsStore()
   const releases = useReleasesStore()
+  mainView.answerReleases(releases.exists)
 
   const query = ref('')
   /** Suche in der Feature-Übersicht. Bleibt beim Weg ins Board und zurück. */

@@ -3,7 +3,7 @@ import { flushPromises } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 import { mountWithApp } from '@tests/unit/mount'
 import type { Ticket } from '@src/shared/workflow/model'
-import { startFileDrag } from '@src/renderer/src/explorer/file-drag'
+import { useDragStore } from '@src/renderer/src/stores/drag'
 import TicketReferences from '@src/renderer/src/components/workflow/TicketReferences.vue'
 import { openBoard, ticket } from './workflow-fixture'
 import { useWorkflowNoticesStore } from '@src/renderer/src/stores/workflow-notices'
@@ -36,7 +36,7 @@ function explorerDrag(path: string): DataTransfer {
     effectAllowed: 'none',
     dropEffect: 'none'
   }
-  startFileDrag(transfer as unknown as DataTransfer, `@${path}`, path)
+  useDragStore().marks.startFileDrag(transfer as unknown as DataTransfer, `@${path}`, path)
   return transfer as unknown as DataTransfer
 }
 

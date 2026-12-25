@@ -1,0 +1,3 @@
+Zeilen: 2
+src/renderer/src/composables/use-environment-followers.ts → src/renderer/src/stores/browser-marking.ts
+src/renderer/src/composables/use-environment-followers.ts → src/renderer/src/stores/browser-tabs.ts

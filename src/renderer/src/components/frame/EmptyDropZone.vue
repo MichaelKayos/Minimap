@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import type { PaneId } from '../../../../shared/pane'
-import { droppedTarget, isEdgeDrag } from '../../explorer/file-drag'
+import { isEdgeDrag } from '../../frame/drag-data'
 import { useMessages } from '../../composables/use-i18n'
 import { useDragStore } from '../../stores/drag'
 import DropPreview from './DropPreview.vue'
@@ -23,7 +23,7 @@ function drop(event: DragEvent): void {
   if (!isEdgeDrag(event.dataTransfer)) return
   event.preventDefault()
   hovered.value = false
-  const item = droppedTarget(event.dataTransfer)
+  const item = drag.marks.droppedTarget(event.dataTransfer)
   if (item) drag.dropInto(props.pane, item)
   else drag.fileDragEnded()
 }

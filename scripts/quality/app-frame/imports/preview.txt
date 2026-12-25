@@ -1,0 +1,12 @@
+Zeilen: 11
+src/renderer/src/components/dialogs/AskDialog.vue → src/renderer/src/stores/editing.ts
+src/renderer/src/components/frame/LayoutPane.vue → src/renderer/src/components/preview/FilePreview.vue
+src/renderer/src/components/frame/LayoutPane.vue → src/renderer/src/components/preview/TicketCopyPreview.vue
+src/renderer/src/composables/use-environment-followers.ts → src/renderer/src/stores/editing.ts
+src/renderer/src/composables/use-file-jumps.ts → src/renderer/src/preview/line-target.ts
+src/renderer/src/composables/use-file-source.ts → src/renderer/src/composables/use-open-file.ts
+src/renderer/src/composables/use-overlay-escape.ts → src/renderer/src/preview/escape.ts
+src/renderer/src/composables/use-text-links.ts → src/renderer/src/composables/use-open-file.ts
+src/renderer/src/composables/use-workspace-picker-actions.ts → src/renderer/src/stores/editing.ts
+src/renderer/src/stores/leave-guards.ts → src/renderer/src/stores/editing.ts
+src/renderer/src/stores/view-open.ts → src/renderer/src/preview/line-target.ts

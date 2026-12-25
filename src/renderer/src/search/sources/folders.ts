@@ -4,7 +4,7 @@
  * Klick auf der Startseite.
  */
 import type { RecentEnvironment } from '../../../../shared/environment'
-import { queryPieces } from '../../explorer/fuzzy'
+import { queryPieces } from '../../util/fuzzy'
 import type { SearchHit, SearchSource } from '../app-search'
 import { rankByMatch } from '../match'
 

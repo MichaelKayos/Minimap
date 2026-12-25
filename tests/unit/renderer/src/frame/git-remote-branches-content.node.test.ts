@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { single, split, type Content } from '@src/renderer/src/frame/layout'
 import { resolveWith, storable, toStored } from '@src/renderer/src/frame/layout-memory'
-import { gitRemoteBranchesOf } from '@src/renderer/src/frame/main-view'
+import { gitRemoteBranchesOf } from '@src/renderer/src/frame/content-queries'
 import { paneFacts } from '@src/renderer/src/frame/pane-announcement'
 import { paneShowing } from '@src/renderer/src/frame/pane-showing'
 

@@ -9,7 +9,7 @@ import { contract } from '@src/shared/contract'
 import type { CostData } from '@src/shared/costs/cost-data'
 import { useDialogsStore } from '@src/renderer/src/stores/dialogs'
 import { useSessionsStore } from '@src/renderer/src/stores/sessions'
-import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
+import { useSessionPanesStore } from '@src/renderer/src/stores/session-panes'
 import { useViewStore } from '@src/renderer/src/stores/view'
 import { folderData, teamFolderData } from '@tests/fakes/cost-folder'
 import { session } from '@tests/unit/builders'
@@ -137,7 +137,7 @@ describe('Seite „Kosten“ (kosten/06)', () => {
     const { wrapper } = await mountPage()
     useSessionsStore().sessions = [session({ id: 'a', title: 'Kosten bauen' })]
     await flushPromises()
-    const open = vi.spyOn(useTerminalsStore(), 'openSession').mockResolvedValue()
+    const open = vi.spyOn(useSessionPanesStore(), 'openSession').mockResolvedValue()
     const buttons = wrapper.findAll('[data-cost-open-session]')
     expect(buttons).toHaveLength(1)
     await buttons[0]!.trigger('click')

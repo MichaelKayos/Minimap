@@ -2,7 +2,6 @@ import { createPinia, setActivePinia } from 'pinia'
 import { describe, expect, it, vi } from 'vitest'
 import { mountWithApp } from '@tests/unit/mount'
 import { openView } from '@tests/unit/builders'
-import { startFileDrag, startSessionDrag } from '@src/renderer/src/explorer/file-drag'
 import { useDragStore } from '@src/renderer/src/stores/drag'
 import { useViewStore } from '@src/renderer/src/stores/view'
 import { useViewPanesStore } from '@src/renderer/src/stores/view-panes'
@@ -10,7 +9,7 @@ import { useViewOpenStore } from '@src/renderer/src/stores/view-open'
 import EdgeDropZones from '@src/renderer/src/components/frame/EdgeDropZones.vue'
 import PaneDropZones from '@src/renderer/src/components/frame/PaneDropZones.vue'
 import { sid } from '@tests/fakes/session-id'
-import { arrange, boxStyle } from '@src/renderer/src/sessions/split-view'
+import { arrange, boxStyle } from '@src/renderer/src/frame/split-view'
 
 function mountZones(component: typeof EdgeDropZones | typeof PaneDropZones) {
   const pinia = createPinia()
@@ -41,7 +40,7 @@ function drag(
 
 function fileData(kind: 'file' | 'folder' = 'file'): DataTransfer {
   const data = new DataTransfer()
-  startFileDrag(data, '@src/a.ts', 'src/a.ts', kind)
+  useDragStore().marks.startFileDrag(data, '@src/a.ts', 'src/a.ts', kind)
   return data
 }
 
@@ -72,7 +71,7 @@ describe('PaneDropZones: die vier Randzonen eines Feldes (app-rahmen/38)', () =>
     const { wrapper, dragStore } = mountZones(PaneDropZones)
     dragStore.dragging = 'session'
     const data = new DataTransfer()
-    startSessionDrag(data, sid('s1'))
+    useDragStore().marks.startSessionDrag(data, sid('s1'))
     drag('dragover', wrapper.get('.zone.top').element, data)
     expect(data.dropEffect).toBe('move')
   })
@@ -102,7 +101,7 @@ describe('PaneDropZones: die vier Randzonen eines Feldes (app-rahmen/38)', () =>
     expect(dropAtEdge).toHaveBeenCalledWith({ pane: 'p1', edge: 'right' }, { path: 'src/a.ts' })
 
     const session = new DataTransfer()
-    startSessionDrag(session, sid('s1'))
+    useDragStore().marks.startSessionDrag(session, sid('s1'))
     drag('drop', wrapper.get('.zone.top').element, session)
     expect(dropAtEdge).toHaveBeenLastCalledWith({ pane: 'p1', edge: 'top' }, { sessionId: 's1' })
   })

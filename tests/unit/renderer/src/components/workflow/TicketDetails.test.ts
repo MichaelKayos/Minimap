@@ -9,7 +9,7 @@ import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
 import { useWorkflowNavigationStore } from '@src/renderer/src/stores/workflow-navigation'
 import { useWorktreesStore } from '@src/renderer/src/stores/worktrees'
 import { useSessionsStore } from '@src/renderer/src/stores/sessions'
-import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
+import { useSessionPanesStore } from '@src/renderer/src/stores/session-panes'
 import { standardTickets, ticket } from './workflow-fixture'
 import { sids } from '@tests/fakes/session-id'
 
@@ -334,7 +334,7 @@ describe('TicketDetails', () => {
     await flushPromises()
     expect(wrapper.get('.sessions').text()).toContain('alt-1')
     expect(wrapper.findAll('.sessions button.session')).toHaveLength(1)
-    const openSession = vi.spyOn(useTerminalsStore(), 'openSession').mockResolvedValue()
+    const openSession = vi.spyOn(useSessionPanesStore(), 'openSession').mockResolvedValue()
     await wrapper.get('.sessions button.session').trigger('click')
     expect(openSession).toHaveBeenCalledWith(expect.objectContaining({ id: sids('s1')[0] }))
   })

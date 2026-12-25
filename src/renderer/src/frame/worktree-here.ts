@@ -1,6 +1,6 @@
 // Wo man im Hauptbereich gerade ist, bezogen auf Worktrees (worktree-management/30), aus `main-view.ts` gelöst,
 // damit der Reducer unter der Grenze der Zeilen bleibt.
-import { worktreeDiffOf } from './main-view'
+import { worktreeDiffOf } from './content-queries'
 import { activePaneOf } from './view-reducer'
 import type { View } from './view-history'
 

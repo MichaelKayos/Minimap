@@ -1,0 +1,2 @@
+Zeilen: 1
+src/renderer/src/components/environment-file/SettingsEnvironmentFile.vue → src/renderer/src/stores/environment.ts

@@ -11,7 +11,6 @@ import type { Environment } from '@src/shared/environment'
 import { single } from '@src/renderer/src/frame/layout'
 import { useDialogsStore } from '@src/renderer/src/stores/dialogs'
 import { useSidebarActions } from '@src/renderer/src/composables/use-sidebar-actions'
-import { startSessionDrag } from '@src/renderer/src/explorer/file-drag'
 import { useDragStore } from '@src/renderer/src/stores/drag'
 import { useOverlaysStore } from '@src/renderer/src/stores/overlays'
 import { useDrawerStore } from '@src/renderer/src/stores/drawer'
@@ -320,7 +319,7 @@ describe('EnvironmentView: Schublade und Fokus im Arbeitsbereich (app-rahmen/51)
     const drawer = useDrawerStore()
     const data = new DataTransfer()
     const item = { sessionId: review.id }
-    startSessionDrag(data, item.sessionId)
+    useDragStore().marks.startSessionDrag(data, item.sessionId)
     useDragStore().contentDragStarted(item, true)
     await vi.waitFor(() => expect(wrapper.find('.right-sidebar-drop').exists()).toBe(true))
 

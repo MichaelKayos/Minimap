@@ -6,7 +6,7 @@ import type { ExtraChange } from '../../../../shared/workflow/extra-changes'
 import { useReviewChatStore } from '../../stores/review-chat'
 import type { useReviewOverview } from '../../composables/use-review-overview'
 import { useMessages } from '../../composables/use-i18n'
-import { useTerminalsStore } from '../../stores/terminals'
+import { useSessionPanesStore } from '../../stores/session-panes'
 import { useWorkflowNavigationStore } from '../../stores/workflow-navigation'
 
 const props = defineProps<{ ticket: Ticket; state: ReturnType<typeof useReviewOverview>; actions: boolean }>()
@@ -21,7 +21,7 @@ const emit = defineEmits<{
 const { scope, changes, model, waiting, question, extras, recheck } = props.state
 const chat = useReviewChatStore()
 const nav = useWorkflowNavigationStore()
-const terminals = useTerminalsStore()
+const sessionPanes = useSessionPanesStore()
 const t = useMessages()
 const words = computed(() => t.value.workflow.review)
 
@@ -53,7 +53,7 @@ const visits = {
     const first = extras.open[0]
     if (first) emit('diff', first)
   },
-  showSession: () => waiting.value && terminals.openSession(waiting.value),
+  showSession: () => waiting.value && sessionPanes.openSession(waiting.value),
   compare: () => emit('compare'),
   showVerdict: () => emit('verdict'),
   showRecheck: () => emit('correction'),

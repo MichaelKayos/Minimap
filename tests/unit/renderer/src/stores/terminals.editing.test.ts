@@ -5,7 +5,7 @@ import type { FakeApi } from '../../../fake-api'
 import type { Session } from '@src/shared/session'
 import type { EditGuard } from '@src/renderer/src/explorer/edit-guard'
 import { useEditingStore } from '@src/renderer/src/stores/editing'
-import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
+import { useSessionPanesStore } from '@src/renderer/src/stores/session-panes'
 import { useDialogsStore } from '@src/renderer/src/stores/dialogs'
 import { useEntryMenuStore } from '@src/renderer/src/stores/entry-menu'
 import { useViewStore } from '@src/renderer/src/stores/view'
@@ -25,7 +25,7 @@ beforeEach(() => {
 const running = (id: string): Session => buildSession({ id, location: 'background', title: `Titel ${id}` })
 const ended = (id: string): Session => ({ ...running(id), location: 'nowhere' })
 
-let store: ReturnType<typeof useTerminalsStore>
+let sessionPanes: ReturnType<typeof useSessionPanesStore>
 let dialogs: ReturnType<typeof useDialogsStore>
 let entryMenu: ReturnType<typeof useEntryMenuStore>
 let mainView: ReturnType<typeof useViewStore>
@@ -50,7 +50,7 @@ beforeEach(() => {
   api.terminal.showElsewhere.mockResolvedValue(false)
   api.newSession.start.mockResolvedValue({ ok: true, sessionId: sid('neu') })
   setActivePinia(createPinia())
-  store = useTerminalsStore()
+  sessionPanes = useSessionPanesStore()
   dialogs = useDialogsStore()
   entryMenu = useEntryMenuStore()
   mainView = useViewStore()
@@ -137,7 +137,7 @@ describe('Wächter für ungespeicherte Dateien: Session-Wechsel', () => {
   })
 
   it('eine Session zu öffnen fragt nicht: Sie bekommt ein neues Feld, die Datei bleibt (terminal/35)', async () => {
-    await store.open(sid('s'))
+    await sessionPanes.open(sid('s'))
     await settle()
     expect(asked()).toBe(false)
     expect(mainView.activeTerminal).toBe('s')
@@ -152,19 +152,19 @@ describe('Wächter für ungespeicherte Dateien: Session-Wechsel', () => {
   }
 
   it('der Wechsel in der Leiste zu einem Terminal fragt nicht (terminal/35)', async () => {
-    await store.switchSession(running('s'))
+    await sessionPanes.switchSession(running('s'))
     expect(mainView.activeTerminal).toBe('s')
     await fileStays()
   })
 
   it('die Leseansicht fragt nicht (terminal/35)', async () => {
-    await store.openSession(ended('h'))
+    await sessionPanes.openSession(ended('h'))
     expect(mainView.activeReading).toBe('h')
     await fileStays()
   })
 
   it('der Wechsel in der Leiste zu einer Leseansicht fragt nicht (terminal/35)', async () => {
-    await store.switchSession(ended('g'))
+    await sessionPanes.switchSession(ended('g'))
     expect(mainView.activeReading).toBe('g')
     expect(mainView.panes).toHaveLength(2)
     await fileStays()
@@ -172,7 +172,7 @@ describe('Wächter für ungespeicherte Dateien: Session-Wechsel', () => {
 
   it('ohne Änderungen fragt der Wechsel nie', async () => {
     editing.register('p1', dirty('a.txt', false))
-    await store.open(sid('s'))
+    await sessionPanes.open(sid('s'))
     expect(asked()).toBe(false)
     expect(mainView.activeTerminal).toBe('s')
   })
@@ -193,14 +193,14 @@ describe('Wächter für ungespeicherte Dateien: Feld schließen und Neue Session
 
   it('das Schließen der Hälfte fragt, „Abbrechen“ lässt beide offen', async () => {
     expect(besidePath()).toBe('d.txt')
-    const closed = store.closePane('p2')
+    const closed = mainViewPanes.closePane('p2')
     await answer('cancel')
     await closed
     expect(besidePath()).toBe('d.txt')
   })
 
   it('„Verwerfen“ schließt die Hälfte', async () => {
-    const closed = store.closePane('p2')
+    const closed = mainViewPanes.closePane('p2')
     await answer('discard')
     await closed
     expect(besidePath()).toBeUndefined()
@@ -208,7 +208,7 @@ describe('Wächter für ungespeicherte Dateien: Feld schließen und Neue Session
   })
 
   it('das Schließen der anderen Hälfte fragt nicht nach der ungespeicherten', async () => {
-    const closed = store.closePane('p1')
+    const closed = mainViewPanes.closePane('p1')
     await closed
     await settle()
     expect(asked()).toBe(false)
@@ -247,7 +247,7 @@ describe('Wächter für ungespeicherte Dateien: Feld schließen und Neue Session
 
   it('ohne Änderungen fragt keiner dieser Wege', async () => {
     editing.register('p2', dirty('d.txt', false))
-    await store.closePane('p2')
+    await mainViewPanes.closePane('p2')
     await newSessions.startNewSession()
     expect(asked()).toBe(false)
     expect(api.newSession.start).toHaveBeenCalledOnce()

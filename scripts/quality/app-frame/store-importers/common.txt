@@ -1,0 +1,4 @@
+Zeilen: 3
+src/renderer/src/composables/use-menu-focus.ts → src/renderer/src/stores/overlays.ts
+src/renderer/src/stores/capabilities.ts → src/renderer/src/stores/plugin-register.ts
+src/renderer/src/stores/capabilities.ts → src/renderer/src/stores/plugin-slots.ts

@@ -6,7 +6,7 @@
 
 **Type:** task
 
-**Status:** ready-for-agent
+**Status:** ready-for-human
 
 ## Abnahmekriterien
 
@@ -32,3 +32,5 @@ Offen: Das Kriterium „Verhalten, Texte, Klassen und DOM-Struktur unverändert�
 
 
 **Koordinator (2026-12-08):** E2E nach den Wellen grün (Stufe `fake` 133 bestanden, danach verschlankt 90 bestanden; `real` 3, `sprache` 1), die beiden Canvas-Fälle eingeschlossen. Kein Canvas-Fall ist ganz gedeckt; Kürzen gehört zu Ticket architecture/56.
+
+- 2026-12-24, Person (Luis): Gebaut bis auf das Kürzen der E2E-Fälle, das nach dem Kommentar vom 2026-12-08 zu architecture/56 gehört. Es fehlt das Urteil des Nutzers. Der Autopilot soll das Ticket nicht neu starten.

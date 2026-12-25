@@ -1,0 +1,18 @@
+Zeilen: 17
+src/renderer/src/components/frame/EnvironmentView.vue → src/renderer/src/stores/git-bar.ts
+src/renderer/src/components/frame/SidebarWorkspaceList.vue → src/shared/git/worktrees.ts
+src/renderer/src/components/setup/GitRequirement.vue → src/shared/git/git-requirement.ts
+src/renderer/src/components/setup/GitRequirement.vue → src/shared/git/git-version.ts
+src/renderer/src/components/start/FolderSwitcher.vue → src/renderer/src/stores/git-branch.ts
+src/renderer/src/components/ui/DiffBody.vue → src/renderer/src/git-bar/diff-fold.ts
+src/renderer/src/components/ui/DiffBody.vue → src/shared/git/diff-lines.ts
+src/renderer/src/components/ui/DiffTable.vue → src/renderer/src/git-bar/review-files.ts
+src/renderer/src/components/ui/DiffTable.vue → src/shared/git/diff-lines.ts
+src/renderer/src/components/ui/GitDiffNumbers.vue → src/renderer/src/git-bar/review-files.ts
+src/renderer/src/composables/use-environment-followers.ts → src/renderer/src/stores/git-actions.ts
+src/renderer/src/frame/layout.ts → src/shared/git/git-bar.ts
+src/renderer/src/frame/layout.ts → src/shared/git/worktree-diff.ts
+src/renderer/src/frame/pane-announcement.ts → src/shared/git/worktrees.ts
+src/renderer/src/frame/pane-showing.ts → src/shared/git/git-bar.ts
+src/renderer/src/frame/pane-showing.ts → src/shared/git/worktree-diff.ts
+src/renderer/src/search/sources/worktrees.ts → src/shared/git/worktrees.ts

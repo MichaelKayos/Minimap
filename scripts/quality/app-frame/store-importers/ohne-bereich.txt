@@ -1,0 +1,5 @@
+Zeilen: 4
+src/renderer/src/components/dialogs/EnvironmentDialogs.vue → src/renderer/src/stores/dialogs.ts
+src/renderer/src/components/dialogs/EnvironmentDialogs.vue → src/renderer/src/stores/settings.ts
+src/renderer/src/components/dialogs/EnvironmentQuestions.vue → src/renderer/src/stores/dialogs.ts
+src/renderer/src/components/dialogs/EnvironmentQuestions.vue → src/renderer/src/stores/plugin-slots.ts

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { queryPieces } from '@src/renderer/src/explorer/fuzzy'
+import { queryPieces } from '@src/renderer/src/util/fuzzy'
 import { matchText, rankByMatch } from '@src/renderer/src/search/match'
 
 const marked = (text: string, input: string): string | undefined =>

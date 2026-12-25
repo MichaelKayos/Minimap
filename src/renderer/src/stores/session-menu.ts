@@ -17,8 +17,10 @@ import { useDialogsStore } from './dialogs'
 import { useNoticesStore, type PendingStop } from './notices'
 import { useRightSidebarStore } from './right-sidebar'
 import { useStartupStore } from './startup'
+import { useSessionPanesStore } from './session-panes'
 import { stopOption, useTerminalsStore } from './terminals'
 import { useViewStore } from './view'
+import { useViewPanesStore } from './view-panes'
 import { useViewTabsStore } from './view-tabs'
 import { useWorkflowStateStore } from './workflow-state'
 import { canOpen, openable } from '../sessions/session-facts'
@@ -33,11 +35,13 @@ import { canOpenBeside } from '../sessions/session-tree'
  */
 export const useSessionMenuStore = defineStore('sessionMenu', () => {
   const terminals = useTerminalsStore()
+  const sessionPanes = useSessionPanesStore()
   const notices = useNoticesStore()
   const dialogs = useDialogsStore()
   const startup = useStartupStore()
   const board = useWorkflowStateStore()
   const view = useViewStore()
+  const viewPanes = useViewPanesStore()
   const viewTabs = useViewTabsStore()
   const sidebar = useRightSidebarStore()
   const { openSession: openAlone, openSessionInNewTab } = useShowAlone()
@@ -65,7 +69,7 @@ export const useSessionMenuStore = defineStore('sessionMenu', () => {
       const pane = viewTabs.paneOfSession(id)
       if (pane !== undefined) {
         closedPanes.add(id)
-        void terminals.closePane(pane)
+        void viewPanes.closePane(pane)
       }
       success = true
     } catch {
@@ -149,7 +153,7 @@ export const useSessionMenuStore = defineStore('sessionMenu', () => {
     else if (action === 'session-resume') {
       // In der Leseansicht ist auch die Meldung zu sehen, falls es scheitert. Sie ersetzt nur das
       // aktive Feld, wie ein Klick auf die Kachel; steht sie schon in einem Tab, kommt dieser nach vorn (app-rahmen/92).
-      void terminals.openSession(session).then(() => terminals.resume(sessionId))
+      void sessionPanes.openSession(session).then(() => terminals.resume(sessionId))
     } else if (action === 'session-open') void openAlone(session)
     else if (action === 'session-new-tab') void openSessionInNewTab(session)
     else if (action === 'session-right-sidebar') void sidebar.showSession(session)

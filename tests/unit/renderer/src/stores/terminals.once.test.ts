@@ -6,6 +6,7 @@ import type { Session } from '@src/shared/session'
 import { useDragStore } from '@src/renderer/src/stores/drag'
 import { useEditingStore } from '@src/renderer/src/stores/editing'
 import { useEntryMenuStore } from '@src/renderer/src/stores/entry-menu'
+import { useSessionPanesStore } from '@src/renderer/src/stores/session-panes'
 import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
 import { useViewStore } from '@src/renderer/src/stores/view'
 import { useViewTabsStore } from '@src/renderer/src/stores/view-tabs'
@@ -26,6 +27,7 @@ const running = (id: string): Session => buildSession({ id, location: 'backgroun
 const stopped = (id: string): Session => buildSession({ id, location: 'nowhere', title: `Titel ${id}` })
 
 let store: ReturnType<typeof useTerminalsStore>
+let sessionPanes: ReturnType<typeof useSessionPanesStore>
 let mainView: ReturnType<typeof useViewStore>
 let mainViewOpen: ReturnType<typeof useViewOpenStore>
 let mainViewPanes: ReturnType<typeof useViewPanesStore>
@@ -39,6 +41,7 @@ beforeEach(() => {
   api.terminal.showElsewhere.mockResolvedValue(false)
   setActivePinia(createPinia())
   store = useTerminalsStore()
+  sessionPanes = useSessionPanesStore()
   mainView = useViewStore()
   mainViewOpen = useViewOpenStore()
   mainViewPanes = useViewPanesStore()
@@ -52,7 +55,7 @@ beforeEach(() => {
 /** Die Datei `a.md` links, daneben die Session `a`; das rechte Feld ist aktiv. */
 async function arrange(): Promise<void> {
   await mainViewOpen.showFile('a.md')
-  store.openSessionBeside(sid('a'))
+  sessionPanes.openSessionBeside(sid('a'))
   expect(mainView.panes).toHaveLength(2)
 }
 
@@ -71,7 +74,7 @@ describe('Dateien', () => {
     mainViewOpen.showFileBeside('a.md', 'bottom')
     expect(mainView.panes).toHaveLength(2)
     expect(mainView.activePane).toBe('p1')
-    store.openSessionBeside(sid('b'))
+    sessionPanes.openSessionBeside(sid('b'))
     mainViewOpen.showFileAt({ pane: 'root', edge: 'top' }, 'a.md')
     expect(mainView.panes).toHaveLength(3)
     expect(mainView.activePane).toBe('p1')
@@ -158,7 +161,7 @@ describe('Sessions', () => {
   it('eine Session, die schon in einem Feld steht, wird dort aktiv', async () => {
     await arrange()
     mainViewPanes.activate('p1')
-    await store.open(sid('a'))
+    await sessionPanes.open(sid('a'))
     expect(mainView.activePane).toBe('p2')
     expect(mainView.panes).toHaveLength(2)
     expect(mainView.contentOf('p1')).toEqual({ kind: 'file', path: 'a.md' })
@@ -167,7 +170,7 @@ describe('Sessions', () => {
   it('die Leseansicht bekommt ein neues Feld rechts neben dem aktiven; die anderen bleiben (terminal/35)', async () => {
     await arrange()
     mainViewPanes.activate('p1')
-    await store.openSession(stopped('e'))
+    await sessionPanes.openSession(stopped('e'))
     // Lesereihenfolge: die Datei, die neue Leseansicht rechts von ihr, dann die Session a.
     expect(mainView.panes.map(({ content }) => content)).toEqual([
       { kind: 'file', path: 'a.md' },
@@ -179,7 +182,7 @@ describe('Sessions', () => {
 
   it('ein Klick auf eine Kachel, deren Session in keinem Feld steht, öffnet ein neues Feld (terminal/35)', async () => {
     await arrange()
-    await store.open(sid('b'))
+    await sessionPanes.open(sid('b'))
     expect(mainView.panes).toHaveLength(3)
     expect(mainView.activePane).toBe('p3')
     expect(mainView.contentOf('p3')).toEqual({ kind: 'session', id: 'b', reading: false })
@@ -188,7 +191,7 @@ describe('Sessions', () => {
 
   it('aus dem Raster kommt die Session in den losen Tab; der Workspace-Tab dahinter bleibt, wie er ist (app-rahmen/92)', async () => {
     await arrange()
-    await store.back()
+    await sessionPanes.back()
     expect(mainView.layout).toBeUndefined()
     store.show(sid('b'))
     expect(mainViewTabs.frontTab?.kind).toBe('loose')
@@ -202,16 +205,16 @@ describe('Sessions', () => {
   it('ein leeres aktives Feld nimmt die Session auf (terminal/35)', async () => {
     await arrange()
     void mainView.navigate({ type: 'split', edge: 'right' })
-    await store.openSession(stopped('e'))
+    await sessionPanes.openSession(stopped('e'))
     expect(mainView.panes).toHaveLength(3)
     expect(mainView.contentOf('p3')).toEqual({ kind: 'session', id: 'e', reading: true })
   })
 
   it('eine Leseansicht, die schon im Feld steht, wird aktiv', async () => {
     await arrange()
-    await store.openSession(stopped('e'))
+    await sessionPanes.openSession(stopped('e'))
     mainViewPanes.activate('p1')
-    await store.openSession(stopped('e'))
+    await sessionPanes.openSession(stopped('e'))
     expect(mainView.activePane).toBe('p3')
     expect(mainView.panes).toHaveLength(3)
   })

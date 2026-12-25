@@ -182,6 +182,7 @@ nordlicht(({ openProject }) => {
     test('Ein Board der Bibliothek behält Gruppe und Strich; als Vorlage gesichert, beginnt ein neues Board mit demselben Strich', async () => {
       const editor = (name) => byRole('region', name)
       const createDialog = () => byRole('dialog', 'Neues Whiteboard')
+      const plus = () => byRole('button', 'Neues Whiteboard …')
       const groupDialog = () => byRole('dialog', 'Neue Gruppe')
       const templateDialog = () => byRole('dialog', 'Als Vorlage sichern')
       const listed = (name) => byRole('listitem', name)
@@ -262,6 +263,23 @@ nordlicht(({ openProject }) => {
         const [first] = await strokesOf(sketch)
         const [second] = await strokesOf('Whiteboards/Zweite.canvas')
         expect(second.points).toEqual(first.points)
+      })
+
+      await test.step('Plus der Seitenleiste, Esc: Der Fokus steht wieder auf dem Plus', async () => {
+        await plus().click()
+        await expect(byRole('textbox', 'Name', createDialog())).toBeFocused()
+        await keys(Key.Escape)
+        await expect(createDialog()).toHaveCount(0)
+        await expect(plus()).toBeFocused()
+      })
+
+      await test.step('Plus der Seitenleiste, „Dritte“, P: Der Stift ist an, ohne Klick auf die Fläche', async () => {
+        await plus().click()
+        await byRole('textbox', 'Name', createDialog()).fill('Dritte')
+        await byRole('button', 'Erstellen Enter', createDialog()).click()
+        await expect(byRole('button', 'Rückgängig', editor('Dritte'))).toBeDisabled()
+        await keys('p')
+        await expect(byRole('button', 'Zeichnen', editor('Dritte'))).toHaveAttribute('aria-pressed', 'true')
       })
     })
   })

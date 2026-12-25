@@ -1,6 +1,6 @@
 // Erfasst die Entwicklungsmetriken aus GitHub und Git (infrastructure/28, docs/metriken.md):
 //   npm run metriken -- [--wochen=<1–26>] [--repo=<besitzer>/<repo>]
-// Liest nur. Schreibt dist/metriken/metriken.json und metriken.md, die Tabelle auch auf die Konsole und, wenn gesetzt,
+// Liest nur. Schreibt artifacts/metriken/metriken.json und metriken.md, die Tabelle auch auf die Konsole und, wenn gesetzt,
 // an `$GITHUB_STEP_SUMMARY`. Braucht eine angemeldete GitHub CLI.
 import { spawnSync } from 'node:child_process'
 import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -217,7 +217,7 @@ const report = {
   notMeasured: NOT_MEASURED
 }
 const markdown = metricsMarkdown(report)
-const out = join(root, 'dist', 'metriken')
+const out = join(root, 'artifacts', 'metriken')
 mkdirSync(out, { recursive: true })
 writeFileSync(join(out, 'metriken.json'), `${JSON.stringify(report, null, 2)}\n`)
 writeFileSync(join(out, 'metriken.md'), markdown)

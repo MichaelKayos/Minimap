@@ -1,0 +1,17 @@
+Zeilen: 16
+src/renderer/src/components/git-bar/GitActionTerminal.vue → src/renderer/src/stores/overlays.ts
+src/renderer/src/components/git-bar/GitBar.vue → src/renderer/src/stores/view.ts
+src/renderer/src/components/git-bar/GitBarHeader.vue → src/renderer/src/stores/drawer.ts
+src/renderer/src/components/git-bar/GitCommitField.vue → src/renderer/src/stores/startup.ts
+src/renderer/src/components/git-bar/GitDiffHeader.vue → src/renderer/src/stores/view.ts
+src/renderer/src/composables/use-worktree-diff.ts → src/renderer/src/stores/view-open.ts
+src/renderer/src/stores/git-actions.ts → src/renderer/src/stores/dialogs.ts
+src/renderer/src/stores/git-actions.ts → src/renderer/src/stores/notices.ts
+src/renderer/src/stores/git-bar.ts → src/renderer/src/stores/drawer.ts
+src/renderer/src/stores/git-bar.ts → src/renderer/src/stores/environment.ts
+src/renderer/src/stores/git-bar.ts → src/renderer/src/stores/settings.ts
+src/renderer/src/stores/git-bar.ts → src/renderer/src/stores/view-open.ts
+src/renderer/src/stores/git-branches.ts → src/renderer/src/stores/dialogs.ts
+src/renderer/src/stores/git-commit-suggest.ts → src/renderer/src/stores/dialogs.ts
+src/renderer/src/stores/git-commit-suggest.ts → src/renderer/src/stores/startup.ts
+src/renderer/src/stores/git-conflicts.ts → src/renderer/src/stores/dialogs.ts

@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defaultConfig } from '@src/shared/workflow/config'
 import { useLeaveGuardsStore } from '@src/renderer/src/stores/leave-guards'
 import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
+import { usePageExists } from '@src/renderer/src/composables/use-page-exists'
 import { useWorkflowNavigationStore } from '@src/renderer/src/stores/workflow-navigation'
 import { feature, snapshot, ticket } from '../../../builders'
 import { fakeApi, useFakeApi } from '../../../api-module'
@@ -142,6 +143,20 @@ describe('Epic öffnen (workflow-board/49)', () => {
 })
 
 describe('Releases (releases/04)', () => {
+  it('sagt Zurück und Vor, ob es die Seite eines Releases noch gibt; ohne gelesenen Stand gilt sie', () => {
+    const page = { kind: 'features', releases: 'open', release: '0.1.0.md' } as const
+    const { exists } = usePageExists()
+    expect(exists(page)).toBe(true)
+    useWorkflowNavigationStore()
+    const release = useReleasesStore().watch()
+    expect(exists(page)).toBe(true)
+    fakeApi().emit('releases.state', { revision: 1, files: [releaseFile()], problem: null })
+    expect(exists(page)).toBe(true)
+    fakeApi().emit('releases.state', { revision: 2, files: [], problem: null })
+    expect(exists(page)).toBe(false)
+    release()
+  })
+
   beforeEach(() => void useFakeApi(createFakeApi()))
 
   it('führt vom Feature Backlog zu den Releases, zur Seite eines Releases und Ebene für Ebene zurück', () => {

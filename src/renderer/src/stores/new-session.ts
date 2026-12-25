@@ -22,6 +22,7 @@ import { targets } from '../../../shared/provider-settings'
 import { NO_WORKTREE } from '../sessions/worktree-choice'
 import { useProviderSettingsStore } from './provider-settings'
 import { useStartupStore } from './startup'
+import { useSessionPanesStore } from './session-panes'
 import { useTerminalsStore } from './terminals'
 import { startInput, type NewSessionState } from '../sessions/new-session-state'
 import { sameContent, type Pane } from '../frame/layout'
@@ -50,6 +51,7 @@ interface BackgroundTarget extends StartDestination {
  */
 export const useNewSessionStore = defineStore('newSession', () => {
   const terminals = useTerminalsStore()
+  const sessionPanes = useSessionPanesStore()
   const view = useViewStore()
   const viewTabs = useViewTabsStore()
   const viewPanes = useViewPanesStore()
@@ -425,7 +427,7 @@ export const useNewSessionStore = defineStore('newSession', () => {
     try {
       await launch(initialStart(request, ticket), undefined, {
         wanted,
-        place: (id) => terminals.replaceWithSession(pane, id)
+        place: (id) => sessionPanes.replaceWithSession(pane, id)
       })
     } finally {
       startingPanes.delete(pane)
@@ -434,6 +436,7 @@ export const useNewSessionStore = defineStore('newSession', () => {
 
   const followUps = createStartFollowUps({
     terminals,
+    sessionPanes,
     dialogs,
     nextRequestId: () => ++requestId,
     show: showNewSession,
@@ -459,7 +462,7 @@ export const useNewSessionStore = defineStore('newSession', () => {
   function showAgent(session: Session, ticket?: SessionLink) {
     dialogs.close('new-session')
     if (ticket) linkTicket?.(ticket, session.id)
-    void terminals.openSession(session)
+    void sessionPanes.openSession(session)
   }
 
   /** Startet mit der Eingabe aus dem Dialog, für ein Ticket mit `ticket`. */

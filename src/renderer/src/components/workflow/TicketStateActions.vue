@@ -11,7 +11,7 @@ import type { NextStart } from '../../../../shared/workflow/board'
 import type { Ticket } from '../../../../shared/workflow/model'
 import { ticketEntry } from '../../../../shared/workflow/templates'
 import { useMessages } from '../../composables/use-i18n'
-import { useTerminalsStore } from '../../stores/terminals'
+import { useSessionPanesStore } from '../../stores/session-panes'
 import { canOpen } from '../../sessions/session-facts'
 import { useStartupStore } from '../../stores/startup'
 import { useWorkflowTemplatesStore } from '../../stores/workflow-templates'
@@ -34,7 +34,7 @@ const props = defineProps<{
 
 const workflowTemplates = useWorkflowTemplatesStore()
 const workflow = useWorkflowBoardStore()
-const terminals = useTerminalsStore()
+const sessionPanes = useSessionPanesStore()
 const t = useMessages()
 
 const id = computed(() => `#${props.ticket.number}`)
@@ -54,7 +54,7 @@ const startTitle = computed(() => {
 })
 
 function openSession(): void {
-  if (props.session && canOpen(props.session)) void terminals.openSession(props.session)
+  if (props.session && canOpen(props.session)) void sessionPanes.openSession(props.session)
 }
 </script>
 

@@ -13,10 +13,11 @@
 // Vorbereitung (erste Umgebung, Dienste, die beim ersten Gebrauch starten) nur der ersten Spec-Datei zu, die sie
 // auslöst; einzeln führt jede Spec-Datei sie selbst aus, und die Regel für alle greift.
 import { execFileSync, spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { buildImpact, compareImpact, impactRunArgs, readImpact } from '../lib/e2e-impact.mjs'
 import { e2eFiles, stageSpecs } from '../lib/e2e-plan.mjs'
+import { newRunFolder } from '../lib/generated-files.mjs'
 
 const repo = resolve(import.meta.dirname, '../..')
 const option = (name) => process.argv.find((arg) => arg.startsWith(`--${name}=`))?.slice(name.length + 3)
@@ -97,8 +98,7 @@ if (!process.argv.includes('--no-build')) {
   })
   if (built.status !== 0) process.exit(built.status ?? 1)
 }
-mkdirSync(join(repo, 'artifacts/e2e'), { recursive: true })
-env.MINIMAP_E2E_ARTIFACTS = mkdtempSync(join(repo, 'artifacts/e2e/impact-'))
+env.MINIMAP_E2E_ARTIFACTS = await newRunFolder(join(repo, 'artifacts/e2e'), 'impact-')
 const started = Date.now()
 // Nur die erste Stufe (`impactRunArgs`): Ohne `--stage` führe run.mjs auch die übrigen Stufen auf dem Messbau.
 const runE2e = (/** @type {string[]} */ args) =>

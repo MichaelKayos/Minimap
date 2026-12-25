@@ -7,6 +7,8 @@
 import type { MinimapApi } from '../../src/shared/contract'
 import { createFakeApi, type FakeApi } from './fake-api'
 
+export type { FakeApi }
+
 let current: FakeApi = createFakeApi()
 
 /** Die Fake-API des laufenden Tests. */

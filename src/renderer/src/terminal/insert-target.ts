@@ -2,7 +2,7 @@
  * In welche Session „In Session einfügen“ einfügt. Reine Logik ohne Vue.
  */
 import { paneById, panes, type Layout } from '../frame/layout'
-import { terminalOf } from '../frame/main-view'
+import { terminalOf } from '../frame/content-queries'
 import type { SessionId } from '../../../shared/brands'
 
 /**

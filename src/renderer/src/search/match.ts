@@ -1,8 +1,8 @@
 /**
  * Der unscharfe Abgleich der Suche (suche/02, Q5) für Titel und Namen: die Punkte
- * aus `explorer/fuzzy.ts` für die Rangfolge, dazu die Stellen für die Hervorhebung.
+ * aus `util/fuzzy.ts` für die Rangfolge, dazu die Stellen für die Hervorhebung.
  */
-import { candidateOf, scoreOf } from '../explorer/fuzzy'
+import { candidateOf, scoreOf } from '../util/fuzzy'
 import { markedParts, type NamePart } from './name-parts'
 
 export type TextPart = NamePart

@@ -13,14 +13,15 @@ coverage/
 .vitest/
 .DS_Store
 *.tsbuildinfo
+.tsbuildinfo/
+.fallow/
 
 # Geheimnisse und lokale Einstellungen
 .env
 .env.*
 .claude/settings.local.json
 
-# Protokolle
-*.log
+# Protokolle gehören nach artifacts/logs/ (ENVIRONMENT.md). Bewusst kein *.log: Ein verirrtes soll in git status auffallen.
 
 # Von scripts/package/licenses.mjs erzeugt
 build/licenses/

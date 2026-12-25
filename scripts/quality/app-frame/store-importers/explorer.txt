@@ -1,0 +1,20 @@
+Zeilen: 19
+src/renderer/src/components/explorer/FileExplorer.vue → src/renderer/src/stores/drag.ts
+src/renderer/src/components/explorer/FileExplorer.vue → src/renderer/src/stores/start-report.ts
+src/renderer/src/components/explorer/FileExplorer.vue → src/renderer/src/stores/view-open.ts
+src/renderer/src/components/explorer/FileExplorer.vue → src/renderer/src/stores/view-tabs.ts
+src/renderer/src/components/explorer/FileExplorer.vue → src/renderer/src/stores/view.ts
+src/renderer/src/stores/deleting.ts → src/renderer/src/stores/leave-guards.ts
+src/renderer/src/stores/deleting.ts → src/renderer/src/stores/notices.ts
+src/renderer/src/stores/deleting.ts → src/renderer/src/stores/view-panes.ts
+src/renderer/src/stores/deleting.ts → src/renderer/src/stores/view.ts
+src/renderer/src/stores/entry-menu.ts → src/renderer/src/stores/dialogs.ts
+src/renderer/src/stores/entry-menu.ts → src/renderer/src/stores/view-open.ts
+src/renderer/src/stores/entry-menu.ts → src/renderer/src/stores/view-panes.ts
+src/renderer/src/stores/entry-menu.ts → src/renderer/src/stores/view-tabs.ts
+src/renderer/src/stores/entry-menu.ts → src/renderer/src/stores/view.ts
+src/renderer/src/stores/explorer.ts → src/renderer/src/stores/document-focus.ts
+src/renderer/src/stores/explorer.ts → src/renderer/src/stores/drawer.ts
+src/renderer/src/stores/explorer.ts → src/renderer/src/stores/environment.ts
+src/renderer/src/stores/explorer.ts → src/renderer/src/stores/sidebar.ts
+src/renderer/src/stores/explorer.ts → src/renderer/src/stores/view.ts

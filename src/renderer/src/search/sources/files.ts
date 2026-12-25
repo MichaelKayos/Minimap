@@ -1,10 +1,10 @@
 /**
  * Die Quelle „Dateien“ (suche/04, Q12, Q19): Dateinamen aus dem Index im eigenen
- * Thread (`search.worker.ts`, Rangfolge aus `explorer/fuzzy.ts`, `.git` und
+ * Thread (`search.worker.ts`, Rangfolge aus `util/fuzzy.ts`, `.git` und
  * `node_modules` hinten). Den Index und das Öffnen bekommt sie als Argumente
  * (`use-file-source.ts`); Dateinamen sind nicht vertrauenswürdig.
  */
-import { queryPieces } from '../../explorer/fuzzy'
+import { queryPieces } from '../../util/fuzzy'
 import { visibleName } from '../../terminal/mention'
 import type { OpenMode, SearchHit, SearchSource } from '../app-search'
 import type { FileHit } from '../file-index'

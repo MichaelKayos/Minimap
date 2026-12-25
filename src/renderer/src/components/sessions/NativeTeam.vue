@@ -10,7 +10,7 @@ import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'
 import { useInterval } from '../../composables/use-dom-event'
 import { useNativeChatStore, type Draft } from '../../stores/native-chat'
-import { useTerminalsStore } from '../../stores/terminals'
+import { useSessionPanesStore } from '../../stores/session-panes'
 import { useNativeReviews } from '../../stores/native-reviews'
 import NativeTeamLaunch from './NativeTeamLaunch.vue'
 import NativeTeamMember from './NativeTeamMember.vue'
@@ -28,7 +28,7 @@ const emit = defineEmits<{ close: []; navigate: [] }>()
 const words = useMessages()
 const t = computed(() => words.value.nativeTeam)
 const reviews = useNativeReviews()
-const terminals = useTerminalsStore()
+const sessionPanes = useSessionPanesStore()
 const draft = props.draft ?? useNativeChatStore().draftFor(props.snapshot.sessionId)
 const state = ref<TeamState>()
 const busy = ref(false)
@@ -60,7 +60,7 @@ async function open(id: SessionId) {
       error.value = t.value.error
       return
     }
-    await terminals.openSession(row)
+    await sessionPanes.openSession(row)
     emit('navigate')
     emit('close')
   } catch {

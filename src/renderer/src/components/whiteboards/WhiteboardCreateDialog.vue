@@ -9,7 +9,7 @@
  * fehlt die Vorlage beim Erstellen, steht die Auswahl wieder auf leer, Name und Gruppe bleiben.
  * Import (whiteboard-vorlagen/07) kommt als weiteres Feld dazu.
  */
-import { computed, onMounted, ref, useTemplateRef } from 'vue'
+import { computed, nextTick, onMounted, ref, useTemplateRef } from 'vue'
 import type { WhiteboardScope } from '../../../../shared/contract/whiteboard-library'
 import { fileProblemText, type FileProblem } from '../../../../shared/file-problem'
 import { boardNameProblem, boardTarget } from '../../../../shared/whiteboards/board-name'
@@ -31,6 +31,8 @@ const choice = useWhiteboardCreateChoice(() => props.scope, props.template)
 const name = ref('')
 const pending = ref(false)
 const failure = ref<FileProblem>()
+/** Angelegt: Der Fokus bleibt nicht am Auslöser (dem Plus der Seitenleiste), die Tasten gelten dem neuen Board. */
+const created = ref(false)
 
 /** Der Bereich, so weit geladen; den Rest prüft der Hauptprozess. */
 const loaded = computed(() => (library.library?.scope === props.scope ? library.library : undefined))
@@ -70,7 +72,11 @@ async function submit(): Promise<void> {
     return result === 'gone' ? choice.forget() : choice.reload()
   }
   failure.value = result
-  if (!failure.value) emit('close')
+  if (failure.value) return
+  created.value = true
+  // `ModalDialog` liest `return-focus` erst beim Abbau; im selben Zug wie `close` käme der Wechsel dort nicht mehr an.
+  await nextTick()
+  emit('close')
 }
 
 /** Während des Anlegens bleibt der Dialog, damit das Ergebnis ankommt. */
@@ -84,6 +90,7 @@ function cancel(): void {
     class="modal-dialog form-dialog whiteboard-create"
     aria-labelledby="whiteboard-create-title"
     :busy="pending"
+    :return-focus="!created"
     @close="cancel"
   >
     <header class="dialog-heading">

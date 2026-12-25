@@ -6,13 +6,14 @@
 // in denselben Protokollordner. Vorher bauen: `npm run build:e2e`.
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdir, mkdtemp, readFile } from 'node:fs/promises'
+import { mkdir, readFile } from 'node:fs/promises'
 import { availableParallelism, freemem } from 'node:os'
 import { join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 import { MAX_REPEATS, e2eChunks, e2eJobs, e2eParts } from '../../scripts/lib/e2e-plan.mjs'
 import { repeatableFailures } from '../../scripts/lib/e2e-expected.mjs'
 import { tracePasses } from '../../scripts/lib/e2e-repeat.mjs'
+import { newRunFolder } from '../../scripts/lib/generated-files.mjs'
 import { takeTurn } from '../../scripts/lib/machine-queue.mjs'
 import { timedSpecs } from './timed-specs.mjs'
 
@@ -21,8 +22,7 @@ const requested = process.argv.find((arg) => arg.startsWith('--jobs='))?.slice('
 await takeTurn('test:e2e:parallel')
 const jobs = e2eJobs(requested, { cores: availableParallelism(), freeBytes: freemem() })
 const artifacts = resolve(import.meta.dirname, '../../artifacts/e2e')
-await mkdir(artifacts, { recursive: true })
-const shared = await mkdtemp(join(artifacts, 'run-'))
+const shared = await newRunFolder(artifacts)
 console.log(`E2E in ${jobs} Teilen der ersten Stufe, daneben die übrigen Stufen. Protokolle: ${shared}`)
 
 /** Startet tests/e2e/run.mjs; jede Zeile trägt `label` davor, damit sich die Ausgaben lesen lassen. */

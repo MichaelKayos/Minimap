@@ -10,10 +10,10 @@ import { computed, defineAsyncComponent, onBeforeUnmount, ref, useTemplateRef, w
 import type { Session } from '../../../../shared/session'
 import { useShownBuild } from '../../composables/use-shown-build'
 import type { Pane } from '../../frame/layout'
-import { worktreeFileOf, fileOf, readingOf, shellOf, terminalOf } from '../../frame/main-view'
+import { worktreeFileOf, fileOf, readingOf, shellOf, terminalOf } from '../../frame/content-queries'
 import { paneElementId } from '../../frame/pane-element'
 import { gitPaneOf, worktreePreviewOf } from '../../frame/pane-views'
-import { boxStyle, type Box } from '../../sessions/split-view'
+import { boxStyle, type Box } from '../../frame/split-view'
 import { useDragStore } from '../../stores/drag'
 import { usePluginSlotsStore } from '../../stores/plugin-slots'
 import { useTerminalsStore } from '../../stores/terminals'
@@ -159,7 +159,7 @@ function typeAhead(event: KeyboardEvent): void {
       :active="hasKeys"
       shared-toolbar
       @back="emit('back')"
-      @close="terminals.closePane(pane.id)"
+      @close="mainViewPanes.closePane(pane.id)"
     />
     <NativeChat
       v-else-if="nativeSession"
@@ -174,7 +174,7 @@ function typeAhead(event: KeyboardEvent): void {
       :run-id="pane.content.runId"
       :active="hasKeys"
       embedded
-      @close="terminals.closePane(pane.id)"
+      @close="mainViewPanes.closePane(pane.id)"
     />
     <component
       :is="pluginSlots.panes.worktreeReview"
@@ -196,7 +196,7 @@ function typeAhead(event: KeyboardEvent): void {
       :split="mainView.isSplit"
       :active="hasKeys"
       @back="emit('back')"
-      @close="terminals.closePane(pane.id)"
+      @close="mainViewPanes.closePane(pane.id)"
     />
     <component
       :is="gitPane.component"

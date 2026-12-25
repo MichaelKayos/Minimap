@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'vitest'
+import { leavingOf, leftContents } from '@src/renderer/src/frame/content-queries'
 import {
   advance,
   arrangementOf,
   heldLayoutsOf,
-  leavingOf,
-  leftContents,
   mountedLayoutsOf,
   viewOf,
   workspaceFrame,

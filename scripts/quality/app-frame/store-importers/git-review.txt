@@ -1,0 +1,7 @@
+Zeilen: 6
+src/renderer/src/components/git-review/GitCenterNewTree.vue → src/renderer/src/stores/dialogs.ts
+src/renderer/src/components/git-review/GitCenterOrigins.vue → src/renderer/src/stores/right-sidebar.ts
+src/renderer/src/components/git-review/GitCenterRemotes.vue → src/renderer/src/stores/dialogs.ts
+src/renderer/src/components/git-review/GitConflictEditor.vue → src/renderer/src/stores/dialogs.ts
+src/renderer/src/components/git-review/GitConflictEditor.vue → src/renderer/src/stores/environment.ts
+src/renderer/src/composables/use-git-center.ts → src/renderer/src/stores/environment.ts

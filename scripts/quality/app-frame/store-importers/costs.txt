@@ -1,0 +1,13 @@
+Zeilen: 12
+src/renderer/src/components/costs/CostOverviewPage.vue → src/renderer/src/stores/dialogs.ts
+src/renderer/src/components/costs/CostPageFrame.vue → src/renderer/src/stores/dialogs.ts
+src/renderer/src/components/costs/CostPageFrame.vue → src/renderer/src/stores/view-history.ts
+src/renderer/src/components/costs/CostPageFrame.vue → src/renderer/src/stores/view.ts
+src/renderer/src/components/costs/CostPricesWindowDialog.vue → src/renderer/src/stores/dialogs.ts
+src/renderer/src/components/costs/CostRowItem.vue → src/renderer/src/stores/view.ts
+src/renderer/src/components/costs/CostScopeLink.vue → src/renderer/src/stores/view.ts
+src/renderer/src/components/costs/CostSessionTable.vue → src/renderer/src/stores/dialogs.ts
+src/renderer/src/components/costs/CostShareTable.vue → src/renderer/src/stores/dialogs.ts
+src/renderer/src/components/costs/CostSum.vue → src/renderer/src/stores/dialogs.ts
+src/renderer/src/components/costs/CostsPage.vue → src/renderer/src/stores/view.ts
+src/renderer/src/stores/cost-prices.ts → src/renderer/src/stores/notices.ts

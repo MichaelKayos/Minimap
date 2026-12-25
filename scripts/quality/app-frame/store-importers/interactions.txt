@@ -1,0 +1,10 @@
+Zeilen: 9
+src/renderer/src/components/interactions/InteractionToStudio.vue → src/renderer/src/stores/plugin-slots.ts
+src/renderer/src/components/interactions/InteractionVersions.vue → src/renderer/src/stores/plugin-slots.ts
+src/renderer/src/components/interactions/StudioOfferDialog.vue → src/renderer/src/stores/plugin-slots.ts
+src/renderer/src/composables/use-decision-entry.ts → src/renderer/src/stores/view.ts
+src/renderer/src/composables/use-decision-open.ts → src/renderer/src/stores/drawer.ts
+src/renderer/src/composables/use-decision-open.ts → src/renderer/src/stores/view.ts
+src/renderer/src/composables/use-terminal-decisions.ts → src/renderer/src/stores/drawer.ts
+src/renderer/src/composables/use-terminal-decisions.ts → src/renderer/src/stores/view.ts
+src/renderer/src/stores/studio-exchange.ts → src/renderer/src/stores/plugin-slots.ts

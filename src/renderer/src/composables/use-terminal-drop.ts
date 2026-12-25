@@ -1,5 +1,5 @@
 import { api } from '../app/api'
-import { droppedMention, terminalTakesDrop } from '../explorer/file-drag'
+import { terminalTakesDrop } from '../frame/drag-data'
 import { useDragStore } from '../stores/drag'
 import { droppedInput } from '../terminal/clipboard-paste'
 import type { terminalKeysFor } from '../terminal/terminal-keys'
@@ -35,7 +35,7 @@ export function useTerminalDrop(
   const surface = useDropSurface(
     (event) => terminalTakesDrop({ ...target(), windowsDrops: !!keys }, event.dataTransfer),
     (transfer) => {
-      const text = droppedInput(droppedMention(transfer), keys?.droppedPathsText, droppedFiles(transfer))
+      const text = droppedInput(drag.marks.droppedMention(transfer), keys?.droppedPathsText, droppedFiles(transfer))
       if (text) insert(text)
     },
     () => drag.dragging

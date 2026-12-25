@@ -197,6 +197,8 @@ A low-contrast blue-gray night palette, with four status hues and one cool accen
 
 **The Quiet End Rule.** In a chat, a run that ends without errors shows only a small check in `hidden` grey, never a status colour; the sentence (*Task completed*) stays in the check's status for screen readers and in its tooltip. A run with errors or retries keeps its sentence on screen (native-agent-sessions/78).
 
+**The Error Announcement Rule.** An error that answers something the user did carries `role="alert"`; what happens in the background carries `role="status"`. No error text stands without a role: the role sits on the message's own element or on the element that holds the whole message. The rule applies to new code and to code being changed (oberflaechen-architektur/73).
+
 **The One Light Rule.** Each view has at most one primary (pale blue) button. If two actions seem primary, one of them is not.
 
 ## Typography

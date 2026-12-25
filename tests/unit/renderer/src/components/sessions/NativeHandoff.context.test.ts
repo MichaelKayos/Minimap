@@ -9,7 +9,7 @@ import type { SectionRight } from '@src/shared/work-contexts/access'
 import { baseContext, baseDigest } from '@src/shared/work-contexts/base-context'
 import type { SessionLink } from '@src/shared/work-contexts/session-links'
 import { newDraft } from '@src/renderer/src/sessions/native-queue'
-import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
+import { useSessionPanesStore } from '@src/renderer/src/stores/session-panes'
 import { useWorkContextSessionsStore } from '@src/renderer/src/stores/work-context-sessions'
 import NativeHandoff from '@src/renderer/src/components/sessions/NativeHandoff.vue'
 
@@ -96,7 +96,7 @@ async function setup(attachments = 'confirmed') {
   })
   mounted.push(wrapper)
   await useWorkContextSessionsStore(pinia).load()
-  vi.spyOn(useTerminalsStore(pinia), 'openSession').mockResolvedValue(undefined)
+  vi.spyOn(useSessionPanesStore(pinia), 'openSession').mockResolvedValue(undefined)
   await flushPromises()
   async function prepare(choice = 'native:claude') {
     await wrapper.get('.destination').setValue(choice)

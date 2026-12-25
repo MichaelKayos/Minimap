@@ -23,7 +23,7 @@ import {
 import { mountedLayoutsOf, type NavigationStep } from '../frame/main-view'
 import { paneShowing } from '../frame/pane-showing'
 import { layoutOf } from '../frame/view-reducer'
-import { arrange, sideFor } from '../sessions/split-view'
+import { arrange, sideFor } from '../frame/split-view'
 import { useViewStore } from './view'
 import { useViewFrameStore } from './view-frame'
 import { useViewTabsStore } from './view-tabs'
@@ -140,6 +140,16 @@ export const useViewPanesStore = defineStore('viewPanes', () => {
     void view.navigate({ type: 'split', pane, edge })
   }
 
+  /**
+   * ✕ eines Feldes: Sein Platz geht an den Nachbarn. Das einzige Feld
+   * bleibt leer stehen. Eine Datei oder Canvas mit
+   * Änderungen fragt vorher (`navigate`). Das Versprechen erfüllt sich, wenn das
+   * Feld zu ist oder man „Abbrechen“ wählte: Wer danach den Fokus setzt, wartet darauf.
+   */
+  async function closePane(pane: PaneId | undefined): Promise<void> {
+    if (pane !== undefined) await view.navigate({ type: 'close-pane', pane })
+  }
+
   /** Eine Auswahl aus einem freien Feld darf nur dieses Feld befüllen; was in einem anderen Tab steht, nicht. */
   function fillPane(pane: PaneId, content: Content, stillWanted = (): boolean => true): Promise<boolean> {
     const owner = view.restorations
@@ -232,6 +242,7 @@ export const useViewPanesStore = defineStore('viewPanes', () => {
     setPaneLocked,
     sessionsInArrangement,
     canClosePane,
+    closePane,
     activate,
     activateNeighbour,
     splitAt,

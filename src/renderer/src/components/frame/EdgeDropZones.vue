@@ -8,10 +8,10 @@
  * einzelner Felder, weil deren neuer Platz über das bisherige Feld hinausgehen kann.
  */
 import { computed, useTemplateRef } from 'vue'
-import { droppedTarget, isEdgeDrag } from '../../explorer/file-drag'
+import { isEdgeDrag } from '../../frame/drag-data'
 import { useMessages } from '../../composables/use-i18n'
 import type { Edge } from '../../frame/layout'
-import { boxStyle, EDGE_BAND, edgeAt } from '../../sessions/split-view'
+import { boxStyle, EDGE_BAND, edgeAt } from '../../frame/split-view'
 import { useDragStore } from '../../stores/drag'
 import { useViewPanesStore } from '../../stores/view-panes'
 import DropPreview from './DropPreview.vue'
@@ -69,7 +69,7 @@ function leave(event: DragEvent): void {
 function dropped(event: DragEvent): void {
   if (!isEdgeDrag(event.dataTransfer)) return
   event.preventDefault()
-  const target = droppedTarget(event.dataTransfer)
+  const target = drag.marks.droppedTarget(event.dataTransfer)
   const edge = edgeOf(event) ?? hovered.value
   if (target === undefined || !edge) return drag.fileDragEnded()
   drag.dropAtEdge({ pane: 'root', edge }, target)

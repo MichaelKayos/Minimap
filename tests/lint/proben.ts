@@ -95,9 +95,14 @@ const fallow = createRequire(import.meta.url).resolve('fallow/bin/fallow')
  * Die Richtungen zwischen den Zonen, die fallow meldet (`from → to`), für einen ausgedachten Baum mit der
  * echten Konfiguration: Jede Datei aus `imports` importiert jede ihrer Zieldateien; jede Zieldatei gibt es.
  * `config`: .fallowrc.jsonc (Schichten) oder .fallowrc.main.jsonc (Ordner des Hauptprozesses, architecture/108).
+ * `text`: der Inhalt einer erzeugten Konfiguration, die es im Repo nicht gibt (Rahmen, oberflaechen-architektur/17).
  * Eine Datei ohne Zone (`boundaries.coverage`) steht als `datei → (keine Zone)` in der Liste.
  */
-export function boundaryViolations(imports: Record<string, string[]>, config = '.fallowrc.jsonc'): string[] {
+export function boundaryViolations(
+  imports: Record<string, string[]>,
+  config = '.fallowrc.jsonc',
+  text?: string
+): string[] {
   const root = mkdtempSync(join(tmpdir(), 'minimap-grenzen-'))
   const write = (file: string, text: string): void => {
     mkdirSync(dirname(join(root, file)), { recursive: true })
@@ -105,6 +110,7 @@ export function boundaryViolations(imports: Record<string, string[]>, config = '
   }
   try {
     for (const file of ['.fallowrc.jsonc', '.fallowrc.main.jsonc']) write(file, readFileSync(file, 'utf8'))
+    if (text !== undefined) write(config, text)
     write('package.json', '{ "name": "probe", "private": true }\n')
     const files = new Map(
       [...Object.values(imports).flat(), ...Object.keys(imports)].map((file) => [file, [] as string[]])

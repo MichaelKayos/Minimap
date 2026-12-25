@@ -1,0 +1,12 @@
+Zeilen: 11
+src/renderer/src/components/frame/LayoutPane.vue → src/renderer/src/components/workflows/monitor/RunMonitor.vue
+src/renderer/src/components/frame/MainPages.vue → src/renderer/src/components/workflows/WorkflowsView.vue
+src/renderer/src/components/frame/SidePanel.vue → src/renderer/src/components/frame/SidebarWorkflowList.vue
+src/renderer/src/components/frame/SidebarReviewList.vue → src/renderer/src/stores/workflow-runs.ts
+src/renderer/src/components/frame/SidebarWorkflowList.vue
+src/renderer/src/components/frame/SidebarWorkflowList.vue → src/renderer/src/stores/workflow-runs.ts
+src/renderer/src/components/frame/SidebarWorkflowList.vue → src/renderer/src/stores/workflows.ts
+src/renderer/src/composables/use-environment-followers.ts → src/renderer/src/stores/workflow-runs.ts
+src/renderer/src/composables/use-ribbon-counts.ts → src/renderer/src/stores/workflow-runs.ts
+src/renderer/src/frame/plugin-slots.ts → src/shared/workflows/autopilot-template.ts
+src/renderer/src/frame/sidebar-activity-rows.ts

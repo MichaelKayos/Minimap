@@ -6,7 +6,7 @@ import { mountWithApp } from '@tests/unit/mount'
 import { openBlockers } from '@src/shared/workflow/board'
 import type { Ticket } from '@src/shared/workflow/model'
 import { useSessionsStore } from '@src/renderer/src/stores/sessions'
-import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
+import { useSessionPanesStore } from '@src/renderer/src/stores/session-panes'
 import TicketState from '@src/renderer/src/components/workflow/TicketState.vue'
 import { openBoard, standardTickets, template, ticket } from './workflow-fixture'
 import { useWorkflowTemplatesStore } from '@src/renderer/src/stores/workflow-templates'
@@ -84,7 +84,7 @@ describe('TicketState', () => {
     expect(wrapper.find('button.start').exists()).toBe(false)
     const open = wrapper.get('button.open')
     expect(open.attributes('aria-label')).toBe('Session zu #05 öffnen')
-    const openSession = vi.spyOn(useTerminalsStore(), 'openSession').mockResolvedValue()
+    const openSession = vi.spyOn(useSessionPanesStore(), 'openSession').mockResolvedValue()
     await open.trigger('click')
     expect(openSession).toHaveBeenCalledWith(expect.objectContaining({ id: 's1' }))
   })

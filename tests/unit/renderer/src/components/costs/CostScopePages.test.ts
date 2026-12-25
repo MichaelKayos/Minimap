@@ -9,7 +9,7 @@ import CostsPage from '@src/renderer/src/components/costs/CostsPage.vue'
 import type { CostScope } from '@src/renderer/src/frame/pages'
 import { useDialogsStore } from '@src/renderer/src/stores/dialogs'
 import { useSessionsStore } from '@src/renderer/src/stores/sessions'
-import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
+import { useSessionPanesStore } from '@src/renderer/src/stores/session-panes'
 import { useViewStore } from '@src/renderer/src/stores/view'
 import { useWorkflowNavigationStore } from '@src/renderer/src/stores/workflow-navigation'
 import { contract } from '@src/shared/contract'
@@ -188,7 +188,7 @@ describe('Kostenseite einer Session (kosten/07)', () => {
     expect(wrapper.find('[data-cost-open-session]').exists()).toBe(false)
     useSessionsStore().sessions = [session({ id: 'a', title: 'Kosten bauen' })]
     await flushPromises()
-    const open = vi.spyOn(useTerminalsStore(), 'openSession').mockResolvedValue()
+    const open = vi.spyOn(useSessionPanesStore(), 'openSession').mockResolvedValue()
     await wrapper.get('[data-cost-open-session]').trigger('click')
     expect(open).toHaveBeenCalledWith(expect.objectContaining({ id: 'a' }))
   })

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
-import { droppedTarget, type Dropped, type SidebarDragItem } from '../../explorer/file-drag'
+import type { Dropped, SidebarDragItem } from '../../frame/drag-data'
 import { useDragStore } from '../../stores/drag'
 import { useDrawerStore } from '../../stores/drawer'
 import { useRightSidebarStore } from '../../stores/right-sidebar'
@@ -35,7 +35,7 @@ function dockedItem(drop: Dropped | undefined): SidebarDragItem | undefined {
 
 function drop(event: DragEvent): void {
   event.preventDefault()
-  const item = dockedItem(droppedTarget(event.dataTransfer))
+  const item = dockedItem(drag.marks.droppedTarget(event.dataTransfer))
   drag.fileDragEnded()
   if (item) sidebar.dock(item)
 }

@@ -6,7 +6,7 @@ import type { NativeRow } from '../../sessions/native-timeline'
 import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'
 import { useNativeFork } from '../../composables/use-native-fork'
-import { useTerminalsStore } from '../../stores/terminals'
+import { useSessionPanesStore } from '../../stores/session-panes'
 import { useNativeReviews } from '../../stores/native-reviews'
 import ModalDialog from '../ui/ModalDialog.vue'
 const props = defineProps<{
@@ -18,7 +18,7 @@ const props = defineProps<{
 const emit = defineEmits<{ close: [] }>()
 const messages = useMessages()
 const t = computed(() => messages.value.nativeFork)
-const terminals = useTerminalsStore()
+const sessionPanes = useSessionPanesStore()
 const reviews = useNativeReviews()
 const fork = useNativeFork(
   {
@@ -33,7 +33,7 @@ const fork = useNativeFork(
     fork: (request) => reviews.fork(request),
     apply: (request) => reviews.apply(request),
     overview: () => api.native.overview(),
-    openSession: (row) => terminals.openSession(row),
+    openSession: (row) => sessionPanes.openSession(row),
     close: () => emit('close')
   }
 )

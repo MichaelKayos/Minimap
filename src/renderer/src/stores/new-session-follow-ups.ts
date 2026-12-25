@@ -16,11 +16,13 @@ import * as steps from '../sessions/start-steps'
 import type { useDialogsStore } from './dialogs'
 import { onlyInFullscreen, refusedRemoval, removeWorktreeAt } from './new-session-outcome'
 import type { NewSessionState } from '../sessions/new-session-state'
+import type { useSessionPanesStore } from './session-panes'
 import type { useTerminalsStore } from './terminals'
 
 /** Was die Schritte vom Store brauchen. */
 interface FollowUpParts {
   terminals: ReturnType<typeof useTerminalsStore>
+  sessionPanes: ReturnType<typeof useSessionPanesStore>
   dialogs: ReturnType<typeof useDialogsStore>
   nextRequestId(): number
   show(state: NewSessionState): void
@@ -39,6 +41,7 @@ interface FollowUpParts {
 
 export function createStartFollowUps({
   terminals,
+  sessionPanes,
   dialogs,
   nextRequestId,
   show,
@@ -123,7 +126,7 @@ export function createStartFollowUps({
       return void (terminals.newSession = refusedRemoval(failed, removed))
     if (recreate) return startNow(failed.request, failed.ticket, { onStarted: failed.onStarted })
     terminals.newSession = undefined
-    void terminals.back()
+    void sessionPanes.back()
   }
 
   /** Der gescheiterte Start mit halbem Worktree, wenn gerade nichts anderes läuft. */
@@ -153,7 +156,7 @@ export function createStartFollowUps({
   function cancelNewSession(): void {
     if (terminals.newSession?.failure === undefined) return
     terminals.newSession = undefined
-    void terminals.back()
+    void sessionPanes.back()
   }
 
   return { showStarting, retryNewSession, startAnyway, runSetup, removeIncomplete, cancelStart, cancelNewSession }

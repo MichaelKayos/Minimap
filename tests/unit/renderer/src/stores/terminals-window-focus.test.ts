@@ -1,6 +1,7 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { expect, it } from 'vitest'
 import type { ResumeSessionResult } from '@src/shared/session'
+import { useSessionPanesStore } from '@src/renderer/src/stores/session-panes'
 import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
 import { useViewStore } from '@src/renderer/src/stores/view'
 import { useViewOpenStore } from '@src/renderer/src/stores/view-open'
@@ -13,11 +14,11 @@ it('öffnet bei einer verspäteten Suche nach einem anderen Fenster nicht mehr d
   const pending = new Promise<false>((resolve) => (answer = resolve))
   api.terminal.showElsewhere.mockReturnValueOnce(pending).mockResolvedValue(false)
   setActivePinia(createPinia())
-  const terminals = useTerminalsStore()
+  const sessionPanes = useSessionPanesStore()
   const view = useViewStore()
 
-  const first = terminals.open(sid('frueher'))
-  await terminals.open(sid('spaeter'))
+  const first = sessionPanes.open(sid('frueher'))
+  await sessionPanes.open(sid('spaeter'))
   answer(false)
   await first
 
@@ -33,14 +34,14 @@ it.each(['Öffnen', 'A-B-A', 'Fokus'] as const)(
     api.terminal.showElsewhere.mockReturnValueOnce(pending).mockResolvedValue(false)
     api.terminal.focusElsewhere.mockResolvedValue(true)
     setActivePinia(createPinia())
-    const terminals = useTerminalsStore()
+    const sessionPanes = useSessionPanesStore()
     const view = useViewStore()
     const viewOpen = useViewOpenStore()
     const button = document.createElement('button')
     document.body.append(button)
     try {
-      const first = terminals.open(sid('frueher'))
-      if (change === 'Öffnen') await terminals.open(sid('spaeter'))
+      const first = sessionPanes.open(sid('frueher'))
+      if (change === 'Öffnen') await sessionPanes.open(sid('spaeter'))
       if (change === 'A-B-A') {
         await viewOpen.showFile('neu.md')
         await view.navigate({ type: 'leave' })

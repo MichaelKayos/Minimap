@@ -9,7 +9,7 @@ import { closeRefusal } from '../../../shared/workflow/board'
 import type { Ticket } from '../../../shared/workflow/model'
 import { ticketEntry } from '../../../shared/workflow/templates'
 import { useSessionsStore } from '../stores/sessions'
-import { useTerminalsStore } from '../stores/terminals'
+import { useSessionPanesStore } from '../stores/session-panes'
 import { canOpen } from '../sessions/session-facts'
 import { useWorkflowStateStore } from '../stores/workflow-state'
 import { useWorkflowSessionsStore } from '../stores/workflow-sessions'
@@ -39,7 +39,7 @@ export function useTicketNextStep(ticket: Ref<Ticket | undefined>, { closed, bus
   const board = useWorkflowStateStore()
   const workflowTemplates = useWorkflowTemplatesStore()
   const workflow = useWorkflowBoardStore()
-  const terminals = useTerminalsStore()
+  const sessionPanes = useSessionPanesStore()
 
   const refusal = computed(() =>
     ticket.value ? closeRefusal(ticket.value, board.tickets, board.doneInMain) : 'closed'
@@ -55,7 +55,7 @@ export function useTicketNextStep(ticket: Ref<Ticket | undefined>, { closed, bus
   function primary(withOptions = false): void {
     const current = ticket.value
     if (!current || busy.value) return
-    if (openFirst.value) void terminals.openSession(openFirst.value)
+    if (openFirst.value) void sessionPanes.openSession(openFirst.value)
     // Läuft schon eine Session, fragt der Start erst nach (session-templates/11).
     else if (next.value?.canStart) workflow.requestStart(current.path, withOptions)
   }

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, useTemplateRef } from 'vue'
 import type { FolderList } from '../../../../shared/new-session'
-import { fuzzyMatches } from '../../explorer/fuzzy'
+import { fuzzyMatches } from '../../util/fuzzy'
 import { useCombobox } from '../../composables/use-combobox'
 import { useMessages } from '../../composables/use-i18n'
 import { fieldText, hitsHints, listAria, SHOWN_FOLDER_HITS, type HitsHint } from '../../search/folder-search-logic'

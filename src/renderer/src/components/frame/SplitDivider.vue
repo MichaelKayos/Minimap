@@ -4,7 +4,7 @@ import { useMessages } from '../../composables/use-i18n'
 import { dividerKeyTarget, dividerShareAt } from '../../frame/divider-keys'
 import { minSize, type LayoutNode } from '../../frame/layout'
 import { paneElementId } from '../../frame/pane-element'
-import type { DividerBox } from '../../sessions/split-view'
+import type { DividerBox } from '../../frame/split-view'
 import { useViewPanesStore } from '../../stores/view-panes'
 
 /**

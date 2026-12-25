@@ -1,0 +1,8 @@
+Zeilen: 7
+src/renderer/src/components/agent-access/AccessRequests.vue → src/renderer/src/stores/environment.ts
+src/renderer/src/components/agent-access/AccessSettings.vue → src/renderer/src/stores/environment.ts
+src/renderer/src/components/agent-access/AccessStatus.vue → src/renderer/src/stores/environment.ts
+src/renderer/src/components/agent-access/ClientTokenSettings.vue → src/renderer/src/stores/dialogs.ts
+src/renderer/src/components/agent-access/ClientTokenSettings.vue → src/renderer/src/stores/settings.ts
+src/renderer/src/stores/mcp-endpoint.ts → src/renderer/src/stores/notices.ts
+src/renderer/src/stores/mcp-project.ts → src/renderer/src/stores/notices.ts

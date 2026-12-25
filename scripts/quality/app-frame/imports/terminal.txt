@@ -1,0 +1,36 @@
+Zeilen: 35
+src/renderer/src/components/frame/EmptyPaneChoices.vue → src/renderer/src/stores/shells.ts
+src/renderer/src/components/frame/EnvironmentTerminals.vue
+src/renderer/src/components/frame/EnvironmentTerminals.vue → src/renderer/src/components/terminal/ShellTerminal.vue
+src/renderer/src/components/frame/EnvironmentTerminals.vue → src/renderer/src/components/terminal/TerminalPane.vue
+src/renderer/src/components/frame/EnvironmentTerminals.vue → src/renderer/src/stores/shells.ts
+src/renderer/src/components/frame/EnvironmentView.vue → src/renderer/src/components/frame/EnvironmentTerminals.vue
+src/renderer/src/components/frame/EnvironmentView.vue → src/renderer/src/composables/use-terminal-slots.ts
+src/renderer/src/components/frame/LayoutArea.vue → src/renderer/src/stores/shells.ts
+src/renderer/src/components/frame/LayoutPane.vue → src/renderer/src/components/terminal/PaneTerminal.vue
+src/renderer/src/components/frame/LayoutPane.vue → src/renderer/src/components/terminal/ShellPane.vue
+src/renderer/src/components/frame/MovePaneDialog.vue → src/renderer/src/stores/shells.ts
+src/renderer/src/components/frame/PaneMenu.vue → src/renderer/src/stores/shells.ts
+src/renderer/src/components/frame/RightSidebarContent.vue → src/renderer/src/stores/shells.ts
+src/renderer/src/components/frame/RightSidebarContent.vue → src/renderer/src/terminal/shell-facts.ts
+src/renderer/src/components/frame/RightSidebarEmpty.vue → src/renderer/src/stores/shells.ts
+src/renderer/src/components/frame/RightSidebarEmpty.vue → src/renderer/src/terminal/shell-facts.ts
+src/renderer/src/components/frame/SidebarWorkspaceList.vue → src/renderer/src/stores/shells.ts
+src/renderer/src/components/frame/SidebarWorkspaceList.vue → src/renderer/src/terminal/shell-facts.ts
+src/renderer/src/components/frame/StartingSessionPane.vue → src/renderer/src/components/terminal/PaneTerminal.vue
+src/renderer/src/components/search/FileSearch.vue → src/renderer/src/terminal/mention.ts
+src/renderer/src/composables/use-environment-followers.ts → src/renderer/src/stores/shells.ts
+src/renderer/src/composables/use-environment-lifecycle.ts → src/renderer/src/stores/shells.ts
+src/renderer/src/composables/use-environment-search-sources.ts → src/renderer/src/stores/shells.ts
+src/renderer/src/composables/use-environment-search-sources.ts → src/renderer/src/terminal/shell-facts.ts
+src/renderer/src/composables/use-tab-names.ts → src/renderer/src/stores/shells.ts
+src/renderer/src/composables/use-view-history.ts → src/renderer/src/stores/shells.ts
+src/renderer/src/composables/use-workspace-restore.ts → src/renderer/src/stores/shells.ts
+src/renderer/src/frame/pane-announcement.ts → src/renderer/src/terminal/shell-facts.ts
+src/renderer/src/search/file-search-logic.ts → src/renderer/src/terminal/mention.ts
+src/renderer/src/search/name-parts.ts → src/renderer/src/terminal/mention.ts
+src/renderer/src/search/sources/files.ts → src/renderer/src/terminal/mention.ts
+src/renderer/src/search/sources/text.ts → src/renderer/src/terminal/mention.ts
+src/renderer/src/stores/drag.ts → src/renderer/src/stores/shells.ts
+src/renderer/src/stores/layout-memory.ts → src/renderer/src/stores/shells.ts
+src/renderer/src/stores/right-sidebar.ts → src/renderer/src/stores/shells.ts

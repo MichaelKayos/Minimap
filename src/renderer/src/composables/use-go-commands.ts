@@ -8,7 +8,6 @@ import { useAppCommandsStore } from '../stores/app-commands'
 import { useDragStore } from '../stores/drag'
 import { useNoticesStore } from '../stores/notices'
 import { useOverlaysStore } from '../stores/overlays'
-import { useTerminalsStore } from '../stores/terminals'
 import { useViewStore } from '../stores/view'
 import { useViewTabsStore } from '../stores/view-tabs'
 import { useViewPanesStore } from '../stores/view-panes'
@@ -47,7 +46,6 @@ export function useGoCommands(context: GoContext): ReturnType<typeof goHandlers>
   const mainView = useViewStore()
   const mainViewPanes = useViewPanesStore()
   const mainViewTabs = useViewTabsStore()
-  const terminals = useTerminalsStore()
   const drag = useDragStore()
   const overlays = useOverlaysStore()
   const notices = useNoticesStore()
@@ -58,7 +56,7 @@ export function useGoCommands(context: GoContext): ReturnType<typeof goHandlers>
   /** Teilen, Vergrößern, Schließen und Nachbarfeld wählen am aktiven Feld (aus `planGo`). */
   function goInPane(action: PaneAction): void {
     if (action === 'maximize') return mainViewPanes.toggleMaximized()
-    if (action === 'close') return void terminals.closePane(mainView.activePane)
+    if (action === 'close') return void mainViewPanes.closePane(mainView.activePane)
     if ('focus' in action) return mainViewPanes.activateNeighbour(action.focus)
     // Das neue Feld ist leer und aktiv; es zeigt „Session wählen“, „Neue Session“ und „Datei wählen“.
     drag.closePicker()

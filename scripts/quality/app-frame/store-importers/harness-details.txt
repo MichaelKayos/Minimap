@@ -1,0 +1,2 @@
+Zeilen: 1
+src/renderer/src/components/harness-details/LogPreferences.vue → src/renderer/src/stores/settings.ts

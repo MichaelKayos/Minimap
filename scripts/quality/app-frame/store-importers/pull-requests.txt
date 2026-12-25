@@ -1,0 +1,6 @@
+Zeilen: 5
+src/renderer/src/components/pull-requests/PrCheckoutChoice.vue → src/renderer/src/stores/environment.ts
+src/renderer/src/components/pull-requests/PrComposer.vue → src/renderer/src/stores/environment.ts
+src/renderer/src/components/pull-requests/PrRemoteComposer.vue → src/renderer/src/stores/environment.ts
+src/renderer/src/components/pull-requests/PrSessionHistory.vue → src/renderer/src/stores/right-sidebar.ts
+src/renderer/src/stores/pr-drafts.ts → src/renderer/src/stores/right-sidebar.ts

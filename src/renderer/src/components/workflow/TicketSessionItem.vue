@@ -8,12 +8,12 @@ import { computed } from 'vue'
 import type { Session } from '../../../../shared/session'
 import { useMessages } from '../../composables/use-i18n'
 import { statusClass, statusHint, sessionStatusWord, titleOf } from '../../sessions/status'
-import { useTerminalsStore } from '../../stores/terminals'
+import { useSessionPanesStore } from '../../stores/session-panes'
 import { canOpen } from '../../sessions/session-facts'
 import AppIcon from '../ui/AppIcon.vue'
 
 const props = defineProps<{ id: string; session?: Session | undefined }>()
-const terminals = useTerminalsStore()
+const sessionPanes = useSessionPanesStore()
 const t = useMessages()
 
 const openable = computed(() => !!props.session && canOpen(props.session))
@@ -22,7 +22,7 @@ const state = computed(() => {
   return status && { className: statusClass(status), hint: statusHint(status), word: sessionStatusWord(status) }
 })
 function open(): void {
-  if (props.session) void terminals.openSession(props.session)
+  if (props.session) void sessionPanes.openSession(props.session)
 }
 </script>
 

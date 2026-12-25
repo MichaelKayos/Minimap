@@ -19,11 +19,15 @@ export default {
     '/out',
     '/out-e2e',
     '/out-e2e-real',
-    '/release',
+    '/out-e2e-impact',
     '/artifacts',
     '/coverage',
     '/reports',
-    '/dist'
+    '/dist',
+    '/.vitest',
+    '/.stryker-tmp',
+    '/.tsbuildinfo',
+    '/.fallow'
   ],
   thresholds: { high: 80, low: 60, break: null },
   incremental: true,

@@ -1,5 +1,6 @@
 import { DOMWrapper, flushPromises } from '@vue/test-utils'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { browserFocus } from '@tests/unit/browser-focus'
 import { mountWithApp } from '@tests/unit/mount'
 import { createFakeApi, type FakeApi } from '@tests/unit/fake-api'
 import { entryPath, ROOT_ENTRY } from '@src/shared/brands'
@@ -11,7 +12,9 @@ import type {
 } from '@src/shared/contract/whiteboard-library'
 import { useNoticesStore } from '@src/renderer/src/stores/notices'
 import { useWhiteboardLibraryStore } from '@src/renderer/src/stores/whiteboard-library'
+import { useWhiteboardCreateDialogStore } from '@src/renderer/src/stores/whiteboard-create-dialog'
 import WhiteboardCreateDialog from '@src/renderer/src/components/whiteboards/WhiteboardCreateDialog.vue'
+import WhiteboardDialogs from '@src/renderer/src/components/whiteboards/WhiteboardDialogs.vue'
 
 /** „Neues Whiteboard“: Name und Ziel prüfen, nichts überschreiben, danach öffnen (whiteboard-canvas/02), auch aus einer Vorlage (whiteboard-vorlagen/02). */
 
@@ -360,5 +363,61 @@ describe('Mit einer Vorlage beginnen (whiteboard-vorlagen/02)', () => {
     expect(options(template())).toEqual(['Leeres Whiteboard'])
     expect(input.element.value).toBe('Sprint')
     expect(body.get('[role="alert"]').text()).toBe('Vorlage nicht mehr vorhanden')
+  })
+})
+
+/** Über `WhiteboardDialogs`, das den Dialog beim Schließen im selben Zug abbaut, wie in der App (oberflaechen-architektur/74). */
+describe('Fokus nach dem Dialog, der Auslöser bleibt sichtbar', () => {
+  let opener: HTMLButtonElement
+  beforeEach(() => {
+    browserFocus()
+    opener = document.createElement('button')
+    document.body.append(opener)
+  })
+  afterEach(() => {
+    opener.remove()
+    vi.restoreAllMocks()
+  })
+
+  async function openFrom(answer?: WhiteboardCreateResult) {
+    const { wrapper } = mountWithApp(WhiteboardDialogs, { api: fakeLibrary(answer), attach: true })
+    mounted = wrapper
+    await useWhiteboardLibraryStore().load('project')
+    opener.focus()
+    useWhiteboardCreateDialogStore().show({ scope: 'project' })
+    const body = new DOMWrapper(document.body)
+    await vi.waitFor(() => expect(body.find('.whiteboard-create').exists()).toBe(true))
+    await flushPromises()
+    expect(document.activeElement).toBe(body.get('.whiteboard-create input').element)
+    return body
+  }
+
+  async function create(body: DOMWrapper<Element>) {
+    await body.get('.whiteboard-create input').setValue('Skizze')
+    await body.get('.whiteboard-create form').trigger('submit')
+    await flushPromises()
+  }
+
+  it('nach dem Anlegen nicht auf dem Auslöser: Die Tasten erreichen das neue Board', async () => {
+    const body = await openFrom()
+    await create(body)
+    expect(useWhiteboardLibraryStore().opened?.name).toBe('Skizze')
+    expect(body.find('.whiteboard-create').exists()).toBe(false)
+    expect(document.activeElement).toBe(document.body)
+  })
+
+  it('nach „Abbrechen“ auf dem Auslöser', async () => {
+    const body = await openFrom()
+    await body.get('.whiteboard-create .actions .button.quiet').trigger('click')
+    expect(body.find('.whiteboard-create').exists()).toBe(false)
+    expect(document.activeElement).toBe(opener)
+  })
+
+  it('nach einem gescheiterten Anlegen und Esc auf dem Auslöser', async () => {
+    const body = await openFrom({ reason: 'exists', entry: 'Whiteboards/Skizze.canvas' })
+    await create(body)
+    await body.get('.whiteboard-create').trigger('cancel')
+    expect(body.find('.whiteboard-create').exists()).toBe(false)
+    expect(document.activeElement).toBe(opener)
   })
 })

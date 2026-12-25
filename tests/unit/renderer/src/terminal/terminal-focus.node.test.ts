@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { dialogKeepsKeys, focusStep, holdsFocus, intentTracker } from '@src/renderer/src/terminal/terminal-focus'
+import {
+  dialogKeepsKeys,
+  focusStep,
+  holdsFocus,
+  intentTracker,
+  menuToRelease
+} from '@src/renderer/src/terminal/terminal-focus'
 
 // Wann das Terminal einer Session die Tastatur nimmt (infrastructure/24, infrastructure/27).
 
@@ -58,6 +64,31 @@ describe('holdsFocus: das Feld behält die Tastatur (infrastructure/27)', () => 
     const steps = element(true)
     expect(holdsFocus(pane(steps), '.start-steps', steps)).toBe(false)
     expect(holdsFocus(pane(steps), undefined, steps)).toBe(true)
+  })
+})
+
+describe('menuToRelease: ⋯ gibt die Tastatur nach einem Dialog ab (oberflaechen-architektur/74)', () => {
+  const more = {} as HTMLElement
+  const paneWith = (menu: HTMLElement | null) => ({ querySelector: () => menu }) as unknown as Element
+  const may = { fullscreen: true, hasKeys: true, covered: false }
+
+  it('liefert ⋯, wenn es den Fokus hat und das Terminal die Tastatur nehmen darf', () => {
+    expect(menuToRelease(may, paneWith(more), more)).toBe(more)
+  })
+
+  it.each([
+    ['nicht im Vollbild', { fullscreen: false }],
+    ['ohne Tastatur für dieses Feld', { hasKeys: false }],
+    ['unter einem Overlay', { covered: true }]
+  ])('%s behält ⋯ den Fokus', (_name, state) => {
+    expect(menuToRelease({ ...may, ...state }, paneWith(more), more)).toBeUndefined()
+  })
+
+  it('liegt der Fokus woanders oder fehlen Feld oder ⋯, gibt niemand etwas ab', () => {
+    expect(menuToRelease(may, paneWith(more), {} as HTMLElement)).toBeUndefined()
+    expect(menuToRelease(may, paneWith(more), null)).toBeUndefined()
+    expect(menuToRelease(may, paneWith(null), null)).toBeUndefined()
+    expect(menuToRelease(may, undefined, more)).toBeUndefined()
   })
 })
 

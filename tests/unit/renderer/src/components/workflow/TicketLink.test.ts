@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { feature } from '@tests/unit/builders'
 import { mountWithApp } from '@tests/unit/mount'
 import type { Ticket } from '@src/shared/workflow/model'
-import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
+import { useSessionPanesStore } from '@src/renderer/src/stores/session-panes'
 import TicketLink from '@src/renderer/src/components/workflow/TicketLink.vue'
 import { openBoard, standardTickets, ticket } from './workflow-fixture'
 import { useWorkflowNavigationStore } from '@src/renderer/src/stores/workflow-navigation'
@@ -37,7 +37,7 @@ describe('TicketLink', () => {
     const { wrapper, workflow } = await mountLink(sid('s1'), tickets)
     const chip = wrapper.get('button.ticket-link')
     expect(chip.text()).toBe('Alpha#02')
-    vi.spyOn(useTerminalsStore(), 'back').mockResolvedValue()
+    vi.spyOn(useSessionPanesStore(), 'back').mockResolvedValue()
     await chip.trigger('click')
     expect(workflow.ticketPath).toBe('.scratch/alpha/issues/02-t.md')
     expect(workflow.view).toBe('board')
@@ -92,7 +92,7 @@ describe('TicketLink', () => {
     const chip = wrapper.get('button.ticket-link')
     expect(chip.text()).toBe('Alpha')
     expect(chip.attributes('aria-label')).toBe('Board von Alpha öffnen')
-    vi.spyOn(useTerminalsStore(), 'back').mockResolvedValue()
+    vi.spyOn(useSessionPanesStore(), 'back').mockResolvedValue()
     await chip.trigger('click')
     expect(workflow.featureId).toBe('alpha')
     expect(workflow.view).toBe('board')

@@ -2,7 +2,7 @@
 /** Bereits auf der Startseite verfügbar. Die Knöpfe der Umgebung belegen erst später die drei Plätze. */
 import { computed, onMounted, ref, useTemplateRef } from 'vue'
 import type { Environment } from '../../../../shared/environment'
-import { altAlone } from '../../terminal/alt-alone'
+import { altAlone } from '../../frame/alt-alone'
 import { api } from '../../app/api'
 import { useDomEvent } from '../../composables/use-dom-event'
 import { useWindowKey } from '../../composables/use-window-key'

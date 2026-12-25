@@ -52,13 +52,12 @@ import {
   reshape,
   restoreIn,
   settle,
+  uncovered,
   type TabFrame
 } from './tab-view'
-import { paneShowing } from './pane-showing'
 import { movePaneToTab } from './tab-move'
 import { viewKey, type Overlay, type View } from './view-history'
 import { activePaneOf, layoutOf, next, pageView, viaOf, viewOfVia, type ViewEvent } from './view-reducer'
-import type { SessionId } from '../../../shared/brands'
 
 /**
  * Der ganze Stand des Hauptbereichs, den `navigate` (`stores/view.ts`) ändert: die Tabs (`tabs.ts`), das
@@ -196,15 +195,6 @@ function toPage(frame: Frame, view: View): Frame {
   const home = tabWith(frame.tabs, viewKey(view))
   if (home) return toFront(frame, home.id)
   return inLoose(frame, (tab) => settle(tab, view))
-}
-
-/** Steht `content` nur unter dem Overlay des Tabs, zeigt er wieder, was darunter steht. */
-function uncovered(tab: TabFrame, content: Content): TabFrame {
-  const view = tab.view
-  const under = view.kind === 'open' ? view.overlay?.under : undefined
-  const shown = layoutOf(view)
-  const hidden = !shown || !paneShowing(shown, content)
-  return under && hidden ? settle(tab, under) : tab
 }
 
 /** Was allein gezeigt oder geöffnet wird; `alone`: ein Feld im losen Tab statt eines neuen im Workspace-Tab. */
@@ -499,66 +489,4 @@ export function workspaceFrame(frame: Frame, target: Layout | undefined, workspa
   const linked = home && workspaceId !== undefined ? linkWorkspace(tabs, home.id, workspaceId) : tabs
   const lost = target && own ? displacedFrom(target, own, layout) : []
   return { tabs: settleTabs(withDisplaced(linked, home?.id ?? linked.front, lost)), paneCount: count }
-}
-
-/** Die Felder von `before`, die gehen: Ihr Inhalt steht danach in keinem Feld von `after` mehr. */
-export function leavingOf(before: readonly Layout[], after: readonly Layout[]): PaneId[] {
-  const kept = after.flatMap(layouts.panes).flatMap(({ content }) => content ?? [])
-  return before
-    .flatMap(layouts.panes)
-    .filter(({ content }) => !content || !kept.some((one) => layouts.sameThing(one, content)))
-    .map(({ id }) => id)
-}
-
-/** Was die montierten Anordnungen verlassen hat: Inhalte von `before`, die in `after` nicht mehr stehen. */
-export function leftContents(before: readonly Layout[], after: readonly Layout[]): Content[] {
-  const kept = after.flatMap(layouts.panes).flatMap(({ content }) => content ?? [])
-  return before
-    .flatMap(layouts.panes)
-    .flatMap(({ content }) => (content && !kept.some((one) => layouts.sameContent(one, content)) ? [content] : []))
-}
-
-/** Die Session im Terminal eines Feldes, nicht in der Leseansicht. */
-export function terminalOf(content: Content | undefined): SessionId | undefined {
-  return content?.kind === 'session' && !content.reading ? content.id : undefined
-}
-
-/** Die Session in der Leseansicht eines Feldes. */
-export function readingOf(content: Content | undefined): SessionId | undefined {
-  return content?.kind === 'session' && content.reading ? content.id : undefined
-}
-
-/** Die Shell eines Feldes (terminal/42). */
-export function shellOf(content: Content | undefined): string | undefined {
-  return content?.kind === 'shell' ? content.shell : undefined
-}
-
-/** Die Worktree-Kopie eines Tickets in einem Feld (worktree-management/23). */
-export function ticketCopyOf(content: Content | undefined): Extract<Content, { kind: 'ticketCopy' }> | undefined {
-  return content?.kind === 'ticketCopy' ? content : undefined
-}
-
-/** Die Datei eines Worktrees neben dem Ordner in einem Feld, nur zum Lesen (worktree-management/16). */
-export function worktreeFileOf(content: Content | undefined): Extract<Content, { kind: 'worktreeFile' }> | undefined {
-  return content?.kind === 'worktreeFile' ? content : undefined
-}
-
-/** Der Diff einer Datei aus der Git-Leiste in einem Feld (git/06). */
-export function gitDiffOf(content: Content | undefined): Extract<Content, { kind: 'gitDiff' }> | undefined {
-  return content?.kind === 'gitDiff' ? content : undefined
-}
-
-/** Der Diff einer Datei aus der Ansicht eines Worktrees in einem Feld (worktree-management/30). */
-export function worktreeDiffOf(content: Content | undefined): Extract<Content, { kind: 'worktreeDiff' }> | undefined {
-  return content?.kind === 'worktreeDiff' ? content : undefined
-}
-
-/** Die Tabelle der Remote-Branches auf `origin` in einem Feld (git-integration/11, I18). */
-export function gitRemoteBranchesOf(content: Content | undefined): boolean {
-  return content?.kind === 'gitRemoteBranches'
-}
-
-/** Die Datei eines Feldes. */
-export function fileOf(content: Content | undefined): string | undefined {
-  return content?.kind === 'file' ? content.path : undefined
 }

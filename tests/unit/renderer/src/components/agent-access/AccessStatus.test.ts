@@ -144,3 +144,25 @@ it('ohne offene Anfrage öffnet die Liste an ihrem Platz unten rechts', async ()
   expect(wrapper.get('.access-popover').attributes()).not.toHaveProperty('data-beside-request')
   wrapper.unmount()
 })
+
+it('hört, solange die Statusleiste steht, auf das, was ein Agent zeigen will (agenten-zugriff/10)', async () => {
+  const api = createFakeApi()
+  api.answer(agentAccess.list, () => ({ grants: [], requests: [] }))
+  const steer = () =>
+    api.emit('view.steer', {
+      requestId: 1,
+      action: { kind: 'highlight', ticket: 'fehlt.md' },
+      caller: { holder: codex, name: 'Codex' },
+      focused: true,
+      until: Date.now() + 9_000
+    })
+  const { wrapper } = mountWithApp(AccessStatus, { api })
+  await flushPromises()
+  steer()
+  await flushPromises()
+  expect(api.view.steered.mock.calls).toEqual([[{ requestId: 1, answer: 'not-found' }]])
+  wrapper.unmount()
+  steer()
+  await flushPromises()
+  expect(api.view.steered).toHaveBeenCalledOnce()
+})

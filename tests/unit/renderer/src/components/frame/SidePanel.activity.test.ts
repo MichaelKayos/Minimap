@@ -211,6 +211,16 @@ describe('Seitenleiste Workflows: Workflows mit ihren laufenden Läufen (app-rah
     expect(rows[0]!.find('.ui-icon').exists()).toBe(true)
   })
 
+  it('ein von Minimap angehaltener Lauf heißt „Angehalten“, ein von Hand pausierter „Pausiert“', async () => {
+    const { wrapper } = await panel('workflows', { listing })
+    const halted = run('r1', 'wa', 'paused')
+    Object.assign(halted.run.checkpoints[0]!, { halt: { reason: 'fastlane', phase: 'halted', sessions: [] } })
+    useWorkflowRunsStore().items = [halted, run('r2', 'wa', 'paused')]
+    await flushPromises()
+    const words = rowsOf(wrapper, 'workflows').flatMap((row) => row.findAll('.meta').map((meta) => meta.text()))
+    expect(words).toEqual(['Angehalten', 'Pausiert'])
+  })
+
   it('ein Klick öffnet Workflow oder Lauf; der offene Lauf trägt `aria-current`', async () => {
     const { wrapper } = await panel('workflows', { listing })
     useWorkflowRunsStore().items = [run('r1', 'wa', 'running')]

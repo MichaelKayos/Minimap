@@ -5,7 +5,7 @@ import { mountWithApp } from '@tests/unit/mount'
 import { nativeSnapshot } from '@src/shared/sessions/native-session'
 import { destination, handoffDraft } from '@src/shared/sessions/native-handoff'
 import { targets } from '@src/shared/provider-settings'
-import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
+import { useSessionPanesStore } from '@src/renderer/src/stores/session-panes'
 import { useShellsStore } from '@src/renderer/src/stores/shells'
 import { useNativeChatStore } from '@src/renderer/src/stores/native-chat'
 import { newDraft } from '@src/renderer/src/sessions/native-queue'
@@ -101,7 +101,7 @@ async function setup(pending?: boolean, offline = false) {
     }
   })
   mounted.push(wrapper)
-  const open = vi.spyOn(useTerminalsStore(), 'openSession').mockResolvedValue(undefined)
+  const open = vi.spyOn(useSessionPanesStore(), 'openSession').mockResolvedValue(undefined)
   await flushPromises()
   async function prepare(choice = 'native:claude', text = 'Weiter') {
     await wrapper.get('.destination').setValue(choice)
@@ -295,7 +295,7 @@ async function terminal() {
   })
   mounted.push(wrapper)
   await flushPromises()
-  const open = vi.spyOn(useTerminalsStore(), 'openSession').mockResolvedValue(undefined)
+  const open = vi.spyOn(useSessionPanesStore(), 'openSession').mockResolvedValue(undefined)
   const draft = useNativeChatStore().draftFor(link.sessionId)
   return { wrapper, api, open, draft }
 }

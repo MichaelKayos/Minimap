@@ -1,6 +1,6 @@
 import type { PaneId } from '../../../shared/pane'
 import type { Content } from './layout'
-import { gitDiffOf, gitRemoteBranchesOf, ticketCopyOf, worktreeDiffOf, worktreeFileOf } from './main-view'
+import { gitDiffOf, gitRemoteBranchesOf, ticketCopyOf, worktreeDiffOf, worktreeFileOf } from './content-queries'
 
 /**
  * Die Datei aus einem Worktree, die ein Feld zeigt: die Kopie eines Tickets (worktree-management/23)

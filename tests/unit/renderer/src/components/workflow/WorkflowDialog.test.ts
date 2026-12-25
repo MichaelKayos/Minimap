@@ -1,8 +1,9 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { browserFocus } from '@tests/unit/browser-focus'
 import { mountWithApp } from '@tests/unit/mount'
 import WorkflowDialog from '@src/renderer/src/components/workflow/WorkflowDialog.vue'
 
-function mountDialog(props: { busy?: boolean; wide?: boolean } = {}) {
+function mountDialog(props: { busy?: boolean; wide?: boolean; returnFocus?: boolean } = {}) {
   return mountWithApp(WorkflowDialog, {
     props: { title: 'Ein Dialog', ...props },
     slots: {
@@ -20,6 +21,10 @@ const keydown = (wrapper: ReturnType<typeof mountDialog>['wrapper'], selector: s
   wrapper.get(selector).element.dispatchEvent(event)
   return event
 }
+
+afterEach(() => {
+  vi.restoreAllMocks()
+})
 
 describe('WorkflowDialog', () => {
   it('öffnet sich modal mit Titel, Schließen-Knopf und den Slots, und fokussiert das erste Feld', () => {
@@ -111,5 +116,30 @@ describe('WorkflowDialog', () => {
     keydown(wrapper, '#first', { key: 'Enter', ctrlKey: true })
     expect(wrapper.emitted('submit')).toBeUndefined()
     wrapper.unmount()
+  })
+
+  describe('Fokus nach dem Schließen (oberflaechen-architektur/74)', () => {
+    function closedFrom(props?: { returnFocus?: boolean }) {
+      browserFocus()
+      const opener = document.createElement('button')
+      document.body.append(opener)
+      opener.focus()
+      const { wrapper } = mountDialog(props)
+      expect(document.activeElement?.id).toBe('first')
+      wrapper.unmount()
+      const focused = document.activeElement
+      opener.remove()
+      return { opener, focused }
+    }
+
+    it('geht ohne Angabe an den Auslöser zurück', () => {
+      const { opener, focused } = closedFrom()
+      expect(focused).toBe(opener)
+    })
+
+    it('geht mit `returnFocus: false` nicht zurück', () => {
+      const { opener, focused } = closedFrom({ returnFocus: false })
+      expect(focused).not.toBe(opener)
+    })
   })
 })

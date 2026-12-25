@@ -1,5 +1,6 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { expect, it, vi } from 'vitest'
+import { useSessionPanesStore } from '@src/renderer/src/stores/session-panes'
 import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
 import { useViewStore } from '@src/renderer/src/stores/view'
 import { useTerminalConnectionsStore } from '@src/renderer/src/stores/terminal-connections'
@@ -15,9 +16,10 @@ it('eine verspätete Fensterauswahl oder Verbindungsmeldung öffnet die Session 
   api.terminal.showElsewhere.mockResolvedValue(false)
   setActivePinia(createPinia())
   const terminals = useTerminalsStore()
+  const sessionPanes = useSessionPanesStore()
   terminals.follow()
   terminals.syncWithSessions([session({ id: 'vorher', location: 'background' })])
-  await terminals.open(sid('vorher'))
+  await sessionPanes.open(sid('vorher'))
   terminals.syncWithSessions([session({ id: 'danach', location: 'background', replaces: [sid('vorher')] })])
 
   api.emitFor('terminal.exit', 'vorher', {
@@ -40,9 +42,10 @@ it('nach erneutem Verbinden zählt nur das erste Ende der aktuellen Verbindung',
     api.terminal.showElsewhere.mockResolvedValue(false)
     setActivePinia(createPinia())
     const terminals = useTerminalsStore()
+    const sessionPanes = useSessionPanesStore()
     terminals.follow()
     const sessionId = sid('s')
-    await terminals.open(sessionId)
+    await sessionPanes.open(sessionId)
     const old = useTerminalConnectionsStore().connect(sessionId)
     const current = useTerminalConnectionsStore().connect(sessionId)
     const lost = (connection: string) =>

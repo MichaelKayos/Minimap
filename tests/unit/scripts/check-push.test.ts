@@ -1,7 +1,7 @@
 // `npm run check:push` (infrastructure/31): welche Prüfungen zu welchen geänderten Dateien laufen.
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { batches, checkPushLanes } from '../../../scripts/lib/check-push.mjs'
+import { RULE_TESTS, batches, checkPushLanes } from '../../../scripts/lib/check-push.mjs'
 
 const lanes = (changed: string[], gone: string[] = []) =>
   checkPushLanes('node', '/r', '/npm-cli.js', changed, (file) => !gone.includes(file), { full: true })
@@ -16,7 +16,7 @@ describe('checkPushLanes', () => {
     const light = checkPushLanes('node', '/r', '/npm-cli.js', ['src/renderer/src/main.ts'], () => true)
     expect(light.flat(2).map(({ name }) => name)).toEqual([
       'ESLint (geänderte Dateien)',
-      'Regeltests (feste Texte, Typenpaket, Liste der Kern-Erweiterungen, ADR-Nummern)',
+      'Regeltests (feste Texte, Typenpaket, Liste der Kern-Erweiterungen, ADR-Nummern, erzeugte Dateien, App-Rahmen)',
       'npm run format:check',
       'oxlint'
     ])
@@ -25,11 +25,18 @@ describe('checkPushLanes', () => {
   it('prüft mit `--voll` ohne Änderung alles, was über das ganze Repo läuft, ohne ESLint und Budget', () => {
     expect(steps([]).map(({ name }) => name)).toEqual([
       'npm run typecheck',
-      'Regeltests (feste Texte, Typenpaket, Liste der Kern-Erweiterungen, ADR-Nummern)',
+      'Regeltests (feste Texte, Typenpaket, Liste der Kern-Erweiterungen, ADR-Nummern, erzeugte Dateien, App-Rahmen)',
       'npm run format:check',
       'oxlint',
       'npm run quality:static'
     ])
+  })
+
+  it('fährt unter den Regeltests auch die Ausgangslisten des App-Rahmens', () => {
+    const rules = steps([]).find(({ name }) => name.startsWith('Regeltests'))
+    expect(rules?.args).toEqual(expect.arrayContaining(RULE_TESTS))
+    expect(RULE_TESTS).toContain('tests/lint/rahmen-liste.test.ts')
+    expect(RULE_TESTS).toContain('tests/lint/importeure-der-rahmen-stores.test.ts')
   })
 
   it('gibt ESLint nur geänderte Quelldateien, die es noch gibt', () => {

@@ -1,6 +1,6 @@
 import { watch } from 'vue'
 import type { HostInfo } from '../../../shared/host'
-import { droppedEntry, shellTakesDrop } from '../explorer/file-drag'
+import { shellTakesDrop } from '../frame/drag-data'
 import type { ShellEntry } from '../stores/shells'
 import { shellDropText } from '../terminal/shell-drop'
 import { useDropSurface } from './use-drop-surface'
@@ -12,6 +12,8 @@ export interface ShellDropServices {
   system: HostInfo['id']
   root: () => string | undefined
   pathOfFile: (file: File) => string
+  /** Der Eintrag aus dem Baum dieses Fensters (`useDragStore().marks`). */
+  droppedEntry: (data: DataTransfer | null) => string | undefined
   /** Fügt ein wie aus der Zwischenablage (Bracketed Paste, wenn die Shell es will). */
   paste: (text: string) => void
   /** Gibt dem Terminal die Tastatur, wenn sein Feld aktiv ist. */
@@ -35,7 +37,7 @@ export function useShellDrop(target: () => HTMLElement | undefined, services: Sh
     (transfer) => {
       const text = shellDropText(
         { shell: services.entry()?.shell, system: services.system, root: services.root() },
-        droppedEntry(transfer),
+        services.droppedEntry(transfer),
         () => [...(transfer?.files ?? [])].map((file) => services.pathOfFile(file))
       )
       if (!text) return

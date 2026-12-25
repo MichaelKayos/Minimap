@@ -7,7 +7,6 @@
  */
 import { useTemplateRef } from 'vue'
 import type { PaneId } from '../../../../shared/pane'
-import { useTerminalsStore } from '../../stores/terminals'
 import { useViewPanesStore } from '../../stores/view-panes'
 import MaximizeButton from './MaximizeButton.vue'
 import PaneMenu from './PaneMenu.vue'
@@ -19,7 +18,6 @@ defineProps<{
   beside?: boolean
 }>()
 const mainViewPanes = useViewPanesStore()
-const terminals = useTerminalsStore()
 const menu = useTemplateRef('menu')
 defineExpose({ openMenuAt: (event: MouseEvent) => menu.value?.openAt(event) })
 </script>
@@ -29,7 +27,11 @@ defineExpose({ openMenuAt: (event: MouseEvent) => menu.value?.openAt(event) })
     <SplitSessionButton v-if="beside" :pane="pane" />
     <MaximizeButton :pane="pane" />
     <PaneMenu ref="menu" :pane="pane" :popup="beside" />
-    <PaneCloseButton :pane="pane" :show-close="mainViewPanes.canClosePane(pane)" @close="terminals.closePane(pane)" />
+    <PaneCloseButton
+      :pane="pane"
+      :show-close="mainViewPanes.canClosePane(pane)"
+      @close="mainViewPanes.closePane(pane)"
+    />
   </div>
 </template>
 

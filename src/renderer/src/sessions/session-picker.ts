@@ -1,5 +1,6 @@
 import type { Messages } from '../../../shared/i18n'
 import type { Session } from '../../../shared/session'
+import type { NewKind } from '../frame/drag-data'
 import type { Edge } from '../frame/layout'
 import { shellStateWord } from '../terminal/shell-facts'
 import { openable } from './session-facts'
@@ -42,9 +43,6 @@ export function cardTitle(
   const reason = blockReason(state)
   return reason ? words.withReason(title, words[reason]) : title
 }
-
-/** Was die Karten „Neue Session“ und „Neues Terminal“ im Fenster „Daneben“ öffnen (terminal/56). */
-export type NewKind = 'session' | 'shell'
 
 /** Was im Fenster „Daneben“ gewählt ist: eine Session oder eine der beiden neuen Karten. */
 export type PickerChoice =

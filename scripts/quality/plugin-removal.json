@@ -788,13 +788,13 @@
       "src/shared/contract/extension-development.ts",
       "src/shared/i18n/*/extension-development.ts",
       "src/renderer/src/stores/extension-development.ts",
-      "src/renderer/src/components/extensions/ExtensionDevelopmentSection.vue",
+      "src/renderer/src/components/extension-development/**",
       "tests/unit/shared/plugins/extension-development.test.ts",
       "tests/unit/main/ipc/plugins/extension-development/**",
       "tests/unit/main/ipc/plugins/autoren-weg.test.ts",
       "tests/unit/renderer/src/stores/extension-development.node.test.ts",
       "tests/unit/renderer/src/plugins/extension-development/**",
-      "tests/unit/renderer/src/components/extensions/ExtensionDevelopmentSection.test.ts",
+      "tests/unit/renderer/src/components/extension-development/**",
       "tests/web/plugins/extension-development.ts"
     ],
     "except": [

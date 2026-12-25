@@ -1,5 +1,5 @@
 // `npm run code-doku [-- <ordner> …]`: erzeugt die Code-Dokumentation aus den Doc-Kommentaren unter src/ und den Dokumenten
-// aus docs/ nach dist/code-doku/ (nicht im Repository). Mit Ordnern (`-- src/main/git`) nur diese, als schnelle Vorschau:
+// aus docs/ nach artifacts/code-doku/ (nicht im Repository). Mit Ordnern (`-- src/main/git`) nur diese, als schnelle Vorschau:
 // Dann fehlen die Ziele vieler Links, und die Prüfung der Links entfällt. Ohne Ordner endet ein Verweis ins Leere mit Exit 1.
 import { cpSync, globSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -10,7 +10,7 @@ const root = resolve(import.meta.dirname, '..', '..')
 const here = (file) => resolve(import.meta.dirname, file)
 const chosen = process.argv.slice(2)
 const folders = chosen.length > 0 ? chosen : ['src']
-const out = resolve(root, 'dist/code-doku')
+const out = resolve(root, 'artifacts/code-doku')
 
 /** Die Texte der Oberfläche sind Daten: Tausende Einträge ohne Aussage für Leser des Codes. */
 const isText = (file) => /^src\/shared\/i18n\/(?:de|en)\//.test(file)

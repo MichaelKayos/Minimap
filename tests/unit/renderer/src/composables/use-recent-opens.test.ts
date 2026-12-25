@@ -6,7 +6,7 @@ import { useEnvironmentSearchSources } from '@src/renderer/src/composables/use-e
 import type { SearchHit } from '@src/renderer/src/search/app-search'
 import { useInboxChatOpenStore } from '@src/renderer/src/stores/inbox-chat-open'
 import { useRecentItemsStore } from '@src/renderer/src/stores/recent-items'
-import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
+import { useSessionPanesStore } from '@src/renderer/src/stores/session-panes'
 import { useViewStore } from '@src/renderer/src/stores/view'
 import { useViewOpenStore } from '@src/renderer/src/stores/view-open'
 import { useWorkflowNavigationStore } from '@src/renderer/src/stores/workflow-navigation'
@@ -25,12 +25,12 @@ function follow() {
 describe('recentOpensFollower (suche/05, Q24)', () => {
   it('zählt das Öffnen von Sessions, auch daneben, in einem Feld und im Vollbild', () => {
     const { noted } = follow()
-    const terminals = useTerminalsStore()
-    void terminals.openSession(session({ id: 's1' }))
-    terminals.openSessionBeside(sid('s2'))
-    terminals.openSessionInto('p1', sid('s3'))
-    terminals.openSessionAt({ pane: 'p1', edge: 'right' }, sid('s4'))
-    void terminals.switchSession(session({ id: 's5' }))
+    const sessionPanes = useSessionPanesStore()
+    void sessionPanes.openSession(session({ id: 's1' }))
+    sessionPanes.openSessionBeside(sid('s2'))
+    sessionPanes.openSessionInto('p1', sid('s3'))
+    sessionPanes.openSessionAt({ pane: 'p1', edge: 'right' }, sid('s4'))
+    void sessionPanes.switchSession(session({ id: 's5' }))
     expect(noted()).toEqual(['s1', 's2', 's3', 's4', 's5'].map((id) => ({ kind: 'session', id })))
   })
 
@@ -51,7 +51,7 @@ describe('recentOpensFollower (suche/05, Q24)', () => {
 
   it('Zurück und Navigieren ohne ausdrückliches Öffnen zählen nicht', async () => {
     const { noted } = follow()
-    void useTerminalsStore().back()
+    void useSessionPanesStore().back()
     await useViewStore().navigate({ type: 'grid' })
     expect(noted()).toEqual([])
   })

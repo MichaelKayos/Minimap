@@ -4,6 +4,7 @@ import { fakeApi } from '../../../api-module'
 import type { FakeApi } from '../../../fake-api'
 import type { Content } from '@src/renderer/src/frame/layout'
 import { useDragStore } from '@src/renderer/src/stores/drag'
+import { useSessionPanesStore } from '@src/renderer/src/stores/session-panes'
 import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
 import { useViewStore } from '@src/renderer/src/stores/view'
 import { useViewTabsStore } from '@src/renderer/src/stores/view-tabs'
@@ -18,6 +19,7 @@ const terminal: Content = { kind: 'session', id: sid('s'), reading: false }
 let api: FakeApi
 let drag: ReturnType<typeof useDragStore>
 let terminals: ReturnType<typeof useTerminalsStore>
+let sessionPanes: ReturnType<typeof useSessionPanesStore>
 let view: ReturnType<typeof useViewStore>
 let viewTabs: ReturnType<typeof useViewTabsStore>
 let viewOpen: ReturnType<typeof useViewOpenStore>
@@ -29,6 +31,7 @@ beforeEach(() => {
   setActivePinia(createPinia())
   drag = useDragStore()
   terminals = useTerminalsStore()
+  sessionPanes = useSessionPanesStore()
   view = useViewStore()
   viewTabs = useViewTabsStore()
   viewOpen = useViewOpenStore()
@@ -85,7 +88,7 @@ describe('zwei Fenster (Entscheidung 17)', () => {
     const behind = await homeBehind()
     terminals.openIds = []
     expect(terminals.isHere(sid('s'))).toBe(true)
-    await terminals.open(sid('s'))
+    await sessionPanes.open(sid('s'))
     expect(api.terminal.showElsewhere).not.toHaveBeenCalled()
     expect(viewTabs.frontTab?.id).toBe(behind)
     expect(view.activeTerminal).toBe('s')
@@ -94,7 +97,7 @@ describe('zwei Fenster (Entscheidung 17)', () => {
   it('eine Session ohne Feld und ohne Terminal hier geht ins andere Fenster', async () => {
     await homeBehind()
     expect(terminals.isHere(sid('anders'))).toBe(false)
-    await terminals.open(sid('anders'))
+    await sessionPanes.open(sid('anders'))
     expect(api.terminal.showElsewhere).toHaveBeenCalledWith(sid('anders'))
     expect(viewTabs.sessionsInPanes.has(sid('anders'))).toBe(false)
   })

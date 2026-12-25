@@ -3,7 +3,7 @@ import { flushPromises } from '@vue/test-utils'
 import { parse } from 'valibot'
 import { mountWithApp } from '@tests/unit/mount'
 import { nativeSnapshot } from '@src/shared/sessions/native-session'
-import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
+import { useSessionPanesStore } from '@src/renderer/src/stores/session-panes'
 import NativeFork from '@src/renderer/src/components/sessions/NativeFork.vue'
 
 const snapshot = parse(nativeSnapshot, {
@@ -42,7 +42,7 @@ async function setup() {
     api: { native: { changes, changeFile, fork, overview } },
     attach: true
   })
-  const show = vi.spyOn(useTerminalsStore(), 'openSession').mockResolvedValue()
+  const show = vi.spyOn(useSessionPanesStore(), 'openSession').mockResolvedValue()
   await flushPromises()
   return { wrapper, fork, changeFile, show }
 }

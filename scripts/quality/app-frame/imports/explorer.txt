@@ -1,0 +1,14 @@
+Zeilen: 13
+src/renderer/src/components/frame/SidePanel.vue → src/renderer/src/components/explorer/FileExplorer.vue
+src/renderer/src/components/frame/SidePanel.vue → src/renderer/src/stores/explorer.ts
+src/renderer/src/components/search/FileSearch.vue → src/renderer/src/components/explorer/FileGlyph.vue
+src/renderer/src/components/search/FileSearch.vue → src/shared/explorer.ts
+src/renderer/src/components/search/SearchGroupHead.vue → src/renderer/src/components/explorer/FileGlyph.vue
+src/renderer/src/components/search/SearchHitRow.vue → src/renderer/src/components/explorer/FileGlyph.vue
+src/renderer/src/composables/use-environment-followers.ts → src/renderer/src/stores/deleting.ts
+src/renderer/src/composables/use-environment-followers.ts → src/renderer/src/stores/entry-menu.ts
+src/renderer/src/composables/use-project-start.ts → src/renderer/src/stores/explorer.ts
+src/renderer/src/frame/pane-announcement.ts → src/shared/explorer.ts
+src/renderer/src/frame/view-transitions.ts → src/renderer/src/explorer/edit-guard.ts
+src/renderer/src/search/search-messages.ts → src/shared/explorer.ts
+src/renderer/src/stores/leave-guards.ts → src/renderer/src/explorer/edit-guard.ts

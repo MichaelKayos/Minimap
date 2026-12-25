@@ -6,7 +6,7 @@
 
 **Entscheidung.**
 
-- **Der Kommentar am Code ist die einzige Quelle.** Die Seiten entstehen aus den Doc-Kommentaren und den Dokumenten unter `docs/`. Sie liegen in `dist/code-doku/`, das Git ignoriert: Niemand kann sie von Hand ändern, und sie veralten nicht im Repository.
+- **Der Kommentar am Code ist die einzige Quelle.** Die Seiten entstehen aus den Doc-Kommentaren und den Dokumenten unter `docs/`. Sie liegen in `artifacts/code-doku/`, das Git ignoriert: Niemand kann sie von Hand ändern, und sie veralten nicht im Repository.
 - **TSDoc als Syntax, geprüft von ESLint** (`tsdoc/syntax`), ohne Ausnahmen.
 - **TypeDoc erzeugt die Seiten**, mit eigenem Plugin und Theme in `scripts/code-doku/`: eine Seite je Modul, Übersichten je Ordner, Kopfkommentare ohne `@packageDocumentation`, Vue-Komponenten mit Props und Ereignissen, automatische Links für Symbole, Dateien und ADRs.
 - **Agenten lesen den Quelltext, nicht die Seiten.** `npm run code-doku:suche` gibt Signatur, Kommentar und Fundstelle direkt aus den Dateien, ohne Bau.

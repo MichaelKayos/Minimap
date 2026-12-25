@@ -3,7 +3,7 @@
  * den Titel, bei gleichen Punkten in der Folge der Liste (die Quelle ordnet sie
  * nach Aktualität), die ausgeblendeten Treffer hinter allen anderen.
  */
-import { queryPieces } from '../../explorer/fuzzy'
+import { queryPieces } from '../../util/fuzzy'
 import type { SearchHit } from '../app-search'
 import { rankByMatch } from '../match'
 

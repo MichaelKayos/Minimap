@@ -2,7 +2,7 @@ import { defineStore } from 'pinia'
 import type { SessionId } from '../../../shared/brands'
 import type { Destination, HandoffRequest, HandoffDraft } from '../../../shared/sessions/native-handoff'
 import { api } from '../app/api'
-import { useTerminalsStore } from './terminals'
+import { useSessionPanesStore } from './session-panes'
 import { useShellsStore } from './shells'
 import { useNativeChatStore } from './native-chat'
 import { MAX_PROMPT } from '../../../shared/contract/values'
@@ -11,7 +11,7 @@ import { useWorkContextSessionsStore } from './work-context-sessions'
 type Confirmed = NonNullable<HandoffRequest['workContext']>
 
 export const useNativeHandoffStore = defineStore('native-handoff', () => {
-  const terminals = useTerminalsStore()
+  const sessionPanes = useSessionPanesStore()
   const shells = useShellsStore()
   const chat = useNativeChatStore()
   const contexts = useWorkContextSessionsStore()
@@ -22,7 +22,7 @@ export const useNativeHandoffStore = defineStore('native-handoff', () => {
       const result = await api.native.resume(id)
       if ('reason' in result) return false
     }
-    await terminals.openSession(row)
+    await sessionPanes.openSession(row)
     return true
   }
   async function open(link: Destination) {
@@ -36,7 +36,7 @@ export const useNativeHandoffStore = defineStore('native-handoff', () => {
     }
     const row = (await api.sessions.list()).sessions.find((item) => item.id === link.sessionId)
     if (!row) return false
-    await terminals.openSession(row)
+    await sessionPanes.openSession(row)
     return true
   }
   async function back(link: Destination, text: string) {

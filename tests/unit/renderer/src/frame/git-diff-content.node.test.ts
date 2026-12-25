@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { single, split, type Content } from '@src/renderer/src/frame/layout'
 import { storable } from '@src/renderer/src/frame/layout-memory'
-import { gitDiffOf, worktreeDiffOf } from '@src/renderer/src/frame/main-view'
+import { gitDiffOf, worktreeDiffOf } from '@src/renderer/src/frame/content-queries'
 import { overviewWorktreeOf, worktreeHereOf } from '@src/renderer/src/frame/worktree-here'
 import { paneFacts } from '@src/renderer/src/frame/pane-announcement'
 import { paneShowing } from '@src/renderer/src/frame/pane-showing'

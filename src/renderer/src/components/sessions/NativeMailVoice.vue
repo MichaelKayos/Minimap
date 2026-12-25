@@ -4,12 +4,12 @@ import { ArrowUpRight } from '@lucide/vue'
 import type { MailJob, MailVoice } from '../../../../shared/sessions/native-mail'
 import type { NativeMail } from '../../composables/use-native-mail'
 import { useMessages } from '../../composables/use-i18n'
-import { useTerminalsStore } from '../../stores/terminals'
+import { useSessionPanesStore } from '../../stores/session-panes'
 import { api } from '../../app/api'
 const props = defineProps<{ mail: NativeMail; disabled: boolean; job: MailJob; voice: MailVoice }>()
 const messages = useMessages()
 const t = computed(() => messages.value.nativeMail)
-const terminals = useTerminalsStore()
+const sessionPanes = useSessionPanesStore()
 const { sessionId, busy, error, act, respond, reasonMessage } = props.mail
 const opening = ref(false)
 const locked = computed(() => props.disabled || busy.value || opening.value)
@@ -22,7 +22,7 @@ async function visit() {
   try {
     const list = await api.native.overview()
     const row = list.sessions.find((item) => item.id === id)
-    if (row) await terminals.openSession(row)
+    if (row) await sessionPanes.openSession(row)
     else error.value = t.value.missing
   } catch {
     error.value = t.value.missing

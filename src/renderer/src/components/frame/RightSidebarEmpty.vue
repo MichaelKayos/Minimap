@@ -3,6 +3,7 @@ import { computed, defineAsyncComponent, ref, useId, useTemplateRef } from 'vue'
 import type { Session } from '../../../../shared/session'
 import { useMessages } from '../../composables/use-i18n'
 import { sessionStatusWord, titleOf } from '../../sessions/status'
+import { useDragStore } from '../../stores/drag'
 import { useRightSidebarStore } from '../../stores/right-sidebar'
 import { useShellsStore } from '../../stores/shells'
 import { shellStateWord } from '../../terminal/shell-facts'
@@ -15,6 +16,7 @@ const props = defineProps<{ sessions: Session[] }>()
 const RightSidebarComposer = defineAsyncComponent(() => import('./RightSidebarComposer.vue'))
 const t = useMessages()
 const sidebar = useRightSidebarStore()
+const drag = useDragStore()
 const shells = useShellsStore()
 const picker = ref<'session' | 'terminal'>()
 const headingId = useId()
@@ -101,7 +103,7 @@ defineExpose({
       </div>
       <LoadingNotice v-if="sidebar.starting" :label="t.environment.pane.starting" />
     </div>
-    <RightSidebarComposer />
+    <RightSidebarComposer :dropped-path="drag.marks.droppedPath" />
   </div>
   <Teleport v-if="picker" to="body">
     <ModalDialog

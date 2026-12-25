@@ -1,0 +1,27 @@
+Zeilen: 26
+src/renderer/src/components/studio/StudioPanel.vue → src/renderer/src/stores/plugin-slots.ts
+src/renderer/src/components/studio/model/BuiltInIndex.vue → src/renderer/src/stores/environment.ts
+src/renderer/src/components/studio/model/IdeaModel.vue → src/renderer/src/stores/environment.ts
+src/renderer/src/composables/use-design-system-request.ts → src/renderer/src/stores/plugin-slots.ts
+src/renderer/src/composables/use-studio-draft.ts → src/renderer/src/stores/dialogs.ts
+src/renderer/src/composables/use-studio-draft.ts → src/renderer/src/stores/leave-guards.ts
+src/renderer/src/plugins/design-studio/visual-check.ts → src/renderer/src/stores/view.ts
+src/renderer/src/stores/studio-design-system-apply.ts → src/renderer/src/stores/environment.ts
+src/renderer/src/stores/studio-design-systems.ts → src/renderer/src/stores/environment.ts
+src/renderer/src/stores/studio-design-systems.ts → src/renderer/src/stores/notices.ts
+src/renderer/src/stores/studio-design-systems.ts → src/renderer/src/stores/settings.ts
+src/renderer/src/stores/studio-dev.ts → src/renderer/src/stores/notices.ts
+src/renderer/src/stores/studio-model.ts → src/renderer/src/stores/plugin-slots.ts
+src/renderer/src/stores/studio-notes.ts → src/renderer/src/stores/dialogs.ts
+src/renderer/src/stores/studio-notes.ts → src/renderer/src/stores/drawer.ts
+src/renderer/src/stores/studio-notes.ts → src/renderer/src/stores/notices.ts
+src/renderer/src/stores/studio-notes.ts → src/renderer/src/stores/sidebar.ts
+src/renderer/src/stores/studio-notes.ts → src/renderer/src/stores/view.ts
+src/renderer/src/stores/studio-sidebar.ts → src/renderer/src/stores/view-panes.ts
+src/renderer/src/stores/studio-sidebar.ts → src/renderer/src/stores/view.ts
+src/renderer/src/stores/studio.ts → src/renderer/src/stores/dialogs.ts
+src/renderer/src/stores/studio.ts → src/renderer/src/stores/drawer.ts
+src/renderer/src/stores/studio.ts → src/renderer/src/stores/environment.ts
+src/renderer/src/stores/studio.ts → src/renderer/src/stores/notices.ts
+src/renderer/src/stores/studio.ts → src/renderer/src/stores/sidebar.ts
+src/renderer/src/stores/studio.ts → src/renderer/src/stores/view.ts

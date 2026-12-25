@@ -1,5 +1,4 @@
 import type { Session } from '../../../shared/session'
-import { startSessionDrag } from '../explorer/file-drag'
 import { openable } from '../sessions/session-facts'
 import type { TreeRow as AnyTreeRow } from '../sessions/session-tree'
 import { linkableRow } from '../sessions/session-tree-link'
@@ -61,7 +60,7 @@ export function useSessionTreeDrag({ inField, inFieldRow, hideTip }: TreeDragDep
     const toSidebar = sidebar.canDock(item)
     if (!toEdge && !toLink && !toSidebar) return event.preventDefault()
     if (toEdge || toSidebar) {
-      startSessionDrag(event.dataTransfer, node.session.id)
+      drag.marks.startSessionDrag(event.dataTransfer, node.session.id)
       drag.contentDragStarted(item, !toEdge)
     }
     if (toLink) event.dataTransfer.effectAllowed = toEdge || toSidebar ? 'linkMove' : 'link'

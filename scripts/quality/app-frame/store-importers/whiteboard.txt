@@ -1,0 +1,11 @@
+Zeilen: 10
+src/renderer/src/composables/use-page-key.ts → src/renderer/src/stores/environment.ts
+src/renderer/src/composables/use-page-key.ts → src/renderer/src/stores/view-tabs.ts
+src/renderer/src/composables/use-page-key.ts → src/renderer/src/stores/view.ts
+src/renderer/src/composables/use-whiteboard-files.ts → src/renderer/src/stores/environment.ts
+src/renderer/src/composables/use-whiteboard-open.ts → src/renderer/src/stores/environment.ts
+src/renderer/src/composables/use-whiteboard-page.ts → src/renderer/src/stores/view-tabs.ts
+src/renderer/src/composables/use-whiteboard-page.ts → src/renderer/src/stores/view.ts
+src/renderer/src/composables/use-whiteboard-page.ts → src/renderer/src/stores/workspace-library.ts
+src/renderer/src/composables/use-whiteboard-refresh.ts → src/renderer/src/stores/environment.ts
+src/renderer/src/stores/whiteboard-saves.ts → src/renderer/src/stores/environment.ts

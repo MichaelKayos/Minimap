@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fileOf, ticketCopyOf, worktreeFileOf } from '@src/renderer/src/frame/main-view'
+import { fileOf, ticketCopyOf, worktreeFileOf } from '@src/renderer/src/frame/content-queries'
 import { next, type ViewEvent } from '@src/renderer/src/frame/view-reducer'
 import { panes, type Content } from '@src/renderer/src/frame/layout'
 import type { View } from '@src/renderer/src/frame/view-history'

@@ -2,21 +2,22 @@
 //   blockierend: `fallow dead-code` (ungenutzte Dateien, Exporte, Typen, Abhängigkeiten, doppelte Exporte)
 //   `fallow architecture --cycles` (Import-Zyklen) und `fallow architecture --boundaries` (Grenzen
 //   zwischen den Zonen, siehe `boundaries` in .fallowrc.jsonc), dazu dasselbe mit .fallowrc.main.jsonc (Ordner
-//   des Hauptprozesses: nur über die Einstiegsdatei, ohne Kreis; architecture/108); ein Befund beendet das
-//   Skript mit Exit 1.
+//   des Hauptprozesses: nur über die Einstiegsdatei, ohne Kreis; architecture/108) und mit .fallowrc.frame.jsonc (der
+//   App-Rahmen importiert keinen Bereich, verglichen mit den Ausgangslisten unter scripts/quality/app-frame/imports/;
+//   oberflaechen-architektur/17); ein Befund beendet das Skript mit Exit 1.
 //   `fallow dupes` (Duplikate), blockierend, seit es keine mehr gibt.
 //   `fallow health` (Komplexität und CRAP): jede Funktion über einer Schwelle beendet das Skript mit Exit 1
 //   (MAX_HEALTH_FINDINGS ist 0). Geprüft wird nur mit gemessener Coverage (siehe unten); ohne sie meldet das Skript
 //   es und prüft nicht (quality/25); mit CI=true ist das ein Fehler (quality/39).
 //   Die Zeilengrenze je Datei prüft ESLint (`max-lines` als Fehler in eslint.config.js).
-// `npm run quality:static` (Argument `--static`): nur die Blöcke ohne Coverage (dead-code, Zyklen, Grenzen beider
+// `npm run quality:static` (Argument `--static`): nur die Blöcke ohne Coverage (dead-code, Zyklen, Grenzen aller drei
 //   Konfigurationen, Duplikate), blockierend. Die Schnellprüfung der CI ruft sie vor allen anderen Jobs auf (infrastructure/18).
 // `npm run quality:health` (Argument `--health`): nur `fallow health` mit der Coverage aus `npm test`, blockierend wie
 //   oben. Die CI ruft sie nach `npm test` auf.
 // `npm run quality:change` (Argument `--change`): `fallow audit --base <Merge-Basis zu main oder origin/main, die jüngere>`, blockierend;
 //   prüft nur, was die Änderung hinzufügt, und nennt neue Befunde zuerst, geerbte nur als Zahl. Befunde allein aus
 //   geschätzter Coverage stehen getrennt und blockieren nicht (scripts/lib/audit-report.mjs, infrastructure/37); danach die
-//   Ordner des Hauptprozesses ganz (audit liest nur .fallowrc.jsonc, und dort steht heute kein Befund). Ändert der Zweig nur Doku und Bilder, entfällt beides
+//   Ordner des Hauptprozesses und der App-Rahmen ganz (audit liest nur .fallowrc.jsonc). Ändert der Zweig nur Doku und Bilder, entfällt alles
 //   (infrastructure/38). Weitere Argumente dahinter gehen an fallow audit, auch ein
 //   eigenes `--base <Ref>` (etwa `npm run quality:change -- --base feature/fundament`).
 // Sonst gehen die Argumente unverändert und berichtend an fallow, etwa `npm run quality -- health --format markdown`.
@@ -31,9 +32,11 @@
 // und `fallow dupes` lehnen --coverage ab („unexpected argument“, Exit 2), die Variable lesen nur
 // health, audit und der kombinierte Lauf. Eigene Angaben (--coverage oder FALLOW_COVERAGE) gehen vor.
 import { spawnSync } from 'node:child_process'
-import { existsSync } from 'node:fs'
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
+import { dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { FRAME_CONFIG, frameConfig, judgeFrameRun, readFrameLists } from '../lib/app-frame.mjs'
 import { judgeAuditRun } from '../lib/audit-report.mjs'
 import { mainMergeBase, skipsFallow } from '../lib/change-scope.mjs'
 import { gitIn } from '../lib/git-in.mjs'
@@ -151,6 +154,27 @@ function audit(auditArgs) {
 // Die Ordner des Hauptprozesses: eigene Datei, weil `publicFiles` sonst auch die Unit-Tests träfe.
 const mainFolders = ['architecture', '--boundaries', '--config', '.fallowrc.main.jsonc']
 
+// Der App-Rahmen: Zonen aus .fallowrc.frame.jsonc und classes.json, die heutigen Verstöße aus den Ausgangslisten. fallow
+// kennt für Grenzen nur eine eigene Baseline-Datei; die wäre eine zweite Liste und nennt keine verwaiste Zeile.
+// Das Urteil steht in scripts/lib/app-frame.mjs. Gibt den Exit-Status zurück.
+function frameBoundary() {
+  mkdirSync(dirname(FRAME_CONFIG), { recursive: true })
+  writeFileSync(FRAME_CONFIG, frameConfig())
+  const fallowArgs = ['architecture', '--boundaries', '--config', FRAME_CONFIG, '--format', 'json', '--quiet']
+  console.error(`\n> fallow ${fallowArgs.join(' ')}`)
+  const verdict = judgeFrameRun(
+    spawnSync(process.execPath, [bin, ...fallowArgs], {
+      env,
+      encoding: 'utf8',
+      maxBuffer: 256 * 1024 * 1024,
+      stdio: ['ignore', 'pipe', 'inherit']
+    }),
+    readFrameLists()
+  )
+  console.error(verdict.message)
+  return verdict.exit
+}
+
 if (args[0] === '--change') {
   const rest = args.slice(1)
   // Ein eigenes --base (etwa der Zweig, auf dem aufgebaut wird) geht vor.
@@ -160,7 +184,7 @@ if (args[0] === '--change') {
     process.exit(0)
   }
   const status = audit([...(ownBase ? [] : ['--base', mergeBase()]), ...rest])
-  process.exit(status !== 0 ? status : step(mainFolders))
+  process.exit(status || step(mainFolders) || frameBoundary())
 }
 if (args[0] === '--health') process.exit(healthCeiling())
 
@@ -176,6 +200,8 @@ function staticBlocks() {
     const status = step(blocking)
     if (status !== 0) process.exit(status)
   }
+  const frame = frameBoundary()
+  if (frame !== 0) process.exit(frame)
 }
 
 if (staticOnly) {

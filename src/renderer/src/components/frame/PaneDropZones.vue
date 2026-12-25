@@ -11,7 +11,7 @@
  */
 import { computed } from 'vue'
 import type { PaneId } from '../../../../shared/pane'
-import { droppedTarget, isEdgeDrag } from '../../explorer/file-drag'
+import { isEdgeDrag } from '../../frame/drag-data'
 import type { Edge } from '../../frame/layout'
 import { useDragStore } from '../../stores/drag'
 import { useViewPanesStore } from '../../stores/view-panes'
@@ -39,7 +39,7 @@ function leave(event: DragEvent, edge: Edge): void {
 function dropped(event: DragEvent, edge: Edge): void {
   if (!isEdgeDrag(event.dataTransfer)) return
   event.preventDefault()
-  const target = droppedTarget(event.dataTransfer)
+  const target = drag.marks.droppedTarget(event.dataTransfer)
   if (target === undefined) return drag.fileDragEnded()
   drag.dropAtEdge({ pane: props.pane, edge }, target)
 }

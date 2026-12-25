@@ -6,7 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import DecisionsView from '@src/renderer/src/components/interactions/DecisionsView.vue'
 import { useInteractionsStore } from '@src/renderer/src/stores/interactions'
 import { useSessionsStore } from '@src/renderer/src/stores/sessions'
-import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
+import { useSessionPanesStore } from '@src/renderer/src/stores/session-panes'
 import { interactions } from '@src/shared/contract/interactions'
 import type { FrameItem } from '@src/shared/interactions/frame'
 import { session } from '@tests/unit/builders'
@@ -48,10 +48,10 @@ it('führt aus dem Chat geöffnet mit „Zur Session“ zurück und gibt der Kar
   const { wrapper } = mountView()
   const native = session({ id: 's1', kind: 'native' })
   useSessionsStore().sessions = [native]
-  const terminals = useTerminalsStore()
+  const sessionPanes = useSessionPanesStore()
   // Je nach Ansicht öffnet `useOpenSession` die Session im Vollbild oder wechselt dorthin.
-  const open = vi.spyOn(terminals, 'openSession').mockResolvedValue(undefined as never)
-  const switched = vi.spyOn(terminals, 'switchSession').mockResolvedValue(undefined as never)
+  const open = vi.spyOn(sessionPanes, 'openSession').mockResolvedValue(undefined as never)
+  const switched = vi.spyOn(sessionPanes, 'switchSession').mockResolvedValue(undefined as never)
   const store = useInteractionsStore()
   store.returnTo = { sessionId: sid('s1'), interactionId: 'i1' }
   await flushPromises()

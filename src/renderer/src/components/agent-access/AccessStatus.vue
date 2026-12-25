@@ -4,7 +4,8 @@
  * gerade liest, sieht oder steuert, mit „+n“ für weitere. Ohne Farbe: Amber und Blau meinen die Status der Sessions
  * (DESIGN.md); auch „fragt an“ steht ohne Farbe (Abnahme). Ein Klick öffnet die Liste mit „Beenden“ wie das Feld der
  * Kontingente (`ProviderQuota.vue`, `popover`). Offene Anfragen stehen als eigenes Wort davor; ein Klick darauf gibt
- * der Karte den Fokus. Ohne Zugriff und ohne Anfrage steht nichts da.
+ * der Karte den Fokus. Ohne Zugriff und ohne Anfrage steht nichts da. Die Statusleiste steht, solange die Umgebung steht:
+ * Hier hört das Fenster darum auch auf das, was ein Agent mit der Stufe Steuern zeigen will (agenten-zugriff/10).
  */
 import { computed, useId, watch } from 'vue'
 import { useEndAccess } from '../../composables/access-focus'
@@ -15,6 +16,7 @@ import { useMessages } from '../../composables/use-i18n'
 import { useNow } from '../../composables/use-now'
 import { useSidebarActions } from '../../composables/use-sidebar-actions'
 import { useAgentAccessStore } from '../../stores/agent-access'
+import { useAgentSteeringStore } from '../../stores/agent-steering'
 import { useEnvironmentStore } from '../../stores/environment'
 import AccessList from './AccessList.vue'
 import AccessWord from './AccessWord.vue'
@@ -22,7 +24,7 @@ import AccessWord from './AccessWord.vue'
 const store = useAgentAccessStore()
 const environments = useEnvironmentStore()
 const actions = useSidebarActions()
-useFollowers([{ follow: () => store.follow() }])
+useFollowers([{ follow: () => store.follow() }, useAgentSteeringStore()])
 const t = useMessages()
 const now = useNow()
 const id = useId()

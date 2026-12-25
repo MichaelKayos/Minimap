@@ -9,7 +9,6 @@
  * (geworfen oder mit Grund), steht „Laden gescheitert“.
  */
 import { computed, ref, useTemplateRef, watch } from 'vue'
-import { haltOf } from '../../../../shared/workflows/halt'
 import { useMessages } from '../../composables/use-i18n'
 import { useSidebarActions } from '../../composables/use-sidebar-actions'
 import { workflowListTarget, workflowRows } from '../../frame/sidebar-activity-rows'
@@ -50,7 +49,7 @@ const rows = computed(() => {
   const states = t.value.workflows.canvas.simulation.states
   return workflowRows(
     library.listing.items,
-    runs.active.map(({ run }) => ({ ...run, halted: !!haltOf(run) })),
+    runs.active.map(({ run }) => ({ ...run, halted: runs.isHalted(run) })),
     view.view.kind === 'workflows' ? view.view : undefined,
     {
       state: (status) => states[(status ?? 'unknown') as keyof typeof states] ?? states.unknown,

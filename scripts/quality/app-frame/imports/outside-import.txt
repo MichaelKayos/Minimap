@@ -1,0 +1,3 @@
+Zeilen: 2
+src/renderer/src/components/frame/AppRibbon.vue → src/renderer/src/stores/outside-import.ts
+src/renderer/src/components/frame/MainPages.vue → src/renderer/src/components/outside-import/ImportView.vue

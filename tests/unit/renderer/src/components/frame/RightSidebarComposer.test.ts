@@ -12,7 +12,10 @@ import { useNativeChatStore } from '@src/renderer/src/stores/native-chat'
 import { useRightSidebarStore } from '@src/renderer/src/stores/right-sidebar'
 import { useSessionsStore } from '@src/renderer/src/stores/sessions'
 import { useSidebarChatStore } from '@src/renderer/src/stores/sidebar-chat'
+import { useDragStore } from '@src/renderer/src/stores/drag'
+import { useEnvironmentStore } from '@src/renderer/src/stores/environment'
 import RightSidebarComposer from '@src/renderer/src/components/frame/RightSidebarComposer.vue'
+import RightSidebarEmpty from '@src/renderer/src/components/frame/RightSidebarEmpty.vue'
 import { CALL_REFUSALS, type CallRefusal } from '@src/shared/cli-calls/types'
 import { messagesFor } from '@src/shared/i18n'
 import { session } from '@tests/unit/builders'
@@ -38,22 +41,23 @@ const opened = parse(conversation, {
   }
 })
 
+const droppedPath = vi.fn<(data: DataTransfer | null) => string | undefined>()
+
 function setup(folders = true, refused?: CallRefusal) {
   const folderList = [{ key: 'root', path: '/repo', busy: false }]
   const open = vi.fn(async () => (refused ? { reason: refused } : { value: opened }))
   const folderFiles = vi.fn(async () => ({ value: [entryPath('README.md')] }))
-  const mounted = mountWithApp(RightSidebarComposer, {
-    api: {
-      app: { environment: async () => ({ name: 'repo', path: '/repo' }) },
-      native: {
-        capabilities: async () => ({ value: capabilities }),
-        folders: async () => (folders ? { value: folderList } : { reason: 'unavailable' as const }),
-        open,
-        folderFiles
-      }
+  const fakes = {
+    app: { environment: async () => ({ name: 'repo', path: '/repo' }) },
+    native: {
+      capabilities: async () => ({ value: capabilities }),
+      folders: async () => (folders ? { value: folderList } : { reason: 'unavailable' as const }),
+      open,
+      folderFiles
     }
-  })
-  return { ...mounted, open, folderFiles }
+  }
+  const mounted = mountWithApp(RightSidebarComposer, { props: { droppedPath }, api: fakes })
+  return { ...mounted, open, folderFiles, fakes }
 }
 
 async function write(wrapper: ReturnType<typeof setup>['wrapper'], text: string) {
@@ -156,6 +160,39 @@ describe('RightSidebarComposer', () => {
     await wrapper.get('textarea').trigger('input')
     await flushPromises()
     expect(folderFiles).toHaveBeenCalledWith(targets.claudeChat.instanceId)
+    wrapper.unmount()
+  })
+
+  it('nimmt eine Datei aus dem Baum über den hereingereichten Leser der Zugdaten an', async () => {
+    const { wrapper, pinia } = setup()
+    useEnvironmentStore(pinia).environment = { name: 'repo', path: '/repo' }
+    await flushPromises()
+    droppedPath.mockReturnValueOnce('README.md')
+    const dataTransfer = new DataTransfer()
+    dataTransfer.setData('application/x-minimap-file', 'marke')
+    await wrapper.get('textarea').trigger('drop', { dataTransfer })
+    const draft = useNativeChatStore(pinia).draftFor(useSidebarChatStore(pinia).draftId)
+    expect(draft.references).toEqual([{ kind: 'file', entry: 'README.md' }])
+    wrapper.unmount()
+  })
+
+  it('nimmt in der leeren rechten Leiste nur den neuesten Zug aus dem Baum dieses Fensters an', async () => {
+    const { wrapper: alone, fakes } = setup()
+    alone.unmount()
+    const { wrapper, pinia } = mountWithApp(RightSidebarEmpty, { props: { sessions: [] }, api: fakes })
+    useEnvironmentStore(pinia).environment = { name: 'repo', path: '/repo' }
+    await vi.waitFor(() => expect(wrapper.find('textarea').exists()).toBe(true))
+    await flushPromises()
+    const drop = (dataTransfer: DataTransfer) => wrapper.get('textarea').trigger('drop', { dataTransfer })
+    const references = () => useNativeChatStore(pinia).draftFor(useSidebarChatStore(pinia).draftId).references
+    const foreign = new DataTransfer()
+    foreign.setData('application/x-minimap-file', 'anderes-fenster')
+    await drop(foreign)
+    expect(references()).toEqual([])
+    const own = new DataTransfer()
+    useDragStore(pinia).marks.startFileDrag(own, '@README.md', 'README.md')
+    await drop(own)
+    expect(references()).toEqual([{ kind: 'file', entry: 'README.md' }])
     wrapper.unmount()
   })
 })

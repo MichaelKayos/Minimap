@@ -13,7 +13,7 @@ import { providerName, providerOf } from '../../sessions/session-identity'
 import { titleOf } from '../../sessions/status'
 import { useRightSidebarStore } from '../../stores/right-sidebar'
 import { useSessionsStore } from '../../stores/sessions'
-import { useTerminalsStore } from '../../stores/terminals'
+import { useSessionPanesStore } from '../../stores/session-panes'
 import { useWorkContextStart } from '../../composables/use-work-context-start'
 import { useWorkContextSessionsStore } from '../../stores/work-context-sessions'
 import AppIcon from '../ui/AppIcon.vue'
@@ -26,7 +26,7 @@ const words = computed(() => t.value.workContextSessions)
 const store = useWorkContextSessionsStore()
 const sessions = useSessionsStore()
 const sidebar = useRightSidebarStore()
-const terminals = useTerminalsStore()
+const sessionPanes = useSessionPanesStore()
 const startFor = useWorkContextStart()
 const { nameOf } = useCheckoutNames()
 
@@ -51,7 +51,7 @@ const rows = computed(() =>
 )
 
 const show = (session: Session) => void sidebar.showSession(session)
-const openMain = (session: Session) => void terminals.openSession(session)
+const openMain = (session: Session) => void sessionPanes.openSession(session)
 const start = () => startFor(props.id)
 </script>
 

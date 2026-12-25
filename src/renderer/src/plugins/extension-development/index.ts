@@ -5,7 +5,7 @@
  */
 import { extensionDevelopmentPlugin } from '../../../../shared/plugins/extension-development'
 // Klein und ohne Bibliothek: gleich geladen, wie bisher der Block „Entwicklung“ der Liste.
-import ExtensionDevelopmentSection from '../../components/extensions/ExtensionDevelopmentSection.vue'
+import ExtensionDevelopmentSection from '../../components/extension-development/ExtensionDevelopmentSection.vue'
 import { defineRendererPlugin } from '../define'
 
 export const extensionDevelopmentRenderer = defineRendererPlugin(extensionDevelopmentPlugin, {

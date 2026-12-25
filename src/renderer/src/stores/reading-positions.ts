@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { fileOf } from '../frame/main-view'
+import { fileOf } from '../frame/content-queries'
 import { activePaneOf } from '../frame/view-reducer'
 import type { ReadingPosition, View } from '../frame/view-history'
 import { useSettingsStore } from './settings'

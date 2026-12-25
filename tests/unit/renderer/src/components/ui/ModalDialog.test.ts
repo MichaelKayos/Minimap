@@ -1,11 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { h } from 'vue'
+import { browserFocus } from '@tests/unit/browser-focus'
 import { mountWithApp } from '@tests/unit/mount'
 import ModalDialog from '@src/renderer/src/components/ui/ModalDialog.vue'
 import { useOverlaysStore } from '@src/renderer/src/stores/overlays'
 
 const views: { unmount(): void }[] = []
 afterEach(() => {
+  vi.restoreAllMocks()
   for (const view of views.splice(0)) view.unmount()
 })
 
@@ -94,5 +96,34 @@ describe('ModalDialog, die Basis jedes <dialog> (user-interface/03)', () => {
     expect(close).toHaveBeenCalled()
     dialog.dispatchEvent(new Event('close'))
     expect(closes()).toBe(0)
+  })
+
+  describe('Fokus nach dem Schließen (oberflaechen-architektur/74)', () => {
+    function openFrom(props?: Record<string, unknown>) {
+      browserFocus()
+      const opener = document.createElement('button')
+      document.body.append(opener)
+      views.push({ unmount: () => opener.remove() })
+      opener.focus()
+      const { wrapper, dialog } = open(props)
+      expect(dialog.contains(document.activeElement)).toBe(true)
+      wrapper.unmount()
+      return opener
+    }
+
+    it('geht ohne Angabe an den Auslöser zurück', () => {
+      const opener = openFrom()
+      expect(document.activeElement).toBe(opener)
+    })
+
+    it('geht mit `returnFocus` an den Auslöser zurück', () => {
+      const opener = openFrom({ returnFocus: true })
+      expect(document.activeElement).toBe(opener)
+    })
+
+    it('bleibt mit `returnFocus: false` dem Aufrufer überlassen', () => {
+      const opener = openFrom({ returnFocus: false })
+      expect(document.activeElement).not.toBe(opener)
+    })
   })
 })

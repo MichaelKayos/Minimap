@@ -17,7 +17,7 @@ import { menuEntries, uiCommands, type UiCommandId } from '../../../../shared/co
 import type { Messages } from '../../../../shared/i18n'
 import { corePlugins } from '../../../../shared/plugins'
 import { iconsOf } from '../../../../shared/plugins/registry'
-import { queryPieces } from '../../explorer/fuzzy'
+import { queryPieces } from '../../util/fuzzy'
 import type { SearchIcon } from '../../../../shared/search-icon'
 import type { SearchHit, SearchSource } from '../app-search'
 import { rankByMatch } from '../match'

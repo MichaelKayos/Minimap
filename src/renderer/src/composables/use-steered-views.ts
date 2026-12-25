@@ -6,7 +6,7 @@
 import type { OpeningAction, SteerAnswer } from '../../../shared/agent-api/steering'
 import type { SessionId } from '../../../shared/brands'
 import { sameWorktree, showsPage, steeredPage, viewLabel, type BoardTitles } from '../agent-access/steering-view'
-import { terminalOf } from '../frame/main-view'
+import { terminalOf } from '../frame/content-queries'
 import type { Content } from '../frame/layout'
 import { contentsOf, type View } from '../frame/view-history'
 import { titleOf } from '../sessions/status'

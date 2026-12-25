@@ -30,6 +30,29 @@ Minimap ist eine Desktop-App für die Produktentwicklung mit Coding-Agenten mehr
 - Backlog: Tickets als Markdown unter `.scratch/<bereich>/issues/`, Ablauf in [docs/agents/issue-tracker.md](docs/agents/issue-tracker.md).
 - Werkzeuge des Projekts: Skills unter `.claude/skills/`, Spalten des Boards in `.minimap/workflow.json`, Agenten und Vorlagen unter `.minimap/agents/` und `.minimap/templates/`.
 
+## Erzeugte Dateien
+
+Git lässt diese Ordner aus. Jeder Worktree hat seine eigenen.
+
+| Ort | Was | Erzeugt von |
+| --- | --- | --- |
+| `out/` | gebaute App | `npm run build`, `npm run dev` |
+| `out-e2e/`, `out-e2e-real/`, `out-e2e-impact/` | Bauten für die E2E-Tests | `npm run build:e2e`, `scripts/measure/e2e-impact.mjs` |
+| `dist/` | nur Pakete der App | `npm run build:win`, `build:mac`, `build:linux` |
+| `artifacts/e2e/` | Protokolle, Bilder und Traces je E2E-Lauf; die letzten 10 bleiben | `npm run test:e2e` |
+| `artifacts/web/` | Traces des Rauchtests im Browser | `npm run test:web` |
+| `artifacts/ci/` | geholte Artefakte der CI | `npm run ci:fehler`, `npm run e2e:zeiten` |
+| `artifacts/code-doku/`, `artifacts/metriken/` | Code-Dokumentation, Metriken | `npm run code-doku`, `npm run metriken` |
+| `artifacts/inbox/`, `artifacts/cli/` | Programme neben der App | `npm run build:inbox`, `npm run build:cli` |
+| `artifacts/logs/` | umgeleitete Ausgaben von Befehlen | von Hand und von Agenten |
+| `artifacts/tmp/` | Zwischenergebnisse, Bilder, Hilfsskripte | von Hand und von Agenten |
+| `coverage/`, `.vitest/` | Coverage und Berichte der Teile | `npm test`, `npm run test:shard` |
+| `reports/`, `.stryker-tmp/` | Mutationstests | `npm run test:mutation` |
+| `.tsbuildinfo/`, `.fallow/` | Zwischenspeicher | `npm run typecheck`, `npm run quality` |
+| `build/licenses/` | Lizenztexte für das Paket | `scripts/package/licenses.mjs` |
+
+`npm run clean` zeigt Größe und Alter; `npm run clean -- --apply` löscht alte Läufe, Protokolle und Zwischenergebnisse unter `artifacts/`.
+
 ## Konventionen
 
 Bezeichner englisch; Kommentare, Tests, Doku und Tickets deutsch; Texte der Oberfläche nur aus dem Katalog `src/shared/i18n/`. Alles Weitere steht in [AGENTS.md](AGENTS.md).

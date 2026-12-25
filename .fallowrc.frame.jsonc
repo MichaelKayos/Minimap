@@ -1,0 +1,72 @@
+{
+  "$schema": "./node_modules/fallow/schema.json",
+  // Die Grenze des App-Rahmens (oberflaechen-architektur/17, Plan „App-Rahmen als reine Hülle“, A1 und „Einteilung“). Ein
+  // dritter Lauf von `fallow architecture --boundaries` (scripts/quality/quality.mjs); alles andere erbt er von
+  // .fallowrc.jsonc, nur `boundaries` steht hier neu.
+  //
+  // Warum eine eigene Datei: In .fallowrc.jsonc hat jede Datei genau eine Zone, und die sagt dort ihre Schicht
+  // (Store, Komponente, reines Modul …). Der Rahmen liegt quer dazu. Eine Zone für ihn in jener Datei nähme seinen Dateien
+  // die Regeln ihrer Schicht.
+  //
+  // Hier stehen nur die Ordner. scripts/lib/app-frame.mjs ergänzt vor dem Lauf die einzelnen Dateien, damit jede Liste nur
+  // einmal steht: `frame` und `common` aus scripts/quality/app-frame/classes.json, `neutralShared` ebenso, und die
+  // Fachdateien im Ordner des Rahmens aus scripts/quality/app-frame/imports/. Die heutigen Verstöße stehen in denselben
+  // Ausgangslisten; ein Verstoß ohne Zeile und eine Zeile ohne Verstoß lassen den Lauf scheitern.
+  //
+  // Die erste passende Zone gilt. Ein Muster ist eine Datei oder ein Ordner mit `/**` am Ende, mehr liest app-frame.mjs nicht.
+  "extends": ["./.fallowrc.jsonc"],
+  // Nur `warn`: Ob ein Verstoß den Lauf scheitern lässt, entscheidet der Vergleich mit den Ausgangslisten, nicht fallow.
+  "rules": { "boundary-violation": "warn" },
+  "boundaries": {
+    "zones": [
+      // Fachdateien, die noch im Ordner des Rahmens liegen: Sie gehören ihrem Bereich, ihre Importe zählen aber mit, bis
+      // sie umgezogen sind. Die Dateien nennen die Ausgangslisten.
+      { "name": "frame-area-files", "patterns": [] },
+      // Der Rahmen nach der „Einteilung“, mit den reinen Modulen von Suche, Einrichtung, Startseite und Erweiterungen
+      // (Entscheidung 79); dazu die app-weiten Dialoge, Stores und Composables aus classes.json.
+      {
+        "name": "frame",
+        "patterns": [
+          "src/renderer/src/App.vue",
+          "src/renderer/src/components/extensions/**",
+          "src/renderer/src/components/frame/**",
+          "src/renderer/src/components/search/**",
+          "src/renderer/src/components/sessions/BackgroundStatus.vue",
+          "src/renderer/src/components/setup/**",
+          "src/renderer/src/components/start/**",
+          "src/renderer/src/components/ui/**",
+          "src/renderer/src/extensions/**",
+          "src/renderer/src/frame/**",
+          "src/renderer/src/search/**",
+          "src/renderer/src/setup/**",
+          "src/renderer/src/start/**"
+        ]
+      },
+      // Was keinem Bereich gehört und selbst nicht als Rahmen geprüft wird: der API-Zugang, die Ordner reiner Module für
+      // alle, die Liste der Kern-Erweiterungen und der Einstieg; dazu Gemeinsames und Neutrales aus classes.json.
+      {
+        "name": "neutral",
+        "patterns": [
+          "src/renderer/src/app/**",
+          "src/renderer/src/assets/**",
+          "src/renderer/src/env.d.ts",
+          "src/renderer/src/errors/**",
+          "src/renderer/src/main.ts",
+          "src/renderer/src/menus/**",
+          "src/renderer/src/plugins/define.ts",
+          "src/renderer/src/plugins/index.ts",
+          "src/renderer/src/plugins/leaving.ts",
+          "src/renderer/src/styles.css",
+          "src/renderer/src/styles/**",
+          "src/renderer/src/util/**"
+        ]
+      },
+      // Alles Übrige gehört einem Bereich, auch ein neuer Ordner, bis er oben steht.
+      { "name": "area", "patterns": ["src/renderer/src/**", "src/shared/**"] }
+    ],
+    "rules": [
+      { "from": "frame", "allow": ["neutral"] },
+      { "from": "frame-area-files", "allow": ["frame", "neutral"] }
+    ]
+  }
+}

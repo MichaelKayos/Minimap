@@ -1,15 +1,8 @@
 import { computed, ref } from 'vue'
 import type { Session } from '../../../shared/session'
-import { startNewDrag, startSessionDrag, startShellDrag } from '../explorer/file-drag'
+import type { NewKind } from '../frame/drag-data'
 import type { Edge } from '../frame/layout'
-import {
-  edgeOfKey,
-  pickerSelection,
-  placementOf,
-  pressedKey,
-  type NewKind,
-  type PickerChoice
-} from '../sessions/session-picker'
+import { edgeOfKey, pickerSelection, placementOf, pressedKey, type PickerChoice } from '../sessions/session-picker'
 import type { useDragStore } from '../stores/drag'
 
 type Drag = ReturnType<typeof useDragStore>
@@ -29,6 +22,7 @@ interface ChoiceSources {
 
 type ChoiceActions = Pick<
   Drag,
+  | 'marks'
   | 'sessionDragStarted'
   | 'chooseNewAtEdge'
   | 'chooseShellAtEdge'
@@ -99,17 +93,17 @@ export function usePickerChoice(sources: ChoiceSources, actions: ChoiceActions) 
 
   function dragStart(event: DragEvent, session: Session): void {
     if (sources.unavailable(session) || !event.dataTransfer) return event.preventDefault()
-    startSessionDrag(event.dataTransfer, session.id)
+    actions.marks.startSessionDrag(event.dataTransfer, session.id)
     actions.sessionDragStarted({ sessionId: session.id })
   }
   function dragShellStart(event: DragEvent, shell: { id: string }): void {
     if (!sources.shellAvailable(shell.id) || !event.dataTransfer) return event.preventDefault()
-    startShellDrag(event.dataTransfer, shell.id)
+    actions.marks.startShellDrag(event.dataTransfer, shell.id)
     actions.sessionDragStarted({ shellId: shell.id })
   }
   function dragNewStart(event: DragEvent, card: NewCard): void {
     if (card.blocked || !event.dataTransfer) return event.preventDefault()
-    startNewDrag(event.dataTransfer, card.what)
+    actions.marks.startNewDrag(event.dataTransfer, card.what)
     actions.sessionDragStarted({ fresh: card.what })
   }
 

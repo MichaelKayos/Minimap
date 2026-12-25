@@ -731,7 +731,7 @@ export default tseslint.config(
     // tests/lint/typenpaket.test.ts); dort bleibt von einer Konstante, die nur ein Typ nennt, `declare const` übrig.
     // fixtures/erweiterungen/entfernen-probe ist ein Mini-Projekt für die Probe „Entfernen“ (erweiterungen/22).
     ignores:
-      'out out-e2e out-e2e-real dist release artifacts coverage .scratch .claude/worktrees tests/lint/typbasiert-proben packages/extension-api/types fixtures/erweiterungen/entfernen-probe'
+      'out out-e2e out-e2e-real out-e2e-impact dist artifacts coverage reports .vitest .stryker-tmp .tsbuildinfo .fallow .scratch .claude/worktrees tests/lint/typbasiert-proben packages/extension-api/types fixtures/erweiterungen/entfernen-probe'
         .split(' ')
         .map((folder) => `${folder}/**`)
         // Erzeugt mit `npm run diagrams:build`.

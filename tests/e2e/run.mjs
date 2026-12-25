@@ -23,6 +23,7 @@ import { timedSpecs } from './timed-specs.mjs'
 import { listedCases } from './listed-cases.mjs'
 import { compareCases, interventionLines, verdictLines, verdictPasses } from '../../scripts/lib/e2e-expected.mjs'
 import { keepSeededProfile } from '../../scripts/lib/e2e-profile.mjs'
+import { newRunFolder } from '../../scripts/lib/generated-files.mjs'
 import {
   REPEAT_BUDGET_MS,
   planLine,
@@ -149,9 +150,8 @@ const playwrightShard = timedFiles ? undefined : shard
 const firstStageOnly = files !== undefined || affected !== undefined
 
 const artifacts = resolve(import.meta.dirname, '../../artifacts/e2e')
-await mkdir(artifacts, { recursive: true })
 // Ein gemeinsamer Ordner, wenn `parallel.mjs` mehrere Läufe zugleich startet.
-process.env.MINIMAP_E2E_ARTIFACTS ??= await mkdtemp(join(artifacts, 'run-'))
+process.env.MINIMAP_E2E_ARTIFACTS ??= await newRunFolder(artifacts)
 console.log(`E2E-Protokolle: ${process.env.MINIMAP_E2E_ARTIFACTS}`)
 process.env.MINIMAP_E2E_NODE = process.execPath
 delete process.env.ELECTRON_RENDERER_URL

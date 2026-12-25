@@ -1,4 +1,4 @@
-import { candidateOf, queryPieces, scoreOf } from '../explorer/fuzzy'
+import { candidateOf, queryPieces, scoreOf } from '../util/fuzzy'
 import type { OutlineEntry } from './document-outline'
 import { findOffsets, type Matches, type Offset, type SearchOptions } from './document-matches'
 

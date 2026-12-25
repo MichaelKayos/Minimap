@@ -1,0 +1,4 @@
+Zeilen: 3
+src/renderer/src/App.vue → src/renderer/src/components/whiteboard/WhiteboardHost.vue
+src/renderer/src/App.vue → src/renderer/src/stores/whiteboard.ts
+src/renderer/src/components/frame/TitleBarShell.vue → src/renderer/src/stores/whiteboard.ts

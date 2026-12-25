@@ -1,0 +1,17 @@
+Zeilen: 16
+src/renderer/src/components/frame/SidebarWorkflowList.vue → src/renderer/src/stores/view-tabs.ts
+src/renderer/src/components/frame/SidebarWorkflowList.vue → src/renderer/src/stores/view.ts
+src/renderer/src/components/workflows/WorkflowHeading.vue → src/renderer/src/stores/view.ts
+src/renderer/src/components/workflows/WorkflowLibrary.vue → src/renderer/src/stores/settings.ts
+src/renderer/src/components/workflows/inspector/WorkflowHandoff.vue → src/renderer/src/stores/view-open.ts
+src/renderer/src/components/workflows/monitor/EvidenceArtifacts.vue → src/renderer/src/stores/view-open.ts
+src/renderer/src/components/workflows/monitor/EvidenceSession.vue → src/renderer/src/stores/view-open.ts
+src/renderer/src/components/workflows/monitor/RunBar.vue → src/renderer/src/stores/view.ts
+src/renderer/src/components/workflows/monitor/RunControls.vue → src/renderer/src/stores/dialogs.ts
+src/renderer/src/components/workflows/monitor/RunControls.vue → src/renderer/src/stores/view.ts
+src/renderer/src/components/workflows/monitor/RunHistory.vue → src/renderer/src/stores/view.ts
+src/renderer/src/components/workflows/monitor/RunMonitor.vue → src/renderer/src/stores/view-open.ts
+src/renderer/src/components/workflows/monitor/RunStartDialog.vue → src/renderer/src/stores/view.ts
+src/renderer/src/composables/use-workflow-library.ts → src/renderer/src/stores/dialogs.ts
+src/renderer/src/composables/use-workflow-library.ts → src/renderer/src/stores/leave-guards.ts
+src/renderer/src/composables/use-workflow-library.ts → src/renderer/src/stores/view.ts

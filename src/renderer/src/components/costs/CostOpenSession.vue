@@ -7,12 +7,12 @@
 import { computed } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
 import { useSessionsStore } from '../../stores/sessions'
-import { useTerminalsStore } from '../../stores/terminals'
+import { useSessionPanesStore } from '../../stores/session-panes'
 import AppIcon from '../ui/AppIcon.vue'
 
 const props = defineProps<{ id: string; small?: boolean }>()
 const sessions = useSessionsStore()
-const terminals = useTerminalsStore()
+const sessionPanes = useSessionPanesStore()
 const t = useMessages()
 
 const listed = computed(() => sessions.sessions?.find(({ id }) => id === props.id))
@@ -25,7 +25,7 @@ const listed = computed(() => sessions.sessions?.find(({ id }) => id === props.i
     class="button quiet"
     :class="{ small }"
     data-cost-open-session
-    @click="listed && terminals.openSession(listed)"
+    @click="listed && sessionPanes.openSession(listed)"
   >
     <AppIcon v-if="!small" name="expand" /> {{ t.costs.actions.openSession }}
   </button>

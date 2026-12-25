@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { nextTick, ref } from 'vue'
 import { useShellDrop, type ShellDropServices } from '@src/renderer/src/composables/use-shell-drop'
+import { createDragMarks } from '@src/renderer/src/frame/drag-data'
 import type { ShellEntry } from '@src/renderer/src/stores/shells'
 
 /** Ein Zug mit Dateien aus dem System (`Files`); `files` liefert ihre Pfade über `pathOfFile`. */
@@ -29,6 +30,7 @@ function setup(entry: Partial<ShellEntry> = { state: 'open', shell: 'bash' }) {
     system: 'linux',
     root: () => '/projekt',
     pathOfFile: (file: { name: string }) => `/home/${file.name}`,
+    droppedEntry: createDragMarks().droppedEntry,
     paste: vi.fn(),
     focus: vi.fn(),
     dragging: () => dragging.value

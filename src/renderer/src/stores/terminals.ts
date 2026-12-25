@@ -1,26 +1,25 @@
 import { defineStore } from 'pinia'
-import { nextTick, shallowReactive, shallowRef, watch } from 'vue'
-import { attachLimitFor, attachTurns, turnKey } from '../sessions/attach-queue'
-import { runsInBackground, type Session } from '../../../shared/session'
+import { nextTick, shallowReactive, shallowRef } from 'vue'
+import type { Session } from '../../../shared/session'
 import { api } from '../app/api'
 import { followOnce } from '../composables/use-followers'
+import { useReadingFollow } from '../composables/use-reading-follow'
 import { useTerminalBuilds } from '../composables/use-terminal-builds'
 import type { Failure } from '../../../shared/failure'
 import { m } from '../composables/use-i18n'
 import { useSessionWindowFocus } from './session-window-focus'
-import { readingOf, type NavigationStep } from '../frame/main-view'
+import type { NavigationStep } from '../frame/main-view'
 import { resolveWith } from '../frame/layout-memory'
 import { readableFailure } from '../errors/readable-error'
-import { canOpen } from '../sessions/session-facts'
 import { titleOf } from '../sessions/status'
 import type { NewSessionState } from '../sessions/new-session-state'
+import { useAttachTurns } from './attach-turns'
 import { useDialogsStore } from './dialogs'
 import { useNoticesStore } from './notices'
 import { useShellsStore } from './shells'
 import { useStartupStore } from './startup'
 import { useTerminalConnectionsStore } from './terminal-connections'
 import { useViewStore } from './view'
-import type { DropTarget } from './view-panes'
 import { useViewTabsStore } from './view-tabs'
 import { useViewPanesStore } from './view-panes'
 import { useViewOpenStore } from './view-open'
@@ -33,13 +32,18 @@ export function isReadOnly(session: Session): boolean {
   return session.kind === 'native' || session.location === 'terminal' || session.location === 'nowhere'
 }
 
+/** Wie die Session in einem Feld steht: als Leseansicht oder als Terminal, wie beim Klick auf die Kachel. */
+export function sessionContent(session: Session): Extract<Content, { kind: 'session' }> {
+  return { kind: 'session', id: session.id, reading: isReadOnly(session) }
+}
+
 export { stopOption } from '../sessions/session-actions'
 
 /**
  * Die Terminals dieses Fensters: welche Sessions eines haben, in welcher
  * Reihenfolge sie anhängen und ihr Aufbau, auch der der neuen Session. Was der
- * Hauptbereich zeigt, hält `stores/view.ts` (user-interface/02); die Wege dorthin,
- * die ein Terminal betreffen, gehen hier durch.
+ * Hauptbereich zeigt, hält `stores/view.ts` (user-interface/02); in welches Feld
+ * eine Session kommt, `stores/session-panes.ts` (oberflaechen-architektur/03).
  */
 export const useTerminalsStore = defineStore('terminals', () => {
   /** Ohne Claude Code öffnen Start und Fortsetzen das Fenster zur Fehlerbehebung (app-rahmen/32). */
@@ -62,28 +66,6 @@ export const useTerminalsStore = defineStore('terminals', () => {
   /** Nach der alten ID: die neue, zu der das Terminal zog (`followRenamed`). */
   const movedTo = new Map<SessionId, SessionId>()
 
-  /** Die Sessions des Rasters in ihrer Reihenfolge, wie die Ansicht sie zeigt. */
-  const tileOrder = shallowRef<SessionId[]>([])
-  /** Kacheln, die gerade im sichtbaren Teil des Rasters liegen. */
-  const visibleTiles = shallowReactive(new Set<SessionId>())
-  /** Terminals, die noch warten, bis sie anhängen dürfen (`attach-queue.ts`), nach `turnKey`. */
-  const waitingTurns = shallowReactive(new Set<string>())
-  const turns = attachTurns(
-    attachLimitFor(api.host),
-    () => ({ fields: view.terminalIds, tileOrder: tileOrder.value, visibleTiles }),
-    waitingTurns
-  )
-  watch([() => view.terminalIds, tileOrder, () => [...visibleTiles]], () => turns.update())
-
-  /** Wartet die Session mit ihrem Terminal noch aufs Anhängen? */
-  const waitsForTurn = (sessionId: SessionId): boolean => turns.waitsForTurn(sessionId, attempts.get(sessionId) ?? 0)
-  function setTileOrder(sessionIds: SessionId[]): void {
-    tileOrder.value = sessionIds
-  }
-  function setTileVisible(sessionId: SessionId, visible: boolean): void {
-    if (visible) visibleTiles.add(sessionId)
-    else visibleTiles.delete(sessionId)
-  }
   /**
    * Terminals ohne Prozess. Sie zeigen ihre Meldung, bis man ihr Vollbild
    * verlässt oder die Session nicht mehr hier läuft.
@@ -92,6 +74,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
   /** Aufbau, vorab Getipptes und Versuche je Terminal; „Erneut versuchen“ verwirft die Meldung. */
   const { builds, attempts, typeAhead, typeEarly, buildStarted, buildProgress, takeTyped, buildEnded, retryAttach } =
     useTerminalBuilds(newSession, (sessionId) => failed.delete(sessionId))
+  const attachTurns = useAttachTurns((sessionId) => attempts.get(sessionId) ?? 0)
   /** Sessions, die gerade fortgesetzt werden. */
   const resuming = shallowReactive(new Set<SessionId>())
   /** Nach der ID der Session, warum das Fortsetzen scheiterte, mit der Art (reliability/09). */
@@ -184,6 +167,14 @@ export const useTerminalsStore = defineStore('terminals', () => {
   function add(sessionId: SessionId): void {
     if (!openIds.value.includes(sessionId)) openIds.value = [...openIds.value, sessionId]
   }
+
+  /** Die Seitenleiste hängt ein Terminal selbst an; im Workspace folgt es der bestätigten Navigation. */
+  function contentFor(session: Session): Extract<Content, { kind: 'session' }> {
+    const content = sessionContent(session)
+    if (!content.reading) add(content.id)
+    return content
+  }
+
   /**
    * Eintritt und Austritt (user-interface/10): Zeigt ein Feld ein Terminal, gibt es das
    * Terminal, auch wenn Zurück oder Vor die Ansicht setzten; was die Anordnung
@@ -197,14 +188,23 @@ export const useTerminalsStore = defineStore('terminals', () => {
     left.forEach(forgetLeft)
   })
 
+  const { followReadings } = useReadingFollow({
+    add,
+    replaceIn,
+    leave: back,
+    heldByResume: (id) => resuming.has(id) || resumeFailures.has(id)
+  })
+
   /** Das Feld mit der Session in einem Tab des Fensters, vorn oder dahinter (ein Zuhause, app-rahmen/92). */
   function paneIn(sessionId: SessionId): Pane | undefined {
     return viewTabs.tabPanes.find(({ content }) => content?.kind === 'session' && content.id === sessionId)
   }
 
-  /** Das Feld wird aktiv; sein Tab kommt nach vorn. */
-  function activateIn(pane: PaneId): void {
-    void view.navigate({ type: 'activate', pane })
+  /** Die Session als Leseansicht: in ihrem Feld, wenn es sie schon so zeigt, sonst in einem neuen (terminal/35). */
+  function openReading(sessionId: SessionId): void {
+    const pane = paneIn(sessionId)
+    if (pane?.content?.kind === 'session' && pane.content.reading) viewPanes.activate(pane.id)
+    else showBeside({ kind: 'session', id: sessionId, reading: true })
   }
 
   function show(sessionId: SessionId): void {
@@ -249,16 +249,8 @@ export const useTerminalsStore = defineStore('terminals', () => {
       const gone = location === 'nowhere' || location === 'terminal'
       if (gone && failed.has(id) && !shownInPane(id)) remove(id)
     }
-    followReadings(sessions)
+    followReadings(sessions, lastSessions)
     lastSessions = sessions
-  }
-
-  /** Lesende Felder folgen ihrer Session auf die neue ID, etwa nach `/clear`. */
-  function followReadings(sessions: Session[]): void {
-    for (const pane of view.panes) {
-      const reading = readingOf(pane.content)
-      if (reading) followReading(pane.id, reading, sessions, lastSessions)
-    }
   }
 
   /**
@@ -283,157 +275,11 @@ export const useTerminalsStore = defineStore('terminals', () => {
     void view.navigate({ type: 'follow', from: old, to: next }, { ask: false })
   }
 
-  /**
-   * Hält die Leseansicht eines Feldes bei ihrer Session. Läuft diese jetzt im
-   * Hintergrund, etwa nach `/bg`, kommt ihr Terminal ins Feld. `/bg` gibt
-   * ihr dabei eine neue ID.
-   */
-  function followReading(pane: PaneId, reading: SessionId, sessions: Session[], previous: Session[]): void {
-    const renamed = sessions.find(({ replaces }) => replaces?.includes(reading))
-    const session = renamed ?? sessions.find(({ id }) => id === reading)
-    if (!session) return leaveGone(pane, reading, sessions, previous)
-    if (session.archived && viewPanes.keepMissing([pane])) return
-    // Beim Fortsetzen entscheidet `resume`. Seine Meldung bleibt stehen.
-    if (!renamed && (resuming.has(reading) || resumeFailures.has(reading))) return
-    moveReading(pane, session, !!renamed)
-  }
-
-  /**
-   * Die Leseansicht des Feldes zeigt jetzt `session`: als Terminal, wenn sie
-   * läuft, sonst unter ihrer neuen ID. *App* heißt hier: Sie war angehängt,
-   * bevor ihre alte ID wegfiel, oder ein anderes Fenster war schneller. Dann
-   * führt `show` dorthin.
-   */
-  function moveReading(pane: PaneId, session: Session, renamed: boolean): void {
-    if (session.kind === 'native') return
-    const running = runsInBackground(session.location)
-    if (!running && !renamed) return
-    if (running) add(session.id)
-    replaceIn(pane, { kind: 'session', id: session.id, reading: !running })
-  }
-
-  /**
-   * Die Session der Leseansicht ist aus der Liste verschwunden: Endet eine
-   * übernommene ohne neuen Turn, gilt wieder ihre frühere ID. Eine Session ganz
-   * ohne Nachricht hinterlässt nichts.
-   */
-  function leaveGone(pane: PaneId, sessionId: SessionId, sessions: Session[], previous: Session[]): void {
-    const gone = previous.find(({ id }) => id === sessionId)
-    // Ohne Eintrag davor ist sie nur noch nicht angekommen.
-    if (!gone) return
-    const earlier = sessions.find(({ id }) => gone.replaces?.includes(id))
-    if (earlier) replaceIn(pane, { kind: 'session', id: earlier.id, reading: true })
-    else if (!viewPanes.keepMissing([pane])) {
-      if (view.isSplit) void view.navigate({ type: 'close', pane }, { ask: false })
-      else back()
-    }
-  }
-
-  /** Jede Session ist in der App höchstens einmal offen. */
-  async function open(sessionId: SessionId, stillWanted = newFocusIntent()): Promise<void> {
-    if (!stillWanted() || replaced(sessionId)) return
-    if (!isHere(sessionId) && (await showElsewhere(sessionId, stillWanted)) !== 'unavailable') return
-    if (stillWanted() && !replaced(sessionId)) show(sessionId)
-  }
-
-  /**
-   * Zurück ins Raster: Ein Workspace-Tab bleibt mit allem darin stehen und fragt
-   * darum nichts, auch keine Canvas; der lose Tab geht zurück, etwa vom Start einer
-   * neuen Session ins Board darunter oder ins Raster (`leave`).
-   */
-  async function backToGrid(): Promise<void> {
-    newFocusIntent(false)
-    await view.navigate({ type: 'leave' })
-  }
-
-  /** Die Session, wenn sie in ein Feld kann: bekannt, mit Ort oder schon angehängt. */
-  function openable(sessionId: SessionId): Session | undefined {
-    const session = known(sessionId)
-    return session && (canOpen(session) || openIds.value.includes(sessionId)) ? session : undefined
-  }
-
-  /** Wie die Session in einem Feld steht: als Leseansicht oder als Terminal, wie beim Klick auf die Kachel. */
-  function sessionContent(session: Session): Extract<Content, { kind: 'session' }> {
-    return { kind: 'session', id: session.id, reading: isReadOnly(session) }
-  }
-
-  /** Die Seitenleiste hängt ein Terminal selbst an; im Workspace folgt es der bestätigten Navigation. */
-  function contentFor(session: Session): Extract<Content, { kind: 'session' }> {
-    const content = sessionContent(session)
-    if (!content.reading) add(content.id)
-    return content
-  }
-
-  /**
-   * Eine Session im neuen Feld an einer Randzone oder am äußeren Rand. Steht
-   * sie schon in einem Feld, wird nur dieses aktiv (bis app-rahmen/40 sie verschiebt).
-   */
-  function openSessionAt(target: DropTarget, sessionId: SessionId): void {
-    const session = openable(sessionId)
-    if (!session || !view.layout) return
-    const existing = viewTabs.paneOfSession(sessionId)
-    if (existing !== undefined) return viewPanes.activate(existing)
-    viewPanes.splitAt(target, sessionContent(session))
-  }
-
-  /** Eine neu gestartete Session kommt in das Feld, das beim Start für sie leer blieb, und bekommt die Tastatur. */
-  function replaceWithSession(pane: PaneId, sessionId: SessionId): void {
-    add(sessionId)
-    replaceIn(pane, { kind: 'session', id: sessionId, reading: false }, [{ type: 'activate', pane }])
-  }
-
-  /** „Session wählen“ im leeren Feld: Die Session kommt in dieses Feld. */
-  function openSessionInto(pane: PaneId, sessionId: SessionId): void {
-    const session = openable(sessionId)
-    if (session) void viewPanes.fillPane(pane, sessionContent(session))
-  }
-
-  /** „Daneben öffnen“ im Session-Baum: rechts neben dem aktiven Feld. */
-  function openSessionBeside(sessionId: SessionId): void {
-    const pane = view.activePane
-    if (pane !== undefined) openSessionAt({ pane, edge: 'right' }, sessionId)
-  }
-
-  /**
-   * ✕ eines Feldes: Sein Platz geht an den Nachbarn. Das einzige Feld
-   * bleibt leer stehen. Eine Datei oder Canvas mit
-   * Änderungen fragt vorher (`navigate`). Das Versprechen erfüllt sich, wenn das
-   * Feld zu ist oder man „Abbrechen“ wählte: Wer danach den Fokus setzt, wartet darauf.
-   */
-  async function closePane(pane: PaneId | undefined): Promise<void> {
-    if (pane !== undefined) await view.navigate({ type: 'close-pane', pane })
-  }
-
-  /**
-   * Öffnet die Session je nach Ort als Leseansicht oder als Terminal: in ihrem
-   * Feld oder in einem neuen (terminal/35). Nichts verlässt ein Feld, also fragt
-   * keine Canvas.
-   */
-  function openSession(session: Session): Promise<void> {
-    const stillWanted = newFocusIntent()
-    // Steht die Session schon in einem Tab, kommt er nach vorn, und ihr Feld wird aktiv (app-rahmen/92).
-    const pane = paneIn(session.id)
-    // Zeigt das Feld sie anders, als sie sich jetzt öffnet (Leseansicht statt Terminal), wechselt es.
-    const asTerminal = pane?.content?.kind === 'session' && !pane.content.reading
-    if (pane !== undefined && asTerminal !== isReadOnly(session)) activateIn(pane.id)
-    else if (!isReadOnly(session)) void open(session.id, stillWanted)
-    else showBeside({ kind: 'session', id: session.id, reading: true })
-    return Promise.resolve()
-  }
-
-  /** Der Wechsel in der Leiste behält die anderen Felder und die Teiler. */
-  async function switchSession(session: Session): Promise<void> {
-    const stillWanted = newFocusIntent()
-    const pane = paneIn(session.id)
-    if (pane !== undefined) return activateIn(pane.id)
-    if (!isReadOnly(session)) return open(session.id, stillWanted)
-    showBeside({ kind: 'session', id: session.id, reading: true })
-  }
-
   async function resumeNative(session: Session) {
     const result = await api.native.resume(session.id).catch(() => undefined)
     if (!result || 'reason' in result) notices.showNotice(m().sessionDialogs.newSession.native.resumeFailed)
-    await openSession(session)
+    newFocusIntent()
+    openReading(session.id)
   }
 
   /**
@@ -535,19 +381,10 @@ export const useTerminalsStore = defineStore('terminals', () => {
   return {
     openIds,
     known,
-    /** Randzonen, äußerer Rand und das Popup mit dem Raster. */
-    openSessionAt,
-    contentFor,
-    openSessionInto,
-    replaceWithSession,
-    /** „Daneben öffnen“ im Session-Baum (sessions/42). */
-    openSessionBeside,
     activate,
     leave: back,
     add,
-    closePane,
-    openSession,
-    switchSession,
+    contentFor,
     showStopped,
     resume,
     resuming,
@@ -566,8 +403,6 @@ export const useTerminalsStore = defineStore('terminals', () => {
       retryAttach(sessionId)
     },
     detach,
-    open,
-    back: backToGrid,
     fail,
     follow,
     syncWithSessions,
@@ -576,12 +411,12 @@ export const useTerminalsStore = defineStore('terminals', () => {
     guardFocusOrder,
     showElsewhere,
     isHere,
+    /** Eine andere Session hat sie abgelöst, etwa nach `/clear`. */
+    replaced,
+    paneIn,
+    replaceIn,
+    openReading,
     show,
-    turnKey,
-    waitsForTurn,
-    attachTurn: turns.attachTurn,
-    attachDone: turns.attachDone,
-    setTileOrder,
-    setTileVisible
+    ...attachTurns
   }
 })

@@ -1,6 +1,7 @@
 ﻿<script setup lang="ts">
 /**
- * Die offenen Anfragen im Stapel unten rechts (`OperationStack.vue`, agenten-zugriff/17): eine Karte zur Zeit, ihr
+ * Was die Agenten-API im Stapel unten rechts vom Nutzer will (`OperationStack.vue`): zuoberst der leise Vorschlag eines
+ * Agenten (`AccessSuggestion.vue`, agenten-zugriff/10), darunter die offenen Anfragen (17): eine Karte zur Zeit, ihr
  * Kopf zählt die übrigen; nach „Erteilen“ oder „Ablehnen“ folgt die nächste. Hatte die Karte den Fokus, geht er
  * weiter (`access-focus.ts`), nie ins Leere (Impeccable-Kritik). Schlägt die Antwort fehl, bleibt die Karte und nennt
  * den Grund.
@@ -14,6 +15,7 @@ import { useAgentAccessStore } from '../../stores/agent-access'
 import { SETTLE_MS, useAgentSteeringStore } from '../../stores/agent-steering'
 import { useEnvironmentStore } from '../../stores/environment'
 import AccessRequest from './AccessRequest.vue'
+import AccessSuggestion from './AccessSuggestion.vue'
 
 /** `below`: was im Stapel darunter steht; ändert es sich, verschiebt es die Karte. */
 const props = defineProps<{ below: string }>()
@@ -59,6 +61,7 @@ function decline(): void {
 </script>
 
 <template>
+  <AccessSuggestion />
   <AccessRequest
     v-if="first"
     :key="key"

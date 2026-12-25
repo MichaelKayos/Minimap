@@ -1,0 +1,11 @@
+Zeilen: 10
+src/renderer/src/App.vue → src/renderer/src/stores/accounts.ts
+src/renderer/src/components/frame/EnvironmentStatusBar.vue → src/renderer/src/components/frame/ProviderQuota.vue
+src/renderer/src/components/frame/ProviderQuota.vue
+src/renderer/src/components/frame/ProviderQuota.vue → src/renderer/src/composables/use-provider-quota.ts
+src/renderer/src/components/frame/ProviderQuota.vue → src/shared/accounts/instance.ts
+src/renderer/src/components/frame/ProviderQuota.vue → src/shared/provider-quota.ts
+src/renderer/src/components/frame/ProviderQuotaDetails.vue
+src/renderer/src/components/frame/ProviderQuotaDetails.vue → src/shared/accounts/instance.ts
+src/renderer/src/components/frame/ProviderQuotaDetails.vue → src/shared/provider-quota.ts
+src/renderer/src/components/frame/RightSidebarComposer.vue → src/shared/accounts/instance.ts

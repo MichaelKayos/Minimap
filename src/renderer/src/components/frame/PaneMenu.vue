@@ -28,11 +28,10 @@ import { useNoticesStore } from '../../stores/notices'
 import { useRightSidebarStore } from '../../stores/right-sidebar'
 import { useSessionMenuStore } from '../../stores/session-menu'
 import { useShellsStore } from '../../stores/shells'
-import { useTerminalsStore } from '../../stores/terminals'
 import { useViewStore } from '../../stores/view'
 import { useViewTabsStore } from '../../stores/view-tabs'
 import { useViewPanesStore } from '../../stores/view-panes'
-import { shellOf } from '../../frame/main-view'
+import { shellOf } from '../../frame/content-queries'
 import AppIcon from '../ui/AppIcon.vue'
 import ContextMenu from '../ui/ContextMenu.vue'
 import MovePaneDialog from './MovePaneDialog.vue'
@@ -59,7 +58,6 @@ const view = useViewStore()
 const viewPanes = useViewPanesStore()
 const viewTabs = useViewTabsStore()
 const drag = useDragStore()
-const terminals = useTerminalsStore()
 const dialogs = useDialogsStore()
 const notices = useNoticesStore()
 const sessionMenu = useSessionMenuStore()
@@ -122,7 +120,7 @@ const items = computed(() => {
     'pane-move-tab': () => (tabMoving.value = pane),
     'pane-balance': () => viewPanes.balancePanes(),
     'pane-maximize': () => viewPanes.toggleMaximized(pane),
-    'pane-close': () => pane !== undefined && void terminals.closePane(pane),
+    'pane-close': () => pane !== undefined && void viewPanes.closePane(pane),
     'pane-lock': () => pane !== undefined && viewPanes.setPaneLocked(pane, !state.locked),
     'pane-close-shell': () => shell !== undefined && void shells.close(shell)
   })

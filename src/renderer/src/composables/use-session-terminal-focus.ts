@@ -1,10 +1,10 @@
-import { computed } from 'vue'
+import { computed, watch } from 'vue'
 import type { SessionId } from '../../../shared/brands'
 import { useDialogsStore } from '../stores/dialogs'
 import { useDragStore } from '../stores/drag'
 import { useOverlaysStore } from '../stores/overlays'
 import { useViewStore } from '../stores/view'
-import { dialogKeepsKeys, focusStep, holdsFocus } from '../terminal/terminal-focus'
+import { dialogKeepsKeys, focusStep, holdsFocus, menuToRelease } from '../terminal/terminal-focus'
 import { useTerminalFocus } from './use-terminal-intent'
 
 /** Wo das Terminal einer Session steht (die Props von `TerminalPane.vue`). */
@@ -72,6 +72,23 @@ export function useSessionTerminalFocus(place: FocusPlace, mount: FocusTerminal)
       mount.ended
     ],
     activate
+  )
+
+  /**
+   * Nach „Umbenennen …“ und „Beenden …“ aus ⋯ dieses Feldes landet das Weitertippen wieder in der Session
+   * (`menuToRelease`).
+   */
+  watch(
+    () => dialogs.open?.kind === 'rename' || !!dialogs.question,
+    (asking) => {
+      if (asking) return
+      const state = { fullscreen: place.fullscreen, hasKeys: hasKeys.value, covered: overlays.covered }
+      const menu = menuToRelease(state, place.target?.closest('.fullscreen'))
+      if (!menu) return
+      menu.blur()
+      void focus.afterMove()
+    },
+    { flush: 'post' }
   )
 
   return {

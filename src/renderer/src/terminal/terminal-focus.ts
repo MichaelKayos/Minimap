@@ -67,6 +67,22 @@ export function focusStep(state: FocusState): 'blur' | 'focus' | 'none' {
 }
 
 /**
+ * Ob ⋯ des Feldes nach einem Dialog die Tastatur abgibt (oberflaechen-architektur/74): Der Dialog gibt den Fokus an
+ * ⋯ zurück (`ModalDialog.vue`), und als Teil des Feldes hielte es ihn (`paneHolds`). Liefert den Knopf, wenn das
+ * Terminal die Tastatur nehmen darf und ⋯ selbst den Fokus hat. Was bei jedem anderen Auslöser geschieht, sagt
+ * `focusStep`: Andere Teile des Feldes behalten den Fokus, einem Knopf außerhalb nimmt ihn das Terminal.
+ */
+export function menuToRelease(
+  { fullscreen, hasKeys, covered }: Pick<FocusState, 'fullscreen' | 'hasKeys' | 'covered'>,
+  pane: Element | null | undefined,
+  active: Element | null = document.activeElement
+): HTMLElement | undefined {
+  if (!fullscreen || !hasKeys || covered) return undefined
+  const menu = pane?.querySelector<HTMLElement>('.pane-more')
+  return menu && menu === active ? menu : undefined
+}
+
+/**
  * Die Kopfzeile des Feldes behält die Tastatur; die Suche hält sie als Dialog (`holdsKeys`).
  * Die Aufbauschritte einer Session geben sie nach dem ersten Bild ab (`yieldsFrom`). Aus
  * `use-terminal-intent.ts` hierher gezogen (infrastructure/27); `active` ist das fokussierte Element.

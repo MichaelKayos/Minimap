@@ -1,6 +1,5 @@
 import { computed, type ComputedRef } from 'vue'
 import type { PaneId } from '../../../shared/pane'
-import { startPaneDrag } from '../explorer/file-drag'
 import { useDragStore } from '../stores/drag'
 import { useRightSidebarStore } from '../stores/right-sidebar'
 import { useViewStore } from '../stores/view'
@@ -53,7 +52,7 @@ export function usePaneHandle(pane: () => PaneId | undefined): ComputedRef<Recor
         if (!grabbed || !event.dataTransfer || event.target !== event.currentTarget) return event.preventDefault()
         dragging = true
         if (item) return sidebarDrag.start(event, item)
-        startPaneDrag(event.dataTransfer, id)
+        drag.marks.startPaneDrag(event.dataTransfer, id)
         const active = document.activeElement
         focused = viewPanes.maximized === id && active instanceof HTMLElement ? active : undefined
         drag.paneDragStarted(id)

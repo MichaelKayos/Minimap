@@ -9,7 +9,7 @@ import ReviewHandoff from '@src/renderer/src/components/preview/ReviewHandoff.vu
 import NativeChat from '@src/renderer/src/components/sessions/NativeChat.vue'
 import { useNativeChatStore } from '@src/renderer/src/stores/native-chat'
 import { useSessionsStore } from '@src/renderer/src/stores/sessions'
-import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
+import { useSessionPanesStore } from '@src/renderer/src/stores/session-panes'
 
 const path = 'Plan.md'
 const prompt = 'Bitte prüfen'
@@ -43,7 +43,7 @@ const session = {
 async function setup(question = false) {
   const snapshot = await createPromptSnapshot(path, source, question ? [] : [item])
   const { wrapper, pinia, api } = mountWithApp(ReviewHandoff, { props: { snapshot, prompt, stale: false } })
-  const show = vi.spyOn(useTerminalsStore(pinia), 'openSession').mockResolvedValue()
+  const show = vi.spyOn(useSessionPanesStore(pinia), 'openSession').mockResolvedValue()
   const draft = useNativeChatStore(pinia).draftFor(sessionId)
   useSessionsStore(pinia).sessions = [session]
   api.native.overview.mockResolvedValue({ revision: 1, sessions: [session] })

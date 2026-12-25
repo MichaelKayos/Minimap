@@ -1,0 +1,8 @@
+Zeilen: 7
+src/renderer/src/components/frame/MainPages.vue → src/renderer/src/components/settings/SettingsPage.vue
+src/renderer/src/components/frame/ProviderQuota.vue → src/renderer/src/settings/accounts.ts
+src/renderer/src/components/frame/SidePanel.vue → src/renderer/src/components/settings/SettingsNavigation.vue
+src/renderer/src/composables/use-environment-followers.ts → src/renderer/src/stores/provider-settings.ts
+src/renderer/src/composables/use-search-sources.ts → src/renderer/src/stores/settings-page.ts
+src/renderer/src/composables/use-sidebar-actions.ts → src/renderer/src/settings/settings-sections.ts
+src/renderer/src/composables/use-sidebar-actions.ts → src/renderer/src/stores/settings-page.ts

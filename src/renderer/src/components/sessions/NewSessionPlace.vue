@@ -4,8 +4,8 @@
  * was neben ihr steht, solange es keine Kacheln gibt: Laden, Fehler, leeres
  * Raster (RasterNotice.vue) oder „keine Treffer“ der Filter.
  */
-import RasterNotice from '../frame/RasterNotice.vue'
 import NewSessionCard from './NewSessionCard.vue'
+import RasterNotice from './RasterNotice.vue'
 import SessionFilterNoMatch from './SessionFilterNoMatch.vue'
 
 defineProps<{

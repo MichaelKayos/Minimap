@@ -1,0 +1,4 @@
+Zeilen: 3
+src/renderer/src/components/frame/EnvironmentStatusBar.vue → src/renderer/src/components/agent-access/AccessStatus.vue
+src/renderer/src/components/frame/OperationStack.vue → src/renderer/src/components/agent-access/AccessRequests.vue
+src/renderer/src/components/frame/OperationStack.vue → src/renderer/src/stores/agent-access.ts

@@ -1,0 +1,3 @@
+Zeilen: 2
+src/renderer/src/components/frame/MainPages.vue → src/renderer/src/components/project-map/ProjectMapPage.vue
+src/renderer/src/components/frame/SidePanel.vue → src/renderer/src/components/project-map/ProjectMapPanel.vue

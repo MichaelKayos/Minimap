@@ -7,8 +7,8 @@
  * Ein Vorschlag statt des Wechsels steht auch da, wenn der Wechsel mehr täte als zeigen: eine Session anhängen, in ein
  * anderes Fenster gehen, nach Ungespeichertem fragen. Nichts hier führt zu „Zugriff erteilen“ oder „Vorab erteilt“.
  */
-import { defineStore } from 'pinia'
-import { computed, shallowRef, watch } from 'vue'
+import { defineStore, storeToRefs } from 'pinia'
+import { computed, watch } from 'vue'
 import type { OpeningAction, SteerAction, SteerAnswer, SteerCaller } from '../../../shared/agent-api/steering'
 import { holderKey } from '../../../shared/agent-api/caller'
 import { api } from '../app/api'
@@ -16,20 +16,12 @@ import { holdsKeys, useCalmWindow } from '../composables/use-calm-window'
 import { followOnce } from '../composables/use-followers'
 import { useSteeredViews } from '../composables/use-steered-views'
 import { reportError } from '../errors/report-error'
-import type { View } from '../frame/view-history'
-import { useAgentAccessStore } from './agent-access'
+import { useAgentAccessStore, type Suggestion } from './agent-access'
 import { useAgentMarksStore } from './agent-marks'
 import { useDialogsStore } from './dialogs'
 import { useDragStore } from './drag'
 import { useOverlaysStore } from './overlays'
 import { useViewStore } from './view'
-
-interface Suggestion {
-  action: OpeningAction
-  caller: SteerCaller
-  /** Die Ansicht, als er kam: „Zurück“ gilt nur von dort. */
-  from: View
-}
 
 /** So lange nimmt „Öffnen“ nichts an, nachdem unter dem Zeiger ein anderes Ziel erschien. */
 export const SETTLE_MS = 600
@@ -44,7 +36,8 @@ export const useAgentSteeringStore = defineStore('agent-steering', () => {
   const drag = useDragStore()
   const { listen, calm, switched } = useCalmWindow()
 
-  const suggestion = shallowRef<Suggestion>()
+  /** Er liegt beim Zugriff: Der Stapel des Fensters fragt nur dort, ob etwas wartet. */
+  const { suggestion } = storeToRefs(access)
   /** Seit wann dieses Ziel hier steht. */
   let changedAt = -Infinity
   /** Bis wann ein Klick noch dem Vorschlag gelten kann, der eben an dieser Stelle stand. */

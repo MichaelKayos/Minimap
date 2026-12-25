@@ -6,7 +6,7 @@ import { useGoCommands } from '@src/renderer/src/composables/use-go-commands'
 import { useAppCommandsStore } from '@src/renderer/src/stores/app-commands'
 import { useDragStore } from '@src/renderer/src/stores/drag'
 import { useNoticesStore } from '@src/renderer/src/stores/notices'
-import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
+import { useSessionPanesStore } from '@src/renderer/src/stores/session-panes'
 import { useViewStore } from '@src/renderer/src/stores/view'
 import { useViewTabsStore } from '@src/renderer/src/stores/view-tabs'
 import { useViewPanesStore } from '@src/renderer/src/stores/view-panes'
@@ -89,7 +89,7 @@ describe('useGoCommands: führt den Schritt aus planGo aus', () => {
   it('öffnet die Session und deckt sie im Baum auf', () => {
     const next = session({ id: 's7' })
     const { context, handlers } = setup({ do: 'openSession', session: next })
-    const openSession = vi.spyOn(useTerminalsStore(), 'openSession').mockResolvedValue()
+    const openSession = vi.spyOn(useSessionPanesStore(), 'openSession').mockResolvedValue()
     handlers['go-backToGrid']()
     expect(openSession).toHaveBeenCalledWith(next)
     expect(context.reveal).toHaveBeenCalledWith('s7')
@@ -104,7 +104,7 @@ describe('useGoCommands: führt den Schritt aus planGo aus', () => {
 
   it('schließt das aktive Feld wie sein ✕', () => {
     const { handlers } = setup({ do: 'pane', action: 'close' })
-    const closePane = vi.spyOn(useTerminalsStore(), 'closePane').mockResolvedValue()
+    const closePane = vi.spyOn(useViewPanesStore(), 'closePane').mockResolvedValue()
     handlers['go-closePane']()
     expect(closePane).toHaveBeenCalledWith(useViewStore().activePane)
   })

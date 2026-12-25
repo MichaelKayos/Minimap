@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { mountWithApp } from '@tests/unit/mount'
 import type { AttachSessionResult, PtyExit } from '@src/shared/terminal'
 import TerminalPane from '@src/renderer/src/components/terminal/TerminalPane.vue'
+import { useSessionPanesStore } from '@src/renderer/src/stores/session-panes'
 import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
 import { useNoticesStore } from '@src/renderer/src/stores/notices'
 import { session } from '@tests/unit/builders'
@@ -33,16 +34,16 @@ describe('TerminalPane: verspätetes Einfügen', () => {
       },
       attach: true
     })
-    const store = useTerminalsStore()
-    await store.open(sid('a'))
+    const sessionPanes = useSessionPanesStore()
+    await sessionPanes.open(sid('a'))
     await flushPromises()
     const terminal = xterm.instances[0]!
     let paste!: (value: { kind: 'text'; text: string }) => void
     api.clipboard.readPaste.mockReturnValueOnce(new Promise((resolve) => (paste = resolve)))
     terminal.keyHandler!(new KeyboardEvent('keydown', { key: 'v', ctrlKey: true }))
 
-    if (how !== 'gleich') await store.open(sid('b'))
-    if (how === 'zurück') await store.open(sid('a'))
+    if (how !== 'gleich') await sessionPanes.open(sid('b'))
+    if (how === 'zurück') await sessionPanes.open(sid('a'))
     await flushPromises()
     terminal.focus.mockClear()
     paste({ kind: 'text', text: 'aus der Zwischenablage' })
@@ -63,13 +64,13 @@ describe('TerminalPane: verspätetes Anhängen', () => {
       api: { terminal: { attach: () => pending, showElsewhere: () => Promise.resolve(false) } },
       attach: true
     })
-    const store = useTerminalsStore()
-    await store.open(sid('a'))
+    const sessionPanes = useSessionPanesStore()
+    await sessionPanes.open(sid('a'))
     await vi.waitFor(() => expect(api.terminal.attach).toHaveBeenCalledOnce())
     let answer!: (result: { permit: number }) => void
     api.terminal.showElsewhere.mockClear().mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
     api.terminal.focusElsewhere.mockResolvedValue(true)
-    const later = store.open(sid('b'))
+    const later = sessionPanes.open(sid('b'))
 
     reply({ ok: true, attached: false })
     await flushPromises()
@@ -132,7 +133,7 @@ describe('TerminalPane: verspätetes Anhängen', () => {
       })
       const view = useViewStore()
       const viewPanes = useViewPanesStore()
-      await useTerminalsStore().open(sid('a'))
+      await useSessionPanesStore().open(sid('a'))
       await vi.waitFor(() => expect(api.terminal.attach).toHaveBeenCalledOnce())
       if (switches) {
         viewPanes.splitAt({ pane: 'root', edge: 'right' }, { kind: 'session', id: sid('b'), reading: false })

@@ -1,0 +1,6 @@
+Zeilen: 5
+src/renderer/src/plugins/index.ts → src/renderer/src/stores/plugin-slots.ts
+src/renderer/src/plugins/index.ts → src/renderer/src/stores/view.ts
+src/renderer/src/plugins/leaving.ts → src/renderer/src/stores/leave-guards.ts
+src/renderer/src/plugins/leaving.ts → src/renderer/src/stores/plugin-register.ts
+src/renderer/src/plugins/leaving.ts → src/renderer/src/stores/view.ts

@@ -15,7 +15,7 @@ import { useRecentItemsStore } from '../stores/recent-items'
 import { useSettingsPageStore } from '../stores/settings-page'
 import { sectionFor, type SettingsTarget } from '../settings/settings-sections'
 import { useSessionsStore } from '../stores/sessions'
-import { useTerminalsStore } from '../stores/terminals'
+import { useSessionPanesStore } from '../stores/session-panes'
 import { useViewStore } from '../stores/view'
 import { useWorkflowBoardStore } from '../stores/workflow-board'
 import { useWorkflowDialogsStore } from '../stores/workflow-dialogs'
@@ -34,20 +34,20 @@ import type { PaneId } from '../../../shared/pane'
  */
 export function useOpenSession(): (session: Session) => void {
   const sessions = useSessionsStore()
-  const terminals = useTerminalsStore()
+  const sessionPanes = useSessionPanesStore()
   const mainView = useViewStore()
 
   async function switchTo(sessionId: SessionId): Promise<void> {
     const session = sessions.sessions?.find(({ id }) => id === sessionId)
     if (!session) return
     const startedAt = performance.now()
-    await terminals.switchSession(session)
+    await sessionPanes.switchSession(session)
     measureAfterPaint('minimap.sessions.switch', startedAt)
   }
 
   return (session) => {
     if (isFullscreen(mainView)) void switchTo(session.id)
-    else void terminals.openSession(session)
+    else void sessionPanes.openSession(session)
   }
 }
 
@@ -67,7 +67,7 @@ const toGrid = { type: 'grid' } as const
  * jede Aktion die Schublade.
  */
 export function useSidebarActions() {
-  const terminals = useTerminalsStore()
+  const sessionPanes = useSessionPanesStore()
   const mainView = useViewStore()
   const workspace = useWorkspaceLibraryStore()
   const drawer = useDrawerStore()
@@ -139,7 +139,7 @@ export function useSidebarActions() {
     /** „Daneben öffnen“ im Baum: rechts neben dem aktiven Feld; ohne Anordnung wie ein Klick. */
     openBeside(session: Session): void {
       if (!mainView.layout) return void open(session)
-      terminals.openSessionBeside(session.id)
+      sessionPanes.openSessionBeside(session.id)
       drawer.close(intoWorkspace)
     },
     /** „Neue Session zum Ticket …“: das Ticket im Board und der Start wie dort mit Optionen. */

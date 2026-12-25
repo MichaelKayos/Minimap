@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onUnmounted } from 'vue'
 import { useSessionsStore } from '../../stores/sessions'
+import { useSessionPanesStore } from '../../stores/session-panes'
 import { useTerminalsStore } from '../../stores/terminals'
 import { useMessages } from '../../composables/use-i18n'
 import RenameButton from './RenameButton.vue'
@@ -17,6 +18,7 @@ defineEmits<{ back: [] }>()
 const store = useSessionsStore()
 const t = useMessages()
 const terminals = useTerminalsStore()
+const sessionPanes = useSessionPanesStore()
 
 // Wer die Liste verlässt, verwirft die Meldungen eines gescheiterten Fortsetzens.
 onUnmounted(() => {
@@ -36,7 +38,7 @@ onUnmounted(() => {
       <div class="entry">
         <div class="row">
           <!-- Je Eintrag: wann zuletzt, und eine Zeile der letzten Nachricht (U13). -->
-          <button type="button" class="title" @click="terminals.openSession(session)">
+          <button type="button" class="title" @click="sessionPanes.openSession(session)">
             <SessionListLabel :session="session" />
           </button>
           <RenameButton :session="session" />

@@ -19,7 +19,7 @@ import { useMessages } from '../../composables/use-i18n'
 import { useSidebarActions } from '../../composables/use-sidebar-actions'
 import { useAutopilotStore, type AutopilotOutcome } from '../../stores/autopilot'
 import { usePluginSlotsStore } from '../../stores/plugin-slots'
-import { useTerminalsStore } from '../../stores/terminals'
+import { useSessionPanesStore } from '../../stores/session-panes'
 import { useWorkflowStateStore } from '../../stores/workflow-state'
 import AppIcon from '../ui/AppIcon.vue'
 import ModalDialog from '../ui/ModalDialog.vue'
@@ -65,7 +65,7 @@ const toggleActions = { switchOn, switchOff, resume }
 /** „Öffnen“ an einer Session in Arbeit: erst schließen. */
 function openSession(session: Session): void {
   emit('close')
-  void useTerminalsStore().openSession(session)
+  void useSessionPanesStore().openSession(session)
 }
 
 /** „Zur Frage“ am wartenden Ticket: erst schließen, dann die Inbox an der Frage (agent-inbox/13). */

@@ -7,7 +7,7 @@
 import { onBeforeUnmount, onMounted } from 'vue'
 import { api } from '../app/api'
 import { directionOfButton, keyBelongsToTerminal } from '../frame/history-keys'
-import { terminalOf } from '../frame/main-view'
+import { terminalOf } from '../frame/content-queries'
 import { refresh, resolveWith, type Resolve } from '../frame/layout-memory'
 import { useDragStore } from '../stores/drag'
 import { useSessionsStore } from '../stores/sessions'

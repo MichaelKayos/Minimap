@@ -1,0 +1,21 @@
+Zeilen: 20
+src/renderer/src/components/work-contexts/WorkContextCheckouts.vue → src/renderer/src/stores/environment.ts
+src/renderer/src/components/work-contexts/WorkContextSessions.vue → src/renderer/src/stores/right-sidebar.ts
+src/renderer/src/components/work-contexts/WorkContextsPanel.vue → src/renderer/src/stores/plugin-slots.ts
+src/renderer/src/composables/use-checkout-names.ts → src/renderer/src/stores/environment.ts
+src/renderer/src/composables/use-investigation.ts → src/renderer/src/stores/environment.ts
+src/renderer/src/composables/use-investigation.ts → src/renderer/src/stores/view.ts
+src/renderer/src/composables/use-work-context-rows.ts → src/renderer/src/stores/view.ts
+src/renderer/src/stores/checkout-selection.ts → src/renderer/src/stores/environment.ts
+src/renderer/src/stores/personal-target.ts → src/renderer/src/stores/dialogs.ts
+src/renderer/src/stores/personal-target.ts → src/renderer/src/stores/environment.ts
+src/renderer/src/stores/personal-target.ts → src/renderer/src/stores/notices.ts
+src/renderer/src/stores/personal-target.ts → src/renderer/src/stores/view.ts
+src/renderer/src/stores/start-targets.ts → src/renderer/src/stores/environment.ts
+src/renderer/src/stores/start-targets.ts → src/renderer/src/stores/view.ts
+src/renderer/src/stores/work-context-deletion.ts → src/renderer/src/stores/notices.ts
+src/renderer/src/stores/work-context-deletion.ts → src/renderer/src/stores/view.ts
+src/renderer/src/stores/work-context-review-return.ts → src/renderer/src/stores/drawer.ts
+src/renderer/src/stores/work-context-review-return.ts → src/renderer/src/stores/environment.ts
+src/renderer/src/stores/work-context-review-return.ts → src/renderer/src/stores/sidebar.ts
+src/renderer/src/stores/work-context-review-return.ts → src/renderer/src/stores/view.ts

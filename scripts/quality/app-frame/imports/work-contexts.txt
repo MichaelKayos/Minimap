@@ -1,0 +1,20 @@
+Zeilen: 19
+src/renderer/src/components/frame/MainPages.vue → src/renderer/src/components/work-contexts/WorkContextPage.vue
+src/renderer/src/components/frame/RightSidebarContent.vue → src/renderer/src/components/work-contexts/WorkContextBrief.vue
+src/renderer/src/components/frame/SidePanel.vue → src/renderer/src/components/work-contexts/WorkContextsPanel.vue
+src/renderer/src/components/search/AppSearch.vue → src/renderer/src/composables/use-investigation.ts
+src/renderer/src/composables/use-environment-followers.ts → src/renderer/src/stores/work-context-assignments.ts
+src/renderer/src/composables/use-environment-followers.ts → src/renderer/src/stores/work-context-deletion.ts
+src/renderer/src/composables/use-environment-followers.ts → src/renderer/src/stores/work-context-derivations.ts
+src/renderer/src/composables/use-environment-followers.ts → src/renderer/src/stores/work-context-events.ts
+src/renderer/src/composables/use-environment-followers.ts → src/renderer/src/stores/work-context-exchange-reconcile.ts
+src/renderer/src/composables/use-environment-followers.ts → src/renderer/src/stores/work-context-exchange.ts
+src/renderer/src/composables/use-environment-followers.ts → src/renderer/src/stores/work-context-lifecycle.ts
+src/renderer/src/composables/use-environment-followers.ts → src/renderer/src/stores/work-context-sessions.ts
+src/renderer/src/composables/use-environment-followers.ts → src/renderer/src/stores/work-context-sources.ts
+src/renderer/src/composables/use-environment-followers.ts → src/renderer/src/stores/work-context-structure.ts
+src/renderer/src/composables/use-environment-followers.ts → src/renderer/src/stores/work-context-suggestions.ts
+src/renderer/src/composables/use-environment-followers.ts → src/renderer/src/stores/work-context-versions.ts
+src/renderer/src/composables/use-environment-followers.ts → src/renderer/src/stores/work-contexts.ts
+src/renderer/src/composables/use-environment-lifecycle.ts → src/renderer/src/stores/personal-target.ts
+src/renderer/src/composables/use-page-exists.ts → src/renderer/src/stores/work-contexts.ts

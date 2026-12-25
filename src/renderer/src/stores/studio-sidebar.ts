@@ -6,6 +6,7 @@ import { studioSidebar } from '../frame/studio-sidebar-follow'
 import { useBrowserTabsStore } from './browser-tabs'
 import { useSessionsStore } from './sessions'
 import { useStudioStore } from './studio'
+import { useSessionPanesStore } from './session-panes'
 import { isReadOnly, useTerminalsStore } from './terminals'
 import { useViewStore } from './view'
 import { useViewPanesStore } from './view-panes'
@@ -23,6 +24,7 @@ export const useStudioSidebarStore = defineStore('studioSidebar', () => {
   const studio = useStudioStore()
   const sessions = useSessionsStore()
   const terminals = useTerminalsStore()
+  const sessionPanes = useSessionPanesStore()
   const view = useViewStore()
   const viewPanes = useViewPanesStore()
   const following = ref(false)
@@ -64,7 +66,7 @@ export const useStudioSidebarStore = defineStore('studioSidebar', () => {
   /** „Im Feld öffnen“: Das Feld der Session wird aktiv; hängt sie in einem anderen Fenster, zeigt sich dieses. */
   function openInPane(): void {
     const now = state.value
-    if (now.kind === 'in-pane') void terminals.open(now.session.id)
+    if (now.kind === 'in-pane') void sessionPanes.open(now.session.id)
   }
 
   return { state, card, switches, stop, openInPane }

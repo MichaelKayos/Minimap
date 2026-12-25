@@ -41,6 +41,7 @@ const props = defineProps<{
   tokens?: RunTokens | undefined
   draftProvider?: NativeSnapshot['providerId'] | undefined
   catalog?: ReferenceCatalog | undefined
+  droppedPath: (data: DataTransfer | null) => string | undefined
 }>()
 const draft = useNativeChatStore().draftFor(props.sessionId)
 const slots = usePluginSlotsStore()

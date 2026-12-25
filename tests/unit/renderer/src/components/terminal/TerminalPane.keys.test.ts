@@ -3,7 +3,7 @@ import { flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import TerminalPane from '@src/renderer/src/components/terminal/TerminalPane.vue'
 import { appMenuCommands, appMenuKeys, type AppMenuCommandId } from '@src/shared/app-menu-commands'
-import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
+import { useSessionPanesStore } from '@src/renderer/src/stores/session-panes'
 import { sid } from '@tests/fakes/session-id'
 import { mountWithApp } from '@tests/unit/mount'
 import { openTerminal } from '@tests/fakes/terminal-id'
@@ -31,7 +31,7 @@ async function mountedOnWindows() {
     },
     attach: true
   })
-  await useTerminalsStore().open(sessionId)
+  await useSessionPanesStore().open(sessionId)
   // Unter Windows wartet das Terminal vor dem Anhängen kurz auf ein ruhiges Layout.
   await vi.advanceTimersByTimeAsync(200)
   expect(api.terminal.attach).toHaveBeenCalledOnce()

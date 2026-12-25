@@ -1,5 +1,5 @@
 import type { PaneId } from '../../../shared/pane'
-import { arrange, type Box } from '../sessions/split-view'
+import { arrange, type Box } from './split-view'
 import type { Content, Edge } from './layout'
 import { advance, viewOf, type Frame } from './main-view'
 import type { ViewEvent } from './view-reducer'

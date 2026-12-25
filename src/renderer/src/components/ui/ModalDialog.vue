@@ -8,24 +8,34 @@
  * Eine Rückfrage (`once`) wird genau einmal beantwortet: `answer` im Slot führt
  * nur die erste Antwort aus, und ein spätes `close` des Browsers zählt danach
  * nicht mehr. Mit `required` zählt auch das Verschwinden ohne Antwort als `close`.
+ *
+ * Beim Verschwinden geht der Fokus an das Element zurück, das ihn beim Öffnen hatte
+ * (oberflaechen-architektur/74); `:return-focus="false"` wählt das ab.
  */
 import { onBeforeUnmount, onMounted, useTemplateRef } from 'vue'
 import { useOverlay } from '../../composables/use-overlay'
 
-const props = defineProps<{
-  /** Die Dateisuche ist im Stapel eine Suche, kein Dialog. */
-  /** Eingebettet bleibt die Unterhaltung daneben bedienbar. */
-  docked?: boolean
-  kind?: 'dialog' | 'search'
-  /** Läuft etwas, schließt Esc nicht, und schließt der Browser ihn trotzdem, geht er wieder auf. */
-  busy?: boolean
-  /** Eine Rückfrage: `close` zählt als Antwort, danach zählt nichts mehr. */
-  once?: boolean
-  /** Verschwindet die Rückfrage unbeantwortet, zählt das als `close`. Gilt nur mit `once`. */
-  required?: boolean
-  /** Beim Verschwinden bekommt das Element den Fokus zurück, das ihn vorher hatte. */
-  returnFocus?: boolean
-}>()
+const props = withDefaults(
+  defineProps<{
+    /** Die Dateisuche ist im Stapel eine Suche, kein Dialog. */
+    /** Eingebettet bleibt die Unterhaltung daneben bedienbar. */
+    docked?: boolean
+    kind?: 'dialog' | 'search'
+    /** Läuft etwas, schließt Esc nicht, und schließt der Browser ihn trotzdem, geht er wieder auf. */
+    busy?: boolean
+    /** Eine Rückfrage: `close` zählt als Antwort, danach zählt nichts mehr. */
+    once?: boolean
+    /** Verschwindet die Rückfrage unbeantwortet, zählt das als `close`. Gilt nur mit `once`. */
+    required?: boolean
+    /**
+     * Beim Verschwinden bekommt das Element den Fokus zurück, das ihn beim Öffnen hatte. Das ist die Vorgabe;
+     * `false` nur, wenn der Aufrufer den Fokus selbst an eine andere Stelle setzt oder der Dialog eine Ansicht
+     * mit eigenen Tasten öffnet, während sein Auslöser sichtbar bleibt. Gelesen wird die Angabe erst beim Abbau.
+     */
+    returnFocus?: boolean
+  }>(),
+  { returnFocus: true }
+)
 const emit = defineEmits<{ close: [] }>()
 defineSlots<{
   /** `close` schließt wie Esc, `answer(run)` führt `run` aus, wenn noch nicht geantwortet wurde. */
@@ -71,6 +81,7 @@ onBeforeUnmount(() => {
   if (props.once && props.required) close()
   // Was danach noch kommt, etwa das `close` aus der Zeile unten, gilt nicht mehr.
   answered = true
+  // Aus dem Dokument genommen gäbe der Browser den Fokus nicht zurück, nur beim Schließen.
   if (props.returnFocus) dialog.value?.close()
 })
 </script>

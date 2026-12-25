@@ -1,17 +1,27 @@
 import { defineStore } from 'pinia'
-import { shallowRef } from 'vue'
+import { computed, shallowRef } from 'vue'
 import type { AccessDuration, AccessLevel, GrantLevel } from '../../../shared/agent-api/access'
 import type { PreGrantRow, WindowAccess } from '../../../shared/agent-api/access-overview'
 import { holderKey, type AccessHolder } from '../../../shared/agent-api/caller'
+import type { OpeningAction, SteerCaller } from '../../../shared/agent-api/steering'
 import { api } from '../app/api'
 import { followOnce } from '../composables/use-followers'
 import { errorText } from '../errors/readable-error'
 import { reportError } from '../errors/report-error'
+import type { View } from '../frame/view-history'
 
 const EMPTY: WindowAccess = { grants: [], requests: [] }
 
 /** Wo ein Fehlschlag steht: auf der Karte der Anfrage, unter der Liste der Zugriffe oder unter „Vorab erteilt“. */
 type AccessFailure = { where: 'request' | 'list' | 'pregrant'; text: string; holder?: string }
+
+/** Was ein Agent zeigen will, während der Nutzer arbeitet; `agent-steering` setzt ihn und nimmt ihn weg. */
+export interface Suggestion {
+  action: OpeningAction
+  caller: SteerCaller
+  /** Die Ansicht, als er kam: „Zurück“ gilt nur von dort. */
+  from: View
+}
 
 /**
  * Der Zugriff der Agenten-API in diesem Fenster (agenten-zugriff/17): erteilte Zugriffe und offene Anfragen seiner Umgebung,
@@ -23,6 +33,9 @@ export const useAgentAccessStore = defineStore('agent-access', () => {
   const preGrants = shallowRef<readonly PreGrantRow[]>([])
   /** Der letzte Fehlschlag, als Satz aus dem Katalog; der nächste Erfolg nimmt ihn weg. */
   const failure = shallowRef<AccessFailure>()
+  const suggestion = shallowRef<Suggestion>()
+  /** Wartet im Stapel des Fensters eine Anfrage oder ein Vorschlag auf den Nutzer? */
+  const waiting = computed(() => access.value.requests.length > 0 || !!suggestion.value)
   /** Die Zeilen „Vorab erteilt“ werden nur gelesen, solange der Abschnitt zu sehen ist. */
   let preGrantsShown = 0
 
@@ -76,6 +89,8 @@ export const useAgentAccessStore = defineStore('agent-access', () => {
     access,
     preGrants,
     failure,
+    suggestion,
+    waiting,
     follow,
     showPreGrants,
     grant: (holder: AccessHolder, level: GrantLevel, duration: AccessDuration) =>

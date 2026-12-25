@@ -4,7 +4,7 @@ import { parse } from 'valibot'
 import { mountWithApp } from '@tests/unit/mount'
 import { conversation } from '@src/shared/contract/native'
 import NativeChat from '@src/renderer/src/components/sessions/NativeChat.vue'
-import { startFileDrag } from '@src/renderer/src/explorer/file-drag'
+import { useDragStore } from '@src/renderer/src/stores/drag'
 import { useNativeChatStore } from '@src/renderer/src/stores/native-chat'
 import { useEnvironmentStore } from '@src/renderer/src/stores/environment'
 import { sid } from '@tests/fakes/session-id'
@@ -108,7 +108,7 @@ it('ersetzt nur den aktiven Suchtext, filtert und schließt bei Escape ohne Send
 it('nimmt interne Dateien nur einmal und liest externe Texte erst beim Senden', async () => {
   const { wrapper, api, field, type } = await setup()
   const data = new DataTransfer()
-  startFileDrag(data, '@src/main.ts', 'src/main.ts')
+  useDragStore().marks.startFileDrag(data, '@src/main.ts', 'src/main.ts')
   await wrapper.get('.history').trigger('drop', { dataTransfer: data })
   expect(wrapper.find('.remove-reference').exists()).toBe(false)
   for (let i = 0; i < 2; i++) await field.trigger('drop', { dataTransfer: data })
@@ -156,7 +156,7 @@ it('verweigert den gleichnamigen Dateipfad im anderen Worktree', async () => {
   const { wrapper, field } = await setup()
   await wrapper.setProps({ cwd: '/other' })
   const data = new DataTransfer()
-  startFileDrag(data, '@src/main.ts', 'src/main.ts')
+  useDragStore().marks.startFileDrag(data, '@src/main.ts', 'src/main.ts')
   await field.trigger('drop', { dataTransfer: data })
   expect(wrapper.find('.remove-reference').exists()).toBe(false)
   expect(wrapper.get('[role=alert]').text()).toContain('anderen Arbeitsordner')

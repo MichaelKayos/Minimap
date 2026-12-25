@@ -156,6 +156,8 @@ Ein Review aller Pläne der Tickets 19 und 22–35 fand Widersprüche zwischen d
 
 [Gemeinsamer Implementierungsplan und Reihenfolge](../architecture/specs/plugin-app-core.md) · [Architekturreview](../architecture/research/plugin-app-core/README.md)
 
+Der Plan [App-Rahmen als reine Hülle](../oberflaechen-architektur/specs/app-rahmen-als-huelle.md) (24.12.2026, Stufe design) schlägt vor, dass auch die festen Kernbereiche sich über `definePlugin` anmelden und Ansichten ein Register mit Typ-ID bekommen. Er schärft Q11 und berührt Ticket 38; beschlossen ist davon erst, was dort unter „Entscheidungen“ steht.
+
 - [42 · Live-Ereignisse beim Nachlesen einmal zustellen](issues/42-nachlesen-ohne-verlust.md)
 - [43 · Abonnement nach einem Transportfehler erneut anmelden](issues/43-abonnement-neuversuch.md)
 - [44 · Pflichtprüfungen beim Hostwechsel erhalten](issues/44-pflichtpruefung-hostwechsel.md)

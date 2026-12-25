@@ -1,0 +1,3 @@
+Zeilen: 2
+src/renderer/src/components/frame/MainPages.vue → src/renderer/src/components/costs/CostsPage.vue
+src/renderer/src/composables/use-page-exists.ts → src/renderer/src/stores/costs.ts

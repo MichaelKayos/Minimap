@@ -1,4 +1,3 @@
-import { startFileDrag } from './file-drag'
 import { clickOutcome } from './explorer-view'
 import { measureAfterPaint } from '../util/performance'
 /** Was hier von einer Zeile des Baums zählt (ein Eintrag, kein Hinweis). */
@@ -37,6 +36,8 @@ interface PointerServices {
   showFile: (path: string) => Promise<boolean>
   /** Die Datei ist geöffnet (`emit('open-file')`). */
   opened: (path: string) => void
+  /** Merkt sich den Zug und legt seine Marke in die Daten (`useDragStore().marks`). */
+  startFileDrag: (data: DataTransfer, mention: string, path: string, kind: 'file' | 'folder') => void
   /** Eine Datei zieht in die Randzonen (`useDragStore().fileDragStarted`). */
   fileDragStarted: (path: string) => void
 }
@@ -84,7 +85,7 @@ export function explorerPointer<Row extends PointerRow>(inputs: PointerInputs<Ro
   function dragStarted(event: DragEvent, row: Row): void {
     const mention = inputs.mention(row)
     if (mention === undefined || !event.dataTransfer) return event.preventDefault()
-    startFileDrag(event.dataTransfer, mention, row.path, row.kind)
+    services.startFileDrag(event.dataTransfer, mention, row.path, row.kind)
     // Ein Ordner und eine Datei, die schon in einem Feld steht (app-rahmen/39), gehen nur
     // als `@pfad` ins Terminal: keine Randzonen.
     if (row.kind === 'file' && !inputs.inField(row)) services.fileDragStarted(row.path)

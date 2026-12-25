@@ -1,5 +1,4 @@
 import { ref, watch } from 'vue'
-import { droppedTarget } from '../explorer/file-drag'
 import { useDragStore } from '../stores/drag'
 
 /** In der Mitte greift das normale Öffnen, an den Randzonen deren genaue Platzierung. */
@@ -32,7 +31,7 @@ export function useWorkspaceSidebarDrop() {
   function drop(event: DragEvent): void {
     if (!drag.fromSidebar || event.defaultPrevented) return
     event.preventDefault()
-    drag.dropFromSidebar(droppedTarget(event.dataTransfer))
+    drag.dropFromSidebar(drag.marks.droppedTarget(event.dataTransfer))
   }
 
   return { hovered, over, leave, drop }

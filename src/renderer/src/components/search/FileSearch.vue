@@ -2,7 +2,7 @@
 import { measureAfterPaint } from '../../util/performance'
 import { computed, ref, useTemplateRef, watch } from 'vue'
 import { MAX_SEARCH_FILES } from '../../../../shared/explorer'
-import { queryPieces } from '../../explorer/fuzzy'
+import { queryPieces } from '../../util/fuzzy'
 import { useFileFeed } from '../../composables/use-file-feed'
 import { currentLocale, useMessages } from '../../composables/use-i18n'
 import { visibleName } from '../../terminal/mention'

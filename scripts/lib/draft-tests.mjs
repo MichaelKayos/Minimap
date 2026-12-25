@@ -2,7 +2,7 @@
 // --changed` folgt den Importen. Was kein Modul ist (CSS, JSON, Fixtures) oder ein Test als Programm startet
 // (scripts/), findet es nicht; dafür zählen die Tests, deren Text die Datei nennt, und für Doku,
 // Skills, Tickets und Workflows die Tests aus doc-readers.mjs. Einen Test, der Quelltext unter src/ als Text liest,
-// findet nichts davon: Er läuft im bereiten Pull Request, wie die Regeltests außer den vier aus check:push.
+// findet nichts davon: Er läuft im bereiten Pull Request, wie die Regeltests außer den sechs aus check:push.
 import { join } from 'node:path'
 import { RULE_TESTS } from './check-push.mjs'
 import { docReaders, namedReaders } from './doc-readers.mjs'

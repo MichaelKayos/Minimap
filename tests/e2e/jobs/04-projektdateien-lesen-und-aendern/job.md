@@ -117,6 +117,8 @@ Datei: `canvas-bearbeiten.e2e.mjs`
 7. Rechtsklick, „Als Vorlage sichern …“, „Ablauf“ → unter „Vorlagen“.
 8. Rechtsklick, „Verwenden …“, „Zweite“ → der Editor mit dem Strich.
 9. Beide Dateien haben denselben Strich.
+10. Plus der Seitenleiste, Esc → der Fokus steht wieder auf dem Plus.
+11. Plus der Seitenleiste, „Dritte“, P → der Stift ist an, ohne Klick auf die Fläche.
 
 ## 4. Dateien löschen
 

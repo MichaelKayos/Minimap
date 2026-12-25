@@ -1,0 +1,15 @@
+Zeilen: 14
+src/renderer/src/components/agent-inbox/InboxChatActions.vue → src/renderer/src/stores/dialogs.ts
+src/renderer/src/components/agent-inbox/InboxDeliveryLimits.vue → src/renderer/src/stores/dialogs.ts
+src/renderer/src/components/agent-inbox/InboxNewChat.vue → src/renderer/src/stores/dialogs.ts
+src/renderer/src/components/agent-inbox/SidebarInboxList.vue → src/renderer/src/stores/view.ts
+src/renderer/src/composables/use-inbox-chat-actions.ts → src/renderer/src/stores/dialogs.ts
+src/renderer/src/composables/use-inbox-frame.ts → src/renderer/src/stores/recent-items.ts
+src/renderer/src/composables/use-inbox-new-chat.ts → src/renderer/src/stores/dialogs.ts
+src/renderer/src/composables/use-inbox-pause.ts → src/renderer/src/stores/dialogs.ts
+src/renderer/src/composables/use-inbox-search-key.ts → src/renderer/src/stores/view.ts
+src/renderer/src/composables/use-inbox-search-sources.ts → src/renderer/src/stores/drawer.ts
+src/renderer/src/composables/use-inbox-sidebar.ts → src/renderer/src/stores/drag.ts
+src/renderer/src/composables/use-inbox-sidebar.ts → src/renderer/src/stores/drawer.ts
+src/renderer/src/stores/inbox-attention.ts → src/renderer/src/stores/view.ts
+src/renderer/src/stores/inbox-chat-open.ts → src/renderer/src/stores/view.ts

@@ -2,7 +2,7 @@ import { xterm } from './terminal-pane.testutil'
 import { flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import TerminalPane from '@src/renderer/src/components/terminal/TerminalPane.vue'
-import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
+import { useSessionPanesStore } from '@src/renderer/src/stores/session-panes'
 import { sid } from '@tests/fakes/session-id'
 import { mountWithApp } from '@tests/unit/mount'
 import { openTerminal } from '@tests/fakes/terminal-id'
@@ -25,7 +25,7 @@ it('zeigt bei Strg+V ohne Einfügbares „Nichts zum Einfügen“, schickt nicht
     attach: true
   })
   try {
-    await useTerminalsStore().open(sid('a'))
+    await useSessionPanesStore().open(sid('a'))
     await flushPromises()
     const terminal = xterm.instances[0]!
     api.clipboard.readPaste.mockResolvedValueOnce({ kind: 'nothing' })
@@ -61,7 +61,7 @@ describe('Einfügen und Rechtsklick unter Windows', () => {
       },
       attach: true
     })
-    await useTerminalsStore().open(sessionId)
+    await useSessionPanesStore().open(sessionId)
     // Unter Windows wartet das Terminal vor dem Anhängen kurz auf ein ruhiges Layout.
     await vi.advanceTimersByTimeAsync(200)
     const connection = api.terminal.attach.mock.calls[0]![0].connection!

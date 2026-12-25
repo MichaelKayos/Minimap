@@ -10,20 +10,20 @@
 import type { Follower } from './use-followers'
 import { followOnce } from './use-followers'
 import { useRecentItemsStore } from '../stores/recent-items'
-import { useTerminalsStore } from '../stores/terminals'
+import { useSessionPanesStore } from '../stores/session-panes'
 import { useViewOpenStore } from '../stores/view-open'
 import { useWorkflowNavigationStore } from '../stores/workflow-navigation'
 import { useWorkflowStateStore } from '../stores/workflow-state'
 
 export function recentOpensFollower(): Follower {
   const recent = useRecentItemsStore()
-  const terminals = useTerminalsStore()
+  const sessionPanes = useSessionPanesStore()
   const viewOpen = useViewOpenStore()
   const navigation = useWorkflowNavigationStore()
   const state = useWorkflowStateStore()
   return {
     follow: followOnce(() => [
-      terminals.$onAction((action) => {
+      sessionPanes.$onAction((action) => {
         if (action.name === 'openSession' || action.name === 'switchSession') {
           recent.note('session', action.args[0].id)
         } else if (action.name === 'openSessionAt' || action.name === 'openSessionInto') {

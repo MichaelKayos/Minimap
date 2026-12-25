@@ -4,7 +4,7 @@ import { fakeApi } from '../../../api-module'
 import type { FakeApi } from '../../../fake-api'
 import { useDialogsStore } from '@src/renderer/src/stores/dialogs'
 import { useEntryMenuStore } from '@src/renderer/src/stores/entry-menu'
-import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
+import { useSessionPanesStore } from '@src/renderer/src/stores/session-panes'
 import { useViewStore } from '@src/renderer/src/stores/view'
 import { useViewTabsStore } from '@src/renderer/src/stores/view-tabs'
 import { sid } from '@tests/fakes/session-id'
@@ -14,7 +14,7 @@ import { sid } from '@tests/fakes/session-id'
 /** Die Fake-API dieses Tests (`tests/unit/setup-dom.ts` legt je Test eine frische an). */
 let api: FakeApi
 
-let store: ReturnType<typeof useTerminalsStore>
+let sessionPanes: ReturnType<typeof useSessionPanesStore>
 let dialogs: ReturnType<typeof useDialogsStore>
 let entryMenu: ReturnType<typeof useEntryMenuStore>
 let mainView: ReturnType<typeof useViewStore>
@@ -24,7 +24,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   api.terminal.showElsewhere.mockResolvedValue(false)
   setActivePinia(createPinia())
-  store = useTerminalsStore()
+  sessionPanes = useSessionPanesStore()
   dialogs = useDialogsStore()
   entryMenu = useEntryMenuStore()
   mainView = useViewStore()
@@ -92,7 +92,7 @@ describe('Rechtsklick-Menü eines Eintrags: Einfügen und Daneben öffnen', () =
 
   it('fügt beim Wählen nichts ein, wenn das Terminal inzwischen keine Eingaben mehr annimmt', async () => {
     entryMenu.follow()
-    await store.open(sid('a'))
+    await sessionPanes.open(sid('a'))
     const insert = vi.fn()
     entryMenu.setInsertable(sid('a'), insert)
     entryMenu.showEntryMenu('README.md', '@README.md', true)
@@ -112,7 +112,7 @@ describe('Rechtsklick-Menü eines Eintrags: Einfügen und Daneben öffnen', () =
 
   it('reicht „Rechts daneben öffnen“ und „Darunter öffnen“ durch: die Datei im neuen, aktiven Feld (app-rahmen/38)', async () => {
     entryMenu.follow()
-    await store.open(sid('a'))
+    await sessionPanes.open(sid('a'))
     entryMenu.showEntryMenu('src', '@src', false)
     expect(api.explorer.showMenu).toHaveBeenLastCalledWith(
       expect.objectContaining({ path: 'src', canOpenBeside: false })
@@ -149,7 +149,7 @@ describe('Rechtsklick-Menü eines Eintrags: Einfügen und Daneben öffnen', () =
   // Verweise nach außen und Namen, die claude nicht richtig läse, haben keine Erwähnung (testing/42).
   it('sperrt Einfügen für einen Eintrag ohne Erwähnung, auch mit bedienbarem Terminal', async () => {
     entryMenu.follow()
-    await store.open(sid('a'))
+    await sessionPanes.open(sid('a'))
     const insert = vi.fn()
     entryMenu.setInsertable(sid('a'), insert)
     entryMenu.showEntryMenu('nach-draussen.json', undefined, true)

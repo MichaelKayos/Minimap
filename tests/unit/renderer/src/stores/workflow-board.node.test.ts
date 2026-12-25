@@ -6,7 +6,7 @@ import type { SessionTemplate } from '@src/shared/workflow/templates'
 import { feature, session, snapshot, ticket as buildTicket } from '../../../builders'
 import { fakeApi } from '../../../api-module'
 import { useSessionsStore } from '@src/renderer/src/stores/sessions'
-import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
+import { useSessionPanesStore } from '@src/renderer/src/stores/session-panes'
 import { useNewSessionStore } from '@src/renderer/src/stores/new-session'
 import { useNoticesStore } from '@src/renderer/src/stores/notices'
 import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
@@ -390,7 +390,7 @@ describe('Rückfrage bei laufender Session (session-templates/11)', () => {
   let opened: ReturnType<typeof vi.fn>
 
   beforeEach(() => {
-    opened = vi.spyOn(useTerminalsStore(), 'openSession').mockResolvedValue() as unknown as ReturnType<typeof vi.fn>
+    opened = vi.spyOn(useSessionPanesStore(), 'openSession').mockResolvedValue() as unknown as ReturnType<typeof vi.fn>
     useSessionsStore().sessions = [
       session({ id: 'frei', status: 'free', location: 'app' }),
       session({ id: 'vorbei', status: 'ended', location: 'nowhere' })

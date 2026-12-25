@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 import type { EntryRow } from '@src/renderer/src/composables/use-explorer-keys'
+import { createDragMarks } from '@src/renderer/src/frame/drag-data'
 import { explorerPointer } from '@src/renderer/src/explorer/explorer-pointer'
 
 beforeEach(() => vi.stubGlobal('requestAnimationFrame', () => 0))
@@ -20,6 +21,7 @@ function setup(options: { shown?: boolean; inField?: boolean; mention?: string |
     toggle: vi.fn(),
     showFile: vi.fn(async () => options.shown ?? true),
     opened: vi.fn(),
+    startFileDrag: createDragMarks().startFileDrag,
     fileDragStarted: vi.fn()
   }
   const pointer = explorerPointer(

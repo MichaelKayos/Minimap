@@ -18,5 +18,5 @@ Ausprobieren:
 
 ```sh
 node .claude/skills/explain-system/diagrams.mjs docs <id>
-node .claude/skills/explain-system/diagrams.mjs story docs/diagramme/minimap.diagrams.json --out dist/diagramme
+node .claude/skills/explain-system/diagrams.mjs story docs/diagramme/minimap.diagrams.json --out artifacts/diagramme
 ```

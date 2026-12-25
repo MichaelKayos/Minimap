@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { session } from '@tests/unit/builders'
+import { createDragMarks } from '@src/renderer/src/frame/drag-data'
 import { usePickerChoice } from '@src/renderer/src/composables/use-picker-choice'
 
 const free = session({ id: 'frei' })
@@ -7,6 +8,7 @@ const busy = session({ id: 'belegt' })
 
 function setup(into = false) {
   const actions = {
+    marks: createDragMarks(),
     sessionDragStarted: vi.fn(),
     chooseNewAtEdge: vi.fn(),
     chooseShellAtEdge: vi.fn(),

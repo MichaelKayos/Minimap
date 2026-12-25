@@ -4,6 +4,7 @@ import { fakeApi } from '../../../api-module'
 import type { FakeApi } from '../../../fake-api'
 import type { TerminalExit } from '@src/shared/terminal'
 import { RECONNECT_AGAIN_AFTER_MS } from '@src/renderer/src/sessions/reconnect'
+import { useSessionPanesStore } from '@src/renderer/src/stores/session-panes'
 import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
 import { useNoticesStore } from '@src/renderer/src/stores/notices'
 import { titleOf } from '@src/renderer/src/sessions/status'
@@ -19,6 +20,7 @@ beforeEach(() => {
 })
 
 let store: ReturnType<typeof useTerminalsStore>
+let sessionPanes: ReturnType<typeof useSessionPanesStore>
 let notices: ReturnType<typeof useNoticesStore>
 let exit: (exit: TerminalExit) => void
 beforeEach(() => {
@@ -26,6 +28,7 @@ beforeEach(() => {
   api.terminal.showElsewhere.mockResolvedValue(false)
   setActivePinia(createPinia())
   store = useTerminalsStore()
+  sessionPanes = useSessionPanesStore()
   notices = useNoticesStore()
   store.follow()
   exit = api.terminal.onExit.mock.calls[0]![0] as typeof exit
@@ -83,7 +86,7 @@ describe('Ende eines Terminals und „Neu verbinden“ (infrastructure/27)', () 
   it('endet die Session im Vollbild von selbst, sagt ein Hinweis, warum die Ansicht wechselte; sonst nicht', async () => {
     exit(exited(sid('b'), 0))
     expect(notices.notice).toBeUndefined()
-    await store.open(sid('a'))
+    await sessionPanes.open(sid('a'))
     exit(exited(sid('a'), 0))
     expect(store.openIds).toEqual([])
     expect(notices.notice?.text).toBe(messagesFor('de').environment.terminal.endedHere(titleOf(undefined)))

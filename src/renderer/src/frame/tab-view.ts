@@ -5,7 +5,8 @@
  */
 import { paneIdOf, type PaneId } from '../../../shared/pane'
 import * as layouts from './layout'
-import type { Layout, Pane } from './layout'
+import type { Content, Layout, Pane } from './layout'
+import { paneShowing } from './pane-showing'
 import { inLayout, layoutOf, next, type ViewEvent } from './view-reducer'
 import type { View } from './view-history'
 
@@ -32,6 +33,15 @@ export function apply(frame: TabFrame, event: ViewEvent): TabFrame {
   const after = next(current.view, event, paneIdOf(current.paneCount + 1))
   if (after !== current.view) return settle({ ...current, paneCount: current.paneCount + 1 }, after)
   return current.maximized === frame.maximized ? frame : current
+}
+
+/** Steht `content` nur unter dem Overlay des Tabs, zeigt er wieder, was darunter steht. */
+export function uncovered(tab: TabFrame, content: Content): TabFrame {
+  const view = tab.view
+  const under = view.kind === 'open' ? view.overlay?.under : undefined
+  const shown = layoutOf(view)
+  const hidden = !shown || !paneShowing(shown, content)
+  return under && hidden ? settle(tab, under) : tab
 }
 
 /**

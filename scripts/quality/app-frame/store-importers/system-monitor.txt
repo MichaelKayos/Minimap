@@ -1,0 +1,2 @@
+Zeilen: 1
+src/renderer/src/components/system-monitor/SidebarMonitorOutline.vue → src/renderer/src/stores/view.ts
