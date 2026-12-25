@@ -2,6 +2,10 @@
 
 Stand 22.12.2026 · [Bereich](../spec.md) · [Prüfwege im Clickdummy](../../projektkarte/prototype/projektkarte/README.md)
 
+## Nächstes Inkrement nach #317 und #280
+
+[Quellnavigation im Inventar](quellnavigation.md) beginnt mit 15 auf 565b2ce70. Erst die Anmeldung des konkreten Verbrauchers der richtigen Fassung zuordnen, dann die Prüfung auf weitere Quellen in 27 und 28 erweitern. #280 ist integriert. Für 33–35 und 62 die konkrete Rechteprüfung und den gemeinsamen Katalog auf dieser Basis prüfen. Eine Anbindung privater Modelloperationen ist weiterhin offen.
+
 ## Aktueller Implementierungsplan nach #292
 
 [Abgleich aller 36 Restaufträge und 21 fremden PRs](../research/abgleich-317.md) auf main `a389db1d1`. Die folgenden älteren Abholproben dokumentieren frühere Stände. Bei Abweichungen gilt diese Reihenfolge zusammen mit den direkten Sperren in den Ticketdateien.
