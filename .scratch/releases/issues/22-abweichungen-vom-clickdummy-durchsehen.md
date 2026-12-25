@@ -10,13 +10,15 @@ Plan: [Releases](../spec.md) · Entscheidungen D24, D29 bis D32
 
 **Status:** ready-for-human — der Nutzer sieht die Liste durch
 
-Ohne Entscheidung des Nutzers weicht ab:
+Am 2026-12-25 am Code des Clickdummys (`prototype/releases-ansicht/`) und der App geprüft; ohne Entscheidung des Nutzers weicht ab:
 
-- Release Notes: Die Zeile „Entwurf · aus n erledigten Tickets · Datei“ über dem Text fehlt; ein abgesagtes Release ohne Abschnitt zeigt „Keine Release Notes“.
-- Bahn: kein „in 22 Tagen“ neben dem Zieldatum (nur ein überschrittenes Datum steht da), langes Datum statt `15.01.2027`.
-- Karten: „3 von 7 Tickets erledigt“ statt „11 offen, davon 2 blockiert“; keine Schraffur für den blockierten Anteil.
-- Seite: Name und Zieldatum sind Felder; Risiken stehen mit ihren Tickets statt als „Offen im Umfang“.
-- Diff: nennt den Dateinamen statt des Pfads.
+- Release Notes: Die Zeile „aus n Tickets · Datei“ über dem Text (`ReleaseSeite.vue` im Clickdummy) fehlt in `ReleaseNotes.vue`.
+- Zieldatum: Der Clickdummy nennt „heute“, „morgen“, „in n Tagen“; die App nennt nur ein überschrittenes Datum („überfällig seit n Tagen“).
+- Fortschrittsbalken: Der Clickdummy schraffiert den blockierten Anteil; die App nicht.
+- Seite: Der Clickdummy überschreibt die Liste mit „Offen im Umfang“, die App mit „Risiken“.
+- Diff: Der Clickdummy nennt den Pfad (`.scratch/releases/plan/0.3.0.md`), die App den Dateinamen.
+
+Die Liste ist nicht vollständig; wer das Ticket bearbeitet, legt beide Fassungen nebeneinander.
 
 ## Abnahmekriterien
 

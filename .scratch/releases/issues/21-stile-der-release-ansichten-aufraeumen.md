@@ -6,7 +6,7 @@
 
 **Status:** needs-triage
 
-`quality:change` nennt auf dem Stand von PR 284 35 nicht blockierende Hinweise unter `src/renderer/src/components/workflow/releases/`: wiederholte Deklarationsblöcke (unter anderem `ReleaseLane.vue`, `ProgressBar.vue`, `InvalidReleases.vue`), tiefe Selektoren (`ClosedReleases.vue`, `plan-item.css`) und ungenutzte Klassen in `scoped`-Stilen. Vorgehen wie im Skill `design-system-audit`: allgemeine Regeln nach `src/renderer/src/styles/`, geprüft über berechnete Stile.
+Die Komponenten unter `src/renderer/src/components/workflow/releases/` sind in vier Durchgängen entstanden; ihre `scoped`-Stile wurden nie als Ganzes durchgesehen. Zahl und Stellen der Hinweise sind zuerst zu erheben (fallow, Durchsicht), sie stehen noch nicht fest. Vorgehen wie im Skill `design-system-audit`: allgemeine Regeln nach `src/renderer/src/styles/`, geprüft über berechnete Stile.
 
 ## Abnahmekriterien
 

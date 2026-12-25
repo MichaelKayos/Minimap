@@ -20,9 +20,11 @@ Schreiben ändert nur, was sich ändert (Festlegung 9): Ein Eintrag, den Minimap
 
 ## Schritte zum Nachstellen
 
-1. In einer Release-Datei unter `scope` einen Eintrag ohne `kind` von Hand ergänzen.
+1. In einer Release-Datei unter `scope` von Hand einen Eintrag mit unbekannter Art ergänzen, zum Beispiel `- meilenstein: m1`.
 2. In Minimap ein Feature in dieses Release ziehen und „Speichern …“ wählen.
-3. Der Diff zeigt, dass der Eintrag von Hand entfernt wird; nach dem Speichern fehlt er.
+3. Nach dem Speichern fehlt der Eintrag von Hand.
+
+Nachgestellt am 2026-12-25 für `scope` am Kern: `changedRelease` (`src/shared/releases/write.ts`) schreibt die Liste aus den gelesenen Einträgen neu, die Datei gilt vorher als teilweise ungültig (`invalid-entry`), danach fehlt der Eintrag. Für `criteria` und `follow_ups` und für den Weg durch die Oberfläche ist es nicht nachgestellt.
 
 ## Abnahmekriterien
 

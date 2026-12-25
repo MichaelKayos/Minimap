@@ -232,7 +232,7 @@ Vorschlag vom 2026-12-25 nach dem Merge des ersten Inkrements; der Nutzer hat ih
 
 - **D33 Release am Ticket (Vorschlag).** Die Karte auf dem Board und die Ticketdetails nennen das Release eines Tickets: offene mit Version als Plakette, veröffentlichte als „ausgeliefert in 0.1.0“. Die Zuordnung wird aus den Release-Dateien gelesen, über das Ticket selbst, sein Feature oder dessen Epic; Tickets und `spec.md` bekommen weiter kein Feld (D3). Aus den Ticketdetails lässt sich ein Ticket in ein offenes Release einplanen oder herausnehmen, mit Diff vor dem Schreiben (D8); das Board lässt sich nach einem offenen Release filtern. Nicht vorgeschlagen: ein Feld im Ticket; Einplanen von der Karte aus per Ziehen.
 
-Daneben stehen Tickets für den Nachschliff des ersten Inkrements (14 bis 22): Grenzen, die beim Bau und in den Gegenlesungen aufgefallen sind, und Stellen, die der Nutzer noch entscheidet (18, 19, 22).
+Daneben stehen Tickets für den Nachschliff des ersten Inkrements (14 bis 22): Grenzen, die beim Bau und in den Gegenlesungen aufgefallen sind, und Stellen, die der Nutzer noch entscheidet (18, 19, 22). Ticket 21 räumt nur Stile auf und nennt deshalb keine Anforderung. Festlegung 11 sagt seither wie der Code, dass der Abschnitt der Release Notes auch an einer Überschrift höherer Ebene endet.
 
 ## Offen für später
 
@@ -260,7 +260,7 @@ Daneben stehen Tickets für den Nachschliff des ersten Inkrements (14 bis 22): G
 Nachschliff und nächstes Inkrement (Folge-PR):
 
 - [14](issues/14-veroeffentlichen-ziel-und-fehlende-eintraege.md) „Veröffentlichen …“: Ziel und fehlende Einträge
-- [15](issues/15-neues-ticket-mit-typ.md) „Neues Ticket …“ im Release mit Typ
+- [15](issues/15-neues-ticket-mit-beschreibung.md) „Neues Ticket …“ im Release mit Beschreibung
 - [16](issues/16-summen-im-backlog-der-planungsflaeche.md) Summen im Backlog der Planungsfläche
 - [17](issues/17-ungueltige-eintraege-bleiben-beim-schreiben.md) Ungültige Einträge einer Liste gehen beim Speichern verloren (Fehler)
 - [18](issues/18-bahnen-im-schmalen-feld.md) Bahnen im schmalen Feld (wartet auf den Nutzer)

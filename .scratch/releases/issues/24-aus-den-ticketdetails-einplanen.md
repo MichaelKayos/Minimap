@@ -12,7 +12,7 @@ Plan: [Releases](../spec.md) · Vorschlag D33; Entscheidungen D8, D10, D15, D16
 
 **Status:** needs-triage
 
-Nutzt die Änderung und den Diff der Planungsfläche (`S/planning.ts`, `ReleaseDiffDialog.vue`); geschrieben wird hier sofort nach dem Diff, nicht gesammelt, weil die Details keine Leiste „n Änderungen“ haben. Ein Ticket, das nur über sein Feature oder Epic im Release steht, lässt sich hier nicht herausnehmen; die Details nennen dann das Feature oder Epic.
+Nutzt die Änderung und den Diff der Planungsfläche (`src/shared/releases/planning.ts`, `ReleaseDiffDialog.vue`); geschrieben wird hier sofort nach dem Diff, nicht gesammelt, weil die Details keine Leiste „n Änderungen“ haben. Ein Ticket, das nur über sein Feature oder Epic im Release steht, lässt sich hier nicht herausnehmen; die Details nennen dann das Feature oder Epic.
 
 ## Abnahmekriterien
 

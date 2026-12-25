@@ -65,7 +65,7 @@ github:
 
 **Was:** Der Nachschliff der Release-Planung nach ihrem ersten Stand und der nächste Schritt: Karte und Ticketdetails nennen, in welchem Release ein Ticket steht, und von dort lässt es sich einplanen. Bisher sind es Tickets und der Plan, noch kein Code.
 
-**Nutzen:** Wer am Board arbeitet, sieht heute nicht, ob ein Ticket in ein Release gehört; dafür muss er in die Ansicht „Releases“ wechseln. Dazu kommen kleine Grenzen des ersten Stands, etwa das vorgewählte Ziel beim Veröffentlichen und Einträge von Hand, die beim Speichern verloren gehen.
+**Nutzen:** Wer am Board arbeitet, sieht heute nicht, ob ein Ticket in ein Release gehört; dafür muss er in die Ansicht „Releases“ wechseln. Dazu kommen kleine Grenzen des ersten Stands, etwa das vorgewählte Ziel beim Veröffentlichen und ein Eintrag von Hand mit unbekannter Art, der beim Speichern des Umfangs verloren geht (am Kern nachgestellt).
 
 **Outcome:** Annahme: Wer ein Ticket öffnet, weiß ohne Umweg, zu welcher Version es gehört. Wir erkennen es daran, dass die Planung von 0.1.0 ohne Wechsel zwischen Board und „Releases“ auskommt. Der Vorschlag D33 dazu wartet auf die Entscheidung des Nutzers.
 
@@ -74,7 +74,7 @@ github:
 ## Tickets
 
 - `.scratch/releases/issues/14-veroeffentlichen-ziel-und-fehlende-eintraege.md` · offen
-- `.scratch/releases/issues/15-neues-ticket-mit-typ.md` · offen
+- `.scratch/releases/issues/15-neues-ticket-mit-beschreibung.md` · offen
 - `.scratch/releases/issues/16-summen-im-backlog-der-planungsflaeche.md` · offen
 - `.scratch/releases/issues/17-ungueltige-eintraege-bleiben-beim-schreiben.md` · offen
 - `.scratch/releases/issues/18-bahnen-im-schmalen-feld.md` · offen

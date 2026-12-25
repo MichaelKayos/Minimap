@@ -10,7 +10,7 @@ Plan: [Releases](../spec.md) · Entscheidungen D4, D12, D14; Use Case UC4
 
 **Status:** needs-triage
 
-Die Bahnen und Karten nennen die Summen seit PR 284 (`countStates`, `ScopeStates.vue`), die Zeilen des Backlogs (`BacklogTreeRow.vue`) nur „n von m Tickets erledigt“.
+Die Bahnen und Karten nennen die Summen seit PR 284 (`ScopeStates` in `src/renderer/src/workflow/releases-view.ts`, `ScopeStates.vue`), die Zeilen des Backlogs (`BacklogTreeRow.vue`) nur den Fortschritt (`progressText`).
 
 ## Abnahmekriterien
 
