@@ -4,16 +4,16 @@ id: "pr-feature-whiteboards-bibliothek-d1f90b5"
 title: "Whiteboards: Kachelaktionen, Vorlagen ordnen und Bedienung im Editor"
 stage: "refinement"
 claim:
-  status: "claimed"
-  since: "2026-12-25T13:38:27.129Z"
+  status: "released"
+  since: null
 collaborators: []
 blocked_by: []
 arbeitsstand: null
 branch: "feature/whiteboards-bibliothek-und-editor"
 base: "main"
-worktree: ".claude/worktrees/whiteboards"
+worktree: null
 created_at: "2026-12-25T13:38:27.129Z"
-updated_at: "2026-12-25T13:45:57.752Z"
+updated_at: "2026-12-25T18:00:46.976Z"
 github:
   number: 379
   url: "https://github.com/MichaelKayos/Minimap/pull/379"
@@ -21,40 +21,38 @@ github:
   state: "open"
   draft: true
   author: "Luis85"
-  assignees:
-    - "Luis85"
+  assignees: []
   labels:
-    - "claimed"
     - "stage:refinement"
   milestone: null
-  head_sha: "bf3e64954db22a8edc73244de7ece828a80a4588"
+  head_sha: "8f6631349f08c455754bf6fa41ed3ffea6647d19"
   head_repository: "MichaelKayos/Minimap"
   cross_repository: false
   maintainer_can_modify: false
   mergeable: "mergeable"
-  merge_state: "unstable"
+  merge_state: "clean"
   auto_merge: false
   review_decision: null
   review_requests: []
   reviews: []
   checks:
-    passing: 0
+    passing: 2
     failing: 0
-    pending: 1
-    skipped: 1
+    pending: 0
+    skipped: 21
     failing_names: []
-  additions: 164
+  additions: 223
   deletions: 1
   changed_files: 10
-  commits: 1
+  commits: 2
   comments: 0
   closing_issues: []
   created_at: "2026-12-25T13:45:54Z"
-  updated_at: "2026-12-25T13:45:57Z"
+  updated_at: "2026-12-25T18:00:45Z"
   closed_at: null
   merged_at: null
   merged_by: null
-  synced_at: "2026-12-25T13:45:57.752Z"
+  synced_at: "2026-12-25T18:00:46.976Z"
 ---
 
 # Whiteboards: Kachelaktionen, Vorlagen ordnen und Bedienung im Editor
@@ -119,3 +117,9 @@ Noch nichts gebaut.
 <!-- minimap-pr: pr-feature-whiteboards-bibliothek-d1f90b5 -->
 
 ## Kommentare
+
+## Übergaben
+
+### 2026-12-25 · Luis85
+
+Freigegeben. Der Arbeitsstand ist gepusht (`8f6631349`), Stufe `refinement`; lokal liegt nichts mehr. Wer weitermacht, beginnt mit `claim-pr` und arbeitet zuerst `main` ein.
