@@ -4,8 +4,8 @@ id: "pr-feature-studio-inventar-quellen-6ae0976"
 title: "Studio – von der Laufzeit zur geprüften Quelle"
 stage: "in-development"
 claim:
-  status: "claimed"
-  since: "2026-12-23T00:02:36.333Z"
+  status: "released"
+  since: null
 collaborators: []
 blocked_by: []
 arbeitsstand: null
@@ -13,7 +13,7 @@ branch: "feature/studio-inventar-quellen"
 base: "main"
 worktree: null
 created_at: "2026-12-23T00:02:36.333Z"
-updated_at: "2026-12-23T00:05:01.422Z"
+updated_at: "2026-12-25T18:00:59.821Z"
 github:
   number: 331
   url: "https://github.com/MichaelKayos/Minimap/pull/331"
@@ -21,40 +21,38 @@ github:
   state: "open"
   draft: true
   author: "Luis85"
-  assignees:
-    - "Luis85"
+  assignees: []
   labels:
-    - "claimed"
     - "stage:in-development"
   milestone: null
-  head_sha: "2532545e20e304a476a1f4631abdbd6be1c2e3b3"
+  head_sha: "7879678e45cda6c119e8f4b0884caa77fbc27ae6"
   head_repository: "MichaelKayos/Minimap"
   cross_repository: false
   maintainer_can_modify: false
   mergeable: "mergeable"
-  merge_state: "unstable"
+  merge_state: "clean"
   auto_merge: false
   review_decision: null
   review_requests: []
   reviews: []
   checks:
-    passing: 1
+    passing: 11
     failing: 0
-    pending: 1
-    skipped: 24
+    pending: 0
+    skipped: 14
     failing_names: []
-  additions: 52
-  deletions: 0
-  changed_files: 1
-  commits: 1
+  additions: 153
+  deletions: 1
+  changed_files: 5
+  commits: 2
   comments: 0
   closing_issues: []
   created_at: "2026-12-23T00:03:36Z"
-  updated_at: "2026-12-23T00:03:38Z"
+  updated_at: "2026-12-25T18:00:58Z"
   closed_at: null
   merged_at: null
   merged_by: null
-  synced_at: "2026-12-23T00:05:01.422Z"
+  synced_at: "2026-12-25T18:00:59.821Z"
 ---
 
 # Studio – von der Laufzeit zur geprüften Quelle
@@ -90,3 +88,9 @@ Der Entwurf umfasst die Auswahl und Prüfung von Quellen. Projektweite Rekonstru
 <!-- minimap-pr: pr-feature-studio-inventar-quellen-6ae0976 -->
 
 ## Kommentare
+
+## Übergaben
+
+### 2026-12-25 · Luis85
+
+Freigegeben. Der Arbeitsstand ist gepusht (`7879678e4`), Stufe `in-development`; lokal liegt nichts mehr. Wer weitermacht, beginnt mit `claim-pr` und arbeitet zuerst `main` ein.
