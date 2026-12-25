@@ -4,16 +4,16 @@ id: "pr-feature-interaktionsseiten-1847ee5"
 title: "Interaktionsseiten: Antworten erreichen die Session auch ohne offenes Warten"
 stage: "ideation"
 claim:
-  status: "claimed"
-  since: "2026-12-23T17:36:49.396Z"
+  status: "released"
+  since: null
 collaborators: []
 blocked_by: []
 arbeitsstand: null
 branch: "feature/interaktionsseiten-antworten-zustellen"
 base: "main"
-worktree: ".claude/worktrees/feature-interaktionsseiten-antworten-zustellen"
+worktree: null
 created_at: "2026-12-23T17:36:49.396Z"
-updated_at: "2026-12-23T17:37:28.033Z"
+updated_at: "2026-12-25T18:00:53.124Z"
 github:
   number: 343
   url: "https://github.com/MichaelKayos/Minimap/pull/343"
@@ -21,40 +21,38 @@ github:
   state: "open"
   draft: true
   author: "Luis85"
-  assignees:
-    - "Luis85"
+  assignees: []
   labels:
-    - "claimed"
     - "stage:ideation"
   milestone: null
-  head_sha: "097c7049676bd7237b5d5811d5bf3564aaa90f67"
+  head_sha: "c980a36433a313f092e17bbef031955fe5489a02"
   head_repository: "MichaelKayos/Minimap"
   cross_repository: false
   maintainer_can_modify: false
   mergeable: "mergeable"
-  merge_state: "unstable"
+  merge_state: "clean"
   auto_merge: false
   review_decision: null
   review_requests: []
   reviews: []
   checks:
-    passing: 0
+    passing: 11
     failing: 0
-    pending: 2
+    pending: 0
     skipped: 14
     failing_names: []
-  additions: 65
+  additions: 107
   deletions: 0
   changed_files: 1
-  commits: 1
-  comments: 0
+  commits: 2
+  comments: 1
   closing_issues: []
   created_at: "2026-12-23T17:37:23Z"
-  updated_at: "2026-12-23T17:37:26Z"
+  updated_at: "2026-12-25T18:00:52Z"
   closed_at: null
   merged_at: null
   merged_by: null
-  synced_at: "2026-12-23T17:37:28.033Z"
+  synced_at: "2026-12-25T18:00:53.124Z"
 ---
 
 # Interaktionsseiten: Antworten erreichen die Session auch ohne offenes Warten
@@ -105,3 +103,13 @@ Noch kein Code. Voraussichtlich betroffen:
 <!-- minimap-pr: pr-feature-interaktionsseiten-1847ee5 -->
 
 ## Kommentare
+
+## Kommentare auf GitHub
+
+- 2026-12-24 · Luis85 · **Zielarchitektur, Entwurf (G5 offen).** Plan: [zielarchitektur.md](https://github.com/MichaelKayos/Minimap/blob/be69ac9 ([Link](https://github.com/MichaelKayos/Minimap/pull/343#issuecomment-8028427052))
+
+## Übergaben
+
+### 2026-12-25 · Luis85
+
+Freigegeben. Der Arbeitsstand ist gepusht (`c980a3643`), Stufe `ideation`; lokal liegt nichts mehr. Wer weitermacht, beginnt mit `claim-pr` und arbeitet zuerst `main` ein.
