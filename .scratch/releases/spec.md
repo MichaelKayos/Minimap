@@ -44,6 +44,7 @@ Aus den Use Cases der Release-Planung (UC1 bis UC11 unten) und aus D1 und D8. Di
 - **A10** · muss · Nachsehen, was ein Release enthielt, und was danach zu ihm gemeldet wurde · Quelle: UC10, D7, D27
 - **A11** · muss · Ein Ticket im Release anlegen, mit oder ohne Feature · Quelle: UC11, D17, D26
 - **A12** · muss · Jedes Release ist eine Markdown-Datei, die sich ohne Minimap lesen lässt; Minimap schreibt sie nur nach einem Diff · Quelle: D1, D8, ADR 0042
+- **A13** · soll · Am Ticket sehen, in welchem Release es steht, und es von dort einplanen · Quelle: „Offen für später“ 2, D33 (Vorschlag)
 
 ## Entscheidungen
 
@@ -77,7 +78,7 @@ Diese Punkte haben die Entscheidungen offen gelassen; sie sind hier festgelegt, 
 8. **Zwei Dateien beim Verschieben (D9).** Verschiebt „Veröffentlichen …“ Tickets in ein anderes Release, zeigt der Diff alle betroffenen Dateien. Vor dem Schreiben prüft Minimap den gelesenen Stand jeder Datei; hat sich eine geändert, schreibt es keine. Es schreibt erst die Ziel-Releases, zuletzt das veröffentlichte. Bricht es dazwischen ab, steht ein Ticket höchstens in zwei Releases, was D10 erlaubt.
 9. **Text und unbekannte Schlüssel bleiben.** Schreiben ändert nur die Felder, die sich ändern; Markdown-Text, unbekannte Schlüssel, Kommentare, Reihenfolge, BOM und Zeilenenden bleiben (wie bei `ENVIRONMENT.md`).
 10. **Form eines Freigabekriteriums (D23).** `criteria` im Frontmatter ist eine Liste von Einträgen mit `title` und entweder `ticket: "<bereich>/NN"` oder `done: true|false`. Mit Ticket kommt der Stand von dort: „erfüllt“, wenn es erledigt ist (Festlegung 3), sonst sein Stand als Wort wie im Umfang; ein Ticket, das es nicht gibt, heißt „nicht gefunden“ und zählt als nicht erfüllt. Ohne Ticket gilt `done`; fehlt es, ist das Kriterium offen. Abhaken schreibt nur dieses Feld, nach dem Diff (D8). Die Liste steht im Frontmatter und nicht als Checkliste im Text, damit sie wie die übrigen Felder gelesen (D11) und geschrieben (Festlegung 9) wird.
-11. **Release Notes im Text (D20).** Der Entwurf steht im Text der Release-Datei unter der Überschrift `## Release Notes`, bis zur nächsten Überschrift derselben Ebene. „Entwurf erzeugen“ schreibt den Abschnitt nach dem Diff, „Neu erzeugen …“ ersetzt nur ihn. Er listet die Titel der erledigten Tickets des Umfangs, nach dem Veröffentlichen die aus `shipped`: Tickets vom Typ `bug` unter „Behoben“, alle anderen unter „Neu“ (englisch „Fixed“, „New“), in der Sprache der App beim Erzeugen. Der Abschnitt ist danach freier Text; Minimap liest ihn nur, um ihn anzuzeigen.
+11. **Release Notes im Text (D20).** Der Entwurf steht im Text der Release-Datei unter der Überschrift `## Release Notes`, bis zur nächsten Überschrift derselben oder einer höheren Ebene. „Entwurf erzeugen“ schreibt den Abschnitt nach dem Diff, „Neu erzeugen …“ ersetzt nur ihn. Er listet die Titel der erledigten Tickets des Umfangs, nach dem Veröffentlichen die aus `shipped`: Tickets vom Typ `bug` unter „Behoben“, alle anderen unter „Neu“ (englisch „Fixed“, „New“), in der Sprache der App beim Erzeugen. Der Abschnitt ist danach freier Text; Minimap liest ihn nur, um ihn anzuzeigen.
 12. **Meldungen (D27).** `follow_ups` ist eine Liste von Ticket-Kennungen `<bereich>/NN` wie `shipped`. Neben dem Abschnitt der Release Notes (Festlegung 11) ist es das Einzige, das Minimap an einem veröffentlichten Release noch schreibt (D5, D9 bleiben für alles andere). Die Seite zeigt je Meldung Titel, Typ und Stand als Wort; ein Ticket, das es nicht gibt, heißt „nicht gefunden“.
 13. **Sammel-Feature (D26).** Minimap findet den Ordner über `imported_bucket: "without-feature"`, in jeder Sprache der App. Fehlt er, legt das erste „Neues Ticket …“ ohne Feature ihn an, mit dem Namen und der `spec.md`, die der Import schreibt. Er gehört zu keinem Epic.
 14. **Risiken (D18).** Die Seite eines offenen Releases nennt: Zieldatum überschritten (`planned_release_date` vor heute), blockierte Tickets (ein Ticket aus `Blocked by` ist nicht erledigt) und Tickets, die in zwei offenen Releases stehen (D10). Die Bahn nennt Datum und blockierte Tickets. „Nicht eingeplant“ ist kein Risiko eines Releases, sondern der Filter des Backlogs.
@@ -225,10 +226,18 @@ Ein Ticket, das über mehrere Einträge kommt, zählt einmal. Ein Eintrag, der a
 - Ein veröffentlichtes Release in der Oberfläche wieder öffnen (D9).
 - Ein eigener Ribbon-Bereich (D6).
 
+## Nächstes Inkrement: Release am Ticket
+
+Vorschlag vom 2026-12-25 nach dem Merge des ersten Inkrements; der Nutzer hat ihn noch nicht entschieden. Die Pipeline (D28, Ticket 13) wartet weiter, deshalb ist dies das nächste Inkrement, das sich bauen lässt.
+
+- **D33 Release am Ticket (Vorschlag).** Die Karte auf dem Board und die Ticketdetails nennen das Release eines Tickets: offene mit Version als Plakette, veröffentlichte als „ausgeliefert in 0.1.0“. Die Zuordnung wird aus den Release-Dateien gelesen, über das Ticket selbst, sein Feature oder dessen Epic; Tickets und `spec.md` bekommen weiter kein Feld (D3). Aus den Ticketdetails lässt sich ein Ticket in ein offenes Release einplanen oder herausnehmen, mit Diff vor dem Schreiben (D8); das Board lässt sich nach einem offenen Release filtern. Nicht vorgeschlagen: ein Feld im Ticket; Einplanen von der Karte aus per Ziehen.
+
+Daneben stehen Tickets für den Nachschliff des ersten Inkrements (14 bis 22): Grenzen, die beim Bau und in den Gegenlesungen aufgefallen sind, und Stellen, die der Nutzer noch entscheidet (18, 19, 22). Ticket 21 räumt nur Stile auf und nennt deshalb keine Anforderung. Festlegung 11 sagt seither wie der Code, dass der Abschnitt der Release Notes auch an einer Überschrift höherer Ebene endet.
+
 ## Offen für später
 
 1. **Anbindung an die Pipeline** (D28, Ticket 13): ob Tag und Commit des Release-Entwurfs in die Release-Datei kommen, und wie die App einen Workflow startet (heute liest und wiederholt sie nur Läufe eines Pull Requests).
-2. **Release am Ticket**: ob Board und Ticketdetails zeigen, in welchem Release ein Ticket steht.
+2. **Release am Ticket**: als nächstes Inkrement vorgeschlagen (D33, Tickets 23 bis 25).
 
 ## Tickets
 
@@ -247,3 +256,18 @@ Ein Ticket, das über mehrere Einträge kommt, zählt einmal. Ein Eintrag, der a
 - [12](issues/12-nachbeobachtung.md) Nachbeobachtung
 - [13](issues/13-pipeline.md) Pipeline (wartet auf `release-workflow/04`)
 - [06](issues/06-erstes-release-0-1-0.md) Erstes Release 0.1.0 aus `release/spec.md`
+
+Nachschliff und nächstes Inkrement (Folge-PR):
+
+- [14](issues/14-veroeffentlichen-ziel-und-fehlende-eintraege.md) „Veröffentlichen …“: Ziel und fehlende Einträge
+- [15](issues/15-neues-ticket-mit-beschreibung.md) „Neues Ticket …“ im Release mit Beschreibung
+- [16](issues/16-summen-im-backlog-der-planungsflaeche.md) Summen im Backlog der Planungsfläche
+- [17](issues/17-ungueltige-eintraege-bleiben-beim-schreiben.md) Ungültige Einträge einer Liste gehen beim Speichern verloren (Fehler)
+- [18](issues/18-bahnen-im-schmalen-feld.md) Bahnen im schmalen Feld (wartet auf den Nutzer)
+- [19](issues/19-freigabe-eines-veroeffentlichten-releases.md) Freigabe eines veröffentlichten Releases (wartet auf den Nutzer)
+- [20](issues/20-planungsflaeche-auf-touch-pruefen.md) Planungsfläche auf einem Touch-Gerät prüfen
+- [21](issues/21-stile-der-release-ansichten-aufraeumen.md) Stile der Release-Ansichten aufräumen
+- [22](issues/22-abweichungen-vom-clickdummy-durchsehen.md) Abweichungen vom Clickdummy durchsehen
+- [23](issues/23-release-an-karte-und-ticketdetails.md) Release an Karte und Ticketdetails
+- [24](issues/24-aus-den-ticketdetails-einplanen.md) Aus den Ticketdetails einplanen
+- [25](issues/25-board-nach-release-filtern.md) Board nach Release filtern
