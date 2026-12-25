@@ -4,16 +4,16 @@ id: "pr-feature-entwicklungsmetriken-im-274b883"
 title: "Entwicklungsmetriken im Produkt zeigen"
 stage: "refinement"
 claim:
-  status: "claimed"
-  since: "2026-12-22T20:03:55.964Z"
+  status: "released"
+  since: null
 collaborators: []
 blocked_by: []
 arbeitsstand: null
 branch: "feature/entwicklungsmetriken-im-produkt"
 base: "main"
-worktree: ".claude/worktrees/feature-entwicklungsmetriken"
+worktree: null
 created_at: "2026-12-22T20:03:55.964Z"
-updated_at: "2026-12-22T20:25:31.277Z"
+updated_at: "2026-12-25T18:01:06.442Z"
 github:
   number: 329
   url: "https://github.com/MichaelKayos/Minimap/pull/329"
@@ -21,40 +21,38 @@ github:
   state: "open"
   draft: true
   author: "Luis85"
-  assignees:
-    - "Luis85"
+  assignees: []
   labels:
-    - "claimed"
     - "stage:refinement"
   milestone: null
-  head_sha: "1b51c9cff8e9685909ba43af016431e6a4abea80"
+  head_sha: "4d44afc782b5f4dbb4cb4a69e8598ea5e004120f"
   head_repository: "MichaelKayos/Minimap"
   cross_repository: false
   maintainer_can_modify: false
   mergeable: "mergeable"
-  merge_state: "unstable"
+  merge_state: "clean"
   auto_merge: false
   review_decision: null
   review_requests: []
   reviews: []
   checks:
-    passing: 0
+    passing: 21
     failing: 0
-    pending: 2
-    skipped: 9
+    pending: 0
+    skipped: 12
     failing_names: []
-  additions: 1288
+  additions: 1330
   deletions: 4
   changed_files: 17
-  commits: 2
+  commits: 3
   comments: 0
   closing_issues: []
   created_at: "2026-12-22T20:25:26Z"
-  updated_at: "2026-12-22T20:25:29Z"
+  updated_at: "2026-12-25T18:01:04Z"
   closed_at: null
   merged_at: null
   merged_by: null
-  synced_at: "2026-12-22T20:25:31.277Z"
+  synced_at: "2026-12-25T18:01:06.442Z"
 ---
 
 # Entwicklungsmetriken im Produkt zeigen
@@ -97,3 +95,9 @@ Nutzer sehen die Entwicklungsmetriken ihres Projekts in Minimap, als eigene Kern
 <!-- minimap-pr: pr-feature-entwicklungsmetriken-im-274b883 -->
 
 ## Kommentare
+
+## Übergaben
+
+### 2026-12-25 · Luis85
+
+Freigegeben. Der Arbeitsstand ist gepusht (`4d44afc78`), Stufe `refinement`; lokal liegt nichts mehr. Wer weitermacht, beginnt mit `claim-pr` und arbeitet zuerst `main` ein.
