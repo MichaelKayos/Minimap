@@ -4,9 +4,9 @@
 
 **Type:** task
 
-**Blocked by:** 32, agenten-zugriff/14, agenten-zugriff/24, agenten-zugriff/26, agent-driven-interactions/69
+**Blocked by:** 32, agenten-zugriff/14, agenten-zugriff/24, agenten-zugriff/26, agent-driven-interactions/82
 
-**Status:** ready-for-agent — gegrillt am 23.12.2026 (S24 bis S33), wartet auf Fortschritt und Rückfragen im Katalog der Agenten-API (agenten-zugriff/24, agenten-zugriff/26) und auf die Vorlage „Fortschritt eines Laufs“ (agent-driven-interactions/69).
+**Status:** ready-for-agent — gegrillt am 23.12.2026 (S24 bis S33), wartet nur noch auf die Vorlage „Fortschritt eines Laufs“ (agent-driven-interactions/82).
 
 Plan: [workflows-als-skills](../specs/workflows-als-skills.md) · S6, S12, S18, S24 bis S33 · ADR 0034, ADR 0047
 
@@ -30,3 +30,5 @@ Plan: [workflows-als-skills](../specs/workflows-als-skills.md) · S6, S12, S18, 
 23.12.2026 · agenten-zugriff/14 ist mit #280 gemergt, der Katalog nennt aber nur `view.show`, `view.capture` und `view.windows`. Fortschritt und Rückfragen liegen noch im Server `minimap-interactions`; erst agenten-zugriff/24 (Operationen aus Kern-Erweiterungen) und agenten-zugriff/26 (Interaktionen als Operationen) bringen sie in den Katalog. Entscheidung des Nutzers: PR #297 bleibt bis dahin blockiert, der Abschnitt nennt keine Werkzeuge von `minimap-interactions`.
 
 23.12.2026 · Grilling (Nutzer): Entscheidungen S24 bis S33 im Plan. Das eine Kriterium ist in vier geteilt; die Vorlage „Fortschritt eines Laufs“ ist eigenes Ticket agent-driven-interactions/69, gebaut in PR #297 vor diesem. Kein Clickdummy (S33).
+
+25.12.2026 · agenten-zugriff/24 und agenten-zugriff/26 sind in `main`, Fortschritt und Rückfragen stehen als Operationen `interactions.*` im Katalog. PR #297 ist nicht mehr blockiert. Die Vorlage hat jetzt die Nummer agent-driven-interactions/82 (vorher 69, in `main` anders vergeben).

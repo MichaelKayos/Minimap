@@ -1,4 +1,4 @@
-# 69: Vorlage „Fortschritt eines Laufs“
+# 82: Vorlage „Fortschritt eines Laufs“
 
 **What to build:** Eine Standardvorlage der App, mit der ein Agent den Fortschritt eines Workflow-Laufs auf einer Interaktionsseite zeigt: die Schritte mit Zustandswort, der aktuelle Schritt und am Ende das Ergebnis. Der Abschnitt „Wenn Minimap läuft“ eines Workflow-Skills (workflows/33) legt sie je Lauf einmal an und aktualisiert sie.
 
@@ -26,3 +26,5 @@ Grilling zu workflows/33 vom 23.12.2026 (Nutzer): Der Katalog der Vorlagen (`src
   - Prüfung: review · `npm run live`: Bildschirmfoto der Seite in schmalem und breitem Fenster · manual
 
 ## Comments
+
+25.12.2026 · Von 69 auf 82 umnummeriert: 69 ist in `main` an „Layout des Systemkontexts als Clickdummy“ vergeben. agenten-zugriff/26 ist in `main`, das Ticket ist baubar.
