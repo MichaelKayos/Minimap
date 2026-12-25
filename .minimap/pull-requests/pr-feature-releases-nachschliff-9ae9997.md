@@ -4,16 +4,16 @@ id: "pr-feature-releases-nachschliff-9ae9997"
 title: "Releases: Nachschliff und Release am Ticket"
 stage: "refinement"
 claim:
-  status: "claimed"
-  since: "2026-12-25T16:48:08.832Z"
+  status: "released"
+  since: null
 collaborators: []
 blocked_by: []
 arbeitsstand: null
 branch: "feature/releases-nachschliff"
 base: "main"
-worktree: ".claude/worktrees/releases"
+worktree: null
 created_at: "2026-12-25T16:48:08.832Z"
-updated_at: "2026-12-25T16:54:03.122Z"
+updated_at: "2026-12-25T18:00:40.798Z"
 github:
   number: 380
   url: "https://github.com/MichaelKayos/Minimap/pull/380"
@@ -21,40 +21,38 @@ github:
   state: "open"
   draft: true
   author: "Luis85"
-  assignees:
-    - "Luis85"
+  assignees: []
   labels:
-    - "claimed"
     - "stage:refinement"
   milestone: null
-  head_sha: "2b76d9d08352cc5cd0669f871bfae33bc98fd3ca"
+  head_sha: "8c82dd75b139950c231d28b765675b353fd92045"
   head_repository: "MichaelKayos/Minimap"
   cross_repository: false
   maintainer_can_modify: false
   mergeable: "mergeable"
-  merge_state: "unstable"
+  merge_state: "clean"
   auto_merge: false
   review_decision: null
   review_requests: []
   reviews: []
   checks:
-    passing: 0
+    passing: 2
     failing: 0
-    pending: 1
+    pending: 0
     skipped: 21
     failing_names: []
-  additions: 494
+  additions: 542
   deletions: 2
   changed_files: 15
-  commits: 1
+  commits: 3
   comments: 0
   closing_issues: []
   created_at: "2026-12-25T16:53:51Z"
-  updated_at: "2026-12-25T16:54:02Z"
+  updated_at: "2026-12-25T18:00:39Z"
   closed_at: null
   merged_at: null
   merged_by: null
-  synced_at: "2026-12-25T16:54:03.122Z"
+  synced_at: "2026-12-25T18:00:40.798Z"
 ---
 
 # Releases: Nachschliff und Release am Ticket
@@ -121,4 +119,14 @@ nichts
 
 <!-- minimap-pr: pr-feature-releases-nachschliff-9ae9997 -->
 
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+<!-- minimap-pr: pr-feature-releases-nachschliff-9ae9997 -->
+
 ## Kommentare
+
+## Übergaben
+
+### 2026-12-25 · Luis85
+
+Freigegeben. Der Arbeitsstand ist gepusht (`8c82dd75b`), Stufe `refinement`; lokal liegt nichts mehr. Wer weitermacht, beginnt mit `claim-pr` und arbeitet zuerst `main` ein.
