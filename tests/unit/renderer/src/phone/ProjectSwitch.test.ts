@@ -63,6 +63,29 @@ it('zeigt nur das gewählte Projekt, auch nach dem Neuladen, und nennt es als le
   expect(computer.open).not.toHaveBeenCalled()
 })
 
+it('gilt auch in Inbox, Backlog und Agenten', async () => {
+  Object.assign(computer.state, { inbox: true, pulls: true, control: true })
+  for (const { id, name } of [minimap, shop]) {
+    computer.projects.push({ id, name })
+    computer.pulls.projects.push({ name })
+    computer.inbox.addProject(id, name)
+    computer.inbox.add(crypto.randomUUID(), { row: { title: `Frage aus ${name}`, project: name } })
+    computer.addPull({ id: name, title: `Umbau von ${name}`, project: name })
+  }
+  page = await pairedPage()
+  await openTab(page, 'Einstellungen')
+  await pick(shop.id)
+  await openTab(page, 'Inbox')
+  expect(page.text()).toContain('Frage aus shop')
+  expect(page.text()).not.toContain('Frage aus minimap')
+  await openTab(page, 'Backlog')
+  expect(page.text()).toContain('Umbau von shop')
+  expect(page.text()).not.toContain('Umbau von minimap')
+  await openTab(page, 'Einstellungen')
+  await click(page, 'Agenten')
+  expect(page.findAll('.view h2').map((heading) => heading.text())).toEqual(['shop'])
+})
+
 it('öffnet am Rechner ein geschlossenes Projekt, wenn dort nur die Startseite steht, und lässt darin beginnen', async () => {
   computer.closed.push(shop)
   computer.offers.set(shop.id, offer)

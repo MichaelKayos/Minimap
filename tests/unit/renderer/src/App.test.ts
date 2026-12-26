@@ -175,10 +175,13 @@ describe('App', () => {
     expect(loading.wrapper.find('.startup-checklist').exists()).toBe(true)
     expect(bar().find('.folder-switcher').exists()).toBe(false)
     await flushPromises()
+    await vi.dynamicImportSettled()
+    expect(bar().find('.remote-toggle').exists()).toBe(false)
     release(folder)
     await flushPromises()
     await vi.dynamicImportSettled()
     expect(bar().get('.folder-switcher .name').text()).toBe('Nordlicht')
+    expect(bar().findAll('.remote-toggle')).toHaveLength(1)
     loading.wrapper.unmount()
 
     const start = await mountApp(null, ok)

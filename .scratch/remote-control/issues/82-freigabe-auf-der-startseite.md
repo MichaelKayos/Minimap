@@ -1,5 +1,5 @@
 ---
-stage: build
+stage: verify
 ---
 
 # 82: Remote Control auf der Startseite freigeben
@@ -16,11 +16,11 @@ Plan: [Von der Idee zum Backlog](../specs/idee-bis-pr.md) · Entscheidung 94
 
 ## Abnahmekriterien
 
-- [ ] Auf der Startseite lässt sich Remote Control aktivieren und ein Handy koppeln, ohne dass ein Projekt offen ist.
+- [x] Auf der Startseite lässt sich Remote Control aktivieren und ein Handy koppeln, ohne dass ein Projekt offen ist.
   - Prüfung: standard · E2E · tests/e2e/jobs/18-vom-handy-weiterarbeiten/projekt-vom-handy-oeffnen.e2e.mjs
-- [ ] Beim Laden des Fensters steht das Symbol noch nicht da, im Projekt weiter genau einmal.
+- [x] Beim Laden des Fensters steht das Symbol noch nicht da, im Projekt weiter genau einmal.
   - Prüfung: standard · Komponententest · tests/unit/renderer/src/App.test.ts
 
 ## Comments
 
-**2026-12-26:** Gebaut, CI steht aus. Am iPhone noch nicht geprüft.
+**2026-12-26:** Gebaut. `Entwurf grün` für `ad3bf257b3` ([Lauf 51946226315](https://github.com/MichaelKayos/Minimap/actions/runs/51946226315)). Der Nachweis zum Laden und im Projekt kam danach dazu, lokal grün. Von Hand zu prüfen: am iPhone.
