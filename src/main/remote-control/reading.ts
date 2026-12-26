@@ -7,9 +7,10 @@ import type { RemoteHistory, RemoteView } from '../../shared/remote'
 import type { HistoryEntry, Session } from '../../shared/session'
 import { nativeStatus } from '../../shared/sessions/native-session'
 import { historyInEnvironment, type NativeSessions } from '../sessions'
-import { chatHistory } from '../../shared/remote/chat-history'
+import { treePage } from './branches'
 import { historyPage } from '../../shared/remote/history-page'
 import { steadyHistory } from './history'
+import { goesOn } from './resting'
 import type { NativeItem, RemoteSources } from './sources'
 import { stateOf } from '../../shared/remote/rows'
 import type { remoteSessions, RemoteTarget } from './visible-sessions'
@@ -71,11 +72,17 @@ export function remoteReading(
     return read
   }
 
-  /** Ein nativer Chat, dessen Projekt kein Fenster hat. */
-  function closedChat({ environment, session }: RemoteTarget): NativeItem | undefined {
+  /** Der native Chat hinter einer Session; nach seinem Ende nur noch, was weitergeht (`goesOn`), wie beim Schreiben. */
+  function chatOf({ environment, session }: RemoteTarget): NativeItem | undefined {
     const found = sessions.find(environment.path, session.id)
-    if (remote.isOpen(environment.path) || 'reason' in found || found.value.snapshot.phase === 'ended') return
-    return found.value
+    if ('reason' in found) return
+    return found.value.snapshot.phase === 'ended' && !goesOn(found.value) ? undefined : found.value
+  }
+
+  /** Ein nativer Chat, dessen Projekt kein Fenster hat. */
+  function closedChat(target: RemoteTarget): NativeItem | undefined {
+    const item = remote.isOpen(target.environment.path) ? undefined : chatOf(target)
+    return item?.snapshot.phase === 'ended' ? undefined : item
   }
 
   function chatView(target: RemoteTarget): RemoteView | undefined {
@@ -89,8 +96,7 @@ export function remoteReading(
       ...stateOf(latest),
       closed: true,
       writable: false,
-      turns: [],
-      history: historyPage(chatHistory(item, promptText))
+      history: treePage(sessions, item, promptText)
     }
   }
 
@@ -109,7 +115,6 @@ export function remoteReading(
       ...stateOf(latest),
       ...(!target.open && { closed: true }),
       writable: false,
-      turns: [],
       ...(history && { history: historyPage(history) })
     }
   }
@@ -117,8 +122,8 @@ export function remoteReading(
   /** Die Seite vor dem Eintrag `before`, auf Antippen. */
   async function earlier(target: RemoteTarget, before: number): Promise<RemoteHistory | undefined> {
     if (target.session.kind === 'native') {
-      const item = closedChat(target)
-      return item && historyPage(chatHistory(item, promptText), before)
+      const item = chatOf(target)
+      return item && treePage(sessions, item, promptText, before)
     }
     const latest = await remote.latest(target)
     if (!latest) return

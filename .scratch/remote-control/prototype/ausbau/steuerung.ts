@@ -6,7 +6,9 @@ import { computed, reactive, ref, watch } from 'vue'
 import { useClickdummy } from '@clickdummy/kit'
 import { manyPullRequests, manySessions, pullRequests, sessions as sampleSessions } from './daten'
 import { createIdeas, sampleIdeas } from './ideen'
-import type { Access, Provider, RemotePr, RemoteSession } from './modell'
+import type { RemotePr, RemoteSession } from './modell'
+import type { StartChoice } from '@src/renderer/src/phone/start/start-choice'
+import { m } from '@src/renderer/src/composables/use-i18n'
 import { texte } from './texte'
 
 export type Tab = 'idea' | 'sessions' | 'prs' | 'device'
@@ -20,16 +22,13 @@ export interface Route {
   pr?: number
   prTab?: PrTab
   /** Das Formular „Neue Session“, auch zu einem PR oder als Fortsetzung einer Session. */
-  form?: { from?: string; pr?: number }
+  form?: { from?: string }
 }
-export interface Draft {
+export interface Draft extends StartChoice {
   prompt: string
   project: string
-  provider: Provider
-  model: string
-  access: Access
-  folder: string
-  pr: number | undefined
+  /** Die Session gehört zu diesem Pull Request und führt zu ihm zurück. */
+  pr?: number
 }
 
 const routes: Record<string, Route> = {
@@ -112,7 +111,7 @@ function create() {
     session.history.push({ kind: 'message', role: 'user', text })
     answerLater(session, 'Erledigt. Die betroffenen Tests sind grün.')
   }
-  function decide(session: RemoteSession, decision: 'approve' | 'deny' | 'reply', text?: string): void {
+  function decide(session: RemoteSession, decision: 'approve' | 'approve-session' | 'deny' | 'reply', text?: string): void {
     note('remote.action', { session: session.title, decision, ...(text && { text }) })
     delete session.request
     delete session.waitingFor
@@ -132,27 +131,37 @@ function create() {
   function press(session: RemoteSession, key: string): void {
     note('remote.action', { session: session.title, decision: 'key', key })
   }
-  function start(draft: Draft, access: string): void {
+  function start(draft: Draft): void {
+    const words = m().nativeOptions
+    const access = draft.profile === 'read-only' ? words.profiles['read-only'] : words.askFirst
     note('remote.start', { ...draft })
     const id = `neu-${sessions.length}`
     sessions.unshift({
       id,
       title: draft.prompt.split('\n')[0]!.slice(0, 80),
       project: draft.project,
-      provider: draft.provider,
+      provider: draft.provider === 'ollama' ? 'ollama' : 'claude',
       place: 'chat',
       status: 'running',
       ago: 0,
       model: draft.model,
       access,
       branch: prs.find((pr) => pr.number === draft.pr)?.branch ?? 'main',
-      folder: draft.folder,
+      folder: draft.pr ? texte.worktree.pr : draft.folder === 'main' ? texte.worktree.main : texte.worktree.new,
       ...(draft.pr !== undefined && { pr: draft.pr }),
       history: [{ kind: 'message', role: 'user', text: draft.prompt }],
       version: 0
     })
-    go({ tab: 'sessions', session: id })
+    go(draft.pr === undefined ? { tab: 'sessions', session: id } : { tab: 'prs', pr: draft.pr, session: id })
     answerLater(find(id)!, 'Ich habe mir den Stand angesehen. Der erste Schritt ist klar, ich lege los, sobald du zustimmst.')
+  }
+
+  /** Die Antwort auf die Frage des Autopiloten: eine Session am Pull Request, die mit ihr beginnt. */
+  function clarify(pr: RemotePr, answer: string, choice: StartChoice): void {
+    const question = pr.question?.subject ?? ''
+    delete pr.question
+    pr.autopilot = 'running'
+    start({ ...choice, project: pr.project, pr: pr.number, prompt: `${texte.autopilot.from(pr.number, pr.title)}\n\n> ${question}\n\n${answer}` })
   }
 
   // Der Abgleich mit GitHub, nachgespielt: alle 12 Sekunden, und jedes Mal kommt der Autopilot ein Ticket weiter.
@@ -176,7 +185,9 @@ function create() {
       if (running) running.ago = 0
     }, 1000)
 
-  const ideas = createIdeas(empty ? [] : sampleIdeas(), prs, note)
+  const ideas = createIdeas({ ideas: empty ? [] : sampleIdeas(), prs, note, fails: isOn('fehler') })
+  /** Nicht abgeschickte Texte je Ansicht; sie überleben den Wechsel der Reiter. */
+  const drafts = reactive<Record<string, string>>({})
   const waiting = computed(() => sessions.filter((session) => session.status === 'needs-you').length)
   const projects = computed(() => [...new Set([...sessions, ...prs].map((item) => item.project))])
   /** Nur offene Projekte: Dort kann Minimap eine Session starten. */
@@ -185,7 +196,7 @@ function create() {
   )
   return {
     route, go, sessions, prs, rights, offline, waiting, projects, openProjects,
-    ...ideas, synced, find, readOnlyReason, send, decide, interrupt, press, start, texte
+    ...ideas, drafts, synced, find, readOnlyReason, send, decide, interrupt, press, start, clarify, texte
   }
 }
 

@@ -26,6 +26,40 @@ it('startet erst nach dem Klick und meldet das Handy unabhängig vom Chat ab', a
   }
 })
 
+it('merkt sich, dass die Freigabe mit der App beginnt, und ändert dabei nichts an der von jetzt', async () => {
+  const remote = vi.fn().mockResolvedValue({ reason: 'off' })
+  const { wrapper, api } = mountWithApp(RemoteControl, { attach: true, api: { native: { remote } } })
+  try {
+    await flushPromises()
+    await wrapper.get('[title="Remote Control"]').trigger('click')
+    const choice = wrapper.get<HTMLInputElement>('.auto-start input')
+    expect(choice.element.checked).toBe(false)
+    await choice.setValue(true)
+    await flushPromises()
+    expect(api.settings.set).toHaveBeenCalledWith({ key: 'remoteControlAutoStart', value: true })
+    expect(remote.mock.calls.every(([request]) => request.inspect)).toBe(true)
+  } finally {
+    wrapper.unmount()
+  }
+})
+
+it('sagt, dass das Einschalten mit der App noch wartet oder woran es scheiterte', async () => {
+  const remote = vi.fn().mockResolvedValue({ reason: 'off', launch: 'waiting' })
+  const { wrapper } = mountWithApp(RemoteControl, { attach: true, api: { native: { remote } } })
+  try {
+    await flushPromises()
+    await wrapper.get('[title="Remote Control"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[role="status"]').text()).toBe('Lokales Netzwerk wird geprüft …')
+    remote.mockResolvedValue({ reason: 'off', launch: 'certificate' })
+    window.dispatchEvent(new Event('focus'))
+    await flushPromises()
+    expect(wrapper.get('[role="alert"]').text()).toContain('HTTPS konnte nicht eingerichtet werden')
+  } finally {
+    wrapper.unmount()
+  }
+})
+
 describe('Entzug, der sich nicht speichern lässt', () => {
   const phone = { id: crypto.randomUUID(), name: 'iPhone', until: 0, control: true, start: false }
   const sharing = (...devices: (typeof phone)[]): RemoteInfo => ({

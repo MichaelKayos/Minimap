@@ -1,5 +1,9 @@
 import { GLANCE_IMAGE_NAME } from '../../../shared/sessions/native-context'
-import { permittedNativeProfiles, type NativeCapabilities } from '../../../shared/sessions/native-provider'
+import {
+  askingProfile,
+  permittedNativeProfiles,
+  type NativeCapabilities
+} from '../../../shared/sessions/native-provider'
 import type { NativeDraft } from '../../../shared/contract/native'
 import type { NativeSnapshot } from '../../../shared/sessions/native-session'
 import { m } from '../composables/use-i18n'
@@ -96,9 +100,9 @@ function nextProfile(
   data: NativeCapabilities,
   previous?: NativeDraft['options']
 ): Pick<NativeDraft['options'], 'profile' | 'shell'> {
-  if (previous?.profile !== 'approval' || !canApprove(data)) return { profile: 'read-only' }
-  if (previous.shell && data.features['command-approval'] === 'confirmed') return { profile: 'approval', shell: true }
-  return { profile: 'approval' }
+  if (previous?.profile !== 'approval') return { profile: 'read-only' }
+  const asking = askingProfile(data)
+  return previous.shell ? asking : { profile: asking.profile }
 }
 /** Was das Optionsmenü vom Gespräch braucht; vor dem Start (rechte Seitenleiste) gibt es nur den Anbieter. */
 export type OptionsState = NativeSnapshot | { phase: 'draft'; providerId: NativeSnapshot['providerId'] }
@@ -117,13 +121,26 @@ export function sessionTools(snapshot: OptionsState | undefined): boolean | unde
   return sessionAbilities(snapshot)?.tools
 }
 
+/** Die Optionen eines neuen Chats: das erste Modell und die Vorgabe „Erst fragen“, soweit der Anbieter sie kann. */
+export function firstOptions(data: NativeCapabilities): NativeDraft['options'] | undefined {
+  const options = nextOptions(data)
+  return options && { ...options, ...askingProfile(data) }
+}
+
 function sessionAbilities(snapshot: OptionsState | undefined) {
   if (!snapshot || snapshot.phase === 'draft') return undefined
   return (snapshot.phase === 'active' ? snapshot.config : snapshot.lastRun?.config)?.abilities
 }
 
 /** Ob das Modell der Session in der Cloud läuft: `true` aus der Laufkonfiguration, sonst unbekannt. */
-export const sessionCloud = (snapshot: OptionsState | undefined): true | undefined => sessionAbilities(snapshot)?.cloud
+const sessionCloud = (snapshot: OptionsState | undefined): true | undefined => sessionAbilities(snapshot)?.cloud
+
+/** Was die Zeile unter dem Eingabefeld über das Modell sagt; vor dem ersten Lauf gilt die Wahl im Entwurf (`chosen`). */
+export const modelFacts = (snapshot: OptionsState | undefined, chosen: string | undefined) => ({
+  model: sessionModel(snapshot) ?? chosen,
+  tools: sessionTools(snapshot),
+  cloud: sessionCloud(snapshot)
+})
 
 export function nextOptions(data: NativeCapabilities, previous?: NativeDraft['options']) {
   const model = data.models.find((item) => item.id === previous?.model) ?? data.models[0]

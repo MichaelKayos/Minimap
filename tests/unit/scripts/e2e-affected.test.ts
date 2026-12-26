@@ -79,7 +79,7 @@ describe('affectedSpecs', () => {
     ['src/renderer/src/composables/use-studio-draft.ts', studio],
     ['src/renderer/src/browser/tabs.ts', browser],
     ['src/renderer/src/components/browser/StudioView.vue', browser],
-    ['src/renderer/src/phone/views/SessionList.vue', ['jobs/18-']],
+    ['src/renderer/src/phone/components/sessions/SessionList.vue', ['jobs/18-']],
     ['src/renderer/src/components/sessions/RemoteControl.vue', ['jobs/18-']],
     ['src/main/remote-control/starts.ts', ['jobs/18-']],
     ['src/main/adapters/remote-control/index.ts', ['jobs/18-']],

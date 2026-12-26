@@ -4,6 +4,8 @@ import { transferState } from '../../shared/sessions/native-handoff'
 import { savedDraft } from '../../shared/sessions/native-draft'
 import { mailJob } from '../../shared/sessions/native-mail'
 import { name } from '../../shared/contract/values'
+import { nativeBranch } from '../../shared/sessions/native-branch'
+import { nativeIdea } from '../../shared/sessions/native-idea'
 import { parentLink } from '../../shared/sessions/native-team'
 import { compactionLog } from '../../shared/sessions/native-compaction'
 import { storedConversation } from '../../shared/contract/native'
@@ -26,6 +28,14 @@ export const nativeHistoryEntry = v.strictObject({
   draft: v.optional(v.fallback(v.optional(savedDraft), undefined)),
   title: v.optional(name),
   parentLink: v.optional(parentLink),
+  /** Eine Idee vom Handy (remote-control/20); ungültig ist der Chat ein gewöhnlicher. */
+  idea: v.optional(v.fallback(v.optional(nativeIdea), undefined)),
+  /** Woraus er entstand (remote-control/67). Ein Chat mit dieser Angabe geht nach seinem Ende mit der nächsten Nachricht weiter. */
+  branch: v.optional(v.fallback(v.optional(nativeBranch), undefined)),
+  /** „Alles erlauben“ (remote-control/57): gilt über Ende und Neustart, bis der Nutzer es zurücknimmt. */
+  allowsAll: v.optional(v.fallback(v.optional(v.literal(true)), undefined)),
+  /** Der frühere Hauptchat seines Projekts (remote-control/29); heute ein Chat wie jeder in einem Baum. */
+  main: v.optional(v.fallback(v.optional(v.literal(true)), undefined)),
   refusals: v.optional(v.array(v.strictObject({ commandId: identifier, reason: nativeReason }))),
   lastActivity: v.optional(v.number()),
   folder: v.optional(v.pipe(v.string(), v.nonEmpty(), v.maxLength(200))),

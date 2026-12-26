@@ -57,13 +57,29 @@ type BindingDecision =
   | { kind: 'new' }
   | { kind: 'unclear'; cause: UnclearCause }
 
+/** Dateinummer und Anlegezeit aus `gerät:nummer:zeit`; ohne Anlegezeit ist beides zusammen nicht eindeutig genug. */
+const withoutDevice = (identity: string): string | undefined => /^\d+:(\d+:[1-9]\d*)$/.exec(identity)?.[1]
+
+/**
+ * Ob zwei Identitäten am selben Pfad denselben Ordner meinen. Die Gerätenummer vergibt das System bei jedem Start neu,
+ * bei USB-Laufwerken je nach Reihenfolge; Dateinummer und Anlegezeit in Nanosekunden bleiben.
+ */
+export function isSameFolder(before: string, now: string): boolean {
+  if (before === now) return true
+  const kept = withoutDevice(before)
+  return kept !== undefined && kept === withoutDevice(now)
+}
+
 export function decideBinding(facts: CheckoutFacts, known: KnownBindings): BindingDecision {
   if (facts.kind === 'unreadable') return { kind: 'unclear', cause: 'unreadable' }
   const { byPath, byFolder, byAnchor } = known
   if (byPath) {
     // Am alten Pfad zählt nur derselbe Ordner im selben, unverschobenen Repository.
     const same =
-      byPath.folder === facts.folder && byPath.anchor === facts.anchor && byPath.anchorPath === facts.anchorPath
+      isSameFolder(byPath.folder, facts.folder) &&
+      isSameFolder(byPath.anchor, facts.anchor) &&
+      byPath.anchorPath === facts.anchorPath &&
+      (!byFolder || byFolder.checkoutId === byPath.checkoutId)
     return same
       ? { kind: 'known', projectId: byPath.projectId, checkoutId: byPath.checkoutId }
       : { kind: 'unclear', cause: 'path-reused' }

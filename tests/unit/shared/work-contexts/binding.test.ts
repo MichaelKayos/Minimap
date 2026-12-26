@@ -55,6 +55,19 @@ describe('decideBinding', () => {
     const linked = { ...main, path: '/p/wt', folder: 'f-wt', anchorPath: '/neu/main/.git' }
     expect(decideBinding(linked, { byAnchor: project })).toEqual({ kind: 'unclear', cause: 'moved' })
   })
+  it('erkennt denselben Ordner wieder, wenn nur das Laufwerk eine neue Nummer hat', () => {
+    const before = { ...stored, folder: '2050:7:1796', anchor: '2050:8:1796' }
+    const now = { ...main, folder: '2066:7:1796', anchor: '2066:8:1796' }
+    expect(decideBinding(now, { byPath: before })).toEqual({ kind: 'known', projectId: 'p-1', checkoutId: 'c-1' })
+    const reused = { kind: 'unclear', cause: 'path-reused' }
+    // Andere Dateinummer, andere Anlegezeit oder gar keine: ein anderer Ordner, soweit sich das sagen lässt.
+    expect(decideBinding({ ...now, folder: '2066:9:1796' }, { byPath: before })).toEqual(reused)
+    expect(decideBinding({ ...now, anchor: '2066:8:1797' }, { byPath: before })).toEqual(reused)
+    const timeless = { ...before, folder: '2050:7:0' }
+    expect(decideBinding({ ...now, folder: '2066:7:0' }, { byPath: timeless })).toEqual(reused)
+    // Der Ordner mit der neuen Nummer ist schon als andere Arbeitskopie bekannt.
+    expect(decideBinding(now, { byPath: before, byFolder: { ...before, checkoutId: 'c-2' } })).toEqual(reused)
+  })
   it('verlangt bei unlesbarem Git-Ordner eine manuelle Entscheidung', () => {
     expect(decideBinding({ kind: 'unreadable' }, { byAnchor: project })).toEqual({
       kind: 'unclear',

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * Der Aufbau einer Zeile der Leseansicht: eine Nachricht mit Autor links oder eine Reihe Werkzeug-Aufrufe. Wie der Text
- * dargestellt wird, gibt der Slot vor; die App und die Handyseite (remote-control/09) haben je ihren Weg.
+ * dargestellt wird, gibt der Slot vor; die App stellt ihn über den Arbeits-Thread dar.
  */
 import { computed } from 'vue'
 import { useMessages } from '../../composables/use-i18n'

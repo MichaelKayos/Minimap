@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import type { Delivery, DeliveryControl } from '../../../../shared/agent-inbox/delivery'
 import type { InboxMessage } from '../../../../shared/agent-inbox/model'
-import { deliveryActions } from '../../agent-inbox/delivery-state'
+import { deliveryActions } from '../../../../shared/agent-inbox/delivery-actions'
 import { providerLimits, providerName } from '../../agent-inbox/profiles'
 import { nameOf } from '../../agent-inbox/threads'
 import { currentLocale, useMessages } from '../../composables/use-i18n'

@@ -1,4 +1,4 @@
-// Minimap Projekt-Kit · Fassung 1 · SHA-256 ab Zeile 2: bbc9cb32971d22739003b31b3f516fefa79a4345e46667e797549398733e370c
+// Minimap Projekt-Kit · Fassung 1 · SHA-256 ab Zeile 2: fd9de9801acf83b17efd1772c8a637f1101a044e0b8ba4127bad9279c8aa780c
 /* eslint-disable */
 //
 // Fragt dieses Projekt ohne Minimap ab: node .minimap/kit.mjs hilfe
@@ -10493,6 +10493,32 @@ const PROMPT_TEXT_SPECS = {
 		placeholders: [],
 		limit: 200
 	},
+	"branch.frame": {
+		placeholders: [],
+		limit: 2e3
+	},
+	"branch.user": {
+		placeholders: [],
+		limit: 100
+	},
+	"branch.agent": {
+		placeholders: [],
+		limit: 100
+	},
+	/** Hinter der ersten Nachricht eines Chats im Gesprächsbaum (remote-control/29, 67): wer der Agent ist und was hier entsteht. */
+	"main.frame": {
+		placeholders: [],
+		limit: 2e3
+	},
+	"idea.frame": {
+		placeholders: ["area"],
+		limit: 6e3
+	},
+	/** Hinter der Antwort auf eine Frage des Autopiloten am Pull Request (remote-control/25). */
+	"idea.answer": {
+		placeholders: ["number", "branch"],
+		limit: 2e3
+	},
 	/** Zusammenfassung der Antworten eines Rats (Mail). */
 	"mail.summary": { placeholders: [] },
 	/** Rahmen von Clickdummy und Recherche. */
@@ -11271,7 +11297,9 @@ const prPlatformSchema = object({
 	author: string(),
 	/** Ob das angemeldete Konto ihn angelegt hat; ohne Angabe entscheidet der Name in `author`. */
 	own: exactOptional(boolean()),
-	repository: string()
+	repository: string(),
+	/** Sein Branch liegt in einem anderen Repository. */
+	fork: exactOptional(literal(true))
 });
 /** Nur für das, was es allein bei GitHub gibt (Actions, Kontrollzentrum, Datensatz). */
 function githubOf({ platform }) {
@@ -11493,7 +11521,10 @@ const pullRequestSchema = object({
 		to: optionalText,
 		at: number$1()
 	}))),
+	/** Sein Datensatz liegt in einer Arbeitskopie und lässt sich dort ändern. */
 	local: boolean(),
+	/** Der Commit seines Branches, wenn er hier in keiner Arbeitskopie liegt oder die zurückliegt (ADR 0061). */
+	commit: exactOptional(string()),
 	/** Letzte bekannte Änderung (ms seit 1970), aus dem Datensatz oder von der Plattform. */
 	updatedAt: exactOptional(number$1())
 });

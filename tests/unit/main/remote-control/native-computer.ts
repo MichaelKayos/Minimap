@@ -25,6 +25,7 @@ export interface NativeComputer {
   data?: ReturnType<typeof nativeAppData>
   allows?: Parameters<typeof createNativeSessions>[4]
   folders?: ReturnType<typeof fakeNativeFolders>
+  files?: Parameters<typeof createNativeSessions>[3]
   provider?: NativeAgentProvider
   inventory?: InventoryReader | undefined
   index?: NativeIndex | undefined
@@ -37,6 +38,7 @@ export function nativeComputer({
   data = nativeAppData(),
   allows,
   folders = fakeNativeFolders(),
+  files,
   provider = fakeNativeProvider(mode),
   ...reads
 }: NativeComputer = {}) {
@@ -53,7 +55,7 @@ export function nativeComputer({
     jsonNativeHistory(data),
     provider,
     folders,
-    undefined,
+    files,
     allows,
     undefined,
     [claude],
@@ -65,9 +67,11 @@ export function nativeComputer({
     profile: 'test',
     pathPlatform: 'posix',
     recentEnvironments: () => [],
+    openProject: async () => {},
     registry: { environmentPages: () => windows.map((page) => ({ page, environment: registry.environmentOf(page)! })) },
     permitted: () => true,
     promptText: catalogueTexts('de'),
+    files: { list: async () => ({ reason: 'missing' }), readText: async () => ({ reason: 'missing' }) },
     log: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
     start: {
       account: () => 'claude',
@@ -75,6 +79,9 @@ export function nativeComputer({
     },
     pulls: () => undefined,
     pullSessions: () => undefined,
+    pullHandover: () => undefined,
+    inboxChats: () => undefined,
+    agentProfiles: () => undefined,
     list: {
       onListed: () => ({ dispose: () => {} }),
       keepWatching: () => ({ dispose: () => {} }),

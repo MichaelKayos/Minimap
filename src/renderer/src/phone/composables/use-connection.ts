@@ -5,11 +5,14 @@
 import { computed, inject, ref, type InjectionKey } from 'vue'
 import { remotePaths } from '../../../../shared/remote'
 import { follow, request, type Answer } from '../api/client'
-import type { Invitation } from '../invitation'
+import type { Invitation } from '../pairing/invitation'
 import { storedToken, storeToken } from '../token-store'
 
 /** Was beim Koppeln schiefging: Code falsch oder Zugang widerrufen, oder der Rechner antwortet nicht. */
 type PairingProblem = 'denied' | 'offline'
+
+/** Ein kürzeres Funkloch bleibt unerwähnt; beim Lesen fragt die Seite ohnehin gleich noch einmal. */
+const GAP_MS = 3_000
 
 export function createConnection(scope: string) {
   const token = ref('')
@@ -20,22 +23,34 @@ export function createConnection(scope: string) {
   /** Der Browser hat den Zugang nicht behalten. */
   const unsaved = ref(false)
   const online = ref(true)
+  /** Die letzte Antwort blieb aus; anders als `online` gilt das schon ab dem kürzesten Funkloch. */
+  const cut = ref(false)
   /** Wann der Rechner zuletzt geantwortet hat (ms seit 1970). */
   const seenAt = ref<number>()
-  const device = ref({ label: '', control: false, start: false, pulls: false })
+  const device = ref({ label: '', control: false, start: false, pulls: false, inbox: false })
   const streams = ref(0)
 
-  function heard(answer: Answer): void {
-    online.value = !('reason' in answer)
-    if (online.value) seenAt.value = Date.now()
+  let missing: ReturnType<typeof setTimeout> | undefined
+  /** `awaited`: Jemand wartet auf diese Antwort; dann zählt schon die erste, die ausbleibt. */
+  function heard(answer: Answer, awaited = true): void {
+    cut.value = 'reason' in answer
+    if (!cut.value) {
+      clearTimeout(missing)
+      missing = undefined
+      online.value = true
+      seenAt.value = Date.now()
+    } else if (awaited || seenAt.value === undefined) online.value = false
+    else missing ??= setTimeout(() => (online.value = false), GAP_MS)
   }
 
   async function send(path: string, body?: unknown, left?: AbortSignal): Promise<Answer> {
     const used = token.value
+    // Abgemeldet, während ein Auftrag noch nachfragt.
+    if (!used) return { reason: 'offline' }
     const answer = await request(used, path, body, left)
     // Eine abgebrochene Anfrage sagt nichts über die Verbindung.
     if (used !== token.value || left?.aborted) return answer
-    heard(answer)
+    heard(answer, body !== undefined)
     // Abgelaufen oder am Rechner entfernt: neu koppeln.
     if ('status' in answer && answer.status === 401) {
       token.value = ''
@@ -84,7 +99,14 @@ export function createConnection(scope: string) {
     token.value = storedToken(scope)
   }
 
+  /** Vergisst den Zugang in diesem Browser. */
+  function leave(): void {
+    storeToken(scope, '')
+    token.value = ''
+  }
+
   return {
+    leave,
     paired: computed(() => token.value !== ''),
     live: computed(() => streams.value > 0),
     problem,
@@ -92,6 +114,7 @@ export function createConnection(scope: string) {
     offered,
     unsaved,
     online,
+    cut,
     seenAt,
     device,
     start,

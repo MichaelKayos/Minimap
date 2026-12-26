@@ -3,7 +3,7 @@ import { enableAutoUnmount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { RemotePullView } from '@src/shared/remote/pulls'
 import { fakeComputer } from './fake-computer'
-import { click, narrow, open, pairedPage, settle } from './phone-page'
+import { click, narrow, open, openTab, pairedPage, settle } from './phone-page'
 
 let computer: ReturnType<typeof fakeComputer>
 enableAutoUnmount(afterEach)
@@ -55,7 +55,7 @@ function csv(view: Partial<RemotePullView['view']> = github) {
 }
 async function openPull() {
   const page = await pairedPage()
-  await click(page, 'Pull Requests')
+  await click(page, 'Backlog')
   await open(page)
   return page
 }
@@ -65,13 +65,13 @@ describe('Liste', () => {
   it('fehlt ohne die Erweiterung und verschwindet, wenn sie am Rechner ausgeht', async () => {
     csv()
     const page = await openPull()
-    expect(page.get('h1').text()).toBe('Pull Requests')
+    expect(page.get('h1').text()).toBe('Backlog')
     computer.state.pulls = false
     computer.drop()
     await settle(5_000)
-    expect(page.get('nav').text()).not.toContain('Pull Requests')
+    expect(page.get('nav').text()).not.toContain('Backlog')
     expect(page.text()).not.toContain('CSV-Export')
-    expect(page.get('h1').text()).toBe('Sessions')
+    expect(page.get('h1').text()).toBe('Chats')
   })
 
   it('zeigt Zustände als Wort, das Alter des Abgleichs und lädt keine Einzelheiten', async () => {
@@ -80,12 +80,13 @@ describe('Liste', () => {
     computer.pulls.projects[1] = { name: 'shop' }
     const page = await pairedPage()
     expect(computer.reads).not.toContain('/pulls')
-    await click(page, 'Pull Requests')
+    await click(page, 'Backlog')
     expect(titles(page)).toEqual(['Neu', 'CSV-Export'])
-    const [first, second] = page.findAll('.row-meta').map((row) => row.text())
-    expect(first).toMatch(/shop.*Blockiert durch #9.*vor 1 Min/)
-    expect(second).toMatch(/#12 minimap.*Draft.*CI läuft/)
-    expect(page.get('.synced').text()).toMatch(/minimap.*vor 5 Min.*shop.*Noch nicht abgeglichen/)
+    const [first, second] = page.findAll('.row-button').map((row) => row.text())
+    expect(first).toMatch(/shop.*vor 1 Min.*Blockiert durch #9/s)
+    expect(second).toMatch(/minimap #12.*Draft.*CI läuft/s)
+    expect(page.get('.sync').text()).toBe('Letzter Abgleich vor 5 Min.')
+    expect(page.get('.lines').text()).toMatch(/^shop.*Noch nicht abgeglichen$/)
     expect(computer.reads.filter((path) => path.startsWith('/pull/'))).toEqual([])
   })
 
@@ -93,26 +94,102 @@ describe('Liste', () => {
     const row = computer.addPull({ id: 'b', number: 12, platform: 'azure-devops', title: 'Azure' })
     computer.pullViews.set('b', { row, view: local })
     const page = await pairedPage()
-    await click(page, 'Pull Requests')
-    expect(page.get('.row-meta').text()).toMatch(/!12 minimap/)
+    await openTab(page, 'Backlog')
+    expect(page.get('.row-button').text()).toMatch(/minimap !12/)
     await open(page)
     expect(page.get('.state').text()).toMatch(/^!12/)
   })
 
-  it('filtert und behält die Wahl auf dem Weg in einen Pull Request und zurück', async () => {
+  it('ordnet nach Geschehen, mit gebauten Tickets, und behält das Projekt auf dem Weg in einen und zurück', async () => {
     csv()
-    const row = computer.addPull({ id: 'b', title: 'Meiner', mine: true })
-    computer.pullViews.set('b', { row, view: local })
+    computer.addPull({ id: 'b', title: 'Import', handover: 'running', progress: { built: 2, total: 5 }, quietMs: 9 })
+    computer.addPull({ id: 'c', title: 'Suche', handover: 'question', project: 'shop' })
+    computer.addPull({ id: 'd', title: 'Druck', handover: 'queued' })
+    computer.addPull({ id: 'e', title: 'Hilfe', review: true })
     const page = await pairedPage()
-    await click(page, 'Pull Requests')
-    await click(page, 'Meine')
-    expect(titles(page)).toEqual(['Meiner'])
-    await open(page)
+    await openTab(page, 'Backlog')
+    expect(page.findAll('.master h2').map((group) => group.text())).toEqual([
+      'Braucht dich · 1',
+      'Autopilot arbeitet · 1',
+      'Wartet auf Autopilot · 1',
+      'Zur Prüfung · 1',
+      'Offen · 1'
+    ])
+    expect(titles(page)).toEqual(['Suche', 'Import', 'Druck', 'Hilfe', 'CSV-Export'])
+    const bar = page.get('progress')
+    expect(bar.attributes()).toMatchObject({ value: '2', max: '5', 'aria-label': '2 von 5 Tickets gebaut' })
+    expect(page.get('.progress').text()).toBe('2 von 5 Tickets gebaut')
+    computer.pullViews.set('a', { row: computer.pulls.rows[0]!, view: local })
+    await page.get('.master select[aria-label="Projekt"]').setValue('minimap')
+    expect(titles(page)).not.toContain('Suche')
+    await page.findAll('.row-button').at(-1)!.trigger('click')
+    await settle()
     await page.get('.back').trigger('click')
     await settle()
-    expect(titles(page)).toEqual(['Meiner'])
-    await click(page, 'Blockiert')
-    expect(titles(page)).toEqual([])
+    expect(titles(page)).not.toContain('Suche')
+  })
+
+  it('filtert nach Status und CI, sortiert als eine Liste und behält beides über die anderen Reiter', async () => {
+    csv()
+    computer.addPull({ id: 'b', title: 'Import', handover: 'running', ci: 'passed', quietMs: 9 })
+    computer.addPull({ id: 'c', title: 'Suche', handover: 'question', ci: 'passed', quietMs: 90_000_000 })
+    const page = await pairedPage()
+    await openTab(page, 'Backlog')
+    const pick = async (name: string, value: string) => {
+      await page.get(`.master select[aria-label="${name}"]`).setValue(value)
+      await settle()
+    }
+    const options = page.get('select[aria-label="Status"]').findAll('option')
+    expect(options.map((item) => item.text())).toEqual([
+      'Alle',
+      'Braucht dich · 1',
+      'Autopilot arbeitet · 1',
+      'Offen · 1'
+    ])
+    // Zur Wahl steht nur, was vorkommt.
+    const stages = page.get('select[aria-label="Stufe"]').findAll('option')
+    expect(stages.map((item) => item.text())).toEqual(['Alle', 'Design'])
+    await pick('CI', 'passed')
+    await pick('Sortierung', 'oldest')
+    expect(titles(page)).toEqual(['Suche', 'Import'])
+    expect(page.find('.master h2').exists()).toBe(false)
+    expect(page.get('.row-meta').text()).toContain('Braucht dich')
+    await openTab(page, 'Chats')
+    await openTab(page, 'Backlog')
+    expect(titles(page)).toEqual(['Suche', 'Import'])
+    await pick('Status', 'open')
+    expect(page.get('.empty').text()).toBe('Keine Treffer')
+    await click(page, 'Filter zurücksetzen')
+    expect(titles(page)).toEqual(['Suche', 'Import', 'CSV-Export'])
+    expect(page.find('[aria-label="Filter zurücksetzen"]').exists()).toBe(false)
+  })
+
+  it('beginnt mit dem Plus eine Idee und führt zurück in die Liste', async () => {
+    computer.state.start = true
+    csv()
+    const page = await pairedPage()
+    await openTab(page, 'Backlog')
+    await click(page, 'Neue Idee')
+    expect(page.find('.view textarea').exists()).toBe(true)
+    await page.get('.view .back').trigger('click')
+    await settle()
+    expect(page.find('.view').exists()).toBe(false)
+    expect(titles(page)).toEqual(['CSV-Export'])
+  })
+
+  it.each([
+    ['offline', 'Plattform nicht erreichbar'],
+    ['limited', 'GitHub-Limit erreicht'],
+    ['signed-out', 'Nicht angemeldet'],
+    ['unavailable', 'Nicht verfügbar']
+  ] as const)('nennt bei „%s“ den Grund neben dem Alter des letzten Abgleichs', async (problem, word) => {
+    csv()
+    computer.pulls.projects[0] = { name: 'minimap', syncedMs: 5 * 60_000, problem }
+    const page = await pairedPage()
+    await click(page, 'Backlog')
+    expect(page.get('.lines').text()).toBe(word)
+    expect(page.get('.sync').text()).toMatch(/Letzter Abgleich vor 5 Min/)
+    expect(titles(page)).toEqual(['CSV-Export'])
   })
 
   it('zeigt nach dem Laden der Einzelheiten deren CI, bis der Rechner wieder abgleicht', async () => {
@@ -136,20 +213,72 @@ describe('Liste', () => {
   it('sagt, wenn nichts da ist oder sich nichts lesen ließ, und versucht es erneut', async () => {
     computer.pulls.projects.push({ name: 'minimap', problem: 'busy' })
     const page = await pairedPage()
-    await click(page, 'Pull Requests')
+    await click(page, 'Backlog')
     expect(page.text()).toContain('Eine andere Aktion läuft')
+    expect(page.text()).not.toContain('Keine Pull Requests')
+    computer.pulls.projects[0] = { name: 'minimap', syncedMs: 0 }
+    await settle(16_000)
     expect(page.text()).toContain('Keine Pull Requests in den offenen Projekten')
   })
 
-  it('sieht nach einer Minute selbst nach, aber nur solange der Reiter offen ist', async () => {
+  it('gleicht auf Knopfdruck ab und zeigt danach den neuen Stand', async () => {
+    csv()
+    const page = await pairedPage()
+    await click(page, 'Backlog')
+    expect(page.get('.sync').text()).toContain('vor 5 Min')
+    expect(page.find('.lines').exists()).toBe(false)
+    computer.addPull({ id: 'neu', title: 'Druck' })
+    await click(page, 'Abgleichen')
+    expect(computer.sent.at(-1)).toEqual({ path: '/sync', body: {} })
+    expect(titles(page)).toContain('Druck')
+    expect(page.get('.sync').text()).not.toContain('vor 5 Min')
+    expect(page.get('[aria-label="Abgleichen"]').attributes('disabled')).toBeUndefined()
+  })
+
+  it.each([
+    [{ problem: 'unsupported', fetchedMs: 5 * 60_000 }, 'Letzter Abgleich vor 5 Min.'],
+    [{ problem: 'unsupported' }, 'Nur auf diesem Rechner'],
+    [{ problem: 'unsupported', fetchFailed: true }, 'Git-Server nicht erreichbar'],
+    [{ syncedMs: 0, fetchFailed: true }, 'Git-Server nicht erreichbar']
+  ] as const)('gleicht auch ohne GitHub ab und sagt, wie es Git geht: %j', async (state, words) => {
+    computer.pulls.projects.push({ name: 'minimap', ...state })
+    const page = await pairedPage()
+    await click(page, 'Backlog')
+    expect(page.get('fetchedMs' in state ? '.sync' : '.lines').text()).toBe(words)
+    expect(page.find('[aria-label="Abgleichen"]').exists()).toBe(true)
+    expect(page.text()).toContain('Keine Pull Requests')
+    expect(page.find('.branches').exists()).toBe(false)
+  })
+
+  it('nennt eingeklappt die Branches ohne Pull Request des gewählten Projekts, die jüngsten zuerst', async () => {
+    csv()
+    computer.addPull({ id: 'b', title: 'Import', project: 'shop' })
+    const branch = { project: 'minimap', ahead: 2, behind: 7 }
+    computer.pulls.branches.push(
+      { ...branch, name: 'alt', quietMs: 3 * 60_000 },
+      { ...branch, name: 'fremd', project: 'shop', quietMs: 2 * 60_000 },
+      { ...branch, name: 'neu', quietMs: 60_000 }
+    )
+    const page = await pairedPage()
+    await click(page, 'Backlog')
+    const group = page.get('.branches')
+    expect(group.attributes('open')).toBeUndefined()
+    expect(group.get('summary').text()).toBe('Branches ohne Pull Request · 3')
+    expect(group.findAll('.name').map((name) => name.text())).toEqual(['neu', 'fremd', 'alt'])
+    await page.get('.master select[aria-label="Projekt"]').setValue('minimap')
+    expect(group.findAll('.name').map((name) => name.text())).toEqual(['neu', 'alt'])
+    expect(group.get('li').text()).toMatch(/2 voraus, 7 zurück.*vor 1 Min/)
+  })
+
+  it('sieht mehrmals je Minute selbst nach, aber nur solange der Reiter offen ist', async () => {
     const page = await pairedPage()
     const reads = () => computer.reads.filter((path) => path === '/pulls').length
-    await click(page, 'Pull Requests')
-    await settle(61_000)
-    expect(reads()).toBe(2)
-    await click(page, 'Sessions')
+    await click(page, 'Backlog')
+    await settle(31_000)
+    expect(reads()).toBe(3)
+    await click(page, 'Chats')
     await settle(180_000)
-    expect(reads()).toBe(2)
+    expect(reads()).toBe(3)
   })
 })
 
@@ -187,7 +316,7 @@ describe('Pull Request', () => {
     csv()
     const page = await openPull()
     await click(page, 'Prüfungen')
-    expect(page.findAll('.rows li').at(-2)!.text()).toMatch(/Unit-Tests\s*Bestanden · 2 min 30 s/)
+    expect(page.findAll('.rows li').at(-1)!.text()).toMatch(/Unit-Tests\s*Bestanden · 2 min 30 s/)
     await click(page, 'Diskussion')
     const panel = page.get('[role="tabpanel"]')
     expect(panel.get('.body').text()).toBe('<b>Bitte</b> **prüfen**')
@@ -202,13 +331,13 @@ describe('Pull Request', () => {
   ] as const)('nennt bei „%s“ den Grund, zeigt Lokales und versucht es erneut', async (problem, word) => {
     csv({ problem })
     const page = await openPull()
-    expect(page.get('.problem').text()).toContain(word)
+    expect(page.get('.view .notice').text()).toContain(word)
     expect(page.get('[role="tabpanel"]').text()).toContain('export/04 CSV schreiben')
     await click(page, 'Prüfungen')
     expect(page.get('[role="tabpanel"]').text()).toBe('Kein Stand der Plattform')
     csv()
     await click(page, 'Erneut versuchen')
-    expect(page.find('.problem').exists()).toBe(false)
+    expect(page.find('.view .notice').exists()).toBe(false)
     expect(page.get('[role="tabpanel"]').text()).toContain('Unit-Tests')
   })
 
@@ -239,9 +368,10 @@ describe('Pull Request', () => {
     narrow()
     csv()
     const page = await pairedPage()
-    await click(page, 'Pull Requests')
+    await click(page, 'Backlog')
     computer.state.online = false
     await open(page)
+    await settle(4_000)
     expect(page.find('.offline').exists()).toBe(true)
     computer.state.online = true
     await settle(15_000)
@@ -276,35 +406,32 @@ describe('Navigation über alle Bereiche', () => {
     const page = await pairedPage()
     await open(page)
     await click(page, 'In neuem Chat fortsetzen')
-    expect(page.find('form.view textarea').exists()).toBe(true)
+    expect(page.find('.view form textarea').exists()).toBe(true)
     await back(page)
-    expect(page.find('form.view textarea').exists()).toBe(false)
+    expect(page.find('.view form textarea').exists()).toBe(false)
     expect(page.get('.view h1').text()).toBe('Suchindex')
     await back(page)
     expect(page.find('.view').exists()).toBe(false)
-    await click(page, 'Pull Requests')
+    await click(page, 'Backlog')
     await open(page)
     expect(page.get('.view h1').text()).toBe('CSV-Export')
     await back(page)
     expect(page.find('.view').exists()).toBe(false)
-    expect(page.get('.master h1').text()).toBe('Pull Requests')
-    await click(page, 'Gerät')
-    expect(page.get('.master h1').text()).toBe('Gerät')
-    await click(page, 'Sessions')
+    expect(page.get('.master h1').text()).toBe('Backlog')
+    await click(page, 'Einstellungen')
+    expect(page.get('.master h1').text()).toBe('Einstellungen')
+    await click(page, 'Chats')
     expect(titles(page)).toEqual(['Suchindex'])
   })
 
   it('behält den Auftrag des Formulars auf dem Weg über einen Pull Request', async () => {
     shared()
     const page = await pairedPage()
-    await click(page, 'Neue Session')
     await page.get('textarea').setValue('Bau den Export')
-    await back(page)
-    await click(page, 'Pull Requests')
+    await click(page, 'Backlog')
     await open(page)
     await back(page)
-    await click(page, 'Sessions')
-    await click(page, 'Neue Session')
+    await click(page, 'Chats')
     expect(page.get('textarea').element.value).toBe('Bau den Export')
   })
 
@@ -328,15 +455,13 @@ describe('Navigation über alle Bereiche', () => {
       return computer.fetch(path, init)
     })
     const page = await pairedPage()
-    await click(page, 'Neue Session')
     await page.get('textarea').setValue('Bau den Export')
-    await page.get('form.view').trigger('submit')
+    await page.get('form').trigger('submit')
     await settle()
-    await back(page)
-    await click(page, 'Pull Requests')
+    await click(page, 'Backlog')
     expect(page.find('.master .notice').exists()).toBe(false)
     await settle(2_000)
-    expect(page.get('.master h1').text()).toBe('Pull Requests')
+    expect(page.get('.master h1').text()).toBe('Backlog')
     expect(page.find('.master .notice').exists()).toBe(true)
   })
 

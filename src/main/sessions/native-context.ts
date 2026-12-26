@@ -14,7 +14,7 @@ type Valid = (reference: Extract<Ref, { kind: 'review-line' }>) => Promise<boole
  */
 export type GlanceSource = () => Promise<NativeReply<string>>
 export type ContextFiles = Pick<EnvironmentFiles, 'readText'> &
-  Partial<Pick<EnvironmentFiles, 'list' | 'resolve' | 'update' | 'remove'>>
+  Partial<Pick<EnvironmentFiles, 'list' | 'resolve' | 'update' | 'remove' | 'checkReference'>>
 
 const ignored = ['.git', 'node_modules']
 function collect(folder: EntryPath, items: FolderEntry[], folders: EntryPath[], value: EntryPath[]) {

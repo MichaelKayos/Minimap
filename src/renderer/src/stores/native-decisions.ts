@@ -10,5 +10,13 @@ export const useNativeDecisions = defineStore('native-decisions', () => {
       return { reason: 'connection-lost' } as const
     }
   }
-  return { answer }
+  /** „Alles erlauben“ bis zum Schließen der Session, oder „Wieder fragen“. */
+  async function allowAll(sessionId: NativeAnswer['sessionId'], on: boolean) {
+    try {
+      return await api.native.allowAll({ sessionId, on })
+    } catch {
+      return { reason: 'connection-lost' } as const
+    }
+  }
+  return { answer, allowAll }
 })

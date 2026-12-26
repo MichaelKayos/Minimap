@@ -31,6 +31,8 @@ const LISTENER_SETS: Record<string, string> = {
     'Zustand des MCP-Endpunkts für Tray und Einstellungen, und die Erneuerung des Tokens, aus der mcp-endpoint.token-renewed entsteht.',
   'src/main/mcp-endpoint/monitor.ts':
     'Stand der verbundenen MCP-Clients und ihrer letzten Aufrufe für die Ansicht der Server; ein Zustand, keine Tatsache.',
+  'src/main/remote-control/idea-publisher.ts':
+    'Dass sich der Stand einer Veröffentlichung zum Draft-PR änderte, an die Ansicht der Session am Handy; ein Zustand je Session.',
   'src/main/ipc/frame-server.ts':
     'Schließt beim Abbau jede offene Verbindung; Rückrufe zum Aufräumen, keine Meldungen.',
   'src/main/agent-inbox/access.ts':

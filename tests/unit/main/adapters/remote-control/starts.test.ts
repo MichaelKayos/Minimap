@@ -36,7 +36,7 @@ function computer(part: Partial<RemoteStarts> = {}) {
   const act = vi.fn<RemoteChat['act']>(async (_action, authorized) =>
     authorized() ? { value: true } : { reason: 'gone' }
   )
-  const view = { sequence: 1, status: 'running' as const, writable: true, turns: [], runId: 'r', continueIn: project }
+  const view = { sequence: 1, status: 'running' as const, writable: true, runId: 'r', continueIn: project }
   const chat = fakeRemoteChat({
     id: 'profil',
     read: async () => view,
@@ -91,6 +91,31 @@ it('lehnt ohne das Recht Projekte, Angebot und Start ab, auch mit allen anderen 
   expect(await seen()).not.toHaveProperty('continueIn')
   expect((await phone.call('/start', order())).status).toBe(403)
   expect(starts.start).toHaveBeenCalledOnce()
+})
+
+it('erlaubt „Alles erlauben“ beim Start und im Chat nur mit dem Recht für Freigaben', async () => {
+  const profiles = ['read-only', 'ask-first', 'allow-all'] as const
+  const offer = {
+    worktree: true,
+    providers: [{ id: 'claude', state: 'ready' as const, models: [], profiles: [...profiles] }]
+  }
+  // Wie der echte Start: Er fragt unmittelbar vor dem Auftrag nach dem Recht.
+  const start = vi.fn<RemoteStarts['start']>(async (_input, authorized) => ({
+    reason: authorized() ? 'busy' : 'right'
+  }))
+  const { chat, act } = computer({ offer: async () => offer, start })
+  const phone = await pairedDevice(chat, cleanups, { start: true })
+  const offered = async () => JSON.parse((await phone.call('/offer/' + project)).data).providers[0].profiles
+  const begin = async () => (await phone.call('/start', { ...order(), profile: 'allow-all' })).data
+  const allow = { id: crypto.randomUUID(), sequence: 1, decision: 'allow-all', on: true }
+  expect(await offered()).toEqual(['read-only', 'ask-first'])
+  expect(await begin()).toBe('{"reason":"right"}')
+  expect((await phone.call('/action', allow)).status).toBe(403)
+  expect(act).not.toHaveBeenCalled()
+  await phone.grant({ control: true })
+  expect(await offered()).toEqual(profiles)
+  expect(await begin()).toBe('{"reason":"busy"}')
+  expect((await phone.call('/action', allow)).status).toBe(204)
 })
 
 it.each([
@@ -169,4 +194,31 @@ it('erlaubt Unterbrechen mit einem der beiden Rechte und nennt den Lauf nur dann
   await phone.grant({ start: false, control: true })
   expect((await phone.call('/action', stop)).status).toBe(204)
   expect(act).toHaveBeenCalledTimes(2)
+})
+
+it('lässt jedes gekoppelte Gerät wartende Nachrichten zurücknehmen und fortsetzen', async () => {
+  const { chat, act } = computer()
+  const phone = await pairedDevice(chat, cleanups)
+  const target = { id: crypto.randomUUID(), sequence: 1 }
+  const withdraw = { ...target, decision: 'withdraw', message: crypto.randomUUID() }
+  expect((await phone.call('/action', withdraw)).status).toBe(204)
+  expect((await phone.call('/action', { ...target, decision: 'go-on' })).status).toBe(204)
+  expect((await phone.call('/action', { ...withdraw, message: 'm' })).status).toBe(400)
+  expect(act).toHaveBeenCalledTimes(2)
+})
+
+it('nennt Ziel und Ergebnis eines Draft-PRs nur Geräten mit dem Recht (remote-control/22)', async () => {
+  const id = crypto.randomUUID()
+  const target = { repository: 'example/buchungen', isPublic: true }
+  const publish = vi.fn<RemoteChat['ideas']['publish']>(async () => ({ number: 12 }))
+  const chat = fakeRemoteChat({ ideas: { place: async () => target, publish } })
+  const phone = await pairedDevice(chat, cleanups, { control: true })
+  const input = { request: crypto.randomUUID(), id, ...target }
+  expect((await phone.call('/place/' + id)).status).toBe(403)
+  expect((await phone.call('/publish', input)).status).toBe(403)
+  expect(publish).not.toHaveBeenCalled()
+  await phone.grant({ start: true })
+  expect(JSON.parse((await phone.call('/place/' + id)).data)).toEqual(target)
+  expect((await phone.call('/publish', { ...input, repository: '../x' })).status).toBe(400)
+  expect(JSON.parse((await phone.call('/publish', input)).data)).toEqual({ number: 12 })
 })

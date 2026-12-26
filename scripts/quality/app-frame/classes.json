@@ -127,6 +127,7 @@
     "src/renderer/src/composables/use-busy.ts",
     "src/renderer/src/composables/use-canvas-flow.ts",
     "src/renderer/src/composables/use-combobox.ts",
+    "src/renderer/src/composables/use-button-menu.ts",
     "src/renderer/src/composables/use-dom-event.ts",
     "src/renderer/src/composables/use-external-open.ts",
     "src/renderer/src/composables/use-followers.ts",

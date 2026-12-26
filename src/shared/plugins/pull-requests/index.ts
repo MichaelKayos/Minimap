@@ -8,8 +8,8 @@ export const pullRequestsPlugin = definePlugin({
   title: (m) => m.pullRequests.title,
   // Aus dem Vergleich beim regelmäßigen Lesen (workflows/71).
   events: pullRequestEvents,
-  // Lesen und Sessions dazu für die Fernsteuerung (remote-control/12, 13).
-  capabilities: ['pull-request-view', 'pull-request-sessions'],
+  // Lesen und Sessions dazu für die Fernsteuerung und die Übergabe an den Autopiloten (remote-control/12, 13, 23).
+  capabilities: ['pull-request-view', 'pull-request-sessions', 'pull-request-handover'],
   // Die Fachtexte lädt usePrMessages erst mit der jeweiligen Ansicht.
   catalog: catalogType<typeof pullRequestsMessages>(),
   settings: {

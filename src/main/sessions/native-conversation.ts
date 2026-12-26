@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto'
 import { parse } from 'valibot'
-import type { NativeDraft } from '../../shared/contract/native'
 import type { NativeInterrupt, NativeSteer } from '../../shared/sessions/native-provider'
 import { applyNativeEvent, type NativeEvent, type NativeSnapshot } from '../../shared/sessions/native-session'
 import { runId } from '../../shared/sessions/native-values'
@@ -9,6 +8,7 @@ import type { Disposable } from '../ports/disposable'
 import type { NativeFolders } from '../ports/native-folders'
 import { prepareContext, type ContextFiles, type GlanceSource } from './native-context'
 import { nativeReads } from './native-reads'
+import type { FramedDraft } from './native-commands'
 import { acceptsPlan, recordPrompt, checkCommand, refusedStart, steerTurn, interruptRun } from './native-commands'
 import { createReview } from './native-review'
 import { nativeChanges } from './native-changes'
@@ -24,6 +24,7 @@ import { heldEvents } from './native-held-events'
 import { nativeAnswers } from './native-answers'
 import { observeGitActions, type NativeObserver } from './native-observer'
 import { acceptChangedLogin, conversationAccess, type NativeAccess } from './native-access'
+import { nativeAllowances } from './native-allowance'
 import { nativeCompactions } from './native-compactions'
 
 type Conversation = NativeEntry['conversation']
@@ -61,11 +62,7 @@ export function createNativeConversation(
   let finished: (() => void) | undefined
   const current = () => entry.conversation.snapshot
   const writer = nativeWriter(ownership, current)
-  const first = nativeFirstMessage(
-    { entry, provider, writer, refresh, save },
-    () => attached,
-    () => lost()
-  )
+  const first = nativeFirstMessage({ entry, provider, writer, refresh, save }, () => attached, lost)
   const compactions = nativeCompactions(entry, provider, {
     current,
     attached: () => attached,
@@ -79,11 +76,14 @@ export function createNativeConversation(
     state.phase === 'active' && allowed({ model: state.config.model, profile: state.config.profile, existing: true })
   const answers = nativeAnswers({
     current,
+    refresh,
+    listed: () => changed(entry.environment),
     provider,
     claimFolder: () => claim(false),
     before: (run, action, proposal) =>
       inspection.before(run, action, (item, text) => changes.points.before(item, text, proposal)),
-    approvalAllowed
+    approvalAllowed,
+    ...nativeAllowances(entry, () => save(), contextFiles)
   })
 
   function advance(confirmed: NativeEvent, next: NativeSnapshot) {
@@ -123,7 +123,9 @@ export function createNativeConversation(
       })
     }
   }
-  const lost = () => end('connection-lost')
+  function lost() {
+    return end('connection-lost')
+  }
 
   async function reconnect(before: Extract<NativeSnapshot, { phase: 'active' }>) {
     const version = ++generation
@@ -138,8 +140,9 @@ export function createNativeConversation(
     changed(entry.environment)
   }
 
-  function receive(event: NativeEvent, source = 0): void {
+  function receive(raw: NativeEvent, source = 0): void {
     if (!attached || source !== generation) return
+    const event = answers.arriving(raw)
     const state = current()
     if (event.kind === 'started' && event.runId !== expected) return
     if ('runId' in event && state.phase === 'active' && event.runId !== state.runId) return
@@ -160,8 +163,7 @@ export function createNativeConversation(
       return
     }
     if (state.phase === 'active' && state.control === 'interrupting' && event.kind === 'completed') {
-      lost()
-      return
+      return lost()
     }
     advance(event, next)
   }
@@ -247,7 +249,7 @@ export function createNativeConversation(
   }
 
   async function start(
-    draft: NativeDraft,
+    draft: FramedDraft,
     guard?: () => Promise<boolean>,
     attended = false,
     currentPermission?: () => boolean,
@@ -282,7 +284,7 @@ export function createNativeConversation(
     }
   }
   async function send(
-    draft: NativeDraft,
+    draft: FramedDraft,
     currentPermission?: () => boolean,
     handover?: () => void,
     glance?: GlanceSource
@@ -396,8 +398,7 @@ export function createNativeConversation(
     start,
     resume,
     acceptLogin: () => acceptChangedLogin(login),
-    answer: answers.answer,
-    grants: answers.grants,
+    ...answers.actions,
     steer: async (input: NativeSteer): Promise<NativeReply<true>> =>
       allowed() ? steerTurn(provider, current(), input, attached && !closing && approvalAllowed(current())) : denied(),
     interrupt,

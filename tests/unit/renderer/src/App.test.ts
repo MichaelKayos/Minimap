@@ -175,16 +175,22 @@ describe('App', () => {
     expect(loading.wrapper.find('.startup-checklist').exists()).toBe(true)
     expect(bar().find('.folder-switcher').exists()).toBe(false)
     await flushPromises()
+    await vi.dynamicImportSettled()
+    expect(bar().find('.remote-toggle').exists()).toBe(false)
     release(folder)
     await flushPromises()
     await vi.dynamicImportSettled()
     expect(bar().get('.folder-switcher .name').text()).toBe('Nordlicht')
+    expect(bar().findAll('.remote-toggle')).toHaveLength(1)
     loading.wrapper.unmount()
 
     const start = await mountApp(null, ok)
     expect(start.wrapper.findComponent(StartPage).exists()).toBe(true)
     expect(start.wrapper.get('header.title-bar').find('.main').exists()).toBe(false)
     expect(start.wrapper.find('header.title-bar button[aria-haspopup="menu"]').exists()).toBe(true)
+    // Remote Control gilt für den ganzen Rechner und geht darum auch ohne Projekt (remote-control/82).
+    await vi.dynamicImportSettled()
+    expect(start.wrapper.findAll('header.title-bar .remote-toggle')).toHaveLength(1)
   })
 
   it.each([

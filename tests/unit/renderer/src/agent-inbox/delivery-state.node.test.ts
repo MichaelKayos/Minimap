@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { deliveryActions, isOpenDelivery, pendingForChat } from '@src/renderer/src/agent-inbox/delivery-state'
+import { pendingForChat } from '@src/renderer/src/agent-inbox/delivery-state'
+import { deliveryActions, isOpenDelivery } from '@src/shared/agent-inbox/delivery-actions'
 import type { Delivery } from '@src/shared/agent-inbox/delivery'
 
 const delivery = (threadId: string, status: Delivery['status']) => ({ threadId, status }) as Delivery

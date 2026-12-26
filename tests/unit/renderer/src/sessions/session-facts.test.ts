@@ -272,3 +272,10 @@ describe('tileOriginLine (infrastructure/24)', () => {
     expect(tileOriginLine({}, false)).toBeUndefined()
   })
 })
+
+// remote-control/46
+it('öffnet eine native Session auch ohne bekannten Ort, eine im Terminal erst mit ihm', () => {
+  expect(canOpen({ location: undefined, kind: 'native' })).toBe(true)
+  expect(canOpen({ location: undefined, kind: 'terminal' })).toBe(false)
+  expect(canOpen({ location: 'nowhere', kind: 'terminal' })).toBe(true)
+})

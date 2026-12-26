@@ -1,4 +1,4 @@
-import { remoteInfo, remotePending, remoteSettings, remoteUnsaved } from '../remote'
+import { remoteInfo, remoteLaunching, remotePending, remoteSettings, remoteUnsaved } from '../remote'
 import { verificationRequest, verificationOutcome } from '../sessions/native-verification'
 import * as v from 'valibot'
 import {
@@ -125,6 +125,7 @@ export const native = {
       /** `right-not-granted`: Ein Recht ließ sich nicht speichern und gilt nicht; die Freigabe läuft weiter. */
       v.strictObject({
         ...remotePending,
+        ...remoteLaunching,
         reason: v.picklist(['certificate', 'network', 'unbuilt', 'unavailable', 'off', 'right-not-granted'])
       })
     ])
@@ -206,6 +207,8 @@ export const native = {
   compactionDone: request('native.compaction-done', { in: sessionId, out: reply(compactionLog) }),
   compactions: request('native.compactions', { in: sessionId, out: reply(compactionLog), reads: true }),
   answer: request('native.answer', { in: nativeAnswer, out: accepted }),
+  /** „Alles erlauben“ (`on`) oder „Wieder fragen“; gilt für diesen Chat, bis der Nutzer es zurücknimmt. */
+  allowAll: request('native.allow-all', { in: v.strictObject({ sessionId, on: v.boolean() }), out: accepted }),
   close: request('native.close', { in: sessionId, out: accepted }),
   deleteHistory: request('native.delete-history', { in: sessionId, out: accepted }),
   /** Nur eine beendete Session; `busy` sonst, `gone`, wenn es sie in dieser Umgebung nicht gibt. */

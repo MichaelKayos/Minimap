@@ -17,7 +17,7 @@ describe('v-html nur für abgesichertes HTML (security/10)', { timeout: 30_000 }
   it.each([
     'src/renderer/src/components/preview/FilePreviewCode.vue',
     'src/renderer/src/components/preview/MarkdownView.vue',
-    'src/renderer/src/phone/views/MessageText.vue'
+    'src/renderer/src/phone/components/chat/MessageText.vue'
   ])('erlaubt die geprüfte Stelle %s', async (file) => {
     expect(await vHtml(file)).toEqual([])
   })
@@ -27,8 +27,8 @@ describe('v-html nur für abgesichertes HTML (security/10)', { timeout: 30_000 }
   const places: Record<string, number> = {
     'src/renderer/src/components/preview/FilePreviewCode.vue': 2,
     'src/renderer/src/components/preview/MarkdownView.vue': 1,
-    // Markdown einer Nachricht, maskiert und ohne Ziele (tests/unit/renderer/src/phone/views/ChatMessage.test.ts).
-    'src/renderer/src/phone/views/MessageText.vue': 1
+    // Markdown einer Nachricht, maskiert und ohne Ziele (tests/unit/renderer/src/phone/components/chat/ChatMessage.test.ts).
+    'src/renderer/src/phone/components/chat/MessageText.vue': 1
   }
   const countIn = (text: string): number => text.match(/\bv-html\s*=/g)?.length ?? 0
 

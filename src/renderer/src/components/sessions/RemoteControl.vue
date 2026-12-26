@@ -3,17 +3,24 @@ import RemoteChoices from './RemoteChoices.vue'
 import RemotePanel from './RemotePanel.vue'
 import { computed, nextTick, onMounted, ref, useTemplateRef } from 'vue'
 import { useInterval } from '../../composables/use-dom-event'
-import type { RemoteInfo, RemoteSettings, RemoteUnsaved } from '../../../../shared/remote'
+import type { RemoteInfo, RemoteLaunch, RemoteSettings, RemoteUnsaved } from '../../../../shared/remote'
 import { Smartphone } from '@lucide/vue'
 import { useDomEvent } from '../../composables/use-dom-event'
 import { remoteText } from '../../../../shared/i18n/remote'
 import { currentLanguage } from '../../composables/use-i18n'
 import { useNativeChatStore } from '../../stores/native-chat'
+import { useSettingsStore } from '../../stores/settings'
 import NativePopover from './NativePopover.vue'
 
 defineProps<{ inert?: boolean }>()
 const store = useNativeChatStore()
+const settings = useSettingsStore()
 const t = computed(() => remoteText(currentLanguage()))
+/** Gilt ab dem nächsten Start der App; die Freigabe von jetzt bleibt, wie sie ist. */
+const autoStart = computed({
+  get: () => settings.values.remoteControlAutoStart,
+  set: (value: boolean) => settings.set('remoteControlAutoStart', value)
+})
 const button = useTemplateRef('button')
 const panel = useTemplateRef('panel')
 const open = ref(false)
@@ -22,9 +29,12 @@ const share = ref<RemoteInfo>()
 const error = ref('')
 /** Der Entzug, der gilt, aber nicht gespeichert ist: immer aus der letzten Antwort des Rechners, nie selbst gemerkt. */
 const unsaved = ref<RemoteUnsaved['reason']>()
+/** Wie es um das Einschalten mit der App steht, solange die Freigabe aus ist. */
+const launch = ref<RemoteLaunch>()
 type Reply = Awaited<ReturnType<typeof store.remote>>
 function show(reply: Reply) {
   unsaved.value = reply.unsaved
+  launch.value = 'launch' in reply ? reply.launch : undefined
   if ('url' in reply) share.value = reply
   else if (reply.reason === 'off') share.value = undefined
 }
@@ -104,10 +114,12 @@ async function keepFocus() {
   >
     <b>{{ t.title }}</b>
     <RemotePanel v-if="share" :share="share" :pending="pending" @change="change" />
-    <p v-else>{{ t.intro }}</p>
-    <p v-if="pending && !share" role="status">{{ t.pairing }}</p>
+    <p v-else>{{ autoStart ? t.intro : `${t.intro} ${t.ends}` }}</p>
+    <p v-if="!share && (pending || launch === 'waiting')" role="status">{{ t.pairing }}</p>
+    <p v-else-if="launch && launch !== 'waiting'" role="alert">{{ t[launch] }}</p>
     <p v-if="error" role="alert">{{ error }}</p>
     <p v-if="unsaved" role="alert">{{ t[unsaved] }}</p>
+    <label class="auto-start"><input v-model="autoStart" type="checkbox" />{{ t.autoStart }}</label>
     <RemoteChoices :shared="!!share" :pending="pending" :unsaved="!!unsaved" @change="change" @close="close" />
   </NativePopover>
 </template>
@@ -133,6 +145,10 @@ async function keepFocus() {
 .remote details,
 .remote code {
   margin-block: 8px;
+}
+.auto-start {
+  display: block;
+  margin-block: 12px;
 }
 .remote [role='alert'] {
   font-weight: 600;

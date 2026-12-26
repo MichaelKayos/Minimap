@@ -1,4 +1,5 @@
 import type { SavedDraft } from '../../../shared/sessions/native-draft'
+import { isUnattended } from '../../../shared/sessions/native-values'
 import type { Draft } from './native-queue'
 
 export function emptyComposer(draft: Draft) {
@@ -10,6 +11,11 @@ export function emptyComposer(draft: Draft) {
     !draft.collisions.length &&
     !draft.attachments.length
   )
+}
+/** Ein Profil ohne Einzelfreigabe überdauert das Schließen nicht: Der gespeicherte Entwurf liest dann nur. */
+function savedOptions({ model, effort, profile, shell }: NonNullable<Draft['options']>): SavedDraft['options'] {
+  if (isUnattended(profile)) return { model, effort, profile: 'read-only' }
+  return { model, effort, profile, ...(shell && { shell }) }
 }
 export function snapshotDraft(draft: Draft): Omit<SavedDraft, 'revision'> {
   const { text, quote, references, options, queue, review } = draft
@@ -32,7 +38,7 @@ export function snapshotDraft(draft: Draft): Omit<SavedDraft, 'revision'> {
     ...(draft.plan ? { plan: { ...draft.plan, steps: draft.plan.steps.map((step) => ({ ...step })) } } : {}),
     ...(draft.planning ? { planning: true } : {}),
     references: references.map((item) => ({ ...item })),
-    ...(options ? { options: { model: options.model, effort: options.effort, profile: 'read-only' } } : {}),
+    ...(options ? { options: savedOptions(options) } : {}),
     items: queue.items.map(({ text, quote, references, id, options }) => ({
       id,
       text,
@@ -77,7 +83,7 @@ export function restoreComposer(draft: Draft, data: SavedDraft, accepted?: Set<s
   draft.references = data.references
   draft.attachments = []
   draft.collisions = []
-  if (data.options) draft.options = { model: data.options.model, effort: data.options.effort, profile: 'read-only' }
+  if (data.options) draft.options = { ...data.options }
 }
 export function restoreDraft(draft: Draft, data: SavedDraft, sent: Set<string>, accepted?: Set<string>) {
   const local = draft.queue.items.filter((item) => !sent.has(item.id))

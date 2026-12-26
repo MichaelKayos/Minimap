@@ -43,16 +43,33 @@ async function runProbe(window: BrowserWindow, title: string, t: ReturnType<type
       turns.splice(0, 1, { prompt, answer: t.received })
       return { value: true }
     },
-    // Die Probe hat weder Verlauf noch Projekte oder Pull Requests; hier nimmt sie nichts an und liefert nichts.
+    // Die Probe hat weder Verlauf noch Projekte, Ideen, Pull Requests oder Inbox; hier nimmt sie nichts an und liefert nichts.
     earlier: async () => undefined,
     act: async () => ({ reason: 'unsuited' }),
+    projects: { list: () => [], open: async () => ({ reason: 'missing' }) },
     starts: { projects: () => [], offer: async () => undefined, start: async () => ({ reason: 'closed' }) },
     pulls: {
       available: () => false,
+      list: async () => ({ rows: [], branches: [], projects: [] }),
+      waiting: async () => ({ pulls: [], red: [] }),
+      sync: async () => ({}),
+      read: async () => undefined,
+      sessions: async () => undefined,
+      hand: async () => ({ reason: 'missing' })
+    },
+    inbox: {
+      available: () => false,
       list: async () => ({ rows: [], projects: [] }),
       read: async () => undefined,
-      sessions: async () => undefined
+      act: async () => ({ reason: 'missing' })
     },
+    agents: {
+      available: () => false,
+      list: async () => [],
+      read: async () => undefined,
+      order: async () => ({ reason: 'missing' })
+    },
+    ideas: { place: async () => ({ reason: 'gone' }), publish: async () => ({ reason: 'gone' }) },
     watch: () => ({ dispose: () => {} })
   })
   const stop = () => {

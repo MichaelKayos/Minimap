@@ -9,6 +9,7 @@
 import { join } from 'node:path'
 import { parseCheckoutStatus } from '../../shared/git/checkout-status'
 import { gitAvailability } from '../../shared/git/git-availability'
+import { mainBranchOf, remoteBranchesOf } from '../../shared/git/branches'
 import {
   branchesOf,
   ticketNeedsCopy,
@@ -24,7 +25,7 @@ import { gitMessageOf } from '../../shared/git/git-message'
 import { commitCountOf, currentBranchOf } from '../../shared/git/worktree-output'
 import { worktreeName } from '../../shared/git/worktrees'
 import type { NewWorktreeFailure, TicketCopy } from '../../shared/git/worktree-preparation'
-import type { NewWorktreeRequest, NewWorktreeResult } from '../ports/git-worktrees'
+import type { NewWorktreeRequest, NewWorktreeResult, WorktreeSubject } from '../ports/git-worktrees'
 import type { WorktreeForm } from '../../shared/new-session'
 import { isRelativeInside, sameFolder, type PathPlatform } from '../../shared/path-containment'
 import type { GitCli, GitRun } from '../ports/git-cli'
@@ -117,10 +118,21 @@ const purposeOf = (subject: { ticket?: string | undefined; feature?: string | un
         subject.feature
       )
 
+/**
+ * Der Hauptbranch als Basis: der von `origin`, wie ihn das letzte Holen brachte, damit kein eigener Commit mitgeht, der
+ * noch nirgends liegt; sonst `main` oder `master` auf dem Rechner. Ohne beide der ausgecheckte Branch.
+ */
+async function mainBase(environmentPath: string, branches: string[], cli: GitCli): Promise<string | undefined> {
+  const remote = remoteBranchesOf(await cli.remoteBranches(environmentPath))
+  const name = mainBranchOf(remote?.defaultRemote, branches)
+  if (!name) return undefined
+  return remote?.remote.some((branch) => branch.name === name) ? `origin/${name}` : name
+}
+
 /** Was der Dialog zur Wahl eines Worktrees braucht; `ticket` relativ zur Umgebung, `feature` als Ordnername. */
 export async function worktreeForm(
   environmentPath: string,
-  subject: { ticket?: string | undefined; feature?: string | undefined },
+  subject: WorktreeSubject,
   sources: NewWorktreeSources
 ): Promise<WorktreeForm> {
   const short = (sources.shortId ?? randomShort)()
@@ -134,7 +146,8 @@ export async function worktreeForm(
     settingOf(environmentPath, sources)
   ])
   const counts = 'reason' in status || status.exitCode !== 0 ? undefined : parseCheckoutStatus(status.stdout)
-  const { base, bases } = worktreeBases(currentBranchOf(current) ?? null, found.headCommit, branches)
+  const main = subject.fromMain ? await mainBase(environmentPath, branches, cli) : undefined
+  const { base, bases } = worktreeBases(currentBranchOf(current) ?? null, found.headCommit, branches, main)
   const names = freeNames(
     environmentPath,
     purposeOf(subject),

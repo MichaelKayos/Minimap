@@ -79,3 +79,29 @@ it('zeigt nach bestätigter Erlaubnis „Bearbeiten erlaubt“ und im Verlauf �
   await flushPromises()
   expect(words(wrapper).exists()).toBe(false)
 })
+
+it('erlaubt alles aus der Anfrage, zeigt es und fragt auf Klick wieder', async () => {
+  const { wrapper, api } = await open(waiting)
+  const allowAll = vi.fn().mockResolvedValue({ value: true })
+  Object.assign(api.native, { allowAll })
+  const press = async (label: string) => {
+    await wrapper
+      .findAll('button')
+      .find((button) => button.text() === label)!
+      .trigger('click')
+    await flushPromises()
+  }
+  await wrapper.get('button[aria-label="Weitere Freigaben"]').trigger('click')
+  const items = [...document.querySelectorAll<HTMLElement>('[role=menuitem]')]
+  items.find((item) => item.textContent?.trim() === 'Alles erlauben')!.click()
+  await flushPromises()
+  expect(allowAll).toHaveBeenLastCalledWith({ sessionId, on: true })
+  Object.assign(api.native, {
+    snapshot: vi.fn().mockResolvedValue({ value: { ...waiting, grants: [{ kind: 'all' }] } })
+  })
+  api.emitFor('native.resynced', sessionId, waiting.snapshot)
+  await flushPromises()
+  expect(words(wrapper).text()).toContain('Alles erlaubt')
+  await press('Wieder fragen')
+  expect(allowAll).toHaveBeenLastCalledWith({ sessionId, on: false })
+})

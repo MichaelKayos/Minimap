@@ -29,8 +29,8 @@ Was darunter liegt: jede Ablehnung des Servers (`tests/unit/main/adapters/remote
 ### Journey: Die Session vom Handy antwortet dort und steht am Rechner; ohne Kopplung zeigt das Handy nichts mehr
 
 1. Umgebung Nordlicht öffnen, „Remote Control aktivieren“ → Adresse und Zugangscode.
-2. Adresse auf dem Handy öffnen, Code eingeben → die laufenden Sessions; am Rechner „Gekoppelte Geräte“.
-3. „Neue Session“ auf dem Handy → „Gerät nicht freigeschaltet“, kein „Senden“.
+2. Adresse auf dem Handy öffnen, Code eingeben → der Reiter „Chats“ mit den laufenden Sessions; am Rechner „Gekoppelte Geräte“.
+3. Ohne Recht → unter den Chats kein Eingabefeld und kein „Senden“.
 4. „Sessions starten erlauben“ am Rechner → das Eingabefeld auf dem Handy, ohne Neuladen.
 5. Auftrag, „Senden“ → die Antwort auf dem Handy.
 6. Dieselbe Session am Rechner öffnen → Auftrag und Antwort; auf der Konsole der Handyseite steht kein Fehler, auch keine Verletzung der Inhaltsrichtlinie.
@@ -50,3 +50,36 @@ Datei: `fremde-session-fortsetzen.e2e.mjs`
 2. Wartende Session auf dem Handy öffnen → ihr Verlauf, „Nur lesen“ und „In neuem Chat fortsetzen“.
 3. „In neuem Chat fortsetzen“, Auftrag, „Senden“ → die Antwort im neuen Chat auf dem Handy.
 4. Den Chat am Rechner öffnen → Auftrag mit dem Zitat der Vorlage; `agents.json` ist unverändert.
+
+## 3. Remote Control mit der App einschalten
+
+Datei: `mit-der-app-einschalten.e2e.mjs`
+
+- **Auslöser:** „Beim Start von Minimap aktivieren“ im Bedienfeld, dann ein Neustart der App.
+- **Ergebnis:** Die Freigabe läuft ohne Klick, das gekoppelte Gerät gilt weiter, ein Zugangscode entsteht nicht.
+- **Grenzen:** `settings.json` und Kopplung auf der Platte, Zusammenbau beim Start.
+
+Was darunter liegt: erneute Versuche ohne Netzwerk, die Gründe und das Ausschalten dazwischen (`tests/unit/main/remote-control/launch.test.ts`).
+
+### Journey: Nach dem Neustart läuft die Freigabe ohne Klick, mit dem gekoppelten Gerät und ohne neuen Code
+
+1. Umgebung Nordlicht öffnen, freigeben, Handy koppeln → „Gekoppelte Geräte“.
+2. „Beim Start von Minimap aktivieren“ ist aus; anhaken und die App neu starten.
+3. Bedienfeld öffnen → Adresse und Gerät stehen da, kein Zugangscode.
+
+## 4. Ein Projekt vom Handy öffnen
+
+Datei: `projekt-vom-handy-oeffnen.e2e.mjs`
+
+- **Auslöser:** „Remote Control aktivieren“ auf der Startseite, dann das Projekt unter „Einstellungen“ auf dem Handy.
+- **Ergebnis:** Am Rechner geht das Fenster des Projekts auf, und eine Session vom Handy beginnt darin.
+- **Grenzen:** HTTPS, IPC, ein echtes Fenster, das kein anderes Fenster verlangt.
+
+Was darunter liegt: Rechte (`tests/unit/main/adapters/remote-control/projects.test.ts`), fehlende Ordner und Kennungen (`tests/unit/main/remote-control/projects.test.ts`), Merken und Anzeige (`tests/unit/renderer/src/phone/ProjectSwitch.test.ts`).
+
+### Journey: Von der Startseite aus freigegeben: Das Handy öffnet das Projekt und beginnt darin eine Session
+
+1. App neu starten → nur die Startseite; dort freigeben → Adresse und Zugangscode.
+2. Handy koppeln, „Sessions starten erlauben“ → „Einstellungen“ auf dem Handy nennen Nordlicht unter „Nicht geöffnet“.
+3. Nordlicht wählen → sein Fenster geht am Rechner auf, die Startseite bleibt.
+4. Auftrag auf dem Handy, „Senden“ → die Antwort; die Session steht im neuen Fenster.

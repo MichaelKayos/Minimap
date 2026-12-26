@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import type { NativeDraft } from '../../../../shared/contract/native'
+import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'
 import { useOpenFile } from '../../composables/use-open-file'
 import MarkdownView from '../preview/MarkdownView.vue'
 import NativeSaveAnswer from './NativeSaveAnswer.vue'
 import NativeSubmitted from './NativeSubmitted.vue'
 import AppIcon from '../ui/AppIcon.vue'
-import NativeCodeCopy from './NativeCodeCopy.vue'
+import CodeCopy from './CodeCopy.vue'
 import { Check, Copy, FileDown, Pencil, Reply } from '@lucide/vue'
 
 defineProps<{
@@ -35,6 +36,8 @@ const field = useTemplateRef('field')
 const answer = useTemplateRef<HTMLElement>('answer')
 const validQuote = computed(() => !!excerpt.value?.trim() && excerpt.value.length <= 4096)
 let trigger: HTMLElement | undefined
+
+const copyCode = async (text: string) => !!(await api.clipboard.writeText(text).catch(() => undefined))?.ok
 
 function edit(event: MouseEvent, quote?: string) {
   if (quote !== undefined && quote.length <= 4096) return emit('quote', quote)
@@ -68,7 +71,7 @@ function created(path: string) {
   <article :class="kind" :aria-label="author">
     <div v-if="html" ref="answer" class="answer-host">
       <MarkdownView data-find-text class="answer" dir="auto" :html="html" :context="{ profile: 'chat' }" />
-      <NativeCodeCopy :root="answer" :html="html" />
+      <CodeCopy :root="answer" :html="html" :write="copyCode" />
     </div>
     <p v-if="!html || rest" data-find-text dir="auto" :class="{ rest }">{{ rest ?? text }}</p>
     <NativeSubmitted v-if="references?.length" :references="references" :cwd="cwd" />
@@ -217,7 +220,7 @@ textarea {
 .answer-host {
   min-width: 0;
 }
-/* Codeblöcke der Antwort: eingelassen, ruhig, ohne Umbruch. Rahmen aus NativeCodeCopy.vue, der Knopf oben rechts erst unter der Maus. */
+/* Codeblöcke der Antwort: eingelassen, ruhig, ohne Umbruch. Rahmen aus CodeCopy.vue, der Knopf oben rechts erst unter der Maus. */
 .answer-host :deep(.chat-code pre) {
   margin: 0;
   padding: 10px 14px;

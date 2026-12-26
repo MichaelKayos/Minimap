@@ -66,6 +66,7 @@ import { createWatchHubs } from '../environment'
 import { azureCliPorts } from '../adapters/azure-cli/ports'
 import { originUrl } from '../adapters/azure-cli/origin'
 import { createGitHubClient } from '../adapters/github-cli'
+import { handedPullsOf } from '../adapters/git-cli/handed-pulls'
 import type { GitHubClient } from '../ports/github-client'
 import { createPersonalGit } from '../adapters/git-cli/personal'
 import { createPullRequestGit } from '../adapters/git-cli/pr-git'
@@ -142,6 +143,7 @@ export function hostParts(host: HostPlatform = systemPlatform): AppParts {
     platform,
     claudeCalls: (stored, programs) => createCliCalls(claudeAgentCli(platform), stored, branches, programs, platform),
     github,
+    handedPulls: handedPullsOf(platform, github),
     autopilotLocks,
     // Der Katalog der Umgebungsvariablen (architecture/119): hier am Rand gelesen, `compose` schreibt die Befunde ins Protokoll.
     env: readEnv(process.env),

@@ -4,14 +4,17 @@
  * Bericht über den Einstieg der App (scripts/quality/entry-report.mjs) eindeutig bleibt. Den Zielordner gibt
  * scripts/package/phone-bundle.mjs vor.
  */
+import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import vue from '@vitejs/plugin-vue'
 import { defineConfig } from 'vite'
 
+const { version } = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string }
+
 export default defineConfig({
   root: fileURLToPath(new URL('./src/renderer/src/phone', import.meta.url)),
   plugins: [vue()],
-  define: { __MINIMAP_E2E__: 'false' },
+  define: { __MINIMAP_E2E__: 'false', 'import.meta.env.MINIMAP_VERSION': JSON.stringify(version) },
   build: {
     emptyOutDir: true,
     // Die Richtlinie der Seite erlaubt kein `data:`, auch nicht für kleine Schriften und Bilder.

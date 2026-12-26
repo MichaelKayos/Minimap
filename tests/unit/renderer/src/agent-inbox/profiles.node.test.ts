@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import {
-  editableProfile,
-  preparedFields,
-  profileCommand,
-  requestedFields
-} from '@src/renderer/src/agent-inbox/profiles'
+import { preparedFields, profileCommand, requestedFields } from '@src/renderer/src/agent-inbox/profiles'
+import { editableProfile } from '@src/shared/agent-inbox/profile-fields'
 import { useInboxProfileMessages } from '@src/renderer/src/composables/use-inbox-profile-messages'
 import type { InboxGrant } from '@src/shared/agent-inbox/access'
 

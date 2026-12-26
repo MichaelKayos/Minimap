@@ -223,6 +223,12 @@ export const sidebar = {
   collapseAll: 'Alle zuklappen',
   empty: 'In diesem Ordner laufen keine Sessions.',
   newSession: 'Neue Session',
+  /** Die Chats eines Gesprächs (remote-control/72). */
+  tree: {
+    from: (title: string) => `aus „${title}“`,
+    origins: (count: number) => `Aus ${count} Zweigen`,
+    branches: (count: number) => (count === 1 ? '1 Zweig' : `${count} Zweige`)
+  },
   loose: 'Ohne Ticket',
   /** Sessions ohne Ticket, die in der Claude-Desktop-App oder VS Code laufen. */
   hosted: 'In anderer App',

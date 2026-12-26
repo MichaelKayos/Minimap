@@ -4,8 +4,9 @@ import { ArrowUp, Plus, Square, AtSign } from '@lucide/vue'
 import type { NativeMail } from '../../composables/use-native-mail'
 import type { SessionId } from '../../../../shared/brands'
 import type { NativeCapabilities } from '../../../../shared/sessions/native-provider'
-import type { NativeSnapshot } from '../../../../shared/sessions/native-session'
+import { openRequests, type NativeSnapshot } from '../../../../shared/sessions/native-session'
 import { useNativeChatStore } from '../../stores/native-chat'
+import { useNativeDecisions } from '../../stores/native-decisions'
 import { usePluginSlotsStore } from '../../stores/plugin-slots'
 import { useNativeReferences, type ReferenceCatalog } from '../../composables/use-native-references'
 import NativeComposerContext from './NativeComposerContext.vue'
@@ -26,7 +27,7 @@ import NativeGlanceButton from './NativeGlanceButton.vue'
 import { imageFile } from '../../../../shared/sessions/native-context'
 import { composerKey, composerSettings, composing, offersInteractions } from '../../sessions/native-composer'
 import { useNativeComposerTexts } from '../../composables/use-native-composer-texts'
-import { sessionCloud, sessionModel, sessionTools } from '../../sessions/native-options'
+import { modelFacts } from '../../sessions/native-options'
 
 const props = defineProps<{
   mail?: NativeMail
@@ -45,6 +46,7 @@ const props = defineProps<{
 }>()
 const draft = useNativeChatStore().draftFor(props.sessionId)
 const slots = usePluginSlotsStore()
+const decisions = useNativeDecisions()
 const emit = defineEmits<{ submit: []; interrupt: []; context: [button: HTMLElement] }>()
 const allowed = computed(() => !!props.mail && !!props.snapshot && !props.busy && !props.mail.blocked.value)
 const sendable = computed(() => (draft.mail ? allowed.value && props.mail?.valid.value : props.canSend))
@@ -57,9 +59,7 @@ const sessionWords = computed(() => ({
   grants: props.grants ?? [],
   tokens: props.tokens,
   providerId: props.snapshot?.providerId ?? props.draftProvider,
-  model: sessionModel(props.snapshot) ?? draft.options?.model,
-  tools: sessionTools(props.snapshot),
-  cloud: sessionCloud(props.snapshot)
+  ...modelFacts(props.snapshot, draft.options?.model)
 }))
 const controls = computed(() => props.snapshot && props.mail)
 const page = useTemplateRef('page')
@@ -117,7 +117,7 @@ function picked() {
   }
   focus()
 }
-const waiting = computed(() => props.snapshot?.phase === 'active' && props.snapshot.pending.length > 0)
+const waiting = computed(() => !!props.snapshot && openRequests(props.snapshot).length > 0)
 const focus = () => field.value?.focus()
 watch(
   () => field.value && props.activePane && draft.review,
@@ -296,7 +296,7 @@ function leave(event: FocusEvent) {
         <template v-if="draft.mail">{{ labels.preview }}</template><ArrowUp v-else aria-hidden="true" />
       </button>
     </div>
-    <NativeSessionWords v-bind="sessionWords" />
+    <NativeSessionWords v-bind="sessionWords" @ask-again="decisions.allowAll(sessionId, false)" />
   </form>
 </template>
 <style scoped src="./native-composer.css"></style>

@@ -15,7 +15,7 @@ it('koppelt über HTTPS nur einmal, merkt sich das Handy je Profil und widerruft
     if (!keys) throw Error()
     const server = await listen(
       fakeRemoteChat({
-        read: async () => ({ sequence: 1, status: 'free', writable: true, turns: [] }),
+        read: async () => ({ sequence: 1, status: 'free', writable: true }),
         send: async (_id, text) => (text === 'Weiter' ? { value: true } : { reason: 'changed' }),
         act: async (_action, allowed) => (allowed() ? { value: true } : { reason: 'gone' })
       }),

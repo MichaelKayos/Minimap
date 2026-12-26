@@ -4,7 +4,7 @@
  */
 import { stringify } from 'yaml'
 import { githubOf, prReference, samePullRequest } from '../../shared/pr-platform'
-import { commitId, ticketsIn, type AzureBlock, type RecordContent } from '../../shared/pull-request-record'
+import { commitId, parseRecord, ticketsIn, type AzureBlock, type RecordContent } from '../../shared/pull-request-record'
 import type { PrCreate, PullRequest } from '../../shared/pull-requests'
 
 export function newRecord(id: string, input: PrCreate): PullRequest {
@@ -28,6 +28,20 @@ export function newRecord(id: string, input: PrCreate): PullRequest {
     approval: null,
     local: true
   }
+}
+
+/** Der Datensatz eines Pull Requests; seine Kennung steht als Marke am Ende der Beschreibung (`start-pr`). */
+export const recordPath = (description: string): string | undefined => {
+  const id = /<!-- minimap-pr: ([\w.-]+) -->/.exec(description)?.[1]
+  return id && `.minimap/pull-requests/${id}.md`
+}
+
+/** Die Tickets eines Pull Requests von GitHub, in der Reihenfolge ihrer Nummern: aus seinem Datensatz, sonst aus der Beschreibung. */
+export async function listedTickets(description: string, read: (path: string) => Promise<string | undefined>) {
+  const path = recordPath(description)
+  const record = path && parseRecord((await read(path)) ?? '')
+  const tickets = record ? record.item.tickets : ticketsIn(description)
+  return tickets.toSorted((a, b) => a.localeCompare(b, 'en', { numeric: true }))
 }
 
 function withTickets(item: PullRequest) {

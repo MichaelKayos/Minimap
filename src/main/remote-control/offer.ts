@@ -1,5 +1,5 @@
 /**
- * Was der Rechner für eine Session vom Handy anbietet (remote-control/10): Anbieter mit Modellen, Aufwand und den zwei
+ * Was der Rechner für eine Session vom Handy anbietet (remote-control/10): Anbieter mit Modellen, Aufwand und den
  * Berechtigungen, die es vom Handy gibt. Derselbe Blick prüft vor dem Start die Wahl des Handys noch einmal.
  */
 import { safeParse } from 'valibot'

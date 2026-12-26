@@ -32,6 +32,25 @@ describe('Eingebaute Preistabelle', () => {
     })
   })
 
+  it('hat die Preise der Seite für Claude Opus 5.6 und Claude Sonnet 5.6', () => {
+    expect(findPrice(builtIn, 'claude-opus-5-6', 'anthropic')?.prices).toEqual({
+      input: 4,
+      output: 20,
+      cacheWrite5m: 5,
+      cacheWrite1h: 8,
+      cacheRead: 0.2,
+      webSearchPer1k: 10
+    })
+    expect(findPrice(builtIn, 'claude-sonnet-5-6', 'anthropic')?.prices).toEqual({
+      input: 2,
+      output: 10,
+      cacheWrite5m: 2.5,
+      cacheWrite1h: 4,
+      cacheRead: 0.1,
+      webSearchPer1k: 10
+    })
+  })
+
   it('kennt die Modelle aus den Transkripten dieses Rechners', () => {
     for (const model of ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5', 'claude-fable-5-2'])
       expect(findPrice(builtIn, model, 'anthropic'), model).toBeDefined()

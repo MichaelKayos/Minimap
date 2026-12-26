@@ -60,6 +60,8 @@ export function routeNative(
 ) {
   const gate = gates.length > 0 ? chainGates(gates) : undefined
   const shares = remoteShares(remote?.host, sessions, remote, gate)
+  if (remote?.autoStart)
+    void shares.launch().catch((error: unknown) => remote.log.error('remote-control.launch', error))
   const transfers = createHandoffs(sessions)
   const overviews = new WindowPart<Disposable>()
   const team = createNativeTeam(sessions)
@@ -311,6 +313,7 @@ export function routeNative(
         const scope = scopeOf(page)
         return startNative(item, input, {
           gate,
+          promptText,
           current: () => scope.alive && rootOf(page) === item.entry.environment && !observing(page, input.sessionId),
           glanceOf: (draft) => glanceFor(page, draft)
         })
@@ -322,6 +325,7 @@ export function routeNative(
     compactionDone: (id, page) => write(page, id, (item) => item.compactionDone()),
     compactions: (id, page) => run(page, id, (item) => item.compactions()),
     answer: (input, page) => write(page, input.sessionId, (item) => item.answer(input)),
+    allowAll: ({ sessionId, on }, page) => write(page, sessionId, async (item) => item.allowAll(on)),
     close: (id, page) => write(page, id, (item) => item.close()),
     deleteHistory: (id, page) => within(page, (root) => sessions.deleteHistory(root, id)),
     archive: (id, page) => shelve(page, (root) => sessions.archive(root, id)),

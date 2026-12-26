@@ -138,6 +138,34 @@ it('bindet Folgeaufträge an einen konkreten Abschluss und blockiert die Wiederh
   expect(start).toHaveBeenCalledTimes(2)
 })
 
+it('nimmt einen Folgeauftrag mit Einzelfreigaben an, einen ohne Rückfragen nie', async () => {
+  const { item, draft, provider } = await setup('complete')
+  provider.capabilities = async () => ({
+    value: {
+      version: '1',
+      models: [{ id: 'm', efforts: [], defaultEffort: null }],
+      profiles: ['read-only', 'approval', 'full'],
+      features: {
+        stream: 'confirmed',
+        sandbox: 'confirmed',
+        'file-approval': 'confirmed',
+        'command-approval': 'confirmed',
+        bypass: 'confirmed'
+      }
+    }
+  })
+  await item.start(draft)
+  const after = { runId: item.snapshot.lastRun!.runId, sequence: item.snapshot.sequence }
+  const next = (profile: 'approval' | 'full') => ({
+    ...draft,
+    commandId: profile,
+    after,
+    options: { ...draft.options, profile }
+  })
+  expect(await item.start(next('full'))).toEqual({ reason: 'unsupported' })
+  expect(await item.start(next('approval'))).toHaveProperty('value')
+})
+
 it('prüft entzogene Rechte nach der Dateiprüfung erneut und gibt die Anfrage wieder frei', async () => {
   let allowed = true
   const { approve, answer, readText } = await fileApproval(undefined, () => allowed)

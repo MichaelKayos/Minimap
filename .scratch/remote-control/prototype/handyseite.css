@@ -1,0 +1,400 @@
+/* Stand der Stile vor dem Umbau der Handyseite (remote-control/75), eingefroren für die Clickdummies `gabeln` und `hauptchat`. */
+/*
+ * Was alle Ansichten der Handyseite teilen: Kopf, rollender Inhalt, Zeilen und der untere Rand. Tokens und Grundregeln
+ * kommen aus styles.css; hier stehen nur die Maße für den Finger.
+ */
+.remote {
+  --composer-target: 44px;
+  --bottom-inset: env(safe-area-inset-bottom);
+
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  top: var(--visible-top, 0);
+  height: var(--visible-height, 100dvh);
+  box-sizing: border-box;
+  padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+  overflow: clip;
+  background: var(--base);
+  /* Unter Uhr und Kamera steht nie etwas, mit Rand 0 auch auf dem Home-Bildschirm nicht. */
+  border-top: max(env(safe-area-inset-top), var(--least-top, 0px)) solid var(--base);
+}
+
+/* Darunter steht die Navigation und hält den Rand frei; ohne Zugang gibt es sie nicht. */
+.remote:has(.tabs) {
+  --bottom-inset: 0px;
+}
+
+/* Es rollen nur Listen und Verlauf, nie die Seite. */
+:root:has(.remote) {
+  overflow: hidden;
+}
+
+.remote .panes {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.remote :is(.master, .view) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.remote .panes.detail .master {
+  display: none;
+}
+
+/* Tablet oder Browser am Rechner: beides nebeneinander (`use-wide.ts`). */
+@media (min-width: 860px) {
+  .remote .master,
+  .remote .panes.detail .master {
+    display: flex;
+    flex: 0 0 360px;
+    border-right: 1px solid var(--line);
+  }
+}
+
+/* Fingerbreite Ziele und Felder ab 16 px: Darunter vergrößert iOS die Seite beim Tippen. */
+.remote :is(.button, .segmented > button) {
+  min-height: 44px;
+}
+
+.remote .button {
+  border-radius: var(--radius-round);
+}
+
+.remote .split-button > .main:not(:last-child) {
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
+
+.remote .split-button > .split-arrow {
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+}
+
+.remote .icon-button {
+  width: 44px;
+  height: 44px;
+}
+
+.remote :is(input:not([type='checkbox'], [type='radio']), select, textarea) {
+  min-height: 44px;
+  font-size: var(--text-l);
+}
+
+.remote .ui-icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+
+.remote :is(button, summary, label, select) {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.remote .button[aria-busy='true'] {
+  animation: busy 0.9s ease-in-out infinite alternate;
+}
+
+@keyframes busy {
+  to {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .remote .button[aria-busy='true'] {
+    animation: none;
+  }
+}
+
+.remote :is(.button, .icon-button, .row-button, .tabs button):active:not(:disabled) {
+  filter: brightness(1.15);
+}
+
+.remote .scroll {
+  flex: 1;
+  min-height: 0;
+  padding: 0 16px max(24px, var(--bottom-inset));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* Unter der Titelleiste blendet der Inhalt aus, statt an einer Linie zu enden. */
+.remote .scroll::before {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: block;
+  flex: none;
+  height: 12px;
+  margin: 0 -16px;
+  background: linear-gradient(var(--base), transparent);
+  content: '';
+  pointer-events: none;
+}
+
+/* Filter in einer Zeile, die seitlich rollt; der angeschnittene Knopf zeigt, dass es weitergeht. */
+.remote .chips {
+  display: flex;
+  flex: none;
+  gap: 8px;
+  padding: 6px 16px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.remote .rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.remote .rows > li + li {
+  border-top: 1px solid var(--line);
+}
+
+.remote .row-button {
+  display: block;
+  width: calc(100% + 16px);
+  margin: 0 -8px;
+  padding: 11px 8px;
+  color: inherit;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-m);
+  cursor: pointer;
+}
+
+.remote .row-button:is(:hover, [aria-current]) {
+  background: var(--hover);
+}
+
+.remote .row-button:focus-visible {
+  outline-offset: -2px;
+}
+
+.remote .row-title {
+  display: -webkit-box;
+  overflow: hidden;
+  font-weight: 600;
+  font-size: var(--text-reader);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.remote .row-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: var(--text-m);
+  overflow-wrap: anywhere;
+}
+
+.remote .row-meta .age {
+  margin-left: auto;
+}
+
+/* Eine leise Angabe neben oder unter dem Eigentlichen. */
+.remote .quiet {
+  flex: none;
+  color: var(--muted);
+  font-size: var(--text-m);
+  font-variant-numeric: tabular-nums;
+}
+
+.remote .bad {
+  color: var(--red);
+}
+
+/* Ein Zeichen mit seinem Wort. */
+.remote .word {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.remote :where(h2) {
+  margin: 22px 0 6px;
+  font-size: var(--text-base);
+  font-weight: 650;
+}
+
+/* Die erste Überschrift hat ihren Abstand schon vom Kopf. */
+.remote .scroll > :first-child > h2 {
+  margin-top: 4px;
+}
+
+.remote .empty {
+  margin: 48px 0;
+  color: var(--muted);
+  text-align: center;
+}
+
+.remote .facts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px 16px;
+  margin: 0;
+  font-size: var(--text-m);
+}
+
+.remote .facts dt {
+  color: var(--muted);
+}
+
+.remote .facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Die Aktion am unteren Rand, in Reichweite des Daumens. Neben der Tastatur im Querformat rollt sie. */
+/* Reicht die Höhe nicht (Querformat, Tastatur), wird er kleiner und rollt; sonst fiele der Sendeknopf hinaus. */
+.remote .dock {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  max-height: calc(var(--visible-height, 100dvh) * 0.75);
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: 4px 12px max(4px, var(--bottom-inset));
+}
+
+.remote .dock p {
+  flex: 1 1 100%;
+  margin: 0;
+  font-size: var(--text-m);
+  overflow-wrap: anywhere;
+}
+
+/* Eine Zeile über dem Eingabefeld: wo etwas steht und der nächste Schritt. */
+.remote .bar {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 8px 16px;
+  color: var(--muted);
+  font-size: var(--text-m);
+  border-top: 1px solid var(--line);
+}
+
+.remote .bar > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.remote .bar > .button {
+  flex: none;
+}
+
+.remote .bar .problem {
+  color: var(--amber);
+  font-weight: 600;
+}
+
+.remote .bar > .problem {
+  flex: 1 1 100%;
+}
+
+/* Zwei gleich breite Wege nebeneinander. */
+.remote .dock.choice > .button {
+  flex: 1;
+}
+
+.remote .notice {
+  flex: none;
+  margin: 0;
+  padding: 10px 16px;
+  color: var(--amber);
+  font-size: var(--text-m);
+  background: var(--amber-bg);
+  border-bottom: 1px solid var(--amber-line);
+}
+
+/* Breit bleiben Verlauf und Eingabefeld lesbar schmal und an derselben Kante. */
+@media (min-width: 860px) {
+  .remote .view :is(.dock, .scroll.chat) {
+    padding-inline: max(16px, calc((100% - 760px) / 2));
+  }
+}
+
+/*
+ * Wenig Höhe, quer oder neben der Tastatur (`use-visible-area.ts`): Kopf, Reiter und Eingabefeld geben dem Verlauf Platz.
+ * Beim Tippen fehlen die Reiter ganz; sie kommen mit dem Schließen der Tastatur zurück.
+ */
+:root[data-keyboard='true'] .remote {
+  --bottom-inset: 0px;
+}
+
+:root[data-keyboard='true'] .remote .tabs {
+  display: none;
+}
+
+:root[data-low='true'] .remote .tabs {
+  padding-block: 0;
+}
+
+:root[data-low='true'] .remote .tabs button {
+  flex-direction: row;
+  gap: 6px;
+  min-height: 44px;
+}
+
+:root[data-low='true'] .remote .tabs small {
+  position: static;
+  margin-left: 6px;
+}
+
+:root[data-low='true'] .remote .phone-composer .images {
+  grid-template-columns: minmax(0, auto) minmax(min-content, 1fr);
+  align-items: center;
+}
+
+:root[data-low='true'] .remote .phone-composer .images li {
+  width: 56px;
+  height: 56px;
+}
+
+/* Ein anderer Chat des Gesprächs, mitten im Verlauf. */
+.remote .chat-link {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  color: inherit;
+  font-size: var(--text-m);
+  text-align: left;
+  background: transparent;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-l);
+  cursor: pointer;
+}
+
+.remote .chat-link .name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

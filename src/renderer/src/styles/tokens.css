@@ -186,6 +186,8 @@
   --radius-s: 4px;
   --radius-m: 7px;
   --radius-l: 12px;
+  /* Das Eingabefeld der Handyseite: so rund wie seine Knöpfe. */
+  --radius-xl: 26px;
   --radius-round: 999px;
   /* Die Titelzeile (TitleBar.vue); der Hauptprozess setzt die Fensterknöpfe gleich hoch (src/shared/title-bar.ts). */
   --title-bar-height: 40px;

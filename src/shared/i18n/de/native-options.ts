@@ -34,7 +34,7 @@ export const nativeOptions = {
   askFirst: 'Erst fragen',
   askCommands: 'Shell-Befehle einzeln anfragen lassen',
   shellWarning:
-    'Jeder Befehl braucht deine einmalige Freigabe. Er läuft mit deinen Benutzerrechten und kann auch Dateien außerhalb des Arbeitsordners ändern oder löschen.',
+    'Jeder neue Befehl braucht deine Freigabe. Er läuft mit deinen Benutzerrechten und kann auch Dateien außerhalb des Arbeitsordners ändern oder löschen.',
   fileApprovalHint:
     'Mit Dateifreigabe fragt der Agent vor jeder Dateiänderung im Arbeitsordner nach. Shell-Befehle sind gesperrt.',
   selection: 'Modell und Aufwand',
@@ -75,6 +75,7 @@ export const nativeOptions = {
   single: 'Diese Entscheidung gilt nur für die angezeigte Aktion.',
   sessionScope:
     '„Einmal erlauben“ gilt nur für die angezeigte Aktion, „Für diese Session erlauben“ für alle Dateiänderungen, bis die Session schließt.',
+  commandScope: '„Für diese Session erlauben“ gilt für genau diesen Befehl, bis die Session schließt.',
   toolScope: (name: string) =>
     `„Einmal erlauben“ gilt nur für die angezeigte Aktion, „Für diese Session erlauben“ für alle Aufrufe von ${name}, bis die Session schließt.`,
   /** Der Prompt der eigenen Schleife von Ollama in den Session-Details (G17). */

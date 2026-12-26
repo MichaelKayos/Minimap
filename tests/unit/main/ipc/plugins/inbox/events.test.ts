@@ -52,8 +52,10 @@ function setUp() {
     },
     capabilities: {
       'message-delivery': ({ provided }) => inboxMessageDelivery(writer as never, provided.workflowDelivery),
-      // Die Gespräche der Prüfung braucht dieser Test nicht.
-      'review-threads': () => ({}) as never
+      // Die Gespräche der Prüfung und das Handy braucht dieser Test nicht.
+      'review-threads': () => ({}) as never,
+      'inbox-chats': () => ({}) as never,
+      'agent-profiles': () => ({}) as never
     }
   })
   const log = { error: vi.fn(), info: vi.fn() }

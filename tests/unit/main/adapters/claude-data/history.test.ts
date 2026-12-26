@@ -1,10 +1,11 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { appendFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { open } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterAll, describe, expect, it } from 'vitest'
+import { afterAll, describe, expect, it, vi } from 'vitest'
 import historyCases from '@fixtures/claude-data/expected/history.json'
 import lines from '@fixtures/claude-data/lines.json'
-import { readHistory, readHistoryFile } from '@src/main/adapters/claude-data/history'
+import { followHistory, readHistory } from '@src/main/adapters/claude-data/history'
 import { summarizeTranscript } from '@src/main/adapters/claude-data/jsonl-reader'
 
 const transcript = (...entries: string[]): string => entries.join('\n') + '\n'
@@ -109,10 +110,47 @@ describe('Verlauf aus der Datei', () => {
   const folder = mkdtempSync(join(tmpdir(), 'minimap-chat-'))
   afterAll(() => rmSync(folder, { recursive: true, force: true }))
 
-  it('liest die ganze Datei, und nichts bei einer fehlenden', async () => {
+  // remote-control/53: Ein Transkript von 150 MB las Minimap mit jeder neuen Zeile ganz.
+  it('liest nach dem ersten Mal nur, was dazukam, und nach einer neuen Fassung wieder alles', async () => {
     const file = join(folder, 'chat.jsonl')
     writeFileSync(file, transcript(lines.userString, lines.assistantText))
-    expect(await readHistoryFile(file)).toEqual({ value: [expect.anything(), expect.anything()] })
-    expect(await readHistoryFile(join(folder, 'fehlt.jsonl'))).toEqual({ reason: 'unreadable' })
+    const handle = await open(file, 'r')
+    try {
+      const readOn = followHistory()
+      const read = vi.spyOn(handle, 'read')
+      const bytes = () => read.mock.calls.reduce((sum, call) => sum + Number((call as unknown[])[2]), 0)
+      expect(await readOn(handle)).toEqual({ value: [expect.anything(), expect.anything()] })
+      read.mockClear()
+      appendFileSync(file, transcript(lines.assistantText))
+      expect(await readOn(handle)).toEqual({ value: [expect.anything(), expect.anything(), expect.anything()] })
+      expect(bytes()).toBeLessThanOrEqual(Buffer.byteLength(transcript(lines.assistantText)) + 2 * 64)
+
+      writeFileSync(file, transcript(lines.userString, lines.userString, lines.userString, lines.userString))
+      expect(await readOn(handle)).toMatchObject({ value: { length: 4 } })
+    } finally {
+      await handle.close()
+    }
+    expect(await followHistory()(handle)).toEqual({ reason: 'unreadable' })
+  })
+
+  it('zeigt eine Frage nur, solange sie offen ist', async () => {
+    const file = join(folder, 'frage.jsonl')
+    const question = { question: 'Weiter?', options: [{ label: 'Ja' }, { label: 'Nein' }] }
+    writeFileSync(
+      file,
+      transcript(
+        withBlocks([{ type: 'tool_use', id: 't1', name: 'AskUserQuestion', input: { questions: [question] } }])
+      )
+    )
+    const handle = await open(file, 'r')
+    try {
+      const readOn = followHistory()
+      expect(await readOn(handle)).toMatchObject({ value: [{ questions: [{ question: 'Weiter?' }] }] })
+      const answer = { type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 't1', content: 'Ja' }] } }
+      appendFileSync(file, transcript(JSON.stringify(answer)))
+      expect(await readOn(handle)).toEqual({ value: [{ kind: 'tool', name: 'AskUserQuestion', subagent: false }] })
+    } finally {
+      await handle.close()
+    }
   })
 })

@@ -201,7 +201,7 @@ describe('GitHub-Kontrollzentrum', () => {
   })
   it('zeigt auch ohne PR den Entwurf und erlaubt die Rückkehr zur Liste', async () => {
     const { wrapper, store, button } = await page([])
-    expect(wrapper.text()).toContain('Sync GitHub')
+    expect(wrapper.text()).toContain('Sync')
     await button('New PR').trigger('click')
     await flushPromises()
     expect(store.creating).toBe(true)

@@ -50,8 +50,8 @@ export function newEntry(
 
 /** Der Puffer hält die unveränderten Ereignisse, der Anzeigeverlauf nur kompakte Werkzeugdaten. */
 export function display(event: NativeEvent): NativeEvent {
-  if (event.kind === 'requested' && event.request.change) {
-    const { change: _change, ...request } = event.request
+  if (event.kind === 'requested') {
+    const { change: _change, files: _files, ...request } = event.request
     return { ...event, request }
   }
   if (event.kind !== 'tool') return event

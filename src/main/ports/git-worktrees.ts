@@ -89,7 +89,7 @@ export type NewWorktreeResult = { path: string; branch: string; base: string; ti
 export type NewWorktreeRequest = Extract<WorktreeRequest, { kind: 'new' }> & {
   packageTitle?: string
   pullRequestBranch?: string
-  existingBranch?: boolean
+  existingBranch?: boolean | undefined
 }
 
 type Failed<R extends string> = { ok: false; reason: R; gitMessage?: string }
@@ -97,6 +97,13 @@ type Details = ({ ok: true } & WorktreeDetails) | { ok: false; reason: WorktreeD
 
 /** Der Worktree eines Tickets aus einem frischen `git worktree list` (always-on-agents/03), oder warum nicht. */
 type TicketWorktree = string | { reason: 'worktree-missing' | 'git-unavailable' } | undefined
+
+/** Wofür ein Worktree entsteht. `fromMain`: Er beginnt beim Hauptbranch statt beim Stand des Hauptordners. */
+export interface WorktreeSubject {
+  ticket?: string | undefined
+  feature?: string | undefined
+  fromMain?: boolean | undefined
+}
 
 export interface GitWorktrees {
   /** Die Ordner der Worktrees der Umgebung, solange ein Fenster sie beobachtet, dazu gerade angelegte. */
@@ -123,10 +130,7 @@ export interface GitWorktrees {
   /** Ein Worktree, den `git worktree list` nennt, gilt sofort als Ordner der Umgebung (workflows/74). */
   adopt(environmentPath: string, path: string): void
   locationFolderOf(environmentPath: string): string | undefined
-  form(
-    environmentPath: string,
-    subject: { ticket?: string | undefined; feature?: string | undefined }
-  ): Promise<WorktreeForm>
+  form(environmentPath: string, subject: WorktreeSubject): Promise<WorktreeForm>
   agentWorktreeOf(environmentPath: string, worktreePath: string): Promise<AgentWorktree>
   ticketWorktree(environmentPath: string, ticket: string): Promise<TicketWorktree>
   details(environmentPath: string, path: string | null): Promise<Details>

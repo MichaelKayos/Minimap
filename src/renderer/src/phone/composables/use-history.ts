@@ -1,17 +1,17 @@
-/** Der Verlauf einer nur lesbaren Session: folgt dem Ende, das der Rechner schickt, und lädt Älteres auf Antippen. */
+/** Der Verlauf einer Session: folgt dem Ende, das der Rechner schickt, und lädt Älteres auf Antippen. */
 import { ref, shallowRef } from 'vue'
 import type { RemoteHistory } from '../../../../shared/remote'
 import { readEarlier } from '../api/sessions'
-import { endOf, KEPT_ENTRIES, withEarlier, withLatest } from '../session-history'
+import { endOf, KEPT_ENTRIES, withEarlier, withLatest } from '../sessions/session-history'
 import { useConnection } from './use-connection'
 
 /** So viele Seiten holt das Handy höchstens nach, wenn seit dem letzten Stand mehr dazukam, als das Ende fasst. */
 const MISSED_PAGES = 10
 
-/** `following`: Der Leser steht am Ende. Dann muss nichts Älteres stehen bleiben. */
-export function useHistory(id: string, following: () => boolean) {
+/** `following`: Der Leser steht am Ende. Dann muss nichts Älteres stehen bleiben. `last`: was hier zuletzt stand. */
+export function useHistory(id: string, following: () => boolean, last?: RemoteHistory) {
   const { send } = useConnection()
-  const history = shallowRef<RemoteHistory>()
+  const history = shallowRef<RemoteHistory | undefined>(last)
   const loading = ref(false)
 
   /** Nimmt das neue Ende auf. Wer weiter oben liest, behält alles, was er sieht, auch nach einer langen Pause. */

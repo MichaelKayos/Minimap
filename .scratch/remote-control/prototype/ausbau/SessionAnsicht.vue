@@ -17,11 +17,13 @@ import { sessionIdSchema } from '@src/shared/brands'
 import { remoteText } from '@src/shared/i18n/remote'
 import * as v from 'valibot'
 import type { RemoteSession } from './modell'
+import ComposeDock from '@src/renderer/src/phone/components/sessions/ComposeDock.vue'
+import DecisionDock from '@src/renderer/src/phone/components/sessions/DecisionDock.vue'
 import { useRemote } from './steuerung'
 import Anfrage from './Anfrage.vue'
 
 const props = defineProps<{ session: RemoteSession }>()
-const { go, readOnlyReason, send, decide, interrupt, press, offline, prs, rights, texte } = useRemote()
+const { route, go, readOnlyReason, send, decide, interrupt, press, offline, prs, rights, texte } = useRemote()
 const t = useMessages()
 const remote = remoteText('de')
 const scroller = useTemplateRef<HTMLElement>('scroller')
@@ -36,6 +38,8 @@ const rows = computed(() => groupHistory(history.value ?? []))
 const provider = computed(() => providerShortName(props.session.provider, t.value.providerSettings))
 const reason = computed(() => readOnlyReason(props.session))
 const pr = computed(() => prs.find((item) => item.number === props.session.pr))
+/** Von einem Pull Request aus geöffnet, führt sie zu ihm zurück. */
+const back = (): void => go(route.value.pr === undefined ? { tab: 'sessions' } : { tab: 'prs', pr: route.value.pr, prTab: 'overview' })
 const showsScreen = ref(false)
 const showsDetails = ref(false)
 const draft = ref('')
@@ -47,13 +51,20 @@ const toEnd = (): void => scroller.value?.scrollTo({ top: scroller.value.scrollH
 watch(showsScreen, () => void nextTick(toEnd))
 
 /** Eine offene Anfrage liest man von oben: zuerst, was der Agent tun will, dann der Diff. */
-const request = useTemplateRef<{ $el: HTMLElement }>('request')
+const card = useTemplateRef<{ $el: HTMLElement }>('card')
 const answer = ref('')
+/** Die Anfrage, wie sie der Rechner dem Handy schickt. */
+const request = computed(() => {
+  const open = props.session.request
+  if (!open) return undefined
+  const canApprove = open.kind !== 'question'
+  return { ...open, requestId: 'r', actionId: 'a', runId: 'l', canApprove, forSession: canApprove }
+})
 const locked = computed(() => !!reason.value || !rights.control)
 function showRequest(): void {
-  const card = request.value?.$el
+  const element = card.value?.$el
   const view = scroller.value
-  if (card && view) view.scrollTop += card.getBoundingClientRect().top - view.getBoundingClientRect().top - 12
+  if (element && view) view.scrollTop += element.getBoundingClientRect().top - view.getBoundingClientRect().top - 12
 }
 watch(rendered, () => setTimeout(showRequest), { flush: 'post' })
 const running = computed(() => props.session.status === 'running')
@@ -77,7 +88,7 @@ const keys = [
 <template>
   <article>
     <header class="top sub">
-      <button type="button" class="icon-button back" :aria-label="texte.back" @click="go({ tab: 'sessions' })">
+      <button type="button" class="icon-button back" :aria-label="texte.back" @click="back">
         <AppIcon name="back" />
       </button>
       <h1>{{ session.title }}</h1>
@@ -134,7 +145,7 @@ const keys = [
           <Anfrage
             v-if="session.request"
             :request="session.request"
-            ref="request"
+            ref="card"
             v-model="answer"
             :locked="locked"
             :elsewhere="reason === 'place'"
@@ -168,29 +179,21 @@ const keys = [
         {{ t.nativeContinuation.action }}
       </button>
     </footer>
-    <div v-else-if="session.request" class="dock decision">
-      <template v-if="locked">
-        <p>{{ texte.noRight }}</p>
-        <button type="button" class="button" @click="go({ tab: 'device' })">{{ texte.toDevice }}</button>
-      </template>
-      <template v-else>
-        <button type="button" class="button" :disabled="offline" @click="decide(session, 'deny')">
-          {{ remote.deny }}
-        </button>
-        <button
-          v-if="session.request.kind === 'question'"
-          type="button"
-          class="button primary"
-          :disabled="offline || !answer"
-          @click="decide(session, 'reply', answer)"
-        >
-          {{ remote.reply }}
-        </button>
-        <button v-else type="button" class="button primary" :disabled="offline" @click="decide(session, 'approve')">
-          {{ remote.approve }}
-        </button>
-      </template>
+    <div v-else-if="session.request && locked" class="dock decision">
+      <p>{{ texte.noRight }}</p>
+      <button type="button" class="button" @click="go({ tab: 'device' })">{{ texte.toDevice }}</button>
     </div>
+    <DecisionDock
+      v-else-if="request"
+      v-model:answer="answer"
+      :request="request"
+      :answered="!!answer.trim()"
+      :allowable="false"
+      :interruptible="false"
+      :locked="offline"
+      @decide="decide(session, $event)"
+      @reply="decide(session, 'reply', answer)"
+    />
     <div v-else-if="showsScreen" class="dock keys">
       <button
         v-for="[key, label] in keys"
@@ -209,19 +212,17 @@ const keys = [
       </button>
       <button type="button" class="button" @click="showsScreen = true">{{ remote.keys }}</button>
     </div>
-    <form v-else class="dock" @submit.prevent="submit">
-      <textarea
-        v-model="draft"
-        rows="1"
-        :placeholder="running ? remote.followUp : remote.placeholder"
-        :aria-label="remote.placeholder"
-        :disabled="offline"
-      />
-      <button v-if="running && !draft.trim()" type="button" class="button" :disabled="offline" @click="interrupt(session)">
-        {{ texte.interrupt }}
-      </button>
-      <button v-else class="button primary" :disabled="offline || !draft.trim()">{{ remote.send }}</button>
-    </form>
+    <ComposeDock
+      v-else
+      v-model="draft"
+      writable
+      :allows-all="undefined"
+      :running="running"
+      :interruptible="running"
+      :locked="offline"
+      @send="submit"
+      @interrupt="interrupt(session)"
+    />
   </article>
 </template>
 
@@ -241,7 +242,7 @@ const keys = [
 }
 
 .chip-button {
-  min-height: 30px;
+  min-height: 44px;
   margin-left: auto;
   padding: 0 10px;
   font-size: var(--text-m);
@@ -314,6 +315,7 @@ const keys = [
 }
 
 .native :deep(.message.user .message-body) {
+  grid-column: 1 / -1;
   justify-self: end;
   max-width: 86%;
 }
@@ -363,15 +365,6 @@ const keys = [
   .locked .button {
     width: 100%;
   }
-}
-
-.dock textarea {
-  flex: 1;
-  min-width: 0;
-  max-height: 160px;
-  padding: 9px 12px;
-  resize: none;
-  field-sizing: content;
 }
 
 .keys {

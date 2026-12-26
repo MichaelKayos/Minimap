@@ -1,5 +1,6 @@
 import type { AutopilotProfile } from '../ports/autopilot-profile'
 import type { GitHubClient } from '../ports/github-client'
+import type { HandedPulls } from '../ports/handed-pulls'
 import type { IncrementReader } from '../ports/increment-plan'
 import type { NativeFolders } from '../ports/native-folders'
 import type { AbsolutePath } from '../../shared/brands'
@@ -55,6 +56,7 @@ import type { WorkflowProfile } from '../ports/workflow-profile'
 import type { TicketClaims } from '../ports/ticket-claims'
 import { processLanguage } from '../../shared/i18n/current'
 import { setFeatureMark, workflowConfigOf, type Board } from '../workflow'
+import { handedPullsWith } from './handed-pull-parts'
 import { createTicketClaims } from './ticket-claims'
 import { unattendedStartOf, type UnattendedStartParts } from './unattended-start-parts'
 
@@ -77,6 +79,7 @@ interface AutopilotParts {
   accountsChanged: Accounts['onChanged']
   github: Pick<GitHubClient, 'remotePulls'>
   increments: IncrementReader
+  handedPulls?: HandedPulls | undefined
   terminals: Pick<import('../terminal').Terminals, 'isStartingIn' | 'isResuming' | 'shellFolders'>
   automation: GitAutomation
   locks?: AutopilotLocks | undefined
@@ -89,7 +92,10 @@ interface AutopilotParts {
   files: EnvironmentFiles
   start: UnattendedStart
   board: Pick<Board, 'read' | 'watch' | 'state'>
-  worktrees: Pick<GitWorktrees, 'cleanUpAutomatic' | 'viewsOf' | 'hasViews' | 'onViewsChanged' | 'ticketWorktree'>
+  worktrees: Pick<
+    GitWorktrees,
+    'create' | 'cleanUpAutomatic' | 'viewsOf' | 'hasViews' | 'onViewsChanged' | 'ticketWorktree'
+  >
   sessions: Pick<Sessions, 'markAutomatic' | 'environmentSessions'>
   actions: { stop: StopDependencies }
   activity: ReturnType<typeof autopilotSessions>
@@ -108,6 +114,7 @@ function autopilotOf({
   accountsChanged,
   github,
   increments,
+  handedPulls,
   terminals,
   automation,
   locks,
@@ -136,6 +143,7 @@ function autopilotOf({
   }
   const autopilot = createAutopilot({
     increments,
+    handed: handedPullsWith(handedPulls, { boardConfig, files, worktrees }),
     limitOf(root, config) {
       const instance = startInstance(startSettingsOf(config), accountOf(root))
       return instance === undefined ? undefined : { instance, ...accountLimits.limitsOf(instance) }

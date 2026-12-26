@@ -32,7 +32,6 @@ const shownCode = computed(() => props.share.code.replace(/^(\d{3})(\d{3})$/, '$
     </svg>
     <p class="code"><span>{{ t.code }}</span><code>{{ shownCode }}</code></p>
   </template>
-  <p v-else-if="!share.remembered">{{ t.expired }}</p>
   <code>{{ share.url }}</code>
   <RemoteDevices
     v-if="share.details"

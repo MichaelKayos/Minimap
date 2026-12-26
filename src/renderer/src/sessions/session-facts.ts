@@ -11,13 +11,19 @@ import { m } from '../composables/use-i18n'
 import { connectingLine, failureLine, isComplete, stepLine, type Build } from './start-steps'
 import { originIcon, originTitle, originWord, sessionStatusWord, subagentLabel, subagentName, titleOf } from './status'
 
-/** Ist der Ort bekannt, geht die Session auf: als Terminal oder als Leseansicht. */
-export function canOpen(session: Pick<Session, 'location'>): boolean {
-  return session.location !== undefined
+/**
+ * Ist der Ort bekannt, geht die Session auf: als Terminal oder als Leseansicht. Eine native immer: Nach einem Abriss ist
+ * ihr Ort offen, weil ihr Lauf vielleicht noch schreibt, ihr Verlauf liegt trotzdem hier (remote-control/46).
+ */
+export function canOpen(session: Pick<Session, 'location' | 'kind'>): boolean {
+  return session.location !== undefined || session.kind === 'native'
 }
 
 /** Die Session geht auf: Ihr Ort ist bekannt, oder ihr Terminal hängt hier schon an (auch mit Fehler). */
-export function openable(session: Pick<Session, 'location'> & { id: string }, openIds: readonly string[]): boolean {
+export function openable(
+  session: Pick<Session, 'location' | 'kind'> & { id: string },
+  openIds: readonly string[]
+): boolean {
   return canOpen(session) || openIds.includes(session.id)
 }
 

@@ -67,7 +67,7 @@ it.each([
 it('findet vom Pull Request aus auch die Zeile, die erst nach dem Wechsel erscheint', async () => {
   narrow()
   const page = await pairedPage()
-  await click(page, 'Pull Requests')
+  await click(page, 'Backlog')
   await openRow(page, 'CSV-Export')
   expect(focused()).toBe('H1 CSV-Export')
   await openRow(page, 'Export schreiben')
@@ -75,13 +75,13 @@ it('findet vom Pull Request aus auch die Zeile, die erst nach dem Wechsel ersche
   await back(page)
   expect(focused()).toMatch(/^BUTTON Export schreiben/)
   await back(page)
-  expect(focused()).toMatch(/^BUTTON CSV-Export/)
+  expect(focused()).toMatch(/^BUTTON minimap #12CSV-Export/)
 })
 
 it('nimmt den Fokus nicht weg, wenn man inzwischen woanders ist', async () => {
   narrow()
   const page = await pairedPage()
-  await click(page, 'Pull Requests')
+  await click(page, 'Backlog')
   await openRow(page, 'CSV-Export')
   await openRow(page, 'Export schreiben')
   await page.get('.back').trigger('click')
@@ -91,12 +91,13 @@ it('nimmt den Fokus nicht weg, wenn man inzwischen woanders ist', async () => {
   expect(document.activeElement).toBe(tab)
 })
 
-it('steht nach „Neue Session“ im Eingabefeld und zurück auf der Liste', async () => {
+it('steht nach „Neue Idee“ im Eingabefeld und zurück auf seinem Knopf', async () => {
   const page = await pairedPage()
-  await click(page, 'Neue Session')
+  await click(page, 'Backlog')
+  await click(page, 'Neue Idee')
   expect(document.activeElement?.tagName).toBe('TEXTAREA')
   await back(page)
-  expect(focused()).toBe('H1 Sessions')
+  expect(document.activeElement?.getAttribute('aria-label')).toBe('Neue Idee')
 })
 
 it('steht auf der Liste, wenn die geöffnete Session endet', async () => {
@@ -107,5 +108,21 @@ it('steht auf der Liste, wenn die geöffnete Session endet', async () => {
   computer.views.delete('a')
   computer.changed()
   await settle(16_000)
-  expect(focused()).toBe('H1 Sessions')
+  expect(focused()).toBe('H1 Chats')
+})
+
+it('geht vom Eingabefeld auf die Anfrage, die es ersetzt (remote-control/17)', async () => {
+  computer.state.control = true
+  const page = await pairedPage()
+  const open = { sequence: 1, status: 'free' as const, writable: true }
+  computer.views.set('a', open)
+  await openRow(page, 'Suchindex')
+  const field = page.get<HTMLElement>('.view textarea').element
+  field.focus()
+  expect(document.activeElement).toBe(field)
+  const request = { requestId: 'q', actionId: 'a', runId: 'r', kind: 'command', subject: 'npm test', canApprove: true }
+  computer.views.set('a', { ...open, sequence: 2, status: 'needs-you', requests: [request as never] })
+  computer.changed()
+  await settle(5_000)
+  expect(document.activeElement).toBe(page.get('.request').element)
 })

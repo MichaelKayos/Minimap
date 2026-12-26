@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { Delivery } from '../../../../shared/agent-inbox/delivery'
-import { needsDecision } from '../../agent-inbox/delivery-state'
+import { needsDecision } from '../../../../shared/agent-inbox/delivery-actions'
 import { useMessages } from '../../composables/use-i18n'
 
 const props = defineProps<{ delivery: Delivery; failed: boolean }>()

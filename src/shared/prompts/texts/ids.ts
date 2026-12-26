@@ -107,6 +107,17 @@ export const PROMPT_TEXT_SPECS = {
   'handover.ask': { placeholders: [], limit: 200 },
   'handover.latest': { placeholders: [], limit: 200 },
   'handover.files': { placeholders: [], limit: 200 },
+  // Ein Zweig aus einem oder mehreren Chats (remote-control/67, 68): Rahmen und wer spricht; das Gespräch folgt als Zitat.
+  'branch.frame': { placeholders: [], limit: 2000 },
+  'branch.user': { placeholders: [], limit: 100 },
+  'branch.agent': { placeholders: [], limit: 100 },
+  /** Hinter der ersten Nachricht eines Chats im Gesprächsbaum (remote-control/29, 67): wer der Agent ist und was hier entsteht. */
+  'main.frame': { placeholders: [], limit: 2000 },
+  // Eine Idee vom Handy (remote-control/20, `shared/prompts/idea.ts`): der Ablauf hinter den Worten des Nutzers. Den
+  // Entwurf liest `shared/remote/draft.ts` aus den genannten Dateien.
+  'idea.frame': { placeholders: ['area'], limit: 6000 },
+  /** Hinter der Antwort auf eine Frage des Autopiloten am Pull Request (remote-control/25). */
+  'idea.answer': { placeholders: ['number', 'branch'], limit: 2000 },
   /** Zusammenfassung der Antworten eines Rats (Mail). */
   'mail.summary': { placeholders: [] },
   // Studio (cli-aufrufe/22): Zeilen der Prompts für Clickdummy, Recherche und Interview; Kopfzeile und Daten setzt der Code.

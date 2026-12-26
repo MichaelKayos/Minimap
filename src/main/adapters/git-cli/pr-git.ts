@@ -1,12 +1,13 @@
 import type { PrInspection, PullRequest } from '../../../shared/pull-requests'
 import type { HostPlatform } from '../../ports/host-platform'
 import type { PullRequestGit, PrWrite, PrReply } from '../../ports/pull-request-git'
-import { git, ready } from './publish-access'
+import { git, pushCommit, ready } from './publish-access'
 import type { GitHubClient } from '../../ports/github-client'
 import type { PrAccount, PullRequestPlatform } from '../../ports/pull-request-platform'
-import { changesBetween, compare, compareKnown, localMerge, paired, remote } from './pr-local'
-import { fetchCommits, NETWORK } from './pr-commits'
+import { changesBetween, compare, compareKnown, localMerge, paired, readable, remote } from './pr-local'
+import { fetchCommits } from './pr-commits'
 import { interact } from './pr-interact'
+import { branchReader, fetchOrigin, localTexts } from './pr-branches'
 import { sameRepository } from '../../../shared/pr-platform'
 
 import type { GitCall } from './publish-status'
@@ -38,18 +39,8 @@ async function push(
   const me = await platform.account()
   if ('reason' in me) return me
   if (!sameAccount(me.value, action)) return { reason: 'forbidden' }
-  const result = await run(env, [
-    ...NETWORK,
-    '-c',
-    'push.autoSetupRemote=false',
-    'push',
-    '--porcelain',
-    '--no-follow-tags',
-    '--recurse-submodules=no',
-    '--',
-    url,
-    action.head + ':refs/heads/' + pr.branch
-  ])
+  if (!pr.branch) return { reason: 'invalid' }
+  const result = await pushCommit(run, env, { url, head: action.head, branch: pr.branch })
   return result === undefined ? { reason: 'unavailable' } : { value: pr }
 }
 
@@ -63,7 +54,7 @@ export function createPullRequestGit(
   const platforms = (env: string) => (other ? [gh, other(env)] : [gh])
   const originOf = (env: string) => remote(run, env, platforms(env))
   async function inspect(env: string, pr: PullRequest, signal?: AbortSignal): Promise<PrReply<PrInspection>> {
-    const local = pr.local && paired(pr) ? await compare(run, env, pr, platforms(env)) : undefined
+    const local = readable(pr) ? await compare(run, env, pr, platforms(env)) : undefined
     const origin = await originOf(env)
     if (!pr.platform) return localAccount(origin?.platform, local, signal)
     if (origin?.platform.kind !== pr.platform.kind) return local ?? { reason: 'unsupported' }
@@ -111,6 +102,8 @@ export function createPullRequestGit(
     return origin.platform.publish(origin.repository, pr, action)
   }
   return {
+    branches: branchReader(run),
+    fetch: (env) => fetchOrigin(run, env),
     workflows: (env, input) =>
       guard(async () => {
         const origin = await remote(run, env, [gh])
@@ -130,8 +123,17 @@ export function createPullRequestGit(
           own.map(({ number }) => number)
         )
       }),
+    async refresh(env, known) {
+      try {
+        const origin = await remote(run, env, [gh])
+        if (!origin || !gh.refresh) return { reason: 'unsupported' }
+        return await gh.refresh(origin.repository, known)
+      } catch {
+        return { reason: 'unavailable' }
+      }
+    },
     local: (env, pr) =>
-      guard(() => (pr.local && paired(pr) ? compare(run, env, pr, platforms(env)) : compareKnown(run, env, pr))),
+      guard(() => (readable(pr) ? compare(run, env, pr, platforms(env)) : compareKnown(run, env, pr))),
     fetchCommits: (env, pr) =>
       guard(async () => {
         const origin = await originOf(env)
@@ -149,6 +151,22 @@ export function createPullRequestGit(
         return await gh.watched(origin.repository, known?.repository === origin.repository ? known : undefined)
       } catch {
         return { reason: 'unavailable' }
+      }
+    },
+    async texts(env, files) {
+      const local = await localTexts(run, env, files)
+      const absent = files.filter((_, index) => !local[index])
+      if (!absent.length) return local.map((file) => file?.text)
+      const origin = await remote(run, env, [gh])
+      const fetched = origin && (await gh.texts?.(origin.repository, absent))
+      return fetched && local.map((file) => (file ? file.text : fetched.shift()))
+    },
+    async handOver(env, order) {
+      try {
+        const origin = await remote(run, env, [gh])
+        return origin && gh.handOver ? await gh.handOver(origin.repository, order) : { reason: 'github' }
+      } catch {
+        return { reason: 'uncertain' }
       }
     },
     async claims(env) {

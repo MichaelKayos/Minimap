@@ -9,11 +9,10 @@ export const manifest = JSON.stringify({
   icons: [192, 512].map((size) => ({ src: '/icon-' + size + '.png', sizes: size + 'x' + size, type: 'image/png' }))
 })
 
-// Keine privaten Inhalte oder Zugangsdaten im Cache. Ohne Verbindung nur die Offline-Meldung.
-export function worker(message: string) {
-  return `self.addEventListener('install',()=>self.skipWaiting())
+/**
+ * Der Service Worker, nur für Benachrichtigungen. Er fängt keine Anfragen ab: Lehnt der Browser das eigene Zertifikat
+ * ab, scheitert auch `fetch` im Worker, und eine Ersatzseite verdeckte die Warnung, die der Nutzer bestätigen muss.
+ */
+export const worker = `self.addEventListener('install',()=>self.skipWaiting())
  self.addEventListener('activate',event=>event.waitUntil(self.clients.claim()))
- self.addEventListener('fetch',event=>{
- if(event.request.mode==='navigate')event.respondWith(fetch(event.request).catch(()=>new Response(${JSON.stringify(message)},{headers:{'Content-Type':'text/plain; charset=utf-8','Cache-Control':'no-store'}})))
- })`
-}
+ self.addEventListener('notificationclick',event=>{event.notification.close();const to=event.notification.data;event.waitUntil(self.clients.matchAll({type:'window'}).then(([open])=>{if(!open)return self.clients.openWindow(to?'/#'+to:'/');if(to)open.postMessage({open:to});return open.focus()}))})`

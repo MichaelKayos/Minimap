@@ -4,7 +4,7 @@ import type { ImplOf } from '../../../../shared/capabilities'
 import type { PrReason } from '../../../../shared/pull-requests'
 import { linkSession, type createPullRequests } from '../../../pull-requests'
 
-type Service = Pick<ReturnType<typeof createPullRequests>, 'list' | 'change' | 'place'>
+type Service = Pick<ReturnType<typeof createPullRequests>, 'list' | 'change' | 'place' | 'places'>
 
 /** Ein Abgleich oder eine andere Änderung läuft gerade: So oft und mit diesen Pausen versucht es die Verknüpfung neu. */
 const RETRY_MS = [200, 600, 1500]
@@ -20,6 +20,11 @@ export function pullRequestSessions(
       if ('value' in place) return place
       const { reason } = place
       return { reason: reason === 'busy' || reason === 'missing' || reason === 'conflict' ? reason : 'unavailable' }
+    },
+    async places({ root }) {
+      const places = await service.places(root)
+      if ('value' in places) return places
+      return { reason: places.reason === 'busy' ? 'busy' : 'unavailable' }
     },
     async link({ root, id, session }) {
       let reason = await linkSession(service, root, { id, session })

@@ -60,10 +60,14 @@ export function useSessionHandover(session: Session, provider: string, done: () 
       item.disabled ? [] : [{ ...item, key: (key === 'shell' ? 'coding' : key) as StartProfile }]
     )
   })
-  const wantedAccess = ref<StartProfile>('approval')
-  /** Die Wahl, solange der Anbieter sie zulässt, sonst „Nur lesen“. */
+  const wantedAccess = ref<StartProfile>()
+  /** Die Wahl, solange der Anbieter sie zulässt; ohne Wahl „Erst fragen“, sonst das nächste, das er kann. */
   const access = computed<StartProfile>({
-    get: () => (accessItems.value.some(({ key }) => key === wantedAccess.value) ? wantedAccess.value : 'read-only'),
+    get: () => {
+      const offered = (wanted?: StartProfile) => accessItems.value.find(({ key }) => key === wanted)?.key
+      if (wantedAccess.value) return offered(wantedAccess.value) ?? 'read-only'
+      return offered('coding') ?? offered('approval') ?? 'read-only'
+    },
     set: (value) => (wantedAccess.value = value)
   })
   const accessDetail = computed(() => accessItems.value.find(({ key }) => key === access.value)?.detail)

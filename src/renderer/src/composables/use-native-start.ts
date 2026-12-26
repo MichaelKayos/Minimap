@@ -3,6 +3,7 @@ import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, 
 import type { NativeDraft } from '../../../shared/contract/native'
 import { isUnattended, type NativeProfile, type NativeReason } from '../../../shared/sessions/native-values'
 import {
+  askingProfile,
   permittedNativeProfiles,
   type NativeConnection,
   type NativeCapabilities
@@ -119,6 +120,8 @@ export function useNativeStart(initialFolder: string | undefined, provider: stri
       else reason.value = 'unsupported'
       return false
     }
+    // Eine Vorlage nennt ihr Recht selbst; sonst gilt „Erst fragen“, soweit der Anbieter es kann.
+    if (!requirement && !accepted.value) profile.value = coding.value ? 'coding' : askingProfile(data).profile
     models.value = data.models.map((item) => item.id)
     const wanted = config?.model ?? model.value
     model.value = models.value.includes(wanted) ? wanted : (models.value[0] ?? '')

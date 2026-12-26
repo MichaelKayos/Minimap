@@ -52,7 +52,7 @@ it('stellt voran, was wartet, darin die jüngste Aktivität', () => {
 })
 
 it('lässt nur fremde Sessions offener Projekte fortsetzen', () => {
-  const view: RemoteView = { sequence: 0, status: 'free', writable: false, turns: [] }
+  const view: RemoteView = { sequence: 0, status: 'free', writable: false }
   expect(continuable(shown(), view)).toBe(true)
   expect(continuable(shown({}, false), view)).toBe(false)
   expect(continuable(shown({ kind: 'native' }), view)).toBe(false)

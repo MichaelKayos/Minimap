@@ -137,7 +137,7 @@ Datei: `studio-aus-und-an.e2e.mjs` (erweiterungen/36, Kriterium 3). Prototyp, R�
 Datei: `chat-vorschau-ohne-studio.e2e.mjs` (erweiterungen/36, Kriterium 2). Die App läuft mit dem Ersatz für Ollama (`MINIMAP_E2E_OLLAMA=1`) wie in Job 03, Use Case 11; die Seite kommt von einem HTTP-Server der Journey auf `127.0.0.1`. `afterEach` stellt `agents.json` und den Schalter zurück, startet ohne Ersatz neu und löscht die Ollama-Dateien im Profil und `notiz.md`.
 
 1. Das Design-Studio in den Einstellungen aus, App mit dem Ersatz für Ollama, Nordlicht öffnen → „Studio“ fehlt im Ribbon.
-2. „Mit Optionen“, Ollama, `qwen3:1.7b`, Erste Nachricht, „Starten“ → die Antwort des Modells im Chat (ohne Dateifreigabe; die Journey prüft die Vorschau, nicht das Schreiben).
+2. „Mit Optionen“, Ollama, `qwen3:1.7b`, „Nur lesen“, Erste Nachricht, „Starten“ → die Antwort des Modells im Chat (ohne Dateifreigabe; die Journey prüft die Vorschau, nicht das Schreiben).
 3. „Weitere Aktionen“, „App-Vorschau“ → der Dialog „App-Vorschau“ mit dem Feld „Lokale Adresse“.
 4. Die Adresse eines lokalen Servers, „Vorschau öffnen“ → ein Gast lädt die Seite, ihr Titel ist „Vorschau ohne Studio“.
 

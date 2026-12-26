@@ -1,7 +1,7 @@
 import { planRunning, type NativePlan, type PlanAction } from '../../../shared/sessions/native-plan'
 import type { NativeDraft } from '../../../shared/contract/native'
 import type { NativeEvent, NativeSnapshot } from '../../../shared/sessions/native-session'
-import type { NativeCapabilities } from '../../../shared/sessions/native-provider'
+import { followsAlone, type NativeCapabilities } from '../../../shared/sessions/native-provider'
 import { emptyComposer } from './native-draft'
 import { imageFile } from '../../../shared/sessions/native-context'
 
@@ -80,13 +80,13 @@ export function confirmedRun(
   latest: NativeSnapshot | undefined
 ) {
   const state = value.snapshot
-  if (state !== latest || state.phase !== 'active' || state.pending.length || state.control) return null
+  if (state !== latest || state.phase !== 'active' || state.control) return null
   return value.history.at(-1)?.commandId === commandId ? state.runId : null
 }
 
 export function queueReady(item: Message, current: Draft['options'], automatic = false) {
   if (missingAttachments(item) || requiresChoice(item, current)) return false
-  return !automatic || item.options.profile === 'read-only'
+  return !automatic || followsAlone(item.options.profile)
 }
 export function canSteer(draft: Draft) {
   return (
@@ -171,10 +171,9 @@ export function enqueue(draft: Draft, state: NativeSnapshot) {
   if (
     !planRunning(draft.plan) &&
     !queue.items.length &&
-    !state.pending.length &&
     !state.control &&
-    message.options.profile === 'read-only' &&
-    state.config.profile === 'read-only'
+    followsAlone(message.options.profile) &&
+    followsAlone(state.config.profile)
   )
     queue.waiting = state.runId
   queue.items.push({ ...message, id: crypto.randomUUID() })
@@ -204,14 +203,18 @@ export function removeQueued({ queue }: Draft, index: number) {
   if (queue.sending) return
   queue.items.splice(index, 1)
   if (index === 0) queue.failed = false
-  if (queue.items[0]?.options.profile !== 'read-only') queue.waiting = null
+  const [first] = queue.items
+  if (!first || !followsAlone(first.options.profile)) queue.waiting = null
 }
 
 function progress(event: NativeEvent) {
+  // Eine Rückfrage und ihre Antwort gehören zum Lauf; ein Nein hält an, damit nichts darauf aufbaut.
+  if (event.kind === 'resolved') return event.decision !== 'deny' && event.decision !== 'unknown'
   if (event.kind === 'unknown-message') return !event.interactive
   if (event.kind === 'tool') return ['running', 'completed'].includes(event.tool.status) && !event.tool.exitCode
   // Eine Verdichtung im Lauf ist Fortschritt wie eine Messung, kein Ende (Ticket 71); ebenso Überlegung und Verbrauch.
   return (
+    event.kind === 'requested' ||
     event.kind === 'text-delta' ||
     event.kind === 'reasoning' ||
     event.kind === 'usage' ||

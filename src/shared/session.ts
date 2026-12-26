@@ -148,6 +148,8 @@ export interface Session {
   replaces?: SessionId[] | undefined
   /** Die Session, aus der diese mit `claude --bg` gestartet wurde (ihre heutige ID). Fehlt, wenn das unbekannt ist. */
   startedFrom?: SessionId | undefined
+  /** Die Sessions, aus denen sie abzweigte oder zusammengeführt wurde (remote-control/72). */
+  origins?: SessionId[] | undefined
   title?: string | undefined
   model?: string | undefined
   lastMessage?: string | undefined
@@ -180,7 +182,14 @@ export interface OpenQuestion {
 
 /** Ein Eintrag im Verlauf der Leseansicht. */
 export type HistoryEntry =
-  | { kind: 'message'; role: 'user' | 'assistant'; text: string }
+  /** `images`: so viele Bilder trug die Nachricht. */
+  | {
+      kind: 'message'
+      role: 'user' | 'assistant'
+      text: string
+      images?: number | undefined
+      files?: string[] | undefined
+    }
   /**
    * Ein Werkzeug-Aufruf oder ein Subagent, eingeklappt mit seinem Namen. `target` nennt Datei, Befehl, Suchmuster oder
    * Adresse, maskiert und gekürzt, nur zur Anzeige; es fehlt, wenn der Anbieter oder der Aufruf keines nennt.

@@ -115,12 +115,20 @@ describe('Einmalige Dateifreigaben', () => {
     expect(channel.denied('other')).toBe(true)
     expect(channel.write).toHaveBeenCalledTimes(2)
   })
+  it('legt auch einen langen Befehl ganz zur Freigabe vor', async () => {
+    const channel = setup('approval', true)
+    const input = { command: 'x'.repeat(65_536) }
+    channel.control(request('Bash', input))
+    expect(await channel.answer(answer(channel.card(), 'approve'))).toEqual({ value: true })
+    expect(channel.response()).toEqual(allowed(input))
+  })
   it.each([
     { command: 'pwd', run_in_background: true },
     { command: 'pwd', dangerouslyDisableSandbox: true },
     { command: 'pwd', cwd: '/tmp' },
     { command: ' ' },
-    { command: 'pwd\u202e' }
+    { command: 'pwd\u202e' },
+    { command: 'x'.repeat(65_537) }
   ])('verweigert verdeckte oder erweiterte Shell-Aufrufe %#', (input) => {
     const channel = setup('approval', true)
     channel.control(request('Bash', input))
@@ -136,6 +144,7 @@ describe('Einmalige Dateifreigaben', () => {
       actionId,
       requestId,
       subject: file,
+      files: [writeFileInput.file_path],
       change: { operation: 'write', preview: writeFileInput.content }
     })
     expect(channel.write).not.toHaveBeenCalled()
@@ -290,8 +299,9 @@ describe('Rückfragen im Lesemodus', () => {
     expect(first).toMatchObject({ kind: 'question', requestId, actionId, choices: ['Text', 'Markdown'] })
     expect(first.subject).toContain('Text — Ohne Formatierung')
     expect(await channel.answer(answer(first, 'approve'))).toEqual({ reason: 'unsupported' })
-    expect(await channel.answer(answer(first, 'reply', 'HTML'))).toEqual({ reason: 'invalid-input' })
-    const initial = answer(first, 'reply', 'Text')
+    // Auswahl und eigener Text zusammen, wie das Handy sie schickt (remote-control/21).
+    const own = 'Text\n\nOhne Kopfzeile'
+    const initial = answer(first, 'reply', own)
     expect(await channel.answer(initial)).toEqual({ value: true })
     expect(channel.write).not.toHaveBeenCalled()
     expect(channel.updates[1]).toEqual({ kind: 'resolved', requestId, actionId, decision: 'reply' })
@@ -306,7 +316,7 @@ describe('Rückfragen im Lesemodus', () => {
     const final = answer(next, 'reply', 'Nord, Süd')
     expect(await channel.answer(final)).toEqual({ value: true })
     expect(channel.response()).toEqual(
-      allowed({ questions: [single, many], answers: { [single.question]: 'Text', [many.question]: 'Nord, Süd' } })
+      allowed({ questions: [single, many], answers: { [single.question]: own, [many.question]: 'Nord, Süd' } })
     )
     expect(await channel.answer(final)).toEqual({ reason: 'wrong-request' })
     expect(channel.write).toHaveBeenCalledOnce()

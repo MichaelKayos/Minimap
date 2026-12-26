@@ -1,6 +1,7 @@
 /**
- * Die Pull Requests einer Umgebung (native-pull-requests): Datensätze im Ordner, private Rangfolge und der Abgleich mit der
- * Plattform, dazu nur bei GitHub das regelmäßige Lesen (`watch.ts`) und die Ansprüche der Rechner (`claims.ts`).
+ * Die Pull Requests einer Umgebung (native-pull-requests): Datensätze aus Arbeitskopien und Branches, private Rangfolge und
+ * der Abgleich mit Git und der Plattform, dazu nur bei GitHub das regelmäßige Lesen (`watch.ts`) und die Ansprüche der
+ * Rechner (`claims.ts`).
  */
 import { copyTickets } from './package-tickets'
 import { localChange } from './notes'
@@ -22,25 +23,20 @@ import {
   type PullRequest
 } from '../../shared/pull-requests'
 import type { CheckoutLease } from '../ports/native-folders'
-import type { PrWrite } from '../ports/pull-request-git'
+import type { BranchTip, HandoverOrder, PrWrite } from '../ports/pull-request-git'
+import { withBranches } from './branches'
 import { createCreation } from './create'
 import { fastlaneAt, setFastlane } from './fastlane'
 import { persist, scan } from './files'
+import { handOver } from './hand-over'
+import { createLive } from './live'
 import { recordMerges } from './merged-records'
 import { markFavorite, sortFavorites, sortOpen } from './order'
-import { placeOf } from './place'
+import { placeOf, placesOf } from './place'
 import { createProjectLock } from './project-lock'
+import { editable, hasBlockers, reviewed, setSelection } from './rules'
+import { pruneSelection, joinIdentity, loadState, remember, saveState, snapshot, type ProjectState } from './state'
 import { createSync } from './sync'
-import {
-  pruneSelection,
-  joinIdentity,
-  combine,
-  loadState,
-  remember,
-  saveState,
-  snapshot,
-  type ProjectState
-} from './state'
 import { open, type PrParts, type Workspace } from './workspace'
 
 export { projectPullRequests } from './files'
@@ -49,43 +45,13 @@ export type { PrParts } from './workspace'
 export { createReads } from './reads'
 export { sourcePlatform } from './source-platform'
 export { linkSession } from './place'
-export { glanceOf, MAX_TICKETS, prTickets, viewOf } from './view'
+export { listedTickets } from './records'
+export { glanceOf, MAX_TICKETS, prTickets, questionIn, viewOf } from './view'
 export { incrementReader, prTarget } from './automatic'
 export { createPullRequestWatch } from './watch'
 export { createPullRequestClaims } from './claims'
 export { createRecordFeatures } from './record-features'
 export type { PullChange } from './watch-compare'
-
-function setSelection(state: ProjectState, p: PullRequest, paths: string[]): PrReason | undefined {
-  if (!p.local || !open(p) || !p.branch || !p.contextId) return 'unsupported'
-  if (paths.some((path) => !p.tickets.includes(path))) return 'invalid'
-  state.selections[p.id] = {
-    contextId: p.contextId,
-    branch: p.branch,
-    paths: [...new Set(paths)],
-    managed: [...p.tickets]
-  }
-}
-function hasBlockers(p: PullRequest) {
-  return !open(p) || p.notes.some((note) => !note.resolved) || p.blockers.length > 0
-}
-function reviewed(p: PullRequest, action: PrWrite) {
-  return p.approval === action.head + ':' + action.base && !p.notes.some((note) => !note.resolved)
-}
-
-function editable(p: PullRequest, action: PrAction) {
-  if (action.kind === 'edit') {
-    p.title = action.title
-    p.description = action.description
-    p.tickets = action.tickets
-  } else if (action.kind === 'stage') p.stage = action.stage
-  else if (action.kind === 'assign') {
-    p.assignments = [...(p.assignments ?? []), { from: p.contextId, to: action.contextId, at: Date.now() }]
-    p.contextId = action.contextId
-  } else return false
-  p.approval = null
-  return true
-}
 
 async function guarded<T>(work: () => Promise<PrResult<T>>): Promise<PrResult<T>> {
   try {
@@ -99,6 +65,7 @@ export function createPullRequests(parts: PrParts) {
   const { files, git, workContexts, prProfile } = parts
   const lock = createProjectLock()
   const remote = parts.ports.pullRequestGit
+  const live = createLive(remote)
 
   /** Der gemerkte Stand eines Projekts; eine laufende Änderung behält ihren, sonst ginge sie verloren. */
   const stateOf = (project: string) => ({
@@ -108,7 +75,13 @@ export function createPullRequests(parts: PrParts) {
   async function read(root: AbsolutePath, project: string): Promise<PrResult<Workspace>> {
     const state = loadState(prProfile, project)
     if (!state) return { reason: 'unavailable' }
-    const [catalog, platform] = await Promise.all([scan(files, root, git), remote.platform?.(root)])
+    live.apply(project, state)
+    const [catalog, branches, platform] = await Promise.all([
+      scan(files, root, git),
+      remote.branches?.(root),
+      remote.platform?.(root)
+    ])
+    // Nur was in den Arbeitskopien liegt, zählt für die Fassung: Neues aus Git macht keine offene Ansicht veraltet.
     const records = [...catalog.records.values()].sort((a, b) => a.item.id.localeCompare(b.item.id))
     const fingerprint = JSON.stringify([
       project,
@@ -116,13 +89,13 @@ export function createPullRequests(parts: PrParts) {
       records.map((r) => [r.item.id, r.version, r.item.worktree])
     ])
     const revision = Number.parseInt(files.hash.sha256OfText(fingerprint).slice(0, 12), 16)
-    const items = combine(
-      state,
-      records.map((r) => r.item)
-    )
-    const view = { ...snapshot(state, items, catalog.invalid, revision), ...(platform && { platform }) }
+    const { items, unassigned } = withBranches(state, catalog, branches)
+    // Eine unlesbare Datei ist als solche schon gezählt.
+    const contrary = [...catalog.conflicts].filter((id) => !catalog.unreadable.has(id))
+    const invalid = catalog.invalid + contrary.length
+    const view = { ...snapshot(state, items, invalid, revision), ...(platform && { platform }) }
     for (const item of items) if (catalog.conflicts.has(item.id)) delete item.scheduledTickets
-    return { value: { root, project, state, catalog, view } }
+    return { value: { root, project, state, catalog, view, unassigned } }
   }
 
   async function using<T>(
@@ -234,6 +207,8 @@ export function createPullRequests(parts: PrParts) {
       const target = await workContexts.as({ kind: 'user' }).read(w.root, action.contextId)
       if (!('value' in target)) return 'missing'
     }
+    // Sein Datensatz liegt nur in einem Commit: Ändern lässt er sich erst in einer Arbeitskopie.
+    if (!p.local && p.commit && (action.kind === 'edit' || action.kind === 'stage')) return 'unsupported'
     if (!editable(p, action)) return localChange(p, action)
     if (!open(p)) return 'blocked'
     if (action.kind === 'edit') {
@@ -283,17 +258,23 @@ export function createPullRequests(parts: PrParts) {
   const synchronize = createSync({
     lock,
     async fetch(root, project, signal) {
+      const fetched = await remote.fetch?.(root)
+      if (signal.aborted) return { reason: 'cancelled' }
       const w = await read(root, project)
       const linked = 'value' in w ? w.value.view.items.filter((p) => p.local) : []
-      return remote.sync(
+      const list = await remote.sync(
         root,
         signal,
         linked.flatMap((p) => p.platform ?? [])
       )
+      // Ohne Plattform genügt, was der Git-Server nennt.
+      const gitOnly = 'reason' in list && list.reason === 'unsupported' && !!fetched && 'value' in fetched
+      return gitOnly ? { value: undefined } : list
     },
     async store(root, project, list) {
       const w = await read(root, project)
       if ('reason' in w) return w
+      if (!list) return { value: w.value.view }
       await recordMerges(files, w.value.catalog, list.items)
       Object.assign(w.value.state, { remote: list.items, login: list.login, syncedAt: Date.now() })
       return save(w.value)
@@ -342,6 +323,11 @@ export function createPullRequests(parts: PrParts) {
 
   return {
     list: (root: AbsolutePath) => using<PrSnapshot>(root, false, async (w) => ({ value: w.view })),
+    /** Die Liste und dazu die Branches ohne Pull Request. */
+    backlog: (root: AbsolutePath) =>
+      using<PrSnapshot & { unassigned: BranchTip[] }>(root, false, async ({ view, unassigned }) => ({
+        value: { ...view, unassigned }
+      })),
     /** `local`: nur der Vergleich aus lokalen Commits, ohne auf die Plattform zu warten. */
     inspect: (root: AbsolutePath, id: string, signal?: AbortSignal, local = false) =>
       using<PrInspection>(root, false, async (w) => {
@@ -354,6 +340,24 @@ export function createPullRequests(parts: PrParts) {
         const workflows = await prChecks(parts, root, pr, result.value.head)
         return { value: { ...result.value, workflows } }
       }),
+    /** Holt den Stand vom Git-Server und von GitHub, ohne das Projekt zu sperren oder etwas zu speichern (`live.ts`). */
+    async refresh(root: AbsolutePath, asked?: boolean): Promise<PrResult<object>> {
+      const now = await using(root, false, async ({ project, state }) => ({ value: { project, known: state.remote } }))
+      if ('reason' in now) return now
+      await live.refresh(root, now.value.project, now.value.known, asked)
+      return { value: {} }
+    },
+    /** Übergibt ihn dem Autopiloten oder nimmt das zurück; die nächste Liste zeigt es sofort. `may`: gegen den frischen Stand. */
+    handOver: (root: AbsolutePath, project: string, pr: PullRequest, order: Omit<HandoverOrder, 'number'>) =>
+      handOver({ remote, live }, root, project, pr, order).finally(() => synchronize.written(project)),
+    /** Warum der jüngste Abgleich mit GitHub im Hintergrund scheiterte. */
+    syncProblem: live.problem,
+    /** Wann zuletzt vom Git-Server geholt wurde und ob der jüngste Versuch scheiterte. */
+    fetched: live.fetched,
+    /** Auf GitHub nicht mehr offen, auch wenn der Datensatz auf dem Rechner das noch nicht weiß. */
+    isGone: live.isGone,
+    /** Seine Tickets am Commit auf GitHub oder an der Spitze seines Branches. */
+    ticketsAt: live.tickets,
     /** Hält die Sperre des Projekts erst beim Übernehmen, nicht während des Abrufs. */
     sync: (root: AbsolutePath, signal: AbortSignal) =>
       guarded<PrSnapshot>(async () => {
@@ -367,6 +371,7 @@ export function createPullRequests(parts: PrParts) {
         return 'reason' in hit ? hit : ((await remote.fetchCommits?.(root, hit.value)) ?? { reason: 'unsupported' })
       }),
     place: (root: AbsolutePath, id: string) => using(root, false, async (w) => placeOf(w.view.items, w.catalog, id)),
+    places: (root: AbsolutePath) => using(root, false, async (w) => ({ value: placesOf(w.view.items, w.catalog) })),
     change: (root: AbsolutePath, revision: number, action: PrAction) =>
       using<PrSnapshot>(root, true, (w) => change(w, revision, action)),
     /**

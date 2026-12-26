@@ -4,9 +4,9 @@ import { useConnection } from './use-connection'
 
 /** Ruft `back`, wenn man zur Seite zurückkehrt oder der Rechner nach einem Abriss wieder antwortet. */
 export function useReturn(back: () => void): void {
-  const { online } = useConnection()
-  watch(online, (answers) => {
-    if (answers) back()
+  const { cut } = useConnection()
+  watch(cut, (now) => {
+    if (!now) back()
   })
   useDomEvent('document', 'visibilitychange', () => {
     if (!document.hidden) back()

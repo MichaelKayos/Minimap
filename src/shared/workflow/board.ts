@@ -185,6 +185,10 @@ export function isReviewColumn(column: string, config: WorkflowConfig): boolean 
   return at === indexOf(config, mapping.resolved) - 1
 }
 
+/** Gebaut ist, was in einer Prüfspalte steht oder geschlossen ist; Autopilot und Backlog zählen gleich. */
+export const isBuiltColumn = (column: string, config: WorkflowConfig): boolean =>
+  column === config.mapping.resolved || isReviewColumn(column, config)
+
 /**
  * Die Spalte „Nachprüfen“, in die eine Bau-Session ein umgesetztes Ticket
  * stellt (workflow-board/40): die erste Spalte, für die `isReviewColumn` gilt.

@@ -69,7 +69,7 @@ describe('CostPricesDialog', () => {
     expect(field('claude-opus-5-5', 0).attributes('aria-label')).toBe(
       'claude-opus-5-5, Eingabe, US-Dollar je Million Tokens'
     )
-    expect(wrapper.get('.source').text()).toContain('Eingebaute Tabelle vom 19. Dezember 2026')
+    expect(wrapper.get('.source').text()).toContain('Eingebaute Tabelle vom 26. Dezember 2026')
     await wrapper.get('.source button').trigger('click')
     expect(api.app.openExternal).toHaveBeenCalledWith({ url: PRICES_SOURCE })
     wrapper.unmount()

@@ -1,5 +1,6 @@
 /** Der Verlauf eines nativen Chats aus einem geschlossenen Projekt: Nachrichten und Werkzeuge, ohne Ausgaben und Fragen. */
-import { expect, it } from 'vitest'
+import { afterEach, expect, it } from 'vitest'
+import { useLanguage } from '@src/shared/i18n/current'
 import { chatHistory } from '@src/shared/remote/chat-history'
 import { historyPage } from '@src/shared/remote/history-page'
 import { catalogueTexts } from '@src/shared/prompts/text-of'
@@ -71,4 +72,30 @@ it('nennt ein anderes Werkzeug beim Namen und nie den Text einer Frage', () => {
       tool('3', { action: 'other' })
     )
   ).toEqual([call('mcp__minimap__board'), call('Werkzeug'), call('Werkzeug')])
+})
+
+afterEach(() => useLanguage('de'))
+it('liest frühere Aufträge nicht neu, den laufenden und nach einem Wechsel der Sprache alle schon', () => {
+  const read = () => chatHistory({ entry } as unknown as Parameters<typeof chatHistory>[0], catalogueTexts('de'))
+  const [first, second] = [[text('Eins'), tool('1', { action: 'file', target: 'a.ts' })], [text('Zw')]]
+  const history = [first, second].map((events) => ({ prompt: 'Los', events }))
+  const entry = { cwd: '/home/ich/shop', conversation: { history } }
+  const before = read()
+  second!.push(text('ei'))
+  const after = read()
+  expect(after.at(-1)).toMatchObject({ text: 'Zwei' })
+  expect(after[1]).toBe(before[1])
+  useLanguage('en')
+  expect(read()[2]).toMatchObject({ name: 'File' })
+})
+
+it('nennt zu einer Nachricht die Zahl ihrer Bilder und die Namen ihrer Dateien', () => {
+  const references = [
+    { kind: 'attachment', name: 'bild-1.png' },
+    { kind: 'attachment', name: 'notiz.txt' }
+  ]
+  const entry = { cwd: '/shop', conversation: { history: [{ prompt: 'Los', events: [], references }] } }
+  expect(chatHistory({ entry }, catalogueTexts('de'))).toEqual([
+    { kind: 'message', role: 'user', text: 'Los', images: 1, files: ['notiz.txt'] }
+  ])
 })

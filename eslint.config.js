@@ -418,6 +418,8 @@ const allowedCalls = {
       "MemberExpression[property.name='clipboard'][object.type='MemberExpression'][object.property.name='navigator']"
     ],
     in: ['src/renderer/**'],
+    // Die Handyseite läuft im Browser des Handys, ohne `api` (remote-control/28).
+    allowed: ['src/renderer/src/phone/clipboard.ts'],
     message: 'Die Zwischenablage geht über api.clipboard.'
   },
   componentApi: {
@@ -568,8 +570,9 @@ const allowedCalls = {
   webviewStorage: {
     globals: ['localStorage', 'sessionStorage', 'indexedDB'],
     in: ['src/renderer/**'],
-    // Die Handyseite läuft im Browser des Handys, ohne App-Daten: Sie merkt sich dort nur ihren Zugang (remote-control/03).
-    allowed: ['src/renderer/src/phone/token-store.ts'],
+    // Die Handyseite läuft im Browser des Handys, ohne App-Daten: Sie merkt sich dort ihren Zugang (remote-control/03)
+    // ihre Vorgaben für neue Chats (remote-control/45) und, nur für den Tab, wo sie stand (remote-control/18).
+    allowed: ['token-store', 'defaults-store', 'place-store'].map((name) => `src/renderer/src/phone/${name}.ts`),
     message: (name) =>
       `${name} ist der Speicher des Webview: Er hängt am Ursprung der Seite und unterscheidet sich je Engine. Gemerkt wird über api.* (App-Daten im Hauptprozess).`
   },
@@ -598,7 +601,7 @@ const allowedCalls = {
       'src/renderer/src/components/preview/FilePreviewCode.vue',
       'src/renderer/src/components/preview/MarkdownView.vue',
       // Nachrichten der Handyseite aus `preview/markdown-message.ts`, dazu ohne Ziele (`inertHtml`).
-      'src/renderer/src/phone/views/MessageText.vue'
+      'src/renderer/src/phone/components/chat/MessageText.vue'
     ]
   }
 }

@@ -33,7 +33,7 @@ async function share(allows?: Allows, provider = fakeNativeProvider('wait'), fol
     provider: 'fake',
     model: 'm',
     effort: 'high',
-    profile: 'approval',
+    profile: 'ask-first',
     folder: 'main',
     prompt: 'Baue den Export',
     ...part
@@ -47,11 +47,11 @@ async function share(allows?: Allows, provider = fakeNativeProvider('wait'), fol
 }
 
 describe('Angebot', () => {
-  it('nennt offene Projekte ohne Pfade, je Projekt Anbieter, Modelle, Aufwand und nur die zwei Berechtigungen', async () => {
+  it('nennt offene Projekte ohne Pfade, je Projekt Anbieter, Modelle, Aufwand und Berechtigungen', async () => {
     const { starts, project } = await share()
     expect(starts.projects().map(({ name }) => name)).toEqual(['A', 'A'])
     expect(JSON.stringify(starts.projects())).not.toContain('/root')
-    const profiles = ['read-only', 'approval']
+    const profiles = ['read-only', 'ask-first', 'allow-all']
     const ready = { state: 'ready', models: capabilities.models, profiles }
     expect(await starts.offer(project)).toEqual({
       worktree: true,
@@ -83,7 +83,7 @@ describe('Angebot', () => {
 })
 
 describe('Start', () => {
-  it('beginnt mit der gewählten Berechtigung ohne Shell, zeigt die Zeile und behält die Wahl beim nächsten Auftrag', async () => {
+  it('beginnt mit der gewählten Berechtigung samt Befehlen, zeigt die Zeile und behält die Wahl beim nächsten Auftrag', async () => {
     const provider = fakeNativeProvider('complete')
     const start = vi.spyOn(provider, 'start')
     const { begin, chat, sessions } = await share(undefined, provider)
@@ -96,7 +96,7 @@ describe('Start', () => {
     expect(listed.mock.lastCall).toMatchObject([{ sessions: [{ kind: 'native' }] }])
     const view = await chat.read(started.row.id)
     expect(await chat.send(started.row.id, 'Weiter', view!.sequence)).toEqual({ value: true })
-    const config = { model: 'm', effort: 'high', profile: 'approval', cwd: root }
+    const config = { model: 'm', effort: 'high', profile: 'approval', shell: true, cwd: root }
     expect(start.mock.calls.map(([input]) => input.config)).toEqual([config, config])
   })
 
@@ -121,8 +121,8 @@ describe('Start', () => {
     expect(await begin({ provider: 'codex' })).toEqual({ reason: 'changed' })
     expect(await begin({ model: 'anderes' })).toEqual({ reason: 'changed' })
     expect(await begin({ effort: 'max' })).toEqual({ reason: 'changed' })
-    // Der Rechner könnte beides; vom Handy gibt es sie nicht, auch nicht am Schema vorbei.
-    for (const profile of ['workspace', 'full'])
+    // Der Rechner könnte sie; vom Handy gibt es sie nicht, auch nicht am Schema vorbei.
+    for (const profile of ['approval', 'workspace', 'full'])
       expect(await begin({ profile: profile as RemoteStart['profile'] })).toEqual({ reason: 'changed' })
     windows.splice(0, 2)
     expect(await begin()).toEqual({ reason: 'closed' })
@@ -144,7 +144,7 @@ describe('Start', () => {
     expect(await begin({ provider: 'claude' })).toHaveProperty('row')
   })
 
-  it('schreibt nie in einen belegten Ordner, fragt ohne Teilen und lässt keinen leeren Chat zurück', async () => {
+  it('teilt den Ordner wie ein Start am Rechner; ist er gesperrt, bleibt kein leerer Chat zurück', async () => {
     const folders = fakeNativeFolders()
     const writers: (CheckoutWriter | undefined)[] = []
     folders.claim = async (path, _key, writer, owner) => {
@@ -154,8 +154,7 @@ describe('Start', () => {
     }
     const { begin, chats } = await share(undefined, undefined, folders)
     expect(await begin()).toEqual({ reason: 'busy' })
-    // `attended` hieße: Ein Mensch hat die Belegung gesehen und teilt den Ordner.
-    expect(writers).toEqual([undefined])
+    expect(writers).toMatchObject([{ kind: 'chat', attended: true }])
     expect(chats()).toEqual([])
     expect(await begin({ profile: 'read-only' })).toHaveProperty('row')
   })
@@ -174,6 +173,14 @@ describe('Start', () => {
     expect(start).not.toHaveBeenCalled()
     expect(parts.chats()).toEqual([])
   })
+})
+
+it('nennt vor dem Start, dass im Arbeitsordner schon jemand arbeitet', async () => {
+  const folders = fakeNativeFolders()
+  const list = vi.fn(async () => ({ value: [{ path: root, key: 'root', busy: true }] }))
+  folders.list = list
+  const { starts, project } = await share(undefined, undefined, folders)
+  expect((await starts.offer(project))?.shared).toBe(true)
 })
 
 describe('Ausnahmen beim Start', () => {

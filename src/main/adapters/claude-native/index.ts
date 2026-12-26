@@ -28,6 +28,7 @@ import { projectSkills, type SkillFiles } from './project-skills'
 import type { SessionAgentApi, SessionServerCommand } from '../../../shared/agent-api/session-server'
 import type { CliCalls } from '../../ports/agent-cli'
 import type { PromptTextOf } from '../../../shared/prompts/text-of'
+import { untilAborted } from '../../../shared/util/until-aborted'
 import type { ComposedInput } from '../../../shared/prompts/compose'
 
 type Emit = (event: NativeEvent) => void
@@ -47,6 +48,10 @@ interface Session {
   /** Das Fehlen von `minimap` im init ist für diese Session schon gemeldet. */
   serverMissingReported?: boolean
   active?: Active | undefined
+  /** Der letzte Lauf verlor die Verbindung; die Session wartet auf ihr Schließen und startet nichts mehr. */
+  lost?: true
+  /** Das Ende des letzten Prozesses; ohne Wert ist es nicht belegt. */
+  gone?: Promise<void> | undefined
 }
 interface Active {
   input: NativeStart
@@ -161,8 +166,14 @@ async function run(
   })
   const { accountId, threadId } = session.state
   let denied = false
-  const beforeInput = async (pid: number | undefined, exited: Promise<void>) => {
-    const lease = await owners?.mark(session.cwd, 'claude', accountId, threadId, pid, exited)
+  let exited: Promise<void> | undefined
+  // Vor dem Prozess gibt es keinen, der noch schreiben könnte.
+  session.gone = Promise.resolve()
+  const beforeInput = async (pid: number | undefined, ending: Promise<void>) => {
+    exited = ending
+    session.gone = ending
+    if (!owners || config.profile === 'read-only') return true
+    const lease = await owners?.mark(session.cwd, 'claude', accountId, threadId, pid, ending)
     denied = !lease
     return !!lease
   }
@@ -175,10 +186,11 @@ async function run(
       deadline: Date.now() + 30 * 60 * 1000,
       signal: stop.signal,
       onInput: answers.onInput,
-      ...(owners && config.profile !== 'read-only' && { beforeInput })
+      beforeInput
     },
     output.read
   )
+  session.gone = 'reason' in result && result.reason === 'unclear' ? exited : Promise.resolve()
   // Ohne Belegung wurde keine Eingabe zugelassen. Der Auftrag bleibt wiederholbar.
   if (denied) return { kind: 'busy' } as const
   const outcome = output.end(result)
@@ -218,11 +230,18 @@ export function nativeClaudeProvider(
     if (auth.state !== 'ready') return { reason: auth.reason }
     return auth.accountId === accountId ? ok : { reason: 'wrong-account' }
   }
+  /** Ob die Session neu gebunden werden darf; eine mit verlorener Verbindung erst nach dem Ende ihres Prozesses. */
+  async function free(key: SessionId) {
+    const known = sessions.get(key)
+    if (!known) return true
+    return (
+      !!known.lost && !!(await untilAborted(close(key), AbortSignal.timeout(2000), undefined)) && !sessions.has(key)
+    )
+  }
   async function open(input: Bound, emit: Emit): Promise<NativeReply<NativeSnapshot>> {
     const key = input.sessionId
     if ('threadId' in input && String(input.threadId) !== key) return { reason: 'wrong-session' }
-    if ('lastRun' in input && input.lastRun?.result.kind === 'unknown') return { reason: 'unclear' }
-    if (sessions.has(key)) return { reason: 'busy' }
+    if (!(await free(key))) return { reason: 'busy' }
     const result = await verify(input)
     if ('reason' in result) return result
     if (sessions.has(key)) return { reason: 'busy' }
@@ -283,12 +302,12 @@ export function nativeClaudeProvider(
         clearTimeout(timer)
         if (outcome.kind === 'busy') return acknowledge({ reason: 'busy' })
         if (!accepted) {
-          sessions.delete(sessionId)
+          session.lost = true
           acknowledge({ reason: 'unclear' })
           return
         }
-        if (outcome.kind === 'connection-lost' || (outcome.kind === 'failed' && !outcome.reusable))
-          sessions.delete(sessionId)
+        if (outcome.kind === 'connection-lost') session.lost = true
+        if (outcome.kind === 'failed' && !outcome.reusable) sessions.delete(sessionId)
         if (signal.aborted) return
         const sequence = ++session.state.sequence
         if (outcome.kind === 'connection-lost') session.emit({ ...outcome, sessionId, sequence })
@@ -305,7 +324,7 @@ export function nativeClaudeProvider(
   }
   async function start(input: NativeStart): Promise<Result> {
     const session = sessions.get(input.sessionId)
-    if (!session) return { reason: 'wrong-session' }
+    if (!session || session.lost) return { reason: 'wrong-session' }
     if (session.active || session.pending) return { reason: 'busy' }
     if (session.previous === input.runId) return { reason: 'wrong-run' }
     if (!v.is(nativeStart, input)) return { reason: 'invalid-input' }
@@ -339,6 +358,10 @@ export function nativeClaudeProvider(
     if (session.active) {
       session.active.stop.abort()
       await session.active.done
+    }
+    if (session.lost) {
+      if (!session.gone) return { reason: 'connection-lost' }
+      await session.gone
     }
     if (sessions.get(sessionId) === session) sessions.delete(sessionId)
     return ok

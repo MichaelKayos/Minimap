@@ -13,7 +13,7 @@ import { prBinding, type PrBinding } from './pull-request'
 import type { Session } from '../session'
 import { orUndefined } from '../util/lenient'
 import { checkRedCount, questionCount } from './check-red'
-import { columnOf, isReviewColumn, sessionLookup } from '../workflow/board'
+import { columnOf, isBuiltColumn, sessionLookup } from '../workflow/board'
 import type { Ticket, WorkflowConfig } from '../workflow/model'
 import {
   failureFacts,
@@ -312,8 +312,7 @@ function sessionOutcome(
  * schon geprüft und geschlossen sein, oder der Wächter lief nicht (Q10).
  */
 export function reviewed(ticket: RunObservation['tickets'][number], workflow: WorkflowConfig): boolean {
-  const column = columnOf(ticket, workflow)
-  return isReviewColumn(column, workflow) || column === workflow.mapping.resolved
+  return isBuiltColumn(columnOf(ticket, workflow), workflow)
 }
 
 /** Die Enden, nach denen dieselbe Session das Ticket noch in die Prüfung bringen kann. */

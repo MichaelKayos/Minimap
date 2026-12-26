@@ -1,6 +1,6 @@
 import * as v from 'valibot'
 import type { Disposable } from '../../ports/disposable'
-import type { NativeStart } from '../../../shared/sessions/native-provider'
+import type { NativeStart, ProviderAnswer } from '../../../shared/sessions/native-provider'
 import type { NativeReason } from '../../../shared/sessions/native-values'
 import { identifier } from '../../../shared/sessions/native-values'
 import { asObject } from '../../../shared/util/as-object'
@@ -8,6 +8,7 @@ import { codexInputs } from './context'
 import { codexSteerText } from '../../../shared/prompts/encode/codex'
 import { createToolStream } from './tool-stream'
 import { approvals, isAsked } from './approvals'
+import { codexQuestions } from './questions'
 import { classify, type Message, type Rpc } from './rpc'
 import type { MailToolHandler } from '../../ports/native-agent-provider'
 import { mailRequests } from './mail-tools'
@@ -36,6 +37,7 @@ export function createTurn(
   let failure: NativeReason | undefined
   const queued: Message[] = []
   const decisions = approvals(input, rpc, emit)
+  const questions = codexQuestions(rpc, emit)
   const handleMail = mailRequests(input, rpc, mail)
   const tools = createToolStream((tool) => emit({ kind: 'tool', tool }))
   const reasoning = reasoningStream(emit)
@@ -45,7 +47,7 @@ export function createTurn(
     tools.end(status === 'interrupted')
     if (failure) emit({ kind: 'failed', reason: failure, reusable: true })
     else if (status === 'interrupted') emit({ kind: 'interrupted' })
-    else if (status === 'completed' && !decisions.waiting()) emit({ kind: 'completed' })
+    else if (status === 'completed' && !decisions.waiting() && !questions.waiting()) emit({ kind: 'completed' })
     else if (status === 'failed') emit({ kind: 'failed', reason: 'failed', reusable: true })
     else {
       rpc.close()
@@ -60,10 +62,11 @@ export function createTurn(
     if (id !== undefined) {
       if (!turnId || !isAsked(message, { threadId, turnId })) rpc.reject(id)
       else if (method === 'item/tool/call') void handleMail(id, params)
-      else decisions.request(message)
+      else if (!questions.request(message)) decisions.request(message)
       return
     }
     if (method === 'serverRequest/resolved') {
+      questions.resolve(params['requestId'])
       decisions.resolve(params['requestId'])
       return
     }
@@ -170,7 +173,7 @@ export function createTurn(
   }
   let steering = false
   async function steer(raw: string) {
-    if (!turnId || steering || decisions.waiting()) return { reason: 'busy' } as const
+    if (!turnId || steering || decisions.waiting() || questions.waiting()) return { reason: 'busy' } as const
     const guarded = codexSteerText(raw)
     if ('reason' in guarded) return { reason: 'invalid-input' } as const
     const { text } = guarded
@@ -190,5 +193,6 @@ export function createTurn(
     const response = await rpc.call('turn/interrupt', { threadId, turnId })
     return 'reason' in response ? response : ({ value: true } as const)
   }
-  return { start, steer, interrupt, receive, runId: input.runId, answer: decisions.answer }
+  const answer = (given: ProviderAnswer) => questions.answer(given) ?? decisions.answer(given)
+  return { start, steer, interrupt, receive, runId: input.runId, answer }
 }

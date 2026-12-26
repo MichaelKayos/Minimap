@@ -1,18 +1,20 @@
 <script setup lang="ts">
 import { computed, ref, watch, useId, useTemplateRef } from 'vue'
-import type { NativeSnapshot } from '../../../../shared/sessions/native-session'
+import { openRequests, type NativeSnapshot } from '../../../../shared/sessions/native-session'
 import type { NativeReason } from '../../../../shared/sessions/native-values'
 import { grantFor } from '../../../../shared/sessions/native-grants'
 import { useOverlaysStore } from '../../stores/overlays'
 import { useMessages } from '../../composables/use-i18n'
 import { useNativeDecisions } from '../../stores/native-decisions'
+import type { MenuItem } from '../../menus/menu-items'
+import MenuArrow from '../ui/MenuArrow.vue'
 import NativeQuestionInput from './NativeQuestionInput.vue'
 
 const props = defineProps<{ snapshot: NativeSnapshot }>()
 const store = useNativeDecisions()
 const t = useMessages()
 const active = computed(() => (props.snapshot.phase === 'active' ? props.snapshot : undefined))
-const request = computed(() => active.value?.pending[0])
+const request = computed(() => active.value && openRequests(active.value)[0])
 const binding = computed(() => JSON.stringify([active.value?.sessionId, active.value?.runId, request.value]))
 const text = ref('')
 const card = useTemplateRef('card')
@@ -45,10 +47,16 @@ const primary = computed(() => {
 const grant = computed(() =>
   primary.value?.decision === 'approve' && request.value ? grantFor(request.value) : undefined
 )
-const forSession = computed(() => !!grant.value)
+/** Was mehr erlaubt als diese eine Aktion, im Menü am Pfeil. */
+const wider = computed<MenuItem[]>(() => {
+  if (primary.value?.decision !== 'approve') return []
+  const { session, all } = t.value.nativeDecision
+  const once = { id: 'approve-session', label: session, run: () => void decide('approve-session') }
+  return [...(grant.value ? [once] : []), { id: 'allow-all', label: all, run: () => void allowAll() }]
+})
 const warning = computed(() => {
   const labels = t.value.nativeOptions
-  if (command.value) return labels.shellWarning
+  if (command.value) return grant.value ? `${labels.shellWarning} ${labels.commandScope}` : labels.shellWarning
   if (grant.value?.kind === 'tool') return labels.toolScope(grant.value.name)
   return grant.value ? labels.sessionScope : labels.single
 })
@@ -108,6 +116,18 @@ async function decide(decision: 'reply' | 'approve' | 'approve-session' | 'deny'
   if (key !== binding.value || !('reason' in result)) return
   rejected(decision, result.reason)
 }
+async function allowAll() {
+  const state = active.value
+  if (!state || locked.value) return
+  sent.value = true
+  failure.value = undefined
+  const key = binding.value
+  const result = await store.allowAll(state.sessionId, true)
+  if (key !== binding.value) return
+  // Die Freigabe selbst erteilt der Hauptprozess; scheitert sie, bleibt die Karte bedienbar.
+  if ('reason' in result) rejected('approve', result.reason)
+  else sent.value = false
+}
 function rejected(decision: string, reason: NativeReason) {
   failure.value = reason
   // Nur eine vor dem Versand verweigerte Freigabe lässt eine weitere Entscheidung zu.
@@ -141,26 +161,25 @@ function rejected(decision: string, reason: NativeReason) {
       <button class="button" type="button" :disabled="locked" @click="decide('deny')">
         {{ t.nativeDecision.deny }}
       </button>
-      <button
-        v-if="primary"
-        type="button"
-        class="button primary"
-        :aria-describedby="description"
-        :disabled="primary.disabled"
-        @click="decide(primary.decision)"
-      >
-        {{ t.nativeDecision[primary.decision] }}
-      </button>
-      <button
-        v-if="forSession"
-        type="button"
-        class="button"
-        :aria-describedby="warningId"
-        :disabled="locked"
-        @click="decide('approve-session')"
-      >
-        {{ t.nativeDecision.session }}
-      </button>
+      <div v-if="primary" class="split-button">
+        <button
+          type="button"
+          class="button primary"
+          :class="{ main: wider.length }"
+          :aria-describedby="description"
+          :disabled="primary.disabled"
+          @click="decide(primary.decision)"
+        >
+          {{ t.nativeDecision[primary.decision] }}
+        </button>
+        <MenuArrow
+          v-if="wider.length"
+          :items="wider"
+          :label="t.nativeDecision.more"
+          :disabled="locked"
+          :aria-describedby="warningId"
+        />
+      </div>
     </div>
   </section>
 </template>

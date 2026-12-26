@@ -13,8 +13,9 @@ type List = Extract<Fetched, { value: unknown }>['value']
 
 export function createSync(parts: {
   lock: ReturnType<typeof createProjectLock>
-  fetch: (root: AbsolutePath, project: string, signal: AbortSignal) => Promise<Fetched>
-  store: (root: AbsolutePath, project: string, list: List) => Promise<PrResult<PrSnapshot>>
+  /** Ohne Liste gibt es keine Plattform; dann zählt nur, was vom Git-Server kam. */
+  fetch: (root: AbsolutePath, project: string, signal: AbortSignal) => Promise<Fetched | { value: undefined }>
+  store: (root: AbsolutePath, project: string, list: List | undefined) => Promise<PrResult<PrSnapshot>>
 }) {
   const running = new Set<string>()
   const writes = new Map<string, number>()

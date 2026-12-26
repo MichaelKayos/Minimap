@@ -3,6 +3,7 @@
  * Eingabe ist an einen gezeigten Stand gebunden; was sich inzwischen änderte, nimmt der Rechner nicht an.
  */
 import type { RemoteAction, RemoteReceipt, RemoteView } from '../../shared/remote'
+import type { RemoteAttached } from '../../shared/remote/images'
 import type { TerminalScreen } from '../../shared/terminal'
 import type { Session } from '../../shared/session'
 import type { OpenEnvironment } from '../ports/window-registry'
@@ -98,7 +99,6 @@ export function terminalAccess(
         sequence: version,
         status,
         writable,
-        turns: [],
         terminal: {
           lines: screen.rows.map((row) => row.text),
           row: screen.cursorRow,
@@ -175,7 +175,13 @@ export function terminalAccess(
       if (input.decision === 'type') return apply(input.sequence, { keys: bracketedPaste(input.text) })
       return { reason: 'unsuited' }
     }
-    async function send(prompt: string, version: number): Promise<RemoteReceipt> {
+    async function send(
+      prompt: string,
+      version: number,
+      _mayStart?: () => boolean,
+      attached?: RemoteAttached
+    ): Promise<RemoteReceipt> {
+      if (attached) return { reason: 'unsuited' }
       if (!reader) return { reason: 'unsuited' }
       if (reader.readsAsCommand(prompt)) return { reason: 'command' }
       if (/\p{Cc}/u.test(prompt.replaceAll('\n', ' '))) return { reason: 'unsuited' }

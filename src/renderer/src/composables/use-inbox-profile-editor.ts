@@ -13,12 +13,12 @@ import type { InboxPreferences } from '../../../shared/agent-inbox/view-memory'
 import {
   agentMark,
   confirmsSave,
-  editableProfile,
   preparedFields,
   profileCommand,
   requestedFields,
   type ProfileDialog
 } from '../agent-inbox/profiles'
+import { editableProfile } from '../../../shared/agent-inbox/profile-fields'
 import { latest } from '../util/latest'
 import { useFullConfirmation } from './use-full-confirmation'
 import { useInboxProfileMessages } from './use-inbox-profile-messages'

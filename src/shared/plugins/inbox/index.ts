@@ -27,7 +27,8 @@ export const inboxPlugin = definePlugin({
   // Die Inbox gehört erst beim Öffnen zum geladenen Code; Strg+F nimmt dort der Filter der Seite.
   pages: { inbox: { filter: true, title: (m) => m.inbox.title } },
   // Zustellung für den Workflow und die Agenten der Workflows und der Rollenwahl (erweiterungen/26).
-  capabilities: ['message-delivery', 'agent-directory', 'review-threads'],
+  // Unterhaltungen und Agenten für *Remote Control* (remote-control/80, 81).
+  capabilities: ['message-delivery', 'agent-directory', 'review-threads', 'inbox-chats', 'agent-profiles'],
   // `inbox.message-received` und `inbox.message-answered` (architecture/127, `./events.ts`).
   events: inboxEvents,
   // Im Ribbon nach dem Feature Backlog, vor Workflows; ihre Seite ist die Übersicht (app-rahmen/64).

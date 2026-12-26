@@ -253,7 +253,7 @@ it.each(['read-only', 'approval', 'coding'] as const)(
     await wrapper.get('select.session-provider').setValue('codex')
     await flushPromises()
     const permissions = wrapper.get<HTMLSelectElement>('.start-profile')
-    expect(permissions.element.value).toBe('read-only')
+    expect(permissions.element.value).toBe('coding')
     await permissions.setValue(profile)
     await wrapper.get('textarea').setValue('Test')
     await startButton(wrapper).trigger('click')

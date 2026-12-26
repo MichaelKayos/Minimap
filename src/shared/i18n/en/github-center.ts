@@ -14,7 +14,7 @@ export const githubCenter: typeof German = {
   loadRuns: 'Load runs for this commit',
   noRuns: 'No runs for this commit.',
   runLimit: 'Showing the latest 100 runs.',
-  runError: 'Run unavailable. Sync GitHub and check permissions.',
+  runError: 'Run unavailable. Sync and check permissions.',
   logs: 'Failure log',
   noLogs: 'No failure output available.',
   tail: 'Showing the last 64,000 characters.',
@@ -30,7 +30,7 @@ export const githubCenter: typeof German = {
   pending: 'Checks pending',
   unknownReview: 'Review status unavailable',
   noAttention: 'No pending items',
-  inboxHint: 'Sync GitHub to refresh checks, review requests and unresolved discussions.',
+  inboxHint: 'Sync to refresh checks, review requests and unresolved discussions.',
   notes: 'Open notes',
   ...githubCenterLink,
   back: 'Back',
@@ -42,7 +42,7 @@ export const githubCenter: typeof German = {
   welcome: 'Choose a pull request',
   guide:
     'Select a pull request to see changes, checks and discussion. Use Review for approval and Overview to publish or merge.',
-  empty: 'Sync GitHub to load pull requests for this project, or start a local draft with New PR.',
+  empty: 'Sync to load pull requests for this project, or start a local draft with New PR.',
   linked: 'On GitHub',
   summary: 'Project overview',
   attention: 'Needs attention',
@@ -51,7 +51,7 @@ export const githubCenter: typeof German = {
   changes: 'Changes',
   unavailable: 'No checks reported',
   showList: 'Show pull requests',
-  offline: 'Reload reads the project. Sync GitHub contacts GitHub.',
-  syncFirst: 'Sync GitHub to see your account and remote pull requests.',
+  offline: 'Reload reads the project. Sync contacts GitHub.',
+  syncFirst: 'Sync to see your account and remote pull requests.',
   signIn: 'No account found. Check the GitHub CLI login and sync again.'
 }

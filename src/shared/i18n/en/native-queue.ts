@@ -12,7 +12,7 @@ export const nativeQueue = {
   retry: 'Send as a new task',
   failed: 'Start unconfirmed. Check the conversation before sending again.',
   restricted: 'Switch to Read only or Ask first to queue messages.',
-  hint: 'Closing pauses the queue. Messages requiring approval always wait for Send next.',
+  hint: 'Closing the chat or denying a request pauses the queue.',
   steer: 'Steer now',
   steerStatus: 'Send this text to the running task without changing its permissions.',
   rejected: 'Correction not confirmed. Check the conversation before trying again.',

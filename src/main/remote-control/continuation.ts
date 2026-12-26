@@ -10,7 +10,7 @@ import { steadyHistory } from './history'
 import type { RemoteSources } from './sources'
 import type { remoteSessions, RemoteTarget } from './visible-sessions'
 
-export type ContinuationSource = NonNullable<RemoteStart['source']>
+type ContinuationSource = NonNullable<RemoteStart['source']>
 
 export function remoteContinuation(
   { list, promptText }: Pick<RemoteSources, 'list' | 'promptText'>,
@@ -26,8 +26,8 @@ export function remoteContinuation(
     if (!target) return { reason: 'no-history' }
     const { path } = target.environment
     if (!remote.isOpen(path)) return { reason: 'closed' }
-    // In einen Chat schreibt das Handy selbst; und ein Verlauf wechselt nie das Projekt.
-    if (target.session.kind === 'native' || path !== root) return { reason: 'changed' }
+    // Aus einem nativen Chat zweigt man ab (`branches.ts`). Ein Verlauf wechselt nie das Projekt.
+    if (path !== root || target.session.kind === 'native') return { reason: 'changed' }
     const latest = await remote.latest({ ...target, open: true }).catch(() => undefined)
     return latest ? undefined : { reason: 'no-history' }
   }
@@ -47,6 +47,7 @@ export function remoteContinuation(
       promptText
     }
     const text = await sessionHandover(deps, root, { sessionId: target.session.id, prompt, parts })
-    return (await refusal(target, root)) ?? text
+    const gone = await refusal(target, root)
+    return gone ?? text
   }
 }

@@ -7,6 +7,8 @@
   { "name": "ready-for-dev", "color": "0E8A16", "description": "Open for development: claim it or contribute" },
   { "name": "claimed", "color": "FBCA04", "description": "Someone is actively working on this PR" },
   { "name": "autopilot", "color": "006B75", "description": "Tickets dieses PRs liegen beim Autopilot" },
+  { "name": "autopilot:running", "color": "0E8A9A", "description": "Ein Rechner arbeitet die Tickets gerade ab" },
+  { "name": "autopilot:question", "color": "D93F0B", "description": "Der Autopilot braucht eine Antwort, siehe Ticket" },
   { "name": "ready-for-feedback", "color": "C5DEF5", "description": "Zwischenstand: Rückmeldung erwünscht" },
   { "name": "fastlane", "color": "D93F0B", "description": "Vorrang: Autopiloten nehmen diesen PR zuerst" },
   { "name": "blocked", "color": "B60205", "description": "Wartet auf Blocker, siehe Datensatz und Kommentar" },

@@ -92,7 +92,16 @@ const coreDe = {
     tool: 'Werkzeug ausführen?',
     approve: 'Einmal erlauben',
     session: 'Für diese Session erlauben',
-    granted: { file: 'Bearbeiten erlaubt', tool: (name: string) => `${name} erlaubt` },
+    all: 'Alles erlauben',
+    more: 'Weitere Freigaben',
+    askAgain: 'Wieder fragen',
+    granted: {
+      all: 'Alles erlaubt',
+      file: 'Bearbeiten erlaubt',
+      tool: (name: string) => `${name} erlaubt`,
+      command: (command: string) => `„${command}“ erlaubt`,
+      commands: (count: number) => `${count} Befehle erlaubt`
+    },
     deny: 'Ablehnen',
     reply: 'Antworten',
     waiting: 'Warte auf Bestätigung …',

@@ -58,7 +58,7 @@ function toggle(event: Event, phone: Phone, right: 'control' | 'start') {
       :aria-disabled="pending || undefined"
       @click="emit('change', { invite: true })"
     >
-      {{ t.add }}
+      {{ details.devices.length ? t.add : t.addFirst }}
     </button>
   </div>
 </template>

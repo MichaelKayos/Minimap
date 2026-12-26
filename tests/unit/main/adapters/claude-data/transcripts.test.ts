@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync, type BigIntStats, type S
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { readHistoryFile } from '@src/main/adapters/claude-data/history'
+import { followHistory } from '@src/main/adapters/claude-data/history'
 import { readTranscriptSummary } from '@src/main/adapters/claude-data/jsonl-reader'
 import { watchTranscripts } from '@src/main/adapters/claude-data/transcripts'
 import { watchFolder } from '@src/main/adapters/claude-data/watch-folder'
@@ -11,7 +11,9 @@ import { sid, sids } from '@tests/fakes/session-id'
 
 vi.mock('@src/main/adapters/claude-data/watch-folder', () => ({ watchFolder: vi.fn() }))
 vi.mock('@src/main/adapters/claude-data/jsonl-reader', () => ({ readTranscriptSummary: vi.fn() }))
-vi.mock('@src/main/adapters/claude-data/history', () => ({ readHistoryFile: vi.fn() }))
+vi.mock('@src/main/adapters/claude-data/history', () => ({ followHistory: vi.fn() }))
+
+const readHistoryFile = vi.fn<ReturnType<typeof followHistory>>()
 
 /** Der Griff des nachgebauten Wächters. */
 const closed = { close: (): void => undefined }
@@ -57,7 +59,8 @@ describe('Änderungen an den Dateien', () => {
 
   beforeEach(() => {
     vi.mocked(readTranscriptSummary).mockReset().mockResolvedValue({})
-    vi.mocked(readHistoryFile).mockReset().mockResolvedValue({ value: [] })
+    readHistoryFile.mockReset().mockResolvedValue({ value: [] })
+    vi.mocked(followHistory).mockReturnValue(readHistoryFile)
   })
 
   it('übergeht fremde Dateien', async () => {
@@ -151,7 +154,8 @@ it('liest den Verlauf neu, wenn sich die Datei geändert hat, bevor der Wächter
       update = folder.update
       return closed
     })
-    vi.mocked(readHistoryFile).mockReset().mockResolvedValue({ value: [] })
+    readHistoryFile.mockReset().mockResolvedValue({ value: [] })
+    vi.mocked(followHistory).mockReturnValue(readHistoryFile)
     const index = await watchTranscripts(
       root,
       vi.fn(),

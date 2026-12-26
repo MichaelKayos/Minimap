@@ -8,8 +8,10 @@ import type { RemoteChat, RemoteControl } from '../ports/remote-control'
 export function remoteHost(
   chat: RemoteChat,
   log?: Parameters<RemoteControl>[1],
-  place?: Partial<RemotePlace>
+  place?: Partial<RemotePlace>,
+  invites?: boolean
 ): ReturnType<RemoteControl> {
   const source = nativeImage.createFromPath(icon)
-  return serveRemote(chat, (size) => source.resize({ width: size, height: size }).toPNG(), platform.id, place, log)
+  const icons = (size: number) => source.resize({ width: size, height: size }).toPNG()
+  return serveRemote(chat, icons, platform.id, place, log, invites)
 }

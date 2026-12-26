@@ -10,6 +10,7 @@ import {
   nativeReason,
   providerId,
   nativeRequestId as requestId,
+  requestSubject,
   runId,
   sequence,
   nativeSessionId as sessionId,
@@ -23,11 +24,13 @@ const binding = { sessionId, providerId, accountId, threadId }
 // (ollama-integration/10); `subject` nennt Werkzeug und Eingabe, `tool` den Namen für eine Erlaubnis je Werkzeug (11).
 // `serverEntry`: bei einem fremden MCP-Werkzeug der Fingerabdruck seines Servereintrags, an dem die Erlaubnis hängt
 // (G35).
+// `automatic`: Minimap beantwortet sie gerade selbst, etwa bei „Alles erlauben“; dem Nutzer stellt sie sich nicht.
+// `files`: die Dateien einer Änderung relativ zum Arbeitsordner; fehlt, wenn der Anbieter sie nicht sicher nennt.
 const request = v.strictObject({
   requestId,
   actionId,
   kind: v.picklist(['question', 'command', 'file', 'tool']),
-  subject,
+  subject: requestSubject,
   tool: v.optional(identifier),
   serverEntry: v.optional(identifier),
   change: v.optional(
@@ -36,7 +39,9 @@ const request = v.strictObject({
       preview: v.pipe(v.string(), v.maxLength(262144))
     })
   ),
+  files: v.optional(v.pipe(v.array(subject), v.nonEmpty())),
   deadline: v.optional(sequence),
+  automatic: v.optional(v.literal(true)),
   choices: v.optional(v.pipe(v.array(subject), v.nonEmpty(), v.maxLength(50)))
 })
 /** Bei `rate-limited`: bis wann das Limit gilt (ms seit 1970), wenn der Anbieter es nennt (mehrere-konten/10). */
@@ -148,10 +153,14 @@ export type NativeEvent = v.InferOutput<typeof nativeEvent>
  * Außerhalb des Speichers (IPC, Anbieter) gilt `nativeEvent` ohne Umwandlung. */
 export const storedNativeEvent = v.union([nativeEvent, thinkingDelta])
 
+/** Die Anfragen, die auf den Nutzer warten; ohne die, die Minimap selbst beantwortet (remote-control/56). */
+export const openRequests = (state: NativeSnapshot): Active['pending'] =>
+  state.phase === 'active' ? state.pending.filter(({ automatic }) => !automatic) : []
+
 export function nativeStatus(state: NativeSnapshot): SessionStatus {
   if (state.phase !== 'active') return state.phase
   if (state.control) return 'running'
-  return state.pending.length ? 'needs-you' : 'running'
+  return openRequests(state).length ? 'needs-you' : 'running'
 }
 
 type Active = Extract<NativeSnapshot, { phase: 'active' }>

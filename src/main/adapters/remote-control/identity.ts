@@ -126,7 +126,8 @@ async function load(file: string): Promise<Device[]> {
 }
 
 /** Die gekoppelten Geräte des Profils `id` und seine Einladung. Fehlversuche und Enden der Einladung nennt `log`. */
-export async function pairing(folder: string, id: string, log?: RemoteLog) {
+/** `invites`: Ohne gekoppeltes Gerät steht sofort eine Einladung offen. */
+export async function pairing(folder: string, id: string, log?: RemoteLog, invites = true) {
   const notes = pairingLog(log)
   const invitation = invitations(notes)
   const file = join(folder, digest(id) + '.json')
@@ -180,7 +181,7 @@ export async function pairing(folder: string, id: string, log?: RemoteLog) {
     return !!stock.unsaved || read.some((phone) => phone.until > latest)
   })
   if (behind) await rewrite()
-  if (!active().length) invitation.open()
+  if (invites && !active().length) invitation.open()
   return {
     scope: digest(id),
     invitation: invitation.current,

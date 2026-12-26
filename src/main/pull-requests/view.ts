@@ -6,16 +6,17 @@ import { cappedPatch } from '../../shared/git/diff-lines'
 import {
   isBlocked,
   isInReview,
-  isMine,
   type PrCheckState,
   type PrFileView,
   type PrGlance,
   type PrView,
   type PrViewProblem
 } from '../../shared/pull-request-view'
+import { questionTexts } from '../../shared/autopilot/check-red'
+import { handoverOf, mayHandOver } from '../../shared/pull-request-handover'
 import type { PrInspection, PrMessage, PrReason, PrResult, PullRequest } from '../../shared/pull-requests'
 import type { Ticket, WorkflowConfig } from '../../shared/workflow/model'
-import { columnOf } from '../../shared/workflow/board'
+import { columnOf, isBuiltColumn } from '../../shared/workflow/board'
 import type { PlatformCheck } from '../../shared/pr-checks'
 import { startOf } from '../../shared/util/cut-text'
 import { changedFiles, type ChangedFile } from './changed-files'
@@ -26,6 +27,7 @@ export { prTickets } from './checks'
 export const MAX_TICKETS = 100
 const MAX_NAME = 500
 const MAX_DESCRIPTION = 20_000
+const MAX_QUESTION = 4_000
 const MAX_CHECKS = 300
 const MAX_COMMENTS = 100
 const MAX_COMMENT = 4_000
@@ -38,17 +40,43 @@ const LOCAL_COMMITS = 100
 
 const name = (text: string): string => startOf(text, MAX_NAME)
 
-export function glanceOf(pr: PullRequest, login: string | null): PrGlance {
+interface PrTicket {
+  path: string
+  ticket: Ticket | undefined
+}
+
+function isBuilt({ ticket }: PrTicket, config: WorkflowConfig): boolean {
+  return !!ticket && isBuiltColumn(columnOf(ticket, config), config)
+}
+function progressOf(tickets: readonly PrTicket[], config: WorkflowConfig): Pick<PrGlance, 'progress'> {
+  if (!tickets.length) return {}
+  return { progress: { built: tickets.filter((ticket) => isBuilt(ticket, config)).length, total: tickets.length } }
+}
+
+/** Die jüngste Frage im ersten ungebauten Ticket, das eine hat: Der Autopilot baut der Reihe nach. */
+export function questionIn(tickets: readonly PrTicket[], config: WorkflowConfig): string | undefined {
+  for (const item of tickets) {
+    const asked = !isBuilt(item, config) && questionTexts(item.ticket?.comments ?? '').at(-1)
+    if (asked) return startOf(asked, MAX_QUESTION)
+  }
+  return undefined
+}
+
+export function glanceOf(pr: PullRequest, tickets: readonly PrTicket[], config: WorkflowConfig): PrGlance {
   const { platform, updatedAt } = pr
   const ci = platform?.signals?.ci
+  const handover = handoverOf(pr)
+  const { progress } = progressOf(tickets, config)
+  const question = handover === 'question' ? questionIn(tickets, config) : undefined
+  // Alles gebaut und niemand mehr daran: Jetzt ist der Nutzer dran, auch wenn die Plattform noch einen Entwurf zeigt.
+  const built = !!progress && progress.built === progress.total && !handover
   return {
     id: pr.id,
     ...(platform && { number: platform.number, platform: platform.kind }),
     title: name(pr.title),
     stage: pr.stage,
     draft: platform?.draft ?? false,
-    mine: isMine(pr, login),
-    review: isInReview(pr),
+    review: isInReview(pr) || built,
     blocked: isBlocked(pr),
     // Ohne Datensatz steht nur das Label da, nicht der Grund.
     blockers: pr.blockers
@@ -56,6 +84,10 @@ export function glanceOf(pr: PullRequest, login: string | null): PrGlance {
       .slice(0, 5)
       .map(name),
     ...(ci && ci !== 'unknown' && { ci }),
+    ...(progress && { progress }),
+    ...(handover && { handover }),
+    ...(question && { question }),
+    ...(!built && mayHandOver(pr, tickets.length) && { ready: true }),
     ...(updatedAt !== undefined && { updatedAt })
   }
 }
@@ -173,11 +205,6 @@ function inspected(result: PrResult<PrInspection>): Partial<PrView> {
   }
 }
 
-interface PrTicket {
-  path: string
-  ticket: Ticket | undefined
-}
-
 /** `mehrere-konten/21 Konto je Projekt`; ohne lesbares Ticket der Name seiner Datei. */
 function ticketView({ path, ticket }: PrTicket, config: WorkflowConfig): PrView['tickets']['items'][number] {
   if (!ticket) return { name: name(path.replace(/^.*?([^/]+)\/issues\/([^/]+)\.md$/, '$1/$2')) }
@@ -205,7 +232,10 @@ export function viewOf(
     assignees: assignees.slice(0, 20).map(name),
     branch,
     base,
-    tickets: { items: tickets.map((ticket) => ticketView(ticket, config)), total: pr.tickets.length },
+    tickets: {
+      items: tickets.map((ticket) => ticketView(ticket, config)),
+      total: Math.max(pr.tickets.length, tickets.length)
+    },
     ...inspected(result)
   }
 }

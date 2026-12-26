@@ -9,10 +9,11 @@ Am Rechner steht die Seite in einem Handyrahmen (390 × 844), auf einem Handy f�
 
 ## Durchklicken
 
-0. **Von der Idee zum Backlog** ([Plan](../../specs/idee-bis-pr.md), noch nicht angenommen): Idee beschreiben, drei Fragen beantworten, unter „Entwurf“ den Draft-PR anlegen und an den Autopiloten geben. Im Backlog kommt alle zwölf Sekunden ein Ticket dazu.
+0. **Von der Idee zum Backlog** ([Plan](../../specs/idee-bis-pr.md), angenommen am 24.12.2026): Idee beschreiben, drei Fragen beantworten (Auswahl, eigener Text oder beides), „Entwurf ansehen“, „Draft-PR anlegen“, „An Autopilot geben“, bei Bedarf „Zurücknehmen“. Im Backlog kommt alle zwölf Sekunden ein Ticket dazu.
+   Bei #349 fragt der Autopilot: Die Antwort öffnet eine Session zu diesem Pull Request, „Zurück“ führt wieder zu ihm.
 
-1. **Freigabe:** „Kontingent nach Ablauf neu lesen“ öffnen, Diff lesen, „Einmal erlauben“.
-2. **Nur lesen:** „Suchindex auf Teilstrings umstellen“ läuft in einem externen Terminal. „In neuem Chat fortsetzen“ öffnet das Formular mit der Übergabe.
+1. **Freigabe:** „Kontingent nach Ablauf neu lesen“ öffnen, Diff lesen, „Einmal erlauben“, dann einmal oder für diese Session.
+2. **Nur lesen:** „Suchindex auf Teilstrings umstellen“ läuft in einem externen Terminal. „In neuem Chat fortsetzen“ öffnet einen neuen Chat mit der Übergabe.
 3. **Pull Request:** #356 öffnen, Änderungen, Prüfungen und Diskussion ansehen, von dort eine Session starten.
 4. **Neue Session:** Auftrag eingeben und starten; der Agent antwortet nach ein paar Sekunden.
 
@@ -30,16 +31,15 @@ Am Rechner steht die Seite in einem Handyrahmen (390 × 844), auf einem Handy f�
 | `#prs`, `#pr`, `#pr-dateien`, `#pr-pruefungen`, `#pr-diskussion` | Liste und Details |
 | `#geraet` | Verbindung und Rechte |
 
-Dazu mit `&`: `last` (43 Sessions, 35 Pull Requests), `breit` (Tablet oder Browser), `leer`, `ohne-rechte`, `offline`, `panel`.
+Dazu mit `&`: `last` (43 Sessions, 35 Pull Requests), `breit` (Tablet oder Browser), `leer`, `ohne-rechte`, `offline`, `fehler` (GitHub beim ersten Versuch nicht erreichbar), `panel`.
 
 ## Echt und erfunden
 
-- **Echt:** Tokens und Grundstile, Statuswörter, PR-Stufen und viele Texte aus dem Katalog, Verlaufszeilen (`ReadingRow`), Markdown, Diff (`DiffTable`), Anbieterzeichen.
+- **Echt:** der Composer samt Auswahl (`PhoneComposer`, `StartDock`, `StartOptions` der Handyseite), Tokens und Grundstile, Statuswörter, PR-Stufen und viele Texte aus dem Katalog, Verlaufszeilen (`ReadingRow`), Markdown, Diff (`DiffTable`), Anbieterzeichen.
 - **Erfunden:** alle Sessions und Pull Requests, die Antworten des Agenten, die Modelllisten, die Verbindung. Nichts wird gespeichert.
 
 ## Bekannte Grenzen
 
 - Neue Texte (`texte.ts`) gibt es nur auf Deutsch.
-- Seitentitel sind 20 px groß; diese Stufe fehlt in `DESIGN.md`.
 - „Installieren“ tut nichts; der Schalter für das neue Recht im Bedienfeld am Rechner ist nicht gezeichnet.
 - Der Knopf „Prototyp“ überdeckt in schmalen Fenstern den unteren Rand (user-interface/19).

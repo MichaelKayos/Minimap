@@ -5,10 +5,15 @@
  */
 import * as v from 'valibot'
 import { prPlatformSchema } from './pr-platform'
+import { handovers } from './pull-request-handover'
 import { prStages } from './pull-requests'
 import type { PullRequest } from './pull-requests'
 
 const count = v.pipe(v.number(), v.safeInteger(), v.minValue(0))
+
+/** Warum sich der Stand nicht mit GitHub abgleichen ließ. `limited`: Das Kontingent der Abfragen ist verbraucht. */
+export const syncProblems = ['offline', 'signed-out', 'limited', 'unsupported', 'unavailable'] as const
+export type SyncProblem = (typeof syncProblems)[number]
 
 export const prGlance = v.object({
   id: v.string(),
@@ -19,15 +24,26 @@ export const prGlance = v.object({
   title: v.string(),
   stage: v.nullable(v.picklist(prStages)),
   draft: v.boolean(),
-  mine: v.boolean(),
   review: v.boolean(),
   blocked: v.boolean(),
   /** Worauf er wartet, etwa `#12`. Leer, wenn nur das Label ihn als blockiert nennt. */
   blockers: v.array(v.string()),
   ci: v.exactOptional(v.picklist(['failed', 'pending', 'passed'])),
+  /** Tickets in der Prüfspalte oder geschlossen, von allen. Fehlt ohne Tickets. */
+  progress: v.exactOptional(v.object({ built: count, total: count })),
+  /** Wie weit der Autopilot mit ihm ist, wenn er ihm übergeben wurde. */
+  handover: v.exactOptional(v.picklist(handovers)),
+  /** Was der Autopilot wissen will, wie es im Ticket steht; fehlt, wenn dort nichts steht. */
+  question: v.exactOptional(v.string()),
+  /** Er lässt sich dem Autopiloten übergeben (`mayHandOver`). */
+  ready: v.exactOptional(v.literal(true)),
   updatedAt: v.exactOptional(v.number())
 })
 export type PrGlance = v.InferOutput<typeof prGlance>
+
+/** Ein Branch ohne Pull Request (remote-control/34): sein letzter Commit und sein Abstand zu main. */
+export const branchGlance = v.object({ name: v.string(), updatedAt: v.number(), ahead: count, behind: count })
+export type BranchGlance = v.InferOutput<typeof branchGlance>
 
 const checkStates = ['passed', 'failed', 'running', 'skipped', 'cancelled', 'unknown'] as const
 export type PrCheckState = (typeof checkStates)[number]

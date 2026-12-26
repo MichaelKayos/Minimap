@@ -10,6 +10,7 @@ import { nativeExtensions } from '../adapters/extensions'
 import { codexProvider } from '../adapters/electron/codex-provider'
 import { checkoutOwners } from '../adapters/checkout-owners'
 import { electronShell } from '../adapters/electron/shell'
+import { ideaPublish } from '../adapters/git-cli/idea-publish'
 import { nativeIndex } from '../adapters/git-cli/native-index'
 import { nodeGitFiles } from '../adapters/node-files/git-files'
 import { environmentFiles } from '../adapters/node-files/text-files'
@@ -31,7 +32,8 @@ export function nativeHostParts(
   const claudeDir = (id: string) => (isFurtherAccount(id) ? (accounts.folderOf(id) ?? '') : platform.claudeDir())
   const files = { ...platform, claudeDir }
   return {
-    remote: (chat, log) => remoteHost(chat, log),
+    remote: (chat, log, invites) => remoteHost(chat, log, undefined, invites),
+    ideaPublish: ideaPublish(platform, github),
     inventory: nativeInventory(files, environmentFiles),
     folderFacts: nativeFolderFactsReader(files, electronShell),
     extensions: nativeExtensions(files, environmentFiles),

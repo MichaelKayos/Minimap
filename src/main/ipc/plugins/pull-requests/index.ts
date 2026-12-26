@@ -107,14 +107,15 @@ export const pullRequestsMain = defineMainPlugin(pullRequestsWithContract, {
     return {
       service: { ...service, claims, stands, watch, features },
       reads: context.own(createReads()),
-      view: pullRequestViews(core, service),
+      ...pullRequestViews(core, service),
       sessions: pullRequestSessions(service)
     }
   },
-  // Für die Fernsteuerung (remote-control/12, 13); der Kern reicht es weiter, ohne diese Erweiterung zu kennen.
+  // Für die Fernsteuerung (remote-control/12, 13, 23); der Kern reicht es weiter, ohne diese Erweiterung zu kennen.
   capabilities: {
     'pull-request-view': ({ provided }) => provided.view,
-    'pull-request-sessions': ({ provided }) => provided.sessions
+    'pull-request-sessions': ({ provided }) => provided.sessions,
+    'pull-request-handover': ({ provided }) => provided.handover
   },
   routes(router, { core }, { provided: { service, reads } }) {
     const root = (sender: Connection) => core.registry.environmentOf(sender)?.path

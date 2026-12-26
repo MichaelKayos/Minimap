@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** Bereits auf der Startseite verfügbar. Die Knöpfe der Umgebung belegen erst später die drei Plätze. */
-import { computed, onMounted, ref, useTemplateRef } from 'vue'
+import { computed, defineAsyncComponent, onMounted, ref, useTemplateRef } from 'vue'
 import type { Environment } from '../../../../shared/environment'
 import { altAlone } from '../../frame/alt-alone'
 import { api } from '../../app/api'
@@ -12,7 +12,14 @@ import { useWhiteboardStore } from '../../stores/whiteboard'
 import { keyLabel } from '../../../../shared/command-keys'
 import { commandKeys } from '../../../../shared/commands'
 import AppIcon from '../ui/AppIcon.vue'
-defineProps<{ environment?: Environment | undefined; drawerOpen?: boolean; sidebarClosed?: boolean }>()
+defineProps<{
+  environment?: Environment | undefined
+  drawerOpen?: boolean
+  sidebarClosed?: boolean
+  /** Mit Remote Control: Es gilt für den ganzen Rechner, darum auch auf der Startseite (remote-control/82), nur nicht beim Laden. */
+  remote?: boolean
+}>()
+const RemoteControl = defineAsyncComponent(() => import('../sessions/RemoteControl.vue'))
 const t = useStartMessages()
 const dialogs = useDialogsStore()
 const whiteboard = useWhiteboardStore()
@@ -138,6 +145,7 @@ if (!mac) {
     >
       <AppIcon name="search" />
     </button>
+    <RemoteControl v-if="remote" :inert="drawerOpen ?? false" />
     <slot name="end" />
   </header>
 </template>
@@ -217,7 +225,8 @@ if (!mac) {
   margin-inline-start: auto;
 }
 
-.app-search-toggle.alone {
+.app-search-toggle.alone:last-child,
+.app-search-toggle.alone ~ :deep(.remote-toggle) {
   margin-inline-end: 8px;
 }
 

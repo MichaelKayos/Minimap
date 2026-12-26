@@ -1,7 +1,8 @@
 import type { InboxProfileFields, InboxProfileWrite } from '../../../shared/agent-inbox/profile-edit'
 import type { AgentProfile } from '../../../shared/agent-profiles/model'
 import { profilePresets, presetRights, type ProfilePreset } from '../../../shared/agent-inbox/profile-presets'
-import { confirmsSave, editableProfile, type InboxProfileTexts } from './profiles'
+import { confirmsSave, type InboxProfileTexts } from './profiles'
+import { editableProfile } from '../../../shared/agent-inbox/profile-fields'
 
 const allRoles = Object.keys(profilePresets).filter((key): key is ProfilePreset => Object.hasOwn(profilePresets, key))
 export const teams = {

@@ -177,3 +177,22 @@ it('braucht dich nach einem Turn am Limit, bis du weitermachst oder das Konto an
   expect(shown()?.status).toBe('free')
   expect(changed).toHaveBeenCalledOnce()
 })
+
+// Der Lauf schreibt vielleicht noch: Autopilot, Worktrees und Konten halten die Session darum weiter für belegt.
+it('nennt nach einem Lauf mit unklarem Ausgang weder Status noch Ort', () => {
+  const row = entry(['Antwort'])
+  const { sessionId } = row.conversation.snapshot
+  const config = { model: 'm', effort: null, profile: 'read-only' as const, cwd: root }
+  const lastRun = { runId: 'eins', config, result: { kind: 'unknown' } }
+  row.conversation = parse(conversation, {
+    ...row.conversation,
+    snapshot: { ...row.conversation.snapshot, phase: 'ended', lastRun }
+  })
+  const overview = nativeOverview(
+    () => ({ value: [row] }),
+    () => ({ value: true })
+  )
+  const [shown] = overview.list(root).sessions
+  expect(shown?.id).toBe(sessionId)
+  expect([shown?.status, shown?.location]).toEqual([undefined, undefined])
+})

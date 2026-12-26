@@ -4,8 +4,9 @@ import * as v from 'valibot'
 import { entryInside, type PathPlatform, sameFolder } from '../../../shared/path-containment'
 import { catalogueTexts, type PromptTextOf } from '../../../shared/prompts/text-of'
 import type { ProviderAnswer, NativeStart } from '../../../shared/sessions/native-provider'
-import { actionId, identifier, nativeRequestId, subject } from '../../../shared/sessions/native-values'
+import { actionId, identifier, nativeRequestId, requestSubject, subject } from '../../../shared/sessions/native-values'
 import type { NativeEvent } from '../../../shared/sessions/native-session'
+import { questionCard } from '../../../shared/sessions/native-question'
 import type { NativeReply } from '../../ports/native-agent-provider'
 
 type Card = Extract<NativeEvent, { kind: 'requested' }>['request']
@@ -56,23 +57,12 @@ type Pending = {
 }
 
 function ask(item: Question, id: string, action: Command['tool_use_id']): Card | undefined {
-  const labels = item.options.map((o) => o.label)
-  const descriptions = item.options
-    .filter((o) => item.multiSelect || o.description)
-    .map((o) => (o.description ? o.label + ' — ' + o.description : o.label))
-  const text = [item.question, ...descriptions].join('\n')
-  if (!v.is(subject, text) || new Set(labels).size !== labels.length) return
-  return {
-    kind: 'question',
-    subject: text,
-    requestId: v.parse(nativeRequestId, id),
-    actionId: action,
-    ...(item.multiSelect ? {} : { choices: labels })
-  }
+  const card = questionCard(item.question, item.options, item.multiSelect)
+  return card && { ...card, requestId: v.parse(nativeRequestId, id), actionId: action }
 }
 
 const bash = v.strictObject({
-  command: subject,
+  command: requestSubject,
   description: v.optional(v.string()),
   timeout: v.optional(v.pipe(v.number(), v.safeInteger(), v.minValue(1), v.maxValue(600000))),
   run_in_background: v.optional(v.literal(false)),
@@ -122,13 +112,15 @@ function prepare(input: NativeStart, id: string, tool: Command, platform: PathPl
   if (tool.tool_name === 'Bash' && input.config.shell) return shellRequest(id, tool)
   const change = proposal(tool)
   if (!change) return
-  const path = target(input.config.cwd, change.input.file_path, platform)
-  if (!v.is(subject, path) || change.body.length > 262144) return
+  const place = target(input.config.cwd, change.input.file_path, platform)
+  const path = place?.path
+  if (!place || !v.is(subject, path) || change.body.length > 262144) return
   return {
     id,
     card: {
       kind: 'file',
       subject: path,
+      files: [place.relative],
       change: { operation: change.operation, preview: change.body },
       actionId: action,
       requestId: v.parse(nativeRequestId, id)
@@ -144,7 +136,7 @@ function target(cwd: string, raw: string, platform: PathPlatform) {
   const path = resolve(cwd, raw)
   const relative = entryInside(cwd, path, platform)
   if (!relative || relative.split('/').some((part) => /^(?:\.git|\.claude|\.claude\.json)$/i.test(part))) return
-  return path
+  return { path, relative }
 }
 
 // Unmittelbar vor der einmaligen Zustimmung auch vorhandene Verweise und
@@ -252,7 +244,6 @@ export function decisions(
     const list = item.questions
     const current = list?.[item.answers.size]
     if (!list || !current || !text.trim() || !v.is(subject, text)) return { reason: 'invalid-input' }
-    if (item.card.choices && !item.card.choices.includes(text)) return { reason: 'invalid-input' }
     item.answers.set(current.question, text)
     const next = list[item.answers.size]
     if (next) {

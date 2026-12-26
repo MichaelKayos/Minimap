@@ -4,7 +4,6 @@ import { computed } from 'vue'
 import { useClickdummy } from '@clickdummy/kit'
 import AppIcon from '@src/renderer/src/components/ui/AppIcon.vue'
 import { statusCountWord } from '@src/renderer/src/sessions/status'
-import { GitPullRequest, Lightbulb, Smartphone } from '@lucide/vue'
 import { useRemote, type Tab } from './steuerung'
 import SessionListe from './SessionListe.vue'
 import SessionAnsicht from './SessionAnsicht.vue'
@@ -12,13 +11,14 @@ import PrListe from './PrListe.vue'
 import PrAnsicht from './PrAnsicht.vue'
 import NeueSession from './NeueSession.vue'
 import Geraet from './Geraet.vue'
+import IdeeComposer from './IdeeComposer.vue'
 import IdeeStart from './IdeeStart.vue'
 import IdeeAnsicht from './IdeeAnsicht.vue'
 
 const wide = useClickdummy().isOn('breit')
 const { route, go, waiting, find, prs, offline, findIdea, ideas, texte } = useRemote()
 const idea = computed(() => findIdea(route.value.idea))
-const questions = computed(() => ideas.filter((item) => item.open.length).length)
+const questions = computed(() => ideas.filter((item) => item.open.length && !item.thinking).length)
 const stuck = computed(() => prs.filter((item) => item.autopilot === 'question').length)
 const session = computed(() => find(route.value.session))
 const pr = computed(() => prs.find((item) => item.number === route.value.pr))
@@ -33,35 +33,29 @@ const count = computed<Record<Tab, number>>(() => ({ idea: questions.value, sess
       <p v-if="offline" class="offline" role="alert">
         <AppIcon name="warning" />Verbindung verloren · {{ texte.asOf }}
       </p>
+      <nav class="tabs" aria-label="Remote Control">
+        <button
+          v-for="tab in tabs"
+          :key="tab"
+          type="button"
+          :aria-current="route.tab === tab ? 'page' : undefined"
+          @click="go({ tab })"
+        >
+          {{ texte.tabs[tab]
+          }}<small v-if="count[tab]" class="status-needs-you status-word"
+            >{{ count[tab] }} <span>{{ statusCountWord('needs-you', count[tab]) }}</span></small
+          >
+        </button>
+      </nav>
       <div class="panes" :class="{ detail }">
         <div class="master">
           <IdeeStart v-if="route.tab === 'idea'" />
           <SessionListe v-else-if="route.tab === 'sessions'" />
           <PrListe v-else-if="route.tab === 'prs'" />
           <Geraet v-else />
-          <nav class="tabs" aria-label="Remote Control">
-            <button
-              v-for="tab in tabs"
-              :key="tab"
-              type="button"
-              :aria-current="route.tab === tab ? 'page' : undefined"
-              @click="go({ tab })"
-            >
-              <Smartphone v-if="tab === 'device'" :size="20" :stroke-width="1.5" aria-hidden="true" />
-              <Lightbulb v-else-if="tab === 'idea'" :size="20" :stroke-width="1.5" aria-hidden="true" />
-              <GitPullRequest v-else-if="tab === 'prs'" :size="20" :stroke-width="1.5" aria-hidden="true" />
-              <AppIcon v-else name="cards" />
-              <span>{{ texte.tabs[tab] }}</span>
-              <small
-                v-if="count[tab]"
-                class="status-needs-you status-word"
-                :aria-label="`${count[tab]} ${statusCountWord('needs-you', count[tab])}`"
-                >{{ texte.waiting(count[tab]) }}</small
-              >
-            </button>
-          </nav>
         </div>
-        <NeueSession v-if="route.form" :key="JSON.stringify(route.form)" class="view" />
+        <div v-if="route.tab === 'idea' && !idea" class="view start"><div class="scroll" /><IdeeComposer /></div>
+        <NeueSession v-else-if="route.form" :key="JSON.stringify(route.form)" class="view" />
         <IdeeAnsicht v-else-if="idea" :key="idea.id" :idea="idea" class="view" />
         <SessionAnsicht v-else-if="session" :key="session.id" :session="session" class="view" />
         <PrAnsicht v-else-if="pr" :key="pr.number" :pr="pr" class="view" />
@@ -81,6 +75,8 @@ const count = computed<Record<Tab, number>>(() => ({ idea: questions.value, sess
 
 /* Der Handyrahmen gehört zum Clickdummy, nicht zur App; auf einem echten Handy fällt er weg. */
 .remote {
+  --composer-target: 44px;
+
   container: remote / inline-size;
   display: flex;
   flex-direction: column;
@@ -148,24 +144,20 @@ const count = computed<Record<Tab, number>>(() => ({ idea: questions.value, sess
   }
 }
 
+/* Eine flache Zeile, immer da: Die Höhe gehört dem Gespräch. */
 .tabs {
   display: flex;
   flex: none;
-  padding: 4px 8px max(4px, env(safe-area-inset-bottom));
+  padding: max(2px, env(safe-area-inset-top)) 6px 2px;
   background: var(--sidebar);
-  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
 }
 
 .tabs button {
-  display: flex;
-  flex: 1 1 0;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 2px;
+  flex: 1 1 auto;
   min-width: 0;
-  min-height: 62px;
-  padding: 6px 2px 4px;
+  min-height: 46px;
+  padding: 0 6px;
   color: var(--muted);
   font-size: var(--text-m);
   line-height: 1.2;
@@ -188,8 +180,38 @@ const count = computed<Record<Tab, number>>(() => ({ idea: questions.value, sess
 .tabs small {
   display: block;
   font-size: var(--text-s);
-  line-height: 1.2;
   white-space: nowrap;
+}
+
+/* Bei vier Reitern auf 320 px steht nur die Zahl; das Wort bleibt für den Screenreader. */
+@container remote (max-width: 370px) {
+  .tabs small span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+/* Breit steht das Eingabefeld für eine Idee rechts, schmal unter der Liste. */
+.start {
+  display: none;
+}
+
+@container remote (min-width: 860px) {
+  .tabs button {
+    flex: none;
+    padding: 0 16px;
+  }
+
+  .start {
+    display: flex;
+  }
+
+  .remote .master :deep(.narrow) {
+    display: none;
+  }
 }
 
 /* Fingerbreite Ziele und Felder ab 16 px: Darunter vergrößert iOS die Seite beim Tippen. */
@@ -219,16 +241,16 @@ const count = computed<Record<Tab, number>>(() => ({ idea: questions.value, sess
   flex: none;
   align-items: center;
   gap: 8px;
-  min-height: 60px;
+  min-height: 56px;
   box-sizing: border-box;
-  padding: 8px 16px;
+  padding: 6px 16px;
 }
 
 .remote :deep(.top h1) {
   flex: 1;
   min-width: 0;
   margin: 0;
-  font-size: 20px;
+  font-size: var(--text-page);
   font-weight: 700;
   line-height: 1.25;
 }
@@ -386,14 +408,104 @@ const count = computed<Record<Tab, number>>(() => ({ idea: questions.value, sess
   background: var(--accent);
 }
 
-/* Die Aktion am unteren Rand, in Reichweite des Daumens. */
+/* Der untere Rand wie auf der gebauten Seite (phone.css). */
 .remote :deep(.dock) {
   display: flex;
   flex: none;
+  flex-wrap: wrap;
   gap: 8px;
   align-items: center;
-  padding: 10px 16px max(10px, env(safe-area-inset-bottom));
+  max-height: 75dvh;
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: 8px 12px max(8px, env(safe-area-inset-bottom));
   background: var(--sidebar);
   border-top: 1px solid var(--line);
+}
+
+.remote :deep(.dock p) {
+  flex: 1 1 130px;
+  margin: 0;
+  font-size: var(--text-m);
+}
+
+.remote :deep(.dock.choice p) {
+  flex-basis: 100%;
+}
+
+.remote :deep(.dock.choice > .button) {
+  flex: 1;
+}
+
+.remote :deep(.switch) {
+  display: flex;
+  flex: none;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+.remote :deep(.switch button) {
+  flex: 1;
+  min-height: 44px;
+  color: var(--muted);
+  font-size: var(--text-m);
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+}
+
+.remote :deep(.switch button[aria-pressed='true']) {
+  color: var(--text);
+  font-weight: 650;
+  border-bottom-color: var(--accent);
+}
+
+.remote :deep(.switch button:focus-visible) {
+  outline-offset: -2px;
+}
+
+/* Der Verlauf eines eigenen Chats: deine Nachrichten rechts, wie in der App. */
+.remote :deep(.chat) {
+  --reading-gutter: 72px;
+  container-type: inline-size;
+  padding-top: 8px;
+  overflow-anchor: none;
+}
+
+.remote :deep(.chat .message-body > :first-child) {
+  margin-top: 0;
+}
+
+.remote :deep(.chat .message-body > :last-child) {
+  margin-bottom: 0;
+}
+
+/* Spricht der Agent weiter, steht sein Name nur einmal da. */
+.remote :deep(.own .message:not(.user) + .message:not(.user) .author) {
+  display: none;
+}
+
+.remote :deep(.own .message:not(.user) + .message:not(.user) .message-body) {
+  grid-column: -2 / -1;
+}
+
+.remote :deep(.own .message.user) {
+  border-top: 0;
+}
+
+.remote :deep(.own .message.user .author) {
+  display: none;
+}
+
+.remote :deep(.own .message.user .message-body) {
+  grid-column: 1 / -1;
+  justify-self: end;
+  box-sizing: border-box;
+  max-width: 86%;
+  padding: 8px 12px;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-m);
 }
 </style>

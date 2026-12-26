@@ -33,7 +33,7 @@ export const nativeOptions = {
   askFirst: 'Ask first',
   askCommands: 'Allow requests for individual shell commands',
   shellWarning:
-    'Each command needs your one-time approval. It runs with your user permissions and can change or delete files outside the working folder.',
+    'Each new command needs your approval. It runs with your user permissions and can change or delete files outside the working folder.',
   fileApprovalHint:
     'With file approval, the agent asks before each file change in the working folder. Shell commands are disabled.',
   selection: 'Model and effort',
@@ -74,6 +74,7 @@ export const nativeOptions = {
   single: 'This decision applies only to the action shown.',
   sessionScope:
     '“Allow once” applies only to the action shown, “Allow for this session” to all file changes until the session closes.',
+  commandScope: '“Allow for this session” applies to exactly this command until the session closes.',
   toolScope: (name: string) =>
     `“Allow once” applies only to the action shown, “Allow for this session” to all calls of ${name} until the session closes.`,
   systemPrompt: 'System prompt',

@@ -1,13 +1,17 @@
 /** Ein Pull Request fürs Handy (remote-control/12): Alter statt Zeitpunkt, und welche Session in seinem Worktree arbeitet. */
 import { cwdMatches, sameFolder, type PathPlatform } from '../path-containment'
-import type { PrGlance, PrView } from '../pull-request-view'
+import type { BranchGlance, PrGlance, PrView } from '../pull-request-view'
 import type { Session } from '../session'
-import type { RemotePull, RemotePullView } from './pulls'
+import type { RemoteBranch, RemotePull, RemotePullView } from './pulls'
 
 const ago = (at: number, now: number): number => Math.max(0, now - at)
 
 export function pullRow(id: string, project: string, { updatedAt, ...glance }: PrGlance, now: number): RemotePull {
   return { ...glance, id, project, ...(updatedAt !== undefined && { quietMs: ago(updatedAt, now) }) }
+}
+
+export function branchRow(project: string, { updatedAt, ...branch }: BranchGlance, now: number): RemoteBranch {
+  return { ...branch, project, quietMs: ago(updatedAt, now) }
 }
 
 export function pullDetails(row: RemotePull, { comments, ...rest }: PrView, now: number): RemotePullView {

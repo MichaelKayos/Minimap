@@ -19,8 +19,12 @@ function accesses(source: string) {
 /** Je Datei der eine erlaubte Zugriff: fremde Konfiguration und gemeinsame Projektdatei. */
 const allowed: Record<string, string> = {
   'shared/extension-tools/api-surface.ts': 'localStorage',
-  // Die Handyseite läuft im Browser des Handys und hat keine App-Daten; nur ihr Zugang liegt dort (remote-control/03).
+  // Die Handyseite läuft im Browser des Handys und hat keine App-Daten; ihr Zugang liegt dort (remote-control/03).
   'renderer/src/phone/token-store.ts': 'localStorage',
+  // … ihre Vorgaben für neue Chats (remote-control/45)
+  'renderer/src/phone/defaults-store.ts': 'localStorage',
+  // … und je Tab die Stelle, an der sie stand (remote-control/18).
+  'renderer/src/phone/place-store.ts': 'sessionStorage',
   'shared/sessions/native-inventory.ts': 'settings.json',
   'main/mcp-endpoint/project/gemini-settings.ts': 'settings.json',
   'shared/workflow/model.ts': 'workflow.json'

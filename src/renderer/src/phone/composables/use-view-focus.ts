@@ -8,6 +8,9 @@ import { inject, nextTick, provide, ref, watch, type InjectionKey, type Ref } fr
 /** Die Kennung der Zeile, zu der es zurückgeht. */
 const returnKey: InjectionKey<Ref<string | undefined>> = Symbol('returnRow')
 
+/** Statt einer Zeile: der Knopf, der das Formular öffnete. */
+export const createRow = 'create'
+
 /** Ob der Fokus frei ist oder nur auf einer Überschrift wartet: Wer schon woanders ist, bleibt dort. */
 function isWaiting(): boolean {
   const { activeElement: active } = document

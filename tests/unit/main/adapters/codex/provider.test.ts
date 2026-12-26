@@ -256,7 +256,10 @@ it('bindet vor der Dateiantwort nur vorgeschlagene Ziele im Arbeitsordner', asyn
   latest().send('item/fileChange/requestApproval', { ...bound, itemId: 'move' }, 79)
   expect(latest().sent.at(-1)).toEqual({ id: 79, result: { decision: 'decline' } })
   change(78, 'file')
-  expect(events.at(-1)).toMatchObject({ kind: 'requested', request: { kind: 'file', subject: 'file\n+x' } })
+  expect(events.at(-1)).toMatchObject({
+    kind: 'requested',
+    request: { kind: 'file', subject: 'file\n+x', files: ['file'] }
+  })
 })
 
 it('erkennt den Katalog und blockiert die ungeprüfte Ausführung', async () => {

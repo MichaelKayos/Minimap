@@ -5,7 +5,7 @@ import type { SessionTemplate } from '../../../../shared/workflow/templates'
 import { useInboxProfileMessages } from '../../composables/use-inbox-profile-messages'
 defineProps<{ templates: SessionTemplate[] }>()
 const fields = defineModel<InboxProfileFields>({ required: true })
-import { offeredEfforts } from '../../agent-inbox/profiles'
+import { offeredEfforts } from '../../../../shared/agent-inbox/profile-fields'
 import { useOfferedModels } from '../../composables/use-offered-models'
 const offered = useOfferedModels(() => fields.value.provider)
 const t = useInboxProfileMessages()

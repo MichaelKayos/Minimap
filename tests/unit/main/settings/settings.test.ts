@@ -56,6 +56,7 @@ describe('Einstellungen im Hauptprozess (app-rahmen/50)', () => {
       sessionTreeGrouping: {},
       studioDesignSystemsCollapsed: {},
       worktreeSections: {},
+      remoteControlAutoStart: false,
       agentApiAccess: {},
       nativeCompanions: {},
       defaultProvider: 'claude',

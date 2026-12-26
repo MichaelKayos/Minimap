@@ -90,12 +90,14 @@ export function openQuestions() {
       asking = message['id']
       open.set(block['id'], { entry, input: block['input'] })
     },
-    /** Am Ende: hängt die Fragen, die offen blieben, an ihre Einträge. */
-    attach(): void {
+    /** Der Verlauf als eigene Liste; Einträge, deren Frage noch offen ist, tragen sie. */
+    attach(history: readonly HistoryEntry[]): HistoryEntry[] {
+      const asked = new Map<HistoryEntry, HistoryEntry>()
       for (const { entry, input } of open.values()) {
         const questions = questionsOf(input)
-        if (questions.length) entry.questions = questions
+        if (questions.length) asked.set(entry, { ...entry, questions })
       }
+      return asked.size ? history.map((entry) => asked.get(entry) ?? entry) : [...history]
     }
   }
 }

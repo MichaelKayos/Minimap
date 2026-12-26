@@ -1,6 +1,6 @@
 import { onScopeDispose, ref, type Ref } from 'vue'
 
-/** Ab hier stehen Liste und Ansicht nebeneinander; dieselbe Breite steht in `phone.css`. */
+/** Ab hier stehen Liste und Ansicht nebeneinander. */
 export function useWide(): Readonly<Ref<boolean>> {
   const query = matchMedia('(min-width: 860px)')
   const wide = ref(query.matches)

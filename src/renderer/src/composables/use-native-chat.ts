@@ -4,9 +4,9 @@ import type { SessionId } from '../../../shared/brands'
 import type { NativeDraft } from '../../../shared/contract/native'
 import { nativeStatus, type NativeEvent } from '../../../shared/sessions/native-session'
 import { isUnattended, type NativeReason } from '../../../shared/sessions/native-values'
-import type { NativeCapabilities } from '../../../shared/sessions/native-provider'
+import { followsAlone, type NativeCapabilities } from '../../../shared/sessions/native-provider'
 import { contextFailure, readAttachments } from '../sessions/native-references'
-import { nextOptions } from '../sessions/native-options'
+import { firstOptions, nextOptions } from '../sessions/native-options'
 import * as messages from '../sessions/native-queue'
 import { beginPlan, rejectPlan } from '../sessions/native-plan'
 import { api } from '../app/api'
@@ -94,10 +94,9 @@ export function useNativeChat(sessionId: SessionId, pane?: PaneId) {
         return
       }
       const current = state.phase === 'active' ? state.config : state.lastRun?.config
-      const options = nextOptions(
-        result.value,
-        draft.options ?? (current && { model: current.model, effort: current.effort, profile: 'read-only' })
-      )
+      // Ein Chat behält, womit er zuletzt lief; ohne Einzelfreigabe galt das nur für den einen Auftrag.
+      const previous = draft.options ?? current
+      const options = previous ? nextOptions(result.value, previous) : firstOptions(result.value)
       if (!options) {
         refused.value = true
         return
@@ -209,7 +208,8 @@ export function useNativeChat(sessionId: SessionId, pane?: PaneId) {
       }
       queue.items.shift()
       feed.reset(result.value)
-      if (!disposed && item.options.profile === 'read-only' && queue.items[0]?.options.profile === 'read-only')
+      const [upcoming] = queue.items
+      if (!disposed && followsAlone(item.options.profile) && upcoming && followsAlone(upcoming.options.profile))
         queue.waiting = messages.confirmedRun(result.value, commandId, snapshot.value)
     } catch {
       queue.failed = true

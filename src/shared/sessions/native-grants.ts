@@ -1,44 +1,58 @@
 import * as v from 'valibot'
 import type { NativeEvent, NativeSnapshot } from './native-session'
-import { identifier } from './native-values'
+import { identifier, requestSubject } from './native-values'
 
 /**
- * Eine Erlaubnis „Für diese Session erlauben“ (G15): gilt bis zum Schließen der Session und wird nie gespeichert.
+ * Eine Erlaubnis „Für diese Session erlauben“ (G15): gilt bis zum Schließen der Session und wird nie gespeichert, außer `all`.
  * `file` für alle Dateiänderungen; `tool` je Werkzeug über seinen Namen (ollama-integration/11, G13), für jede
  * Anfrage der Art `tool`, ob fremdes MCP-Werkzeug oder Minimaps eigenes mit Freigabe. Ein fremdes hängt zudem am
  * Eintrag seines Servers (`serverEntry`, G35): Ändern sich Befehl, Argumente, Umgebung oder Adresse, erlischt sie.
- * Befehle und Fragen bleiben einmalig (G2, G3).
+ * `command` gilt für genau denselben Befehl, Zeichen für Zeichen (remote-control, Entscheidung 12). Fragen bleiben
+ * einmalig (G3).
+ * `all` erteilt der Nutzer mit „Alles erlauben“ (remote-control/27) und nimmt es mit „Wieder fragen“ zurück: Der Lauf
+ * fragt dann vor Befehlen, Dateien und Werkzeugen nicht mehr, stellt aber weiter seine Fragen. Allein gehalten und am
+ * Chat gespeichert (remote-control/57).
  */
 export const nativeGrant = v.variant('kind', [
+  v.strictObject({ kind: v.literal('all') }),
   v.strictObject({ kind: v.literal('file') }),
+  v.strictObject({ kind: v.literal('command'), command: requestSubject }),
   v.strictObject({ kind: v.literal('tool'), name: identifier, serverEntry: v.optional(identifier) })
 ])
 export type NativeGrant = v.InferOutput<typeof nativeGrant>
 
-type Request = Pick<Extract<NativeSnapshot, { phase: 'active' }>['pending'][number], 'kind' | 'tool' | 'serverEntry'>
+type Request = Pick<
+  Extract<NativeSnapshot, { phase: 'active' }>['pending'][number],
+  'kind' | 'subject' | 'tool' | 'serverEntry'
+>
 
 /** Die Erlaubnis, die eine Anfrage für die Session erteilen kann, oder keine; ein Werkzeug nur mit Namen. */
 export function grantFor(request: Request): NativeGrant | undefined {
   if (request.kind === 'file') return { kind: 'file' }
+  if (request.kind === 'command') return { kind: 'command', command: request.subject }
   if (request.kind !== 'tool' || !request.tool) return undefined
   const { tool: name, serverEntry } = request
   return { kind: 'tool', name, ...(serverEntry !== undefined && { serverEntry }) }
 }
 
+export const allowsAll = (grants: readonly NativeGrant[]): boolean => grants.some(({ kind }) => kind === 'all')
+
 function sameGrant(one: NativeGrant, other: NativeGrant) {
   if (one.kind === 'tool')
     return other.kind === 'tool' && one.name === other.name && one.serverEntry === other.serverEntry
+  if (one.kind === 'command') return other.kind === 'command' && one.command === other.command
   return one.kind === other.kind
 }
 
 export function granted(grants: readonly NativeGrant[], request: Request): boolean {
+  if (allowsAll(grants)) return request.kind !== 'question'
   const grant = grantFor(request)
   return !!grant && grants.some((item) => sameGrant(item, grant))
 }
 
 /**
  * Der Stand der Erlaubnisse nach einem bestätigten Ereignis: Erst das bestätigte Ende einer Anfrage mit der neuen
- * Entscheidung erteilt sie, nur das Schließen der Session nimmt sie zurück. `state` ist der Stand vor dem Ereignis.
+ * Entscheidung erteilt sie, nur das Schließen der Session nimmt sie zurück; „Alles erlauben“ schaltet der Nutzer selbst. `state` ist der Stand vor dem Ereignis.
  */
 export function nextGrants(
   grants: readonly NativeGrant[],
@@ -47,6 +61,7 @@ export function nextGrants(
 ): readonly NativeGrant[] {
   if (event.kind === 'closed') return grants.length ? [] : grants
   if (event.kind !== 'resolved' || event.decision !== 'approve-session' || state.phase !== 'active') return grants
+  if (allowsAll(grants)) return grants
   const request = state.pending.find((item) => item.requestId === event.requestId && item.actionId === event.actionId)
   const grant = request && grantFor(request)
   if (!grant || grants.some((item) => sameGrant(item, grant))) return grants

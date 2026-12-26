@@ -161,8 +161,10 @@ function personalCopy(state: ProjectState, p: PullRequest): PullRequest {
     closed: p.closed || state.integrated.includes(p.id)
   }
   if (!personal) return item
+  // Stufe und Arbeitsstand sagt der Datensatz, auch einer aus einem nicht ausgecheckten Branch.
+  const recorded = p.local || p.commit !== undefined
   const { favorite, notes, approval, sessions, approvedAt, assignments = [] } = personal
-  return p.local
+  return recorded
     ? { ...item, favorite, notes: [...notes], approval, sessions, approvedAt, assignments }
     : { ...item, ...personal }
 }

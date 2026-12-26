@@ -127,7 +127,7 @@ const { rows, retry } = useWindowStart()
   <!-- `data-claude`: der Stand der Prüfung, für die E2E (app-rahmen/32). -->
   <div class="app-frame" :data-claude="startup.claude?.state">
     <TitleBar v-if="view === 'environment' && environment" :environment="environment" />
-    <TitleBarShell v-else />
+    <TitleBarShell v-else :remote="view === 'start'" />
     <GitRequirement
       v-if="view !== 'loading'"
       :key="environment?.path ?? 'start'"

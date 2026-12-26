@@ -13,6 +13,7 @@ import {
   type RemoteStartRefusal
 } from '../../../../shared/remote'
 import type { Answer } from './client'
+import { settled } from './outcome'
 import { read, type Send, type Unread } from './sessions'
 
 /** `unconfirmed`: Ob die Session begann, ist offen; derselbe Aufruf klärt es. */
@@ -39,7 +40,7 @@ export async function startSession(
   send: Send,
   order: RemoteStart
 ): Promise<Extract<RemoteStarted, { row: unknown }> | StartProblem> {
-  const answer = await patient(() => send(remotePaths.start, order))
+  const answer = await settled(send, remotePaths.start, order)
   const status = 'status' in answer ? answer.status : undefined
   if (status === 403) return { reason: 'right' }
   // Abgelehnt, bevor etwas begann: Die Eingabe passt nicht (mehr) zu dem, was der Rechner annimmt.

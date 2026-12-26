@@ -414,7 +414,7 @@ it('öffnet bei unverändertem Ordner nach Anbieterwechsel eine neue Session mit
     expect.objectContaining({
       sessionId: claude,
       prompt: 'Prüfen',
-      options: { model: 'claude-model', effort: null, profile: 'read-only' }
+      options: { model: 'claude-model', effort: null, profile: 'approval', shell: true }
     })
   )
   expect(wrapper.get('.agent-options [role=alert]').text()).toContain('Nutzungslimit')

@@ -13,7 +13,9 @@ import {
   type RemoteRow,
   type RemoteView
 } from '../../../../shared/remote'
+import type { RemoteFile } from '../../../../shared/remote/images'
 import type { Answer } from './client'
+import { settled } from './outcome'
 
 export type Send = (path: string, body?: unknown, left?: AbortSignal) => Promise<Answer>
 export type Unread = { reason: 'offline' | 'gone' | 'failed' }
@@ -21,7 +23,16 @@ export type Unread = { reason: 'offline' | 'gone' | 'failed' }
  * `stale`: Die Session hat sich geändert oder das Recht fehlt. `unconfirmed`: Ob es ankam, ist offen. Die übrigen Gründe
  * nennt der Rechner (`RemoteInputRefusal`).
  */
-export type Delivery = 'done' | 'stale' | 'unconfirmed' | 'offline' | 'closed' | 'busy' | 'unsuited' | 'command'
+export type Delivery =
+  | 'done'
+  | 'stale'
+  | 'unconfirmed'
+  | 'offline'
+  | 'closed'
+  | 'busy'
+  | 'unsuited'
+  | 'command'
+  | 'handed'
 
 export function read<T>(schema: v.GenericSchema<unknown, T>, answer: Answer): T | Unread {
   if ('reason' in answer) return answer
@@ -58,9 +69,30 @@ function delivered(answer: Answer): Delivery {
   return answer.status === 403 ? 'stale' : 'unconfirmed'
 }
 
+/** Was an einer Nachricht hängt: Bilder als `data:`-Adressen und Textdateien. */
+export interface Attached {
+  images: readonly string[]
+  files: readonly RemoteFile[]
+}
+
+/** Eine Nachricht; `request` bleibt, bis klar ist, dass sie ankam. */
+export interface Message extends Attached {
+  request: string
+  text: string
+}
+
+/** So oft fragt das Handy nach einem Abriss nach, ob eine Nachricht ankam. */
+const LOST_TRIES = 4
+
 /** `sequence` bindet an den gezeigten Stand: Hat sich die Session seither geändert, nimmt der Rechner nichts an. */
-export async function sendPrompt(send: Send, target: { id: string; sequence: number }, prompt: string) {
-  return delivered(await send(remotePaths.prompt, { ...target, prompt }))
+export async function sendPrompt(
+  send: Send,
+  target: { id: string; sequence: number },
+  { request, text, images, files }: Message
+): Promise<Delivery> {
+  const order = { ...target, request, prompt: text, ...(images.length && { images }), ...(files.length && { files }) }
+  const result = delivered(await settled(send, remotePaths.prompt, order, LOST_TRIES))
+  return result === 'offline' ? 'unconfirmed' : result
 }
 
 export async function sendAction(send: Send, action: RemoteAction): Promise<Delivery> {

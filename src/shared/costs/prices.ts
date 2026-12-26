@@ -42,7 +42,7 @@ export interface PriceEntry {
 }
 
 export const PRICES_SOURCE = 'https://platform.claude.com/docs/en/about-claude/pricing'
-export const PRICES_AS_OF = '2026-12-19'
+export const PRICES_AS_OF = '2026-12-26'
 
 /** Websuche auf der Claude API: 10 $ je 1000 Suchen, für jedes Modell. Der Abruf (`web_fetch`) kostet nichts extra. */
 const WEB_SEARCH_PER_1K = 10
@@ -57,6 +57,7 @@ const ROWS: Row[] = [
   ['claude-mythos-5-1', 10, 12.5, 20, 0.25, 50],
   ['claude-fable-5', 10, 12.5, 20, 1, 50],
   ['claude-mythos-5', 10, 12.5, 20, 1, 50],
+  ['claude-opus-5-6', 4, 5, 8, 0.2, 20],
   ['claude-opus-5-5', 4, 5, 8, 0.2, 20],
   ['claude-opus-5', 5, 6.25, 10, 0.5, 25],
   ['claude-opus-4-8', 5, 6.25, 10, 0.5, 25],
@@ -65,6 +66,7 @@ const ROWS: Row[] = [
   ['claude-opus-4-5', 5, 6.25, 10, 0.5, 25],
   ['claude-opus-4-1', 15, 18.75, 30, 1.5, 75],
   ['claude-opus-4', 15, 18.75, 30, 1.5, 75],
+  ['claude-sonnet-5-6', 2, 2.5, 4, 0.1, 10],
   ['claude-sonnet-5-5', 2, 2.5, 4, 0.1, 10],
   ['claude-sonnet-5', 2, 2.5, 4, 0.2, 10],
   ['claude-sonnet-4-6', 3, 3.75, 6, 0.3, 15],

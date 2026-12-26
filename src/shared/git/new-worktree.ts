@@ -199,13 +199,15 @@ export function branchesOf(stdout: string): string[] {
 /**
  * Die Basis (Q14): der ausgecheckte Branch des Hauptordners, ohne Branch der
  * Commit von `HEAD`; zur Wahl stehen sie zuerst, dann die übrigen Branches.
+ * `main`: ein gewünschter Hauptbranch, der ihm vorgeht (remote-control/20).
  */
 export function worktreeBases(
   current: string | null,
   head: string | null,
-  branches: readonly string[]
+  branches: readonly string[],
+  main?: string
 ): { base?: string; bases: string[] } {
-  const base = current ?? head ?? undefined
+  const base = main ?? current ?? head ?? undefined
   if (base === undefined) return { bases: [...branches] }
   return { base, bases: [base, ...branches.filter((branch) => branch !== base)] }
 }

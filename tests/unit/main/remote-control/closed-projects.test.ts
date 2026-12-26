@@ -25,8 +25,9 @@ describe('die Route mit gültigem Zugang und allen Rechten', () => {
     const { chat, windows, provider } = await computer({ mode: 'question' })
     const answer = vi.spyOn(provider, 'answer')
     const phone = await route(chat)
-    const [{ id }] = (await phone.rows()) as [RemoteRow]
+    const [{ id, asks }] = (await phone.rows()) as [RemoteRow]
     const { sequence, requests } = await phone.read(id)
+    expect(asks).toEqual({ kind: requests![0]!.kind, subject: requests![0]!.subject.split('\n', 1)[0] })
     const { requestId, actionId, runId } = requests![0]!
     const pages = windows.splice(0, 2)
     const target = { id, sequence, ...action }
@@ -112,7 +113,7 @@ describe('die Route mit gültigem Zugang und allen Rechten', () => {
 describe('die Liste', () => {
   it('nennt Projekt, Ort, Grund und Alter, was wartet zuerst und dann die jüngste Aktivität, ohne Pfade', async () => {
     const { chat, windows, other, sources, rows, clock } = await computer()
-    sources.recentEnvironments = () => [{ path: '/other', name: 'Laden' }]
+    sources.recentEnvironments = () => [{ path: absolutePath('/other'), name: 'Laden' }]
     rows.push(
       inTerminal('alt', { status: 'running', location: 'background' }),
       inTerminal('neu', { status: 'running', location: 'terminal', lastActivity: clock.now() - 60_000 }),

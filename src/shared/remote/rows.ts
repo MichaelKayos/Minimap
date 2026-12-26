@@ -12,10 +12,14 @@ export interface ShownSession {
   environment: { name: string }
   open: boolean
   session: Session
+  idea?: RemoteRow['idea']
+  asks?: RemoteRow['asks']
+  gist?: string
 }
 
 const WAITING_CHARS = 200
 const TITLE_CHARS = 100
+const GIST_CHARS = 160
 
 /** Ob das Handy die Session sehen darf: eine laufende, die niemand archiviert oder ausgeblendet hat. */
 export function visible({ archived, status, location, worktreeRemoved }: Session): boolean {
@@ -49,7 +53,11 @@ const titleOf = ({ id, title, lastMessage }: Session): string =>
   title?.trim().split('\n', 1)[0] || (lastMessage && startOf(lastMessage, TITLE_CHARS)) || id.slice(0, 8)
 
 /** Die Zeile der Session unter der Kennung `id`, wie sie zum Zeitpunkt `now` aussieht. */
-export function rowOf(id: string, { session, environment, open }: ShownSession, now: number): RemoteRow {
+export function rowOf(
+  id: string,
+  { session, environment, open, idea, asks, gist }: ShownSession,
+  now: number
+): RemoteRow {
   const { kind, providerId, status, lastActivity } = session
   return {
     id,
@@ -60,6 +68,9 @@ export function rowOf(id: string, { session, environment, open }: ShownSession, 
     title: titleOf(session),
     ...stateOf(session),
     ...(!open && { closed: true }),
+    ...(idea && { idea }),
+    ...(asks && { asks }),
+    ...(gist && { gist: startOf(gist, GIST_CHARS) }),
     // Als Dauer statt als Zeitpunkt: Die Uhr des Handys kann anders gehen.
     ...(lastActivity > 0 && { quietMs: Math.max(0, now - lastActivity) })
   }

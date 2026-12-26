@@ -10,7 +10,11 @@ import { oid, type GitCall } from './publish-status'
 type BranchPair = PullRequest & { branch: string; base: string }
 
 /** `origin` mit der Plattform, die seine Adresse kennt; ohne eine solche `undefined`. */
-export async function remote(run: GitCall, env: string, platforms: readonly PullRequestPlatform[]) {
+export async function remote<P extends Pick<PullRequestPlatform, 'repositoryOf'>>(
+  run: GitCall,
+  env: string,
+  platforms: readonly P[]
+) {
   const url = (await run(env, ['remote', 'get-url', '--all', 'origin']))?.trim()
   if (!url) return
   for (const platform of platforms) {
@@ -24,9 +28,19 @@ export function paired(pr: PullRequest): pr is BranchPair {
   return !!pr.branch && !!pr.base && pr.branch !== pr.base && isSafeRefName(pr.branch) && isSafeRefName(pr.base)
 }
 
+/** Seine Commits liegen auf dem Rechner: in einer Arbeitskopie oder an der Spitze eines Branches (ADR 0061). */
+export const readable = (pr: PullRequest): pr is BranchPair => (pr.local || pr.commit !== undefined) && paired(pr)
+
 async function resolve(run: GitCall, env: string, branch: string, space = 'refs/heads/') {
   const value = (await run(env, ['rev-parse', '--verify', space + branch + '^{commit}']))?.trim()
   return value && oid.test(value) ? value : undefined
+}
+
+/** Kopf und Basis; ein Pull Request aus einem nicht ausgecheckten Branch nennt seinen Kopf selbst (ADR 0061). */
+async function ends(run: GitCall, env: string, pr: BranchPair) {
+  const own = resolve(run, env, pr.base)
+  if (pr.local || !pr.commit) return Promise.all([resolve(run, env, pr.branch), own])
+  return [pr.commit, (await resolve(run, env, pr.base, 'refs/remotes/origin/')) ?? (await own)]
 }
 
 // Die Arbeitskopien stammen ausschließlich aus der bestätigten Git-Familie, nie aus dem Record.
@@ -82,9 +96,8 @@ export async function compare(
   pr: BranchPair,
   platforms: readonly PullRequestPlatform[]
 ): Promise<PrReply<PrInspection>> {
-  const [head, base, folder, origin] = await Promise.all([
-    resolve(run, env, pr.branch),
-    resolve(run, env, pr.base),
+  const [[head, base], folder, origin] = await Promise.all([
+    ends(run, env, pr),
     tree(run, env, pr.branch),
     remote(run, env, platforms)
   ])

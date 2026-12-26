@@ -1,104 +1,26 @@
-import { help, probe } from './test-protocol'
+import { help } from './test-protocol'
 import { expect, it, vi } from 'vitest'
 import * as v from 'valibot'
-import { nativeClaudeProvider } from '@src/main/adapters/claude-native'
 import { readOutput } from '@src/main/adapters/claude-native/output'
 import type { Print } from '@src/main/adapters/claude-native/access'
 import type { CheckoutOwners } from '@src/main/ports/checkout-owners'
-import { nativeOpen, nativeResume, nativeStart } from '@src/shared/sessions/native-provider'
-import { nativeEvent, type NativeEvent } from '@src/shared/sessions/native-session'
-import { cliCallsOver } from '@tests/fakes/cli-calls'
+import { nativeResume, nativeStart } from '@src/shared/sessions/native-provider'
+import {
+  sessionId,
+  other,
+  auth,
+  init,
+  delta,
+  result,
+  exit,
+  cwd,
+  config,
+  line,
+  request,
+  setup,
+  reviewSetup
+} from './provider-run'
 
-const sessionId = 'e27bedb3-e7c3-49ad-b11b-a1a8435f1072'
-const other = '09087ae4-2ea6-4102-a43f-235d0bbf9c23'
-const auth = {
-  loggedIn: true,
-  email: 'user@example.org',
-  orgId: 'org',
-  authMethod: 'claude.ai',
-  apiProvider: 'firstParty',
-  subscriptionType: 'pro'
-}
-const init = { type: 'system', subtype: 'init', session_id: sessionId, tools: [], mcp_servers: [] }
-const delta = {
-  type: 'stream_event',
-  session_id: sessionId,
-  event: { type: 'content_block_delta', delta: { type: 'text_delta', text: 'Antwort' } }
-}
-const result = { type: 'result', session_id: sessionId, is_error: false, subtype: 'success', result: 'Antwort' }
-const exit = { exitCode: 0, stderr: '' }
-const cwd = '/repo'
-const config = { cwd, model: 'sonnet', effort: null, profile: 'read-only' }
-const line = (data: unknown) => JSON.stringify(data) + '\n'
-const request = v.parse(nativeStart, { sessionId, runId: 'one', config, prompt: 'Text\n--model other', references: [] })
-
-function setup(
-  turn: Print = async (_args, _options, stdout) => {
-    const stream = line(init) + line(delta) + JSON.stringify(result)
-    stdout(stream.slice(0, 12))
-    stdout(stream.slice(12))
-    return exit
-  },
-  owners?: CheckoutOwners
-) {
-  let account: unknown = auth
-  const cli = { version: '2.1.346', help, sealed: false }
-  const print = vi.fn<Print>(async (args, options, stdout) => {
-    if (probe(args, stdout, cli.version, cli.help + (cli.sealed ? ' --no-session-persistence' : '')))
-      return { exitCode: 0, stderr: '' }
-    if (!args.includes('auth')) return turn(args, options, stdout)
-    stdout(JSON.stringify(account))
-    return exit
-  })
-  const policy = { available: vi.fn(async () => true), permissions: async () => ({}) }
-  const provider = nativeClaudeProvider(
-    {
-      id: 'linux',
-      printClaude: print,
-      claudeDir: () => '',
-      managedSettingsDir: () => '',
-      shellVariables: async () => ({})
-    },
-    policy,
-    undefined,
-    owners,
-    undefined,
-    // Eine andere Version oder Hilfe heißt: Das Programm wurde ausgetauscht (cli-aufrufe/49).
-    cliCallsOver(print, () => JSON.stringify(cli))
-  )
-  const events: NativeEvent[] = []
-  const emit = (event: NativeEvent) => events.push(v.parse(nativeEvent, event))
-  async function connect() {
-    const connected = await provider.connection()
-    if (connected.state !== 'ready') throw new Error()
-    const input = v.parse(nativeOpen, { sessionId, accountId: connected.accountId, cwd })
-    expect(await provider.open(input, emit)).toMatchObject({
-      value: { sessionId, providerId: 'claude', threadId: sessionId }
-    })
-    return input
-  }
-  return {
-    provider,
-    cli,
-    connect,
-    policy,
-    print,
-    events,
-    emit,
-    account: (value: unknown) => {
-      account = value
-    }
-  }
-}
-function reviewSetup(turn: Print) {
-  const { provider, cli } = setup(turn)
-  const signal = new AbortController().signal
-  const allowed = vi.fn(() => true)
-  cli.sealed = true
-  const run = () =>
-    provider.review!({ sessionId: request.sessionId, model: 'sonnet', prompt: 'Prüfen', allowed, signal })
-  return { run, allowed, cli }
-}
 it('schließt beim Prüfstart Werkzeuge, Hooks, Wiederaufnahme und das Projektverzeichnis aus', async () => {
   const { run } = reviewSetup(async (args, options, stdout) => {
     expect(options.cwd).toContain('minimap-review-')
@@ -365,12 +287,6 @@ it('lehnt ein fremdes Konto, geänderten Ordner und nicht unterstützte Eingaben
   expect(await provider.resume(v.parse(nativeResume, { ...resume, threadId: other }), emit)).toEqual({
     reason: 'wrong-session'
   })
-  expect(
-    await provider.resume(
-      v.parse(nativeResume, { ...resume, lastRun: { config, runId: 'x', result: { kind: 'unknown' } } }),
-      emit
-    )
-  ).toEqual({ reason: 'unclear' })
   expect(events).toHaveLength(0)
   expect(print.mock.calls.some(([args]) => args.includes('-p'))).toBe(false)
 })

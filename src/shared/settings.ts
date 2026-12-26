@@ -277,6 +277,8 @@ const CORE_SETTINGS = {
   closeHintShown: v.optional(v.boolean(), false),
   /** Was der Knopf zum Schließen tut: das Fenster in den Tray verbergen oder wie vor 79 schließen (ADR 0025, app-rahmen/80). */
   closeButton: v.optional(v.picklist(CLOSE_BUTTONS), 'tray'),
+  /** Remote Control beginnt mit der App, ohne Klick (remote-control/78). Vorgabe aus: Es öffnet einen Port im WLAN. */
+  remoteControlAutoStart: v.optional(v.boolean(), false),
   /**
    * Der Schalter je Erweiterung, Kern wie Nutzer, mit ihrer `id` (erweiterungen/37, Q11): ausdrücklich `'on'` oder
    * `'off'`; ohne Eintrag gilt die Vorgabe aus den Daten (`defaultSwitch`, sonst an). Gelesen nur über `switchedOff`.

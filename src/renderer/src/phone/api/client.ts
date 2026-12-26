@@ -37,6 +37,8 @@ interface DeviceInfo {
   start: boolean
   /** Ob der Rechner Pull Requests anbietet. */
   pulls: boolean
+  /** Ob er die Inbox und ihre Agenten anbietet. */
+  inbox: boolean
 }
 
 /**
@@ -61,7 +63,8 @@ export async function follow(
       label: headers.get(remoteHeaders.device) ?? '',
       control: headers.get(remoteHeaders.control) === 'true',
       start: headers.get(remoteHeaders.start) === 'true',
-      pulls: headers.get(remoteHeaders.pulls) === 'true'
+      pulls: headers.get(remoteHeaders.pulls) === 'true',
+      inbox: headers.get(remoteHeaders.inbox) === 'true'
     })
     const reader = response.body.pipeThrough(new TextDecoderStream()).getReader()
     let rest = ''

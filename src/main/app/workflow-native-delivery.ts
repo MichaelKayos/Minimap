@@ -130,6 +130,8 @@ export function nativePrompts(sessions: Sessions, platform: PathPlatform) {
   ): Promise<Outcome> {
     if (request.reuse?.level !== 'full' || request.readOnly || item.running()) return failed
     const session = shown(item)
+    // Ob der letzte Auftrag ankam, weiß nur der Nutzer: Ohne ihn geht nach einem Abriss nichts weiter.
+    if (item.snapshot.lastRun?.result.kind === 'unknown') return failed
     const last = item.snapshot.lastRun?.config
     if (!last || !(await confirm(session)) || !(await request.stillAllowed())) return failed
     if (item.running() || JSON.stringify(shown(item)) !== JSON.stringify(session)) return failed

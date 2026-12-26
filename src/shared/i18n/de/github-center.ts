@@ -13,7 +13,7 @@ export const githubCenter = {
   loadRuns: 'Läufe für diesen Commit laden',
   noRuns: 'Keine Läufe für diesen Stand.',
   runLimit: 'Die jüngsten 100 Läufe sind sichtbar.',
-  runError: 'Lauf nicht verfügbar. GitHub abgleichen und Berechtigungen prüfen.',
+  runError: 'Lauf nicht verfügbar. Abgleichen und Berechtigungen prüfen.',
   logs: 'Fehlerprotokoll',
   noLogs: 'Keine Fehlerausgabe verfügbar.',
   tail: 'Nur die letzten 64.000 Zeichen sind sichtbar.',
@@ -29,7 +29,7 @@ export const githubCenter = {
   pending: 'Checks laufen',
   unknownReview: 'Review-Status unbekannt',
   noAttention: 'Keine offenen Hinweise',
-  inboxHint: 'GitHub abgleichen, um Checks, Review-Anfragen und offene Diskussionen zu aktualisieren.',
+  inboxHint: 'Abgleichen, um Checks, Review-Anfragen und offene Diskussionen zu aktualisieren.',
   notes: 'Offene Notizen',
   ...githubCenterLink,
   back: 'Zurück',
@@ -51,7 +51,7 @@ export const githubCenter = {
   changes: 'Änderungen',
   unavailable: 'Keine Checks gemeldet',
   showList: 'Pull Requests anzeigen',
-  offline: 'Neu laden liest das Projekt. GitHub abgleichen stellt eine Verbindung zu GitHub her.',
+  offline: 'Neu laden liest das Projekt. Abgleichen stellt eine Verbindung zu GitHub her.',
   syncFirst: 'Gleiche GitHub ab, um dein Konto und die Pull Requests von GitHub zu sehen.',
   signIn: 'Kein Konto gefunden. Prüfe die Anmeldung der GitHub CLI und gleiche erneut ab.'
 }

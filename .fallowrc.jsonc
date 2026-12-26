@@ -206,6 +206,19 @@
       // Der Erweiterungs-Host-Prozess (architecture/115, ADR 0024): ein utilityProcess, der nur shared kennt und
       // den nichts importiert; mit dem Kern spricht er über den MessagePort.
       { "name": "extension-host", "patterns": ["src/extension-host/**"] },
+      // Rahmen der Handyseite (remote-control/77, ADR 0060): Regionen, Kopf, Inhalt und Fuß, Maße und Tastatur. Er kennt
+      // keinen Bereich; was die Regionen zeigen, sagt PhoneApp.vue über das Ansichtsregister.
+      {
+        "name": "phone-frame",
+        "patterns": [
+          "src/renderer/src/phone/components/frame/**",
+          "src/renderer/src/phone/frame/**",
+          "src/renderer/src/phone/composables/use-visible-area.ts",
+          "src/renderer/src/phone/composables/use-remote-text.ts"
+        ]
+      },
+      // Der Zugang zum Rechner: nur Adressen, Kopfzeilen und Schemas, nichts von der Oberfläche der Seite.
+      { "name": "phone-api", "patterns": ["src/renderer/src/phone/api/**"] },
       // Die Handyseite von Remote Control (remote-control/03): eigener Einstieg im Browser des Handys. Sie nutzt Komponenten,
       // Sprache und reine Module der Oberfläche, aber weder Stores noch den API-Zugang; niemand importiert sie.
       { "name": "renderer-phone", "patterns": ["src/renderer/src/phone/**"] },
@@ -330,8 +343,21 @@
       { "from": "extension-host", "allow": ["shared"] },
       { "from": "extension-package", "allow": ["shared"] },
       {
+        "from": "phone-frame",
+        "allow": ["renderer-components", "renderer-composables", "renderer-language", "shared"]
+      },
+      { "from": "phone-api", "allow": ["shared"] },
+      {
         "from": "renderer-phone",
-        "allow": ["renderer-components", "renderer-composables", "renderer-language", "renderer", "shared"]
+        "allow": [
+          "phone-frame",
+          "phone-api",
+          "renderer-components",
+          "renderer-composables",
+          "renderer-language",
+          "renderer",
+          "shared"
+        ]
       },
       {
         "from": "renderer-entry",
@@ -529,6 +555,8 @@
         "from": "test-renderer",
         "allow": [
           "renderer-phone",
+          "phone-frame",
+          "phone-api",
           "renderer-shell",
           "renderer-app",
           "renderer-stores",

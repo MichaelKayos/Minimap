@@ -121,7 +121,7 @@ describe('In neuem Chat fortsetzen', () => {
       [false, true]
     ])
     expect(folder.element.value).toBe('none')
-    expect(access.element.selectedOptions[0]!.text).toBe('Mit Dateifreigabe')
+    expect(access.element.selectedOptions[0]!.text).toBe('Erst fragen')
     expect(dialog.get('.button.primary').attributes('disabled')).toBeDefined()
     await boxes(dialog)[1]!.setValue(false)
     await dialog.get('textarea').setValue('Weiter')
@@ -137,7 +137,7 @@ describe('In neuem Chat fortsetzen', () => {
       expect.objectContaining({
         sessionId: chatId,
         prompt: 'Weiter\n\n> Bau es',
-        options: { model: 'haiku', effort: null, profile: 'approval' }
+        options: { model: 'haiku', effort: null, profile: 'approval', shell: true }
       })
     )
     expect(api.newSession.provision).not.toHaveBeenCalled()

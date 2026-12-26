@@ -91,7 +91,11 @@ export interface NewSessionDependencies extends ManualWriter, StartToolParts {
      */
     create(
       environmentPath: string,
-      request: Extract<WorktreeRequest, { kind: 'new' }> & { packageTitle?: string },
+      request: Extract<WorktreeRequest, { kind: 'new' }> & {
+        packageTitle?: string
+        pullRequestBranch?: string
+        existingBranch?: boolean | undefined
+      },
       signal?: AbortSignal,
       origin?: 'autopilot'
     ): Promise<{ path: string; branch: string; base: string; ticket?: TicketCopy } | NewWorktreeFailure>
@@ -491,7 +495,10 @@ function startFailure(failure: Failure, notes: StartNotes): Extract<StartSession
 export async function provisionChatWorktree(
   dependencies: NewSessionDependencies,
   root: AbsolutePath,
-  worktree: Extract<WorktreeRequest, { kind: 'new' }>,
+  worktree: Extract<WorktreeRequest, { kind: 'new' }> & {
+    pullRequestBranch?: string
+    existingBranch?: boolean | undefined
+  },
   page: WindowConnection,
   signal: AbortSignal,
   permitted: (folder: string) => boolean

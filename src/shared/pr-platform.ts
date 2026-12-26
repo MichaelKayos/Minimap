@@ -22,7 +22,9 @@ export const prPlatformSchema = v.object({
   author: v.string(),
   /** Ob das angemeldete Konto ihn angelegt hat; ohne Angabe entscheidet der Name in `author`. */
   own: v.exactOptional(v.boolean()),
-  repository: v.string()
+  repository: v.string(),
+  /** Sein Branch liegt in einem anderen Repository. */
+  fork: v.exactOptional(v.literal(true))
 })
 export type PrPlatform = v.InferOutput<typeof prPlatformSchema>
 type OnPlatform = { platform: PrPlatform | null }

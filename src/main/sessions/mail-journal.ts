@@ -1,3 +1,4 @@
+import { openRequests } from '../../shared/sessions/native-session'
 import { randomUUID } from 'node:crypto'
 import { mailTurnId as command } from '../../shared/sessions/native-mail'
 import type { PromptTextOf } from '../../shared/prompts/text-of'
@@ -40,7 +41,7 @@ export function reconcile(part: Part, entry: NativeEntry) {
   } else if (end?.kind === 'failed') fail(part, end.reason)
   else if (end?.kind === 'interrupted') part.status = 'cancelled'
   else if (snapshot.phase === 'active' && events.some((e) => e.kind === 'started' && e.runId === snapshot.runId))
-    part.status = snapshot.pending.length ? 'needs-you' : 'running'
+    part.status = openRequests(snapshot).length ? 'needs-you' : 'running'
   else if (snapshot.phase === 'ended' || turn !== history.at(-1)) fail(part, 'unclear')
 }
 export function visibleJobs(entries: NativeEntry[], id: SessionId) {

@@ -7,24 +7,35 @@
 import type { AbsolutePath, SessionId } from '../../shared/brands'
 import { sameFolder, type PathPlatform } from '../../shared/path-containment'
 import type { RemoteStartRefusal } from '../../shared/remote'
-import { offers, type RemoteChoice } from '../../shared/remote/offer'
+import { offers, runProfile, type RemoteChoice } from '../../shared/remote/offer'
+import { attachmentsOf } from '../../shared/remote/images'
+import type { PromptTextOf } from '../../shared/prompts/text-of'
+import type { NativeOrigin } from '../../shared/sessions/native-branch'
+import type { NativeIdea } from '../../shared/sessions/native-idea'
 import type { NativeSnapshot } from '../../shared/sessions/native-session'
 import type { NativeReason } from '../../shared/sessions/native-values'
 import type { WindowConnection } from '../ports/connection'
 import type { Logger } from '../ports/logger'
-import { startNative, type NativeSessions } from '../sessions'
+import { originsOf, startNative, type NativeSessions } from '../sessions'
 import type { ContextGate } from '../work-contexts'
-import type { ChatWorktrees } from './sources'
+import type { PullStart } from './pull-sessions'
+import type { ChatWorktrees, NativeItem } from './sources'
 import type { remoteProviders } from './offer'
 
 /**
  * Wo die Session arbeitet; `existing`: ein Worktree des Projekts, den es schon gibt. `find` nennt ihn erst unmittelbar
- * vor dem Öffnen.
+ * vor dem Öffnen; `alone`: nur ohne andere Schreiber.
  */
 type StartPlace =
   | { kind: 'main' }
-  | { kind: 'new-worktree' }
-  | { kind: 'existing'; find: () => Promise<{ value: string } | RemoteStartRefusal> }
+  | { kind: 'new-worktree'; idea?: NativeIdea }
+  | { kind: 'existing'; alone?: boolean; find: PullStart['find'] }
+
+/** Die erste Nachricht; `origins`: die Chats, aus denen sie abzweigt oder die sie zusammenführt (remote-control/67). */
+export interface FirstMessage {
+  value: string
+  origins?: NativeOrigin[]
+}
 
 interface SessionStart extends RemoteChoice {
   /** Die Kennung des Aufrufs. Dieselbe beginnt nie eine zweite Session, auch nicht nach einem Neustart der App. */
@@ -32,8 +43,10 @@ interface SessionStart extends RemoteChoice {
   root: AbsolutePath
   provider: string
   place: StartPlace
+  /** Der Chat gehört in einen Gesprächsbaum, ohne `origins` in einen eigenen; sonst gehört er zu einem Pull Request oder setzt eine fremde Session fort. */
+  tree: boolean
   /** Die erste Nachricht. Erst gefragt, wenn alles andere stimmt, und bevor ein Worktree entsteht. */
-  prompt: () => Promise<{ value: string } | RemoteStartRefusal>
+  prompt: () => Promise<FirstMessage | RemoteStartRefusal>
   /** Verknüpft die begonnene Session. Scheitert es, läuft sie weiter und das Ergebnis sagt es. */
   link?: ((session: SessionId) => Promise<boolean>) | undefined
 }
@@ -49,6 +62,7 @@ interface StartParts {
   /** Das Fenster des Projekts; ohne ist es nicht offen. */
   pageOf(root: AbsolutePath): WindowConnection | undefined
   gate?: ContextGate | undefined
+  promptText: PromptTextOf
   log: Pick<Logger, 'error'>
 }
 
@@ -76,7 +90,16 @@ function causeOf(error: unknown, prompt = ''): Error {
   return cause
 }
 
-export function sessionStarter({ sessions, providers, worktrees, platform, pageOf, gate, log }: StartParts) {
+export function sessionStarter({
+  sessions,
+  providers,
+  worktrees,
+  platform,
+  pageOf,
+  gate,
+  promptText,
+  log
+}: StartParts) {
   const requests = new Map<string, Promise<Started>>()
 
   /** Protokolliert, warum ein Start misslang. */
@@ -104,43 +127,65 @@ export function sessionStarter({ sessions, providers, worktrees, platform, pageO
   ): Promise<Opened | RemoteStartRefusal> {
     if (place.kind === 'main') return { key: undefined }
     if (place.kind === 'existing') {
-      const found = await place.find()
+      const found = await place.find((pull) => worktrees.create(root, { ...start, pull }))
       if ('reason' in found) return found
       const key = await keyOf(root, found.value)
       return key ? { key } : { reason: 'worktree' }
     }
-    const created = await worktrees.create(root, start)
+    const created = await worktrees.create(root, { ...start, idea: place.idea })
     const left = created.branch === undefined ? {} : { worktree: created.branch }
     if ('reason' in created) return { reason: created.reason, ...left }
     const key = await keyOf(root, created.path)
     return key ? { key, branch: created.branch } : { reason: 'worktree', ...left }
   }
 
+  /** Was der Chat ist und woher er kommt, vor dem ersten Auftrag: Der speichert ihn. */
+  function mark({ entry }: NativeItem, { root, place, request, tree }: SessionStart, origins: NativeOrigin[]): void {
+    const [first] = origins
+    // Auch ein Vorgänger, der anders begann, gehört jetzt zum Baum: Sonst fehlte er dem Zweig nach seinem Ende.
+    for (const { sessionId } of origins) {
+      const found = sessions.find(root, sessionId)
+      if ('value' in found) found.value.entry.branch ??= { from: originsOf(found.value.entry) }
+    }
+    // Der Verweis führt auch die Übergaben am Rechner hin und zurück.
+    if (first) entry.parentLink = { kind: 'handoff', id: request, sessionId: first.sessionId }
+    if (tree) entry.branch = { from: origins }
+    if (place.kind === 'new-worktree' && place.idea) entry.idea = place.idea
+  }
+
   /** Öffnet den Chat und schickt den Auftrag. Nimmt ihn niemand an, bleibt auch kein leerer Chat. */
   async function launch(
     input: SessionStart,
-    prompt: string,
+    { value: prompt, origins = [] }: FirstMessage,
     instance: NativeSnapshot['providerId'],
     key: string | undefined,
     valid: () => boolean
   ) {
-    const { root, request, model, effort, profile } = input
+    const { root, request, place, model, effort, profile, images, files } = input
     const opened = await sessions.open(root, key, instance)
     if ('reason' in opened) return { reason: refusalOf(opened.reason) }
     const { sessionId, sequence } = opened.value.snapshot
     const found = sessions.find(root, sessionId)
     if ('reason' in found) return { reason: 'failed' as const }
     const item = found.value
+    async function drop(reason: RemoteStartRefusal['reason']) {
+      await item.close()
+      sessions.deleteHistory(root, sessionId)
+      return { reason }
+    }
+    mark(item, input, origins)
+    if (profile === 'allow-all' && 'reason' in item.allowAll(true)) return drop('failed')
     const draft = {
       sessionId,
       commandId: request,
       expectedSequence: sequence,
-      options: { model, effort, profile },
+      options: { model, effort, ...runProfile(profile) },
       prompt,
-      references: []
+      ...attachmentsOf({ images, files })
     }
-    // Vom Handy sieht niemand, wer im Ordner arbeitet: Der Start teilt ihn nie mit einem anderen Schreiber.
-    const shared = { gate, current: valid, permission: valid, attended: false }
+    // Ein Start von Hand teilt den Ordner wie am Rechner (ADR 0024); das Handy zeigt vorher, ob dort jemand arbeitet.
+    const attended = !(place.kind === 'existing' && place.alone)
+    const shared = { gate, current: valid, permission: valid, attended, promptText }
     const sent = await startNative(item, draft, shared).catch((error: unknown) => {
       const refusal = failed(error, prompt)
       // Der Auftrag steht im Verlauf, unmittelbar bevor er zum Anbieter geht: Dann ist der Ausgang ungewiss (D22).
@@ -148,9 +193,7 @@ export function sessionStarter({ sessions, providers, worktrees, platform, pageO
     })
     // Ungewiss: Der Auftrag kann angekommen sein. Der Chat bleibt und zeigt es selbst.
     if (!sent || 'value' in sent || sent.reason === 'unclear') return { value: sessionId }
-    await item.close()
-    sessions.deleteHistory(root, sessionId)
-    return { reason: sent.reason === 'failed' ? sent.reason : refusalOf(sent.reason) }
+    return drop(sent.reason === 'failed' ? sent.reason : refusalOf(sent.reason))
   }
 
   async function run(input: SessionStart, authorized: () => boolean): Promise<Started> {
@@ -178,7 +221,7 @@ export function sessionStarter({ sessions, providers, worktrees, platform, pageO
     const result =
       stopped() ??
       // Auch nach einem Fehler nennt das Ergebnis den Worktree, der schon steht.
-      (await launch(input, text.value, provider.instance, place.key, valid).catch((error: unknown): Started =>
+      (await launch(input, text, provider.instance, place.key, valid).catch((error: unknown): Started =>
         failed(error, text.value)
       ))
     if ('value' in result) return result

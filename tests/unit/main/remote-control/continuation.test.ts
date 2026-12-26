@@ -34,7 +34,7 @@ async function outside(folders?: ReturnType<typeof createNativeFolders>) {
     provider: 'fake',
     model: 'm',
     effort: null,
-    profile: 'approval',
+    profile: 'ask-first',
     folder: 'main',
     prompt: 'Bau den Filter',
     source: { session: id, parts: all },
@@ -58,11 +58,11 @@ it('beginnt mit dem Auftrag und den gewählten Teilen; das Handy bekommt davon n
   expect(prompt).toMatch(/^Bau den Filter\n[^]*> Zeig die Tabelle an\n[^]*> Der Filter fehlt noch\n[^]*tabelle\.ts$/)
   expect(started.row).toMatchObject({ title: 'Bau den Filter', kind: 'native' })
   const view = await chat.read(started.row.id)
-  expect(view?.turns.map((turn) => turn.prompt)).toEqual(['Bau den Filter'])
+  expect(view?.history?.entries[0]).toMatchObject({ role: 'user', text: 'Bau den Filter' })
   expect(JSON.stringify([started, view, await chat.list()])).not.toMatch(/Zeig die Tabelle|Filter fehlt|tabelle\.ts/)
 })
 
-it('beginnt neben einer freien Vorlage nur in einem neuen Worktree; ihren Ordner belegt sie selbst', async () => {
+it('beginnt neben einer freien Vorlage in ihrem Ordner oder in einem neuen Worktree', async () => {
   const tree = '/other-tree'
   let active: Session[] = []
   const folders = createNativeFolders({
@@ -83,7 +83,7 @@ it('beginnt neben einer freien Vorlage nur in einem neuen Worktree; ihren Ordner
   rows[0]!.status = 'free'
   active = rows
   sources.start.worktrees.create = async () => ({ path: tree, branch: 'minimap/session-a' })
-  expect(await begin({ folder: 'main' })).toEqual({ reason: 'busy' })
+  expect(await begin({ folder: 'main' })).toHaveProperty('row')
   expect(await begin({ folder: 'worktree' })).toHaveProperty('row')
 })
 

@@ -1,6 +1,7 @@
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { workContextClient, type WorkContextStore } from '@src/main/ports/work-context-store'
 import { workContextDatabase } from '@src/main/adapters/sqlite/work-context-worker'
@@ -20,6 +21,15 @@ const reused: CheckoutFacts = {
   anchorPath: '/a/main/.git'
 }
 const other: CheckoutFacts = { kind: 'git', path: '/b/main', folder: 'f-b', anchor: 'g-b', anchorPath: '/b/main/.git' }
+
+/** Dasselbe Repository auf einem Laufwerk mit dieser Nummer. */
+const on = (device: number, path: string, folder: number): CheckoutFacts => ({
+  kind: 'git',
+  path,
+  folder: `${device}:${folder}:1796`,
+  anchor: `${device}:8:1796`,
+  anchorPath: '/a/main/.git'
+})
 
 function storeAt(path: string): WorkContextStore {
   const execute = workContextDatabase(path)
@@ -105,6 +115,33 @@ describe('Manuelle Wiederverknüpfung (Ticket 57, offener Punkt aus 49)', { time
     // Der Worktree des alten Repositorys hat seinen eigenen Anker und bleibt beim alten Projekt.
     expect(valueOf(await store.bind(linked))).toEqual(worktree)
     expect(valueOf(await store.list(first.projectId))).toHaveLength(1)
+    await store.close()
+  })
+
+  it('behält Projekt und Arbeitskopien, wenn das Laufwerk nach einem Neustart eine andere Nummer hat', async () => {
+    const store = storeAt(path)
+    const first = await projectWithContext(store, on(2050, '/a/main', 7))
+    const { id: _id, ...bound } = first
+    // Zuerst ein neuer Worktree: Er tritt bei, statt ein zweites Projekt zu beginnen.
+    expect(valueOf(await store.bind(on(2066, '/a/wt', 9)))).toMatchObject({ projectId: first.projectId })
+    for (const device of [2066, 2066, 2050])
+      expect(valueOf(await store.bind(on(device, '/a/main', 7)))).toEqual({ kind: 'bound', ...bound })
+    expect(valueOf(await store.list(first.projectId))).toHaveLength(1)
+    await store.close()
+  })
+
+  it('erkennt den Hauptordner auch, wenn unter der neuen Nummer schon ein zweites Projekt entstand', async () => {
+    const store = storeAt(path)
+    const first = await projectWithContext(store, on(2050, '/a/main', 7))
+    const second = crypto.randomUUID()
+    const database = new DatabaseSync(path)
+    database.prepare("INSERT INTO projects VALUES(?,'git','2066:8:1796','/a/main/.git',2)").run(second)
+    database.close()
+    expect(valueOf(await store.bind(on(2066, '/a/main', 7)))).toMatchObject({
+      projectId: first.projectId,
+      checkoutId: first.checkoutId
+    })
+    expect(valueOf(await store.bind(on(2066, '/a/wt', 9)))).toMatchObject({ projectId: second })
     await store.close()
   })
 

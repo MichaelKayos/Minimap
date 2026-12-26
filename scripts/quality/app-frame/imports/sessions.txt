@@ -57,7 +57,7 @@ src/renderer/src/components/frame/StartingSessionPane.vue → src/renderer/src/s
 src/renderer/src/components/frame/StartingSessionPane.vue → src/shared/session.ts
 src/renderer/src/components/frame/TabBar.vue → src/renderer/src/stores/sessions.ts
 src/renderer/src/components/frame/TitleAttention.vue → src/renderer/src/stores/sessions.ts
-src/renderer/src/components/frame/TitleBar.vue → src/renderer/src/components/sessions/RemoteControl.vue
+src/renderer/src/components/frame/TitleBarShell.vue → src/renderer/src/components/sessions/RemoteControl.vue
 src/renderer/src/components/search/FolderSearch.vue → src/shared/new-session.ts
 src/renderer/src/components/setup/SetupActions.vue → src/renderer/src/components/sessions/ProviderSegment.vue
 src/renderer/src/components/setup/SetupDialog.vue → src/renderer/src/sessions/new-session-form.ts

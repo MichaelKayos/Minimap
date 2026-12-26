@@ -9,21 +9,42 @@ import { createRenderer } from '@src/renderer/src/preview/renderer'
 import { sessionStatusWord, statusClass } from '@src/renderer/src/sessions/status'
 import { diffLinesOf } from '@src/shared/git/diff-lines'
 import { ciOf, progressOf, type RemotePr } from './modell'
+import PhoneComposer from '@src/renderer/src/phone/components/composer/PhoneComposer.vue'
+import PullTabs from '@src/renderer/src/phone/components/pulls/PullTabs.vue'
+import StartOptions from '@src/renderer/src/phone/components/start/StartOptions.vue'
+import { useAuswahl } from './angebot'
+import Frage from './Frage.vue'
+import Kopf from './Kopf.vue'
+import Meldung from './Meldung.vue'
 import { useRemote, type PrTab } from './steuerung'
 
 const props = defineProps<{ pr: RemotePr }>()
-const { route, go, sessions, handOver, offline, texte } = useRemote()
+const { route, go, sessions, ideas, ideaStatus, handOver, handBack, start, clarify, offline, rights, drafts, texte } =
+  useRemote()
+const { offer, choice, pick } = useAuswahl(props.pr.project)
 const t = usePrMessages()
-const tabs: PrTab[] = ['overview', 'changes', 'checks', 'discussion']
 const tab = computed(() => route.value.prTab ?? 'overview')
 const tabWord = (name: PrTab): string =>
   name === 'checks' ? t.value.pullRequests.checks : t.value.pullRequests.tabs[name]
 const linked = computed(() => sessions.filter((session) => session.pr === props.pr.number))
 const sum = (key: 'added' | 'removed'): number => props.pr.files.reduce((total, file) => total + file[key], 0)
-const canHandOver = computed(() => !props.pr.autopilot && props.pr.draft && props.pr.tickets.length > 0 && props.pr.stage === 'refinement')
+const canHandOver = computed(() => !props.pr.autopilot && props.pr.draft && props.pr.tickets.length > 0 && props.pr.stage === 'refinement' && !idea.value?.open.length)
 const opened = ref(new Set(props.pr.files.slice(0, 1).map((file) => file.path)))
 function toggle(path: string): void {
   if (!opened.value.delete(path)) opened.value.add(path)
+}
+/** Das Gespräch, aus dem der Pull Request entstand. */
+const idea = computed(() => ideas.find((item) => item.pr === props.pr.number))
+const answer = ref('')
+const draftKey = 'pr-' + props.pr.number
+const text = computed({ get: () => drafts[draftKey] ?? '', set: (value) => (drafts[draftKey] = value) })
+const message = computed(() => [props.pr.question && answer.value, text.value.trim()].filter(Boolean).join('\n\n'))
+function submit(): void {
+  if (!choice.value) return
+  const said = message.value
+  text.value = ''
+  if (props.pr.question) clarify(props.pr, said, choice.value)
+  else start({ ...choice.value, prompt: said, project: props.pr.project, pr: props.pr.number })
 }
 const html = shallowRef<string>()
 const renderer = createRenderer((job, result) => {
@@ -35,44 +56,41 @@ onScopeDispose(() => renderer.close())
 
 <template>
   <article>
-    <header class="top sub">
-      <button type="button" class="icon-button" :aria-label="texte.back" @click="go({ tab: 'prs' })">
-        <AppIcon name="back" />
-      </button>
-      <h1>{{ pr.title }}</h1>
-    </header>
-    <p class="state">
+    <Kopf :title="pr.title" @back="go({ tab: 'prs' })">
       <span>#{{ pr.number }}</span>
       <span>{{ t.pullRequests.stages[pr.stage] }}</span>
       <span>{{ pr.draft ? t.pullRequests.draft : t.pullRequests.open }}</span>
       <span v-if="pr.checks.length" :class="{ bad: ciOf(pr) === 'failed' }">{{ texte.ci[ciOf(pr)] }}</span>
       <span v-if="pr.blocked">{{ pr.blocked }}</span>
-    </p>
-    <div class="tabs" role="tablist">
-      <button
-        v-for="name in tabs"
-        :key="name"
-        type="button"
-        role="tab"
-        :aria-selected="tab === name"
-        @click="go({ tab: 'prs', pr: pr.number, prTab: name })"
-      >
-        {{ tabWord(name) }}
-      </button>
-    </div>
-    <div class="scroll" role="tabpanel" :aria-label="tabWord(tab)">
+    </Kopf>
+    <PullTabs panel="abschnitt" :model-value="tab" @update:model-value="go({ tab: 'prs', pr: pr.number, prTab: $event })" />
+    <div class="scroll" id="abschnitt" role="tabpanel" :aria-label="tabWord(tab)">
       <template v-if="tab === 'overview'">
-        <section v-if="pr.autopilot" :class="{ question: pr.question }">
-          <h2>{{ texte.autopilot[pr.autopilot] }}</h2>
-          <template v-if="pr.question">
-            <p>{{ pr.question.subject }}</p>
-            <ul class="rows">
-              <li v-for="choice in pr.question.choices" :key="choice">{{ choice }}</li>
-            </ul>
-          </template>
-        </section>
+        <Frage v-if="pr.question" v-model="answer" :question="pr.question" :heading="texte.autopilot.question" />
+        <div v-else-if="pr.autopilot" class="autopilot" role="status">
+          <span class="status-label" :class="statusClass(pr.autopilot === 'running' ? 'running' : 'free')"
+            ><span class="status-dot" /><span class="status-word">{{ texte.autopilot[pr.autopilot] }}</span></span
+          >
+          <button
+            v-if="pr.autopilot === 'queued'"
+            type="button"
+            class="button"
+            :disabled="offline || !rights.start"
+            @click="handBack(pr.number)"
+          >
+            {{ texte.autopilot.takeBack }}
+          </button>
+        </div>
+        <button v-if="idea" type="button" class="row-button talk" @click="go({ tab: 'idea', idea: idea.id })">
+          <span class="row-title">{{ texte.idea.talk }}</span
+          ><span class="row-meta">{{ ideaStatus(idea).word }}</span>
+        </button>
         <p v-if="pr.tickets.length" class="progress spaced">
-          <progress :value="progressOf(pr).done" :max="progressOf(pr).total" /><span>{{
+          <progress
+            :value="progressOf(pr).done"
+            :max="progressOf(pr).total"
+            :aria-label="texte.tickets(progressOf(pr))"
+          /><span>{{
             texte.tickets(progressOf(pr))
           }}</span>
         </p>
@@ -80,7 +98,7 @@ onScopeDispose(() => renderer.close())
           <h2>{{ texte.sessionsHere }}</h2>
           <ul class="rows">
             <li v-for="session in linked" :key="session.id">
-              <button type="button" class="row-button" @click="go({ tab: 'sessions', session: session.id })">
+              <button type="button" class="row-button" @click="go({ tab: 'prs', pr: pr.number, session: session.id })">
                 <span class="row-title">{{ session.title }}</span>
                 <span class="row-meta">
                   <span class="status-label" :class="statusClass(session.status)"
@@ -158,85 +176,43 @@ onScopeDispose(() => renderer.close())
         </ul>
       </template>
     </div>
-    <div class="dock">
-      <button v-if="canHandOver" type="button" class="button primary" :disabled="offline" @click="handOver(pr.number)">
+    <Meldung v-if="pr.failed" :text="texte.failed.handOver" @retry="handOver(pr.number)" />
+    <div v-if="!rights.start" class="dock">
+      <p>{{ texte.noRight }}</p>
+      <button type="button" class="button" @click="go({ tab: 'device' })">{{ texte.toDevice }}</button>
+    </div>
+    <div v-else class="dock">
+      <button v-if="canHandOver" type="button" class="button give" :disabled="offline" @click="handOver(pr.number)">
         {{ texte.autopilot.give }}
       </button>
-      <button
-        type="button"
-        class="button"
-        :class="{ primary: !canHandOver }"
-        :disabled="offline"
-        @click="go({ tab: 'prs', pr: pr.number, prTab: tab, form: { pr: pr.number } })"
+      <PhoneComposer
+        v-model="text"
+        :label="pr.question ? texte.idea.own : texte.startForPr"
+        :placeholder="pr.question ? texte.idea.own : texte.startForPr"
+        :action="pr.question ? texte.idea.answer : undefined"
+        :ready="!offline && !!message"
+        @send="submit"
       >
-        <AppIcon name="plus" />{{ pr.question ? texte.autopilot.clarify : texte.startForPr }}
-      </button>
+        <template #options><StartOptions :offer="offer" :choice="choice" @pick="pick" /></template>
+      </PhoneComposer>
     </div>
   </article>
 </template>
 
 <style scoped>
-.state {
-  display: flex;
-  flex: none;
-  flex-wrap: wrap;
-  gap: 2px 14px;
-  margin: 0;
-  padding: 10px 16px 6px;
-  color: var(--muted);
-  font-size: var(--text-m);
-}
-
-.tabs {
-  display: flex;
-  flex: none;
-  padding: 0 8px;
-  border-bottom: 1px solid var(--line);
-}
-
-.tabs button {
-  flex: 1 1 auto;
-  min-height: 44px;
-  padding: 0 6px;
-  color: var(--muted);
-  font-size: var(--text-m);
-  background: transparent;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  cursor: pointer;
-}
-
-.tabs button[aria-selected='true'] {
-  color: var(--text);
-  font-weight: 650;
-  border-bottom-color: var(--accent);
-}
-
-.tabs button:focus-visible {
-  outline-offset: -2px;
-}
-
 .description,
 .plain {
   margin: 0;
   overflow-wrap: anywhere;
 }
 
-.question {
-  margin-top: 14px;
-  padding: 14px;
-  background: var(--amber-bg);
-  border: 1px solid var(--amber-line);
-  border-radius: var(--radius-l);
-}
-
-.question :is(h2, p) {
-  margin: 0 0 6px;
-}
-
-.question li {
-  padding: 10px 0;
-  border-color: var(--amber-line);
+.autopilot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  margin-top: 8px;
 }
 
 .pairs {
@@ -259,7 +235,7 @@ onScopeDispose(() => renderer.close())
 }
 
 .spaced {
-  margin-top: 6px;
+  margin-top: 14px;
 }
 
 .file {
@@ -307,14 +283,7 @@ onScopeDispose(() => renderer.close())
   color: var(--text);
 }
 
-.dock .button {
-  flex: 1;
-}
-
-@container remote (min-width: 860px) {
-  .dock .button {
-    flex: none;
-    margin-left: auto;
-  }
+.give {
+  flex: 1 1 100%;
 }
 </style>

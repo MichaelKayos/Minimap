@@ -59,6 +59,7 @@ describe('Liste der Einstellungen (app-rahmen/50)', () => {
       contextThresholds: [70, 85, 95],
       closeHintShown: false,
       closeButton: 'tray',
+      remoteControlAutoStart: false,
       pluginSwitches: {},
       mcpEndpointAutoStart: false,
       mcpEndpointPort: 47615,

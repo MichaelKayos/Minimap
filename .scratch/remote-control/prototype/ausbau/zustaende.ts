@@ -27,7 +27,8 @@ export const edgeCases: Record<string, EdgeCase> = {
   breit: { label: 'Tablet oder Browser am Rechner (ohne Handyrahmen)' },
   leer: { label: 'Keine Sessions, keine Pull Requests' },
   'ohne-rechte': { label: 'Gerät ohne Zusatzrechte' },
-  offline: { label: 'Verbindung verloren' }
+  offline: { label: 'Verbindung verloren' },
+  fehler: { label: 'GitHub beim ersten Versuch nicht erreichbar' }
 }
 
 export const hint =

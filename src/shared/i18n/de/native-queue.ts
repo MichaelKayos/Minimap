@@ -12,7 +12,7 @@ export const nativeQueue = {
   retry: 'Als neuen Auftrag senden',
   failed: 'Start nicht bestätigt. Prüfe vor dem erneuten Senden den Verlauf.',
   restricted: 'Wähle „Nur lesen“ oder Einzelfreigaben, um Nachrichten einzureihen.',
-  hint: 'Schließen pausiert die Warteschlange. Nachrichten mit Einzelfreigaben warten immer auf „Nächste senden“.',
+  hint: 'Schließen oder Ablehnen pausiert die Warteschlange.',
   steer: 'Jetzt umlenken',
   steerStatus: 'Diesen Text mit unveränderten Rechten an den laufenden Auftrag senden.',
   rejected: 'Korrektur nicht bestätigt. Prüfe vor dem erneuten Senden den Verlauf.',

@@ -2,6 +2,7 @@
 export { createUnattendedStart, type UnattendedStart } from './unattended-start'
 export type { UnattendedStartDependencies } from './start-ticket'
 export type { AccountNeedOfStart } from './account-wait'
+export type { HandedPullDependencies } from './handed-pulls'
 export { cleanupOwned, withoutHalted } from './cleanup'
 export { ownedWorktrees } from './owned-worktrees'
 export { createAutopilot, type Autopilot } from './watcher'

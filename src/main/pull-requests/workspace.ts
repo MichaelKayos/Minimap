@@ -4,7 +4,7 @@ import type { PrSnapshot, PullRequest } from '../../shared/pull-requests'
 import type { EnvironmentFiles } from '../ports/environment-files'
 import type { Git } from '../ports/git'
 import type { PersonalGit } from '../ports/personal-git'
-import type { PullRequestGit } from '../ports/pull-request-git'
+import type { BranchTip, PullRequestGit } from '../ports/pull-request-git'
 import type { PullRequestProfile } from '../ports/pull-request-profile'
 import type { WorkflowProfile } from '../ports/workflow-profile'
 import type { WorkContexts } from '../work-contexts'
@@ -27,6 +27,8 @@ export interface Workspace {
   catalog: Catalog
   state: ProjectState
   view: PrSnapshot
+  /** Branches, zu denen kein offener Pull Request bekannt ist. */
+  unassigned: BranchTip[]
 }
 
 /** Weder gemergt noch geschlossen. */

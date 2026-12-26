@@ -3,6 +3,7 @@
  * unmittelbar vor der Übergabe an den Anbieter. Das Fenster und das Handy (remote-control/10) nehmen beide ihn.
  */
 import type { NativeDraft } from '../../shared/contract/native'
+import type { PromptTextOf } from '../../shared/prompts/text-of'
 import { withoutContext, type ContextGate } from '../work-contexts'
 import type { NativeSessions } from './native-sessions'
 
@@ -20,16 +21,21 @@ interface NativeStartOptions {
   glanceOf?: ((draft: NativeDraft) => GlanceSource | undefined) | undefined
   /** Ob ein Mensch die Belegung des Ordners sah; nur er teilt ihn mit anderen Schreibern (ADR 0024). */
   attended?: boolean
+  /** Die Texte des Katalogs: Die erste Nachricht eines Chats im Gesprächsbaum sagt dem Agenten, was dieses Gespräch ist. */
+  promptText?: PromptTextOf | undefined
 }
 
 export async function startNative(
   item: Item,
   input: NativeDraft,
-  { gate, current, permission, glanceOf, attended = !input.after }: NativeStartOptions
+  { gate, current, permission, glanceOf, attended = !input.after, promptText }: NativeStartOptions
 ) {
   // Der Grundkontext (M15, Ticket 58) entsteht im selben Schritt wie der Auftrag und wird dort geprüft.
   const prepared = gate ? await gate.prepare(item, input) : withoutContext(input)
   if ('reason' in prepared) return prepared
+  const { branch, idea, conversation } = item.entry
+  const opens = branch && !idea && conversation.history.length === 0
+  const draft = { ...prepared.draft, ...(opens && { frame: promptText?.('main.frame') }) }
   // Sperrt erst der Arbeitsstand unmittelbar vor der Übergabe, ist das keine Frage des Rechteprofils.
   let locked = false
   const alive = async () => {
@@ -45,7 +51,7 @@ export async function startNative(
     const handover = () => {
       handedOver = true
     }
-    reply = await item.start(prepared.draft, alive, attended, permission, handover, glanceOf?.(prepared.draft))
+    reply = await item.start(draft, alive, attended, permission, handover, glanceOf?.(prepared.draft))
     if (locked && 'reason' in reply && reply.reason === 'permission-required') reply = { reason: 'wrong-request' }
     return reply
   } finally {

@@ -18,11 +18,14 @@ import type { AskAutopilotQuestion } from '../ports/autopilot-questions'
 import type { LimitOfStart } from './limit-store'
 import type { AccountNeedOfStart } from './account-wait'
 import type { SyncHooks } from './sync'
+import type { HandedPullDependencies } from './handed-pulls'
 import type { TicketClaims } from '../ports/ticket-claims'
 
 /** Was der Wächter von außen braucht. Kommt aus dem Zusammenbau (`app/autopilot-parts.ts`). */
 export interface AutopilotDependencies extends SyncHooks {
   increments?: IncrementReader
+  /** Übergebene Pull Requests (remote-control/24); ohne GitHub fehlen sie. */
+  handed?: HandedPullDependencies | undefined
   /** Der Start ohne Klick (always-on-agents/03). */
   start(environmentPath: AbsolutePath, ticket: string, settings: TicketStartSettings): Promise<UnattendedStartOutcome>
   /** Beendet die Session eines Laufs an der Zeitgrenze (laufgrenzen/05), `stopRunning` aus `quit`. */

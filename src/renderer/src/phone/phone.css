@@ -1,46 +1,28 @@
 /*
- * Was alle Ansichten der Handyseite teilen: Kopf, rollender Inhalt, Zeilen und der untere Rand. Tokens und Grundregeln
- * kommen aus styles.css; hier stehen nur die Maße für den Finger.
+ * Was die Inhalte der Handyseite teilen: Knöpfe, Felder, Zeilen und Angaben. Tokens und Grundregeln kommen aus styles.css;
+ * Rahmen, Kopf, Inhalt und Fuß bringen ihre Stile selbst mit (`components/frame/`).
  */
 .remote {
-  display: flex;
-  flex-direction: column;
-  height: 100dvh;
-  overflow: clip;
-  background: var(--base);
-}
-
-.remote .panes {
-  display: flex;
-  flex: 1;
-  min-height: 0;
-}
-
-.remote :is(.master, .view) {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-width: 0;
-  min-height: 0;
-}
-
-.remote .panes.detail .master {
-  display: none;
-}
-
-/* Tablet oder Browser am Rechner: beides nebeneinander (`use-wide.ts`). */
-@media (min-width: 860px) {
-  .remote .master,
-  .remote .panes.detail .master {
-    display: flex;
-    flex: 0 0 360px;
-    border-right: 1px solid var(--line);
-  }
+  --composer-target: 44px;
 }
 
 /* Fingerbreite Ziele und Felder ab 16 px: Darunter vergrößert iOS die Seite beim Tippen. */
 .remote :is(.button, .segmented > button) {
   min-height: 44px;
+}
+
+.remote .button {
+  border-radius: var(--radius-round);
+}
+
+.remote .split-button > .main:not(:last-child) {
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
+
+.remote .split-button > .split-arrow {
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
 }
 
 .remote .icon-button {
@@ -59,50 +41,40 @@
   height: 20px;
 }
 
-.remote .top {
+.remote :is(button, summary, label, select) {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.remote .button[aria-busy='true'] {
+  animation: busy 0.9s ease-in-out infinite alternate;
+}
+
+@keyframes busy {
+  to {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .remote .button[aria-busy='true'] {
+    animation: none;
+  }
+}
+
+.remote :is(.button, .icon-button, .row-button, .tabs button):active:not(:disabled) {
+  filter: brightness(1.15);
+}
+
+/* Filter in einer Zeile, die seitlich rollt; der angeschnittene Knopf zeigt, dass es weitergeht. */
+.remote .chips {
   display: flex;
   flex: none;
-  align-items: center;
   gap: 8px;
-  min-height: 60px;
-  box-sizing: border-box;
-  padding: 8px 16px;
-}
-
-.remote .top h1 {
-  flex: 1;
-  min-width: 0;
-  margin: 0;
-  font-size: var(--text-page);
-  font-weight: 700;
-  line-height: 1.25;
-}
-
-.remote .top.sub {
-  padding-left: 6px;
-  border-bottom: 1px solid var(--line);
-}
-
-.remote .top.sub h1 {
-  display: -webkit-box;
-  overflow: hidden;
-  font-size: var(--text-l);
-  overflow-wrap: anywhere;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
-
-.remote .scroll {
-  flex: 1;
-  min-height: 0;
-  padding: 0 16px max(24px, env(safe-area-inset-bottom));
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-
-/* Ohne sichtbaren Kopf beginnt der Inhalt nicht direkt unter den Reitern. */
-.remote h1.visually-hidden + .scroll {
-  padding-top: 12px;
+  padding: 6px 16px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
 }
 
 .remote .rows {
@@ -210,45 +182,25 @@
   overflow-wrap: anywhere;
 }
 
-/* Die Aktion am unteren Rand, in Reichweite des Daumens. */
-.remote .dock {
+/* Ein anderer Chat des Gesprächs, mitten im Verlauf. */
+.remote .chat-link {
   display: flex;
-  flex: none;
-  flex-wrap: wrap;
-  gap: 8px;
+  gap: 12px;
   align-items: center;
-  padding: 10px 16px max(10px, env(safe-area-inset-bottom));
-  background: var(--sidebar);
-  border-top: 1px solid var(--line);
-}
-
-.remote .dock p {
-  flex: 1 1 100%;
-  margin: 0;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  color: inherit;
   font-size: var(--text-m);
-  overflow-wrap: anywhere;
+  text-align: left;
+  background: transparent;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-l);
+  cursor: pointer;
 }
 
-.remote .dock textarea {
+.remote .chat-link .name {
   flex: 1;
   min-width: 0;
-  max-height: 160px;
-  padding: 9px 12px;
-  resize: none;
-  field-sizing: content;
-}
-
-/* Zwei gleich breite Wege nebeneinander. */
-.remote .dock.choice > .button {
-  flex: 1;
-}
-
-.remote .notice {
-  flex: none;
-  margin: 0;
-  padding: 10px 16px;
-  color: var(--amber);
-  font-size: var(--text-m);
-  background: var(--amber-bg);
-  border-bottom: 1px solid var(--amber-line);
+  overflow-wrap: anywhere;
 }

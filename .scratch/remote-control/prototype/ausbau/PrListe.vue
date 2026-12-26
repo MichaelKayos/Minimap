@@ -49,7 +49,11 @@ const tone: Partial<Record<Lane, string>> = { question: 'status-needs-you', runn
             <span class="row-title">{{ pr.title }}</span>
             <span v-if="pr.question" class="ask">{{ pr.question.subject }}</span>
             <span v-if="pr.tickets.length" class="progress"
-              ><progress :value="progressOf(pr).done" :max="progressOf(pr).total" /><span>{{
+              ><progress
+                :value="progressOf(pr).done"
+                :max="progressOf(pr).total"
+                :aria-label="texte.tickets(progressOf(pr))"
+              /><span>{{
                 texte.tickets(progressOf(pr))
               }}</span></span
             >

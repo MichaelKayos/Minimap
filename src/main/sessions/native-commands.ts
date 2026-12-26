@@ -2,12 +2,14 @@ import { messages } from '../../shared/i18n/current'
 import { MAX_PROMPT } from '../../shared/contract/values'
 import { remainingSteps, validSteps } from '../../shared/sessions/native-plan'
 import type { NativeEntry } from './native-store'
-import type { NativeInterrupt, NativeSteer } from '../../shared/sessions/native-provider'
+import { followsAlone, type NativeInterrupt, type NativeSteer } from '../../shared/sessions/native-provider'
 import type { NativeAgentProvider, NativeReply } from '../ports/native-agent-provider'
 import type { NativeReason } from '../../shared/sessions/native-values'
 import type { NativeDraft } from '../../shared/contract/native'
 
 type Conversation = NativeEntry['conversation']
+/** Ein Auftrag; `frame` geht dahinter an den Anbieter und steht nicht im Verlauf (remote-control/43). */
+export type FramedDraft = NativeDraft & { frame?: string | undefined }
 
 export async function steerTurn(
   provider: NativeAgentProvider,
@@ -39,8 +41,8 @@ export async function interruptRun(
   }
   return result
 }
-export function recordPrompt(history: Conversation['history'], draft: NativeDraft) {
-  const { commandId, prompt, references } = draft
+export function recordPrompt(history: Conversation['history'], draft: FramedDraft) {
+  const { commandId, prompt, references, frame } = draft
   const sent = providerPrompt(draft)
   history.push({
     commandId,
@@ -50,7 +52,7 @@ export function recordPrompt(history: Conversation['history'], draft: NativeDraf
     submittedAt: Date.now(),
     ...(draft.planAction && { promptPrefix: sent.slice(0, sent.length - prompt.length).trimEnd() })
   })
-  return sent
+  return frame ? `${sent.trim()}\n\n${frame}` : sent
 }
 function providerPrompt({ planAction, prompt }: NativeDraft) {
   if (!planAction) return prompt
@@ -87,7 +89,7 @@ export function checkCommand(entry: NativeEntry, draft: NativeDraft): NativeRepl
   if (expectedSequence !== undefined && expectedSequence !== entry.conversation.snapshot.sequence)
     return { reason: 'busy' }
   if (!after) return
-  if (options.profile !== 'read-only') return { reason: 'unsupported' }
+  if (!followsAlone(options.profile)) return { reason: 'unsupported' }
   const { sequence, lastRun } = entry.conversation.snapshot
   if (sequence !== after.sequence || lastRun?.runId !== after.runId || lastRun.result.kind !== 'completed')
     return { reason: 'wrong-run' }

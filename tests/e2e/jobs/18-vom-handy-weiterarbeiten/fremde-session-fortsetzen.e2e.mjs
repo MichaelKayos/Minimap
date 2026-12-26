@@ -41,7 +41,7 @@ nordlicht(({ restartAndOpenProject }) => {
         await byRole('button', 'In neuem Chat fortsetzen', phone).click()
         await byRole('textbox', 'Auftrag', phone).fill(order)
         await byRole('button', 'Senden', phone).click()
-        await expect(phone.getByText('Antwort aus claude')).toBeVisible()
+        await expect(phone.getByText('Antwort aus claude').first()).toBeVisible()
         await expect(phone.getByText(order).last()).toBeVisible()
         expect(errors(), 'Fehler auf der Konsole der Handyseite').toEqual([])
       })

@@ -16,6 +16,7 @@ const free = v.parse(nativeSnapshot, {
 })
 const run = { runId: 'run' }
 const config = { cwd: '/repo', model: 'm', effort: null, profile: 'approval' }
+const subject = 'egal'
 const file = { requestId: 'a', actionId: 'edit', kind: 'file', subject: 'src/a.ts' }
 const command = { requestId: 'b', actionId: 'shell', kind: 'command', subject: 'rm -rf build' }
 
@@ -52,33 +53,63 @@ describe('Erlaubnis für die Session', () => {
     expect(v.is(nativeAnswer, { ...target, decision: 'approve-session', text: 'ja' })).toBe(false)
   })
 
-  it('erteilt nur Dateiänderungen für die Session, nie Befehle oder Fragen', () => {
-    expect(grantFor({ kind: 'file' })).toEqual({ kind: 'file' })
-    expect(grantFor({ kind: 'command' })).toBeUndefined()
-    expect(grantFor({ kind: 'question' })).toBeUndefined()
+  it('erteilt alle Dateiänderungen und genau einen Befehl für die Session, nie Fragen', () => {
+    expect(grantFor({ kind: 'file', subject })).toEqual({ kind: 'file' })
+    expect(grantFor({ kind: 'command', subject: 'npm test' })).toEqual({ kind: 'command', command: 'npm test' })
+    expect(grantFor({ kind: 'question', subject })).toBeUndefined()
     expect(v.is(nativeGrant, { kind: 'command' })).toBe(false)
   })
 
+  it.each(['npm test ', 'npm test && rm -rf build', 'npm  test', 'NPM test', 'npm test\nrm -rf build'])(
+    'fragt nach erlaubtem „npm test“ bei „%s“ wieder',
+    (other) => {
+      const grants = [{ kind: 'command' as const, command: 'npm test' }]
+      expect(granted(grants, { kind: 'command', subject: 'npm test' })).toBe(true)
+      expect(granted(grants, { kind: 'command', subject: other })).toBe(false)
+      expect(granted(grants, { kind: 'file', subject: 'npm test' })).toBe(false)
+    }
+  )
+
+  it('erlaubt mit „Alles erlauben“ jede Aktion, auch ein Werkzeug ohne Namen, aber beantwortet keine Frage', () => {
+    const all = [{ kind: 'all' as const }]
+    for (const kind of ['file', 'command', 'tool'] as const) expect(granted(all, { kind, subject })).toBe(true)
+    expect(granted(all, { kind: 'question', subject })).toBe(false)
+    const target = { ...run, kind: 'resolved', decision: 'approve-session', requestId: 'b', actionId: 'shell' }
+    expect(nextGrants(all, waiting, event(waiting, target))).toBe(all)
+  })
+
+  it('merkt mehrere Befehle nebeneinander', () => {
+    const resolved = event(waiting, {
+      ...run,
+      kind: 'resolved',
+      decision: 'approve-session',
+      requestId: 'b',
+      actionId: 'shell'
+    })
+    const known = { kind: 'command' as const, command: 'npm test' }
+    expect(nextGrants([known], waiting, resolved)).toEqual([known, { kind: 'command', command: 'rm -rf build' }])
+  })
+
   it('erteilt Werkzeuge je Name, nie ohne Namen (ollama-integration/11)', () => {
-    expect(grantFor({ kind: 'tool', tool: 'docs__search' })).toEqual({ kind: 'tool', name: 'docs__search' })
-    expect(grantFor({ kind: 'tool' })).toBeUndefined()
+    expect(grantFor({ kind: 'tool', subject, tool: 'docs__search' })).toEqual({ kind: 'tool', name: 'docs__search' })
+    expect(grantFor({ kind: 'tool', subject })).toBeUndefined()
     expect(v.is(nativeGrant, { kind: 'tool', name: 'docs__search' })).toBe(true)
     expect(v.is(nativeGrant, { kind: 'tool' })).toBe(false)
     const grants = [{ kind: 'tool' as const, name: 'docs__search' }]
-    expect(granted(grants, { kind: 'tool', tool: 'docs__search' })).toBe(true)
-    expect(granted(grants, { kind: 'tool', tool: 'docs__fetch' })).toBe(false)
-    expect(granted(grants, { kind: 'tool' })).toBe(false)
-    expect(granted(grants, { kind: 'file' })).toBe(false)
-    expect(granted([{ kind: 'file' }], { kind: 'tool', tool: 'docs__search' })).toBe(false)
+    expect(granted(grants, { kind: 'tool', subject, tool: 'docs__search' })).toBe(true)
+    expect(granted(grants, { kind: 'tool', subject, tool: 'docs__fetch' })).toBe(false)
+    expect(granted(grants, { kind: 'tool', subject })).toBe(false)
+    expect(granted(grants, { kind: 'file', subject })).toBe(false)
+    expect(granted([{ kind: 'file' }], { kind: 'tool', subject, tool: 'docs__search' })).toBe(false)
   })
 
   it('hängt eine Werkzeugfreigabe am Eintrag des Servers: ein anderer Eintrag fragt wieder (G35)', () => {
-    const request = { kind: 'tool', tool: 'docs__search', serverEntry: 'a1b2c3d4e5f6' } as const
+    const request = { kind: 'tool', subject, tool: 'docs__search', serverEntry: 'a1b2c3d4e5f6' } as const
     expect(grantFor(request)).toEqual({ kind: 'tool', name: 'docs__search', serverEntry: 'a1b2c3d4e5f6' })
     const grants = [grantFor(request)!]
     expect(granted(grants, request)).toBe(true)
     expect(granted(grants, { ...request, serverEntry: '0f0f0f0f0f0f' })).toBe(false)
-    expect(granted(grants, { kind: 'tool', tool: 'docs__search' })).toBe(false)
+    expect(granted(grants, { kind: 'tool', subject, tool: 'docs__search' })).toBe(false)
     expect(granted([{ kind: 'tool', name: 'docs__search' }], request)).toBe(false)
   })
 
@@ -110,20 +141,13 @@ describe('Erlaubnis für die Session', () => {
     })
     const grants = nextGrants([], waiting, resolved)
     expect(grants).toEqual([{ kind: 'file' }])
-    expect(granted(grants, { kind: 'file' })).toBe(true)
-    expect(granted(grants, { kind: 'command' })).toBe(false)
+    expect(granted(grants, { kind: 'file', subject })).toBe(true)
+    expect(granted(grants, { kind: 'command', subject })).toBe(false)
     expect(nextGrants(grants, waiting, resolved)).toBe(grants)
   })
 
-  it('erteilt nichts bei einmaliger Freigabe, für Befehle oder für unbekannte Anfragen', () => {
+  it('erteilt nichts bei einmaliger Freigabe, oder für unbekannte Anfragen', () => {
     const once = event(waiting, { ...run, kind: 'resolved', decision: 'approve', requestId: 'a', actionId: 'edit' })
-    const shell = event(waiting, {
-      ...run,
-      kind: 'resolved',
-      decision: 'approve-session',
-      requestId: 'b',
-      actionId: 'shell'
-    })
     const other = event(waiting, {
       ...run,
       kind: 'resolved',
@@ -131,7 +155,7 @@ describe('Erlaubnis für die Session', () => {
       requestId: 'x',
       actionId: 'edit'
     })
-    for (const item of [once, shell, other]) expect(nextGrants([], waiting, item)).toEqual([])
+    for (const item of [once, other]) expect(nextGrants([], waiting, item)).toEqual([])
   })
 
   it('bleibt über neue Läufe bestehen und endet erst mit dem Schließen der Session', () => {

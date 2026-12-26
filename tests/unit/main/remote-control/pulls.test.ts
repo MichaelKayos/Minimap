@@ -14,6 +14,8 @@ import { fakeRemoteChat } from '@tests/fakes/remote-chat'
 import { pairedDevice } from '../adapters/remote-control/paired-device'
 
 type Views = ImplOf<'pull-request-view', 'main'>
+type Parts = Parameters<typeof remotePulls>[0]
+type Handover = ImplOf<'pull-request-handover', 'main'>
 const cleanups: (() => unknown)[] = []
 afterEach(async () => {
   for (const cleanup of cleanups.splice(0).reverse()) await cleanup()
@@ -24,7 +26,6 @@ const glance = (id: string, part: Partial<PrGlance> = {}): PrGlance => ({
   title: id,
   stage: 'design',
   draft: true,
-  mine: false,
   review: false,
   blocked: false,
   blockers: [],
@@ -51,13 +52,23 @@ function computer() {
     return { value: { project, items: [glance('github-org-' + project)], syncedAt: 400_000 } }
   })
   const read = vi.fn<Views['read']>(async ({ id }) => ({ value: { glance: glance(id), view } }))
+  const refresh = vi.fn<Views['refresh']>(async () => ({ value: {} }))
+  const hand = vi.fn<Handover['hand']>(async () => ({ value: true }))
+  const asked = vi.fn<Handover['asked']>(async () => ({ reason: 'github' }))
+  const renewed = vi.fn<Parts['renewed']>(async () => undefined)
+  const handToAutopilot = vi.fn<Parts['handToAutopilot']>(async (_target, work) => work())
+  const worked = vi.fn<Parts['worked']>(async () => false)
   const pulls = remotePulls({
-    source: () => (state.on ? { list, read } : undefined),
+    source: () => (state.on ? { list, read, refresh } : undefined),
+    handover: () => (state.on ? { hand, asked } : undefined),
+    renewed,
+    handToAutopilot,
+    worked,
     current: () => state.current,
     now: clock.now,
     remote: { openProjects: () => [...open], isOpen: (path) => open.some((project) => project.path === path) }
   })
-  return { pulls, open, state, clock, list, read }
+  return { pulls, open, state, clock, list, read, refresh, hand, renewed, handToAutopilot, worked }
 }
 
 describe('im Hauptprozess', () => {
@@ -75,12 +86,84 @@ describe('im Hauptprozess', () => {
     expect(JSON.stringify({ rows, projects })).not.toMatch(/"\/|updatedAt/)
   })
 
+  it('zählt rote CI als wartend, bis jemand daran arbeitet, und fragt nur dafür nach', async () => {
+    const { pulls, list, worked } = computer()
+    const items = [
+      glance('rot', { ci: 'failed' }),
+      glance('grün', { ci: 'passed' }),
+      glance('fragt', { ci: 'failed', handover: 'question' }),
+      glance('beim Autopiloten', { ci: 'failed', handover: 'running' })
+    ]
+    list.mockResolvedValue({ value: { project: 'shop', items, syncedAt: 1 } })
+    const { rows } = await pulls.list()
+    const idOf = (title: string) => rows.find((row) => row.title === title)!.id
+    expect(await pulls.waiting()).toEqual({ pulls: [idOf('fragt')], red: [idOf('rot')] })
+    expect(new Set(worked.mock.calls.map(([{ pull }]) => pull))).toEqual(new Set(['rot']))
+    worked.mockResolvedValue(true)
+    expect(await pulls.waiting()).toEqual({ pulls: [idOf('fragt')], red: [] })
+    expect((await pulls.list()).rows.filter((row) => row.worked).map(({ title }) => title)).toEqual(['rot'])
+  })
+
   it('liest für die Liste keine Einzelheiten und fragt gleichzeitige Leser nur einmal', async () => {
     const { pulls, list, read } = computer()
     const [first, second] = await Promise.all([pulls.list(), pulls.list()])
     expect(second.rows.map(({ id }) => id)).toEqual(first.rows.map(({ id }) => id))
     expect(list).toHaveBeenCalledTimes(3)
     expect(read).not.toHaveBeenCalled()
+  })
+
+  it('nennt, welche auf eine Antwort warten, und lässt dafür nur alle fünf Minuten abgleichen', async () => {
+    const { pulls, clock, list, refresh, open } = computer()
+    open.splice(1)
+    const items = [glance('a', { handover: 'question' }), glance('b', { handover: 'running' })]
+    list.mockResolvedValue({ value: { project: 'shop', items, syncedAt: 400_000 } })
+    const [asking] = (await pulls.list()).rows
+    refresh.mockClear()
+    expect(await pulls.waiting()).toEqual({ pulls: [asking!.id], red: [] })
+    clock.advance(4 * 60_000)
+    await pulls.waiting()
+    expect(refresh).not.toHaveBeenCalled()
+    clock.advance(60_000)
+    await pulls.waiting()
+    await pulls.waiting()
+    expect(refresh).toHaveBeenCalledOnce()
+  })
+
+  it('gleicht nur ab, wenn jemand die Liste ansieht, und nennt Grund und Alter des letzten Stands', async () => {
+    const { pulls, clock, list, open, refresh, state } = computer()
+    open.splice(1)
+    refresh.mockRejectedValueOnce(new Error('kaputt'))
+    list.mockResolvedValue({ value: { project: 'shop', items: [], syncedAt: 400_000, problem: 'limited' } })
+    expect((await pulls.list()).projects).toEqual([{ name: 'shop', syncedMs: 600_000, problem: 'limited' }])
+    expect(refresh).toHaveBeenCalledExactlyOnceWith({ root: '/shop' })
+    clock.advance(6_000)
+    const branches = [{ name: 'alt', updatedAt: 940_000, ahead: 1, behind: 2 }]
+    const git = { at: 976_000, failed: true } as const
+    list.mockResolvedValue({ value: { project: 'shop', items: [], branches, syncedAt: null, git } })
+    refresh.mockClear()
+    expect(await pulls.list()).toEqual({
+      rows: [],
+      branches: [{ name: 'alt', project: 'shop', ahead: 1, behind: 2, quietMs: 66_000 }],
+      projects: [{ name: 'shop', fetchedMs: 30_000, fetchFailed: true }]
+    })
+    await pulls.read('erfunden')
+    state.current = false
+    await pulls.list()
+    expect(refresh).toHaveBeenCalledOnce()
+  })
+
+  it('gleicht auf Wunsch sofort ab, bei doppeltem Antippen einmal, und liest die Liste danach neu', async () => {
+    const { pulls, list, refresh } = computer()
+    await pulls.list()
+    list.mockClear()
+    refresh.mockClear()
+    refresh.mockRejectedValueOnce(new Error('kaputt'))
+    await Promise.all([pulls.sync(), pulls.sync()])
+    expect(refresh.mock.calls.map(([input]) => input)).toEqual(
+      ['/shop', '/shop-kopie', '/blog'].map((root) => ({ root, now: true }))
+    )
+    await pulls.list()
+    expect(list).toHaveBeenCalled()
   })
 
   it('nennt ein Projekt, dessen Stand sich nicht lesen ließ, und zeigt die übrigen', async () => {
@@ -150,11 +233,72 @@ describe('im Hauptprozess', () => {
     expect(await pulls.read(blog)).toBeUndefined()
     state.on = false
     expect([pulls.available(), await pulls.read(shop)]).toEqual([false, undefined])
-    expect(await pulls.list()).toEqual({ rows: [], projects: [] })
+    expect(await pulls.list()).toEqual({ rows: [], branches: [], projects: [] })
     Object.assign(state, { on: true, current: false })
     expect([pulls.available(), await pulls.read(shop)]).toEqual([false, undefined])
-    expect(await pulls.list()).toEqual({ rows: [], projects: [] })
+    expect(await pulls.list()).toEqual({ rows: [], branches: [], projects: [] })
     expect(await pulls.read('erfunden')).toBeUndefined()
+  })
+})
+
+describe('Übergabe an den Autopiloten', () => {
+  async function ready() {
+    const parts = computer()
+    const pull = (await parts.pulls.list()).rows[0]!.id
+    const hand = (move: 'give' | 'take-back' | 'resume' = 'give', authorized = () => true) =>
+      parts.pulls.hand({ pull, move }, authorized)
+    return { ...parts, pull, ask: hand }
+  }
+
+  it('läuft bei doppeltem Antippen einmal, und die nächste Liste ist neu gelesen', async () => {
+    const { ask, hand, pulls, list } = await ready()
+    expect(await Promise.all([ask(), ask()])).toEqual([{}, {}])
+    expect(hand).toHaveBeenCalledExactlyOnceWith({ root: '/shop', id: 'github-org-shop', move: 'give' })
+    list.mockClear()
+    await pulls.list()
+    expect(list).toHaveBeenCalled()
+  })
+
+  it('geht nicht ohne Recht, in einem geschlossenen Projekt oder ohne den letzten Entwurf', async () => {
+    const { ask, hand, renewed, open } = await ready()
+    expect(await ask('give', () => false)).toEqual({ reason: 'missing' })
+    expect(renewed).not.toHaveBeenCalled()
+    renewed.mockResolvedValueOnce('busy').mockResolvedValueOnce('unpushed')
+    expect(await ask()).toEqual({ reason: 'busy' })
+    expect(await ask()).toEqual({ reason: 'unpushed' })
+    open.splice(0)
+    expect(await ask()).toEqual({ reason: 'missing' })
+    expect(hand).not.toHaveBeenCalled()
+  })
+
+  it('nennt den Grund; bricht der Aufruf ab, bleibt offen, ob es ankam', async () => {
+    const { ask, hand, state } = await ready()
+    hand.mockResolvedValueOnce({ reason: 'started' }).mockRejectedValueOnce(new Error('weg'))
+    expect(await ask('take-back')).toEqual({ reason: 'started' })
+    expect(await ask('take-back')).toEqual({ reason: 'uncertain' })
+    state.on = false
+    expect(await ask('take-back')).toEqual({ reason: 'github' })
+  })
+
+  it('lässt ihn nach einer Frage erst weiterarbeiten, wenn hier niemand mehr daran sitzt', async () => {
+    const { ask, hand, renewed, handToAutopilot } = await ready()
+    handToAutopilot.mockResolvedValueOnce({ reason: 'busy' })
+    expect(await ask('resume')).toEqual({ reason: 'busy' })
+    expect(hand).not.toHaveBeenCalled()
+    expect(await ask('resume')).toEqual({})
+    expect(hand).toHaveBeenCalledExactlyOnceWith({ root: '/shop', id: 'github-org-shop', move: 'resume' })
+    // Den Entwurf der Idee führt nach einer Frage niemand mehr nach.
+    expect(renewed).not.toHaveBeenCalled()
+  })
+
+  it('nennt, woran der Autopilot arbeitet', async () => {
+    const { pulls, list, clock } = await ready()
+    const root = absolutePath('/shop')
+    expect(await pulls.handedIn(root)).toEqual([])
+    clock.advance(6_000)
+    const items = [glance('x', { number: 12, handover: 'running' }), glance('y', { number: 13 })]
+    list.mockResolvedValue({ value: { project: 'shop', items, syncedAt: 1 } })
+    expect(await pulls.handedIn(root)).toEqual(['x'])
   })
 })
 
@@ -187,7 +331,26 @@ describe('über den Server', () => {
     expect((await call('/pull/' + crypto.randomUUID())).status).toBe(404)
   })
 
-  it('nimmt an keiner Adresse etwas an, auch nicht mit allen Rechten', async () => {
+  it('gleicht für jedes gekoppelte Gerät ab, aber nicht ohne die Erweiterung', async () => {
+    const { call, refresh, state } = await phone()
+    expect(await call('/sync', {})).toEqual({ status: 200, data: '{}' })
+    expect(refresh).toHaveBeenCalledWith({ root: '/blog', now: true })
+    state.on = false
+    expect((await call('/sync', {})).status).toBe(404)
+  })
+
+  it('übergibt nur für Geräte mit dem Recht zu starten', async () => {
+    const { call, grant, hand } = await phone()
+    const [{ id }] = JSON.parse((await call('/pulls')).data).rows
+    await grant({ control: true })
+    expect((await call('/handover', { pull: id, move: 'give' })).status).toBe(403)
+    expect(hand).not.toHaveBeenCalled()
+    await grant({ start: true })
+    expect((await call('/handover', { pull: id, move: 'give', label: 'x' })).status).toBe(400)
+    expect(await call('/handover', { pull: id, move: 'give' })).toEqual({ status: 200, data: '{}' })
+  })
+
+  it('nimmt an keiner anderen Adresse etwas an, auch nicht mit allen Rechten', async () => {
     const { call, grant, list, read } = await phone()
     await grant({ control: true, start: true })
     const [{ id }] = JSON.parse((await call('/pulls')).data).rows

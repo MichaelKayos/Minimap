@@ -1,69 +1,21 @@
-import * as v from 'valibot'
-import { expect, it, vi } from 'vitest'
-import { readOutput } from '@src/main/adapters/claude-native/output'
-import { nativeSessionId, tool } from '@src/shared/sessions/native-values'
+import { expect, it } from 'vitest'
+import {
+  session_id,
+  init,
+  editInit,
+  terminal,
+  assistant,
+  toolUse,
+  toolResult,
+  partial,
+  exit,
+  edit,
+  read,
+  denial,
+  line,
+  setup
+} from './output-run'
 
-const session_id = v.parse(nativeSessionId, '88f7d8ac-a8ab-4455-a44c-e763aa8213e5')
-const init = {
-  type: 'system',
-  subtype: 'init',
-  session_id,
-  tools: ['Read', 'Grep', 'Glob', 'AskUserQuestion'],
-  apiKeySource: 'none',
-  mcp_servers: []
-}
-const editInit = { ...init, tools: [...init.tools, 'Edit', 'Write'] }
-const terminal = { type: 'result', session_id, subtype: 'success', is_error: false, result: 'Fertig' }
-const assistant = (...content: object[]) => ({ session_id, type: 'assistant', message: { content } })
-const toolUse = (id: string, name: string, input: object) => ({ type: 'tool_use', id, name, input })
-const toolResult = (tool_use_id: string, is_error = false) => ({
-  session_id,
-  type: 'user',
-  message: { content: [{ type: 'tool_result', tool_use_id, is_error, content: 'privat' }] }
-})
-const partial = (content_block: object) => ({
-  session_id,
-  type: 'stream_event',
-  event: { type: 'content_block_start', content_block }
-})
-const exit = { exitCode: 0, stderr: '' }
-const edit = toolUse('e', 'Edit', { file_path: '/repo/main.ts', old_string: 'privat', new_string: 'neu' })
-const read = toolUse('r', 'Read', { file_path: '/repo/a.txt' })
-const denial = { tool_name: 'Edit', tool_use_id: 'e', tool_input: edit.input }
-const line = (data: unknown) => JSON.stringify(data) + '\n'
-
-function setup(profile: 'read-only' | 'approval' = 'read-only', shell = false, agentApi = false) {
-  const trace: string[] = []
-  const calls: v.InferOutput<typeof tool>[] = []
-  const initialized = vi.fn(() => trace.push('init'))
-  const control = vi.fn((_data: unknown) => trace.push('control'))
-  const result = vi.fn(() => trace.push('result'))
-  const denied = vi.fn((_id: string) => false)
-  const serverMissing = vi.fn()
-  const send = vi.fn()
-  const stop = vi.fn()
-  const consumption = vi.fn()
-  const output = readOutput(session_id, send, stop, {
-    consumption,
-    profile,
-    shell,
-    agentApi,
-    serverMissing,
-    initialized,
-    control,
-    result,
-    denied,
-    activity: (item) => {
-      calls.push(v.parse(tool, item))
-      trace.push(item.status)
-    },
-    settled: (id) => trace.push(id)
-  })
-  function write(...items: unknown[]) {
-    for (const item of items) output.read(line(item))
-  }
-  return { output, write, send, stop, initialized, control, result, calls, trace, denied, serverMissing, consumption }
-}
 it('übernimmt nur Kosten und Tokenzahlen des bestätigten Ergebnisses', () => {
   const { write, output, consumption } = setup()
   write(init, {

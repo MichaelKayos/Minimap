@@ -21,7 +21,7 @@ const profileModelSchema = v.union([
   v.pipe(v.string(), v.regex(/^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,199}$/))
 ])
 
-const profileFields = v.strictObject({
+export const profileFieldsSchema = v.strictObject({
   name: agentProfileSchema.entries.name,
   provider: v.optional(v.picklist(profileProviders)),
   capabilities: agentProfileSchema.entries.capabilities,
@@ -43,8 +43,8 @@ const version = v.pipe(v.string(), v.nonEmpty(), v.maxLength(160))
 export const profileOpenSchema = v.object({ id: profileIdSchema })
 const approval = v.optional(v.pipe(v.string(), v.regex(/^[0-9a-f]{64}$/)))
 export const profileWriteSchema = v.variant('kind', [
-  v.strictObject({ kind: v.literal('new'), id: v.optional(profileIdSchema), approval, fields: profileFields }),
-  v.strictObject({ kind: v.literal('edit'), approval, id: profileIdSchema, version, fields: profileFields })
+  v.strictObject({ kind: v.literal('new'), id: v.optional(profileIdSchema), approval, fields: profileFieldsSchema }),
+  v.strictObject({ kind: v.literal('edit'), approval, id: profileIdSchema, version, fields: profileFieldsSchema })
 ])
 
 /** Das Öffnen eines Profils über den Kanal der Inbox; Form und Lesen gehören zum Kern (erweiterungen/08). */
@@ -60,5 +60,5 @@ export const profilePreviewResultSchema = v.union([
 ])
 export type InboxProfilePreview = v.InferOutput<typeof profilePreviewResultSchema>
 
-export type InboxProfileFields = v.InferOutput<typeof profileFields>
+export type InboxProfileFields = v.InferOutput<typeof profileFieldsSchema>
 export type InboxProfileWrite = v.InferOutput<typeof profileWriteSchema>

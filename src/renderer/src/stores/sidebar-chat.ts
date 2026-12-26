@@ -14,7 +14,7 @@ import { defaultAccountOf } from '../../../shared/accounts/instance'
 import { targets } from '../../../shared/provider-settings'
 import { api } from '../app/api'
 import type { ReferenceCatalog } from '../composables/use-native-references'
-import { nextOptions } from '../sessions/native-options'
+import { firstOptions, nextOptions } from '../sessions/native-options'
 import { canPrepare } from '../sessions/native-queue'
 import { draftTarget, rootFolder } from '../sessions/sidebar-chat'
 import { usePersonalTargetStore } from './personal-target'
@@ -74,14 +74,16 @@ export const useSidebarChatStore = defineStore('sidebarChat', () => {
   })
 
   function applyCapabilities(result: Awaited<ReturnType<typeof api.native.capabilities>>) {
-    const options = 'value' in result ? nextOptions(result.value, draft.value.options) : undefined
-    if (!options || !('value' in result)) {
+    const { options: chosen } = draft.value
+    const known = 'value' in result ? result.value : undefined
+    const options = known && (chosen ? nextOptions(known, chosen) : firstOptions(known))
+    if (!options) {
       capabilities.value = undefined
       // Die Regeln des Ordners erlauben keinen Agenten: ein anderes Wort als ein fehlendes Claude Code.
       problem.value = 'reason' in result ? refusedAs(result.reason) : 'unavailable'
       return
     }
-    capabilities.value = result.value
+    capabilities.value = known
     draft.value.options = options
   }
   async function prepare(): Promise<void> {

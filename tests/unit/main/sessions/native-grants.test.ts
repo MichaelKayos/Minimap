@@ -8,12 +8,13 @@ import { createSessionOwnership } from '@src/main/providers'
 import { fakeNativeFolders } from '@tests/fakes/native-folders'
 import { fakeNativeProvider } from '@tests/fakes/native-agent-provider'
 import { nativeAppData } from '@tests/fakes/native-app-data'
+import { nativeStatus, openRequests } from '@src/shared/sessions/native-session'
 import type { ProviderAnswer } from '@src/shared/sessions/native-provider'
 
 const root = absolutePath('/a')
 
 /** Ein Lauf mit Freigaben; der Anbieter bestätigt jede Antwort mit seinem eigenen `resolved`. */
-async function approvalRun(allows?: () => boolean) {
+async function approvalRun(allows?: () => boolean, shell = true) {
   const data = nativeAppData()
   const provider = fakeNativeProvider('wait')
   const source = vi.spyOn(provider, 'open')
@@ -47,7 +48,7 @@ async function approvalRun(allows?: () => boolean) {
       }
     }
   })
-  const options = { profile: 'approval' as const, effort: null, model: 'm', shell: true as const }
+  const options = { profile: 'approval' as const, effort: null, model: 'm', ...(shell && { shell: true as const }) }
   await item.start({ commandId: 'one', sessionId, prompt: 'Test', references: [], options })
   if (item.snapshot.phase !== 'active') throw Error('Lauf fehlt')
   const run = { sessionId, runId: item.snapshot.runId }
@@ -62,11 +63,17 @@ async function approvalRun(allows?: () => boolean) {
     })
     return { value: true }
   })
-  function request(id: string, kind: 'file' | 'command' | 'tool' = 'file', tool?: string, serverEntry?: string) {
+  function request(
+    id: string,
+    kind: 'file' | 'command' | 'tool' = 'file',
+    tool?: string,
+    serverEntry?: string,
+    subject?: string
+  ) {
     const target = {
       requestId: parse(requestId, id),
       actionId: parse(actionId, 'act-' + id),
-      subject: 'src/' + id + '.ts'
+      subject: subject ?? 'src/' + id + '.ts'
     }
     if (kind === 'file') {
       const tool = {
@@ -90,7 +97,7 @@ async function approvalRun(allows?: () => boolean) {
     item.entry.conversation.history.flatMap((turn) =>
       turn.events.flatMap((event) => (event.kind === 'resolved' ? [event.decision] : []))
     )
-  return { item, data, provider, readText, answer, request, emit, next, settled, decisions, sessionId }
+  return { registry, item, data, provider, readText, answer, request, emit, next, settled, decisions, sessionId }
 }
 
 it('erlaubt eine Dateiänderung für die Session und schickt dem Anbieter nur ein einfaches „approve“', async () => {
@@ -102,7 +109,7 @@ it('erlaubt eine Dateiänderung für die Session und schickt dem Anbieter nur ei
   expect(item.grants()).toEqual([{ kind: 'file' }])
 })
 
-it('gibt weitere Dateiänderungen über dieselbe Prüfung frei wie ein Klick, Befehle nie', async () => {
+it('gibt weitere Dateiänderungen über dieselbe Prüfung frei wie ein Klick, Befehle damit nicht', async () => {
   const { item, answer, readText, request, settled, decisions } = await approvalRun()
   await item.answer({ ...request('a'), decision: 'approve-session' })
   readText.mockClear()
@@ -117,11 +124,24 @@ it('gibt weitere Dateiänderungen über dieselbe Prüfung frei wie ein Klick, Be
   expect(item.snapshot).toMatchObject({ pending: [{ kind: 'command' }] })
 })
 
-it('verweigert „Für diese Session erlauben“ für Befehle mit geschlossenem Grund', async () => {
-  const { item, answer, request } = await approvalRun()
-  expect(await item.answer({ ...request('c', 'command'), decision: 'approve-session' })).toEqual({
-    reason: 'unsupported'
-  })
+it('gibt für die Session nur genau denselben Befehl frei, jeder andere fragt', async () => {
+  const { item, answer, request, settled } = await approvalRun()
+  const first = request('c', 'command')
+  expect(await item.answer({ ...first, decision: 'approve-session' })).toEqual({ value: true })
+  expect(item.grants()).toEqual([{ kind: 'command', command: first.subject }])
+  const again = request('d', 'command', undefined, undefined, first.subject)
+  await settled()
+  expect(answer).toHaveBeenLastCalledWith({ ...again, decision: 'approve' })
+  request('e', 'command', undefined, undefined, first.subject + ' && rm -rf build')
+  await settled()
+  expect(answer).toHaveBeenCalledTimes(2)
+  expect(item.snapshot).toMatchObject({ pending: [{ kind: 'command' }] })
+})
+
+it('gibt einen erlaubten Befehl ohne Shell im Lauf nicht frei', async () => {
+  const { item, answer, request } = await approvalRun(undefined, false)
+  const refused = { reason: 'unsupported' }
+  expect(await item.answer({ ...request('c', 'command'), decision: 'approve-session' })).toEqual(refused)
   expect(answer).not.toHaveBeenCalled()
   expect(item.grants()).toEqual([])
 })
@@ -215,4 +235,126 @@ it('verweigert „Für diese Session erlauben“ für ein Werkzeug ohne Namen', 
     reason: 'unsupported'
   })
   expect(answer).not.toHaveBeenCalled()
+})
+
+it('gibt mit „Alles erlauben“ auch Offenes frei und fragt weiter nach', async () => {
+  const { item, answer, request, emit, next, settled } = await approvalRun()
+  const waiting = request('a', 'command', undefined, undefined, 'npm test')
+  expect(item.allowAll(true)).toEqual({ value: true })
+  await settled()
+  expect(answer).toHaveBeenLastCalledWith({ ...waiting, decision: 'approve' })
+  for (const [id, kind] of [
+    ['b', 'command'],
+    ['c', 'file'],
+    ['d', 'tool']
+  ] as const) {
+    request(id, kind)
+    await settled()
+  }
+  expect(answer).toHaveBeenCalledTimes(4)
+  expect(item.grants()).toEqual([{ kind: 'all' }])
+  emit({
+    ...next(),
+    kind: 'requested',
+    request: { requestId: parse(requestId, 'q'), actionId: parse(actionId, 'q'), kind: 'question', subject: 'Wie?' }
+  })
+  await settled()
+  expect(answer).toHaveBeenCalledTimes(4)
+  expect(item.snapshot).toMatchObject({ pending: [{ kind: 'question' }] })
+})
+
+// remote-control/57
+it('hält „Alles erlauben“ über Ende und Neustart, bis „Wieder fragen“ es zurücknimmt', async () => {
+  const { item, data, emit, next, sessionId } = await approvalRun()
+  const again = () => {
+    const sessions = createNativeSessions(jsonNativeHistory(data), fakeNativeProvider('wait'), fakeNativeFolders())
+    const found = sessions.find(root, sessionId)
+    if ('reason' in found) throw new Error(found.reason)
+    return found.value
+  }
+  item.allowAll(true)
+  emit({ ...next(), kind: 'completed' })
+  await item.close()
+  expect(item.grants()).toEqual([{ kind: 'all' }])
+  const later = again()
+  expect(later.grants()).toEqual([{ kind: 'all' }])
+  // Auch an einem beendeten Chat: Wer es zurücknimmt, muss ihn dafür nicht fortsetzen.
+  expect(later.allowAll(false)).toEqual({ value: true })
+  expect(later.grants()).toEqual([])
+  expect(again().grants()).toEqual([])
+})
+
+// remote-control/66
+it('erlaubt lesende Befehle selbst, ohne sich etwas zu merken, und fragt bei jedem anderen', async () => {
+  const { item, answer, request, settled } = await approvalRun()
+  const reading = request('a', 'command', undefined, undefined, 'git status')
+  await settled()
+  expect(answer).toHaveBeenLastCalledWith({ ...reading, decision: 'approve' })
+  expect(item.grants()).toEqual([])
+  request('b', 'command', undefined, undefined, 'git status; rm a')
+  await settled()
+  expect(answer).toHaveBeenCalledTimes(1)
+  expect(openRequests(item.snapshot)).toHaveLength(1)
+})
+
+it('fragt nach „Wieder fragen“ erneut', async () => {
+  const { item, answer, request, settled } = await approvalRun()
+  item.allowAll(true)
+  item.allowAll(false)
+  expect(item.grants()).toEqual([])
+  const open = request('a', 'command')
+  await settled()
+  expect(answer).not.toHaveBeenCalled()
+  item.allowAll(true)
+  await settled()
+  expect(answer).toHaveBeenCalledWith({ ...open, decision: 'approve' })
+})
+
+it('gibt mit „Alles erlauben“ keinen Befehl frei, wenn der Lauf keine Shell hat oder das Recht fehlt', async () => {
+  const without = await approvalRun(undefined, false)
+  without.item.allowAll(true)
+  without.request('a', 'command')
+  await without.settled()
+  expect(without.answer).not.toHaveBeenCalled()
+  let allowed = true
+  const barred = await approvalRun(() => allowed)
+  barred.item.allowAll(true)
+  allowed = false
+  barred.request('b', 'command')
+  await barred.settled()
+  expect(barred.answer).not.toHaveBeenCalled()
+})
+
+// remote-control/56: Eine schon erlaubte Anfrage erschien rund 100 ms als Frage, und die Knöpfe sprangen.
+it('stellt dem Nutzer keine Anfrage, die Minimap selbst beantwortet', async () => {
+  const { item, request, settled } = await approvalRun()
+  item.allowAll(true)
+  const seen: string[] = []
+  item.subscribe(() => seen.push(nativeStatus(item.snapshot)))
+  request('a', 'command')
+  await settled()
+  expect(new Set(seen)).toEqual(new Set(['running']))
+  expect(item.snapshot).toMatchObject({ pending: [] })
+})
+
+it('stellt sie doch, wenn die Freigabe scheitert, und lässt eine laufende Antwort des Nutzers gelten', async () => {
+  let allowed = true
+  const barred = await approvalRun(() => allowed)
+  allowed = false
+  barred.item.allowAll(true)
+  // Auch die Listen erfahren es, sonst stünde dort weiter „arbeitet“.
+  const listed: string[] = []
+  barred.registry.overview.onChanged(() => listed.push(nativeStatus(barred.item.snapshot)))
+  barred.request('a', 'command')
+  await barred.settled()
+  expect(listed.at(-1)).toBe('needs-you')
+  expect(openRequests(barred.item.snapshot)).toHaveLength(1)
+  expect(nativeStatus(barred.item.snapshot)).toBe('needs-you')
+
+  const { item, request, settled } = await approvalRun()
+  const answering = item.answer({ ...request('b', 'command'), decision: 'approve' })
+  item.allowAll(true)
+  expect(await answering).toEqual({ value: true })
+  await settled()
+  expect(item.snapshot).toMatchObject({ pending: [] })
 })

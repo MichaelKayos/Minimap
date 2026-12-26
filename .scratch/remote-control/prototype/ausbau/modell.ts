@@ -65,6 +65,8 @@ export interface RemotePr {
   autopilot?: 'queued' | 'running' | 'question'
   /** Woran der Autopilot nicht weiterkommt. */
   question?: { subject: string; choices: string[] }
+  /** Was zuletzt nicht geklappt hat. */
+  failed?: 'handOver'
   checks: { name: string; state: CheckState; duration: string }[]
   files: ChangedFile[]
   comments: { author: string; ago: number; place?: string; text: string; resolved: boolean }[]

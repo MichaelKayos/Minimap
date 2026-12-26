@@ -21,7 +21,6 @@ const glance: PrGlance = {
   title: 'CSV-Export',
   stage: 'design',
   draft: true,
-  mine: false,
   review: false,
   blocked: false,
   blockers: []
@@ -35,10 +34,15 @@ async function computer() {
     value: { path: absolutePath(key ?? root), key: key ?? root, dispose: () => {} }
   }))
   const rows: Session[] = []
-  const place = vi.fn<Source['place']>(async () => ({ value: { worktree: one, sessions: [] } }))
+  const place = vi.fn<Source['place']>(async () => ({ value: { worktree: one, branch: 'csv', sessions: [] } }))
+  const places = vi.fn<Source['places']>(async (input) => {
+    const found = await place({ ...input, id: glance.id })
+    return 'value' in found ? { value: [{ id: glance.id, ...found.value }] } : { reason: 'unavailable' }
+  })
   const link = vi.fn<Source['link']>(async () => ({ value: true }))
   const state = { on: true }
   const views: ImplOf<'pull-request-view', 'main'> = {
+    refresh: async () => ({ value: {} }),
     list: async ({ root: path }) => ({ value: { project: path, items: [glance], syncedAt: null } }),
     read: async () => ({ reason: 'busy' })
   }
@@ -46,7 +50,7 @@ async function computer() {
     folders,
     sources: {
       pulls: () => (state.on ? views : undefined),
-      pullSessions: () => (state.on ? { place, link } : undefined)
+      pullSessions: () => (state.on ? { place, places, link } : undefined)
     }
   })
   const { sources, sessions, provider, chat } = parts
@@ -62,7 +66,7 @@ async function computer() {
     provider: 'fake',
     model: 'm',
     effort: null,
-    profile: 'approval',
+    profile: 'ask-first',
     folder: { pull },
     prompt: 'Bau den Export',
     ...part
@@ -72,14 +76,14 @@ async function computer() {
     const found = sessions.list(root)
     return 'value' in found ? found.value : []
   }
-  return { ...parts, folders, rows, place, link, state, pull, pulls, startIn, order, begin, chats }
+  return { ...parts, folders, rows, place, places, link, state, pull, pulls, startIn, order, begin, chats }
 }
 
 describe('Laufende Sessions', () => {
   async function shown(rows: Session[], linked: string[] = []) {
     const parts = await computer()
     parts.rows.push(...rows)
-    parts.place.mockResolvedValue({ value: { worktree: one, sessions: linked } })
+    parts.place.mockResolvedValue({ value: { worktree: one, branch: 'csv', sessions: linked } })
     // Der Ort gilt ein paar Sekunden.
     parts.clock.advance(10_000)
     const { sessions } = (await parts.chat.pulls.sessions(parts.pull))!
@@ -106,11 +110,31 @@ describe('Laufende Sessions', () => {
     ])
   })
 
+  it('nennen in der Liste ihren Pull Request, sonst keine, und ohne die Erweiterung auch sie nicht', async () => {
+    const { rows, chat, pull, state, clock } = await computer()
+    clock.advance(10_000)
+    rows.push(at('darin', one, { worktree: one }), at('nachbar', ten, { worktree: ten }), at('haupt', '/root'))
+    const linked = async () => Object.fromEntries((await chat.list()).map(({ title, pull: of }) => [title, of?.id]))
+    expect(await linked()).toEqual({ darin: pull, nachbar: undefined, haupt: undefined })
+    state.on = false
+    expect((await linked())['darin']).toBeUndefined()
+  })
+
+  it('halten die Liste nicht auf: Dauert es, gilt der letzte Stand weiter', async () => {
+    const { rows, chat, pull, places, clock } = await computer()
+    rows.push(at('darin', one, { worktree: one }))
+    clock.advance(20_000)
+    expect((await chat.list())[0]?.pull?.id).toBe(pull)
+    clock.advance(20_000)
+    places.mockReturnValue(new Promise(() => {}))
+    expect((await chat.list())[0]?.pull?.id).toBe(pull)
+  })
+
   it('zählen im Hauptordner nicht mit, was in einem Worktree darunter läuft', async () => {
     const { rows, place, chat, pull, clock } = await computer()
     clock.advance(10_000)
     rows.push(at('haupt', '/root/src'), at('eins', one), at('zehn', ten, { worktree: ten }))
-    place.mockResolvedValue({ value: { worktree: root, sessions: [] } })
+    place.mockResolvedValue({ value: { worktree: root, branch: 'csv', sessions: [] } })
     const { sessions } = (await chat.pulls.sessions(pull))!
     const list = await chat.list()
     expect(sessions.map((id) => list.find((row) => row.id === id)?.title)).toEqual(['haupt'])
@@ -131,11 +155,11 @@ describe('Laufende Sessions', () => {
     expect(answer).toEqual({ sessions: [], worktree: true, startIn })
     expect(JSON.stringify(answer)).not.toContain('/')
     clock.advance(10_000)
-    place.mockResolvedValue({ value: { worktree: null, sessions: [] } })
+    place.mockResolvedValue({ value: { worktree: null, branch: 'csv', sessions: [] } })
     expect(await chat.pulls.sessions(pull)).toEqual({ sessions: [], worktree: false })
     // Ein Ordner, den der Rechner nicht als Worktree dieses Projekts kennt, zählt nicht.
     clock.advance(10_000)
-    place.mockResolvedValue({ value: { worktree: '/fremd', sessions: [] } })
+    place.mockResolvedValue({ value: { worktree: '/fremd', branch: 'csv', sessions: [] } })
     expect(await chat.pulls.sessions(pull)).toEqual({ sessions: [], worktree: false })
     clock.advance(10_000)
     place.mockRejectedValue(new Error('kaputt'))
@@ -145,7 +169,7 @@ describe('Laufende Sessions', () => {
   it('erkennen den Worktree wie der Start, auch bei anderer Schreibweise des Ordners', async () => {
     const { chat, pull, place, startIn, clock } = await computer()
     clock.advance(10_000)
-    place.mockResolvedValue({ value: { worktree: one + '/', sessions: [] } })
+    place.mockResolvedValue({ value: { worktree: one + '/', branch: 'csv', sessions: [] } })
     expect(await chat.pulls.sessions(pull)).toEqual({ sessions: [], worktree: true, startIn })
   })
 
@@ -246,7 +270,7 @@ describe('lehnt ab, ohne Chat, Worktree oder Verknüpfung', () => {
       ({ place }) => {
         place.mockImplementation(async () => {
           allowed = false
-          return { value: { worktree: one, sessions: [] } }
+          return { value: { worktree: one, branch: 'csv', sessions: [] } }
         })
       },
       () => allowed
@@ -270,19 +294,42 @@ describe('lehnt ab, ohne Chat, Worktree oder Verknüpfung', () => {
     expect(await refused(({ state }) => void (state.on = false))).toEqual({ reason: 'no-pull' })
   })
 
-  it('ohne Worktree zu seinem Branch', async () => {
-    const none = refused(({ place }) => void place.mockResolvedValue({ value: { worktree: null, sessions: [] } }))
-    expect(await none).toEqual({ reason: 'no-worktree' })
+  it('ohne Worktree, wenn der Branch aus einem Fork kommt oder GitHub ihn nicht hergibt', async () => {
+    const without = (more: { fork?: true }, start: () => Promise<{ head: string } | undefined>) =>
+      refused(({ place, sources }) => {
+        place.mockResolvedValue({ value: { worktree: null, branch: 'csv', sessions: [], ...more } })
+        sources.branches = { advance: async () => true, pushed: async () => true, start }
+      })
+    const start = vi.fn(async () => ({ head: 'c0ffee' }))
+    expect(await without({ fork: true }, start)).toEqual({ reason: 'no-worktree' })
+    expect(start).not.toHaveBeenCalled()
+    expect(await without({}, async () => undefined)).toEqual({ reason: 'github' })
   })
 
   it('in einem Ordner, der kein Worktree dieses Projekts ist, und bei widersprüchlichen Angaben', async () => {
     const foreign = refused(
-      ({ place }) => void place.mockResolvedValue({ value: { worktree: '/fremd', sessions: [] } })
+      ({ place }) => void place.mockResolvedValue({ value: { worktree: '/fremd', branch: 'csv', sessions: [] } })
     )
     expect(await foreign).toEqual({ reason: 'worktree' })
     const conflict = refused(({ place }) => void place.mockResolvedValue({ reason: 'conflict' }))
     expect(await conflict).toEqual({ reason: 'worktree' })
   })
+})
+
+it.each([
+  ['von seinem Branch auf GitHub', { head: 'c0ffee' }, {}],
+  ['vom Branch, den es hier schon gibt', { head: 'c0ffee', existing: true, apart: true }, { existing: true }]
+] as const)('legt für einen Pull Request ohne Worktree einen an: %s', async (_name, found, more) => {
+  const { place, sources, begin, chat, pull, startIn, link, clock } = await computer()
+  place.mockResolvedValue({ value: { worktree: null, branch: 'csv', sessions: [] } })
+  sources.branches = { advance: async () => true, pushed: async () => true, start: async () => found }
+  const create = vi.fn<typeof sources.start.worktrees.create>(async () => ({ path: ten, branch: 'csv' }))
+  sources.start.worktrees.create = create
+  clock.advance(10_000)
+  expect(await chat.pulls.sessions(pull)).toEqual({ sessions: [], worktree: false, startIn })
+  expect(await begin()).toHaveProperty('row')
+  expect(create.mock.calls[0]![1].pull).toEqual({ branch: 'csv', head: 'c0ffee', ...more })
+  expect(link).toHaveBeenCalledOnce()
 })
 
 describe('über den Server', () => {

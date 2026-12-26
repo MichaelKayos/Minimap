@@ -1,6 +1,12 @@
 import type { RunMeter } from '../../../shared/sessions/native-meter'
 import * as v from 'valibot'
-import { actionId, subject, type NativeProfile, type tool } from '../../../shared/sessions/native-values'
+import {
+  actionId,
+  requestSubject,
+  subject,
+  type NativeProfile,
+  type tool
+} from '../../../shared/sessions/native-values'
 import { stripVTControlCharacters } from '../../../shared/terminal/vt-control'
 import { isInteractionsTool, SESSION_SERVER_PREFIX } from '../../../shared/agent-api/session-server'
 import { isSessionServerTool } from '../../../shared/agent-api/session-tools'
@@ -69,7 +75,7 @@ function reportServer({ mcp_servers, tools }: v.InferOutput<typeof initializatio
 }
 const call = v.object({ id: actionId, name: v.string(), input: v.optional(v.unknown()) })
 const file = v.object({ file_path: subject })
-const bash = v.object({ command: subject })
+const bash = v.object({ command: requestSubject })
 const search = v.object({ pattern: subject })
 const questions = v.object({ questions: v.array(v.object({ question: subject })) })
 const answer = v.object({
@@ -123,12 +129,13 @@ function expectedMode(mode: string | undefined, hooks: OutputHooks | undefined) 
   return mode === expected
 }
 
-type Described = Pick<Tool, 'action' | 'target' | 'exploration' | 'previewPath'> | undefined
+type Described = Pick<Tool, 'action' | 'target' | 'exploration' | 'previewPath'>
 
 /**
  * Exakter Befehl für den Vergleich mit der Freigabe. Datei- und Antwortinhalte bleiben bei der CLI.
  * Was ein Werkzeug der Agenten-API tut, prüft das Tor; hier zählt nur, dass es lief: der Name, denn Inhalte einer
- * Interaktion gehören nicht in den Verlauf der Werkzeuge.
+ * Interaktion gehören nicht in den Verlauf der Werkzeuge. Eine Eingabe, die Minimap nicht liest, steht mit dem Namen
+ * des Werkzeugs da: Die Freigabe lehnt sie ab (`decisions`), der Lauf geht weiter (remote-control/55).
  */
 function describeTool(name: string, input: unknown): Described {
   return isSessionServerTool(name) ? { action: 'other', target: name } : describe(name, input)
@@ -136,8 +143,7 @@ function describeTool(name: string, input: unknown): Described {
 function describe(name: string, input: unknown): Described {
   if (name === 'Bash') {
     const parsed = v.safeParse(bash, input)
-    if (parsed.success) return { action: 'command', target: parsed.output.command }
-    return
+    return { action: 'command', target: parsed.success ? parsed.output.command : name }
   }
   if (name === 'AskUserQuestion') {
     const parsed = v.safeParse(questions, input)
@@ -146,10 +152,10 @@ function describe(name: string, input: unknown): Described {
   if (name === 'Glob' || name === 'Grep') {
     const parsed = v.safeParse(search, input)
     if (parsed.success) return { action: 'read', exploration: 'search', target: parsed.output.pattern }
-    return
+    return { action: 'read', exploration: 'search', target: name }
   }
   const parsed = v.safeParse(file, input)
-  if (!parsed.success) return
+  if (!parsed.success) return { action: name === 'Read' ? 'read' : 'file', target: name }
   const target = parsed.output.file_path
   return name === 'Read'
     ? { action: 'read', exploration: 'read', target, previewPath: target }
@@ -217,7 +223,6 @@ export function activities(hooks: OutputHooks | undefined) {
     entries.set(id, entry)
     if (partial) return true
     const detail = describeTool(name, input)
-    if (!detail) return false
     if (entry.running) return entry.running.target === detail.target
     entry.running = {
       ...detail,

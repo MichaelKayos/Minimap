@@ -17,7 +17,10 @@ export const CAPABILITY_NAMES = [
   'design-studio.tabs',
   'pull-request-source',
   'pull-request-view',
-  'pull-request-sessions'
+  'pull-request-sessions',
+  'pull-request-handover',
+  'inbox-chats',
+  'agent-profiles'
 ] as const
 
 export type CapabilityName = (typeof CAPABILITY_NAMES)[number]
@@ -49,7 +52,13 @@ export const OFFERED_BY = {
   // Nur Kern: Titel, Diffs und Kommentare des Projekts gehen von hier an gekoppelte Handys (remote-control/12).
   'pull-request-view': 'core',
   // Nur Kern: Wer hier antwortet, bestimmt den Ordner einer vom Handy gestarteten Session (remote-control/13).
-  'pull-request-sessions': 'core'
+  'pull-request-sessions': 'core',
+  // Nur Kern: Danach arbeitet auf irgendeinem Rechner ein Agent ohne Aufsicht (remote-control/23).
+  'pull-request-handover': 'core',
+  // Nur Kern: Nachrichten des Projekts gehen von hier an gekoppelte Handys, und was von dort kommt, lässt Agenten arbeiten (remote-control/80).
+  'inbox-chats': 'core',
+  // Nur Kern: Bestimmt, mit welchen Rechten Agenten arbeiten (remote-control/81).
+  'agent-profiles': 'core'
 } as const satisfies Readonly<Record<CapabilityName, 'any' | 'core'>>
 
 /**
@@ -68,7 +77,10 @@ export const CAPABILITY_SIDES = {
   'design-studio.tabs': ['renderer'],
   'pull-request-source': ['main'],
   'pull-request-view': ['main'],
-  'pull-request-sessions': ['main']
+  'pull-request-sessions': ['main'],
+  'pull-request-handover': ['main'],
+  'inbox-chats': ['main'],
+  'agent-profiles': ['main']
 } as const satisfies Readonly<Record<CapabilityName, readonly ('main' | 'renderer')[]>>
 
 export const isCapabilityName = (name: string): name is CapabilityName =>

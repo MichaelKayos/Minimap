@@ -93,7 +93,16 @@ export const en: Messages = {
     tool: 'Run tool?',
     approve: 'Allow once',
     session: 'Allow for this session',
-    granted: { file: 'Edits allowed', tool: (name: string) => `${name} allowed` },
+    all: 'Allow everything',
+    more: 'More approvals',
+    askAgain: 'Ask again',
+    granted: {
+      all: 'Everything allowed',
+      file: 'Edits allowed',
+      tool: (name: string) => `${name} allowed`,
+      command: (command: string) => `“${command}” allowed`,
+      commands: (count: number) => `${count} commands allowed`
+    },
     deny: 'Decline',
     reply: 'Reply',
     waiting: 'Waiting for confirmation…',

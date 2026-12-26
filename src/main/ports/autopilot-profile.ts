@@ -1,4 +1,5 @@
 import type { AutopilotConfig } from '../../shared/autopilot/config'
+import type { HandedPull } from '../../shared/autopilot/handed-pull'
 import type { AutopilotMemory } from '../../shared/autopilot/watch'
 import type { AutopilotRun } from '../../shared/autopilot/runs'
 import type { AutopilotDecisionRuns } from './autopilot-decisions'
@@ -11,6 +12,9 @@ export interface AutopilotProfile {
     memory(root: string): AutopilotMemory
     saveConfig(root: string, value: AutopilotConfig): Failure
     saveMemory(root: string, value: AutopilotMemory): Failure
+    /** Beanspruchte Pull Requests (remote-control/24); `undefined`, wenn sie sich nicht lesen lassen. */
+    handed(root: string): HandedPull[] | undefined
+    saveHanded(root: string, value: HandedPull[]): Failure
   }
   runs: {
     runs(root: string): AutopilotRun[]

@@ -137,6 +137,8 @@ export interface AppParts {
    */
   claudeCalls(stored: StoredOverrides, programs?: CallPrograms): CliCalls
   github: GitHubClient
+  /** Übergebene Pull Requests für den Autopiloten (remote-control/24). */
+  handedPulls?: import('../ports/handed-pulls').HandedPulls | undefined
   /**
    * `calls`: der Startdienst aus `claudeCalls`; Codex und `agy` nehmen daraus den vorbereiteten Aufruf (cli-aufrufe/52),
    * Claude den des ersten Kontos.
@@ -191,6 +193,8 @@ export interface AppParts {
   agentApiServer?(appFiles: AppFiles): SessionServerCommand
   native: {
     remote?: import('../ports/remote-control').RemoteControl
+    /** Der Draft-PR einer Idee vom Handy (remote-control/22). */
+    ideaPublish?: import('../ports/idea-publish').IdeaPublish | undefined
     index?: NativeIndex
     inventory?: InventoryReader
     /** Repository und Gedächtnis des Arbeitsordners einer Session (native-agent-sessions/57). */

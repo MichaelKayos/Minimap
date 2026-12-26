@@ -9,7 +9,7 @@ import { randomUUID } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import * as v from 'valibot'
 import type { WorkContextRequest } from '../../ports/work-context-store'
-import { decideBinding, type CheckoutFacts } from '../../../shared/work-contexts/binding'
+import { decideBinding, isSameFolder, type CheckoutFacts } from '../../../shared/work-contexts/binding'
 import type { RelinkTarget } from '../../../shared/work-contexts/relink'
 import { transaction } from './work-context-schema'
 import { nextGeneration, refuse, rowOf } from './work-context-rows'
@@ -25,16 +25,40 @@ const knownCheckout =
   'SELECT c.checkoutId,c.projectId,c.path,c.folder,coalesce(c.anchor,p.anchor) AS anchor,' +
   'coalesce(c.anchorPath,p.anchorPath) AS anchorPath FROM checkouts c JOIN projects p USING(projectId) WHERE '
 
+/** Das Projekt am Anker der Fakten; `renumbered`, wenn sich seither nur die Nummer des Laufwerks änderte. */
+function projectAt(db: DatabaseSync, { anchor, anchorPath }: Known) {
+  const columns = 'SELECT projectId,anchor,anchorPath FROM projects WHERE '
+  const exact = rowOf(projectRow, db.prepare(columns + 'anchor=?').get(anchor))
+  if (exact) return { project: exact, renumbered: false }
+  const project = db
+    .prepare(columns + 'anchorPath=? ORDER BY created')
+    .all(anchorPath)
+    .map((row) => rowOf(projectRow, row))
+    .find((row) => row && isSameFolder(row.anchor, anchor))
+  return { project, renumbered: !!project }
+}
+
 /** Die gespeicherten Bindungen, die zu den Fakten passen könnten, und die Entscheidung darüber. */
 function decide(db: DatabaseSync, facts: Known) {
   const lookup = (where: string, value: string) => rowOf(checkoutRow, db.prepare(knownCheckout + where).get(value))
   const byPath = lookup('c.path=?', facts.path)
   const byFolder = lookup('c.folder=?', facts.folder)
-  const byAnchor = rowOf(
-    projectRow,
-    db.prepare('SELECT projectId,anchor,anchorPath FROM projects WHERE anchor=?').get(facts.anchor)
-  )
-  return { decision: decideBinding(facts, { byPath, byFolder, byAnchor }), involved: [byPath, byFolder, byAnchor] }
+  const { project: byAnchor, renumbered } = projectAt(db, facts)
+  return {
+    decision: decideBinding(facts, { byPath, byFolder, byAnchor }),
+    involved: [byPath, byFolder, byAnchor],
+    renumbered: {
+      project: renumbered ? byAnchor?.projectId : undefined,
+      checkout: !!byPath && (byPath.folder !== facts.folder || byPath.anchor !== facts.anchor)
+    }
+  }
+}
+
+/** Übernimmt die neue Nummer des Laufwerks in die erkannten Bindungen. */
+function renumber(db: DatabaseSync, facts: Known, { project, checkout }: ReturnType<typeof decide>['renumbered']) {
+  if (project) db.prepare('UPDATE projects SET anchor=? WHERE projectId=?').run(facts.anchor, project)
+  if (checkout)
+    db.prepare('UPDATE checkouts SET folder=?,anchor=? WHERE path=?').run(facts.folder, facts.anchor, facts.path)
 }
 
 const insertCheckout =
@@ -43,11 +67,12 @@ const insertCheckout =
 export function bind(db: DatabaseSync, { facts, at }: Op<'bind'>) {
   if (facts.kind === 'unreadable') return decideBinding(facts, {})
   return transaction(db, () => {
-    const { decision } = decide(db, facts)
+    const { decision, renumbered } = decide(db, facts)
     if (decision.kind === 'unclear') return decision
+    if (decision.kind !== 'known' || renumbered.project || renumbered.checkout) nextGeneration(db)
+    renumber(db, facts, renumbered)
     if (decision.kind === 'known')
       return { kind: 'bound', projectId: decision.projectId, checkoutId: decision.checkoutId }
-    nextGeneration(db)
     const projectId = decision.kind === 'join' ? decision.projectId : randomUUID()
     if (decision.kind === 'new')
       db.prepare('INSERT INTO projects VALUES(?,?,?,?,?)').run(

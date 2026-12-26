@@ -9,11 +9,13 @@ import {
   cwd,
   identifier,
   nativeReason,
+  type options,
   profile,
   nativeRequestId as requestId,
   runId,
   sequence,
   nativeSessionId as sessionId,
+  requestSubject,
   subject,
   threadId
 } from './native-values'
@@ -90,6 +92,21 @@ export function permittedNativeProfiles({ profiles, features }: NativeCapabiliti
   })
 }
 
+/** Ob ein Auftrag mit diesem Profil von selbst folgen darf: Er liest nur, oder jede Aktion fragt einzeln (Entscheidung 15). */
+export function followsAlone(kind: v.InferOutput<typeof profile>): boolean {
+  return kind === 'read-only' || kind === 'approval'
+}
+
+/**
+ * Womit ein neuer Chat beginnt (remote-control, Entscheidung 13): „Erst fragen“, wo der Anbieter Befehle einzeln
+ * freigeben lässt, sonst „Mit Dateifreigabe“, sonst „Nur lesen“.
+ */
+export function askingProfile(data: NativeCapabilities): Pick<v.InferOutput<typeof options>, 'profile' | 'shell'> {
+  if (!permittedNativeProfiles(data).includes('approval')) return { profile: 'read-only' }
+  if (data.features['command-approval'] !== 'confirmed') return { profile: 'approval' }
+  return { profile: 'approval', shell: true }
+}
+
 export const nativeOpen = v.strictObject({ sessionId, accountId, cwd })
 export type NativeOpen = v.InferOutput<typeof nativeOpen>
 /**
@@ -145,7 +162,7 @@ export type NativeSteer = v.InferOutput<typeof nativeSteer>
 export const nativeStart = v.strictObject({ ...nativeInterrupt.entries, config, contents, ...nativeMessage })
 export type NativeStart = v.InferOutput<typeof nativeStart>
 
-const target = { ...nativeInterrupt.entries, requestId, actionId, subject }
+const target = { ...nativeInterrupt.entries, requestId, actionId, subject: requestSubject }
 const replied = v.strictObject({ ...target, decision: v.literal('reply'), text: subject })
 const decided = v.strictObject({ ...target, decision: v.picklist(['approve', 'deny']) })
 /**

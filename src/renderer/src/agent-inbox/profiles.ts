@@ -5,14 +5,11 @@ import { profileIdSchema, type AgentProfile, type ProfileProvider } from '../../
 import type { InboxGrant } from '../../../shared/agent-inbox/access'
 import { presetRights, profilePresets, type ProfilePreset } from '../../../shared/agent-inbox/profile-presets'
 import {
-  inboxCapabilities,
-  inboxProfileEfforts,
   inboxProfileId,
-  inboxProfileModels,
   type InboxProfileFields,
   type InboxProfileWrite
 } from '../../../shared/agent-inbox/profile-edit'
-import { modelAliases, models } from '../../../shared/new-session'
+import { editableProfile, modelChoice, namesOwnModels } from '../../../shared/agent-inbox/profile-fields'
 import { FILE_REASONS, fileReasonText } from '../../../shared/file-problem'
 import type { Messages } from '../../../shared/i18n'
 import type { inboxProfile } from '../../../shared/i18n/de/inboxProfile'
@@ -26,14 +23,6 @@ type ProfileMessages = Messages & { inboxProfile: InboxProfileTexts }
 const fileReason = v.picklist(FILE_REASONS)
 
 export type ProfileDialog = { kind: 'list' } | { kind: 'new' } | { kind: 'edit'; id: string; version: string }
-
-function modelChoice(value: string | undefined): (typeof inboxProfileModels)[number] {
-  return (
-    inboxProfileModels.find((model) => model === value) ??
-    models.find((model) => modelAliases[model].model === value) ??
-    'default'
-  )
-}
 
 /** Der Name des Anbieters, wie ihn Profil, Verzeichnis und Zustelldetails zeigen. */
 export function providerName(provider: ProfileProvider | undefined, t: Messages): string {
@@ -61,49 +50,9 @@ export function providerLimits(
   return capabilityProfile === 'full' ? [codexLimits.readsOutside, codexLimits.silentSandbox] : [noPdf]
 }
 
-/** Die Rechte, die der Anbieter hat: Ollama kennt keine eigenen Regeln, darum kein `full` (agent-inbox/61). */
-export const offeredCapabilities = (provider: ProfileProvider | undefined) =>
-  inboxCapabilities.filter((capability) => provider !== 'ollama' || capability !== 'full')
-
-/** Der Aufwand zur Wahl; ein lokales Modell denkt oder denkt nicht. */
-export const offeredEfforts = (provider: ProfileProvider | undefined) =>
-  inboxProfileEfforts.filter((effort) => provider !== 'ollama' || effort === 'default' || effort === 'high')
-
-const ownModels = (provider: ProfileProvider | undefined) =>
-  provider === 'codex' || provider === 'gemini' || provider === 'ollama'
-
 /** Das Modell als Wort; die übrigen Anbieter nennen ihre Modelle selbst. */
 export function modelName({ provider, model }: Pick<AgentProfile, 'provider' | 'model'>, t: ProfileMessages): string {
-  return ownModels(provider) && model && model !== 'default' ? model : t.inboxProfile.models[modelChoice(model)]
-}
-
-export function editableProfile(profile?: AgentProfile, repairId?: string): InboxProfileFields {
-  if (!profile)
-    return {
-      provider: 'claude-code',
-      capabilities: [],
-      name: repairId ?? '',
-      description: '',
-      body: '',
-      model: 'default',
-      effort: 'default',
-      activation: repairId ? 'disabled' : 'manual',
-      capabilityProfile: 'read-only',
-      allowedTargets: ['human:owner']
-    }
-  return {
-    provider: profile.provider ?? 'claude-code',
-    capabilities: profile.capabilities ?? [],
-    name: profile.name,
-    description: profile.description ?? '',
-    body: profile.body ?? '',
-    model: ownModels(profile.provider) ? (profile.model ?? 'default') : modelChoice(profile.model),
-    effort: inboxProfileEfforts.find((e) => e === profile.effort) ?? 'default',
-    template: profile.template,
-    activation: profile.activation,
-    capabilityProfile: profile.capabilityProfile,
-    allowedTargets: profile.allowedTargets.filter((target) => target !== 'agent:' + profile.id)
-  }
+  return namesOwnModels(provider) && model && model !== 'default' ? model : t.inboxProfile.models[modelChoice(model)]
 }
 
 export function profileProblem(reason: InboxDiagnostic['reason'], texts: ProfileMessages): string {

@@ -134,7 +134,7 @@ describe('Formular', () => {
   it('geht nach einem Verbindungsabriss von selbst weiter, mit Auswahl und demselben Aufruf', async () => {
     narrow()
     computer.starts.push('lost', { row })
-    computer.views.set('neu', { sequence: 1, status: 'running', turns: [], writable: false })
+    computer.views.set('neu', { sequence: 1, status: 'running', writable: false })
     const page = await source()
     await click(page, action)
     await page.findAll('[type="checkbox"]')[2]!.trigger('change')
@@ -167,7 +167,7 @@ describe('Formular', () => {
 
   it('schickt nur Kennung und Teile und öffnet danach den neuen Chat', async () => {
     computer.starts.push('pending', { row })
-    computer.views.set('neu', { sequence: 1, status: 'running', turns: [], writable: false })
+    computer.views.set('neu', { sequence: 1, status: 'running', writable: false })
     const page = await source({ status: 'running' })
     await click(page, action)
     await page.findAll('[type="checkbox"]')[2]!.trigger('change')
@@ -186,7 +186,7 @@ describe('Formular', () => {
       source: { session: SOURCE, parts: { ask: true, latest: true, files: true } }
     })
     expect(JSON.stringify(computer.sent)).not.toContain('Geheimer Verlauf')
-    expect(page.get('article h1').text()).toBe('Bau den Filter')
+    expect(page.get('.view h1').text()).toBe('Bau den Filter')
   })
 
   it.each([
@@ -206,17 +206,16 @@ describe('Formular', () => {
     expect(field(page, 'Berechtigungen').element.value).toBe('read-only')
   })
 
-  it('führt zurück zur Session und hält Auftrag und Grund von „Neue Session“ getrennt', async () => {
+  it('führt zurück zur Session und hält Auftrag und Grund einer neuen Session getrennt', async () => {
     computer.starts.push({ reason: 'busy' })
     const page = await source()
     await click(page, action)
     await submit(page)
     await page.get('.back').trigger('click')
     await settle()
-    expect(page.get('article h1').text()).toBe('Tabelle bauen')
+    expect(page.get('.view h1').text()).toBe('Tabelle bauen')
     await page.get('.back').trigger('click')
-    await click(page, 'Neue Session')
-    expect(page.get('.view h1').text()).toBe('Neue Session')
+    await settle()
     expect(page.get('textarea').element.value).toBe('')
     expect(page.find('[role="alert"]').exists()).toBe(false)
   })

@@ -1,3 +1,4 @@
+import { openRequests } from '../../shared/sessions/native-session'
 import { createHash } from 'node:crypto'
 import type { ChangeFile, ChangeQuery } from '../../shared/sessions/native-changes'
 import type { TeamMember, TeamEvidence } from '../../shared/sessions/native-team'
@@ -85,7 +86,7 @@ export function member(entry: NativeEntry): TeamMember | undefined {
     cwd: entry.cwd,
     title: entry.title ?? '',
     state: link.failure ? 'failed' : 'unknown',
-    pending: active?.pending.length ?? 0,
+    pending: active ? openRequests(active).length : 0,
     activity: '',
     result: '',
     partial: false,
@@ -94,7 +95,7 @@ export function member(entry: NativeEntry): TeamMember | undefined {
   if (link.failure) info.failure = link.failure
   if (active) {
     info.runId = active.runId
-    info.state = active.pending.length ? 'waiting' : 'running'
+    info.state = openRequests(active).length ? 'waiting' : 'running'
   }
   summarize(turn?.events ?? [], info)
   return info

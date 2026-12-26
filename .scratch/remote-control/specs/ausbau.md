@@ -20,7 +20,7 @@ Vom Nutzer am 24.12.2026 mit dem [Clickdummy](../prototype/ausbau/README.md) ang
 1. **Umfang der Liste:** Auch Sessions aus Projekten, die in keinem Fenster offen sind, stehen darin, nur lesbar. Heute fehlen sie.
 2. **Nur lesen:** Voller Verlauf statt letzter Nachrichten, die offene Frage mit ihren Antworten, kein gesperrtes Feld. Am unteren Rand stehen Grund und Ausweg „In neuem Chat fortsetzen“. Die externe Session läuft unberührt weiter; läuft sie gerade, arbeitet der neue Chat in einem eigenen Worktree.
 3. **Rechte:** „Sessions starten“ ist ein eigenes Recht je Gerät, anfangs aus, vergeben am Rechner wie heute die Freigaben.
-4. **Berechtigungen beim Start:** nur „Nur lesen“ und „Mit Freigabe“. „Arbeitsordner freigeben“ und „Ohne Rückfragen“ bleiben am Rechner.
+4. **Berechtigungen beim Start:** nur „Nur lesen“ und „Mit Freigabe“. „Arbeitsordner freigeben“ und „Ohne Rückfragen“ bleiben am Rechner. Ergänzt um „Erst fragen“ (Befehle mit Rückfrage), siehe [Entscheidung 14](idee-bis-pr.md).
 5. **Pull Requests:** lesen und eine Session dazu starten. Kein Merge, keine Freigabe, kein Kommentar vom Handy.
 6. **Gestaltung:** Die Handyseite nutzt Tokens, Texte und Komponenten der App statt eigener Farben. Technisch heißt das: ein gebautes Vue-Bündel statt der Zeichenkette in `src/main/adapters/remote-control/page.ts`. Der Zuschnitt des Bündels ist offen.
 

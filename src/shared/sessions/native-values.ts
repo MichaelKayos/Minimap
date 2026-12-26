@@ -12,6 +12,11 @@ export const providerId = v.pipe(identifier, v.brand('NativeProviderId'))
 export const accountId = v.pipe(identifier, v.brand('NativeAccountId'))
 export const threadId = v.pipe(identifier, v.brand('NativeThreadId'))
 export const subject = v.pipe(v.string(), v.nonEmpty(), v.maxLength(4096))
+/**
+ * Worum eine Anfrage geht und was ein Werkzeug tut: auch ein ganzer Befehl, der eine Datei schreibt
+ * (remote-control/55). Gekürzt wird nie, denn der Nutzer erlaubt genau diesen Text.
+ */
+export const requestSubject = v.pipe(v.string(), v.nonEmpty(), v.maxLength(65536))
 export const cwd = v.pipe(subject, v.regex(/^(?:[A-Za-z]:[\\/]|\/|\\\\)/), v.brand('AbsolutePath'))
 export const profile = v.picklist(['read-only', 'approval', 'workspace', 'full'])
 export type NativeProfile = v.InferOutput<typeof profile>
@@ -50,7 +55,7 @@ export const tool = v.strictObject({
   previewPath: v.optional(subject),
   previous: v.optional(subject),
   action: v.picklist(['command', 'file', 'read', 'other']),
-  target: v.optional(subject),
+  target: v.optional(requestSubject),
   cwd: v.optional(cwd),
   change: v.optional(v.picklist(['renamed', 'deleted'])),
   status: v.picklist(['running', 'declined', 'completed', 'failed', 'unknown', 'skipped', 'interrupted']),

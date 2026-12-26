@@ -4,7 +4,7 @@ import type { NativePublish } from '../../ports/native-index'
 import type { NativeReply } from '../../ports/native-agent-provider'
 import type { HostPlatform } from '../../ports/host-platform'
 import { inspect, type PublishView, type GitCall } from './publish-status'
-import { git, ready } from './publish-access'
+import { git, pushCommit, ready } from './publish-access'
 import { confirmedCommit } from './confirmed-commit'
 import type { GitHubClient } from '../../ports/github-client'
 
@@ -37,25 +37,7 @@ async function commit(
 async function push(run: GitCall, view: PublishView): Promise<NativeReply<GitPublishOutcome>> {
   const { cwd, head, branch } = view.status
   if (!view.destination) return unsupported
-  const reply = await run(cwd, [
-    '-c',
-    'credential.interactive=false',
-    '-c',
-    'push.autoSetupRemote=false',
-    '-c',
-    'protocol.allow=never',
-    '-c',
-    'protocol.https.allow=always',
-    '-c',
-    'protocol.ssh.allow=always',
-    'push',
-    '--porcelain',
-    '--no-follow-tags',
-    '--recurse-submodules=no',
-    '--',
-    view.destination,
-    head + ':refs/heads/' + branch
-  ])
+  const reply = await pushCommit(run, cwd, { url: view.destination, head, branch })
   return reply === undefined ? failed : { value: { action: 'push' } }
 }
 

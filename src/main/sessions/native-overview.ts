@@ -1,10 +1,12 @@
 import type { AbsolutePath, SessionId } from '../../shared/brands'
+import type { IdeaPull } from '../../shared/sessions/native-idea'
 import type { Session, SessionList } from '../../shared/session'
 import { nativeStatus, type NativeEvent, type NativeSnapshot } from '../../shared/sessions/native-session'
 import { isAccountStop, type AccountStop } from '../../shared/cli-calls/types'
 import { nativeName } from '../../shared/sessions/native-name'
 import type { NativeReply } from '../ports/native-agent-provider'
 import type { NativeEntry } from './native-store'
+import { originsOf } from './native-branches'
 import { createStateSource } from '../page/state-source'
 import type { NativeReason } from '../../shared/sessions/native-values'
 
@@ -74,6 +76,12 @@ function summary(entry: NativeEntry, accountNumber: number, held: Held): Session
   }
 }
 
+/** Woraus die Session abzweigte oder zusammengeführt wurde (remote-control/72). */
+function originIn(entry: NativeEntry): Pick<Session, 'origins'> {
+  const origins = originsOf(entry).map(({ sessionId }) => sessionId)
+  return origins.length ? { origins } : {}
+}
+
 function hasDraft({ draft }: NativeEntry) {
   return (
     !!draft &&
@@ -124,11 +132,11 @@ export function nativeOverview(
   function list(root: AbsolutePath): Overview {
     const read = entries()
     if ('reason' in read) return { revision, sessions: [], unavailable: true, reason: read.reason }
+    const own = read.value.filter((item) => item.environment === root)
     return {
       revision,
-      sessions: read.value
-        .filter((item) => item.environment === root)
-        .map(summarize)
+      sessions: own
+        .map((entry) => ({ ...summarize(entry), ...originIn(entry) }))
         .sort((a, b) => b.lastActivity - a.lastActivity)
     }
   }
@@ -191,17 +199,26 @@ export function nativeOverview(
       }
     })
   }
-  function rename(root: AbsolutePath, id: SessionId, title: string): NativeReply<true> {
+  /** Ändert die Angaben einer Session und sichert sie; misslingt das, gilt wieder, was vorher war. */
+  function edit(
+    root: AbsolutePath,
+    id: SessionId,
+    part: (entry: NativeEntry) => Partial<Pick<NativeEntry, 'title' | 'idea'>>
+  ): NativeReply<true> {
     const read = entries()
     if ('reason' in read) return read
     const item = read.value.find((entry) => entry.environment === root && entry.conversation.snapshot.sessionId === id)
     if (!item) return { reason: 'missing' }
-    const before = item.title
-    item.title = title.trim()
+    const { title, idea } = item
+    Object.assign(item, part(item))
     const result = save()
-    if ('reason' in result) item.title = before
+    if ('reason' in result) Object.assign(item, { title, idea })
     else changed(root)
     return result
   }
-  return { list, roots, active, follow, onChanged, changed, rename, tracked, loginChanged }
+  const rename = (root: AbsolutePath, id: SessionId, title: string) => edit(root, id, () => ({ title: title.trim() }))
+  /** Merkt sich den Draft-PR einer Idee (remote-control/22). */
+  const linkPull = (root: AbsolutePath, id: SessionId, pull: IdeaPull) =>
+    edit(root, id, ({ idea }) => (idea ? { idea: { ...idea, pull } } : {}))
+  return { list, roots, active, follow, onChanged, changed, rename, linkPull, tracked, loginChanged }
 }

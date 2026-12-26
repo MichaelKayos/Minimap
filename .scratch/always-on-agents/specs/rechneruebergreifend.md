@@ -31,7 +31,7 @@ Auf einem Rechner entstehen Features und Tickets bis zur Übergabe an den Autopi
 
 ### Holen und Vorspulen
 
-- **Ausgecheckter Branch** (Q88): Der Wächter arbeitet auf dem Branch, der im Ordner ausgecheckt ist; kein Wechsel. Zwei PR-Branches brauchen zwei Ordner.
+- **Ausgecheckter Branch** (Q88): Der Wächter arbeitet auf dem Branch, der im Ordner ausgecheckt ist; kein Wechsel. Zwei PR-Branches brauchen zwei Ordner. Ausnahme seit [remote-control/24](../../remote-control/issues/24-autopilot-findet-draft-pr.md): Ein Draft-PR mit dem Label `autopilot` läuft unabhängig davon in einem eigenen Worktree.
 - **Holen und Vorspulen** (Q89, Ausnahme zu ADR 0017, 0022, 0025; [ADR 0029](../../../docs/adr/0029-der-autopilot-holt-und-spult-vor.md)): Nur wenn der Autopilot an ist und lokal ein Intervall eingestellt ist (ab Werk aus, eingeschaltet 5 Minuten), holt Minimap (`fetch`) und spult den Hauptordner vor (`merge --ff-only` auf den Upstream). Nie Merge, Rebase oder Stash. Ist der Hauptordner geändert oder auseinandergelaufen, hält das Vorspulen an mit dem Grund als Wort (*auseinandergelaufen*, *ungespeicherte Änderungen*); der Autopilot arbeitet auf dem letzten Stand weiter.
 - **Holen vor dem Abholen** (Q94, Q107): Vor jedem Abholen holt der Wächter, auch ohne eingestelltes Intervall. Scheitert das, holt er nichts und zeigt „Autopilot · offline“; beim nächsten Versuch neu. Laufendes bleibt unberührt.
 - **Ohne Upstream wie bisher** (Q113, schränkt Q89 und Q107 ein): Hat der ausgecheckte Branch keinen Upstream (kein Remote oder kein verknüpfter Branch), entfallen Holen und Remote-Anspruch; der Wächter holt ab wie bisher. Ein eingetragener, aber unerreichbarer Remote bleibt *offline*.

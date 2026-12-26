@@ -24,6 +24,8 @@ import { createAppInbox } from './parts'
 import { inboxAgentChats } from './agent-chats'
 import { inboxHandover } from './handover'
 import { serveInboxOverHttp } from './http'
+import { phoneAgents } from './phone-agents'
+import { phoneChats } from './phone-chats'
 import type { McpEndpoint } from '../../../mcp-endpoint'
 import type { Settings } from '../../../settings'
 import type { Prompts } from '../../../prompts'
@@ -300,7 +302,17 @@ function provideInbox(core: InboxCore, scope: PluginScope<typeof inboxWithContra
   })
   // Die Zustellung des Workflows meldet ihr Gespräch als `from: 'workflow'` (architecture/127).
   const messageDelivery = inboxMessageDelivery(services.inboxWriter, events.workflowDelivery)
-  return { ...services, inboxBackground, contributions, reviewThreads, messageDelivery }
+  // Unterhaltungen und Agenten für *Remote Control* (remote-control/80, 81), ohne Fenster.
+  const sources = { coordinator: inboxCoordinator, model: services.inbox }
+  const inboxChats = phoneChats({
+    ...sources,
+    writer: services.inboxWriter,
+    delivery: inboxDelivery,
+    autopilot: services.autopilotInbox,
+    inboxProfile: core.inboxProfile
+  })
+  const agentProfiles = phoneAgents({ ...sources, files: core.files, access: services.inboxAccess })
+  return { ...services, inboxBackground, contributions, reviewThreads, messageDelivery, inboxChats, agentProfiles }
 }
 
 export const inboxMain = defineMainPlugin(inboxWithContract, {
@@ -379,7 +391,9 @@ export const inboxMain = defineMainPlugin(inboxWithContract, {
   // Die Fähigkeiten aus den Daten; der Stellvertreter startet die Inbox beim ersten Aufruf (erweiterungen/26).
   capabilities: {
     'message-delivery': ({ provided }) => provided.messageDelivery,
-    'review-threads': ({ provided }) => provided.reviewThreads
+    'review-threads': ({ provided }) => provided.reviewThreads,
+    'inbox-chats': ({ provided }) => provided.inboxChats,
+    'agent-profiles': ({ provided }) => provided.agentProfiles
   },
   // Vor dem Start liest die Startseite nur die Sessions aus den Journalen; die Inbox startet dafür nicht.
   idle: { ownSessions: (core) => idleSessions(core.ports.inboxJournal(core.appFiles.file), core.log) }

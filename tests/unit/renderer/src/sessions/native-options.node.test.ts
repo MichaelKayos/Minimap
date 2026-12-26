@@ -3,6 +3,8 @@ import { m } from '@src/renderer/src/composables/use-i18n'
 import {
   accessOf,
   canApprove,
+  firstOptions,
+  nextOptions,
   permissionItems,
   selectModel,
   sessionModel,
@@ -53,6 +55,45 @@ it('sperrt Freigaben ohne bestätigte Grenzen und getrennte Anfragen', () => {
   }
   expect(canApprove(data)).toBe(false)
   expect(canApprove({ ...data, features: { ...data.features, 'command-approval': 'confirmed' } })).toBe(true)
+})
+
+describe('Vorgabe eines neuen Chats (remote-control, Entscheidung 13)', () => {
+  const able = (
+    commands: 'confirmed' | 'unsupported',
+    profiles: NativeCapabilities['profiles']
+  ): NativeCapabilities => ({
+    version: '1',
+    models: [model],
+    profiles,
+    features: {
+      stream: 'confirmed',
+      sandbox: 'confirmed',
+      'file-approval': 'confirmed',
+      'command-approval': commands
+    }
+  })
+
+  it('fragt vor Dateien und Befehlen, sonst nur vor Dateien, sonst liest er nur', () => {
+    expect(firstOptions(able('confirmed', ['read-only', 'approval', 'full']))).toEqual({
+      model: 'g2',
+      effort: 'high',
+      profile: 'approval',
+      shell: true
+    })
+    const files = firstOptions(able('unsupported', ['read-only', 'approval']))
+    expect(files).toEqual({ model: 'g2', effort: 'high', profile: 'approval' })
+    expect(firstOptions(able('confirmed', ['read-only']))).toMatchObject({ profile: 'read-only' })
+  })
+
+  it('behält eine getroffene Wahl und nimmt nie ein Profil ohne Einzelfreigabe mit', () => {
+    const data = able('confirmed', ['read-only', 'approval', 'full'])
+    const chosen = { model: 'g2', effort: null }
+    expect(nextOptions(data, { ...chosen, profile: 'read-only' })).not.toHaveProperty('shell')
+    expect(nextOptions(data, { ...chosen, profile: 'approval' })).not.toHaveProperty('shell')
+    expect(nextOptions(data, { ...chosen, profile: 'approval', shell: true })).toHaveProperty('shell', true)
+    expect(nextOptions(data, { ...chosen, profile: 'full' })).toMatchObject({ profile: 'read-only' })
+    expect(nextOptions(data)).toMatchObject({ profile: 'read-only' })
+  })
 })
 
 describe('Zugriff einer nativen Session (infrastructure/27)', () => {

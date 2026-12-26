@@ -25,6 +25,7 @@ import NativeManagement from './NativeManagement.vue'
 import NativeActionDialog from './NativeActionDialog.vue'
 import { usePaneHandle } from '../../composables/use-pane-handle'
 import NativeChatIdentity from './NativeChatIdentity.vue'
+import NativeChatOrigin from './NativeChatOrigin.vue'
 
 import type { SessionStatus } from '../../../../shared/session'
 import type { NativeSnapshot } from '../../../../shared/sessions/native-session'
@@ -87,6 +88,7 @@ function choose(command: NativePaneCommand, trigger: HTMLElement | null) {
 <template>
   <header v-bind="handle" :class="{ active: highlighted }" @contextmenu="menu?.openAt($event)">
     <NativeChatIdentity :session-id="sessionId" :title="title" :status="status" :provider-id="snapshot?.providerId" />
+    <NativeChatOrigin :session="session" />
     <slot />
     <NativeContext
       v-if="snapshot"

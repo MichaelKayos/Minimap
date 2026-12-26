@@ -1,3 +1,4 @@
+import { openRequests } from '../../shared/sessions/native-session'
 import type { AbsolutePath } from '../../shared/brands'
 import type { AutomationReport, AutomationConfig } from '../../shared/sessions/native-automation'
 import type { NativeReply } from '../ports/native-agent-provider'
@@ -106,7 +107,7 @@ export function progress(sessions: NativeSessions, row: StoredAutomation, run: A
   if (last?.kind === 'failed') return { ...run, state: 'failed', reason: last.reason }
   if (last?.kind === 'interrupted') return { ...run, state: 'failed', reason: 'canceled' }
   if (snapshot.phase !== 'active' || task !== entry.conversation.history.at(-1)) return uncertain
-  return { ...run, state: snapshot.pending.length ? 'waiting' : 'running' }
+  return { ...run, state: openRequests(snapshot).length ? 'waiting' : 'running' }
 }
 
 async function agent(

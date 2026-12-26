@@ -167,6 +167,10 @@ export function excluded({
   )
 }
 
+/** An, nicht angehalten, und das Konto lässt einen Start zu. */
+const mayStart = ({ config, memory, limitReading, account }: WatchFacts): boolean =>
+  config.on && !memory.paused && !memory.limit && !limitReading && !account
+
 /**
  * Die Tickets, die der Wächter starten könnte, wären genug Plätze frei, vorn
  * zuerst: abholbare, die er nicht ausnimmt. Keine, wenn er
@@ -175,9 +179,8 @@ export function excluded({
  * nichts zu holen hat, startet nichts: kein Modellaufruf (Q28).
  */
 export function startable(facts: WatchFacts): string[] {
-  const { queue, config, memory } = facts
-  if (memory.limit || facts.limitReading || facts.account) return []
-  if (queue.waitingReview || !config.on || memory.paused || queue.trigger.kind === 'none') return []
+  const { queue } = facts
+  if (!mayStart(facts) || queue.waitingReview || queue.trigger.kind === 'none') return []
   const skip = excluded(facts)
   return queue.pickable.map(({ ticket }) => ticket.path).filter((path) => !skip.has(path))
 }
@@ -190,6 +193,9 @@ export const freeSlots = (
 
 /** Die Tickets, die der Wächter jetzt startet: `startable`, bis die Gleichzeitigkeit erreicht ist (Q8). */
 export const ticketsToStart = (facts: WatchFacts): string[] => startable(facts).slice(0, freeSlots(facts.config, facts))
+
+/** Ob ein übergebener Pull Request beginnen darf (remote-control/24): ein Platz ist frei, und nichts hält den Wächter an. */
+export const slotFree = (facts: WatchFacts): boolean => mayStart(facts) && freeSlots(facts.config, facts) > 0
 
 /** Steht das Ticket in der Liste? Wahlweise nur mit diesem Grund. */
 const has = (

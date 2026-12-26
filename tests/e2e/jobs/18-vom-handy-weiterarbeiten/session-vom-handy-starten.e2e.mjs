@@ -25,9 +25,9 @@ nordlicht(({ restartAndOpenProject }) => {
     useStartState()
 
     // 1. Umgebung öffnen, „Remote Control aktivieren“ → Adresse und Zugangscode im Bedienfeld.
-    // 2. Adresse auf dem Handy öffnen, Code eingeben → die laufenden Sessions; am Rechner steht das Gerät.
-    // 3. „Neue Session“ auf dem Handy → „Gerät nicht freigeschaltet“, kein „Senden“.
-    // 4. „Sessions starten erlauben“ am Rechner → das Eingabefeld auf dem Handy, ohne Neuladen.
+    // 2. Adresse auf dem Handy öffnen, Code eingeben → der Reiter „Chats“ mit den laufenden Sessions; am Rechner steht das Gerät.
+    // 3. Ohne Recht → unter den Chats kein Eingabefeld und kein „Senden“.
+    // 4. „Sessions starten erlauben“ am Rechner → das Eingabefeld unter den Chats, ohne Neuladen.
     // 5. Auftrag, „Senden“ → die Antwort auf dem Handy.
     // 6. Session am Rechner öffnen → derselbe Auftrag und dieselbe Antwort; die Handyseite meldete keinen Fehler.
     // 7. „Entfernen“ am Rechner → das Handy fragt nach dem Code, die Antwort ist fort, keine Kopplung auf der Platte.
@@ -41,15 +41,14 @@ nordlicht(({ restartAndOpenProject }) => {
 
       const phone = await test.step('Adresse auf dem Handy öffnen, Code eingeben: die laufenden Sessions', async () => {
         const paired = await pairPhone(share)
-        await expect(byRole('heading', 'Sessions', paired.page)).toBeVisible()
+        await expect(byRole('heading', 'Chats', paired.page)).toBeVisible()
         await expect(byRole('button', new RegExp(sessionTitles.review), paired.page)).toBeVisible()
         await expect(panel()).toContainText('Gekoppelte Geräte')
         return paired
       })
 
-      await test.step('„Neue Session“ ohne Recht: „Gerät nicht freigeschaltet“', async () => {
-        await byRole('button', 'Neue Session', phone.page).click()
-        await expect(phone.page.getByText('Gerät nicht freigeschaltet')).toBeVisible()
+      await test.step('Ohne Recht: kein Eingabefeld unter den Chats', async () => {
+        await expect(byRole('textbox', 'Auftrag', phone.page)).not.toBeAttached()
         await expect(byRole('button', 'Senden', phone.page)).not.toBeAttached()
       })
 
@@ -61,7 +60,8 @@ nordlicht(({ restartAndOpenProject }) => {
       await test.step('Auftrag, „Senden“: die Antwort steht auf dem Handy', async () => {
         await byRole('textbox', 'Auftrag', phone.page).fill(order)
         await byRole('button', 'Senden', phone.page).click()
-        await expect(phone.page.getByText(answer)).toBeVisible()
+        // Dieselbe Antwort steht noch einmal in der Ansage für Bildschirmleser.
+        await expect(phone.page.getByText(answer).first()).toBeVisible()
       })
 
       await test.step('Dieselbe Session steht am Rechner ohne Neuladen und zeigt dieselbe Antwort', async () => {

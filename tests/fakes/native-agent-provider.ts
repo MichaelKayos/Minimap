@@ -52,7 +52,9 @@ export function fakeNativeProvider(
   function open(input: NativeOpen | NativeResume, emit: Emit): NativeReply<NativeSnapshot> {
     if (connection.state !== 'ready') return { reason: 'signed-out' }
     if (input.accountId !== account) return { reason: 'wrong-account' }
-    if (conversations.has(input.sessionId)) return { reason: 'busy' }
+    // Nach einem Abriss ist das Gespräch frei wie beim Claude-Adapter (remote-control/55).
+    const known = conversations.get(input.sessionId)
+    if (known && known.state.phase !== 'ended') return { reason: 'busy' }
     const binding = 'threadId' in input ? input : { threadId: 'thread-' + input.sessionId, sequence: 0, lastRun: null }
     const { threadId, sequence, lastRun } = binding
     const state = v.parse(nativeSnapshot, {
@@ -203,7 +205,7 @@ export function fakeNativeProvider(
       const conversation = conversations.get(sessionId)
       if (!conversation) return { reason: 'wrong-session' }
       conversations.delete(sessionId)
-      send(conversation, { kind: 'closed' })
+      if (conversation.state.phase !== 'ended') send(conversation, { kind: 'closed' })
       return { value: true }
     }
   }

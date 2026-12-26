@@ -89,6 +89,11 @@ export function useConversation(sessionId: SessionId, observed: (event?: NativeE
     }
     return true
   }
+  /** „Alles erlauben“ und „Wieder fragen“ stehen in keinem Ereignis: Meldet der Hauptprozess einen Stand, gelten seine. */
+  async function readGrants() {
+    const result = await api.native.snapshot(sessionId).catch(() => undefined)
+    if (result && 'value' in result && !disposed) grants.value = result.value.grants ?? []
+  }
   async function sync(after?: number) {
     if (loading || disposed) return
     loading = true
@@ -115,6 +120,7 @@ export function useConversation(sessionId: SessionId, observed: (event?: NativeE
     if (!disposed && state.sequence >= revision()) {
       observed()
       snapshot.value = state
+      void readGrants()
     }
   })
   onScopeDispose(() => {

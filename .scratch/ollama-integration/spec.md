@@ -26,7 +26,7 @@ Entwicklerinnen und Entwickler, die mit lokalen Modellen arbeiten wollen, ohne C
 
 - **G1 · Session-Art:** nur nativer Chat. Kein Terminal, weil es keine Agenten-CLI gibt. Agent-Inbox und Autopilot (`AgentTurns`) folgen später in einem eigenen Ticket.
 - **G2 · Werkzeuge der ersten Fassung:** Datei lesen, Ordner auflisten, suchen (ripgrep), Datei schreiben und bearbeiten. Die Shell kommt in einem eigenen Folgeticket, weil sie sich ohne Sandbox nicht auf einen Ordner begrenzen lässt.
-- **G3 · Freigaben:** Lesen und Suchen laufen ohne Rückfrage. Jedes Schreiben und Bearbeiten fragt mit Diff. Neu im gemeinsamen Freigabeweg ist „Für diese Session erlauben“; Codex und Claude bekommen die Option mit.
+- **G3 · Freigaben:** Lesen und Suchen laufen ohne Rückfrage. Jedes Schreiben und Bearbeiten fragt mit Diff. Neu im gemeinsamen Freigabeweg ist „Für diese Session erlauben“; Codex und Claude bekommen die Option mit. Ergänzt am 24.12.2026: Sie gilt auch für einen Befehl, dann für genau diesen ([Entscheidung 12](../remote-control/specs/idee-bis-pr.md)).
 - **G4 · Arbeitsordner als harte Grenze:** Jedes Werkzeug arbeitet nur im Arbeitsordner der Session (Umgebung oder Worktree). Pfade außerhalb, auch über Symlinks, weist es mit geschlossenem Grund ab. Pfade werden vor jedem Aufruf aufgelöst.
 - **G5 · Host:** nur der lokale Server `127.0.0.1`, Port einstellbar. Entfernte Hosts brauchen eine eigene Entscheidung mit sichtbarer Kennzeichnung „entfernt“.
 - **G6 · Modelle ohne Werkzeuge:** erscheinen in der Auswahl mit „Nur Chat“ und starten eine Session ohne Werkzeuge; die Session zeigt das als Wort.

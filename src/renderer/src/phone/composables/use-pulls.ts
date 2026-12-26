@@ -1,19 +1,24 @@
 /**
- * Die Pull Requests der offenen Projekte, solange `wanted` gilt. Der Rechner liest dafür nur seinen Stand; sein Strom
+ * Die Pull Requests der offenen Projekte, solange `wanted` gilt. Der Rechner antwortet mit seinem Stand und
+ * gleicht ihn, weil jemand fragt, im Hintergrund mit Git und GitHub ab; sein Strom
  * meldet Änderungen an Sessions, nicht an Pull Requests, darum sieht die Liste hier selbst nach.
  */
 import { computed, onScopeDispose, reactive, ref, shallowRef, watch } from 'vue'
 import type { RemotePull, RemotePullList } from '../../../../shared/remote/pulls'
-import { listPulls } from '../api/pulls'
+import { listPulls, syncPulls } from '../api/pulls'
+import { noFilter, type PullFilter } from '../pulls/pull-list'
 import { useConnection } from './use-connection'
 import { useReturn } from './use-return'
 
-const REFRESH_MS = 60_000
+/** Der Rechner gleicht dabei höchstens alle 25 Sekunden ab: Eine Änderung auf GitHub steht so binnen einer Minute da. */
+const REFRESH_MS = 15_000
 
 type Ci = NonNullable<RemotePull['ci']>
 
 export function usePulls(wanted: () => boolean) {
   const { send, paired } = useConnection()
+  /** Filter und Sortierung; sie überleben den Weg in einen anderen Reiter. */
+  const filter = shallowRef<PullFilter>(noFilter())
   const answer = shallowRef<{ list: RemotePullList; at: number }>()
   /** CI aus geladenen Einzelheiten, je Pull Request, mit dem Zeitpunkt. */
   const checked = reactive(new Map<string, { ci: Ci; at: number }>())
@@ -28,6 +33,8 @@ export function usePulls(wanted: () => boolean) {
     })
     return { ...read, rows }
   })
+  /** Die Zeilen, wie der Rechner sie zuletzt schickte; sie ändern sich nur mit einer neuen Antwort. */
+  const read = () => answer.value?.list.rows
   /** Der letzte Versuch schlug fehl; eine ältere Liste bleibt stehen. */
   const failed = ref(false)
   let disposed = false
@@ -46,6 +53,18 @@ export function usePulls(wanted: () => boolean) {
   function refresh(): Promise<void> {
     clearTimeout(next)
     return (running ??= load())
+  }
+
+  /** Jemand will den neuesten Stand jetzt. */
+  const syncing = ref(false)
+  async function sync(): Promise<void> {
+    if (syncing.value) return
+    syncing.value = true
+    await syncPulls(send)
+    // Eine Liste, die schon unterwegs war, kennt den neuen Stand vielleicht noch nicht.
+    await running
+    if (active()) await refresh()
+    syncing.value = false
   }
 
   watch(
@@ -70,7 +89,9 @@ export function usePulls(wanted: () => boolean) {
   /** Vergisst alles Gelesene. */
   function reset(): void {
     answer.value = undefined
+    filter.value = noFilter()
     checked.clear()
   }
-  return { list, failed, refresh, noteCi, reset }
+  const choose = (next: PullFilter): void => void (filter.value = next)
+  return { list, filter, choose, read, failed, refresh, syncing, sync, noteCi, reset }
 }
