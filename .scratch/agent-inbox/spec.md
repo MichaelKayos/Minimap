@@ -6,6 +6,10 @@ epic: "agentic-development"
 
 # Agent Inbox
 
+## Nachrichten im Projekt teilen
+
+[Entwurf für die optionale Verteilung über Git](specs/git-messages.md). Nur ausdrücklich markierte Nachrichten gelangen in den Branch **messages**.
+
 ## Gemeinsame Navigation mit Agents
 
 Im [gemeinsamen Entwurf](../design-studio/prototype/produktstudio-gesamt/clickdummy.html#inbox) geht die Inbox im Ribbon-Bereich „Agents und Inbox“ auf. [G5 und G6](../agents-actors-and-personas/spec.md) ordnen dort Nachrichten, Aufträge, Actor-Bibliothek und „Akteure & Teams“ ein. Die [Probe zur Navigation](../agents-actors-and-personas/issues/54-agents-leitstelle.md) verändert den bestehenden Inbox-Vertrag nicht.
