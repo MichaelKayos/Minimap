@@ -665,6 +665,15 @@ Seit ADR 0034 (M9) gehen Agentenprofile in **Minimap-Agenten** auf; bis dahin gi
 _Avoid_: Bot, Assistent; Agent als Wort für eine Session
 _English_: Agent profile
 
+**Kontakt** (Kontakte):
+Eine Person oder ein *Agent* im Adressbuch eines Projekts: eine Datei `.minimap/contacts/<id>.md` mit Frontmatter (Art, Name, Rolle, optional E-Mail, Verweis auf ein *Agentenprofil*) und einem Profiltext. Ein Kontakt beschreibt nur und gewährt keine Rechte; Adresse `human:<id>` oder die des verknüpften Profils. Plan in `.scratch/kontakte/spec.md`. Im Code `Contact`.
+_Avoid_: Benutzer, Mitglied (für die Datei)
+_English_: Contact
+
+**Ich-Kontakt** (Kontakte):
+Der *Kontakt*, der in einer Umgebung den Nutzer dieses Rechners darstellt. Die Zuordnung liegt lokal in den App-Daten, nicht im Repository; `human:owner` wird mit ihm angezeigt. Angelegt wird er auf Klick aus „Mein Profil“ in den Einstellungen.
+_English_: Own contact
+
 **Chat** (Agent Inbox):
 Ein dauerhaftes Gespräch zwischen dem Menschen und einem oder mehreren *Agenten*. Heute in der Inbox: ein Ordner `.minimap/chats/<uuid>/` mit `thread.md` und einer Datei je *Nachricht*, im Code `Thread`. Seit ADR 0034 (Q1) ist der Chat das sichtbare Gespräch mit einem **Minimap-Agenten**. Er läuft technisch in einer oder mehreren Sessions; der Inbox-Faden geht darin auf. Ein Chat ist keine Session.
 _Avoid_: Thread (in der Oberfläche), Konversation, Unterhaltung
