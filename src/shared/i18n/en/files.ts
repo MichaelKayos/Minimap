@@ -1,3 +1,8 @@
+import { comparison } from './markdown-comparison'
+import { history } from './markdown-history'
+import { readerMessages } from './markdown-reader'
+import { markdown } from './markdown'
+
 import type { FilesMessages } from '../de/files'
 
 export const files: FilesMessages = {
@@ -56,6 +61,16 @@ export const files: FilesMessages = {
     source: 'Source',
     closePane: 'Close pane',
     more: 'More actions for the file',
+    focusMode: 'Focus mode',
+    readOnlyMarkdown: 'Read only · This file exceeds the 1 MiB editing limit.',
+    limitedMarkdown: 'Read only · The preview shows the first 20 MiB. The editing limit is 1 MiB.',
+    previousPart: 'Previous section',
+    nextPart: 'Next section',
+    partNumber: (page, total) => `Section ${page} of ${total}`,
+    searchMarkdown: 'Search loaded text',
+    nextMatch: 'Next match',
+    noMatch: 'No match',
+    renderPart: 'Render section',
     truncated: (size) => `The file is large. Only the beginning is shown (${size}), and it cannot be edited.`,
     openExternally: 'Open in default app',
     opening: 'Opening …',
@@ -76,88 +91,6 @@ export const files: FilesMessages = {
     dismissLink: 'Dismiss'
   },
   /** The canvas view (`components/canvas`). */
-  canvas: {
-    label: 'Canvas',
-    loading: 'Reading canvas …',
-    invalidAtStart: 'This file is not a valid canvas. The source is shown.',
-    tooLarge: 'The canvas is too large to display. The beginning of the source is shown.',
-    fileLoading: 'Reading …',
-    noPreview: 'No preview in the canvas.',
-    openFile: (name) => `Open ${name}`,
-    openLink: (host) => (host ? `Open ${host} in the browser` : 'Open in the browser'),
-    imageBroken: 'The image could not be displayed.',
-    edit: {
-      toolbar: 'Edit canvas',
-      addText: 'Text',
-      addTextTitle: 'Add a text node (also by double-clicking the canvas)',
-      addFile: 'File',
-      addFileTitle: 'Add a file as a node',
-      addLink: 'Link',
-      addLinkTitle: 'Add a link as a node',
-      addGroup: 'Group',
-      addGroupTitle: 'Add a group',
-      linkField: 'Link address',
-      linkPlaceholder: 'https://…',
-      linkConfirm: 'Add',
-      linkCancel: 'Cancel',
-      linkInvalid: 'Only addresses starting with http:// or https:// are possible.',
-      textField: 'Text of the node',
-      styleBar: 'Style of the selection',
-      color: 'Color',
-      noColor: 'No color',
-      colors: ['Red', 'Orange', 'Yellow', 'Green', 'Cyan', 'Purple'],
-      shape: 'Shape',
-      border: 'Border',
-      align: 'Alignment',
-      path: 'Line',
-      arrow: 'Arrowhead',
-      fromEnd: 'Start',
-      toEnd: 'End',
-      pathfinding: 'Routing',
-      groupLabel: 'Name of the group',
-      edgeLabel: 'Label of the edge',
-      flip: 'Reverse direction',
-      remove: 'Delete',
-      ends: { none: 'None', arrow: 'Arrow' },
-      shapes: {
-        rectangle: 'Rectangle',
-        pill: 'Pill',
-        diamond: 'Diamond',
-        parallelogram: 'Parallelogram',
-        circle: 'Circle',
-        'predefined-process': 'Predefined process',
-        document: 'Document',
-        database: 'Database'
-      },
-      borders: { solid: 'Solid', dashed: 'Dashed', dotted: 'Dotted', invisible: 'Invisible' },
-      aligns: { left: 'Left', center: 'Center', right: 'Right' },
-      paths: { solid: 'Solid', 'long-dashed': 'Long dashed', 'short-dashed': 'Short dashed', dotted: 'Dotted' },
-      arrows: {
-        triangle: 'Triangle',
-        'triangle-outline': 'Triangle, outline',
-        'thin-triangle': 'Triangle, thin',
-        'halved-triangle': 'Half triangle',
-        diamond: 'Diamond',
-        'diamond-outline': 'Diamond, outline',
-        circle: 'Circle',
-        'circle-outline': 'Circle, outline',
-        blunt: 'Blunt'
-      },
-      pathfindings: { bezier: 'Curve', direct: 'Straight', square: 'Right-angled', 'a-star': 'Right-angled, avoiding' },
-      overwritten: (what, more) =>
-        `A change to "${what}"${more > 0 ? ` and ${more} more` : ''} was overwritten from outside.`,
-      undoOverwritten: 'Undo',
-      dismiss: 'Dismiss',
-      invalid:
-        'The file became invalid from outside. The view stays as it is; nothing is saved until it is valid again.',
-      deleted: 'The file was deleted or renamed. Your changes stay here.',
-      restore: 'Restore',
-      close: 'Close',
-      saveFailed: (reason) => `Saving failed: ${reason}`,
-      retry: 'Try again',
-      discard: 'The changes to the canvas could not be saved. Discard the changes?'
-    }
-  },
   deleting: {
     question: (name) => `Move “${name}” to the Trash?`,
     questionMany: (count) => `Move ${count} items to the Trash?`,
@@ -182,9 +115,96 @@ export const files: FilesMessages = {
     failedEntry: (path, reason) => `${path}: ${reason}`,
     refused: 'is outside the folder'
   },
+  writing: {
+    toolbar: 'Formatting toolbar',
+    options: 'Writing assistance',
+    done: 'Done',
+    actions: {
+      h1: 'H1',
+      h2: 'H2',
+      h3: 'H3',
+      h4: 'H4',
+      h5: 'H5',
+      h6: 'H6',
+      bold: 'Bold',
+      italic: 'Italic',
+      strike: 'Strikethrough',
+      link: 'Link',
+      image: 'Image',
+      bullet: 'List',
+      ordered: 'Numbered list',
+      task: 'Task',
+      quote: 'Quote',
+      code: 'Code',
+      fence: 'Code block',
+      table: 'Table'
+    },
+    blocks: {
+      heading: 'Heading',
+      title: 'Title',
+      text: 'Text',
+      target: 'Target',
+      alt: 'Image description',
+      path: 'Path',
+      language: 'Language',
+      first: 'Column 1',
+      second: 'Column 2',
+      value: 'Value',
+      notice: 'Note',
+      rule: 'Horizontal rule'
+    },
+    helpers: {
+      slash: 'Insert blocks with /',
+      lists: 'Continue lists',
+      numbers: 'Continue numbering',
+      tasks: 'Continue tasks',
+      quotes: 'Continue quotes',
+      fences: 'Close code fences',
+      indent: 'Keep indentation and adjust it with Tab',
+      tables: 'Move between table cells with Tab',
+      urls: 'Link selection to pasted URL',
+      wrap: 'Wrap selection when typing'
+    }
+  },
+  codeMirror: {
+    search: 'Find',
+    whitespace: 'Show whitespace',
+    phrases: {
+      Completions: 'Completions',
+      'Go to line': 'Go to line',
+      go: 'go',
+      'replaced match on line $': 'replaced match on line $',
+      'replaced $ matches': 'replaced $ matches',
+      Find: 'Find',
+      Replace: 'Replace',
+      next: 'next',
+      previous: 'previous',
+      all: 'all',
+      'match case': 'match case',
+      regexp: 'regexp',
+      'by word': 'by word',
+      replace: 'replace',
+      'replace all': 'replace all',
+      close: 'close',
+      'current match': 'current match',
+      'on line': 'on line',
+      'Folded lines': 'Folded lines',
+      'Unfolded lines': 'Unfolded lines',
+      to: 'to',
+      'folded code': 'folded code',
+      unfold: 'unfold',
+      'Fold line': 'Fold line',
+      'Unfold line': 'Unfold line'
+    }
+  },
   editing: {
+    reviewTitle: 'Save feedback in the project?',
+    reviewGit:
+      'Minimap stores feedback in .minimap/reviews/notes/. Sharing these files through Git also shares comments and quoted text. The original file stays unchanged.',
     textArea: 'Text of the file',
     unsavedMark: 'Unsaved changes',
+    savedWord: 'saved',
+    savingWord: 'saving …',
     unsavedWord: 'unsaved',
     notice: {
       changed: 'The file was changed outside the app.',
@@ -195,6 +215,7 @@ export const files: FilesMessages = {
     keepMine: 'Keep My Version',
     saveFailed: (reason) => `Saving failed: ${reason}`,
     unsaved: (name) => `“${name}” has unsaved changes.`,
+    unsavedMany: (names) => `${names.map((name) => `“${name}”`).join(', ')} have unsaved changes.`,
     unsavedDetail: 'Save or discard them?',
     changedOutside: (name) => `“${name}” was changed outside the app.`,
     changedOutsideDetail: 'Saving overwrites the changes made outside the app.',
@@ -203,26 +224,21 @@ export const files: FilesMessages = {
     overwrite: 'Overwrite',
     cancel: 'Cancel'
   },
-  markdown: {
-    properties: 'Properties',
-    empty: 'Empty',
-    image: (name) => `Image: ${name}`,
-    embedded: 'embedded',
-    diagramFailed: (error) => `Could not draw the diagram: ${error}`
-  },
+  ...readerMessages,
+  history,
+  comparison,
+  markdown,
   reading: {
+    readOnly: 'Read only',
     place: {
       terminal: 'In a terminal',
       desktop: 'In the Claude desktop app',
-      vscode: 'In VS Code'
+      vscode: 'In VS Code',
+      background: 'In the background',
+      ended: 'Ended'
     },
-    readOnly: 'You are reading along; you can only write there.',
-    howTakeOver: 'How to take over?',
-    takeOverBefore: 'Type',
-    takeOverAfter:
-      'in the terminal, or press ← there with an empty prompt. The session then appears here on its own, as the same session.',
-    copy: 'copy',
     copied: 'Copied. Paste it in the terminal.',
+    questions: (count) => (count === 1 ? 'Question' : 'Questions'),
     answerThere: 'Answer where it is running.',
     toEnd: 'To the end',
     tools: (count) => (count === 1 ? '1 tool' : `${count} tools`),

@@ -1,0 +1,11 @@
+[
+  {
+    "type": "text",
+    "text": "$review Prüfe den Anhang."
+  },
+  {
+    "type": "skill",
+    "name": "review",
+    "path": "C:/code/.agents/skills/review/SKILL.md"
+  }
+]

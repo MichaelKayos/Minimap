@@ -1,0 +1,10 @@
+[
+  {
+    "launcher": "run",
+    "args": [
+      "--bg"
+    ],
+    "env": {},
+    "cwd": "/projekt"
+  }
+]

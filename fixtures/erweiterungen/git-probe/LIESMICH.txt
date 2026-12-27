@@ -1,0 +1,1 @@
+Probe-Erweiterung für api.git.state (architecture/132). Gehört nach userData/extensions/git-probe/. Ihr Haupt-Teil liest beim Start den Stand der aktiven Umgebung und schreibt ihn ins Protokoll der App ("git: <checkout>|<branch>|<status>|<upstream>" oder "git: <grund>"); eine Kennung, die ein Pfad ist, geht nicht hinaus ("git: unknown-checkout").

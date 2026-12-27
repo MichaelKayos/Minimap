@@ -1,5 +1,5 @@
 import type { DeliverySnapshot } from '../../shared/agent-inbox/delivery'
-import type { AgentProfile } from '../../shared/agent-inbox/model'
+import type { AgentProfile } from '../../shared/agent-profiles/model'
 
 // Auch bei geschlossenem Desktop nehmen externe Postfächer Nachrichten an.
 // Die Suche liest nur den vorhandenen Stand und führt keine Anbieterprobe aus.

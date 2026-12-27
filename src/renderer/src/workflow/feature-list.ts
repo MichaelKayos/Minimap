@@ -36,16 +36,20 @@ export type FeatureStats = ReturnType<typeof countTickets> & { total: number; do
 
 export const NO_STATS: FeatureStats = { open: 0, blocked: 0, closed: 0, archived: 0, total: 0, done: 0, stuck: 0 }
 
-/** Zähler je sichtbarem Feature, einmal gerechnet. `all`: alle Tickets, für Blocker in anderen Features. */
+/**
+ * Zähler je sichtbarem Feature, einmal gerechnet. `all`: alle Tickets, für
+ * Blocker in anderen Features; `doneInMain` wie bei `openBlockers` (Q58).
+ */
 export function featureStats(
   visible: readonly Feature[],
   ticketsOf: (id: string) => Ticket[],
-  all: readonly Ticket[]
+  all: readonly Ticket[],
+  doneInMain: readonly string[]
 ): Map<string, FeatureStats> {
   const stats = new Map<string, FeatureStats>()
   for (const feature of visible) {
     const own = ticketsOf(feature.id)
-    const counts = countTickets(own, all)
+    const counts = countTickets(own, all, doneInMain)
     const active = counts.open + counts.closed
     stats.set(feature.id, {
       ...counts,

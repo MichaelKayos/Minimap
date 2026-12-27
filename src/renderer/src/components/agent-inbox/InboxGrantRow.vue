@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import type { InboxGrant, InboxAccessDecision } from '../../../../shared/agent-inbox/access'
-import { currentLocale, useMessages } from '../../composables/use-i18n'
+import { currentLocale } from '../../composables/use-i18n'
+import { useInboxProfileMessages } from '../../composables/use-inbox-profile-messages'
 
 const props = defineProps<{ grant: InboxGrant; busy: boolean }>()
 const approved = ref([...props.grant.requested.rights])
@@ -12,7 +13,7 @@ function allow(kind: 'once' | 'always') {
 }
 const confirm = defineModel<string | undefined>('confirm')
 const emit = defineEmits<{ decide: [command: InboxAccessDecision] }>()
-const messages = useMessages()
+const messages = useInboxProfileMessages()
 const text = computed(() => messages.value.inboxAccess)
 function scope(value: InboxGrant['requested']) {
   return [value.provider, value.role, ...value.rights.map((right) => text.value.rights[right]), ...value.targets].join(

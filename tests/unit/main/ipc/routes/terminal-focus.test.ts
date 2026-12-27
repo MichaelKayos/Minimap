@@ -1,9 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
 import { absolutePath } from '@src/shared/brands'
 import { terminal } from '@src/shared/contract/terminal'
-import { fakePage } from '@tests/fakes/page'
+import { fakePage } from '@tests/fakes/connection'
 import { aid as id, sid as session } from '@tests/fakes/session-id'
-import { deferred, world } from './terminal-route-harness'
+import { deferred } from '@tests/support/deferred'
+import { world } from './terminal-route-harness'
 
 let pageId = 0
 const window = () => fakePage(++pageId)
@@ -46,7 +47,7 @@ describe('Session in einem anderen Fenster zeigen', () => {
     const sessionId = session('dort')
     expect(await app.attach(sessionId, owner)).toEqual(attached)
     expect(await app.showElsewhere(sessionId, window())).toBe(true)
-    expect(app.registry.focusPage).toHaveBeenCalledWith(owner.id)
+    expect(app.registry.focusPage).toHaveBeenCalledWith(owner.pageId)
     expect(owner.send).toHaveBeenCalledWith(terminal.show.channel, sessionId)
   })
 
@@ -64,7 +65,7 @@ describe('Session in einem anderen Fenster zeigen', () => {
     expect(await app.commitFocus(prepared.permit, window())).toBe(false)
     expect(await app.commitFocus(prepared.permit, asking)).toBe(true)
     expect(await app.commitFocus(prepared.permit, asking)).toBe(false)
-    expect(app.registry.focusPage).toHaveBeenCalledExactlyOnceWith(owner.id)
+    expect(app.registry.focusPage).toHaveBeenCalledExactlyOnceWith(owner.pageId)
     expect(owner.send).toHaveBeenCalledExactlyOnceWith(terminal.show.channel, sessionId)
   })
 
@@ -103,7 +104,7 @@ describe('Session in einem anderen Fenster zeigen', () => {
       const prepared = await app.prepareFocus(sessionId, asking, true)
       if (!prepared) throw new Error('Das fortsetzende Fenster wurde nicht gefunden.')
       expect(await app.commitFocus(prepared.permit, asking)).toBe(true)
-      expect(app.registry.focusPage).toHaveBeenCalledExactlyOnceWith(owner.id)
+      expect(app.registry.focusPage).toHaveBeenCalledExactlyOnceWith(owner.pageId)
       expect(owner.send).not.toHaveBeenCalledWith(terminal.show.channel, sessionId)
     } finally {
       await resuming.found({ running: true, location: 'background' })

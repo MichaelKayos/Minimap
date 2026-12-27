@@ -5,12 +5,18 @@ import {
   type RunnableCommandId,
   type WindowCommandId
 } from '../app-menu-commands'
+import { draftReference } from '../markdown-draft'
+import { providersCheckStatusSchema, type ProvidersCheckStatus } from '../agent-provider'
 import type { ClaudeStatus } from '../claude-check'
 import type { Environment } from '../environment'
-import type { Language } from '../i18n'
+import type { Language, LanguageSetting } from '../i18n'
 import * as v from 'valibot'
 import { event, message, none, nothing, request, schemaOf } from './define'
-import { MAX_STORED_PANES, storedLayout } from './stored-layout'
+import { MAX_STORED_PANES, storedSidebarContent } from './stored-layout'
+import { storedTabs } from './stored-tabs'
+import { MAX_QUIT_SANDBOXES, quitSandboxAnswerSchema, quitSandboxSchema, type QuitSandbox } from '../sandbox/quitting'
+import { CLI_NAME } from '../plugins/define'
+import { FAILURE_REASONS } from '../plugins/failure'
 import { entry, MAX_PATH, requestId } from './values'
 import { workspaceChange, workspaceLibraryRead, workspaceWrite } from './workspace-library'
 
@@ -27,7 +33,7 @@ export type UiErrorReport = v.InferOutput<typeof uiErrorReportSchema>
 /** Zeitpunkte in Millisekunden seit 1970; der Hauptprozess rechnet sie auf seine Zeitachse um. */
 const startTime = v.pipe(v.number(), v.minValue(0), v.maxValue(8.64e15))
 
-/** Die Startzeiten der Oberfläche für die Zeile `start` im Protokoll (technik/151). */
+/** Die Startzeiten der Oberfläche für die Zeile `start` im Protokoll (performance/03). */
 const startReportSchema = v.object({ firstPaint: startTime, usable: startTime })
 
 export type StartReport = v.InferOutput<typeof startReportSchema>
@@ -48,11 +54,9 @@ export interface QuitQuestion {
   cancel: string
   /** Der Fokus liegt auf „Abbrechen“: Die Antwort schließt Terminals, in denen ein Programm läuft (terminal/44). */
   focusCancel?: boolean
+  /** Sandbox-Projekte, über die der Nutzer entscheidet oder die bleiben (sandbox-projekt/09); nur beim Beenden. */
+  sandboxes?: QuitSandbox[]
 }
-
-/** Die Reiter der Seitenleiste (session-baum-seitenleiste/42): Explorer, Sessions oder Worktrees (worktree-management/09). */
-export const SIDEBAR_TABS = ['explorer', 'sessions', 'worktrees'] as const
-export type SidebarTab = (typeof SIDEBAR_TABS)[number]
 
 /** Eine Stelle in der Seite, in CSS-Pixeln, ganzzahlig, wie sie ein Knopf liefert. */
 const pagePoint = v.object({
@@ -77,8 +81,11 @@ const claudeStatus = schemaOf<ClaudeStatus>()(
 
 // Nur der Typ aus `../i18n`: Der Wert zöge die Kataloge in den Preload.
 const language = schemaOf<Language>()(v.picklist(['de', 'en']))
+const languageSetting = schemaOf<LanguageSetting>()(v.picklist(['system', 'de', 'en']))
 
-const environment = schemaOf<Environment>()(v.object({ name: v.string(), path: v.string() }))
+const environment = schemaOf<Environment>()(
+  v.object({ name: v.string(), path: v.string(), sandbox: v.exactOptional(v.literal(true)) })
+)
 
 const quitQuestion = schemaOf<QuitQuestion>()(
   v.object({
@@ -88,7 +95,8 @@ const quitQuestion = schemaOf<QuitQuestion>()(
     keep: v.string(),
     stop: v.exactOptional(v.string()),
     cancel: v.string(),
-    focusCancel: v.exactOptional(v.boolean())
+    focusCancel: v.exactOptional(v.boolean()),
+    sandboxes: v.exactOptional(v.array(quitSandboxSchema))
   })
 )
 
@@ -104,19 +112,45 @@ export const app = {
   /** „Erneut prüfen“: prüft nach einem Fehler neu. Ein Erfolg gilt bis zum Ende der App. */
   recheckClaude: request('app.recheck-claude', { in: none, out: claudeStatus }),
   /** Der Stand der Prüfung hat sich geändert. Geht an alle Fenster. */
-  claudeStatusChanged: event('app.claude-status-changed', claudeStatus),
+  claudeStatusChanged: event('app.claude-status-changed', claudeStatus, { role: 'state' }),
+  /** Status aller registrierten KI-Anbieter (claude, gemini, …). */
+  providersStatus: request('app.providers-status', {
+    in: none,
+    out: schemaOf<ProvidersCheckStatus>()(providersCheckStatusSchema),
+    reads: true
+  }),
+  /** Prüft alle registrierten KI-Anbieter erneut. */
+  recheckProviders: request('app.recheck-providers', {
+    in: none,
+    out: schemaOf<ProvidersCheckStatus>()(providersCheckStatusSchema)
+  }),
+  /** Der Status der KI-Anbieter hat sich geändert. Geht an alle Fenster. */
+  providersStatusChanged: event(
+    'app.providers-status-changed',
+    schemaOf<ProvidersCheckStatus>()(providersCheckStatusSchema),
+    { role: 'state' }
+  ),
   /** Umgebung dieses Fensters. `null` im Fenster mit der Startseite. */
   environment: request('app.environment', { in: none, out: v.nullable(environment), reads: true }),
   /** Öffnet die Startseite oder holt ihr Fenster nach vorn. */
   showStartPage: request('app.show-start-page', { in: none, out: nothing, reads: true }),
+  /** Ob ein Symbol im Statusbereich steht (ADR 0025); ohne gilt „Knopf Schließen: In den Tray“ nicht (app-rahmen/81). */
+  trayAvailable: request('app.tray-available', { in: none, out: v.boolean(), reads: true }),
+  /** Das Symbol kam später (Linux: Antwort über DBus, app-rahmen/81). Geht an alle Fenster. */
+  trayAvailableChanged: event('app.tray-available-changed', v.boolean(), { role: 'state' }),
   /** Die Sprache der App jetzt. Das Fenster kennt sie schon beim Laden; nach „Neu laden“ kann die von dort veraltet sein. */
   language: request('app.language', { in: none, out: language, reads: true }),
   /** Die Sprache wurde im Menü umgestellt. Geht an alle Fenster. */
-  languageChanged: event('app.language-changed', language),
+  languageChanged: event('app.language-changed', language, { role: 'state' }),
   /**
-   * Die gemerkte Anordnung der Umgebung dieses Fensters (app-rahmen/43), dazu
-   * die Dateien darin, die sich nicht wiederherstellen lassen. `null` ohne
-   * Anordnung, `unavailable` bei ungültiger oder nicht lesbarer Anordnung.
+   * Die Wahl der Sprache von der Seite Einstellungen (app-rahmen/75): wie die Wahl im Menü
+   * über `setLanguageSetting`, damit Menü und alle Fenster folgen.
+   */
+  setLanguage: message('app.set-language', { in: languageSetting }),
+  /**
+   * Die gemerkten Tabs der Umgebung dieses Fensters (app-rahmen/95, früher die eine Anordnung, app-rahmen/43),
+   * dazu die Dateien darin, die sich nicht wiederherstellen lassen; `legacy`: Es war ein alter Eintrag. `null` ohne
+   * Eintrag, `unavailable` bei ungültigem, unbekanntem oder nicht lesbarem.
    */
   layout: request('app.layout', {
     in: none,
@@ -124,7 +158,8 @@ export const app = {
       v.null(),
       v.literal('unavailable'),
       v.object({
-        layout: storedLayout,
+        tabs: storedTabs,
+        legacy: v.exactOptional(v.literal(true)),
         missing: v.pipe(v.array(v.pipe(v.string(), v.maxLength(MAX_PATH))), v.maxLength(MAX_STORED_PANES)),
         incomplete: v.exactOptional(v.literal(true))
       })
@@ -142,14 +177,21 @@ export const app = {
     reads: true
   }),
   /**
-   * Die Anordnung der Umgebung dieses Fensters hat sich geändert; `null`: Es
-   * gibt keine mehr. Der Hauptprozess schreibt gedrosselt und beim Schließen
+   * Die Tabs der Umgebung dieses Fensters haben sich geändert; `null`: Es
+   * gibt nichts mehr zu merken. Der Hauptprozess schreibt gedrosselt und beim Schließen
    * des Fensters (`main/windows/layout-store.ts`). Erst danach gilt sie als bestätigt.
    */
   setLayout: request('app.set-layout', {
-    in: v.union([v.nullable(storedLayout), v.object({ layout: v.nullable(storedLayout), ifStored: storedLayout })]),
+    in: v.union([v.nullable(storedTabs), v.object({ layout: v.nullable(storedTabs), ifStored: storedTabs })]),
     out: layoutWriteOutcome
   }),
+  /**
+   * Was der Nutzer zuletzt in die rechte Seitenleiste der Umgebung dieses Fensters
+   * gelegt hat (native-agent-sessions/53, D50); `null` ohne gemerkte oder lesbare Wahl.
+   */
+  rightSidebar: request('app.right-sidebar', { in: none, out: v.nullable(storedSidebarContent), reads: true }),
+  /** Merkt die Wahl der rechten Seitenleiste für die Umgebung dieses Fensters; `null` vergisst sie. */
+  setRightSidebar: message('app.set-right-sidebar', { in: v.nullable(storedSidebarContent) }),
   /** Lokale Vorlagen sowie gespeicherte Ansichten und der Vorlagenentwurf für die Umgebung des Fensters. */
   workspaceLibrary: request('app.workspace-library', { in: none, out: workspaceLibraryRead, reads: true }),
   /** Bestätigt die Änderung erst nach dem atomaren Schreiben der betroffenen Einträge. */
@@ -159,7 +201,18 @@ export const app = {
    * `app-menu-commands.ts`), gewählt im Menü oder über sein Kürzel. Das Fenster führt ihn
    * über seine Tabelle von Handlern aus (`followCommands`, app-rahmen/49).
    */
-  commandRequested: event('app.command-requested', schemaOf<WindowCommandId>()(v.picklist(windowCommandIds))),
+  commandRequested: event('app.command-requested', schemaOf<WindowCommandId>()(v.picklist(windowCommandIds)), {
+    role: 'command'
+  }),
+  /**
+   * Ein Befehl einer Nutzer-Erweiterung, gewählt im App-Menü (erweiterungen/28): `<id>.<befehl>`. Das Fenster, in dem
+   * gewählt wurde, findet den Besitzer und führt ihn über das Bündel aus; beim ersten Mal lädt es.
+   */
+  userCommandRequested: event(
+    'app.user-command-requested',
+    v.pipe(v.string(), v.maxLength(140), v.regex(/^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*$/)),
+    { role: 'command' }
+  ),
   /**
    * Führt einen Befehl des App-Menüs aus, gewählt in der Suche (suche/02): derselbe Weg
    * wie Menü und Kürzel. Der Hauptprozess prüft, ob er für dieses Fenster gerade
@@ -176,13 +229,16 @@ export const app = {
    */
   notice: event(
     'app.notice',
-    schemaOf<WindowNotice>()(v.object({ message: v.string(), detail: v.exactOptional(v.string()) }))
+    schemaOf<WindowNotice>()(
+      v.object({ message: v.string(), detail: v.exactOptional(v.string()), calm: v.exactOptional(v.literal(true)) })
+    ),
+    { role: 'command' }
   ),
   /** Ein Fehler der Oberfläche, fürs Protokoll des Hauptprozesses (A15). */
   reportError: message('app.report-error', { in: uiErrorReportSchema }),
   /**
    * Das erste Bild und die bedienbare Oberfläche, einmal je Seitenladen. Der
-   * Hauptprozess schreibt daraus die Zeile `start` (technik/151). Eine Nachricht:
+   * Hauptprozess schreibt daraus die Zeile `start` (performance/03). Eine Nachricht:
    * Ginge sie verloren, fehlte nur die Zeile.
    */
   reportStart: message('app.report-start', { in: startReportSchema }),
@@ -193,9 +249,43 @@ export const app = {
    * antwortet selbst mit Ja, solange keine da ist: Eine Oberfläche, die noch
    * nicht angemeldet ist, hat nichts zu verlieren.
    */
-  leaveRequested: event('app.leave-requested', v.number()),
-  /** Die Antwort auf `leaveRequested`: Darf das Fenster schließen? */
-  answerLeave: message('app.answer-leave', { in: v.object({ requestId, allowed: v.boolean() }) }),
+  leaveRequested: event('app.leave-requested', v.number(), { role: 'command' }),
+  /** Das Studio wartet auf die Entscheidung. Keine parallele native Rückfrage. */
+  checkingLeave: message('app.checking-leave', { in: v.object({ requestId }) }),
+  /** Bei neuer Eingabe darf das Fenster seine vorherige Zustimmung widerrufen. */
+  answerLeave: message('app.answer-leave', {
+    in: v.object({
+      requestId,
+      allowed: v.boolean(),
+      drafts: v.exactOptional(v.pipe(v.array(draftReference), v.maxLength(MAX_STORED_PANES)))
+    })
+  }),
+  /**
+   * Vor dem Abschalten einer Kern-Erweiterung (erweiterungen/07, 08): Jedes Fenster eines Ordners schließt erst
+   * ihre Felder, wie beim Schließen einer geänderten Datei, eines nach dem anderen; dann fragt das schaltende Fenster
+   * nach ihrer laufenden Arbeit wie beim Beenden (`quitQuestion`). `true`: Sie darf aus. Ändert selbst nichts
+   * (`reads`): Abgeschaltet wird danach über `settings.set`, gespeichert in den Fenstern über ihre eigenen Anfragen.
+   */
+  mayDisablePlugin: request('app.may-disable-plugin', {
+    in: v.object({ id: v.pipe(v.string(), v.maxLength(200), v.regex(CLI_NAME)) }),
+    out: v.boolean(),
+    reads: true
+  }),
+  /**
+   * Die Kern-Erweiterungen, deren Start im Hauptprozess fehlschlug, mit Grund (erweiterungen/07, `switchMainPlugins`):
+   * Die Liste zeigt sie als „fehlgeschlagen“; wer sie nutzt, als „braucht X“. Aus und wieder ein versucht es neu.
+   */
+  pluginFailures: request('app.plugin-failures', {
+    in: none,
+    out: v.array(v.object({ id: v.pipe(v.string(), v.maxLength(200)), reason: v.picklist(FAILURE_REASONS) })),
+    reads: true
+  }),
+  /** Das Fenster soll die Felder der Erweiterung `plugin` abschließen; Antwort mit `answerPluginLeaving`. */
+  pluginLeaving: event('app.plugin-leaving', v.object({ requestId: v.number(), plugin: v.string() }), {
+    role: 'command'
+  }),
+  /** `allowed`: Die Felder sind gespeichert oder verworfen; `false`: abgebrochen, die Erweiterung bleibt an. */
+  answerPluginLeaving: message('app.answer-plugin-leaving', { in: v.object({ requestId, allowed: v.boolean() }) }),
   /**
    * Öffnet einen Link im Browser. Der Hauptprozess prüft ihn (nur http und
    * https, ohne Zugangsdaten) und begrenzt die Links je Fenster (A2).
@@ -216,13 +306,23 @@ export const app = {
    * Die App soll enden, während Sessions laufen: Das Fenster fragt, was mit
    * ihnen geschieht (app-rahmen/27). Antwort mit `app.answerQuit`.
    */
-  quitQuestion: event('app.quit-question', quitQuestion),
-  /** Die Antwort auf `quitQuestion`. */
-  answerQuit: message('app.answer-quit', { in: v.object({ requestId, choice: v.picklist(QUIT_CHOICES) }) })
+  quitQuestion: event('app.quit-question', quitQuestion, { role: 'command' }),
+  /** Die Rückfrage steht im Fenster: Das System fragt nicht mehr daneben, wie lange der Nutzer auch liest. */
+  quitQuestionShown: message('app.quit-question-shown', { in: v.object({ requestId }) }),
+  /** Die Antwort auf `quitQuestion`, mit der Wahl zu ihren Sandbox-Projekten. */
+  answerQuit: message('app.answer-quit', {
+    in: v.object({
+      requestId,
+      choice: v.picklist(QUIT_CHOICES),
+      sandboxes: v.exactOptional(v.pipe(v.array(quitSandboxAnswerSchema), v.maxLength(MAX_QUIT_SANDBOXES)))
+    })
+  })
 }
 
 export interface WindowNotice {
   message: string
   /** Was das System dazu sagte, eine Zeile darunter. */
   detail?: string
+  /** Ein ruhiger Hinweis, kein Fehler (ADR 0025: erstes Verbergen): `role="status"` statt `alert`. */
+  calm?: true
 }

@@ -1,0 +1,2994 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wareneingang · Personas und Akteure · Minimap</title>
+<style>
+/* src/renderer/src/styles/tokens.css */
+/*
+ * Die Variablen der Oberfläche: Farben, Schriften, Größen, Radien und Kanten.
+ * Feste Werte stehen nur hier (tests/lint/gestaltung.test.ts).
+ */
+
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('../../../../src/renderer/src/assets/fonts/inter-latin-wght-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Inter';
+  font-style: italic;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('../../../../src/renderer/src/assets/fonts/inter-latin-wght-italic.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Source Serif 4';
+  font-style: normal;
+  font-weight: 200 900;
+  font-display: swap;
+  src: url('../../../../src/renderer/src/assets/fonts/source-serif-4-latin-wght-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Source Serif 4';
+  font-style: italic;
+  font-weight: 200 900;
+  font-display: swap;
+  src: url('../../../../src/renderer/src/assets/fonts/source-serif-4-latin-wght-italic.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 100 800;
+  font-display: swap;
+  src: url('../../../../src/renderer/src/assets/fonts/jetbrains-mono-latin-wght-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: italic;
+  font-weight: 100 800;
+  font-display: swap;
+  src: url('../../../../src/renderer/src/assets/fonts/jetbrains-mono-latin-wght-italic.woff2') format('woff2');
+}
+
+:root {
+  color-scheme: dark;
+  --base: #111419;
+  --sidebar: #15191f;
+  --surface: #1a1f27;
+  --inset: #13171d;
+  --composer-background: #181818;
+  --composer-edge: #343434;
+  --composer-label: #afafaf;
+  --composer-control: #262626;
+  --composer-radius: var(--radius-l);
+  --hover: #242c36;
+  --line: #2b333e;
+  --text: #ebeff5;
+  --muted: #a4afbf;
+  --hidden: #7e899a;
+  --accent: #b7ceff;
+  --selected: #23344e;
+  --amber: #f0bf78;
+  --green: #83d6af;
+  --blue: #a2bfff;
+  --red: #ffa9ac;
+  /*
+   * Stufen-Töne der Spalten im Workflow-Board. Nie ein Status: Gelb, Blau,
+   * Grün und Grau gehören den Sessions (DESIGN.md, „The Colour Is State Rule“).
+   * Eine Spalte zeigt ihren Ton nur als Punkt neben dem Namen.
+   */
+  --stage-slate: #a4afbf;
+  --stage-violet: #c6b0ec;
+  --stage-teal: #76cdc6;
+  --stage-orchid: #e3a8d5;
+  --stage-moss: #b4cb8e;
+  --stage-stone: #c0b5aa;
+  /* Frühere Namen, bis die Komponenten die Stufen-Töne nutzen. */
+  --violet: var(--stage-violet);
+  --teal: var(--stage-teal);
+  /* Linien: Rahmen von Dialogen, Felder, unter der Maus, hervorgehoben. */
+  --line-strong: #45536b;
+  --field-line: #414c5f;
+  --line-hover: #53647d;
+  --line-accent: #7896ca;
+  /* Der eine helle Knopf je Ansicht und der für Unumkehrbares (styles/buttons.css). */
+  --primary-fill: #c3d6ff;
+  --primary-fill-hover: #d7e4ff;
+  --on-primary: #17233a;
+  --danger-fill-hover: #ffc4c6;
+  --on-danger: #3a1214;
+  --button-line-hover: #46546a;
+  /* Suchtreffer und Rückmeldungen im Dokument. */
+  --find-match: #ffe291;
+  --find-match-text: #1f242d;
+  --find-current: #ec9a48;
+  --find-current-text: #131619;
+  --review-quote: rgba(222, 167, 40, 0.22);
+  --review-active: rgba(222, 167, 40, 0.42);
+  /* Markierter Text. */
+  --selection-text: white;
+  --selection: #355484;
+  /* CodeMirror zeichnet die Markierung hinter den unveränderten Syntaxfarben. */
+  --source-selection: #426396;
+  --source-syntax: #d4e4ff;
+  /* Flächen für Hinweise und Hervorhebungen. */
+  --backdrop: #0a0d13b8;
+  --accent-bg: #1a2331;
+  --amber-bg: #251f18;
+  --amber-bg-strong: #362b1e;
+  --amber-line: #685437;
+  --amber-line-strong: #9c764c;
+  --red-bg: #2b2023;
+  --red-line: #704849;
+  /*
+   * Diff im Feld (git/06, git-integration I20): hinzugefügt grün, entfernt rot,
+   * wie Diffs es kennen. Nur dort; sonst meint Grün „bereit“.
+   */
+  --diff-added-bg: #19291f;
+  --diff-removed-bg: var(--red-bg);
+  --frame-blue: #5876ad;
+  --frame-green: #5a8872;
+  --checker-light: #3a3a3a;
+  --checker-dark: #2a2a2a;
+  /* Grund einer gerenderten HTML-Datei ohne eigenen Hintergrund, weiß wie im Browser. */
+  --page-paper: #fff;
+  --logo-ground: #1e2530;
+  --logo-line: #5a6578;
+  /* Dateisymbole in Explorer, Suche und Vorschau. */
+  --file-blue: #93bcff;
+  --file-yellow: #e2c28e;
+  --file-green: #8ad1b3;
+  --file-orange: #e5b295;
+  --file-purple: #d8b8ec;
+  --file-red: #e8a7ae;
+  --file-indigo: #bac6ed;
+  --file-folder: #b5c7e4;
+  --sans: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+  --reader-sans: 'Inter', var(--sans);
+  --reader-serif: 'Source Serif 4', Georgia, serif;
+  --reader-mono: 'JetBrains Mono', var(--mono);
+  --mono: 'Cascadia Mono', Consolas, Menlo, monospace;
+  /* Schriftgrößen: nichts unter 12 px (U25). */
+  --text-s: 12px;
+  --text-m: 13px;
+  --text-base: 14px;
+  --text-reader: 15px;
+  --text-l: 16px;
+  --text-display: 29px;
+  --radius-s: 4px;
+  --radius-m: 7px;
+  --radius-l: 12px;
+  --radius-round: 999px;
+  /* Die Titelzeile (TitleBar.vue); der Hauptprozess setzt die Fensterknöpfe gleich hoch (src/shared/title-bar.ts). */
+  --title-bar-height: 40px;
+  /*
+   * Die Kanten jeder Seite im Hauptbereich (Sessions, Features, Board, Beendet,
+   * Archiv): seitlich mit der Breite des Arbeitsbereichs, oben fest. Seiten mit
+   * „← Zurück“ darüber beginnen höher, damit die Überschrift nicht absackt.
+   */
+  --page-inline: clamp(22px, 3.2cqw, 48px);
+  --page-top: 28px;
+  --page-top-back: 14px;
+  scrollbar-color: #3c4656 transparent;
+}
+
+/* Die Dokumentfläche bleibt vom Rahmen und den Dialogen getrennt. */
+[data-reader-theme] {
+  --reader-ground: var(--base);
+  --reader-code-ground: var(--inset);
+  --reader-code-selection: #a7caff;
+  --reader-code-ink: #111419;
+  --reader-selection: var(--reader-code-selection);
+  --reader-selected-text: var(--reader-code-ink);
+}
+
+[data-reader-theme='light'] {
+  --reader-ground: #ffffff;
+  --reader-text: #202636;
+  --reader-muted: #505c6e;
+  --reader-link: #2954a2;
+  --reader-wash: #f0f3f8;
+  --reader-hover: #e4eaf3;
+  --reader-line: #c9d1db;
+  --reader-edge: #79879e;
+  --reader-selection: #2954a2;
+  --reader-selected-text: #fff;
+}
+
+[data-reader-theme='paper'] {
+  --reader-ground: #f6efdf;
+  --reader-text: #3b3226;
+  --reader-muted: #635746;
+  --reader-link: #244f88;
+  --reader-wash: #eee5d3;
+  --reader-hover: #e6dac3;
+  --reader-line: #ccbea6;
+  --reader-edge: #897a62;
+  --reader-selection: #64451b;
+  --reader-selected-text: #fff;
+}
+
+:is([data-reader-theme='light'], [data-reader-theme='paper']) .markdown-view[data-profile='file'] {
+  color-scheme: light;
+  --text: var(--reader-text);
+  --muted: var(--reader-muted);
+  --hidden: var(--reader-muted);
+  --accent: var(--reader-link);
+  --inset: var(--reader-wash);
+  --surface: var(--reader-wash);
+  --hover: var(--reader-hover);
+  --line: var(--reader-line);
+  --line-strong: var(--reader-edge);
+  --amber: #794000;
+  --red: #98211b;
+}
+
+/* Das Lesetheme liefert die Vorgabe. Ein lokales Diagrammtheme ändert nur die Zeichnung. */
+.diagram[data-tone='light'] {
+  --drawing-bg: #fff;
+  --drawing-text: #202636;
+  --drawing-surface: #eef3f8;
+  --drawing-accent: #2954a2;
+  --drawing-line: #52617a;
+}
+.diagram[data-tone='paper'] {
+  --drawing-bg: #f6efdf;
+  --drawing-text: #3b3226;
+  --drawing-surface: #ecdec2;
+  --drawing-accent: #244f88;
+  --drawing-line: #69584a;
+}
+.diagram[data-tone='dark'] {
+  --drawing-bg: #13171d;
+  --drawing-text: #ebeff5;
+  --drawing-surface: #242c36;
+  --drawing-accent: #b7ceff;
+  --drawing-line: #a4afbf;
+}
+
+/* src/renderer/src/styles/base.css */
+/* Grundregeln für Seite, Schrift, Fokus und Auswahl. */
+
+body {
+  margin: 0;
+  background: var(--base);
+  color: var(--text);
+  font: var(--text-base)/1.5 var(--sans);
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+.button,
+button,
+input,
+select,
+textarea,
+[tabindex] {
+  outline-offset: 3px;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+}
+
+::selection {
+  color: var(--selection-text);
+  background: var(--selection);
+}
+
+/* src/renderer/src/styles/layout.css */
+/* Der Rahmen der App: Titelzeile, Ansichten und ihr Scrollen. */
+
+.app-frame {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
+.app-view {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+/*
+ * Eine Umgebung scrollt nie als Ganzes: Explorer, Raster, Board, Features und
+ * Leseansicht haben je ihren eigenen Scrollbereich. Ragt etwas über den Rand,
+ * wird es abgeschnitten, statt Titelzeile und Seitenleiste aus dem Bild zu
+ * schieben. `clip` statt `hidden`: Auch `scrollIntoView` und Fokus scrollen
+ * den Rahmen so nicht.
+ */
+.app-view.fixed {
+  overflow: clip;
+}
+
+/* Ohne Seitenleiste trennt die Linie unter der Titelzeile die ganze Breite. */
+.app-view.lined {
+  border-top: 1px solid var(--line);
+}
+
+/*
+ * Ziehflächen kennen keinen z-index (ADR 0012): Solange ein modaler Dialog offen
+ * ist, zieht die Titelzeile nicht, sonst zöge ein Klick auf den Hintergrund
+ * über ihr das Fenster, statt den Dialog zu schließen.
+ */
+:root:has(dialog:modal) .title-bar {
+  -webkit-app-region: no-drag;
+}
+
+/* src/renderer/src/styles/buttons.css */
+/* Knöpfe: `.button` mit `.primary` (höchstens einer je Ansicht), `.emphasised`, `.danger` und `.quiet`; Umschalter aus Segmenten: `.segmented`. */
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  box-sizing: border-box;
+  min-height: 34px;
+  padding: 6px 11px;
+  color: inherit;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.button:hover:not(:disabled, [aria-disabled='true']) {
+  border-color: var(--button-line-hover);
+  background: var(--hover);
+}
+
+/* Gesperrt, auch per `aria-disabled`: Der Knopf bleibt erreichbar und sagt im Titel, warum. */
+.button:is(:disabled, [aria-disabled='true']) {
+  color: var(--muted);
+  opacity: 0.48;
+  cursor: default;
+}
+
+.button.primary {
+  border-color: var(--primary-fill);
+  background: var(--primary-fill);
+  color: var(--on-primary);
+  font-weight: 650;
+}
+
+.button.primary:hover:not(:disabled, [aria-disabled='true']) {
+  border-color: var(--primary-fill-hover);
+  background: var(--primary-fill-hover);
+}
+
+/* Was sich nicht ohne Weiteres zurücknehmen lässt, etwa „Beenden“ im Dialog. */
+.button.danger {
+  border-color: var(--red);
+  background: var(--red);
+  color: var(--on-danger);
+  font-weight: 650;
+}
+
+.button.danger:hover:not(:disabled, [aria-disabled='true']) {
+  border-color: var(--danger-fill-hover);
+  background: var(--danger-fill-hover);
+}
+
+/*
+ * Der nächste Schritt neben einer Primärfläche: hervorgehoben durch Gewicht und
+ * Linie, ohne Farbe, denn das eine Licht der Ansicht hat schon ein anderer Knopf
+ * und Blau heißt „läuft“ (DESIGN.md).
+ */
+.button.emphasised:not(:disabled, [aria-disabled='true']) {
+  border-color: var(--line-strong);
+  color: var(--text);
+  font-weight: 650;
+}
+
+/* Die Taste an einem Knopf im Dialog: „Abbrechen Esc“, „Starten Strg+Enter“. */
+.button kbd {
+  padding: 1px 5px;
+  font: var(--text-s)/1.5 var(--sans);
+  white-space: nowrap;
+  border: 1px solid currentColor;
+  border-radius: var(--radius-s);
+}
+
+.button.quiet {
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+}
+
+.button.quiet:hover:not(:disabled, [aria-disabled='true']) {
+  background: var(--hover);
+  color: var(--text);
+}
+
+/* Ein Knopf nur mit Symbol, ohne Fläche, bis die Maus darüber steht. */
+.icon-button {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  color: var(--muted);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-s);
+  cursor: pointer;
+}
+
+.icon-button:hover:not(:disabled, [aria-disabled='true']) {
+  color: var(--text);
+  background: var(--hover);
+}
+
+.icon-button:is(:disabled, [aria-disabled='true']) {
+  opacity: 0.48;
+  cursor: default;
+}
+
+/* Quadratisch, nur mit Symbol, 30 px: in Kopfzeilen und neben Titeln. */
+:is(.button, .icon-button).square {
+  flex-shrink: 0;
+  width: 30px;
+  padding: 0;
+}
+
+/* Nur die Mindesthöhe: Schmale Kopfzeilen setzen sie herab (SessionHeader.vue). */
+.button.square {
+  min-height: 30px;
+}
+
+.icon-button.square {
+  height: 30px;
+}
+
+/* „Zurück“ über dem Seitentitel: leise, bündig mit dem Text darunter. */
+.back-link {
+  min-height: 28px;
+  margin-left: -8px;
+  padding: 0 8px;
+}
+
+/*
+ * Ein Chip, der zu etwas führt, in einer Zeile mit Angaben: der Worktree im
+ * Kopf einer Session (SessionWorktree.vue) und der Ticket-Chip (TicketLink.vue).
+ */
+.chip-button {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 20px;
+  padding: 0 5px;
+  font: inherit;
+  font-size: var(--text-s);
+  color: var(--muted);
+  background: none;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+  cursor: pointer;
+}
+
+.chip-button:hover {
+  color: var(--accent);
+  border-color: var(--line-hover);
+}
+
+.chip-button:focus-visible {
+  outline-offset: 1px;
+}
+
+/* Ein Knopf, der sich wie Text liest, etwa „Erneut versuchen“ in einem Hinweis. */
+.text-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.text-button:hover:not(:disabled) {
+  color: var(--accent);
+}
+
+/*
+ * Einträge der kleinen Menüs an einem Knopf: „Neues Ticket ▾“ im Board und das
+ * Statuswort in den Details. Aufbau und Abstände setzt jedes Menü selbst.
+ */
+.menu-item {
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  font: inherit;
+  color: var(--text);
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-s);
+  cursor: pointer;
+}
+
+.menu-item:hover,
+.menu-item:focus-visible {
+  background: var(--hover);
+}
+
+.menu-item:focus-visible {
+  outline-offset: -2px;
+}
+
+/*
+ * Ein Umschalter aus Segmenten (`.segmented` mit role="group"), etwa Karten | Tabelle:
+ * eine Rille, das gedrückte Segment (`aria-pressed="true"`) liegt ruhig getönt darin.
+ * Größe, Abstände und Schrift der Segmente setzt jede Ansicht selbst.
+ */
+.segmented {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  background: var(--inset);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+}
+
+:where(.segmented) > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 0 8px;
+  color: var(--muted);
+  font: inherit;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-s);
+  cursor: pointer;
+}
+
+.segmented > button:hover:not(:disabled, [aria-pressed='true']) {
+  color: var(--text);
+  background: var(--hover);
+}
+
+.segmented > button[aria-pressed='true'] {
+  color: var(--text);
+  background: var(--selected);
+  border-color: var(--line-accent);
+}
+
+.segmented > button:disabled {
+  cursor: default;
+}
+
+@media (forced-colors: active) {
+  .segmented > button[aria-pressed='true'] {
+    color: Highlight;
+    border-color: Highlight;
+  }
+}
+
+/* src/renderer/src/styles/fields.css */
+/*
+ * Eingabefelder überall gleich: Textfelder, Auswahllisten und mehrzeilige
+ * Felder, in Dialogen wie in Ansichten, ob die Komponente, die sie zuerst
+ * gestaltet hat, schon geladen ist oder nicht. Die Breite setzt, wer das Feld
+ * zeigt.
+ *
+ * `:where` hält die Regeln ohne Gewicht: Jede Regel einer Komponente gewinnt,
+ * etwa für die Suchzeilen ohne Rahmen oder die Felder der Leinwand. Das
+ * versteckte Eingabefeld von xterm.js bleibt außen vor.
+ */
+:where(
+  input:not([type='checkbox'], [type='radio'], [type='file'], [type='color'], [type='range'], [type='hidden']),
+  select,
+  textarea
+):where(:not(.xterm-helper-textarea)) {
+  min-height: 34px;
+  box-sizing: border-box;
+  padding: 6px 8px;
+  color: var(--text);
+  background: var(--inset);
+  border: 1px solid var(--field-line);
+  border-radius: var(--radius-m);
+}
+
+/*
+ * Auswahllisten mit eigenem Pfeil und Luft zum Rand; der native sitzt direkt
+ * an der Kante. Der Pfeil ist aus zwei Verläufen gezeichnet: Ein Bild als
+ * `data:`-Adresse ließe die Content-Security-Policy nicht zu (img-src).
+ */
+:where(select) {
+  padding-right: 30px;
+  appearance: none;
+  /* Zwei Striche zu einem Winkel, je ein Quadrat von 6 px, unten zusammen. */
+  background-image:
+    linear-gradient(
+      45deg,
+      transparent calc(50% - 0.8px),
+      var(--muted) calc(50% - 0.8px),
+      var(--muted) calc(50% + 0.8px),
+      transparent calc(50% + 0.8px)
+    ),
+    linear-gradient(
+      -45deg,
+      transparent calc(50% - 0.8px),
+      var(--muted) calc(50% - 0.8px),
+      var(--muted) calc(50% + 0.8px),
+      transparent calc(50% + 0.8px)
+    );
+  background-position:
+    right 17px center,
+    right 11px center;
+  background-size: 6px 6px;
+  background-repeat: no-repeat;
+  cursor: pointer;
+}
+
+:where(select):where(:hover:not(:disabled)) {
+  border-color: var(--line-hover);
+}
+
+:where(input, select, textarea)::placeholder {
+  color: var(--muted);
+}
+
+:where(input, select, textarea):where(:disabled) {
+  opacity: 0.6;
+}
+
+:where(input, select, textarea):where([aria-invalid='true']) {
+  border-color: var(--red);
+}
+
+:where(textarea) {
+  resize: vertical;
+}
+
+:where(input[type='checkbox'], input[type='radio']) {
+  accent-color: var(--accent);
+}
+
+/* Im Kontrastmodus von Windows trägt der gezeichnete Pfeil nicht: der native. */
+@media (forced-colors: active) {
+  :where(select) {
+    appearance: auto;
+    background-image: none;
+  }
+}
+
+/* src/renderer/src/styles/forms.css */
+/*
+ * Felder in Dialogen mit Formular (`form-dialog`): WorkflowDialog.vue und
+ * „Neue Session“. Ein Feld (`.field`) ist Beschriftung (`.caption`, „optional“
+ * als `small` leise dahinter), Eingabe und Hinweis (`.hint`). Unter der Klasse
+ * des Dialogs, damit die Namen nicht in andere Ansichten greifen; was ein Dialog
+ * darüber hinaus braucht, bleibt bei ihm.
+ */
+.form-dialog h2 {
+  margin: 6px 0 0;
+  font-size: var(--text-m);
+}
+
+.form-dialog .field {
+  display: flex;
+  flex-shrink: 0;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.form-dialog .caption {
+  color: var(--muted);
+  font-size: var(--text-s);
+  font-weight: 600;
+}
+
+.form-dialog .caption small {
+  font-weight: 400;
+}
+
+.form-dialog .hint,
+.form-dialog small {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-s);
+  overflow-wrap: anywhere;
+}
+
+.form-dialog .path {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: var(--text-s);
+  overflow-wrap: anywhere;
+}
+
+.form-dialog .error {
+  margin: 0;
+  color: var(--red);
+  overflow-wrap: anywhere;
+}
+
+/* Ein Satz links im Fuß, etwa was den Knopf noch sperrt. */
+.form-dialog .dialog-note {
+  flex: 1 1 12em;
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-s);
+}
+
+/* Ein Fehler mit einem Ausweg: Text, dahinter leise „Erneut versuchen“. */
+.form-dialog .error-row {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+
+.form-dialog .error-row .error {
+  flex: 1 1 16em;
+}
+
+/* Ein Kontrollkästchen mit Beschriftung; der Hinweis darunter beginnt unter dem Text. */
+.check-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.check-toggle input {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+
+small.check-hint {
+  padding-inline-start: 24px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.form-dialog .toggle {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+}
+
+/* src/renderer/src/styles/utilities.css */
+/* Kleine Bausteine ohne eigenes Aussehen: Symbole, nur für Bildschirmleser, Ladeanzeige. */
+
+.ui-icon {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+
+/* Klein neben Text in Zeilen und Menüs: 14 px, Strich wie gehabt. */
+.ui-icon.small {
+  width: 14px;
+  height: 14px;
+}
+
+/* Ein Strichsymbol direkt im Markup (svg mit 20er viewBox), etwa Lupe und Ordnerpfeil. */
+.line-icon {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.45;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Klein in Kopfzeilen und Knöpfen: 14 px, feinerer Strich. */
+.line-icon.small {
+  width: 14px;
+  height: 14px;
+  stroke-width: 1.3;
+}
+
+/* Eine Zeile; was nicht passt, endet in „…“. Braucht eine begrenzte Breite (min-width: 0 im Flex). */
+.truncate {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Für Bildschirmleser da, auf dem Bildschirm nicht (Hinweise, Ansagen). */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Dreht sich, solange etwas lädt: 14 px, klein (`.small`) 12 px; bei reduzierter Bewegung steht er still. */
+.spinner {
+  flex: none;
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--line);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spinner-turn 0.9s linear infinite;
+}
+
+.spinner.small {
+  width: 12px;
+  height: 12px;
+}
+
+@keyframes spinner-turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* Global: Übergänge und Animationen enden sofort, auch wo eine Komponente keine eigene Regel hat. */
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0s !important;
+    scroll-behavior: auto !important;
+  }
+
+  .spinner {
+    animation: none;
+  }
+
+  /*
+   * Die Schreibmarke im DOM-Zeichner von xterm.js (Windows) blinkt als CSS-Animation.
+   * `cursorBlink` folgt dem Wunsch erst mit dem nächsten Bild (`blinkFollowsMotion`), CSS
+   * sofort: Ein Terminal, das dazwischen den Fokus bekommt, blinkte sonst (technik/159).
+   * `!important`, weil xterm.js die Animation mit sechs Klassen setzt.
+   */
+  .xterm .xterm-cursor.xterm-cursor-blink {
+    animation: none !important;
+  }
+}
+
+/* Menü oder Popover ohne CSS Anchor Positioning: `placeWithoutAnchor` setzt die Position in px, der Außenabstand
+   des Menüs (und der des Popovers aus dem Browser) entfällt. `!important`, weil Komponenten ihren eigenen
+   `margin` mit gleicher Gewichtung setzen. */
+.anchor-fallback {
+  margin: 0 !important;
+}
+
+/* Eine unsichtbare Probe, an der ein Skript die Breite von Text misst, etwa die eines Zeichens im Editor. */
+.text-probe {
+  position: absolute;
+  visibility: hidden;
+  white-space: pre;
+}
+
+/* Abstände und Ausrichtung gemeinsamer Listen und Reihen aus Steuerelementen. */
+.compact-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.control-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.inline-content {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+/* src/renderer/src/styles/components.css */
+/* Gemeinsame Bausteine mehrerer Ansichten. */
+
+/*
+ * Die Kopfzeile einer Vorschau im Feld: Datei und Worktree-Kopie eines Tickets
+ * (`FilePreview.vue`, `TicketCopyPreview.vue`). Aktiv, wenn mehr als ein Feld
+ * offen ist: dieselbe Hervorhebung wie die Kopfzeile einer Session.
+ */
+.preview-bar {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 7px 12px;
+  min-height: var(--header-height, 62px);
+  box-sizing: border-box;
+  padding: 9px 15px;
+  white-space: nowrap;
+  background: var(--sidebar);
+  border-bottom: 1px solid var(--line);
+}
+
+.preview-bar.active-pane {
+  background: var(--accent-bg);
+  box-shadow: inset 0 2px var(--accent);
+}
+
+/* Der Name der Datei in dieser Kopfzeile, mit ihrem Zeichen davor. */
+.preview-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: var(--text-l);
+  font-weight: 670;
+}
+
+/* Ein Hinweis oben in einer Ansicht, in der Vorschau und auf der Leinwand. */
+.notice-banner {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin: 12px 15px 0;
+  padding: 8px 12px;
+  color: var(--amber);
+  background: var(--amber-bg);
+  overflow-wrap: anywhere;
+  border: 1px solid var(--amber-line);
+  border-radius: var(--radius-m);
+}
+
+/*
+ * Ein Zähler, der filtert: über dem Raster (StatusCounts.vue) und im Board
+ * (workflow/BoardSummary.vue). Unter der Liste, damit die Regeln so viel wiegen
+ * wie zuvor die `scoped` Regeln der Komponenten; Abweichungen stehen dort.
+ */
+:is(.counts, .summary) .count-filter {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: -3px -7px;
+  padding: 3px 7px;
+  color: inherit;
+  font: inherit;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: var(--radius-round);
+  cursor: pointer;
+}
+
+:is(.counts, .summary) .count-filter:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+/* Gedrückt: Fläche und Rahmen in der Farbe des Status. */
+:is(.counts, .summary) .count-filter[aria-pressed='true'] {
+  color: var(--text);
+  background: var(--surface);
+  border-color: var(--status-color, var(--line));
+}
+
+:is(.counts, .summary) .count-filter:disabled {
+  cursor: default;
+}
+
+/*
+ * Eine Zeile in den Bäumen der Seitenleiste: Explorer (FileExplorer.vue) und
+ * Sessions (SessionTree.vue). Einzug 13px je Ebene, begrenzt; der Pfeil steht
+ * bündig mit dem Umschalter darüber (sessions/42, app-rahmen/31; Zeile 30 px, Abstand 8 px). `:where` hält die
+ * Regel leichter als die Regeln der Bäume selbst (Höhe, Hover, Auswahl, Notiz,
+ * Art der Zeile): Sie gewinnen wie zuvor, egal in welcher Reihenfolge die Stile laden.
+ */
+:where(.side-panel) .row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 8px 0 min(calc(8px + var(--depth) * 13px), 56%);
+  overflow: hidden;
+  color: var(--text);
+  border-radius: var(--radius-s);
+  font-size: var(--text-m);
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+}
+
+/*
+ * Zustände einer Zeile der Seitenleiste, die man wählt und mit der Tastatur
+ * erreicht: Sessions (SessionTreeRow.vue) und Worktrees (WorktreeMainRow.vue,
+ * WorktreeItem.vue). Gewählt heißt `.current`.
+ */
+.side-row:hover {
+  background: var(--hover);
+}
+
+.side-row.current {
+  background: var(--selected);
+}
+
+.side-row:focus {
+  outline: none;
+}
+
+.side-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+@media (forced-colors: active) {
+  .side-row.current {
+    outline: 1px solid Highlight;
+    outline-offset: -1px;
+  }
+
+  .side-row:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+
+  /* Ohne Wort daneben ist der Punkt das einzige sichtbare Zeichen des Status: Er behält seine Farbe. */
+  .side-row .status-dot {
+    forced-color-adjust: none;
+  }
+}
+
+/*
+ * Eine Liste der Seitenleiste in Abschnitten, mit Überschrift je Abschnitt: Worktrees
+ * (WorktreeList.vue) und Studio (StudioPanel.vue).
+ */
+.side-items {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+  margin: 0;
+  padding: 0 8px 12px;
+  list-style: none;
+}
+
+.side-section {
+  margin: 12px 0 4px;
+  padding: 0 20px;
+  color: var(--muted);
+  font-size: var(--text-s);
+  font-weight: 600;
+}
+
+.checking {
+  justify-content: center;
+  padding: 64px 24px;
+  text-align: center;
+  color: var(--muted);
+}
+
+/*
+ * Die Trefferliste unter einem Suchfeld mit Auswahl (`useCombobox`): Ordnersuche
+ * und „Verknüpfen mit“. Über den Feldern darunter; die Komponente ergänzt die Höhe.
+ */
+.combobox-results {
+  position: absolute;
+  z-index: 1;
+  top: 100%;
+  right: 0;
+  left: 0;
+  max-height: min(220px, 35vh);
+  margin-top: 4px;
+  overflow: auto;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-m);
+}
+
+.combobox-results > ul {
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+}
+
+/* Eine Taste als Kappe: in den Suchfeldern („Strg+P“, „Strg+F“) und in der Fußzeile der Dateisuche. */
+.key-hint {
+  flex: none;
+  padding: 1px 5px;
+  color: var(--muted);
+  border: 1px solid var(--field-line);
+  border-radius: var(--radius-s);
+  font: var(--text-s)/1.5 var(--sans);
+}
+
+/*
+ * Rahmen eines Suchfelds mit der Taste rechts darin (Board, Feature Backlog, Inbox-Reiter);
+ * die Breite setzt jede Seite selbst.
+ */
+.search-field {
+  position: relative;
+  display: flex;
+  min-width: 0;
+}
+
+/*
+ * Die Taste rechts in einem leeren Suchfeld (Board, Feature Backlog, Inbox-Reiter); bei Fokus
+ * verschwindet sie. Das Feld steht mit ihr in einem Rahmen mit `position: relative`.
+ */
+.field-key {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  white-space: nowrap;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+:focus + .field-key {
+  display: none;
+}
+
+/* Das Symbol vorn in einer Zeile der Suche: Treffer (SearchHitRow.vue) und Kopf einer Datei (SearchGroupHead.vue). */
+.search-glyph {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 18px;
+  color: var(--muted);
+}
+
+/* Das Kürzel hinter einem Menüeintrag, wie in den Menüs des Systems: ohne Kappe. */
+.menu-shortcut {
+  color: var(--muted);
+  font: var(--text-s) var(--sans);
+}
+
+/*
+ * Die aufgeklappte Ausgabe eines Schritts in Mono: im Aufbau einer Session
+ * (sessions/StartSteps.vue) und unter „Hängengeblieben“ im Dialog „Autopilot“.
+ * Fläche, Abstände und Höhe setzt jede Stelle selbst.
+ */
+.output-block {
+  padding: 8px 10px;
+  overflow: auto;
+  color: var(--muted);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+  font: var(--text-s) / 1.5 var(--mono);
+  white-space: pre-wrap;
+}
+
+/*
+ * Die Karte „Neue Session“ vorn im Raster: im Hauptordner (sessions/NewSessionCard.vue)
+ * und in der Ansicht eines Worktrees (sessions/WorktreeNewSession.vue).
+ */
+.new-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 178px;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-l);
+  background: var(--inset);
+}
+
+.new-card:not(.compact):has(.new-session:not(:disabled)):hover {
+  border-color: var(--line-accent);
+  background: var(--accent-bg);
+}
+
+.new-card .new-session {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 16px;
+  color: var(--text);
+  background: transparent;
+  border: 0;
+  font-size: var(--text-l);
+  font-weight: 670;
+  cursor: pointer;
+}
+
+/* Die ganze Karte ist die Fläche des Knopfs. */
+.new-card .new-session::after {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-l);
+  content: '';
+}
+
+.new-card .new-session:focus-visible {
+  outline: 0;
+}
+
+.new-card .new-session:focus-visible::after {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.new-card .new-session:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+
+.new-card .new-icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-m);
+  color: var(--accent);
+  background: var(--selected);
+}
+
+@container (max-width: 560px) {
+  .new-card {
+    min-height: 116px;
+  }
+}
+
+/*
+ * Ein Terminal in Feld oder Kachel, einer Session (TerminalPane.vue) wie einer
+ * Shell (ShellTerminal.vue): Beide haben an beiden Orten dieselbe Größe.
+ */
+.terminal-surface {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+/* Abstand zum Rahmen. Die Kachel rechnet ihn in --terminal-frame-inset mit. */
+.terminal-surface > .terminal-host {
+  position: absolute;
+  inset: 12px;
+  overflow: hidden;
+  /*
+   * Die Ebenen von xterm.js bleiben unter sich. Unter macOS (WebGL) liegt sonst die
+   * Ebene für Links (z-index 2) über dem Hinweis `.lost`, und „Neu verbinden“ nimmt
+   * keinen Klick an (gesehen in der E2E unter macOS in CI; auf einem Mac nicht geprüft).
+   */
+  isolation: isolate;
+}
+
+/*
+ * Aus 13px werden etwa 8,3px: So zeigt eine Kachel ab 428 px Breite 80 Spalten
+ * (Feinschliff 12). Unten links bündig, der Rest ist abgeschnitten.
+ */
+.terminal-surface.preview {
+  pointer-events: none;
+}
+
+.terminal-surface.preview > .terminal-host {
+  top: auto;
+  right: auto;
+  bottom: 4px;
+  left: 4px;
+  /* Die Kachel zeigt einen Ausschnitt eines Terminals in Vollbildgröße. */
+  width: calc(100cqw - var(--terminal-frame-inset, 40px));
+  height: calc(100cqh - var(--header-height) - var(--terminal-frame-inset, 40px));
+  transform: scale(0.64);
+  transform-origin: left bottom;
+}
+
+/*
+ * Eine Kachel im Raster: Session (SessionTile.vue) und Shell (ShellTile.vue,
+ * terminal/42). Rahmen, Kopf, Terminal-Fläche und Fußzeile sind gleich; was nur
+ * eine Art hat, steht in ihrer Komponente. Nur direkte Kinder, damit nichts in
+ * Terminal, Ticket oder Subagents darunter greift; `:where` hält die Regeln
+ * leichter als die der Komponenten, die so ohne Rücksicht auf die Ladefolge gewinnen.
+ */
+.tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 14px;
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--frame, var(--line));
+  border-radius: var(--radius-l);
+}
+
+.tile.openable {
+  cursor: pointer;
+}
+
+.tile.openable:hover {
+  border-color: var(--status-color, var(--line-hover));
+}
+
+.tile:has(> .heading .open-session:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+:where(.tile) > .heading {
+  display: grid;
+  flex-shrink: 0;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+}
+
+:where(.tile > .heading) > .title {
+  min-width: 0;
+  margin: 0;
+  font-size: var(--text-l);
+  font-weight: 670;
+}
+
+:where(.tile > .heading > .title) > .open-session {
+  display: block;
+  width: 100%;
+  padding: 0;
+  color: inherit;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  outline: 0;
+  cursor: pointer;
+}
+
+/* Die Terminalfläche bleibt unabhängig von der Farbe der Kachel; wie der Hintergrund in terminal-look.ts. */
+:where(.tile) > .live {
+  position: relative;
+  flex: 1;
+  min-height: 82px;
+  overflow: hidden;
+  background: var(--base);
+  border-radius: var(--radius-m);
+}
+
+:where(.tile) > .tile-meta {
+  display: flex;
+  flex-shrink: 0;
+  /* Immer genau eine Zeile: Das Raster springt nicht. */
+  height: 20px;
+  align-items: center;
+  gap: 12px;
+}
+
+:where(.tile > .tile-meta) > .in-layout {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-s);
+  white-space: nowrap;
+}
+
+/* src/renderer/src/styles/pages.css */
+/*
+ * Eine Seite mit Kopf und eigenem Scrollbereich: Feature Backlog, Epic und Board
+ * (`.page`). Der Kopf trägt „Zurück“ (`.back-link`), die Titelzeile
+ * (`.title-row`: Titel links, `.actions` rechts) und darunter, was die Seite
+ * braucht; `.body` scrollt.
+ */
+.page {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+
+.page > header {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: var(--page-top) var(--page-inline) 12px;
+  /* Derselbe Platz für die Scrollleiste wie darunter: Die Knöpfe enden bündig mit der Liste. */
+  overflow: hidden;
+  scrollbar-gutter: stable;
+}
+
+/* Der Kopf über dem Raster der Sessions, in der Übersicht (OverviewTop.vue) wie in der Ansicht eines Worktrees (WorktreeTop.vue). */
+.raster-top {
+  box-sizing: border-box;
+  width: 100%;
+  padding-inline: var(--overview-padding);
+  padding-top: var(--page-top);
+}
+
+.page .title-row {
+  display: flex;
+  flex-wrap: wrap;
+  /* Die Knöpfe stehen auf der Höhe der Überschrift, wie bei „Sessions“ (OverviewTop.vue). */
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px 16px;
+  width: 100%;
+}
+
+.page .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.page > .body {
+  /* Bezug für absolut gesetzte Kinder (.visually-hidden): Sonst rollen sie nicht mit und verlängern die ganze Seite. */
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  padding: 4px var(--page-inline) 18px;
+  overflow: auto;
+  scrollbar-gutter: stable;
+}
+
+.page .notice {
+  margin: 0 0 10px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+/* Der Titel einer Ansicht: Sessions, Start, Feature Backlog, Board, Listen. */
+/* Mit dem Weg zurück über dem Titel (Epic, Board): oben enger, Kopf dichter. */
+.page.has-back > header {
+  gap: 4px;
+  padding-top: var(--page-top-back);
+  padding-bottom: 10px;
+}
+
+.page-title {
+  margin: 0;
+  font-size: var(--text-display);
+  line-height: 1.2;
+  letter-spacing: -0.035em;
+  overflow-wrap: anywhere;
+}
+
+/* src/renderer/src/styles/dialogs.css */
+/*
+ * Die modalen Dialoge, überall derselbe Rahmen (DESIGN.md, „Dialogs“).
+ *
+ * `modal-dialog`: Fläche, Rahmen, Ecken und Schleier, dazu Kopf
+ * (`.dialog-heading` mit `h1`, darunter wahlweise `.subtitle`, und `.close`) und Knopfleiste (`.actions` oder
+ * `.dialog-actions`). Kopf und Leiste stehen fest, die Knöpfe brechen um, wenn
+ * es eng wird. Breite und Überlauf setzt jeder Dialog selbst; die Felder darin:
+ * `form-dialog` in forms.css. Reiter unter dem Kopf: `.config-tabs`,
+ * Abschnitte darunter: `.config-sections`.
+ *
+ * `question-dialog`: eine Rückfrage aus Frage, Erklärung (`.detail`, bei
+ * einem Fehler `.detail.failure`), Angaben (`.facts`) und Antworten, etwa vor
+ * dem Beenden einer Session oder der App. Die Breite setzt jede selbst.
+ */
+.modal-dialog {
+  max-height: calc(100vh - 32px);
+  box-sizing: border-box;
+  padding: 0;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-l);
+}
+
+.modal-dialog::backdrop {
+  background: var(--backdrop);
+}
+
+.modal-dialog .dialog-heading,
+.modal-dialog :is(.actions, .dialog-actions) {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+}
+
+.modal-dialog .dialog-heading {
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+}
+
+.modal-dialog :is(.actions, .dialog-actions) {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  border-top: 1px solid var(--line);
+}
+
+.modal-dialog .dialog-heading h1 {
+  margin: 0;
+  font-size: var(--text-l);
+}
+
+/* Eine Zeile unter dem Titel, etwa der Name oder der Zweck. Leicht: Ein Dialog darf sie anders setzen. */
+:where(.modal-dialog .dialog-heading) .subtitle {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: var(--text-s);
+}
+
+.modal-dialog .dialog-heading .close {
+  width: 30px;
+  height: 30px;
+  min-height: 0;
+  padding: 0;
+}
+
+/*
+ * Reiter unter dem Kopf (`.config-tabs`, role="tablist"), wie der Schalter
+ * „Board | Liste“: „Workflow konfigurieren“ und „Autopilot“. Nicht schrumpfen:
+ * In einer scrollenden Spalte schnitte `overflow: hidden` die Knöpfe sonst ab.
+ */
+.modal-dialog .config-tabs {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-self: flex-start;
+  margin: 12px 16px 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  overflow: hidden;
+}
+
+.modal-dialog .config-tabs button {
+  min-height: 28px;
+  padding: 4px 14px;
+  font: inherit;
+  font-size: var(--text-m);
+  color: var(--muted);
+  background: none;
+  border: 0;
+  cursor: pointer;
+  outline-offset: -2px;
+}
+
+.modal-dialog .config-tabs button + button {
+  border-left: 1px solid var(--line);
+}
+
+.modal-dialog .config-tabs button:hover {
+  color: var(--text);
+  background: var(--hover);
+}
+
+.modal-dialog .config-tabs button[aria-selected='true'] {
+  color: var(--text);
+  background: var(--selected);
+}
+
+/*
+ * Abschnitte (`.group` mit `h2`) eines Dialogs mit `.config-sections`:
+ * „Workflow konfigurieren“ und „Autopilot“. Gleiche Abstände, durch eine
+ * Linie getrennt; den Abstand darin darf ein Dialog enger setzen.
+ */
+.config-sections .group {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px;
+}
+
+.config-sections .group + .group {
+  border-top: 1px solid var(--line);
+}
+
+.config-sections .group h2 {
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.question-dialog {
+  white-space: normal;
+  overflow: auto;
+}
+
+.question-dialog h1 {
+  overflow-wrap: anywhere;
+}
+
+.question-dialog .close {
+  flex-shrink: 0;
+}
+
+.question-dialog .detail {
+  margin: 0;
+  padding: 14px 16px;
+  color: var(--muted);
+}
+
+/*
+ * Angaben einer Rückfrage als Liste aus Name und Wert (`.facts`, ein `<dl>`),
+ * etwa Ordner, Branch und was verloren geht beim Aufräumen eines Worktrees.
+ * Werte in `.mono` stehen in Festbreite, Listen darin ohne Punkte.
+ */
+.question-dialog .facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 8px 14px;
+  margin: 0;
+  padding: 14px 16px;
+}
+
+.question-dialog .facts dt {
+  color: var(--muted);
+}
+
+.question-dialog .facts dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.question-dialog .facts .mono {
+  font-family: var(--mono);
+}
+
+.question-dialog .facts ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.question-dialog .detail.failure {
+  color: var(--red);
+}
+/* Neu für die Erprobung der Methoden am Beispiel Wareneingang */
+* {
+  box-sizing: border-box;
+  scrollbar-color: var(--line-strong) var(--base);
+  scrollbar-width: thin;
+}
+body {
+  min-width: 360px;
+  accent-color: var(--accent);
+  font-size: var(--text-base);
+}
+#app {
+  min-height: 100vh;
+}
+.row,
+.line,
+.tabs,
+.bar,
+.who {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.line,
+.bar {
+  justify-content: space-between;
+}
+.bar {
+  background: var(--sidebar);
+  padding: 10px 20px;
+  border-bottom: 1px solid var(--line);
+}
+.bar strong {
+  padding-right: 10px;
+}
+h1,
+h2,
+h3,
+p,
+fieldset {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+h1 {
+  font-size: var(--text-display);
+  line-height: 1.2;
+}
+h2 {
+  font-size: var(--text-l);
+}
+h3 {
+  font-size: var(--text-base);
+}
+small,
+.muted,
+legend {
+  color: var(--muted);
+  font-size: var(--text-m);
+}
+button {
+  color: inherit;
+  cursor: pointer;
+}
+.button {
+  font-size: var(--text-m);
+}
+.on,
+.button.on:hover {
+  background: var(--selected);
+  color: var(--accent);
+  border-color: var(--line-accent);
+}
+.stack,
+.rail,
+.sheet,
+.feed,
+.lineup {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  min-width: 0;
+}
+.sheet {
+  max-width: 1280px;
+  padding: 24px;
+  margin: auto;
+  gap: 22px;
+}
+.two {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(285px, 1fr);
+  gap: 24px;
+}
+.rail {
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-l);
+  background: var(--sidebar);
+}
+.tabs {
+  gap: 4px;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 10px;
+}
+.tabs button {
+  flex: 1;
+}
+.avatar {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 52px;
+  height: 52px;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  color: var(--accent);
+}
+.who {
+  flex-wrap: nowrap;
+}
+.who > div {
+  min-width: 0;
+}
+.feed {
+  gap: 0;
+}
+.entry,
+.feed > button {
+  padding: 13px 0;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  background: none;
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.feed > button:hover,
+.feed > button:focus-visible {
+  background: var(--hover);
+}
+.cite {
+  background: transparent;
+  padding: 0;
+  color: var(--accent);
+  border: 0;
+  font-size: var(--text-m);
+  text-align: left;
+}
+.cite:hover {
+  text-decoration: underline;
+}
+.marker {
+  font: var(--text-s) var(--mono);
+  color: var(--muted);
+}
+.spacer {
+  flex: 1;
+  min-width: 0;
+}
+input,
+textarea,
+select {
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid var(--field-line);
+  border-radius: var(--radius-m);
+  padding: 8px 10px;
+  background: var(--inset);
+  color: var(--text);
+}
+input,
+textarea {
+  caret-color: var(--accent);
+}
+textarea {
+  resize: vertical;
+}
+input::placeholder,
+textarea::placeholder {
+  color: var(--muted);
+}
+label {
+  display: grid;
+  gap: 5px;
+  font-size: var(--text-m);
+}
+label.row {
+  display: flex;
+  gap: 6px;
+}
+fieldset {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  min-width: 0;
+  padding: 12px;
+  display: grid;
+  gap: 8px;
+}
+.cols,
+.journey {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.journey {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0;
+  border-block: 1px solid var(--line);
+}
+.journey > section {
+  border-right: 1px solid var(--line);
+  padding: 18px;
+  min-width: 0;
+}
+.journey > section:last-child {
+  border: 0;
+}
+.journey h2 {
+  font-size: var(--text-l);
+}
+.journey .fact {
+  min-height: 86px;
+}
+.rail label {
+  min-width: 0;
+}
+.rail select {
+  width: 100%;
+}
+.rail .button {
+  white-space: normal;
+}
+.cluster {
+  border: 1px dashed var(--line-strong);
+  padding: 16px;
+  border-radius: var(--radius-l);
+  min-width: 0;
+}
+.paper {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  padding: 13px;
+  overflow-wrap: anywhere;
+  display: grid;
+  gap: 8px;
+}
+.paper:has(:checked) {
+  background: var(--selected);
+  border-color: var(--line-accent);
+}
+.stage {
+  background: radial-gradient(var(--line) 1px, transparent 1.4px) center/20px 20px var(--inset);
+  padding: 22px;
+  border-radius: var(--radius-l);
+  border: 1px solid var(--line);
+}
+.device {
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-l);
+  margin: auto;
+  max-width: 430px;
+  padding: 20px;
+}
+.device strong {
+  font-size: var(--text-display);
+}
+.green {
+  color: var(--green);
+}
+.amber {
+  color: var(--amber);
+}
+.blue {
+  color: var(--blue);
+}
+dialog {
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-l);
+  width: min(490px, 94vw);
+  max-height: 92vh;
+  padding: 20px;
+  overflow-wrap: anywhere;
+}
+dialog::backdrop {
+  background: var(--backdrop);
+}
+#proto {
+  margin: 0 0 0 auto;
+  height: 100dvh;
+  max-height: 100dvh;
+  width: 350px;
+  border-radius: 0;
+}
+hr {
+  width: 100%;
+  margin: 1px 0;
+  border: none;
+  border-top: 1px solid var(--line);
+}
+.timeline {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.timeline span {
+  color: var(--muted);
+}
+.badge {
+  width: 24px;
+  height: 24px;
+  display: inline-grid;
+  place-items: center;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  font-size: var(--text-s);
+}
+.large {
+  font-size: var(--text-l);
+  line-height: 1.45;
+}
+.personName {
+  max-width: 260px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-width: 940px) {
+  .sheet {
+    padding: 16px;
+  }
+  .bar {
+    padding: 10px 14px;
+  }
+  .two {
+    gap: 16px;
+    grid-template-columns: minmax(0, 1.2fr) minmax(245px, 1fr);
+  }
+  .tabs button {
+    padding-inline: 6px;
+  }
+  .hide {
+    display: none;
+  }
+  .cols {
+    grid-template-columns: 1fr;
+  }
+  .journey > section {
+    padding: 12px;
+  }
+  .stage {
+    padding: 14px;
+  }
+  .rail {
+    padding: 14px;
+  }
+  .button {
+    white-space: normal;
+  }
+}
+@media (max-width: 760px) {
+  .two,
+  .journey {
+    grid-template-columns: 1fr;
+  }
+  .journey > section {
+    border: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .journey .fact {
+    min-height: 0;
+  }
+  .tabs button {
+    flex: 1 1 36%;
+  }
+  .bar {
+    gap: 4px;
+  }
+  .sheet {
+    gap: 15px;
+  }
+  .personName {
+    max-width: 200px;
+  }
+}
+</style>
+<body><main id="app"></main><dialog id="modal"></dialog><dialog id="proto"></dialog>
+<script>
+const $ = (q) => document.querySelector(q),
+  esc = (s) =>
+    String(s ?? '')
+      .replaceAll('&', '&amp;')
+      .replaceAll('<', '&lt;')
+      .replaceAll('>', '&gt;')
+      .replaceAll('"', '&quot;')
+const btn = (a, t, c = 'quiet', off = false) =>
+  '<button type="button" class="button ' +
+  c +
+  '" data-a="' +
+  a +
+  '" ' +
+  (off ? 'disabled' : '') +
+  '>' +
+  esc(t) +
+  '</button>'
+const cite = (i, t) => '<button type="button" class="cite" data-a="source:' + i + '">' + esc(t) + '</button>'
+const options = (items, sel) =>
+  items.map((v, i) => '<option value="' + i + '" ' + (sel == i ? 'selected' : '') + '>' + esc(v) + '</option>').join('')
+const pick = (label, id, items, sel = 0) =>
+  '<label>' + label + '<select name="' + id + '" id="' + id + '">' + options(items, sel) + '</select></label>'
+const input = (label, name, value = '', multi = false, required = true) =>
+  '<label>' +
+  label +
+  (multi ? '<textarea rows="3" maxlength="500"' : '<input maxlength="90" value="' + esc(value) + '"') +
+  ' name="' +
+  name +
+  '" ' +
+  (required ? 'required' : '') +
+  '>' +
+  (multi ? esc(value) + '</textarea>' : '') +
+  '</label>'
+const methods = ['Interview & Beobachtung', 'Affinity Mapping', 'Journey Map', 'Usability-Test']
+const route = ['notizen', 'cluster', 'journey', 'test', 'team', 'pool']
+const steps = ['Artikel scannen', 'Bestätigung abwarten', 'Buchung prüfen']
+const types = ['Mensch', 'KI-Teammitglied', 'Maschine', 'Externes System']
+const origins = ['Interview', 'Beobachtung', 'Usability-Test']
+const modes = ['Perspektivwechsel', 'Eigenständige Simulation']
+const defaults = ['Barcode erfassen', 'Status der Buchung erkennen', 'Bestand sicher bestätigen']
+const examples = [
+  ['Wenn ich nichts höre, scanne ich zur Sicherheit noch einmal.', 0, 'Interview I-01', 1, 0],
+  ['P-02 scannt nach zwei Sekunden erneut. Die erste Bestätigung steht noch aus.', 1, 'Beobachtung B-02', 1, 0],
+  ['Ich schaue auf die Stückzahl, der Ton allein reicht mir nicht.', 0, 'Interview I-03', 2, 1],
+  ['P-04 dreht das Etikett zur Lichtquelle und liest den Code erneut ein.', 1, 'Beobachtung B-04', 0, null]
+]
+function blank() {
+  return { events: [], waiting: false, quantity: 0, round: 0, feedback: 'Bereit', status: '', time: 0 }
+}
+function init(hash) {
+  const params = new URLSearchParams(hash.replace('#', ''))
+  const stress = params.has('stress'),
+    empty = params.has('leer')
+  const n = empty ? 0 : stress ? 24 : 4
+  return {
+    view: Math.max(
+      0,
+      route.findIndex((k) => params.has(k))
+    ),
+    p: 0,
+    mode: params.has('mira') ? 1 : 0,
+    question: 0,
+    phase: 1,
+    group: 0,
+    pool: 0,
+    team: 0,
+    focus: 0,
+    reply: 1,
+    delay: 1,
+    version: 0,
+    scanner: 3,
+    system: 4,
+    speaker: 0,
+    run: blank(),
+    checked: [],
+    log: [],
+    people: [
+      {
+        name: 'Mira',
+        role: 'Wareneingang',
+        goal: 'Jeden Artikel genau einmal buchen',
+        context: 'Frühschicht · Lautes Lager · Handschuhe',
+        sim: 'Ich brauche eine sichtbare Bestätigung, bevor ich weitermache.'
+      }
+    ],
+    actors: [
+      ['Alex', 'Product Designer', 1, [0], ['Moderation', 'Designprüfung']],
+      ['Sam', 'UX Researcher', 1, [0], ['Beobachtung', '']],
+      ['Jan', 'Fachkraft', 0, [1], ['', 'Abnahme']],
+      ['Scanner S4', 'Barcode senden', 2, [1, 2], ['', 'Erfassung']],
+      ['Warenwirtschaft', 'Bestand bestätigen', 3, [2], ['', 'Bestandsabgleich']]
+    ].map(([name, role, type, groups, roles]) => ({ name, role, type, groups, roles })),
+    groups: ['Design und Research', 'Im Lager', 'Technische Beteiligte'],
+    teams: [
+      { name: 'Discovery', goal: 'Doppelte Buchungen verstehen' },
+      { name: 'Wareneingang', goal: 'Artikel fehlerfrei einbuchen' }
+    ],
+    notes: Array.from({ length: n }, (_, i) => {
+      const [text, kind, source, phase, cluster] = examples[i % 4]
+      return { text, kind, source: source + (i > 3 ? ' · ' + (i + 1) : ''), phase, cluster, personas: [0], demo: true }
+    }),
+    clusters: empty
+      ? []
+      : [
+          {
+            title: 'Unsichere Rückmeldung',
+            claim: 'Eine verzögerte Antwort könnte zum erneuten Scannen führen.',
+            stage: 1
+          },
+          {
+            title: 'Bestand kontrollieren',
+            claim: 'Eine sichtbare Stückzahl könnte mehr helfen als ein Ton.',
+            stage: 2
+          }
+        ],
+    tasks: steps.map(
+      (_, j) =>
+        [
+          'Erfasse einen Artikel.',
+          'Buche einen Artikel bei verzögerter Bestätigung.',
+          'Prüfe, wie oft der Artikel gebucht wurde.'
+        ][j]
+    )
+  }
+}
+let S = init(location.hash)
+const person = () => S.people[S.p],
+  names = (arr) => arr.map((x) => x.name)
+const notes = () => S.notes.flatMap((n, i) => (n.personas.includes(S.p) ? [i] : []))
+function drawing() {
+  return '<svg viewBox="0 0 48 48" width="46" height="46" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M7 39q4-11 17-11t17 11M14 16a10 10 0 1 0 20 0a10 10 0 1 0-20 0M14 16q9-2 14-7l6 7"/></svg>'
+}
+function heading() {
+  const p = person()
+  return (
+    '<div class="line"><div class="who"><span class="avatar">' +
+    drawing() +
+    '</span><div><h1>' +
+    esc(p.name) +
+    '</h1><small>' +
+    esc(p.role) +
+    ' · ' +
+    esc(p.context) +
+    '</small></div></div><div class="row">' +
+    btn('edit', 'Bearbeiten') +
+    btn('addPersona', '+ Persona', '') +
+    '</div></div><div class="line"><p class="large">' +
+    esc(p.goal) +
+    '</p><select aria-label="Persona" class="personName" id="persona">' +
+    options(names(S.people), S.p) +
+    '</select></div><div class="tabs">' +
+    methods.map((v, i) => btn('view:' + i, i + 1 + ' · ' + v, S.view === i ? 'on' : 'quiet')).join('') +
+    '</div>'
+  )
+}
+function render() {
+  $('#app').innerHTML =
+    '<div class="bar"><div class="row"><strong>Minimap</strong><small class="hide">Wareneingang</small>' +
+    btn('view:0', 'Personas', S.view >= 4 ? 'quiet' : 'on') +
+    btn('view:5', 'Research-Pool', S.view === 5 ? 'on' : 'quiet') +
+    btn('view:4', 'Akteure & Teams', S.view === 4 ? 'on' : 'quiet') +
+    '</div><div class="row"><small class="hide">Beispieldaten · lokal</small>' +
+    btn('proto', 'Prototyp') +
+    '</div></div><div class="sheet">' +
+    (S.view === 5
+      ? poolView()
+      : S.view === 4
+        ? teamView()
+        : heading() + [journal, clusterView, journey, experiment][S.view]()) +
+    '</div>'
+}
+function dialog(title, content, submit, handle) {
+  const d = $('#modal')
+  d.innerHTML =
+    '<form class="stack"><div class="line"><h2>' +
+    esc(title) +
+    '</h2>' +
+    btn('close', 'Schließen') +
+    '</div>' +
+    content +
+    (submit
+      ? '<div class="line">' +
+        btn('close', 'Abbrechen') +
+        '<button class="button primary">' +
+        esc(submit) +
+        '</button></div>'
+      : '') +
+    '</form>'
+  d.firstChild.onsubmit = (e) => {
+    e.preventDefault()
+    const data = new FormData(e.target)
+    if ([...e.target.querySelectorAll('[required]')].some((x) => !x.value.trim())) return
+    d.close()
+    handle(Object.fromEntries(data), data)
+    render()
+  }
+  if (!d.open) d.showModal()
+  d.querySelector('input:not([type=checkbox]),textarea')?.focus()
+}
+const boxes = (list, ids, key) =>
+  list
+    .map(
+      (name, i) =>
+        '<label class="row"><input type="checkbox" name="' +
+        key +
+        '" value="' +
+        i +
+        '" ' +
+        (ids.includes(i) ? 'checked' : '') +
+        '>' +
+        esc(name) +
+        '</label>'
+    )
+    .join('')
+function personaForm(create) {
+  const p = create ? {} : person()
+  dialog(
+    create ? 'Persona anlegen' : 'Persona bearbeiten',
+    input('Name', 'name', p.name) +
+      input('Rolle im Ablauf', 'role', p.role) +
+      input('Ziel', 'goal', p.goal) +
+      input('Arbeitsbedingungen', 'context', p.context, true) +
+      input('Annahme für die Simulation', 'sim', p.sim, true, false),
+    'Speichern',
+    (d) => {
+      if (create) {
+        S.p = S.people.push(d) - 1
+        S.view = 0
+        S.checked = []
+        clearRun()
+      } else S.people[S.p] = d
+    }
+  )
+}
+const noteTitle = (i) => 'N' + String(i + 1).padStart(2, '0')
+function ref(i) {
+  return cite(i, noteTitle(i) + ' · ' + origins[S.notes[i].kind])
+}
+function poolView() {
+  const ids = S.notes.flatMap((note, i) =>
+    S.pool === 0 || (S.pool === 1 && !note.personas.length) || (S.pool > 1 && note.personas.includes(S.pool - 2))
+      ? [i]
+      : []
+  )
+  const unlinked = S.notes.filter((n) => !n.personas.length).length
+  return (
+    '<div class="line"><h1>Research-Pool</h1>' +
+    btn('newNote', '+ Notiz', 'primary') +
+    '</div><div class="line"><div class="row"><b>' +
+    ids.length +
+    (ids.length === 1 ? ' Notiz' : ' Notizen') +
+    '</b><small>' +
+    unlinked +
+    ' ohne Persona</small></div><select aria-label="Zuordnung" id="pool">' +
+    options(['Alle Notizen', 'Ohne Persona', ...names(S.people)], S.pool) +
+    '</select></div><div class="feed">' +
+    (ids
+      .map((i) => {
+        const n = S.notes[i]
+        return (
+          '<button data-a="source:' +
+          i +
+          '"><div class="line"><span class="marker">' +
+          noteTitle(i) +
+          ' · ' +
+          origins[n.kind] +
+          '</span><small>' +
+          esc(n.source) +
+          '</small></div><p class="large">' +
+          esc(n.text) +
+          '</p><div class="line"><small>' +
+          esc(n.personas.map((k) => S.people[k].name).join(' · ') || 'Ohne Persona') +
+          '</small><span class="cite">Zuordnen</span></div></button>'
+        )
+      })
+      .join('') || '<p class="muted">Keine Notizen</p>') +
+    '</div>'
+  )
+}
+function journal() {
+  const ids = notes()
+  return (
+    '<div class="two"><div class="stack"><div class="line"><h2>Forschungsnotizen · ' +
+    ids.length +
+    '</h2>' +
+    btn('newNote', '+ Notiz', 'primary') +
+    '</div><div class="feed">' +
+    (ids
+      .map((i) => {
+        const n = S.notes[i]
+        return (
+          '<button data-a="source:' +
+          i +
+          '"><div class="line"><span class="marker">' +
+          noteTitle(i) +
+          ' · ' +
+          origins[n.kind] +
+          '</span><small>' +
+          esc(n.source) +
+          '</small></div><p class="large">' +
+          esc(n.text) +
+          '</p><small>' +
+          steps[n.phase] +
+          ' · ' +
+          esc(S.clusters[n.cluster]?.title || 'Unsortiert') +
+          '</small></button>'
+        )
+      })
+      .join('') || '<p class="muted">Keine Notizen</p>') +
+    '</div></div><div class="rail"><h2>Erkenntnisse</h2>' +
+    insights(ids) +
+    '<hr><h3>Perspektive ausprobieren</h3>' +
+    perspective() +
+    btn('view:1', 'Notizen gruppieren', 'quiet') +
+    '</div></div>'
+  )
+}
+function insights(ids, stage) {
+  return (
+    S.clusters
+      .map((c, j) => {
+        const links = ids.filter((i) => S.notes[i].cluster === j)
+        if (!links.length || (stage !== undefined && c.stage !== stage)) return ''
+        return (
+          '<div class="stack"><b>' +
+          esc(c.title) +
+          '</b><p>' +
+          esc(c.claim) +
+          '</p><div class="row">' +
+          links.map(ref).join('') +
+          '</div><small>Hypothese · ' +
+          steps[c.stage] +
+          '</small>' +
+          btn('brief:' + j, 'Als Feedback formulieren', '', '') +
+          '</div>'
+        )
+      })
+      .join('') || '<small>Keine verknüpfte Hypothese</small>'
+  )
+}
+function record(kind, phase, source = '', value = '') {
+  const shared = S.view === 5
+  dialog(
+    'Forschungsnotiz',
+    (kind === 2
+      ? '<input type="hidden" name="kind" value="2">' +
+        pick('Aufgabenergebnis', 'result', ['Selbstständig geschafft', 'Mit Hilfe geschafft', 'Abgebrochen'])
+      : pick('Methode', 'kind', origins.slice(0, 2), kind)) +
+      input('Quelle oder Fallkürzel', 'source', source) +
+      input('Wortlaut oder beobachtetes Verhalten', 'text', value, true) +
+      (kind === 2
+        ? '<input type="hidden" name="phase" value="' + phase + '"><small>' + esc(S.tasks[phase]) + '</small>'
+        : pick('Schritt', 'phase', steps, phase)) +
+      '<fieldset><legend>Personas</legend>' +
+      (shared
+        ? boxes(names(S.people), [], 'linked')
+        : boxes(names(S.people), [S.p], 'linked').replace('checked', 'checked disabled')) +
+      '</fieldset>',
+    'Notiz anlegen',
+    (d, data) => {
+      S.notes.push({
+        text: d.text,
+        source: d.source,
+        test:
+          kind === 2 && d.kind === '2'
+            ? ['Selbstständig geschafft', 'Mit Hilfe geschafft', 'Abgebrochen'][+d.result] +
+              ' · ' +
+              S.tasks[phase] +
+              ' · ' +
+              S.actors[S.scanner].name +
+              ' / ' +
+              S.actors[S.system].name +
+              ' · ' +
+              (S.version ? 'B' : 'A') +
+              ' · ' +
+              replies[S.reply] +
+              ' · ' +
+              waits[S.delay]
+            : '',
+        kind: +d.kind,
+        phase: +d.phase,
+        cluster: null,
+        personas: [...new Set([...(shared ? [] : [S.p]), ...data.getAll('linked').map(Number)])]
+      })
+      S.log.push('Notiz · ' + d.source)
+      S.view = shared ? 5 : 0
+      if (shared) S.pool = 0
+    }
+  )
+}
+function showNote(i) {
+  const n = S.notes[i],
+    c = S.clusters[n.cluster]
+  dialog(
+    noteTitle(i) + ' · ' + origins[n.kind],
+    '<small>' +
+      esc(n.source) +
+      (n.test ? ' · ' + esc(n.test) : '') +
+      (n.demo ? ' · Erfundenes Beispiel' : '') +
+      '</small><p class="large">' +
+      esc(n.text) +
+      '</p><small>' +
+      steps[n.phase] +
+      '</small><hr><h3>' +
+      esc(c?.title || 'Unsortiert') +
+      '</h3>' +
+      (c ? '<p>Hypothese · ' + esc(c.claim) + '</p>' : '') +
+      '<fieldset><legend>Personas</legend>' +
+      boxes(names(S.people), n.personas, 'linked') +
+      '</fieldset>',
+    'Zuordnung speichern',
+    (d, data) => {
+      const ids = data.getAll('linked').map(Number)
+      n.personas = ids
+      S.checked = []
+      S.log.push('Zuordnung · ' + noteTitle(i))
+    }
+  )
+}
+
+function clusterView() {
+  const ids = notes()
+  return (
+    '<div class="line"><h2>' +
+    S.checked.length +
+    ' ausgewählt</h2><div class="row">' +
+    btn('uncluster', 'Trennen', 'quiet', !S.checked.length) +
+    btn('cluster', 'Neues Cluster', 'primary', !S.checked.length) +
+    '</div></div><div class="cols">' +
+    [null, ...S.clusters.map((_, i) => i)]
+      .map((j) => {
+        const c = S.clusters[j],
+          found = ids.filter((i) => S.notes[i].cluster === j)
+        if (c && !found.length && !S.checked.length) return ''
+        return (
+          '<section class="cluster stack"><div class="line"><h2>' +
+          esc(c?.title || 'Unsortiert') +
+          ' · ' +
+          found.length +
+          '</h2>' +
+          (c ? btn('assign:' + j, 'Hier gruppieren', '', !S.checked.length) : '') +
+          '</div>' +
+          found
+            .map(
+              (i) =>
+                '<div class="paper"><label><span class="row"><input type="checkbox" data-mark="' +
+                i +
+                '" ' +
+                (S.checked.includes(i) ? 'checked' : '') +
+                '><span class="marker">' +
+                noteTitle(i) +
+                ' · ' +
+                esc(S.notes[i].source) +
+                '</span></span><span>' +
+                esc(S.notes[i].text) +
+                '</span></label>' +
+                cite(i, 'Quelle öffnen') +
+                '</div>'
+            )
+            .join('') +
+          (c
+            ? '<div class="line"><b>Hypothese</b>' +
+              btn('revise:' + j, 'Bearbeiten') +
+              '</div><p>' +
+              esc(c.claim) +
+              '</p><small>' +
+              steps[c.stage] +
+              '</small>'
+            : btn('newNote', '+ Notiz')) +
+          '</section>'
+        )
+      })
+      .join('') +
+    '</div><div class="line">' +
+    btn('view:0', 'Zurück zu den Notizen') +
+    btn('view:2', 'Journey ansehen', '', '') +
+    '</div>'
+  )
+}
+function groupNotes(j) {
+  for (const i of S.checked) S.notes[i].cluster = j
+  S.checked = []
+  S.log.push('Gruppierung · ' + (S.clusters[j]?.title || 'Unsortiert'))
+}
+function groupForm(j) {
+  const c = S.clusters[j]
+  dialog(
+    c ? 'Erkenntnis bearbeiten' : 'Gemeinsames Thema',
+    input('Cluster', 'title', c?.title) +
+      input('Hypothese', 'claim', c?.claim, true) +
+      pick('Schritt in der Journey', 'stage', steps, c?.stage ?? S.notes[S.checked[0]].phase),
+    'Speichern',
+    (d) => {
+      const item = { title: d.title, claim: d.claim, stage: +d.stage }
+      if (c) S.clusters[j] = item
+      else groupNotes(S.clusters.push(item) - 1)
+    }
+  )
+}
+function journey() {
+  return (
+    '<div class="line"><h2>Journey · Wareneingang</h2>' +
+    btn('newNote', '+ Beobachtung', '', '') +
+    '</div><div class="journey">' +
+    steps
+      .map((step, i) => {
+        const ids = notes().filter((j) => S.notes[j].phase === i)
+        return (
+          '<section class="stack"><div class="row"><span class="badge">' +
+          (i + 1) +
+          '</span><h2>' +
+          step +
+          '</h2></div><div><small>Ziel</small><p>' +
+          esc(defaults[i]) +
+          '</p></div><div class="stack fact"><b>Beobachtungen und Aussagen</b>' +
+          ids.map((j) => '<div class="stack">' + ref(j) + '<p>' + esc(S.notes[j].text) + '</p></div>').join('') +
+          (ids.length ? '' : '<small>Keine Quelle</small>') +
+          '</div><hr>' +
+          insights(notes(), i) +
+          '<hr><small>Testaufgabe</small><p>' +
+          esc(S.tasks[i]) +
+          '</p><div class="row">' +
+          btn('task:' + i, 'Bearbeiten') +
+          btn('test:' + i, 'Test öffnen', '', '') +
+          '</div></section>'
+        )
+      })
+      .join('') +
+    '</div>'
+  )
+}
+function receiver(id, type, label) {
+  const matches = S.actors.flatMap((actor, i) => (actor.type === type ? [i] : []))
+  return (
+    '<label>' +
+    label +
+    '<select id="' +
+    id +
+    '">' +
+    matches
+      .map(
+        (i) =>
+          '<option value="' + i + '" ' + (S[id] === i ? 'selected' : '') + '>' + esc(S.actors[i].name) + '</option>'
+      )
+      .join('') +
+    '</select></label>'
+  )
+}
+function perspective() {
+  const p = person()
+  const questions = ['Was brauchst du?', 'Was möchtest du erreichen?', 'Unter welchen Bedingungen arbeitest du?']
+  const answer = [p.sim || p.goal, p.goal, p.context][S.question]
+  return (
+    pick('Teilnahme', 'mode', modes, S.mode) +
+    (!S.mode ? receiver('speaker', 1, 'Wer übernimmt die Perspektive?') : '') +
+    pick(
+      S.mode ? 'Frage an ' + esc(p.name) : 'Frage an ' + esc(S.actors[S.speaker].name),
+      'question',
+      questions,
+      S.question
+    ) +
+    '<div class="paper"><strong>' +
+    esc(S.mode ? p.name + ' · Simulation' : S.actors[S.speaker].name + ' aus Sicht von ' + p.name) +
+    '</strong><p>' +
+    esc(S.mode ? answer : 'Meine Einschätzung für ' + p.name + ' · ' + answer) +
+    '</p><small>Simuliert · keine Forschungsquelle</small></div>'
+  )
+}
+const replies = ['Bestätigt', 'Gleiche Scan-ID zweimal', 'Fehler', 'Keine Antwort']
+const waits = ['Sofort', '2 Sekunden', '5 Sekunden']
+function experiment() {
+  const r = S.run
+  return (
+    '<div class="two"><div class="stack"><div class="line"><h2>' +
+    steps[S.phase] +
+    '</h2>' +
+    btn('task:' + S.phase, 'Aufgabe ändern') +
+    '</div><p class="large">' +
+    esc(S.tasks[S.phase]) +
+    '</p><div class="stage"><div class="device stack"><div class="line"><h2>Wareneingang</h2><small>Artikel 724</small></div><div class="line"><strong>' +
+    r.quantity +
+    ' Stück</strong><small>Gebucht</small></div><p role="status" class="' +
+    r.status +
+    '">' +
+    esc(r.feedback) +
+    '</p><div class="row">' +
+    btn('scan', 'Artikel scannen', 'primary', r.waiting && S.version === 1) +
+    btn('again', 'Neu starten') +
+    '</div></div></div><div class="line"><h3>Ereignisse · Simulation</h3>' +
+    btn('view:2', 'Journey öffnen') +
+    '</div><div class="feed">' +
+    r.events
+      .map(
+        (v, i) =>
+          '<div class="entry"><div class="row"><span class="marker">' +
+          String(i + 1).padStart(2, '0') +
+          '</span>' +
+          esc(v) +
+          '</div></div>'
+      )
+      .join('') +
+    '</div><hr><h3>Usability-Test mit einer Person</h3>' +
+    btn('observe', 'Beobachtung notieren', '', '') +
+    '</div><aside class="rail">' +
+    pick('Variante', 'version', ['A · Mehrfachscan möglich', 'B · Doppelte Meldungen abfangen'], S.version) +
+    receiver('scanner', 2, 'Erfassung') +
+    receiver('system', 3, 'Bestandsabgleich') +
+    pick('Ereignis im Wareneingang', 'reply', replies, S.reply) +
+    pick('Antwortzeit', 'delay', waits, S.delay) +
+    '<hr>' +
+    perspective() +
+    '<hr>' +
+    insights(notes(), S.phase) +
+    '</aside></div>'
+  )
+}
+function clearRun() {
+  S.run = blank()
+}
+function scan() {
+  const run = S.run,
+    mode = S.reply,
+    variant = S.version,
+    delay = [0, 2000, 5000][S.delay]
+  const id = ++run.round
+  run.events.push(S.actors[S.scanner].name + ' → Eingang · Scan ' + id)
+  run.waiting = true
+  run.feedback = 'Buchung läuft …'
+  run.status = 'blue'
+  if (mode === 1) run.events.push(S.actors[S.scanner].name + ' → Eingang · Scan ' + id + ' erneut')
+  render()
+  setTimeout(() => {
+    if (S.run !== run) return
+    const problem = mode >= 2
+    const added = problem ? 0 : mode === 1 && !variant ? 2 : 1
+    run.quantity += added
+    const message = [
+      'Bestätigt',
+      variant ? 'Duplikat ignoriert' : 'Zweimal gebucht',
+      'Buchung abgelehnt',
+      'Antwort ausgeblieben'
+    ][mode]
+    run.events.push(S.actors[S.system].name + ' → Eingang · Scan ' + id + ' · ' + message + ' · +' + added)
+    if (id === run.round) {
+      run.waiting = false
+      run.feedback = message
+      run.status = problem || added === 2 ? 'amber' : 'green'
+    }
+    if (S.view === 3) render()
+  }, delay)
+}
+function teamView() {
+  const a = S.actors[S.focus],
+    t = S.teams[S.team],
+    ids = S.actors.map((_, i) => i).filter((i) => !S.group || S.actors[i].groups.includes(S.group - 1))
+  return (
+    '<div class="line"><h1>Akteure & Teams</h1><div class="row">' +
+    btn('group', '+ Gruppe', '', '') +
+    btn('team', '+ Team', '', '') +
+    btn('actor', '+ Akteur', 'primary') +
+    '</div></div><div class="two"><section class="stack"><div class="row">' +
+    pick('Team', 'teamSelect', names(S.teams), S.team) +
+    btn('editTeam', 'Team bearbeiten') +
+    '</div><p class="large">' +
+    esc(t.goal) +
+    '</p><div class="feed">' +
+    S.actors
+      .map((x, i) =>
+        x.roles[S.team]
+          ? '<button data-a="profile:' +
+            i +
+            '"><div class="line"><b>' +
+            esc(x.name) +
+            '</b><span>' +
+            esc(x.roles[S.team]) +
+            '</span></div><small>' +
+            types[x.type] +
+            '</small></button>'
+          : ''
+      )
+      .join('') +
+    '</div><hr><div class="line"><h2>Akteursverzeichnis</h2><select aria-label="Gruppe filtern" id="groupSelect">' +
+    options(['Alle Gruppen', ...S.groups], S.group) +
+    '</select></div><div class="feed">' +
+    ids
+      .map(
+        (i) =>
+          '<button data-a="profile:' +
+          i +
+          '"><div class="line"><b>' +
+          esc(S.actors[i].name) +
+          '</b><small>' +
+          types[S.actors[i].type] +
+          '</small></div></button>'
+      )
+      .join('') +
+    (ids.length ? '' : '<p>Noch keine Mitglieder</p>') +
+    '</div></section><aside class="rail"><div class="line"><h2>' +
+    esc(a.name) +
+    '</h2>' +
+    btn('change', 'Bearbeiten') +
+    '</div><small>' +
+    types[a.type] +
+    '</small><p>' +
+    esc(a.role) +
+    '</p><hr><b>Gruppen</b><p>' +
+    esc(a.groups.map((i) => S.groups[i]).join(' · ') || 'Keine') +
+    '</p><hr><b>Teams und Rollen</b>' +
+    a.roles
+      .map((role, i) => (role ? '<div><small>' + esc(S.teams[i].name) + '</small><p>' + esc(role) + '</p></div>' : ''))
+      .join('') +
+    btn('change', 'Zuordnung ändern', '', '') +
+    (a.type === 1 ? btn('asPersona', 'Aus Nutzersicht prüfen', '', '') : '') +
+    (a.type >= 2
+      ? '<hr><b>Testverhalten</b><p>' +
+        esc(a.behavior || 'Offen') +
+        '</p>' +
+        btn('assignTest', 'Wareneingang simulieren', '', '')
+      : '') +
+    '</aside></div>'
+  )
+}
+function actorForm(fresh) {
+  const a = fresh ? {} : S.actors[S.focus]
+  dialog(
+    fresh ? 'Akteur anlegen' : 'Akteur bearbeiten',
+    input('Name', 'name', a.name) +
+      (fresh
+        ? pick('Art', 'type', types)
+        : '<input type="hidden" name="type" value="' + a.type + '"><small>' + types[a.type] + '</small>') +
+      input('Aufgabe oder Schnittstelle', 'role', a.role) +
+      input('Verhalten im Test', 'behavior', a.behavior || '', true, false) +
+      '<fieldset><legend>Gruppen</legend>' +
+      boxes(S.groups, a.groups || [], 'g') +
+      '</fieldset><fieldset><legend>Rolle je Team · leer für keine Mitgliedschaft</legend>' +
+      S.teams.map((x, i) => input(esc(x.name), 'team' + i, a.roles?.[i] || '', false, false)).join('') +
+      '</fieldset>',
+    'Speichern',
+    (d, data) => {
+      const value = {
+        name: d.name,
+        type: +d.type,
+        behavior: d.behavior,
+        role: d.role,
+        groups: data.getAll('g').map(Number),
+        roles: S.teams.map((x, i) => d['team' + i].trim())
+      }
+      if (fresh) S.focus = S.actors.push(value) - 1
+      else S.actors[S.focus] = value
+      clearRun()
+      S.group = 0
+      S.log.push('Akteur · ' + value.name)
+    }
+  )
+}
+function prototype() {
+  const p = $('#proto')
+  p.innerHTML =
+    '<div class="stack"><div class="line"><h2>Prototyp</h2>' +
+    btn('close', 'Schließen') +
+    '</div><p>Erfundene Beispieldaten. Keine KI, Geräte, Netzwerkzugriffe oder dauerhafte Speicherung. Szenariowechsel setzt Änderungen zurück.</p>' +
+    route
+      .map((v, i) => btn('go:' + v, methods[i] || (i === 4 ? 'Akteure und Teams' : 'Research-Pool'), '', ''))
+      .join('') +
+    btn('go:leer', 'Keine Notizen') +
+    btn('go:stress', '24 Notizen') +
+    btn('go:notizen', 'Zurücksetzen', '', '') +
+    '<hr><h3>Lokale Änderungen</h3>' +
+    S.log.map((x) => '<small>' + esc(x) + '</small>').join('') +
+    '</div>'
+  p.showModal()
+}
+function feedback(j) {
+  const c = S.clusters[j],
+    p = person(),
+    ids = notes().filter((i) => S.notes[i].cluster === j)
+  const body = [
+    'Überarbeite den Schritt „' + steps[c.stage] + '“ im Wareneingang.',
+    'Nutzerziel: ' + p.goal,
+    'Hypothese: ' + c.claim,
+    'Bezüge: ' + ids.map(noteTitle).join(', '),
+    'Prüfaufgabe: ' + S.tasks[c.stage],
+    'Zeige eine spielbare Alternative und behalte den bisherigen Weg zum Vergleich.'
+  ].join('\n')
+  dialog(
+    'Feedback für den nächsten Entwurf',
+    '<textarea rows="11" id="feedback" aria-label="Feedback">' +
+      esc(body) +
+      '</textarea>' +
+      btn('copy', 'Kopieren', 'primary')
+  )
+}
+function action(cmd) {
+  const [op, v] = cmd.split(':'),
+    j = +v
+  switch (op) {
+    case 'brief':
+      feedback(j)
+      return
+    case 'copy':
+      $('#feedback').select()
+      if (document.execCommand('copy')) {
+        $('#modal').close()
+        S.log.push('Feedback kopiert')
+      }
+      return
+    case 'go':
+      $('#proto').close()
+      location.hash = v
+      reset()
+      return
+    case 'proto':
+      prototype()
+      return
+    case 'close':
+      document.querySelector('dialog[open]').close()
+      return
+    case 'view':
+      S.view = j
+      window.scrollTo(0, 0)
+      break
+    case 'source':
+      showNote(j)
+      return
+    case 'newNote':
+      record(S.view === 2 ? 1 : 0, S.phase)
+      return
+    case 'addPersona':
+      personaForm(true)
+      return
+    case 'edit':
+      personaForm(false)
+      return
+    case 'cluster':
+      groupForm()
+      return
+    case 'revise':
+      groupForm(j)
+      return
+    case 'uncluster':
+      groupNotes(null)
+      break
+    case 'assign':
+      groupNotes(j)
+      break
+    case 'task':
+      dialog('Testaufgabe', input('Aufgabe', 'value', S.tasks[j], true), 'Speichern', (d) => (S.tasks[j] = d.value))
+      return
+    case 'asPersona':
+      S.speaker = S.focus
+      S.mode = 0
+      S.view = 0
+      break
+    case 'assignTest':
+      S[S.actors[S.focus].type === 2 ? 'scanner' : 'system'] = S.focus
+      S.phase = 1
+      S.view = 3
+      window.scrollTo(0, 0)
+      clearRun()
+      break
+    case 'test':
+      S.phase = j
+      S.view = 3
+      window.scrollTo(0, 0)
+      clearRun()
+      break
+    case 'scan':
+      scan()
+      return
+    case 'again':
+      clearRun()
+      break
+    case 'observe':
+      record(2, S.phase, '', '')
+      return
+    case 'group':
+      dialog('Gruppe anlegen', input('Merkmal', 'title'), 'Anlegen', (d) => {
+        S.group = S.groups.push(d.title)
+      })
+      return
+    case 'team':
+    case 'editTeam': {
+      const t = op === 'team' ? {} : S.teams[S.team]
+      dialog(
+        'Team',
+        input('Name', 'name', t.name) + input('Gemeinsames Ziel', 'goal', t.goal, true),
+        'Speichern',
+        (d) => {
+          if (op === 'team') S.team = S.teams.push(d) - 1
+          else S.teams[S.team] = d
+        }
+      )
+      return
+    }
+    case 'profile':
+      S.focus = j
+      break
+    case 'actor':
+      actorForm(true)
+      return
+    case 'change':
+      actorForm(false)
+      return
+  }
+  render()
+}
+document.addEventListener('click', (e) => {
+  const el = e.target.closest('[data-a]')
+  if (el) action(el.dataset.a)
+})
+document.addEventListener('change', (e) => {
+  const el = e.target
+  if (el.closest('dialog')) return
+  if (el.hasAttribute('data-mark')) {
+    const i = +el.dataset.mark
+    S.checked = el.checked ? [...S.checked, i] : S.checked.filter((v) => v !== i)
+  } else if (el.id === 'pool') S.pool = +el.value
+  else if (el.id === 'persona') {
+    S.p = +el.value
+    S.checked = []
+    clearRun()
+  } else if (el.id === 'teamSelect') S.team = +el.value
+  else if (el.id === 'groupSelect') S.group = +el.value
+  else if (['mode', 'question', 'speaker', 'reply', 'delay', 'version', 'scanner', 'system'].includes(el.id)) {
+    S[el.id] = +el.value
+    if (!['mode', 'question', 'speaker'].includes(el.id)) clearRun()
+  } else return
+  render()
+})
+function reset() {
+  S = init(location.hash)
+  S.actors[3].behavior = 'Sendet Scan-ID und Artikelnummer.'
+  S.actors[4].behavior = 'Bestätigt die Buchung oder meldet einen Fehler.'
+  render()
+  if (location.hash.includes('&panel')) prototype()
+}
+window.onhashchange = reset
+reset()
+</script></body></html>

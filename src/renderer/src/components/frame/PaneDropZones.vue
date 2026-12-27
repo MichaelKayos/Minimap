@@ -14,15 +14,15 @@ import type { PaneId } from '../../../../shared/pane'
 import { droppedTarget, isEdgeDrag } from '../../explorer/file-drag'
 import type { Edge } from '../../frame/layout'
 import { useDragStore } from '../../stores/drag'
-import { useViewStore } from '../../stores/view'
+import { useViewPanesStore } from '../../stores/view-panes'
 
 const props = defineProps<{ pane: PaneId }>()
 const drag = useDragStore()
-const mainView = useViewStore()
+const mainViewPanes = useViewPanesStore()
 const edges: Edge[] = ['left', 'right', 'top', 'bottom']
 
 /** Die Zone, über der gerade etwas schwebt, falls sie zu diesem Feld gehört. */
-const hovered = computed(() => (mainView.hovering?.pane === props.pane ? mainView.hovering.edge : undefined))
+const hovered = computed(() => (mainViewPanes.hovering?.pane === props.pane ? mainViewPanes.hovering.edge : undefined))
 
 /** Erst das Abfangen erlaubt das Loslassen. */
 function over(event: DragEvent, edge: Edge): void {

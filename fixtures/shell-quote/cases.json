@@ -67,6 +67,13 @@
     {
       "shell": "cmd",
       "style": "cmd",
+      "note": "\\ vor % verdoppelt, dort endet die Zeichenkette (testarchitektur/76, geprüft 2026-12-18 mit cmd.exe)",
+      "path": "C:\\dir\\%x",
+      "quoted": "\"C:\\dir\\\\\"^%\"x\""
+    },
+    {
+      "shell": "cmd",
+      "style": "cmd",
       "note": "$, Backtick, Hochkomma und Nicht-ASCII bleiben",
       "path": "C:\\it's $HOME `x` ä€.txt",
       "quoted": "\"C:\\it's $HOME `x` ä€.txt\""

@@ -12,6 +12,8 @@ import { mergeSubject } from '../../sessions/worktree-merge'
 import { useWorkflowTemplatesStore } from '../../stores/workflow-templates'
 import type { TemplateChoice } from '../../workflow/template-picker'
 import { useWorktreesStore } from '../../stores/worktrees'
+import { useNewSessionStore } from '../../stores/new-session'
+import { templatePreset } from '../../sessions/dialog-preset'
 import TemplatePicker from '../workflow/TemplatePicker.vue'
 
 const props = defineProps<{ path: string }>()
@@ -28,6 +30,18 @@ const subject = computed(() =>
 )
 
 function start(choice: TemplateChoice): void {
+  if (choice.template.agent) {
+    const prompt = workflow.promptOf(choice, subject.value)
+    store.closeMerge()
+    useNewSessionStore().openDialog({
+      name: choice.template.name,
+      prompt,
+      worktree: props.path,
+      ...templatePreset(choice.template),
+      merge: true
+    })
+    return
+  }
   void store.startMerge(choice.template.name, workflow.promptOf(choice, subject.value))
 }
 </script>

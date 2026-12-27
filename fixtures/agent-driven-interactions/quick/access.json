@@ -1,0 +1,137 @@
+{
+  "example": {
+    "requestKey": "example-access-1",
+    "content": {
+      "type": "access",
+      "roles": [
+        { "id": "team", "label": "Team" },
+        { "id": "guest", "label": "Gast" }
+      ],
+      "resources": [
+        { "id": "summary", "label": "Statistik" },
+        { "id": "raw", "label": "Rohdaten" },
+        { "id": "log", "label": "Protokoll" }
+      ]
+    }
+  },
+  "answer": {
+    "grants": [
+      { "roleId": "team", "resourceId": "summary", "access": "read" },
+      { "roleId": "team", "resourceId": "raw", "access": "write" },
+      { "roleId": "team", "resourceId": "log", "access": "read" },
+      { "roleId": "guest", "resourceId": "summary", "access": "read" },
+      { "roleId": "guest", "resourceId": "raw", "access": "read" },
+      { "roleId": "guest", "resourceId": "log", "access": "none" }
+    ],
+    "reason": "Gäste prüfen die Stichprobe der Rohdaten."
+  },
+  "invalid": [
+    {
+      "name": "doppelte Rollen-ID",
+      "content": {
+        "type": "access",
+        "roles": [
+          { "id": "team", "label": "Team" },
+          { "id": "team", "label": "Gast" }
+        ],
+        "resources": [{ "id": "raw", "label": "Rohdaten" }]
+      },
+      "path": "/content/roles/1/id",
+      "rule": "unique_ids"
+    },
+    {
+      "name": "doppelte Ressourcen-ID",
+      "content": {
+        "type": "access",
+        "roles": [{ "id": "team", "label": "Team" }],
+        "resources": [
+          { "id": "raw", "label": "Rohdaten" },
+          { "id": "raw", "label": "Protokoll" }
+        ]
+      },
+      "path": "/content/resources/1/id",
+      "rule": "unique_ids"
+    },
+    {
+      "name": "keine Rolle",
+      "content": { "type": "access", "roles": [], "resources": [{ "id": "raw", "label": "Rohdaten" }] },
+      "path": "/content/roles",
+      "rule": "too_few"
+    },
+    {
+      "name": "keine Ressource",
+      "content": { "type": "access", "roles": [{ "id": "team", "label": "Team" }], "resources": [] },
+      "path": "/content/resources",
+      "rule": "too_few"
+    },
+    {
+      "name": "Rolle ohne Namen",
+      "content": {
+        "type": "access",
+        "roles": [{ "id": "team", "label": " " }],
+        "resources": [{ "id": "raw", "label": "Rohdaten" }]
+      },
+      "path": "/content/roles/0/label",
+      "rule": "not_empty"
+    },
+    {
+      "name": "Ressource ohne ID",
+      "content": {
+        "type": "access",
+        "roles": [{ "id": "team", "label": "Team" }],
+        "resources": [{ "label": "Rohdaten" }]
+      },
+      "path": "/content/resources/0/id",
+      "rule": "required"
+    },
+    {
+      "name": "mitgeschickte Rechte",
+      "content": {
+        "type": "access",
+        "roles": [{ "id": "team", "label": "Team" }],
+        "resources": [{ "id": "raw", "label": "Rohdaten" }],
+        "grants": [{ "roleId": "team", "resourceId": "raw", "access": "write" }]
+      },
+      "path": "/content/grants",
+      "rule": "unknown_field"
+    }
+  ],
+  "invalidAnswers": [
+    {
+      "name": "fehlende Zelle",
+      "drop": 5,
+      "path": "/payload/grants",
+      "rule": "too_few"
+    },
+    {
+      "name": "doppelte Zelle",
+      "replace": { "at": 5, "grant": { "roleId": "guest", "resourceId": "raw", "access": "none" } },
+      "path": "/payload/grants/5",
+      "rule": "unique_ids"
+    },
+    {
+      "name": "fremde Rolle",
+      "replace": { "at": 5, "grant": { "roleId": "admin", "resourceId": "log", "access": "none" } },
+      "path": "/payload/grants/5/roleId",
+      "rule": "known_option"
+    },
+    {
+      "name": "fremde Ressource",
+      "replace": { "at": 5, "grant": { "roleId": "guest", "resourceId": "billing", "access": "none" } },
+      "path": "/payload/grants/5/resourceId",
+      "rule": "known_option"
+    },
+    {
+      "name": "fremde Stufe",
+      "replace": { "at": 5, "grant": { "roleId": "guest", "resourceId": "log", "access": "admin" } },
+      "path": "/payload/grants/5/access",
+      "rule": "allowed_value"
+    },
+    {
+      "name": "Zugriff ohne Begründung",
+      "reason": "  ",
+      "path": "/payload/reason",
+      "rule": "required"
+    }
+  ]
+}

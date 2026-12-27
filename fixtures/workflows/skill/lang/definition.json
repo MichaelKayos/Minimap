@@ -1,0 +1,67 @@
+{
+  "id": "wf-lang",
+  "name": "Großes Review",
+  "version": "3",
+  "nodes": [
+    {
+      "id": "s",
+      "kind": "start",
+      "x": 0,
+      "y": 0,
+      "width": 100,
+      "height": 60
+    },
+    {
+      "id": "review",
+      "kind": "prompt",
+      "x": 0,
+      "y": 0,
+      "width": 100,
+      "height": 60,
+      "name": "Gründliches Review",
+      "settings": {
+        "completion": "confirmation",
+        "prompt": "1. Prüfe Punkt 1 sorgfältig und notiere das Ergebnis.\n2. Prüfe Punkt 2 sorgfältig und notiere das Ergebnis.\n3. Prüfe Punkt 3 sorgfältig und notiere das Ergebnis.\n4. Prüfe Punkt 4 sorgfältig und notiere das Ergebnis.\n5. Prüfe Punkt 5 sorgfältig und notiere das Ergebnis.\n6. Prüfe Punkt 6 sorgfältig und notiere das Ergebnis.\n7. Prüfe Punkt 7 sorgfältig und notiere das Ergebnis.\n8. Prüfe Punkt 8 sorgfältig und notiere das Ergebnis.\n9. Prüfe Punkt 9 sorgfältig und notiere das Ergebnis.\n10. Prüfe Punkt 10 sorgfältig und notiere das Ergebnis.\n11. Prüfe Punkt 11 sorgfältig und notiere das Ergebnis.\n12. Prüfe Punkt 12 sorgfältig und notiere das Ergebnis.\n13. Prüfe Punkt 13 sorgfältig und notiere das Ergebnis.\n14. Prüfe Punkt 14 sorgfältig und notiere das Ergebnis.\n15. Prüfe Punkt 15 sorgfältig und notiere das Ergebnis.\n16. Prüfe Punkt 16 sorgfältig und notiere das Ergebnis.\n17. Prüfe Punkt 17 sorgfältig und notiere das Ergebnis.\n18. Prüfe Punkt 18 sorgfältig und notiere das Ergebnis.\n19. Prüfe Punkt 19 sorgfältig und notiere das Ergebnis.\n20. Prüfe Punkt 20 sorgfältig und notiere das Ergebnis.\n21. Prüfe Punkt 21 sorgfältig und notiere das Ergebnis.\n22. Prüfe Punkt 22 sorgfältig und notiere das Ergebnis.\n23. Prüfe Punkt 23 sorgfältig und notiere das Ergebnis.\n24. Prüfe Punkt 24 sorgfältig und notiere das Ergebnis.\n25. Prüfe Punkt 25 sorgfältig und notiere das Ergebnis.\n26. Prüfe Punkt 26 sorgfältig und notiere das Ergebnis.\n27. Prüfe Punkt 27 sorgfältig und notiere das Ergebnis.\n28. Prüfe Punkt 28 sorgfältig und notiere das Ergebnis.\n29. Prüfe Punkt 29 sorgfältig und notiere das Ergebnis.\n30. Prüfe Punkt 30 sorgfältig und notiere das Ergebnis."
+      }
+    },
+    {
+      "id": "kurz",
+      "kind": "prompt",
+      "x": 0,
+      "y": 0,
+      "width": 100,
+      "height": 60,
+      "name": "Kurz",
+      "settings": {
+        "completion": "confirmation",
+        "prompt": "Fasse zusammen."
+      }
+    },
+    {
+      "id": "e",
+      "kind": "end",
+      "x": 0,
+      "y": 0,
+      "width": 100,
+      "height": 60
+    }
+  ],
+  "lanes": [],
+  "flows": [
+    {
+      "id": "f0",
+      "sourceId": "s",
+      "targetId": "review"
+    },
+    {
+      "id": "f1",
+      "sourceId": "review",
+      "targetId": "kurz"
+    },
+    {
+      "id": "f2",
+      "sourceId": "kurz",
+      "targetId": "e"
+    }
+  ]
+}

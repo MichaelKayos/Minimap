@@ -6,7 +6,7 @@ import { environmentFiles } from '@src/main/adapters/node-files/text-files'
 import { createInboxThreadWriter } from '@src/main/agent-inbox'
 import { readMessage, readThread } from '@src/main/agent-inbox/markdown'
 import { writeInboxAnswer } from '@src/main/agent-inbox/write-answer'
-import { agentProfileSchema } from '@src/shared/agent-inbox/model'
+import { agentProfileSchema } from '@src/shared/agent-profiles/model'
 import * as v from 'valibot'
 import { absolutePath, entryPath, type AbsolutePath } from '@src/shared/brands'
 import type { NewChatInput } from '@src/shared/agent-inbox/chat-writes'
@@ -198,6 +198,10 @@ describe('Schreiben in die Inbox', () => {
         decision: { ...answer.decision, target: 'agent:unbekannt' }
       })
     ).resolves.toEqual({ reason: 'unauthorized' })
+    // Die Antwort auf ein Bündel gilt allen Absendern, aber nur erlaubten (agent-inbox/55).
+    const reply = { ...answer, decision: { kind: 'reply' as const, body: 'Beides erledigt' } }
+    const senders = ['agent:implementer', 'agent:unbekannt']
+    await expect(writeInboxAnswer(writer, root, { ...reply, senders })).resolves.toEqual({ reason: 'unauthorized' })
   })
 
   it('verweigert das Veröffentlichen einer unvollständigen Übergabe', async () => {

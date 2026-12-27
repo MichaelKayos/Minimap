@@ -1,9 +1,14 @@
 <script setup lang="ts">
+/**
+ * „Austausch und globale Vorlagen“ der Inbox: Unterabschnitt von Allgemein auf der Seite Einstellungen, für alle Ordner
+ * (app-rahmen/85, Entscheidung 14). Die Überschrift mit der Geltung setzt der Abschnitt; die Felder stehen als Zeilen.
+ */
 import { computed, onMounted, ref, shallowRef, watch } from 'vue'
 import { exchangeKinds, type ExchangeAction, type ExchangeResult } from '../../../../shared/agent-inbox/exchange'
 import { useMessages } from '../../composables/use-i18n'
 import { useInboxStore } from '../../stores/inbox'
 import { useInboxExchange } from '../../stores/inbox-exchange'
+import SettingsRow from '../settings/SettingsRow.vue'
 import InboxExchangePreview from './InboxExchangePreview.vue'
 
 const store = useInboxStore()
@@ -66,54 +71,39 @@ async function run() {
 onMounted(refresh)
 </script>
 <template>
-  <section>
-    <h3 class="inbox-settings-heading">{{ text.heading }}</h3>
-    <label
-      >{{ text.action }}
-      <select v-model="kind" data-exchange class="inbox-select" :disabled="busy">
-        <option v-for="action in exchangeKinds" :key="action" :value="action">{{ text.kinds[action] }}</option>
-      </select>
-    </label>
-    <label v-if="kind !== 'import'"
-      >{{ field }}
-      <select v-model="id" class="inbox-select" :disabled="busy || !list.length">
-        <option value="" disabled>{{ list.length ? text.choose : text.empty }}</option>
-        <option v-for="entry in list" :key="entry.id" :value="entry.id">{{ entry.name }}</option>
-      </select>
-    </label>
-    <label v-if="!profiles"
-      >{{ kind === 'markdown' ? text.file : text.folder }}
-      <input v-model="path" class="inbox-select" data-exchange-path type="text" :disabled="busy" />
-    </label>
-    <div class="control-row">
-      <button class="button" type="button" data-exchange-preview :disabled="disabled" @click="run">
-        {{ text.preview }}
-      </button>
-      <span v-if="status" role="status">{{ status }}</span>
-    </div>
-    <InboxExchangePreview
-      v-if="preview"
-      :busy="busy"
-      :preview="preview"
-      :kind="kind"
-      :profiles="profiles"
-      :path="path"
-      @close="preview = undefined"
-      @confirm="run"
-    />
-  </section>
+  <SettingsRow :label="text.action" setting="exchange-action">
+    <select v-model="kind" name="exchange-action" data-exchange :disabled="busy">
+      <option v-for="action in exchangeKinds" :key="action" :value="action">{{ text.kinds[action] }}</option>
+    </select>
+  </SettingsRow>
+  <SettingsRow v-if="kind !== 'import'" :label="field" setting="exchange-entry">
+    <select v-model="id" name="exchange-entry" :disabled="busy || !list.length">
+      <option value="" disabled>{{ list.length ? text.choose : text.empty }}</option>
+      <option v-for="entry in list" :key="entry.id" :value="entry.id">{{ entry.name }}</option>
+    </select>
+  </SettingsRow>
+  <SettingsRow v-if="!profiles" :label="kind === 'markdown' ? text.file : text.folder" setting="exchange-path">
+    <input v-model="path" name="exchange-path" data-exchange-path type="text" :disabled="busy" />
+  </SettingsRow>
+  <div class="control-row exchange-run">
+    <button class="button" type="button" data-exchange-preview :disabled="disabled" @click="run">
+      {{ text.preview }}
+    </button>
+    <span v-if="status" role="status">{{ status }}</span>
+  </div>
+  <InboxExchangePreview
+    v-if="preview"
+    :busy="busy"
+    :preview="preview"
+    :kind="kind"
+    :profiles="profiles"
+    :path="path"
+    @close="preview = undefined"
+    @confirm="run"
+  />
 </template>
 <style scoped>
-label {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
-  gap: 10px;
-  align-items: center;
-  margin-bottom: 12px;
-}
-@container inbox (max-width:560px) {
-  label {
-    grid-template-columns: minmax(0, 1fr);
-  }
+.exchange-run {
+  margin-top: 12px;
 }
 </style>

@@ -1,7 +1,8 @@
 import type { PaneId } from '../../../shared/pane'
 import { arrange, type Box } from '../sessions/split-view'
 import type { Content, Edge } from './layout'
-import { advance, type Frame, type ViewEvent } from './main-view'
+import { advance, viewOf, type Frame } from './main-view'
+import type { ViewEvent } from './view-reducer'
 
 /** Eine Kante eines Feldes oder der äußere Rand des Workspace. */
 export interface DropTarget {
@@ -24,7 +25,7 @@ export function edgeDropBox(
   step: ViewEvent,
   viewport: { width: number; height: number }
 ): Box | undefined {
-  const { view } = advance(before, step)
-  if (view === before.view || view.kind !== 'open') return undefined
+  const view = viewOf(advance(before, step))
+  if (view === viewOf(before) || view.kind !== 'open') return undefined
   return arrange(view.layout.root, viewport).panes.get(view.layout.active)
 }

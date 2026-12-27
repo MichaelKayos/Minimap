@@ -105,3 +105,9 @@ describe('Warum die Auswahl aus ist (fixtures/git/new-worktree.json)', () => {
     expect(worktreeUnavailable(availability as Parameters<typeof worktreeUnavailable>[0]) ?? null).toBe(expected)
   })
 })
+
+it('benennt das Paket nach dem Titel, auch bei führender Zahl ohne Ticketbesitzer', () => {
+  const names = worktreeNames({ kind: 'package', title: '42 Grüße' }, 'abcd')
+  expect(names).toEqual({ name: 'package-42-grusse-abcd', branch: 'minimap/package-42-grusse-abcd' })
+  expect(ownerOfBranch(names.branch)).toEqual({ kind: 'none' })
+})

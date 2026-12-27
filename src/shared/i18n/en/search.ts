@@ -1,6 +1,7 @@
 import type { SearchMessages } from '../de/search'
 
 export const search: SearchMessages = {
+  journal: 'Search native sessions',
   open: 'Search',
   openSessions: 'Search sessions',
   openTitle: (keys: string) => `Search (${keys})`,

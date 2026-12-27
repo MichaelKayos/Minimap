@@ -2,11 +2,12 @@ import { mkdtemp, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
-import type { Page } from '@src/main/ports/page'
+import type { WindowConnection as Page } from '@src/main/ports/connection'
 import { startNewSession, type NewSessionDependencies } from '@src/main/sessions/new-session'
 import type { CopyNote } from '@src/shared/session-progress'
 import { sid } from '@tests/fakes/session-id'
 import { dependencies, folder, noWorktrees, pageId, releaseNewSessionsOf } from './new-session-fakes'
+import { fakePage } from '@tests/fakes/connection'
 
 /** Kopieren beim Anlegen ehrlich zeigen (worktree-management/25): was der Start dem Aufbau meldet. */
 describe('Start im neuen Worktree: was kopiert wurde (worktree-management/25)', () => {
@@ -20,7 +21,7 @@ describe('Start im neuen Worktree: was kopiert wurde (worktree-management/25)', 
     created: Partial<Awaited<ReturnType<Worktrees['create']>>>,
     prepare: Worktrees['prepare'] = async () => ({ ok: true })
   ) {
-    const owner = { id: pageId(), isDestroyed: () => false } as Page
+    const owner = { ...fakePage(pageId()), isClosed: () => false } as Page
     const path = await realpath(await mkdtemp(join(tmpdir(), 'minimap-worktree-')))
     const notes: CopyNote[] = []
     const create = async () => ({ path, branch: 'minimap/board/12-karte', base: 'main', ...created })

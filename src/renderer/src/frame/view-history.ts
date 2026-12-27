@@ -3,7 +3,7 @@
  * der Titelzeile, wie in einem Browser. Reine Logik ohne Vue: Der Verlauf ist
  * ein unveränderlicher Stand, jede Funktion liefert den nächsten. Die gezeigte
  * Ansicht hält `stores/view.ts`; Zurück und Vor setzen sie dort
- * (`use-view-history.ts`, technik/136).
+ * (`use-view-history.ts`, user-interface/02).
  */
 import {
   evenShares,
@@ -15,10 +15,10 @@ import {
   type Layout,
   type LayoutNode
 } from './layout'
-import type { SimplePage } from './pages'
+import type { BacklogPlace, CostScope, SimplePage, WorkflowTarget } from './pages'
 
 /** Woher eine Session im Vollbild kam: aus dem Board, das darunter bleibt. */
-type Via = { kind: 'features'; epic?: string } | { kind: 'board'; feature: string; epic?: string }
+type Via = ({ kind: 'features' } & BacklogPlace) | { kind: 'board'; feature: string; epic?: string }
 
 /**
  * Eine Ansicht des Hauptbereichs. `open`: die Anordnung der Felder (`layout.ts`)
@@ -33,19 +33,43 @@ export type View =
   | { kind: 'grid' }
   /** Eine Seite ohne Angaben, etwa das Archiv (`pages.ts`). */
   | { kind: SimplePage }
+  | { kind: 'review'; path: string }
+  /** Die Kosten (kosten/06): ohne `scope` die Übersicht des Ordners, sonst eine Seite aus kosten/07. */
+  | { kind: 'costs'; scope?: CostScope }
+  | ({ kind: 'workflows' } & WorkflowTarget)
   /** Die Sessions eines Worktrees statt des ganzen Rasters; `null` der Hauptordner (worktree-management/09). */
   | { kind: 'worktree'; path: string | null }
-  | { kind: 'features'; epic?: string }
+  /** Ein Arbeitsstand im Editor; ohne `id` die Übersicht des Bereichs (M15, Ticket 53). */
+  | { kind: 'workContext'; id?: string }
+  | ({ kind: 'features' } & BacklogPlace)
   | { kind: 'board'; feature: string; epic?: string }
-  | { kind: 'open'; layout: Layout; via?: Via; restoreShares?: true }
-  | { kind: 'detail'; layout: Layout; via?: Via }
+  /** Mit `overlay` ein Overlay im losen Tab (`Overlay`): Schließen führt dorthin zurück, wo es geöffnet wurde. */
+  | { kind: 'open'; layout: Layout; via?: Via; restoreShares?: true; overlay?: Overlay }
   | { kind: 'starting'; via?: Via }
+
+/**
+ * Woher ein Overlay kam (git-integration, app-rahmen/92): `under` war der Inhalt des losen Tabs davor, ohne ihn
+ * entstand der lose Tab erst für das Overlay; `from` ist der Tab, der davor vorn stand.
+ */
+export interface Overlay {
+  under?: View
+  from?: number
+}
 
 /** Wie viele Ansichten der Verlauf behält; die ältesten fallen heraus. */
 export const MAX_ENTRIES = 50
 
+export interface ReadingPosition {
+  source?: { anchor: number; head: number }
+  path: string
+  top: number
+}
+
+/** Nur der Verlauf merkt sich die Position. Die Anordnung bleibt davon unabhängig. */
+export type ViewHistoryEntry = View & { reading?: ReadingPosition }
+
 export interface History {
-  entries: readonly View[]
+  entries: readonly ViewHistoryEntry[]
   /** Die Ansicht, die gerade zu sehen ist: ein Index in `entries`. */
   index: number
 }
@@ -60,9 +84,7 @@ export const empty: History = { entries: [], index: -1 }
  */
 export function viewKey(view: View): string {
   return JSON.stringify(
-    view.kind === 'open' || view.kind === 'detail'
-      ? { kind: view.kind, via: view.via, layout: layoutKey(view.layout) }
-      : view
+    view.kind === 'open' ? { kind: view.kind, via: view.via, layout: layoutKey(view.layout) } : view
   )
 }
 
@@ -72,9 +94,7 @@ export function viewKey(view: View): string {
  */
 function entryKey(view: View): string {
   return JSON.stringify(
-    view.kind === 'open' || view.kind === 'detail'
-      ? { kind: view.kind, via: view.via, layout: structureKey(view.layout) }
-      : view
+    view.kind === 'open' ? { kind: view.kind, via: view.via, layout: structureKey(view.layout) } : view
   )
 }
 
@@ -83,7 +103,10 @@ function sharesOf(node: LayoutNode): unknown {
   return node.kind === 'pane' ? null : [node.shares, node.children.map(sharesOf)]
 }
 
-function sameEntry(a: View, b: View): boolean {
+function sameEntry(a: ViewHistoryEntry, b: ViewHistoryEntry): boolean {
+  if (a.reading?.path !== b.reading?.path || a.reading?.top !== b.reading?.top) return false
+  if (a.reading?.source?.anchor !== b.reading?.source?.anchor || a.reading?.source?.head !== b.reading?.source?.head)
+    return false
   if (viewKey(a) !== viewKey(b)) return false
   if (a.kind !== 'open' || b.kind !== 'open' || !a.restoreShares || !b.restoreShares) return true
   return JSON.stringify(sharesOf(a.layout.root)) === JSON.stringify(sharesOf(b.layout.root))
@@ -98,8 +121,22 @@ export type Resolves = (view: View) => boolean
 
 /** Die Inhalte einer Ansicht, die auf etwas zeigen, das verschwinden kann. */
 export function contentsOf(view: View): Content[] {
-  if (view.kind !== 'open' && view.kind !== 'detail') return []
+  if (view.kind !== 'open') return []
   return panes(view.layout).flatMap((pane) => (pane.content ? [pane.content] : []))
+}
+
+/** Fehlende Dateien verlieren ihre Lesestelle. Fällt die Anordnung auf den nächsten
+ * Verlaufseintrag zusammen, gilt dessen Lesestelle auch für den gemeinsamen Eintrag. */
+export function restoredReading(history: History, view: View, direction: -1 | 1): ReadingPosition | undefined {
+  const target = history.entries[history.index]
+  if (!target) return undefined
+  const reading = target.reading
+  if (reading && contentsOf(view).some((item) => item.kind === 'file' && item.path === reading.path)) return reading
+  if (viewKey(target) === viewKey(view)) return undefined
+  const neighbor = history.entries[history.index + direction]
+  if (!neighbor?.reading) return undefined
+  const { reading: position, ...adjacent } = neighbor
+  return sameEntry(adjacent, view) ? position : undefined
 }
 
 /**
@@ -145,6 +182,19 @@ export function pushWorkspace(history: History, before: View, after: View): Hist
   return append(anchored, target, MAX_ENTRIES)
 }
 
+/** Vor dem Wechsel die aktuelle Lesestelle vermerken, ohne den Vorwärtsverlauf anzutasten. */
+export function remember(history: History, reading: ReadingPosition): History {
+  const entries = history.entries.slice()
+  entries[history.index] = { ...entries[history.index]!, reading }
+  return { ...history, entries }
+}
+
+/** Ein bewusster Sprung trennt zwei Stellen desselben Dokuments oder zwei schon offene Felder. */
+export function addJump(history: History): History {
+  const current = history.entries[history.index]
+  return current ? append(history, current, MAX_ENTRIES) : history
+}
+
 function append(history: History, view: View, max: number): History {
   const kept = [...history.entries.slice(0, history.index + 1), view]
   const entries = kept.slice(Math.max(0, kept.length - max))
@@ -167,7 +217,11 @@ export const canForward = (history: History, resolves: Resolves): boolean =>
  * Ein Schritt zurück (-1) oder vor (1). Einträge, die es nicht mehr gibt,
  * werden übersprungen. Gibt es keinen, bleibt alles, wie es ist (`undefined`).
  */
-export function go(history: History, step: -1 | 1, resolves: Resolves): { history: History; view: View } | undefined {
+export function go(
+  history: History,
+  step: -1 | 1,
+  resolves: Resolves
+): { history: History; view: ViewHistoryEntry } | undefined {
   const index = reachable(history, step, resolves)
   if (index === undefined) return undefined
   return { history: { ...history, index }, view: history.entries[index]! }
@@ -177,7 +231,7 @@ export function go(history: History, step: -1 | 1, resolves: Resolves): { histor
  * Die Ansicht, wie der Verlauf sie sich merkt. `undefined`: etwas, das der
  * Verlauf nicht kennt, etwa die neue Session beim Start; dann bleibt der
  * letzte Eintrag, wie er ist. Die Anteile der Teiler merkt er sich nicht: Eine
- * wiederhergestellte Teilung beginnt in der Mitte (`stores/view.ts` behält die
+ * wiederhergestellte Teilung beginnt in der Mitte (der Reducer `tab-view.ts` behält die
  * Anteile, wenn schon dieselbe Teilung offen ist). Ein Workspace-Wechsel legt
  * ausdrücklich Einträge mit exakten Anteilen an.
  */

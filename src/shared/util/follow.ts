@@ -1,5 +1,5 @@
 /**
- * Einem Ding folgen (technik/167): Die App liest es, wenn sich etwas getan
+ * Einem Ding folgen (architecture/91): Die App liest es, wenn sich etwas getan
  * haben kann, und meldet es, wenn es anders ist als zuletzt. Zwei Wege:
  *
  * - `follow`: Meldungen von außen (meist der Port `FileWatcher`) rufen
@@ -191,6 +191,8 @@ interface PollOptions<S> {
    * Nachsehen noch einmal.
    */
   apply(seen: S, live: () => boolean): Promise<boolean>
+  /** Der Blick blieb gleich: Was er nicht zeigt, etwa der Inhalt einer Datei, kann trotzdem anders sein. */
+  unchanged?(): void
   /** Der Grundabstand, siehe `pollDelay`. */
   ms: number
   /** Ein Wurf aus `look` oder `apply`; danach wird weiter nachgesehen. */
@@ -204,7 +206,7 @@ interface Poller {
 }
 
 /** Sieht gleich nach, dann wiederholt, bis `close`. Gleich bleibt still. */
-export function poll<S>({ look, same = Object.is, apply, ms, failed }: PollOptions<S>): Poller {
+export function poll<S>({ look, same = Object.is, apply, unchanged, ms, failed }: PollOptions<S>): Poller {
   let closed = false
   let running = false
   /** `now` während des Nachsehens: gleich danach noch einmal. */
@@ -218,7 +220,11 @@ export function poll<S>({ look, same = Object.is, apply, ms, failed }: PollOptio
   async function lookOnce(): Promise<void> {
     try {
       const next = await look()
-      if (closed || next === undefined || (seen && same(seen.value, next))) return
+      if (closed || next === undefined) return
+      if (seen && same(seen.value, next)) {
+        unchanged?.()
+        return
+      }
       // Auch ein verworfenes Lesen ist eine Änderung: weiter im Grundabstand.
       changedAt = Date.now()
       if (await apply(next, live)) seen = { value: next }

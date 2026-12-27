@@ -1,0 +1,15 @@
+/tdd Setze .scratch/anmeldung/issues/01-login.md um.
+
+Lies zuerst CLAUDE.md und docs/agents/issue-tracker.md. Ziehe .scratch/anmeldung/spec.md heran.
+
+Dateireferenzen:
+- docs/login.md
+- src/login.ts
+
+Setze das Ticket um. Prüfe die Abnahmekriterien und halte die Ergebnisse im Ticket fest. Hake danach jedes erfüllte und geprüfte Kriterium ab und stelle das Ticket in die Spalte „Nachprüfen“: Setze im Frontmatter stage: verify. Setze den Status nicht auf resolved; geschlossen wird erst nach der Nachprüfung.
+
+Schreibe unter jedes abgehakte Kriterium einen Beleg im Format `  - Beleg: <art> · <text> · <commit>` mit dem Commit, auf dem du geprüft hast.
+
+Berichte über Ergebnis, Prüfungen und offene Entscheidungen. Ergänze Abweichungen unter „Comments“.
+
+Begründe unter ## Comments jede Änderung ohne Zuordnung zum ursprünglichen Auftrag oder einer übergebenen Prüfnotiz je Datei mit `- Zusatzänderung: <Pfad relativ zum Projekt> · <Begründung>`. Nicht umgesetzte Ideen separat als `- Vorschlag: <Text>`.

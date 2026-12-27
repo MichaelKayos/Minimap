@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kundenportal – Kunden</title>
+<link rel="stylesheet" href="../portal.css">
+</head>
+<body>
+<header class="kp-top">
+  <span class="kp-brand">Kundenportal</span>
+  <details class="kp-menu"><summary>Menü</summary>
+  <nav class="kp-nav" aria-label="Hauptnavigation">
+    <a href="#/kunden" aria-current="page">Kunden</a>
+    <a href="#/auftraege">Aufträge</a>
+    <a href="#/berichte">Berichte</a>
+  </nav>
+  </details>
+</header>
+<main class="kp-main">
+  <div class="kp-head">
+    <h1>Kunden</h1>
+  </div>
+  <div class="kp-filters" role="search">
+    <input class="kp-input" type="search" data-testid="search" aria-label="Suche" placeholder="Name oder Nummer">
+    <select class="kp-select" data-testid="status-filter" aria-label="Status">
+      <option>Alle Status</option>
+      <option>Aktiv</option>
+      <option>Interessentin</option>
+    </select>
+  </div>
+  <p class="kp-count">5 Kunden</p>
+  <ul class="kp-cards">
+    <li class="kp-card" data-testid="row-KA-101"><strong>Aylin Demir</strong> <span class="kp-pill">Aktiv</span> <a class="kp-link" href="#/kunden/KA-101">Details</a></li>
+    <li class="kp-card" data-testid="row-KA-102"><strong>Mira Bauer</strong> <span class="kp-pill lead">Interessentin</span> <a class="kp-link" href="#/kunden/KA-102">Details</a></li>
+    <li class="kp-card" data-testid="row-KA-103"><strong>Noah Roth</strong> <span class="kp-pill">Aktiv</span> <a class="kp-link" href="#/kunden/KA-103">Details</a></li>
+    <li class="kp-card" data-testid="row-KA-104"><strong>Lena Vogt</strong> <span class="kp-pill">Aktiv</span> <a class="kp-link" href="#/kunden/KA-104">Details</a></li>
+    <li class="kp-card" data-testid="row-KA-105"><strong>Jonas Weber</strong> <span class="kp-pill lead">Interessentin</span> <a class="kp-link" href="#/kunden/KA-105">Details</a></li>
+  </ul>
+  <button class="kp-btn kp-block" type="button" data-testid="create-customer">+ Neu</button>
+  <nav class="kp-pager" aria-label="Seiten">
+    <button class="kp-btn ghost" type="button" disabled>Zurück</button>
+    <span>Seite 1 von 3</span>
+    <button class="kp-btn ghost" type="button">Weiter</button>
+  </nav>
+  <section class="kp-panel" aria-labelledby="form-title">
+    <h2 id="form-title">Kunde anlegen</h2>
+    <form class="kp-form">
+      <label for="kunde-name">Name</label>
+      <input class="kp-input" id="kunde-name" type="text" autocomplete="off">
+      <label for="kunde-status">Status</label>
+      <select class="kp-select" id="kunde-status">
+        <option>Aktiv</option>
+        <option>Interessentin</option>
+      </select>
+      <div class="kp-actions">
+        <button class="kp-btn" type="submit" data-testid="save-customer">Speichern</button>
+        <button class="kp-btn ghost" type="button">Abbrechen</button>
+      </div>
+    </form>
+  </section>
+</main>
+</body>
+</html>

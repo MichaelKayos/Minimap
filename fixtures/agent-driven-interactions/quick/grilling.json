@@ -1,0 +1,268 @@
+{
+  "minimal": {
+    "requestKey": "example-grilling-1",
+    "content": {
+      "type": "grilling",
+      "steps": [
+        {
+          "id": "audience",
+          "question": "Wer erhält die erste Version?",
+          "options": [
+            { "id": "pilot", "label": "Pilotteam" },
+            { "id": "all", "label": "Alle Nutzer" }
+          ]
+        },
+        {
+          "id": "duration",
+          "question": "Wie lange soll der Pilot laufen?",
+          "when": { "step": "audience", "equals": "pilot" },
+          "options": [
+            { "id": "week", "label": "Eine Woche" },
+            { "id": "two", "label": "Zwei Wochen" }
+          ]
+        }
+      ]
+    }
+  },
+  "example": {
+    "requestKey": "example-grilling-release",
+    "content": {
+      "type": "grilling",
+      "title": "Release planen",
+      "steps": [
+        {
+          "id": "audience",
+          "label": "Zielgruppe",
+          "question": "Wer erhält die erste Version?",
+          "detail": "Die Zielgruppe bestimmt, ob wir eine Pilotdauer oder einen Starttag brauchen.",
+          "options": [
+            { "id": "pilot", "label": "Pilotteam", "description": "Fünf Personen testen zuerst. Der breite Start verschiebt sich." },
+            { "id": "all", "label": "Alle Nutzer", "description": "Alle können sofort starten. Fehler betreffen das ganze Team." }
+          ],
+          "recommendedId": "pilot",
+          "why": "Das Pilotteam begrenzt die Folgen eines Fehlers."
+        },
+        {
+          "id": "feedback",
+          "label": "Rückmeldungen",
+          "question": "Wie sammeln wir Probleme?",
+          "options": [
+            { "id": "inbox", "label": "Agent Inbox", "description": "Direkte Zuordnung zur Session, dafür mehr einzelne Hinweise." },
+            { "id": "review", "label": "Wöchentliches Review", "description": "Weniger Unterbrechungen, dringende Fehler warten länger." }
+          ],
+          "recommendedId": "inbox",
+          "why": "Ein eigener Eingang hilft, frühe Fehler schnell zuzuordnen."
+        },
+        {
+          "id": "duration",
+          "label": "Pilotdauer",
+          "question": "Wie lange soll der Pilot laufen?",
+          "when": { "step": "audience", "equals": "pilot" },
+          "options": [
+            { "id": "week", "label": "Eine Woche", "description": "Frühe Auswertung, kleinere Stichprobe." },
+            { "id": "two", "label": "Zwei Wochen", "description": "Mehr Beobachtungen, späterer Start." }
+          ],
+          "recommendedId": "week",
+          "why": "Für fünf Personen reicht eine erste Woche."
+        },
+        {
+          "id": "start",
+          "label": "Starttag",
+          "question": "Wann soll die Veröffentlichung starten?",
+          "when": { "step": "audience", "equals": "all" },
+          "options": [
+            { "id": "monday", "label": "Montag", "description": "Das Team kann die ganze Woche reagieren." },
+            { "id": "friday", "label": "Freitag", "description": "Mehr Vorbereitung, weniger Unterstützung am Wochenende." }
+          ],
+          "recommendedId": "monday",
+          "why": "Am Montag ist das ganze Team erreichbar."
+        }
+      ]
+    }
+  },
+  "answer": {
+    "answers": [
+      { "stepId": "audience", "optionId": "pilot" },
+      { "stepId": "feedback", "text": "Beides, je nach Schwere" },
+      { "stepId": "duration", "optionId": "week", "comment": "Bei Bedarf verlängern" }
+    ]
+  },
+  "invalid": [
+    {
+      "name": "Bedingung auf sich selbst",
+      "content": {
+        "type": "grilling",
+        "steps": [
+          { "id": "a", "question": "A?", "options": [{ "id": "x", "label": "X" }, { "id": "y", "label": "Y" }] },
+          { "id": "b", "question": "B?", "when": { "step": "b", "equals": "x" }, "options": [{ "id": "x", "label": "X" }, { "id": "y", "label": "Y" }] }
+        ]
+      },
+      "path": "/content/steps/1/when/step",
+      "rule": "earlier_step"
+    },
+    {
+      "name": "Bedingung auf einen späteren Schritt",
+      "content": {
+        "type": "grilling",
+        "steps": [
+          { "id": "a", "question": "A?", "when": { "step": "b", "equals": "x" }, "options": [{ "id": "x", "label": "X" }, { "id": "y", "label": "Y" }] },
+          { "id": "b", "question": "B?", "options": [{ "id": "x", "label": "X" }, { "id": "y", "label": "Y" }] }
+        ]
+      },
+      "path": "/content/steps/0/when/step",
+      "rule": "earlier_step"
+    },
+    {
+      "name": "Bedingung mit fremder Option",
+      "content": {
+        "type": "grilling",
+        "steps": [
+          { "id": "a", "question": "A?", "options": [{ "id": "x", "label": "X" }, { "id": "y", "label": "Y" }] },
+          { "id": "b", "question": "B?", "when": { "step": "a", "equals": "z" }, "options": [{ "id": "x", "label": "X" }, { "id": "y", "label": "Y" }] }
+        ]
+      },
+      "path": "/content/steps/1/when/equals",
+      "rule": "known_option"
+    },
+    {
+      "name": "Schritt doppelt",
+      "content": {
+        "type": "grilling",
+        "steps": [
+          { "id": "a", "question": "A?", "options": [{ "id": "x", "label": "X" }, { "id": "y", "label": "Y" }] },
+          { "id": "a", "question": "B?", "options": [{ "id": "x", "label": "X" }, { "id": "y", "label": "Y" }] }
+        ]
+      },
+      "path": "/content/steps/1/id",
+      "rule": "unique_ids"
+    },
+    {
+      "name": "Option doppelt",
+      "content": {
+        "type": "grilling",
+        "steps": [{ "id": "a", "question": "A?", "options": [{ "id": "x", "label": "X" }, { "id": "x", "label": "Y" }] }]
+      },
+      "path": "/content/steps/0/options/1/id",
+      "rule": "unique_ids"
+    },
+    {
+      "name": "Empfehlung ohne Option",
+      "content": {
+        "type": "grilling",
+        "steps": [
+          { "id": "a", "question": "A?", "recommendedId": "z", "options": [{ "id": "x", "label": "X" }, { "id": "y", "label": "Y" }] }
+        ]
+      },
+      "path": "/content/steps/0/recommendedId",
+      "rule": "known_option"
+    },
+    {
+      "name": "zerrissene Gruppe",
+      "content": {
+        "type": "grilling",
+        "steps": [
+          { "id": "a", "group": "g", "question": "A?", "options": [{ "id": "x", "label": "X" }, { "id": "y", "label": "Y" }] },
+          { "id": "b", "question": "B?", "options": [{ "id": "x", "label": "X" }, { "id": "y", "label": "Y" }] },
+          { "id": "c", "group": "g", "question": "C?", "options": [{ "id": "x", "label": "X" }, { "id": "y", "label": "Y" }] }
+        ]
+      },
+      "path": "/content/steps/2/group",
+      "rule": "invalid_value"
+    },
+    {
+      "name": "Schritt-ID eines Objektglieds",
+      "content": {
+        "type": "grilling",
+        "steps": [{ "id": "constructor", "question": "A?", "options": [{ "id": "x", "label": "X" }, { "id": "y", "label": "Y" }] }]
+      },
+      "path": "/content/steps/0/id",
+      "rule": "invalid_value"
+    },
+    {
+      "name": "ohne Schritte",
+      "content": { "type": "grilling", "steps": [] },
+      "path": "/content/steps",
+      "rule": "too_few"
+    },
+    {
+      "name": "Dokument außerhalb des Arbeitsordners",
+      "content": {
+        "type": "grilling",
+        "document": { "path": "../spec.md" },
+        "steps": [{ "id": "a", "question": "A?", "options": [{ "id": "x", "label": "X" }, { "id": "y", "label": "Y" }] }]
+      },
+      "path": "/content/document/path",
+      "rule": "pattern"
+    },
+    {
+      "name": "Dokument ohne Markdown",
+      "content": {
+        "type": "grilling",
+        "document": { "path": "docs/spec.txt" },
+        "steps": [{ "id": "a", "question": "A?", "options": [{ "id": "x", "label": "X" }, { "id": "y", "label": "Y" }] }]
+      },
+      "path": "/content/document/path",
+      "rule": "invalid_value"
+    },
+    {
+      "name": "Unbekannte Dokumentart",
+      "content": {
+        "type": "grilling",
+        "document": { "kind": "wiki", "path": "docs/spec.md" },
+        "steps": [{ "id": "a", "question": "A?", "options": [{ "id": "x", "label": "X" }, { "id": "y", "label": "Y" }] }]
+      },
+      "path": "/content/document/kind",
+      "rule": "allowed_value"
+    },
+    {
+      "name": "Ticket außerhalb von issues/",
+      "content": {
+        "type": "grilling",
+        "document": { "kind": "ticket", "path": "docs/notes.md" },
+        "steps": [{ "id": "a", "question": "A?", "options": [{ "id": "x", "label": "X" }, { "id": "y", "label": "Y" }] }]
+      },
+      "path": "/content/document/path",
+      "rule": "invalid_value"
+    },
+    {
+      "name": "Konfiguration von Claude Code",
+      "content": {
+        "type": "grilling",
+        "document": { "kind": "config", "path": ".mcp.json", "pointer": "/mcpServers" },
+        "steps": [{ "id": "a", "question": "A?", "options": [{ "id": "x", "label": "X" }, { "id": "y", "label": "Y" }] }]
+      },
+      "path": "/content/document/path",
+      "rule": "invalid_value"
+    },
+    {
+      "name": "Konfiguration ohne Stelle",
+      "content": {
+        "type": "grilling",
+        "document": { "kind": "config", "path": ".minimap/release.json" },
+        "steps": [{ "id": "a", "question": "A?", "options": [{ "id": "x", "label": "X" }, { "id": "y", "label": "Y" }] }]
+      },
+      "path": "/content/document/pointer",
+      "rule": "invalid_value"
+    },
+    {
+      "name": "Stelle ohne führenden Schrägstrich",
+      "content": {
+        "type": "grilling",
+        "document": { "kind": "config", "path": ".minimap/release.json", "pointer": "release" },
+        "steps": [{ "id": "a", "question": "A?", "options": [{ "id": "x", "label": "X" }, { "id": "y", "label": "Y" }] }]
+      },
+      "path": "/content/document/pointer",
+      "rule": "pattern"
+    },
+    {
+      "name": "fremdes Feld",
+      "content": {
+        "type": "grilling",
+        "html": "<b>x</b>",
+        "steps": [{ "id": "a", "question": "A?", "options": [{ "id": "x", "label": "X" }, { "id": "y", "label": "Y" }] }]
+      },
+      "path": "/content/html",
+      "rule": "unknown_field"
+    }
+  ]
+}

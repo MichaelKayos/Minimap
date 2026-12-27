@@ -25,8 +25,11 @@ export async function readGitBranch(
   }
 }
 
-/** Der volle HEAD des Inbox-Ordners. Mit Git-Sperre steht der Stand der Dateien noch nicht fest. */
-export async function readInboxCheckout(start: string, files: GitFiles): Promise<string | null | undefined> {
+/**
+ * Der volle HEAD des Ordners, sobald er feststeht: Mit Git-Sperre steht der Stand der Dateien noch nicht fest
+ * (`undefined`); außerhalb eines Repositorys `null`. Die Inbox liest so den Stand ihres Ordners.
+ */
+export async function readSettledCheckout(start: string, files: GitFiles): Promise<string | null | undefined> {
   try {
     const found = await locateGit(start, files, path)
     if (!found) return null

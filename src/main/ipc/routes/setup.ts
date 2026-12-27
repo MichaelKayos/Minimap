@@ -2,13 +2,14 @@
 import type { AbsolutePath } from '../../../shared/brands'
 import { setup } from '../../../shared/contract/setup'
 import type { Language } from '../../../shared/i18n'
-import { processLanguage } from '../../../shared/i18n/current'
-import type { SetupStatus } from '../../../shared/setup/model'
-import { USER_SETUP_TEMPLATES_FOLDER } from '../../../shared/setup/templates'
+import type { Serially } from '../../../shared/util/serially'
+import type { SetupStatus, SetupResult } from '../../../shared/setup/model'
 import type { AppFiles } from '../../host'
 import type { Settings } from '../../settings'
 import type { Logger } from '../../ports/logger'
-import { sessionTemplateSeeder, planSetup, runSetup, setupState, type SetupContext } from '../../setup'
+import type { Prompts } from '../../prompts'
+import { setupContext, planSetup, runSetup, setupState, type SetupContext } from '../../setup'
+import { standardSkillFolders } from '../../workflows'
 import type { WindowRegistry } from '../../ports/window-registry'
 import { publish } from '../../page/publish'
 import type { EnvironmentFiles } from '../../ports/environment-files'
@@ -25,11 +26,16 @@ type FolderKey = 'setupHintDismissed' | 'setupOffered'
 
 /** Was die Routen der Einrichtung brauchen. Kommt aus dem Zusammenbau (`app/compose.ts`). */
 export interface SetupParts {
+  setupAllowed?: (root: string) => boolean
   files: EnvironmentFiles
   settings: Pick<Settings, 'get' | 'set'>
   appFiles: Pick<AppFiles, 'file' | 'info'>
   registry: Pick<WindowRegistry, 'environmentOf' | 'environmentPages'>
   log: Pick<Logger, 'error'>
+  /** Die Prompttexte mit Abweichungen, für Bausteine der Setup-Vorlagen (cli-aufrufe/23); fehlt: die Vorgaben. */
+  prompts?: Pick<Prompts, 'filled'> | undefined
+  /** Die Warteschlange der Schreibvorgänge je Projekt, geteilt mit `routeWorkflows`. */
+  skillWrites: Serially
 }
 
 /** Merkt den Ordner unter `key`; die übrigen Einstellungen bleiben, wie sie sind. */
@@ -38,12 +44,18 @@ function addFolder({ settings }: Pick<SetupParts, 'settings'>, key: FolderKey, e
   if (!folders.includes(environmentPath)) settings.set(key, [...folders, environmentPath])
 }
 
-/** Die Dateien entstehen in der Sprache, die der Dialog wählt; ohne Wahl in der der Oberfläche (setup-onboarding/05). */
-const context = ({ files, appFiles }: SetupParts, language: Language = processLanguage()): SetupContext => ({
-  userTemplatePath: (name) => appFiles.file(USER_SETUP_TEMPLATES_FOLDER, name),
-  appVersion: appFiles.info().version,
-  language,
-  sessionTemplates: sessionTemplateSeeder(files, language)
+/**
+ * Die Dateien entstehen in der Sprache, die der Dialog wählt; ohne Wahl in der der Oberfläche (setup-onboarding/05).
+ * Den Skill `minimap-tickets` nur mit Haken (setup-onboarding/07).
+ */
+const context = (
+  { files, appFiles, skillWrites, prompts }: SetupParts,
+  language?: Language,
+  ticketsSkill = false
+): SetupContext => ({
+  ...setupContext(files, appFiles, prompts, language),
+  ticketsSkill,
+  standardSkills: standardSkillFolders(files, skillWrites)
 })
 
 async function statusOf(parts: SetupParts, environmentPath: AbsolutePath): Promise<SetupStatus> {
@@ -64,20 +76,29 @@ async function publishStatus(parts: SetupParts, environmentPath: AbsolutePath): 
   }
 }
 
+function reportFailure(log: SetupParts['log'], result: Extract<SetupResult, { kind: 'failed' }>) {
+  log.error('setup.run', new Error(`${result.path}: ${result.fileReason ?? result.reason} ${result.message ?? ''}`))
+}
+
 export function routeSetup(router: AppRouter, parts: SetupParts): Disposable {
   const { files } = parts
   const environmentPathOf = environmentPathIn(parts.registry)
   return router.area(setup, {
     status: (_input, sender) => statusOf(parts, environmentPathOf(sender)),
-    plan: ({ root, language }, sender) => planSetup(files, environmentPathOf(sender), root, context(parts, language)),
-    run: async ({ root, language }, sender) => {
+    plan: ({ root, language, ticketsSkill }, sender) =>
+      planSetup(files, environmentPathOf(sender), root, context(parts, language, ticketsSkill)),
+    run: async ({ root, language, ticketsSkill }, sender) => {
       const environmentPath = environmentPathOf(sender)
-      const result = await runSetup(files, environmentPath, root, context(parts, language))
-      if (result.kind === 'failed')
-        parts.log.error(
-          'setup.run',
-          new Error(`${result.path}: ${result.fileReason ?? result.reason} ${result.message ?? ''}`)
-        )
+      if (parts.setupAllowed && !parts.setupAllowed(environmentPath))
+        return {
+          kind: 'failed' as const,
+          path: environmentPath,
+          reason: 'error' as const,
+          fileReason: 'denied' as const,
+          created: []
+        }
+      const result = await runSetup(files, environmentPath, root, context(parts, language, ticketsSkill))
+      if (result.kind === 'failed') reportFailure(parts.log, result)
       await publishStatus(parts, environmentPath)
       return result
     },

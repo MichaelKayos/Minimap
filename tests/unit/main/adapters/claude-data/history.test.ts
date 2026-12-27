@@ -55,6 +55,23 @@ describe('Verlauf', () => {
     ])
   })
 
+  it('nennt je Aufruf das Ziel, Pfade relativ zum Ordner, in dem die Session begann (remote-control/05)', () => {
+    const from = (cwd: string, content: unknown[]) =>
+      JSON.stringify({ type: 'assistant', cwd, message: { model: 'm', content } })
+    const read = { type: 'tool_use', name: 'Read', input: { file_path: '/p/nord/src/a.ts' } }
+    expect(
+      historyOf(
+        from('/p/nord', [read, { type: 'tool_use', name: 'Bash', input: { command: 'ls' } }]),
+        from('/p/nord/src', [read, { type: 'tool_use', name: 'TodoWrite', input: { todos: [] } }])
+      )
+    ).toEqual([
+      { kind: 'tool', name: 'Read', subagent: false, target: 'src/a.ts' },
+      { kind: 'tool', name: 'Bash', subagent: false, target: 'ls' },
+      { kind: 'tool', name: 'Read', subagent: false, target: 'src/a.ts' },
+      { kind: 'tool', name: 'TodoWrite', subagent: false }
+    ])
+  })
+
   it('übergeht kaputte Zeilen und Werkzeug-Blöcke ohne Namen', () => {
     const line = withBlocks([null, 5, { type: 'tool_use' }, { type: 'tool_use', name: 7 }])
     expect(historyOf('kein JSON', line, '{"type":"user","message":null}')).toEqual([])
@@ -95,7 +112,7 @@ describe('Verlauf aus der Datei', () => {
   it('liest die ganze Datei, und nichts bei einer fehlenden', async () => {
     const file = join(folder, 'chat.jsonl')
     writeFileSync(file, transcript(lines.userString, lines.assistantText))
-    expect(await readHistoryFile(file)).toHaveLength(2)
-    expect(await readHistoryFile(join(folder, 'fehlt.jsonl'))).toEqual([])
+    expect(await readHistoryFile(file)).toEqual({ value: [expect.anything(), expect.anything()] })
+    expect(await readHistoryFile(join(folder, 'fehlt.jsonl'))).toEqual({ reason: 'unreadable' })
   })
 })

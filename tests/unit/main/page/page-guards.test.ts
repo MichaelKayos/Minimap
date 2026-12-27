@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events'
 import { describe, expect, it, vi } from 'vitest'
-import { denyWindowOpen, guardEveryPage, mayNavigate, type GuardedPage } from '@src/main/page/page-guards'
-import { createFakeWebContents } from '@tests/unit/fake-window'
+import { anyGuest, denyWindowOpen, guardEveryPage, mayNavigate, type GuardedPage } from '@src/main/page/page-guards'
+import { asContents, createFakeWebContents } from '@tests/unit/fake-window'
 
 describe('Fenster bleiben bei der App', () => {
   it('lässt die Seite sich selbst neu laden, aber nirgends sonst hin', () => {
@@ -32,13 +32,13 @@ function fakeApp() {
   }
 }
 
-describe('Schutz für jede Seite an einer Stelle (technik/182)', () => {
+describe('Schutz für jede Seite an einer Stelle (security/07)', () => {
   it('schützt eine Seite, die nicht über `createWindows` entstand', () => {
     const app = fakeApp()
     guardEveryPage(app)
     // Etwa eine Seite, die ein Fehler oder ein Angriff an `createWindows` vorbei öffnet.
     const page = createFakeWebContents({ url: 'app://minimap/index.html' })
-    app.emitter.emit('web-contents-created', {}, page)
+    app.emitter.emit('web-contents-created', {}, asContents(page))
 
     const away = { url: 'https://fremd.example/', preventDefault: vi.fn() }
     page.emit('will-navigate', away)
@@ -56,11 +56,39 @@ describe('Schutz für jede Seite an einer Stelle (technik/182)', () => {
     expect(webview.preventDefault).toHaveBeenCalledOnce()
   })
 
+  it('lässt einen Gast des Studios navigieren, sobald der Host ihn kennt; Pop-ups und webview bleiben verboten (S9)', () => {
+    const app = fakeApp()
+    const guests = new Set<number>()
+    guardEveryPage(app, (page) => guests.has(page.pageId))
+    const page = createFakeWebContents({ url: 'http://localhost:5173/' })
+    // `web-contents-created` kommt im Konstruktor der View, bevor der Host den Gast kennt.
+    app.emitter.emit('web-contents-created', {}, asContents(page))
+    guests.add(page.id)
+
+    const link = { url: 'http://localhost:5173/kunden', preventDefault: vi.fn() }
+    page.emit('will-navigate', link)
+    expect(link.preventDefault).not.toHaveBeenCalled()
+    const open = page.setWindowOpenHandler.mock.calls[0]![0] as (details: { url: string }) => unknown
+    expect(open({ url: 'http://localhost:5173/neu' })).toEqual({ action: 'deny' })
+    const webview = { preventDefault: vi.fn() }
+    page.emit('will-attach-webview', webview)
+    expect(webview.preventDefault).toHaveBeenCalledOnce()
+  })
+
   it('hört nach dem Abbau auf neue Seiten nicht mehr', () => {
     const app = fakeApp()
     guardEveryPage(app).dispose()
     const page = createFakeWebContents()
-    app.emitter.emit('web-contents-created', {}, page)
+    app.emitter.emit('web-contents-created', {}, asContents(page))
     expect(page.setWindowOpenHandler).not.toHaveBeenCalled()
+  })
+})
+
+describe('Gäste mehrerer Hosts', () => {
+  it('ist ein Gast, sobald einer der Hosts die Seite kennt (Studio oder Interaktionsseiten)', () => {
+    const studio = { isGuest: (page: { pageId: string }) => page.pageId === 'studio' }
+    const interactions = { isGuest: (page: { pageId: string }) => page.pageId === 'frage' }
+    const isGuest = anyGuest(studio, interactions)
+    expect(['studio', 'frage', 'fenster'].map((pageId) => isGuest({ pageId }))).toEqual([true, true, false])
   })
 })

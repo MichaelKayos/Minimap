@@ -6,15 +6,17 @@ import { useDragStore } from '@src/renderer/src/stores/drag'
 import { useNewSessionStore } from '@src/renderer/src/stores/new-session'
 import { useShellsStore } from '@src/renderer/src/stores/shells'
 import { useViewStore } from '@src/renderer/src/stores/view'
+import { useViewPanesStore } from '@src/renderer/src/stores/view-panes'
 import EmptyPane from '@src/renderer/src/components/frame/EmptyPane.vue'
 
 /** Eine Datei in `p1`, rechts daneben das leere Feld `p2`, aktiv ist `p1`. */
 function mountEmpty() {
   const mounted = mountWithApp(EmptyPane, { props: { pane: 'p2' } })
   const mainView = useViewStore()
+  const mainViewPanes = useViewPanesStore()
   void mainView.navigate({ type: 'restore', view: openView({ kind: 'file', path: 'a.md' }) })
   void mainView.navigate({ type: 'split', edge: 'right' })
-  mainView.activate('p1')
+  mainViewPanes.activate('p1')
   return { ...mounted, mainView }
 }
 
@@ -26,7 +28,7 @@ describe('EmptyPane (app-rahmen/38)', () => {
     expect(wrapper.get('.question').text()).toBe('Was soll hier stehen?')
     expect(wrapper.findAll('.choices button').map((button) => button.text())).toEqual([
       'Session oder Terminal wählen',
-      'Neue Session',
+      'Neue Terminal-Session',
       'Neues Terminal',
       'Datei wählen'
     ])

@@ -1,0 +1,272 @@
+{
+  "comment": "Aufzeichnungen der Befehle für den Verlauf der Git-Leiste (git/06, git 2.54.0 unter macOS, kleines Repo mit festen Zeiten: Merge eines Branches mit Umbenennung, Tag) und was sie bedeuten. Fälle mit „(von Hand)“ sind nicht aufgezeichnet. `expected: null`: keine lesbare Ausgabe, nie „keine“. Zeiten in Millisekunden.",
+  "logs": [
+    {
+      "name": "Linie mit erstem Elter, Merge, Tag und Wurzel",
+      "run": {
+        "stdout": "86573a36e0cea75568a18d72597c229b797877d7\u0000e833074972071fa374bba429cbc1dfa0865752c0\u0000Ada Lovelace\u00001796921600\u0000Readme: zweite Zeile\u0000HEAD -> main, tag: v1\u0000e833074972071fa374bba429cbc1dfa0865752c0\u0000d156c93bd998ea1cd986eda977f9f4cb09912044 01d46b9043208c62746b7041f830ed7602a11242\u0000Ada Lovelace\u00001796918000\u0000Merge pull request #7 from ada/karte\u0000\u0000d156c93bd998ea1cd986eda977f9f4cb09912044\u00004fd31d39ec28e3ab1b8306f75a26edee3bc539f9\u0000Ada Lovelace\u00001796914400\u0000Readme\u0000\u00004fd31d39ec28e3ab1b8306f75a26edee3bc539f9\u0000\u0000Ada Lovelace\u00001796903600\u0000Karte: erste Fassung\u0000\u0000",
+        "exitCode": 0
+      },
+      "expected": [
+        {
+          "hash": "86573a36e0cea75568a18d72597c229b797877d7",
+          "parents": [
+            "e833074972071fa374bba429cbc1dfa0865752c0"
+          ],
+          "author": "Ada Lovelace",
+          "time": 1796921600000,
+          "subject": "Readme: zweite Zeile",
+          "refs": [
+            "main",
+            "tag: v1"
+          ]
+        },
+        {
+          "hash": "e833074972071fa374bba429cbc1dfa0865752c0",
+          "parents": [
+            "d156c93bd998ea1cd986eda977f9f4cb09912044",
+            "01d46b9043208c62746b7041f830ed7602a11242"
+          ],
+          "author": "Ada Lovelace",
+          "time": 1796918000000,
+          "subject": "Merge pull request #7 from ada/karte",
+          "refs": []
+        },
+        {
+          "hash": "d156c93bd998ea1cd986eda977f9f4cb09912044",
+          "parents": [
+            "4fd31d39ec28e3ab1b8306f75a26edee3bc539f9"
+          ],
+          "author": "Ada Lovelace",
+          "time": 1796914400000,
+          "subject": "Readme",
+          "refs": []
+        },
+        {
+          "hash": "4fd31d39ec28e3ab1b8306f75a26edee3bc539f9",
+          "parents": [],
+          "author": "Ada Lovelace",
+          "time": 1796903600000,
+          "subject": "Karte: erste Fassung",
+          "refs": []
+        }
+      ]
+    },
+    {
+      "name": "zusammengeführte Commits eines Merges",
+      "run": {
+        "stdout": "01d46b9043208c62746b7041f830ed7602a11242\u000085e12291a573f5e12094c3ab7caa964d420f1b71\u0000Ada Lovelace\u00001796910800\u0000Karte heißt Plan\u0000ada/karte\u000085e12291a573f5e12094c3ab7caa964d420f1b71\u00004fd31d39ec28e3ab1b8306f75a26edee3bc539f9\u0000Ada Lovelace\u00001796907200\u0000Karte: drei groß\u0000\u0000",
+        "exitCode": 0
+      },
+      "expected": [
+        {
+          "hash": "01d46b9043208c62746b7041f830ed7602a11242",
+          "parents": [
+            "85e12291a573f5e12094c3ab7caa964d420f1b71"
+          ],
+          "author": "Ada Lovelace",
+          "time": 1796910800000,
+          "subject": "Karte heißt Plan",
+          "refs": [
+            "ada/karte"
+          ]
+        },
+        {
+          "hash": "85e12291a573f5e12094c3ab7caa964d420f1b71",
+          "parents": [
+            "4fd31d39ec28e3ab1b8306f75a26edee3bc539f9"
+          ],
+          "author": "Ada Lovelace",
+          "time": 1796907200000,
+          "subject": "Karte: drei groß",
+          "refs": []
+        }
+      ]
+    },
+    {
+      "name": "leerer Verlauf",
+      "run": {
+        "stdout": "",
+        "exitCode": 0
+      },
+      "expected": []
+    },
+    {
+      "name": "kein Commit (von Hand)",
+      "run": {
+        "stdout": "",
+        "exitCode": 128
+      },
+      "expected": null
+    },
+    {
+      "name": "losgelöster HEAD (von Hand)",
+      "run": {
+        "stdout": "86573a36e0cea75568a18d72597c229b797877d7\u0000e833074972071fa374bba429cbc1dfa0865752c0\u0000Ada\u00001796921600\u0000Betreff\u0000HEAD\u0000",
+        "exitCode": 0
+      },
+      "expected": [
+        {
+          "hash": "86573a36e0cea75568a18d72597c229b797877d7",
+          "parents": [
+            "e833074972071fa374bba429cbc1dfa0865752c0"
+          ],
+          "author": "Ada",
+          "time": 1796921600000,
+          "subject": "Betreff",
+          "refs": [
+            "HEAD"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Elter kein Hash (von Hand)",
+      "run": {
+        "stdout": "86573a36e0cea75568a18d72597c229b797877d7\u0000main\u0000Ada\u00001796921600\u0000Betreff\u0000\u0000",
+        "exitCode": 0
+      },
+      "expected": null
+    },
+    {
+      "name": "abgeschnittener Eintrag (von Hand)",
+      "run": {
+        "stdout": "86573a36e0cea75568a18d72597c229b797877d7\u0000\u0000Ada\u0000",
+        "exitCode": 0
+      },
+      "expected": null
+    },
+    {
+      "name": "ohne git (von Hand)",
+      "run": {
+        "reason": "missing"
+      },
+      "expected": null
+    }
+  ],
+  "counts": [
+    {
+      "name": "zwei Commits",
+      "run": {
+        "stdout": "2\n",
+        "exitCode": 0
+      },
+      "expected": 2
+    },
+    {
+      "name": "unlesbar (von Hand)",
+      "run": {
+        "stdout": "zwei",
+        "exitCode": 0
+      },
+      "expected": null
+    }
+  ],
+  "messages": [
+    {
+      "name": "Betreff und Nachricht über mehrere Zeilen",
+      "run": {
+        "stdout": "01d46b9043208c62746b7041f830ed7602a11242\u000085e12291a573f5e12094c3ab7caa964d420f1b71\u0000Ada Lovelace\u00001796910800\u0000Karte heißt Plan\n\nMit Begründung über\nmehrere Zeilen.\n\u0000",
+        "exitCode": 0
+      },
+      "expected": {
+        "hash": "01d46b9043208c62746b7041f830ed7602a11242",
+        "parents": [
+          "85e12291a573f5e12094c3ab7caa964d420f1b71"
+        ],
+        "author": "Ada Lovelace",
+        "time": 1796910800000,
+        "subject": "Karte heißt Plan",
+        "body": "Mit Begründung über\nmehrere Zeilen."
+      }
+    },
+    {
+      "name": "Merge nur mit Betreff",
+      "run": {
+        "stdout": "e833074972071fa374bba429cbc1dfa0865752c0\u0000d156c93bd998ea1cd986eda977f9f4cb09912044 01d46b9043208c62746b7041f830ed7602a11242\u0000Ada Lovelace\u00001796918000\u0000Merge pull request #7 from ada/karte\n\u0000",
+        "exitCode": 0
+      },
+      "expected": {
+        "hash": "e833074972071fa374bba429cbc1dfa0865752c0",
+        "parents": [
+          "d156c93bd998ea1cd986eda977f9f4cb09912044",
+          "01d46b9043208c62746b7041f830ed7602a11242"
+        ],
+        "author": "Ada Lovelace",
+        "time": 1796918000000,
+        "subject": "Merge pull request #7 from ada/karte",
+        "body": ""
+      }
+    },
+    {
+      "name": "Betreff über zwei Zeilen: Die zweite bleibt in der Nachricht, samt Einzug (Nachricht aufgezeichnet, sonst von Hand)",
+      "run": {
+        "stdout": "86573a36e0cea75568a18d72597c229b797877d7\u0000\u0000Ada\u00001796910800\u0000Zwei\nZeilen Betreff\n\nRumpf\n\n  eingerückt\n\u0000",
+        "exitCode": 0
+      },
+      "expected": {
+        "hash": "86573a36e0cea75568a18d72597c229b797877d7",
+        "parents": [],
+        "author": "Ada",
+        "time": 1796910800000,
+        "subject": "Zwei",
+        "body": "Zeilen Betreff\n\nRumpf\n\n  eingerückt"
+      }
+    },
+    {
+      "name": "ohne git (von Hand)",
+      "run": { "reason": "missing" },
+      "expected": null
+    },
+    {
+      "name": "unbekannter Commit (von Hand)",
+      "run": {
+        "stdout": "",
+        "exitCode": 128
+      },
+      "expected": null
+    },
+    {
+      "name": "zu wenige Felder (von Hand)",
+      "run": {
+        "stdout": "86573a36e0cea75568a18d72597c229b797877d7\u0000\u0000Ada\u0000",
+        "exitCode": 0
+      },
+      "expected": null
+    }
+  ],
+  "files": [
+    {
+      "name": "Umbenennung ohne Änderung",
+      "run": {
+        "stdout": ":100644 100644 08614fc 08614fc R100\u0000karte.md\u0000plan.md\u00000\t0\t\u0000karte.md\u0000plan.md\u0000",
+        "exitCode": 0
+      },
+      "expected": [
+        {
+          "path": "plan.md",
+          "from": "karte.md",
+          "change": "renamed",
+          "added": 0,
+          "deleted": 0
+        }
+      ]
+    },
+    {
+      "name": "Merge gegen den ersten Elter",
+      "run": {
+        "stdout": ":100644 100644 f00189a 08614fc R050\u0000karte.md\u0000plan.md\u00002\t1\t\u0000karte.md\u0000plan.md\u0000",
+        "exitCode": 0
+      },
+      "expected": [
+        {
+          "path": "plan.md",
+          "from": "karte.md",
+          "change": "renamed",
+          "added": 2,
+          "deleted": 1
+        }
+      ]
+    }
+  ]
+}

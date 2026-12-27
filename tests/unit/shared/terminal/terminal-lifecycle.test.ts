@@ -9,6 +9,7 @@ import {
   type LifecycleEvent
 } from '@src/shared/terminal/terminal-lifecycle'
 import { aid, sid } from '@tests/fakes/session-id'
+import { wid } from '@tests/fakes/connection'
 
 /**
  * Die Invariante der Tabelle: je Session höchstens eine PTY, angehängt oder endend.
@@ -78,10 +79,10 @@ it('eine fehlende kurze ID verknüpft keine fremde Session (terminal/70)', () =>
   const opened = next(noTerminals, {
     type: 'attach',
     sessionId,
-    owner: 1,
+    owner: wid(1),
     size: { cols: 80, rows: 24 }
   } as LifecycleEvent).state
-  const ending = next(opened, { type: 'detach', sessionId, owner: 1 }).state
+  const ending = next(opened, { type: 'detach', sessionId, owner: wid(1) }).state
   expect(endingOf(ending, sessionId)).toEqual([1])
   expect(endingOf(ending, sid('fremd'))).toEqual([])
 })
@@ -97,7 +98,8 @@ it('die kurze ID eines ungeklärten Schreibers bleibt bis zum passenden Exit bel
   const a = sid('a')
   const b = sid('b')
   const size = { cols: 80, rows: 24 }
-  const open = (sessionId: typeof a, attachId = short) => apply({ type: 'attach', sessionId, attachId, owner: 1, size })
+  const open = (sessionId: typeof a, attachId = short) =>
+    apply({ type: 'attach', sessionId, attachId, owner: wid(1), size })
   const ended = { kind: 'exited', code: 0, beforeOutput: false, killed: true } as const
   const refused = [{ kind: 'refused', reason: 'ending' }]
   const spawn = { kind: 'spawn' }
@@ -105,7 +107,7 @@ it('die kurze ID eines ungeklärten Schreibers bleibt bis zum passenden Exit bel
   expect(open(a)).toContainEqual(expect.objectContaining(spawn))
   expect(open(b)).toEqual([{ kind: 'refused', reason: 'elsewhere' }])
   apply({ type: 'started', pty: 1 })
-  apply({ type: 'detach', sessionId: a, owner: 1 })
+  apply({ type: 'detach', sessionId: a, owner: wid(1) })
   apply({ type: 'timeout', pty: 1, timer: 'force' })
   apply({ type: 'timeout', pty: 1, timer: 'give-up' })
   expect(open(b)).toEqual(refused)

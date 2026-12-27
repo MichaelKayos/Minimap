@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { Listen } from '@src/shared/contract/client'
+import type { Listen } from '@src/shared/contract/listen'
 import { leaveListener } from '@src/shared/contract/leave'
 
 function fakeListen() {

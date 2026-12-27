@@ -48,7 +48,7 @@ describe('Beendete Session umbenennen über das Agent SDK', () => {
   it('schreibt den neuen Titel als Zeile ins Transkript, ohne das Bisherige anzufassen', async () => {
     const data = claudeData(
       { claudeDir: () => configDir, desktopSessionsDirs: () => [] } as unknown as Parameters<typeof claudeData>[0],
-      { error: () => {}, info: () => {} },
+      { error: () => {}, warn: () => {}, info: () => {}, debug: () => {} },
       fakeFileWatcher()
     )
     const before = readFileSync(transcript, 'utf8')

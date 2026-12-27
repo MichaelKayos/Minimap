@@ -50,23 +50,23 @@ describe('Was dich braucht', () => {
 
   it('bietet nach einer beendeten oder freien Session wieder den nächsten Start an', () => {
     const triaged = ticket('05', { sessions: ['c'] })
-    expect(nextStart(triaged, [triaged], config, find)).toMatchObject({
+    expect(nextStart(triaged, [triaged], [], config, find)).toMatchObject({
       phase: 'build',
       canStart: true,
       preferOpen: false,
       session: { id: 'c' }
     })
     const waiting = ticket('06', { sessions: ['a'], status: 'needs-triage' })
-    expect(nextStart(waiting, [waiting], config, find)).toMatchObject({
+    expect(nextStart(waiting, [waiting], [], config, find)).toMatchObject({
       phase: 'triage',
       canStart: true,
       preferOpen: true
     })
-    expect(nextStart(ticket('07', { status: 'resolved' }), [], config, find)).toMatchObject({
+    expect(nextStart(ticket('07', { status: 'resolved' }), [], [], config, find)).toMatchObject({
       canStart: false,
       reason: 'closed'
     })
-    expect(nextStart(ticket('08'), [], config, find, true)).toMatchObject({ canStart: false, reason: 'sunset' })
+    expect(nextStart(ticket('08'), [], [], config, find, true)).toMatchObject({ canStart: false, reason: 'sunset' })
   })
 
   it('findet die Tickets, die Wiederbeleben zurücksetzen kann', () => {
@@ -126,13 +126,13 @@ describe('Status vor stage (workflow-board/44)', () => {
     const real = { ...config, prompt: defaultPrompts.de }
     expect(sessionPhase(ticket('01', { status: 'needs-triage', stage: 'build' }), real)).toBe('triage')
     expect(sessionPhase(ticket('01', { status: 'needs-info', stage: 'verify' }), real)).toBe('clarify')
-    expect(nextStart(ticket('01', { status: 'needs-info', stage: 'verify' }), [], real, () => undefined).phase).toBe(
-      'clarify'
-    )
+    expect(
+      nextStart(ticket('01', { status: 'needs-info', stage: 'verify' }), [], [], real, () => undefined).phase
+    ).toBe('clarify')
   })
 })
 
-describe('Nachprüfen schließt (workflow-board/40)', () => {
+describe('Bauen und Nachprüfen', () => {
   const feature = {
     id: 'f',
     path: entryPath('.scratch/f'),
@@ -145,7 +145,9 @@ describe('Nachprüfen schließt (workflow-board/40)', () => {
     sunsetReason: '',
     epic: '',
     sessions: [],
-    specHash: ''
+    specHash: '',
+    autopilot: false,
+    fastlane: false
   }
   const real = { ...config, prompt: defaultPrompts.de }
 
@@ -182,15 +184,19 @@ describe('Nachprüfen schließt (workflow-board/40)', () => {
     expect(text).not.toContain('stage:')
   })
 
-  it('schließt in der Nachprüfung nur, wenn alles stimmt, sonst zurück nach „Bauen“', () => {
-    const de = sessionPrompt(ticket('01', { stage: 'verify' }), feature, real, 'de')
-    expect(de).toContain('Prüfe den Commit zum Ticket und jedes Abnahmekriterium selbst')
-    expect(de).toContain('Stimmt alles, schließ das Ticket mit Status resolved')
-    expect(de).toContain('Zurück heißt: Setze im Frontmatter stage: build („Bauen“).')
-    expect(
-      sessionPrompt(ticket('01', { stage: 'verify' }), feature, { ...real, prompt: defaultPrompts.en }, 'en')
-    ).toContain('Back means: set stage: build ("Bauen") in the frontmatter.')
+  it('fordert in der Nachprüfung nur das Urteil an', () => {
+    for (const language of ['de', 'en'] as const) {
+      const review = sessionPrompt(
+        ticket('01', { stage: 'verify' }),
+        feature,
+        { ...real, prompt: defaultPrompts[language] },
+        language
+      )
+      expect(review).toContain('Review: abnehmen —')
+      expect(review).toContain('Review: zurückgeben —')
+      expect(review).not.toMatch(/resolved|stage:/)
+    }
     // Die Karte bietet in „Nachprüfen“ „Nachprüfen“ als Start an.
-    expect(nextStart(ticket('01', { stage: 'verify' }), [], real, () => undefined).phase).toBe('review')
+    expect(nextStart(ticket('01', { stage: 'verify' }), [], [], real, () => undefined).phase).toBe('review')
   })
 })

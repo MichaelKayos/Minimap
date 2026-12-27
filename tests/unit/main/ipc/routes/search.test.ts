@@ -4,21 +4,22 @@ import { absolutePath } from '@src/shared/brands'
 import { TEXT_SEARCH_LIMITS } from '@src/shared/text-search'
 import type { FileSearch, TextSearches } from '@src/main/explorer'
 import type { EnvironmentFiles } from '@src/main/ports/environment-files'
-import type { Page } from '@src/main/ports/page'
-import type { ScopeOf } from '@src/main/page/window-scope'
+import type { WindowConnection as Page } from '@src/main/ports/connection'
+import type { ScopeOf } from '@src/main/page/connection-scope'
 import { routeSearch } from '@src/main/ipc/routes/search'
 import { routeHarness } from '@tests/support/route-harness'
+import { fakePage } from '@tests/fakes/connection'
 
 const root = absolutePath('/projekte/minimap')
-const inFolder = { id: 1 } as Page
-const onStartPage = { id: 2 } as Page
+const inFolder = fakePage(1)
+const onStartPage = fakePage(2)
 
 function route() {
   const registry = { environmentOf: (page: Page) => (page === inFolder ? { path: root, name: 'minimap' } : null) }
   const scopeOf = vi.fn() as unknown as ScopeOf
   const log = { error: vi.fn() }
   const files = {} as EnvironmentFiles
-  const searches: FileSearch = { startFileSearch: vi.fn(), stopFileSearch: vi.fn() }
+  const searches: FileSearch = { markdownOf: vi.fn(), startFileSearch: vi.fn(), stopFileSearch: vi.fn() }
   const texts: TextSearches = { startTextSearch: vi.fn(), stopTextSearch: vi.fn() }
   const harness = routeHarness<Page>((router) => routeSearch(router, files, registry, scopeOf, log, searches, texts))
   return { harness, texts, scopeOf, log }

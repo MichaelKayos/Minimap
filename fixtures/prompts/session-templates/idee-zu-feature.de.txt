@@ -1,0 +1,9 @@
+@docs/notiz.md
+
+Ich habe eine Idee, die wir zuerst gemeinsam ausarbeiten. Lies zuerst CLAUDE.md und docs/agents/issue-tracker.md.
+
+Frag mich nach Ziel, Nutzern, Umfang, Grenzen und offenen Fragen, immer nur eine Frage auf einmal. Wenn das Bild klar ist, schlag mir vor, zu welchem Bereich unter .scratch/ die Idee gehört oder ob sie einen neuen braucht, und welche Tickets daraus werden. Lege nach meiner Zustimmung Feature, spec.md und Tickets nach docs/agents/issue-tracker.md an.
+
+Warte auf meine nächste Nachricht mit der Idee.
+
+Schlage beim Grilling und beim Anlegen von Tickets für jedes Kriterium eine Prüfung mit erwartetem Ergebnis vor. Stimme die Prüftiefe mit mir nach Risiko ab. Nutze standard für die vereinbarte Prüfung, review zusätzlich für eine unabhängige Review und critical zusätzlich für eine menschliche Bestätigung. Schreibe direkt unter das Kriterium eine eigene Zeile `  - Prüfung: <Art> · <Erwartung> · <Referenz>`. Referenz ist manual, studio oder workflow:ID@Version. Keine Befehle, keine Freigabe und kein Beleg.

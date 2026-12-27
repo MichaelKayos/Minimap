@@ -5,6 +5,7 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { claudeCli } from '@src/main/adapters/claude-cli'
 import { watchActivity } from '@src/main/sessions/activity'
+import { cliCallsOn } from '@tests/fakes/cli-calls'
 
 const log = { error: vi.fn(), info: vi.fn() }
 const MINUTE = 60_000
@@ -26,7 +27,7 @@ function setup(initiallyFocused: boolean) {
   const changed = vi.fn(() => void changedAt.push(Date.now()))
   const changedAt: number[] = []
   const watch = watchActivity(
-    { cli: claudeCli({ runClaude }), data: { readHostApp: async () => undefined }, log },
+    { cli: claudeCli(cliCallsOn({ runClaude })), data: { readHostApp: async () => undefined }, log },
     () => true,
     changed,
     () => false,

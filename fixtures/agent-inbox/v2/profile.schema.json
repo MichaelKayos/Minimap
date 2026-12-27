@@ -21,6 +21,9 @@
     "provider": {
       "enum": [
         "claude-code",
+        "codex",
+        "gemini",
+        "ollama",
         "mailbox"
       ],
       "type": "string"
@@ -70,8 +73,9 @@
     "capability_profile": {
       "enum": [
         "read-only",
-        "edit",
-        "full"
+        "workspace",
+        "full",
+        "edit"
       ],
       "type": "string"
     },

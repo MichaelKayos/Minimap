@@ -1,0 +1,9 @@
+Prüfe
+
+End your last reply with these values as a JSON object in a block that starts with ```minimap-values and ends with ```. Leave out what you cannot support with evidence.
+
+- befunde (number)
+- gruen (boolean)
+- bericht (file)
+- daten (json)
+- fazit (string)

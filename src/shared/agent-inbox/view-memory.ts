@@ -1,9 +1,11 @@
 import * as v from 'valibot'
-import { inboxIdSchema, profileIdSchema } from './model'
+import { inboxIdSchema } from './model'
+import { profileIdSchema } from '../agent-profiles/model'
+import { defaultQuietHours, quietHours } from './quiet-hours'
 
-export const inboxTabs = ['messages', 'jobs', 'agents', 'settings'] as const
+/** Die Reiter der Inbox; „Einstellungen“ führt seit app-rahmen/87 zur Seite Einstellungen und ist kein Reiter mehr. */
+export const inboxTabs = ['messages', 'jobs', 'agents'] as const
 export const inboxFilters = ['needs', 'unread', 'all', 'running', 'failed', 'later', 'halted', 'archive'] as const
-export const inboxSections = ['general', 'limits', 'rights', 'alerts', 'mcp', 'files', 'diagnosis'] as const
 const offset = v.pipe(v.number(), v.minValue(0), v.maxValue(1_000_000_000))
 const ids = v.array(inboxIdSchema)
 export const agentSymbols = ['◇', '□', '△', '○', '◆'] as const
@@ -24,10 +26,10 @@ const archiveDays = v.picklist([0, 30, 90, 180])
 export type InboxLabel = v.InferOutput<typeof label>
 export type SavedView = v.InferOutput<typeof saved>
 const preference = v.object({
-  tab: v.picklist(inboxTabs),
+  // Ein gespeicherter Reiter „settings“ von vor app-rahmen/87 führt zu den Nachrichten, statt das Gedächtnis zu verwerfen.
+  tab: v.fallback(v.picklist(inboxTabs), 'messages'),
   label: v.optional(labelName),
   overview: v.optional(v.boolean()),
-  section: v.picklist(inboxSections),
   filter: v.nullable(v.picklist(inboxFilters)),
   search: v.pipe(v.string(), v.maxLength(1000)),
   selected: v.nullable(inboxIdSchema),
@@ -45,12 +47,15 @@ const preference = v.object({
 })
 export const noticeKinds = ['question', 'decision', 'approval', 'failure', 'completed', 'message'] as const
 export type NoticeKind = (typeof noticeKinds)[number]
-const noticeOptions = v.strictObject({ enabled: v.boolean(), kinds: v.array(v.picklist(noticeKinds)) })
+// Ältere Fassungen prüfen genau diese Felder und verwerfen sonst das ganze Gedächtnis: Neues steht daneben, nicht darin.
+const noticeOptions = v.object({ enabled: v.boolean(), kinds: v.array(v.picklist(noticeKinds)) })
 export const inboxMemory = v.object({
   labels: v.optional(v.record(inboxIdSchema, labels)),
   saved: v.optional(savedViews),
   archiveDays: v.optional(archiveDays),
   notices: v.optional(noticeOptions),
+  // Eine unlesbare Ruhezeit gilt als aus und verwirft nicht das übrige Gedächtnis.
+  quiet: v.optional(v.fallback(quietHours, defaultQuietHours)),
   preferences: preference,
   seen: ids,
   pinned: ids,
@@ -65,6 +70,7 @@ export const memoryChange = v.variant('kind', [
   v.object({ kind: v.literal('archiveDays'), days: archiveDays }),
   v.object({ kind: v.literal('preferences'), value: preference }),
   v.object({ kind: v.literal('notices'), value: noticeOptions }),
+  v.object({ kind: v.literal('quiet'), value: quietHours }),
   v.object({ kind: v.literal('position'), id: inboxIdSchema, value: offset }),
   v.object({ kind: v.literal('read'), ids, read: v.boolean() }),
   v.object({ kind: v.literal('pin'), id: inboxIdSchema, pinned: v.boolean() })
@@ -75,7 +81,6 @@ export function initialMemory(): InboxMemory {
   return {
     preferences: {
       tab: 'messages',
-      section: 'general',
       filter: null,
       search: '',
       selected: null,
@@ -114,6 +119,8 @@ export function changeMemory(memory: InboxMemory, change: MemoryChange): InboxMe
       return { ...memory, preferences: change.value }
     case 'notices':
       return { ...memory, notices: change.value }
+    case 'quiet':
+      return { ...memory, quiet: change.value }
     case 'position':
       return { ...memory, positions: { ...memory.positions, [change.id]: change.value } }
     case 'pin':

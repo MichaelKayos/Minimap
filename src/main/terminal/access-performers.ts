@@ -29,6 +29,7 @@ export function accessPerformers(
     'stop-run'() {},
     'stop-joined'() {},
     'stop-refused'() {},
+    'prompt-refused'() {},
     'rename-refused'() {}
   }
 }

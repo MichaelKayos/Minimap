@@ -50,6 +50,7 @@ describe('Fehlertoleranz', () => {
       model: 'claude-opus-5-5',
       origin: 'app',
       lastMessage: 'Ich habe die Datei gelesen. Der Test ist grün.',
+      lastMessageAt: Date.parse('2026-11-28T18:18:47.293Z'),
       recentMessages: ['Ich habe die Datei gelesen. Der Test ist grün.']
     })
   })
@@ -172,6 +173,7 @@ describe('Model', () => {
       model: 'claude-opus-5-5',
       origin: 'app',
       lastMessage: 'API Error: 500',
+      lastMessageAt: Date.parse('2026-11-28T18:18:47.293Z'),
       recentMessages: ['Ich habe die Datei gelesen. Der Test ist grün.', 'API Error: 500']
     })
   })
@@ -198,6 +200,7 @@ describe('Aus der Datei lesen', () => {
     model: 'claude-opus-5-5',
     origin: 'app',
     lastMessage: 'Ich habe die Datei gelesen. Der Test ist grün.',
+    lastMessageAt: Date.parse('2026-11-28T18:18:47.293Z'),
     recentMessages: ['Ich habe die Datei gelesen. Der Test ist grün.']
   }
 
@@ -213,7 +216,10 @@ describe('Aus der Datei lesen', () => {
     })
     const filler = Array<string>(2000).fill(lines.userToolResult)
     const file = fileWith('lang.jsonl', transcript(lines.assistantText, big, ...filler, big))
-    expect(await readTranscriptSummary(file)).toEqual(expected)
+    expect(await readTranscriptSummary(file)).toEqual({
+      ...expected,
+      lastMessageAt: Date.parse('2026-11-28T18:18:32.011Z')
+    })
   })
 
   it('liefert nichts, wenn die Datei fehlt oder leer ist', async () => {
@@ -268,5 +274,48 @@ describe('Job einer Session im Hintergrund', () => {
     expect(
       summarizeTranscript(transcript(JSON.stringify({ ...answer, sessionKind: undefined }))).background
     ).toBeUndefined()
+  })
+})
+
+describe('Zeit des letzten Beitrags (workflows/74)', () => {
+  it('zählt nur, was Mensch oder Agent sagten, nicht die eigene Zusammenfassung von Claude Code', () => {
+    const recap = JSON.stringify({ type: 'system', subtype: 'away_summary', timestamp: '2026-11-28T18:25:00.000Z' })
+    const at = (...entries: string[]) => summarizeTranscript(transcript(...entries)).lastMessageAt
+    expect(at(lines.assistantText, lines.systemLine, recap)).toBe(Date.parse('2026-11-28T18:18:47.293Z'))
+    expect(at(lines.assistantText, recap, lines.userString)).toBe(Date.parse('2026-11-28T18:18:54.059Z'))
+  })
+})
+
+describe('Abbruch des letzten Zugs (N11)', () => {
+  const interrupted = (...entries: string[]): boolean | undefined =>
+    summarizeTranscript(transcript(...entries)).lastTurnInterrupted
+  const forToolUse = lines.interrupted.replace(
+    '[Request interrupted by user]',
+    '[Request interrupted by user for tool use]'
+  )
+
+  it('endet mit der Marke des Abbruchs, auch nach Zeilen ohne Gespräch', () => {
+    expect(interrupted(lines.userString, lines.assistantText, lines.interrupted)).toBe(true)
+    expect(interrupted(lines.userString, lines.assistantToolUse, lines.userToolResult, forToolUse)).toBe(true)
+    expect(interrupted(lines.userString, lines.interrupted, lines.systemLine, lines.customTitle)).toBe(true)
+  })
+
+  it('ein Werkzeug-Ergebnis nach der Marke ändert nichts', () => {
+    expect(interrupted(lines.userString, lines.interrupted, lines.userToolResult)).toBe(true)
+  })
+
+  it('nicht: danach eine neue Eingabe oder eine Antwort', () => {
+    expect(interrupted(lines.interrupted, lines.userString)).toBeUndefined()
+    expect(interrupted(lines.interrupted, lines.userString, lines.assistantText)).toBeUndefined()
+  })
+
+  it('nicht: ein Lauf, der mit einer Antwort oder einem Werkzeug-Aufruf endet', () => {
+    expect(interrupted(lines.userString, lines.assistantText)).toBeUndefined()
+    expect(interrupted(lines.userString, lines.assistantToolUse, lines.userToolResult)).toBeUndefined()
+  })
+
+  it('nicht: „No response requested.“', () => {
+    const noResponse = lines.interrupted.replace('[Request interrupted by user]', 'No response requested.')
+    expect(interrupted(lines.userString, noResponse)).toBeUndefined()
   })
 })

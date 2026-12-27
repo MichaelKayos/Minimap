@@ -15,6 +15,7 @@ import {
   sameCommands,
   setupOrigins,
   setupPlan,
+  SETUP_TIMEOUT_MS,
   WORKTREE_CONFIG,
   type SetupOrigin,
   type SetupPlan,
@@ -31,9 +32,6 @@ import type { SetupApprovals } from './setup-approval'
 /** Die Datei mit den Mustern, im Hauptordner. */
 const INCLUDE_FILE = '.worktreeinclude'
 
-/** So lange darf ein Befehl der Vorbereitung laufen; eine Installation großer Repos braucht Minuten. */
-const SETUP_TIMEOUT_MS = 20 * 60_000
-
 /** Was die Vorbereitung braucht. */
 export interface PrepareSources {
   cli: Pick<GitCli, 'listIgnored'>
@@ -46,6 +44,8 @@ export interface PrepareSources {
 
 /** Wohin die Vorbereitung berichtet, und womit ihre Befehle laufen. */
 interface PrepareReport {
+  /** Bindung an Fenster, Zielordner und aktuelle Ausführungsrichtlinie. */
+  permitted?: ((folder: string) => boolean) | undefined
   /** Der Schritt beginnt: `copying` die Dateien, `setup` die Befehle (nur wenn es welche gibt). */
   phase(step: 'copying' | 'setup'): void
   /** Ausgabe der Befehle, ohne Steuerzeichen des Terminals. */
@@ -97,7 +97,7 @@ async function copyIncluded(
   environmentPath: string,
   worktree: string,
   sources: Pick<PrepareSources, 'cli' | 'files'>,
-  { signal, nothing }: Pick<PrepareReport, 'signal' | 'nothing'>
+  { signal, nothing, permitted }: Pick<PrepareReport, 'signal' | 'nothing' | 'permitted'>
 ): Promise<PrepareResult> {
   const found = await includedFiles(environmentPath, sources)
   if (!found) return { ok: false, step: 'copy', ignored: true }
@@ -105,6 +105,7 @@ async function copyIncluded(
   const failed: string[] = []
   for (const file of found) {
     if (signal?.aborted) return { ok: false, step: 'copy', cancelled: true }
+    if (permitted && !permitted(worktree)) return denied
     const copied = await sources.files.copyPlainFile(join(environmentPath, file), join(worktree, file), worktree)
     if (copied === 'failed') failed.push(file)
   }
@@ -126,9 +127,26 @@ async function setupPlanIn(
   return plan && { ...plan, origins: setupOrigins(plan, present) }
 }
 
+/**
+ * Fehlt für die Befehle eines neuen Worktrees sicher die Zustimmung, schon bevor es ihn gibt? Gilt für einen
+ * Hauptordner ohne offene Änderungen. Eine ignorierte Datei der Vorbereitung fehlt im neuen Worktree: Dann ist es offen.
+ */
+async function lacksApproval(environmentPath: string, sources: PrepareSources): Promise<boolean> {
+  const plan = await setupPlanIn(environmentPath, sources)
+  if (!plan || sources.approvals.approved(environmentPath, plan.commands)) return false
+  const ignored = await sources.cli.listIgnored(environmentPath)
+  if ('reason' in ignored || ignored.exitCode !== 0) return false
+  const names = [WORKTREE_CONFIG, ...lockfileNames()]
+  return !parseIgnoredEntries(ignored.stdout).some(({ path, folder }) =>
+    names.some((name) => name === path || (folder && name.startsWith(`${path}/`)))
+  )
+}
+
 /** Führt die Befehle nacheinander aus; der erste, der scheitert, beendet die Vorbereitung. */
 async function runSetup(worktree: string, plan: SetupPlan, setup: SetupShell, report: PrepareReport) {
   for (const command of plan.commands) {
+    const stop = refusal(report, worktree)
+    if (stop) return stop
     report.output(`> ${command}\n`)
     const run = await setup.run(command, {
       cwd: worktree,
@@ -141,6 +159,12 @@ async function runSetup(worktree: string, plan: SetupPlan, setup: SetupShell, re
     if (run.exitCode !== 0) return { ok: false as const, step: 'setup' as const, command, exitCode: run.exitCode }
   }
   return { ok: true as const }
+}
+
+const denied = { ok: false, step: 'setup', denied: true } as const
+function refusal(report: PrepareReport, worktree: string) {
+  if (report.signal?.aborted) return { ok: false, step: 'copy', cancelled: true } as const
+  if (report.permitted && !report.permitted(worktree)) return denied
 }
 
 /** Darf die Vorbereitung diese Befehle ausführen? Eine frische Zustimmung merkt sie sich. */
@@ -167,6 +191,8 @@ export async function prepareWorktree(
   sources: PrepareSources,
   report: PrepareReport
 ): Promise<PrepareResult> {
+  const unavailable = refusal(report, worktree)
+  if (unavailable) return unavailable
   if (report.approved === undefined) {
     report.phase('copying')
     const copied = await copyIncluded(environmentPath, worktree, sources, report)
@@ -174,12 +200,15 @@ export async function prepareWorktree(
     if (report.signal?.aborted) return { ok: false, step: 'copy', cancelled: true }
   }
   const plan = await setupPlanIn(worktree, sources)
+  const stop = refusal(report, worktree)
+  if (stop) return stop
   if (!plan) return { ok: true }
   report.phase('setup')
   if (!allowed(environmentPath, plan.commands, sources.approvals, report.approved)) {
     return { ok: false, step: 'setup', approval: plan.commands, origins: plan.origins }
   }
-  return runSetup(worktree, plan, sources.setup, report)
+  const result = await runSetup(worktree, plan, sources.setup, report)
+  return result.ok ? (refusal(report, worktree) ?? result) : result
 }
 
 /**
@@ -195,7 +224,7 @@ export function createWorktreePreparation(sources: PrepareSources) {
       environmentPath: string,
       worktreePath: string,
       worktree: AgentWorktree,
-      report: Pick<PrepareReport, 'phase' | 'output' | 'approved' | 'signal' | 'nothing'>
+      report: Pick<PrepareReport, 'phase' | 'output' | 'approved' | 'signal' | 'nothing' | 'permitted'>
     ): Promise<PrepareResult> {
       const controller = new AbortController()
       running.add(controller)
@@ -215,6 +244,7 @@ export function createWorktreePreparation(sources: PrepareSources) {
     /** Gäbe es im Hauptordner Befehle der Vorbereitung? Für die Schritte, die der Aufbau zeigt. */
     expectsSetup: async (environmentPath: string): Promise<boolean> =>
       (await setupPlanIn(environmentPath, sources)) !== undefined,
+    needsApproval: (environmentPath: string): Promise<boolean> => lacksApproval(environmentPath, sources),
     dispose(): void {
       for (const controller of running) controller.abort()
       running.clear()

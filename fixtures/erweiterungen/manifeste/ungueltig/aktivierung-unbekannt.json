@@ -1,0 +1,9 @@
+{
+  "id": "aktivierung-unbekannt",
+  "name": "Aktivierung unbekannt",
+  "version": "0.1.0",
+  "minAppVersion": "0.1.0",
+  "main": "dist/main.js",
+  "activation": { "events": ["ticket.gibt-es-nicht"] },
+  "messages": { "en": {} }
+}

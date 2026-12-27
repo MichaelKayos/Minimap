@@ -1,0 +1,81 @@
+{
+  "example": {
+    "requestKey": "example-api-1",
+    "content": {
+      "type": "api",
+      "endpoint": "GET /imports/{id}",
+      "changes": [
+        { "id": "count", "before": "count · number", "after": "rowCount · number", "clients": ["Dashboard", "CLI"] },
+        { "id": "warnings", "before": "–", "after": "warnings? · string[]", "clients": [] },
+        { "id": "status", "before": "status · string", "after": "status · number", "clients": ["CLI"] }
+      ]
+    }
+  },
+  "answer": {
+    "policy": "version",
+    "changeIds": ["count", "warnings", "status"],
+    "note": "CLI zuerst umstellen."
+  },
+  "invalid": [
+    {
+      "name": "doppelte ID",
+      "content": {
+        "type": "api",
+        "endpoint": "GET /imports/{id}",
+        "changes": [
+          { "id": "count", "before": "count · number", "after": "rowCount · number", "clients": [] },
+          { "id": "count", "before": "status · string", "after": "status · number", "clients": [] }
+        ]
+      },
+      "path": "/content/changes/1/id",
+      "rule": "unique_ids"
+    },
+    {
+      "name": "keine Änderung",
+      "content": { "type": "api", "endpoint": "GET /imports/{id}", "changes": [] },
+      "path": "/content/changes",
+      "rule": "too_few"
+    },
+    {
+      "name": "Endpunkt ohne Text",
+      "content": {
+        "type": "api",
+        "endpoint": "  ",
+        "changes": [{ "id": "count", "before": "count · number", "after": "rowCount · number", "clients": [] }]
+      },
+      "path": "/content/endpoint",
+      "rule": "not_empty"
+    },
+    {
+      "name": "Änderung ohne Verbraucherliste",
+      "content": {
+        "type": "api",
+        "endpoint": "GET /imports/{id}",
+        "changes": [{ "id": "count", "before": "count · number", "after": "rowCount · number" }]
+      },
+      "path": "/content/changes/0/clients",
+      "rule": "required"
+    },
+    {
+      "name": "Verbraucher ohne Text",
+      "content": {
+        "type": "api",
+        "endpoint": "GET /imports/{id}",
+        "changes": [{ "id": "count", "before": "count · number", "after": "rowCount · number", "clients": [" "] }]
+      },
+      "path": "/content/changes/0/clients/0",
+      "rule": "not_empty"
+    },
+    {
+      "name": "fremdes Feld",
+      "content": {
+        "type": "api",
+        "endpoint": "GET /imports/{id}",
+        "url": "https://example.invalid/imports",
+        "changes": [{ "id": "count", "before": "count · number", "after": "rowCount · number", "clients": [] }]
+      },
+      "path": "/content/url",
+      "rule": "unknown_field"
+    }
+  ]
+}

@@ -87,7 +87,9 @@ describe('Stand des Boards mit Worktrees', () => {
         sunsetReason: '',
         epic: '',
         sessions: [],
-        specHash: 'a'
+        specHash: 'a',
+        autopilot: false,
+        fastlane: false
       }
     ],
     tickets: [ticket({ path: '.scratch/board/issues/12-karte.md', feature: 'board', number: '12', title: 'Haupt' })],
@@ -130,5 +132,14 @@ describe('Stand des Boards mit Worktrees', () => {
     expect(merged.features.map(({ id }) => id)).toEqual(['board', 'neu'])
     expect(merged.unreadable).toEqual(main.unreadable)
     expect(merged.root).toBe('.scratch')
+  })
+
+  it('nennt die Tickets aus einem Worktree, die im Hauptordner erledigt sind, für Blocked by (always-on-agents Q50)', () => {
+    const [shown] = main.tickets
+    const closed = { ...main, tickets: [{ ...shown!, status: 'resolved' }] }
+    expect(mergeWorktreeSnapshots(closed, [{ worktree, snapshot: copy }]).doneInMain).toEqual([shown!.path])
+    // Offen im Hauptordner oder dort gar nicht vorhanden: nicht erledigt, was der Worktree auch sagt.
+    const resolvedInWorktree = { ...copy, tickets: copy.tickets.map((one) => ({ ...one, status: 'resolved' })) }
+    expect(mergeWorktreeSnapshots(main, [{ worktree, snapshot: resolvedInWorktree }]).doneInMain).toEqual([])
   })
 })

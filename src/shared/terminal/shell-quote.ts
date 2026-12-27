@@ -36,16 +36,17 @@ export function quoteStyleOf(shell: string | undefined, system: HostInfo['id']):
 }
 
 /**
- * `"…"`: In PowerShell lösen `$` und `` ` `` etwas aus, `"` und die
- * typografischen Anführungszeichen „ “ ” enden die Zeichenkette; `` ` `` schützt
+ * `"…"`: In PowerShell lösen `$` und ein Backtick etwas aus, `"` und die
+ * typografischen Anführungszeichen „ “ ” enden die Zeichenkette; ein Backtick schützt
  * jedes davon. In `cmd` gibt es in Anführungszeichen keinen Schutz für `%`: Es
- * steht außerhalb als `^%`. Ein `\` am Ende verdoppelt, sonst liest ein Programm
- * `\"` als Anführungszeichen. `'…'`: POSIX kennt darin keinen Schutz, ein `'`
- * wird `'\''`; fish liest darin `\'` und `\\`.
+ * steht außerhalb als `^%`. Ein `\` am Ende und vor `%` (dort endet die
+ * Zeichenkette) verdoppelt, sonst liest ein Programm `\"` als Anführungszeichen.
+ * `'…'`: POSIX kennt darin keinen Schutz, ein `'` wird `'\''`; fish liest darin
+ * `\'` und `\\`.
  */
 export function quotePath(style: QuoteStyle, path: string): string {
   if (style === 'powershell') return `"${path.replace(/[`$"“”„]/g, (char) => `\`${char}`)}"`
-  if (style === 'cmd') return `"${path.replace(/\\+$/, (tail) => tail + tail).replaceAll('%', '"^%"')}"`
+  if (style === 'cmd') return `"${path.replace(/\\+(?=%|$)/g, (run) => run + run).replaceAll('%', '"^%"')}"`
   if (style === 'fish') return `'${path.replace(/[\\']/g, (char) => `\\${char}`)}'`
   return `'${path.replaceAll("'", "'\\''")}'`
 }

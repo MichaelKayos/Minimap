@@ -3,14 +3,7 @@ import type { Messages } from '../../de'
 
 export const settings: Pick<Messages['workflow'], 'config' | 'templates' | 'configSource' | 'links'> = {
   config: {
-    title: 'Configure workflow',
-    tabs: 'Sections',
-    tabWorkflow: 'Workflow',
-    tabTemplates: 'Templates',
-    intro: (folder) => (folder ? `Applies to the folder ${folder}.` : 'Applies to this folder.'),
-    folder: 'Base folder',
     root: 'Path inside the folder',
-    rootHint: 'Relative path inside the folder, such as .scratch or docs/features.',
     rootOk: 'Folder found.',
     columns: 'Columns and order',
     columnName: (position) => `Name of column ${position}`,
@@ -18,16 +11,10 @@ export const settings: Pick<Messages['workflow'], 'config' | 'templates' | 'conf
     left: (title) => `Move ${title} left`,
     right: (title) => `Move ${title} right`,
     remove: (title) => `Remove ${title}`,
-    removeBlocked: (title) => `${title} holds tickets with stage or is required`,
     keepReason: {
       closed: 'closing column',
       used: 'has tickets',
       minimum: 'at least two columns'
-    },
-    keepReasonLong: {
-      closed: (title) => `${title} stays: closed tickets live here.`,
-      used: (title) => `${title} stays: open tickets are placed in this column by stage.`,
-      minimum: (title) => `${title} stays: a board needs at least two columns.`
     },
     colorButton: (position, color) => `Colour of column ${position}: ${color}`,
     addColumn: 'Add column',
@@ -37,32 +24,16 @@ export const settings: Pick<Messages['workflow'], 'config' | 'templates' | 'conf
     session: 'Session start',
     target: 'Suggested target column',
     keepColumn: 'Keep column',
-    targetHint:
-      'Applies to templates without their own target column. The first message of a session is in the templates (tab "Templates").',
     ticketSession: 'Start a session right away on "New ticket"',
-    ticketSessionHint:
-      'Starts a session on the new ticket with the default template and links it. This is the default for the checkbox in the "New ticket" dialog; unchecked, only the file is created.',
     featureSession: 'Start a session right away on "New feature"',
-    featureSessionHint:
-      'Creates the ticket "Initial concept" and starts a session on it that asks you about the feature. Unchecked, only the folder and files are created.',
     worktrees: 'Worktrees',
     worktreeDefault: 'Start new sessions in a worktree',
     worktreeLocation: 'Worktree location',
     worktreeLocationDefault: (folder) => `../${folder}.worktrees`,
     setupApproval: 'Approved preparation commands',
     revokeSetupApproval: 'Revoke',
-    cancel: 'Cancel',
-    save: 'Save',
-    saved: 'Workflow settings saved.',
-    // Redesign of the "Configure workflow" dialog
-    columnsHint:
-      'Same order as the board, left to right. The key in mono is written into tickets (`stage`) and stays the same when you rename a column.',
     columnCount: (count, max) => `${count} of ${max} columns`,
     closedColumn: 'Closed',
-    mappingHint:
-      'A ticket sits in the column you moved it to (`stage`), otherwise in the column of its status. Closed tickets (`resolved`) always sit in the closing column.',
-    blockedRoot: 'Check the base folder to save.',
-    blockedTitle: 'Every column needs a name.',
     discardQuestion: 'Discard changes?',
     keepEditing: 'Keep editing',
     discard: 'Discard'
@@ -76,6 +47,7 @@ export const settings: Pick<Messages['workflow'], 'config' | 'templates' | 'conf
       },
       grilling: { name: 'Grilling', description: 'Challenge a plan or idea hard with /grilling.' },
       umsetzen: { name: 'Implement', description: 'Implement a ticket test-first with /tdd, then move it to review.' },
+      nacharbeit: { name: 'Rework', description: 'Address the latest return and update the evidence.' },
       review: { name: 'Review', description: 'Check an implemented ticket with /code-review.' },
       'bug-diagnose': {
         name: 'Bug diagnosis',
@@ -111,6 +83,24 @@ export const settings: Pick<Messages['workflow'], 'config' | 'templates' | 'conf
       'worktree-zusammenfuehren': {
         name: 'Merge worktree',
         description: 'Bring in the base, resolve conflicts, check, then merge or open a PR.'
+      },
+      clickdummy: {
+        name: 'Clickdummy',
+        description: 'Build a clickable HTML prototype in the style of the app under .scratch/.'
+      },
+      'automatisch-umsetzen': {
+        name: 'Implement automatically',
+        description:
+          'Implement a ticket in its worktree without questions, run the checks, then move it to the review column.'
+      },
+      'bug-automatisch-beheben': {
+        name: 'Fix bug automatically',
+        description:
+          'Reproduce a bug in its worktree with a failing test, fix it, run the checks, then move it to the review column.'
+      },
+      knapp: {
+        name: 'Concise',
+        description: 'Only describes the environment, the ticket and the check, with no steps to follow.'
       }
     },
     picker: {
@@ -155,17 +145,11 @@ export const settings: Pick<Messages['workflow'], 'config' | 'templates' | 'conf
       noneDescriptionFiles: 'Just the files in the prompt.'
     },
     manage: {
-      intro:
-        'Each template is a file: in the repository under .minimap/templates/ for everyone, or local just for you. A local one replaces a repository template with the same ID for you.',
       list: 'Templates',
       add: 'New template',
       newName: 'New template',
       shadowed: 'replaced by a local template',
-      defaultFor: (entries) => `Default for ${entries}`,
       offeredNowhere: 'offered nowhere',
-      builtinOnly:
-        'No template is stored as a file yet; the built-in defaults apply. Editing and saving one stores it as a file.',
-      builtinRest: 'Built-in defaults only apply to entry points that no file template offers.',
       seed: 'Create templates …',
       seedQuestion: 'Where should the built-in templates be stored as files?',
       seedRepo: 'In the repository',
@@ -186,11 +170,8 @@ export const settings: Pick<Messages['workflow'], 'config' | 'templates' | 'conf
       seedAskNo: 'No, only this template',
       seedAskCancel: 'Cancel',
       invalid: 'Files that cannot be used',
-      invalidHint:
-        'They are missing from the picker: no frontmatter, an invalid name, not UTF-8, larger than 1 MB or a prompt over 10,000 characters.',
       name: 'Name',
       description: 'Description',
-      descriptionHint: 'shown in the picker',
       entries: 'Entry points',
       entryNames: {
         ticket: 'Ticket',
@@ -201,7 +182,10 @@ export const settings: Pick<Messages['workflow'], 'config' | 'templates' | 'conf
         'feature-session': 'Session in feature',
         'epic-session': 'Session in epic',
         session: 'Session without a feature',
-        worktree: 'Merge worktree'
+        worktree: 'Merge worktree',
+        prototype: 'Create prototype',
+        'auto-ticket': 'Autopilot: ticket',
+        'auto-bug-ticket': 'Autopilot: bug ticket'
       },
       offer: (entry) => `Offer at "${entry}"`,
       standard: 'Default',
@@ -219,24 +203,18 @@ export const settings: Pick<Messages['workflow'], 'config' | 'templates' | 'conf
       storage: 'Stored',
       storageRepo: 'In the repo (for everyone)',
       storageLocal: 'Local (just for me)',
+      provider: 'Provider',
+      providerDefault: 'Default (app setting)',
+      model: 'Model',
+      modelDefault: 'Default',
       prompt: 'Prompt',
-      promptHint:
-        'Placeholders for tickets: {{file}}, {{spec}}, {{references}}, {{task}}, {{ticket}}; for features: {{name}}, {{folder}}, {{spec}}, {{description}}, {{ticket}}; for sessions without a feature only {{file}} (the file from the explorer, otherwise empty). Write skills straight into the text, such as `/tdd`.',
       file: 'File',
       remove: 'Delete template',
       removeQuestion: (name) => `Delete "${name}"? The file will be removed.`,
       removeConfirm: 'Delete',
       keep: 'Keep',
-      save: 'Save template',
-      saveAsFile: 'Save as file',
-      close: 'Close',
       saved: (name) => `Template "${name}" saved.`,
       removed: (name) => `Template "${name}" deleted.`,
-      shadowedNote: 'For you, the local template with the same ID applies. Others on the team see this one.',
-      shadowingNote: 'This local template has the ID of a repository template and replaces it for you.',
-      builtinNote: 'Built-in default. Saving stores it as a file.',
-      blockedName: 'The template needs a name.',
-      blockedPrompt: 'The prompt must not be empty.',
       changed: 'The file was changed outside or has disappeared. Nothing was overwritten.',
       outside: 'The file was changed outside while you are editing it.',
       reload: 'Reload',
@@ -247,23 +225,51 @@ export const settings: Pick<Messages['workflow'], 'config' | 'templates' | 'conf
       partial: (id, reason) => `The template is saved, but ${id} stayed as it was: ${reason}`,
       discardQuestion: (name) => `Discard changes to "${name}"?`,
       none: 'Pick a template on the left or create a new one.'
+    },
+    tabs: { templates: 'Templates', prompts: 'Prompt texts', variables: 'Variables' },
+    tabsLabel: 'Templates, prompt texts and variables',
+    variables: {
+      contexts: {
+        ticket: 'Ticket',
+        feature: 'Feature',
+        epic: 'Epic',
+        session: 'Session',
+        worktree: 'Worktree',
+        git: 'Git',
+        environment: 'Environment',
+        app: 'App',
+        provider: 'Provider'
+      },
+      uses: { start: 'Start', setup: 'Setup', 'setup-agents': 'Agents file', cli: 'Invocation' },
+      columns: { variable: 'Variable', uses: 'Available in', example: 'Example' },
+      required: 'required',
+      alias: 'Alias',
+      empty: 'empty',
+      more: (lines) => (lines === 1 ? '+1 line' : `+${lines} lines`),
+      filter: 'Filter',
+      allUses: 'Everywhere',
+      usesFilter: 'Available in',
+      count: (shown, total) => (shown === total ? `${total} variables` : `${shown} of ${total}`),
+      noHits: 'No matches',
+      ticket: (title) => `Ticket: ${title}`,
+      noTicket: 'No ticket selected',
+      noRepository: 'No Git repository',
+      inPrompt: 'Variables',
+      unknown: 'unknown',
+      elsewhere: 'not valid here',
+      baustein: 'Block'
     }
   },
   configSource: {
     repo: 'Stored in the repository: `.minimap/workflow.json`',
-    repoHint: 'Applies to everyone on the team. Saving writes this file.',
     local: 'Only on this computer',
-    localHint: 'Stored in the repository, it applies to everyone who opens the folder in Minimap.',
     storeInRepo: 'Save to repository',
     storing: 'Saving …',
     stored: 'The configuration is now in `.minimap/workflow.json`.',
     exists: '`.minimap/workflow.json` already exists. It applies now and stays unchanged.',
-    storeDirty: 'Creates it from the saved state; "Save" then writes your changes here into the file.',
     refused: 'The `.scratch` folder leads outside this folder; Minimap does not save there.',
     changed: '`.minimap/workflow.json` has changed in the meantime. Minimap wrote nothing.',
-    changedWhileEditing: 'The configuration changed while this dialog was open.',
-    changedChoice:
-      '"Reload" shows the new state and discards your changes. If you keep editing, "Save" replaces the new state.',
+    changedWhileEditing: 'The configuration was changed elsewhere.',
     reload: 'Reload',
     keepEditing: 'Keep editing',
     label: 'Where the configuration lives',

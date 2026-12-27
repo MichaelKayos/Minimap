@@ -1,4 +1,5 @@
 import { commandForKey, execute, uiCommands, type Handlers, type UiCommandId } from '../../../shared/commands'
+import { matchesKeys, type KeySpec } from '../../../shared/command-keys'
 import { api } from '../app/api'
 import { useWindowKey, type WindowKeyOptions } from './use-window-key'
 
@@ -26,5 +27,29 @@ export function useKeys(handlers: Handlers<UiCommandId, KeyContext>, options: Wi
     if (!id || !execute(handlers, id, { target: event.target })) return
     event.preventDefault()
     if (options.capture) event.stopPropagation()
+  }, options)
+}
+
+/** Ein geltendes Kürzel einer Nutzer-Erweiterung (erweiterungen/28, `userKeyParts`). */
+interface UserKeyTrigger {
+  readonly keys: KeySpec
+}
+
+/**
+ * Kürzel der Nutzer-Erweiterungen am Fenster (erweiterungen/28): Ihre Tasten stehen nicht in `uiCommands`, sondern
+ * kommen je Taste aus `triggers` (nur die geltenden, der Kern zuerst); `matchesKeys` vergleicht wie oben, `run` führt
+ * den Befehl aus. Auch die Befehle im App-Menü nehmen hier ihre Taste (das Menü zeigt sie nur).
+ */
+export function useUserKeys<T extends UserKeyTrigger>(
+  triggers: () => readonly T[],
+  run: (trigger: T) => void,
+  options: WindowKeyOptions = {}
+): void {
+  useWindowKey((event) => {
+    if (event.defaultPrevented || event.repeat) return
+    const found = triggers().find(({ keys }) => matchesKeys(event, keys, api.host.id))
+    if (!found) return
+    event.preventDefault()
+    run(found)
   }, options)
 }

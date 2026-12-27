@@ -21,7 +21,14 @@
     "dist*/**",
     "build/**",
     "coverage/**",
+    "artifacts/**",
+    "reports/**",
+    ".vitest/**",
+    ".stryker-tmp/**",
+    ".tsbuildinfo/**",
+    ".fallow/**",
     "scripts/claude-statusline/**",
-    "src/renderer/src/assets/**"
+    "src/renderer/src/assets/**",
+    "packages/extension-api/types/**"
   ]
 }

@@ -16,7 +16,7 @@ An archived ticket gets `Status: archived`; its previous status line stays in th
 
 A feature that is no longer pursued is sunset: its `spec.md` gets `Status: sunset` and an optional `Sunset reason:` line. Its open tickets are set to `wontfix` with a note under `## Comments`, and each keeps its previous status line in the frontmatter field `sunset_from`. Do not start new work in a sunset feature. Reviving it sets `Status: active`; with the option to restore tickets, every ticket that is still `wontfix` and has `sunset_from` gets that status back, with a note under `## Comments`, and the field is removed.
 
-`needs-triage` and `needs-info` tickets are triaged, not built: a session started from them triages or asks for the missing details, and the board keeps them in the column of their status, whatever `stage` says. A ticket that stands in the review column ("Nachprüfen") gets a review session that checks the commit and the criteria and then closes the ticket or sends it back.
+`needs-triage` and `needs-info` tickets are triaged, not built: a session started from them triages or asks for the missing details, and the board keeps them in the column of their status, whatever `stage` says. A ticket that stands in the review column ("Nachprüfen") gets a review session that checks the commit, criteria and evidence and returns a verdict. The ticket stays in review until the user decides.
 
 When a skill mentions a role (e.g. "apply the AFK-ready triage label"), use the corresponding label string from this table.
 

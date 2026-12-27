@@ -1,15 +1,17 @@
+import { jsonWorktrees } from '@src/main/adapters/app-data/worktree-profile'
 import { describe, expect, it, vi } from 'vitest'
 import { createWorktrees } from '@src/main/git/worktree-watch'
-import { createWindowScopes } from '@src/main/page/window-scope'
+import { createConnectionScopes } from '@src/main/page/connection-scope'
 import { APP_FILES, type AppData } from '@src/main/ports/app-data'
-import type { Page } from '@src/main/ports/page'
+import type { WindowConnection as Page } from '@src/main/ports/connection'
 import { fakeGitCli, gitOutput } from '../../../fakes/git-cli'
 import { CLEAN, folders, HEAD, listing, VERSION } from './worktree-watch-fakes'
+import { fakePage } from '@tests/fakes/connection'
 
 const WORKTREE = '/repo.worktrees/a-01'
 const BRANCH = 'minimap/a/01-eins'
 
-const page = (id: number) => ({ id, isDestroyed: () => false, send: vi.fn() }) as unknown as Page
+const page = (id: number) => ({ ...fakePage(id), isClosed: () => false, send: vi.fn() }) as unknown as Page
 
 /** Der Beobachter mit einem Worktree, dessen Vorbereitung laut Gedächtnis nicht bis zum Ende lief. */
 function watched(existing: string[] = ['/repo', WORKTREE]) {
@@ -23,17 +25,17 @@ function watched(existing: string[] = ['/repo', WORKTREE]) {
   })
   const stored = { '/repo': { [WORKTREE]: { prepared: false } } }
   const appData = {
-    read: (file: string) => (file === APP_FILES.worktrees ? stored : undefined),
-    setKey: vi.fn(),
-    update: vi.fn()
+    read: (file: string) => ({ ok: true, value: file === APP_FILES.worktrees ? stored : undefined }),
+    setKey: vi.fn(() => ({ ok: true })),
+    update: vi.fn(() => ({ ok: true }))
   } as unknown as AppData
-  const scopes = createWindowScopes(vi.fn())
+  const scopes = createConnectionScopes(vi.fn())
   const worktrees = createWorktrees({
     cli,
     files: folders(...existing),
     platform: 'posix',
     log: { error: vi.fn() },
-    appData,
+    worktreeProfile: jsonWorktrees(appData),
     rootsChanged: vi.fn()
   })
   const window = page(1)

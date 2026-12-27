@@ -25,7 +25,7 @@ describe('track', () => {
     const attachId = 'kurz' as ListedAgent['attachId']
     expect(
       track(listed({ kind: 'background', attachId, name: 'kurz', cwd: '/p', startedAt: 42 }), undefined, 0)
-    ).toEqual({ location: 'background', attachId, cwd: '/p', runningSince: 42, name: undefined })
+    ).toEqual({ location: 'background', hasProcess: false, attachId, cwd: '/p', runningSince: 42, name: undefined })
     expect(
       track(listed({ kind: 'interactive', name: 'Mein Name', cwd: 7, startedAt: '42' }), undefined, 0)
     ).toMatchObject({ location: 'terminal', cwd: undefined, runningSince: undefined, name: 'Mein Name' })
@@ -39,6 +39,23 @@ describe('track', () => {
     expect(track(listed({ status: 'idle' }), idle, 6_000).status).toBe('free')
     expect(track(listed({ status: 'idle' }), undefined, 0).status).toBeUndefined()
   })
+
+  it('erkennt nach 5 Sekunden idle mit blocked einen Zug, der mit einer Frage endete (agent-inbox/62)', () => {
+    const asking = { status: 'idle', state: 'blocked' }
+    const first = track(listed(asking), track(listed({ status: 'busy' }), undefined, 0), 1_000)
+    expect(first).toMatchObject({ status: 'needs-you', idleSince: 1_000 })
+    expect(first.endedAsking).toBeUndefined()
+    expect(track(listed(asking), first, 5_999).endedAsking).toBeUndefined()
+    expect(track(listed(asking), first, 6_000)).toMatchObject({ status: 'needs-you', endedAsking: true })
+  })
+
+  it.each([{ status: 'waiting', state: 'blocked' }, { status: 'busy', state: 'blocked' }, { state: 'blocked' }])(
+    'hält %j nie für einen beendeten Zug',
+    (fields) => {
+      const idle = track(listed({ status: 'idle', state: 'blocked' }), undefined, 0)
+      expect(track(listed(fields), idle, 60_000).endedAsking).toBeUndefined()
+    }
+  )
 })
 
 describe('visibleState', () => {

@@ -3,9 +3,39 @@
  * und `followStarts`. Transkripte werden groß; jeder Aufruf liest nur, was seit
  * dem letzten dazukam, immer bis hinter eine ganze Zeile.
  */
-import { open } from 'node:fs/promises'
+import { open, type FileHandle } from 'node:fs/promises'
 
 const CHUNK_BYTES = 1024 * 1024
+
+/**
+ * Gibt die ganzen Zeilen zwischen `offset` und `size` stückweise an `take` und
+ * liefert die Stelle hinter der letzten ganzen Zeile. Auch für Leser, die ihre
+ * Stelle selbst speichern (kosten/02).
+ */
+export async function readWholeLines(
+  handle: FileHandle,
+  start: number,
+  size: number,
+  take: (text: string) => void
+): Promise<number> {
+  let offset = start
+  let length = CHUNK_BYTES
+  while (offset < size) {
+    const buffer = Buffer.alloc(Math.min(length, size - offset))
+    const { bytesRead } = await handle.read(buffer, 0, buffer.length, offset)
+    const end = buffer.subarray(0, bytesRead).lastIndexOf('\n') + 1
+    if (end) {
+      take(buffer.toString('utf8', 0, end))
+      offset += end
+      length = CHUNK_BYTES
+    } else if (bytesRead === buffer.length && offset + bytesRead < size) {
+      // Die Zeile ist länger als der Ausschnitt.
+      length *= 2
+      // Auch, wenn die Datei während des Lesens kürzer wurde.
+    } else break
+  }
+  return offset
+}
 
 /** Was ein Leser mit den Zeilen macht. */
 interface LineFollower<T> {
@@ -33,21 +63,7 @@ export function followLines<T>(file: string, follower: LineFollower<T>): () => P
         offset = 0
         follower.reset()
       }
-      let length = CHUNK_BYTES
-      while (offset < size) {
-        const buffer = Buffer.alloc(Math.min(length, size - offset))
-        const { bytesRead } = await handle.read(buffer, 0, buffer.length, offset)
-        const end = buffer.subarray(0, bytesRead).lastIndexOf('\n') + 1
-        if (end) {
-          follower.take(buffer.toString('utf8', 0, end))
-          offset += end
-          length = CHUNK_BYTES
-        } else if (bytesRead === buffer.length && offset + bytesRead < size) {
-          // Die Zeile ist länger als der Ausschnitt.
-          length *= 2
-          // Auch, wenn die Datei während des Lesens kürzer wurde.
-        } else break
-      }
+      offset = await readWholeLines(handle, offset, size, (text) => follower.take(text))
     } finally {
       await handle.close()
     }

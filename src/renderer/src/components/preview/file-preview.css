@@ -1,0 +1,29 @@
+.file-preview {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  container-type: inline-size;
+  background: var(--base);
+}
+
+.body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+/* Die Canvas pannt und zoomt selbst, der Rahmen rollt selbst. */
+.body.has-canvas,
+.body.has-frame {
+  overflow: hidden;
+}
+
+.notice {
+  margin: 0;
+  color: var(--muted);
+}
+
+.body > .notice {
+  padding: 16px;
+}

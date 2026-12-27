@@ -22,9 +22,8 @@ const accepts = (schema: v.GenericSchema, input: unknown): boolean => v.safePars
 describe('Obergrenzen im Vertrag (A13)', () => {
   it('weist zu langen Text für ein Terminal ab', () => {
     const atLimit = 'x'.repeat(MAX_TERMINAL_TEXT)
-    expect(accepts(terminal.write.input, { sessionId: 'a', data: atLimit })).toBe(true)
-    expect(accepts(terminal.write.input, { sessionId: 'a', data: `${atLimit}x` })).toBe(false)
-    expect(accepts(newSession.writeTerminal.input, { requestId: 1, data: `${atLimit}x` })).toBe(false)
+    expect(accepts(terminal.write.input, { terminalId: 't1', data: atLimit })).toBe(true)
+    expect(accepts(terminal.write.input, { terminalId: 't1', data: `${atLimit}x` })).toBe(false)
   })
 
   it('weist zu lange erste Nachricht und zu lange Namen ab', () => {
@@ -57,8 +56,8 @@ describe('Obergrenzen im Vertrag (A13)', () => {
   })
 
   it('weist riesige Terminals ab', () => {
-    expect(accepts(terminal.resize.input, { sessionId: 'a', size: { cols: 1000, rows: 1000 } })).toBe(true)
-    expect(accepts(terminal.resize.input, { sessionId: 'a', size: { cols: 1001, rows: 24 } })).toBe(false)
+    expect(accepts(terminal.resize.input, { terminalId: 't1', size: { cols: 1000, rows: 1000 } })).toBe(true)
+    expect(accepts(terminal.resize.input, { terminalId: 't1', size: { cols: 1001, rows: 24 } })).toBe(false)
   })
 
   it('Typ und Schema weichen nicht ab', () => {

@@ -8,13 +8,13 @@
 .preview-bar {
   display: flex;
   flex-shrink: 0;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   justify-content: space-between;
-  gap: 7px 12px;
-  min-height: var(--header-height, 62px);
+  gap: 12px;
+  min-height: var(--header-height, 40px);
   box-sizing: border-box;
-  padding: 9px 15px;
+  padding: 0 15px;
   white-space: nowrap;
   background: var(--sidebar);
   border-bottom: 1px solid var(--line);
@@ -25,13 +25,37 @@
   box-shadow: inset 0 2px var(--accent);
 }
 
+/*
+ * Die Angaben hinter dem Titel einer einzeiligen Kopfzeile (Felder, Shell, native Session): eigene
+ * Glieder der Zeile mit deren Abstand. Eine `.fact` kürzt zuerst und trägt den Punkt davor; ein
+ * Statuswort ist keine `.fact` oder steht mit `flex: none` und kürzt nie.
+ */
+.inline-facts {
+  display: contents;
+  color: var(--muted);
+  font-size: var(--text-s);
+  white-space: nowrap;
+}
+
+.inline-facts > .fact {
+  flex: 0 1000 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.inline-facts > * + .fact::before {
+  margin-inline-end: 6px;
+  content: '·';
+}
+
 /* Der Name der Datei in dieser Kopfzeile, mit ihrem Zeichen davor. */
 .preview-name {
   display: flex;
   align-items: center;
   gap: 6px;
   margin: 0;
-  font-size: var(--text-l);
+  font-size: var(--text-base);
   font-weight: 670;
 }
 
@@ -145,11 +169,26 @@
   }
 }
 
-.checking {
-  justify-content: center;
-  padding: 64px 24px;
-  text-align: center;
+/*
+ * Eine Liste der Seitenleiste in Abschnitten, mit Überschrift je Abschnitt: Worktrees
+ * (WorktreeList.vue) und Studio (StudioPanel.vue). Überschrift und Zeilen beginnen bei
+ * 16 px wie die Kopfzeile des Bereichs (app-rahmen/66, Entscheidung 6).
+ */
+.side-items {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+  margin: 0;
+  padding: 0 8px 12px;
+  list-style: none;
+}
+
+.side-section {
+  margin: 12px 0 4px;
+  padding: 0 16px;
   color: var(--muted);
+  font-size: var(--text-s);
+  font-weight: 600;
 }
 
 /*
@@ -176,7 +215,23 @@
   list-style: none;
 }
 
-/* Eine Taste als Kappe: in den Suchfeldern („Strg+P“, „Strg+F“) und in der Fußzeile der Dateisuche. */
+/*
+ * Eine schwebende Auswahl am Knopf, der sie öffnet: die Bibliothek der Workspaces (`WorkspaceSwitcher.vue`) und
+ * „Alle Tabs“ (`TabAllList.vue`). Fläche, Rahmen und Ecken hier; Lage, Breite und Inhalt setzt jede selbst.
+ */
+.picker-popover {
+  position: fixed;
+  z-index: 55;
+  box-sizing: border-box;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-l);
+  background: var(--sidebar);
+  color: var(--text);
+  -webkit-app-region: no-drag;
+}
+
+/* Eine Taste als Kappe: in den Suchfeldern („Strg+P“, „Strg+F“) in der Fußzeile der Dateisuche und an den
+   Optionen einer Frage der Inbox. */
 .key-hint {
   flex: none;
   padding: 1px 5px;
@@ -226,6 +281,21 @@
 .menu-shortcut {
   color: var(--muted);
   font: var(--text-s) var(--sans);
+}
+
+/*
+ * Die aufgeklappte Ausgabe eines Schritts in Mono: im Aufbau einer Session
+ * (sessions/StartSteps.vue) und unter „Hängengeblieben“ im Dialog „Autopilot“.
+ * Fläche, Abstände und Höhe setzt jede Stelle selbst.
+ */
+.output-block {
+  padding: 8px 10px;
+  overflow: auto;
+  color: var(--muted);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+  font: var(--text-s) / 1.5 var(--mono);
+  white-space: pre-wrap;
 }
 
 /*
@@ -316,7 +386,7 @@
   inset: 12px;
   overflow: hidden;
   /*
-   * Die Ebenen von xterm.js bleiben unter sich. Unter macOS (WebGL) liegt sonst die
+   * Die Ebenen von xterm.js bleiben unter sich. Unter macOS lag sonst die
    * Ebene für Links (z-index 2) über dem Hinweis `.lost`, und „Neu verbinden“ nimmt
    * keinen Klick an (gesehen in der E2E unter macOS in CI; auf einem Mac nicht geprüft).
    */
@@ -324,7 +394,7 @@
 }
 
 /*
- * Aus 13px werden etwa 8,3px: So zeigt eine Kachel ab 428 px Breite 80 Spalten
+ * Aus 13px werden je nach Schrift etwa 8,1 bis 8,3px: So zeigt eine Kachel ab 428 px Breite 80 Spalten
  * (Feinschliff 12). Unten links bündig, der Rest ist abgeschnitten.
  */
 .terminal-surface.preview {
@@ -336,10 +406,13 @@
   right: auto;
   bottom: 4px;
   left: 4px;
-  /* Die Kachel zeigt einen Ausschnitt eines Terminals in Vollbildgröße. */
+  /*
+   * Die Kachel zeigt einen Ausschnitt eines Terminals in Vollbildgröße: im Feld ohne Kopfzeile,
+   * bei einer Session auch ohne ihre Fußzeile (`--terminal-footer-height`, SessionTile.vue).
+   */
   width: calc(100cqw - var(--terminal-frame-inset, 40px));
-  height: calc(100cqh - var(--header-height) - var(--terminal-frame-inset, 40px));
-  transform: scale(0.64);
+  height: calc(100cqh - var(--header-height) - var(--terminal-footer-height, 0px) - var(--terminal-frame-inset, 40px));
+  transform: scale(var(--terminal-preview-scale, 0.64));
   transform-origin: left bottom;
 }
 
@@ -427,4 +500,39 @@
   color: var(--muted);
   font-size: var(--text-s);
   white-space: nowrap;
+}
+
+/* Die Farbe einer C4-Elementart (agent-driven-interactions/50), gleich in Zeichnung und Legende: setzt `--kind`. */
+.c4-kind-person {
+  --kind: var(--violet);
+}
+.c4-kind-system {
+  --kind: var(--accent);
+}
+.c4-kind-container {
+  --kind: var(--blue);
+}
+.c4-kind-component {
+  --kind: var(--teal);
+}
+.c4-kind-code {
+  --kind: var(--muted);
+}
+.c4-kind-node,
+.c4-kind-infra {
+  --kind: var(--amber);
+}
+.c4-kind-instance {
+  --kind: var(--green);
+}
+
+/* Ein leises Abzeichen mit Wort: „Eingestellt“ an einer Feature-Zeile, „Autopilot“ im Kopf des Boards. */
+.quiet-badge {
+  padding: 0 8px;
+  color: var(--muted);
+  font-size: var(--text-s);
+  line-height: 1.5;
+  white-space: nowrap;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-round);
 }

@@ -1,0 +1,62 @@
+name: PR-Bericht
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Bericht als Projektwebsite auf GitHub Pages veröffentlichen (ersetzt den bisherigen Inhalt)"
+        type: boolean
+        default: false
+        required: true
+  pull_request:
+    paths:
+      - ".claude/skills/pr-report/**"
+      - ".github/workflows/pr-report.yml"
+
+permissions: {}
+
+jobs:
+  report:
+    name: PR-Bericht erstellen
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: node --test .claude/skills/pr-report/report.test.mjs
+      - run: node .claude/skills/pr-report/report.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pr-report
+          path: dist/pr-report/index.html
+          if-no-files-found: error
+      - uses: actions/upload-pages-artifact@v5
+        if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+        with:
+          path: dist/pr-report
+
+  publish:
+    name: Auf GitHub Pages veröffentlichen
+    if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    needs: report
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - uses: actions/deploy-pages@v5
+        id: deploy

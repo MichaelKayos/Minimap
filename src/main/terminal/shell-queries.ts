@@ -6,7 +6,7 @@
 import type { ShellKept } from '../../shared/terminal'
 import type { Lifecycle } from '../../shared/terminal/terminal-lifecycle'
 import { shellProgram, type ShellProgram } from '../../shared/terminal/shell-program'
-import type { Page } from '../ports/page'
+import type { WindowConnection } from '../ports/connection'
 import type { PtyHandle } from '../ports/pty'
 import type { Runtime } from './terminal-runtime'
 
@@ -14,28 +14,28 @@ type Shells = Lifecycle['shells']
 type Runtimes = ReadonlyMap<number, Runtime>
 
 /** Ob in einer offenen Shell gerade ein Programm läuft, mit ihrem Fenster (terminal/49). */
-export interface ShellProgramOf {
-  owner: Page
+interface ShellProgramOf {
+  owner: WindowConnection
   shellId: string
   program: ShellProgram
 }
 
 /** Welche Shells `shellPrograms` fragt: ohne `owner` die aller Fenster, mit `shellId` nur diese; `limitMs`: Frist je Antwort. */
 export interface ShellQuery {
-  owner?: Page
+  owner?: WindowConnection
   shellId?: string
   limitMs?: number
 }
 
 /**
- * Die Prozesse unter einer Shell, höchstens `limitMs` lang abgewartet (terminal/44). Bleibt die
+ * Die Prozesse unter einer Shell (`PtyHandle.tree`, terminal/74), höchstens `limitMs` lang abgewartet (terminal/44). Bleibt die
  * Antwort aus, `undefined`: Das gilt wie jedes Nicht-Wissen als laufendes Programm.
  */
-function processesWithin(pty: PtyHandle, limitMs: number | undefined): ReturnType<PtyHandle['processes']> {
-  if (limitMs === undefined) return pty.processes()
+function processesWithin(pty: PtyHandle, limitMs: number | undefined): ReturnType<PtyHandle['tree']> {
+  if (limitMs === undefined) return pty.tree()
   let timer: ReturnType<typeof setTimeout> | undefined
   const late = new Promise<undefined>((resolve) => (timer = setTimeout(resolve, limitMs, undefined)))
-  return Promise.race([pty.processes(), late]).finally(() => clearTimeout(timer))
+  return Promise.race([pty.tree(), late]).finally(() => clearTimeout(timer))
 }
 
 /**
@@ -43,7 +43,7 @@ function processesWithin(pty: PtyHandle, limitMs: number | undefined): ReturnTyp
  * kann (terminal/48), in der Reihenfolge ihrer Erstellung: offene und
  * beendete, keine endende.
  */
-export function keptShellsOf(shells: Shells, runtimes: Runtimes, owner: Page): ShellKept[] {
+export function keptShellsOf(shells: Shells, runtimes: Runtimes, owner: WindowConnection): ShellKept[] {
   return Object.keys(shells)
     .map(Number)
     .sort((a, b) => a - b)
@@ -56,6 +56,7 @@ export function keptShellsOf(shells: Shells, runtimes: Runtimes, owner: Page): S
       return [
         {
           shellId: entry.shellId,
+          terminalId: runtime.terminalId,
           ...info,
           ended: entry.exited !== undefined,
           ...(title === undefined ? {} : { title })
@@ -78,7 +79,12 @@ export function shellFoldersOf(shells: Shells, runtimes: Runtimes): string[] {
 }
 
 /** Was `shellsOf` über eine offene Shell des Fensters weiß; eine unbekannte oder endende hat nichts. */
-export function openShellInfo(shells: Shells, runtimes: Runtimes, owner: Page, shellId: string): Runtime['shellInfo'] {
+export function openShellInfo(
+  shells: Shells,
+  runtimes: Runtimes,
+  owner: WindowConnection,
+  shellId: string
+): Runtime['shellInfo'] {
   const pty = Object.keys(shells)
     .map(Number)
     .find((key) => shells[key]!.owner === owner.id && shells[key]!.shellId === shellId && !shells[key]!.ending)
@@ -100,9 +106,15 @@ export function shellProgramsOf(shells: Shells, runtimes: Runtimes, which: Shell
       (which.shellId === undefined || shellId === which.shellId)
   )
   return Promise.all(
-    open.flatMap(([pty, { shellId }]) => {
+    open.flatMap<Promise<ShellProgramOf>>(([pty, { shellId }]) => {
       const own = runtimes.get(Number(pty))
       if (!own) return []
+      if (own.shellInfo?.agent)
+        return Promise.resolve({
+          owner: own.owner,
+          shellId,
+          program: { running: true as const, command: own.shellInfo.agent }
+        })
       return processesWithin(own.pty, which.limitMs).then((below) => ({
         owner: own.owner,
         shellId,

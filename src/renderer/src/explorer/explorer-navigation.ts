@@ -46,9 +46,10 @@ export function pageTarget(
 /**
  * Springt die Taste per Tippen? Nur ein einzelnes Zeichen, und nicht `/`: Kein Name
  * enthält es, und im Reiter „Files“ öffnet es die Suche mit „Dateien“ (app-rahmen/63).
+ * Auch nicht `?`: Es öffnet die Übersicht der Tastenkürzel (hotkeys-anzeigen).
  */
 export function jumpsByTyping(key: string): boolean {
-  return [...key].length === 1 && key !== '/'
+  return [...key].length === 1 && key !== '/' && key !== '?'
 }
 
 /** Wie in jedem Datei-Baum: Wer tippt, springt zum ersten Eintrag mit diesem Anfang. */

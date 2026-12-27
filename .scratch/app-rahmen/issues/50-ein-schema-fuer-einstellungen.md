@@ -11,7 +11,7 @@ stage: verify
 
 **Status:** ready-for-agent
 
-Plan: [Politur](../../technik/specs/politur.md), Paket 4.2, Größe M, Modell `opus`. Belege im [Review](../../../docs/review/foundation-review-2.md).
+Plan: [Politur](../../architecture/specs/politur.md), Paket 4.2, Größe M, Modell `opus`. Belege im [Review](../../../docs/review/foundation-review-2.md).
 
 ## Entwurf
 
@@ -27,7 +27,7 @@ Bezug: Ausblick 3.2; Review 6, 8.2, 4. **Was:** Eine Liste in `src/shared`: Schl
 
 - 2026-12-10, angelegt aus dem Plan Politur, Welle 4. Zahlen auf `1d08ee9e` (nach dem Merge der Felder) nachgezählt, siehe Spalte „Nach Welle 3“ der Messlatte.
 - 2026-12-10, umgesetzt (Branch `pol/app-rahmen-50`, Basis `3a9044b1`). Kriterien nicht abgehakt, Spalte nicht geändert.
-  - **Gezählt vorher** (auf `3a9044b1`): 8 Module schrieben `settings.json` selbst (`ipc/routes/setup.ts`, `explorer/auto-save.ts`, `workflow/preferences.ts`, `workflow/backlog-sections.ts`, `sidebar/sidebar-width.ts`, `sidebar/sidebar-collapsed.ts`, `sidebar/sidebar-tabs.ts`, `i18n/index.ts`). Eine neue Einstellung brauchte 8 Dateien ohne Tests, 9 mit Normalform in `src/shared` (nachgezählt an `sidebarWidth`: Vertrag, Modul, Einstiegsdatei `sidebar/index.ts`, `compose.ts`, `RouteDependencies`, Route, Store, Komponente). Das Rezept nannte 7 bzw. 8, der Plan 6 bis 7: Beide zählten die Einstiegsdatei aus codebase-quality/77 nicht.
+  - **Gezählt vorher** (auf `3a9044b1`): 8 Module schrieben `settings.json` selbst (`ipc/routes/setup.ts`, `explorer/auto-save.ts`, `workflow/preferences.ts`, `workflow/backlog-sections.ts`, `sidebar/sidebar-width.ts`, `sidebar/sidebar-collapsed.ts`, `sidebar/sidebar-tabs.ts`, `i18n/index.ts`). Eine neue Einstellung brauchte 8 Dateien ohne Tests, 9 mit Normalform in `src/shared` (nachgezählt an `sidebarWidth`: Vertrag, Modul, Einstiegsdatei `sidebar/index.ts`, `compose.ts`, `RouteDependencies`, Route, Store, Komponente). Das Rezept nannte 7 bzw. 8, der Plan 6 bis 7: Beide zählten die Einstiegsdatei aus architecture/108 nicht.
   - **Änderung:** Liste `SETTINGS` in `src/shared/settings.ts` (13 Schlüssel, Schema mit Vorgabe, Lesen mit `readSettings`); Vertrag `src/shared/contract/settings.ts` (`all`, `set`, `changed`) ersetzt die Tripel `app.sidebarWidth/…Collapsed/…Tabs`, `preview.autoSave`, `workflow.preferences`, `workflow.backlogCollapsed` (14 Einträge weg, 3 neu); `createSettings` in `src/main/settings/` (neuer Ordner mit Zone in `.fallowrc.main.jsonc`, ersetzt den Ordner `sidebar`) mit `get`, `set`, `change`, `onSet`; Store `src/renderer/src/stores/settings.ts`, den `sidebar`, `backlog-sections`, `editing` und `workflow` nutzen. Sprache, Menü und Einrichtung lesen und setzen über `settings`. `BoardPreferences` und `normalizeSidebarWidth` entfallen. Dazu `docs/breaking-changes.md` und das Rezept neu.
   - **Gezählt nachher:** 1 Modul schreibt `settings.json` (`src/main/settings/settings.ts`; `grep APP_FILES.settings src` trifft nur dort). Eine neue Einstellung: 2 Dateien (Eintrag in `SETTINGS`, ein Nutzer), 3 mit Oberfläche und Hauptprozess oder einem Store des Bereichs; im Rezept `docs/howto/gespeicherte-einstellung.md` und in `docs/howto/README.md` nachgetragen.
   - Kriterium 1 (zwei bis drei Dateien): erfüllt, Beleg Rezept, Abschnitt „Dateien in dieser Reihenfolge“.

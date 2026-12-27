@@ -1,8 +1,12 @@
 import * as v from 'valibot'
-import { isChainLimit, type Delivery, type DeliverySnapshot } from './delivery'
-import { inboxIdSchema, type InboxMessage, type InboxSnapshot } from './model'
+import { isAccountHold, type AccountHoldReason } from '../cli-calls/types'
+import { isChainLimit, type Delivery, type DeliveryReason, type DeliverySnapshot } from './delivery'
+import { inboxIdSchema, priorityOf, type InboxMessage, type InboxSnapshot } from './model'
+import { openQuestions, REVIEW_OWNER } from '../workflow/review-thread'
 
-export const INBOX_OWNER = 'human:owner'
+/** Die Rückfragen und der Besitzer stammen aus dem Modell der Gespräche der Prüfung (erweiterungen/27). */
+export { openQuestions }
+export const INBOX_OWNER = REVIEW_OWNER
 const note = v.pipe(v.string(), v.trim(), v.maxLength(8_000))
 
 const recipient = v.pipe(v.string(), v.regex(/^agent:[a-z0-9]+(?:-[a-z0-9]+)*$/))
@@ -28,33 +32,38 @@ export interface InboxAttentionItem {
   id: string
   threadId: string
   messageId: string
-  kind: 'question' | 'decision_request' | 'permission-required' | 'failed' | 'uncertain' | 'approval' | 'limit'
+  kind:
+    | 'question'
+    | 'decision_request'
+    | 'permission-required'
+    | 'failed'
+    | 'uncertain'
+    | 'approval'
+    | 'limit'
+    | 'stuck'
+    | AccountHoldReason
   priority?: 'urgent' | 'normal' | 'low' | undefined
   title: string
+  /** Seit wann der Eintrag wartet: bei einer Frage ihr Absenden, bei einer Zustellung ihr heutiger Zustand. */
+  since: number
+  /** Der Grund, wenn der Auftrag hängt; auch eine überfällige Freigabe trägt ihn. */
+  stuck?: DeliveryReason | undefined
+  /** Nur bei Einträgen aus einer Zustellung. */
+  deliveryId?: string | undefined
 }
 
-function isQuestion(message: InboxMessage): boolean {
-  return message.kind === 'question' || message.kind === 'decision_request'
-}
+/** Unter dieser ID merkt sich die Inbox, dass ein Eintrag vertagt ist: die Zustellung, sonst die Nachricht der Frage. */
+export const deferralKey = (item: Pick<InboxAttentionItem, 'deliveryId' | 'messageId'>): string =>
+  item.deliveryId ?? item.messageId
 
-/** Gelesene Fragen bleiben offen. Nur eine ausdrücklich verknüpfte Aktion des Empfängers schließt sie. */
-export function openQuestions(messages: readonly InboxMessage[], recipient = INBOX_OWNER): InboxMessage[] {
-  const sources = new Map(messages.map((message) => [message.id, message]))
-  const closed = new Set<string>()
-  for (const action of messages) {
-    if (action.from !== recipient || !action.replyTo) continue
-    const question = sources.get(action.replyTo)
-    if (!question || !isQuestion(question) || !question.to.includes(recipient)) continue
-    const linked = action.correlationId === question.correlationId
-    const answered = ['response', 'decision'].includes(action.kind) && action.to.includes(question.from)
-    const forwarded = action.questionAction === 'forward' && action.kind === 'question'
-    const dismissed = action.questionAction === 'dismiss' && action.kind === 'status'
-    if (linked && (answered || forwarded || dismissed)) closed.add(question.id)
-  }
-  return messages.filter(
-    (message) =>
-      message.from !== recipient && isQuestion(message) && message.to.includes(recipient) && !closed.has(message.id)
-  )
+const rank = { urgent: 0, normal: 1, low: 2 }
+
+/** Die Folge in „Braucht dich“: erst die Priorität, dann der am längsten wartende Eintrag. */
+export function compareAttention(
+  a: Pick<InboxAttentionItem, 'priority' | 'since'>,
+  b: Pick<InboxAttentionItem, 'priority' | 'since'>
+): number {
+  return rank[a.priority ?? 'normal'] - rank[b.priority ?? 'normal'] || a.since - b.since
 }
 
 export function forwardTargets(thread: Chat, question: InboxMessage, profiles: InboxSnapshot['profiles']): string[] {
@@ -78,53 +87,71 @@ export function personalApproval(question: InboxMessage, rows: readonly Delivery
   )
 }
 
-function needsIntervention(status: Delivery['status']) {
-  return status === 'failed' || status === 'uncertain'
+function needsIntervention(status: Delivery['status'], reason: Delivery['reason']): status is 'failed' | 'uncertain' {
+  // Das bestätigte Ende ist schon eine Entscheidung.
+  return status === 'uncertain' || (status === 'failed' && reason !== 'resolved')
 }
 
 function deliveryAttentionKind({
   status,
   reason,
   attempt,
-  coordinated
+  coordinated,
+  stuck
 }: Delivery): InboxAttentionItem['kind'] | undefined {
   if (status === 'awaiting_approval') {
     if (reason === 'permission-contact-unavailable') return 'permission-required'
     return reason === 'permission-required' ? undefined : 'approval'
   }
   if (status === 'blocked' && isChainLimit(reason)) return 'limit'
-  if ((attempt > 0 || coordinated) && needsIntervention(status)) return status
+  // Ist das Standardkonto nicht bereit, weicht nichts aus (mehrere-konten/08); erst der Nutzer oder die Zeit löst es.
+  // Der Kontozustand hat sein eigenes Wort und gilt darum nie zusätzlich als hängend.
+  if (status === 'blocked' && isAccountHold(reason)) return reason
+  if (status === 'blocked' && stuck) return 'stuck'
+  if ((attempt > 0 || coordinated) && needsIntervention(status, reason)) return status
   return undefined
 }
 
+/** Ein Bündel braucht den Menschen einmal, an seiner führenden Nachricht. */
+function shownByLead({ bundle, status, reason }: Delivery, rows: ReadonlyMap<string, Delivery>): boolean {
+  const lead = bundle === undefined ? undefined : rows.get(bundle)
+  return lead?.status === status && lead.reason === reason
+}
+
+/** Was den Menschen braucht, je Eintrag einzeln; `deferred` nennt die vertagten Einträge nach `deferralKey`. */
 export function inboxAttention(
   snapshot: InboxSnapshot,
   delivery?: Pick<DeliverySnapshot, 'deliveries'>,
   deferred: Readonly<Record<string, number>> = {}
 ): InboxAttentionItem[] {
   const threads = snapshot.threads.filter(({ lifecycle }) => lifecycle === 'open')
-  const sources = new Map<string, Chat>()
+  const sources = new Map<string, { thread: Chat; message: InboxMessage }>()
   const items = threads.flatMap((thread) => {
-    for (const message of thread.messages) sources.set(message.id, thread)
+    for (const message of thread.messages) sources.set(message.id, { thread, message })
     return openQuestions(thread.messages)
       .filter((m) => !deferred[m.id])
       .map((question): InboxAttentionItem => ({
         id: 'question:' + question.id + ':' + INBOX_OWNER,
-        priority: question.question?.priority,
+        priority: priorityOf(question),
         threadId: thread.id,
         messageId: question.id,
         kind: question.kind === 'decision_request' ? 'decision_request' : 'question',
-        title: thread.title
+        title: thread.title,
+        since: Date.parse(question.createdAt)
       }))
   })
-  for (const row of delivery?.deliveries ?? []) {
+  const rows = new Map(delivery?.deliveries.map((row) => [row.id, row]))
+  for (const row of rows.values()) {
     const kind = deliveryAttentionKind(row)
-    if (!kind) continue
+    if (!kind || deferred[row.id] || shownByLead(row, rows)) continue
     const { id, threadId, messageId } = row
-    const thread = sources.get(messageId)
-    if (thread?.id !== threadId) continue
-    items.push({ id: 'delivery:' + id, threadId, messageId, kind, title: thread.title })
+    const source = sources.get(messageId)
+    if (source?.thread.id !== threadId) continue
+    const { title } = source.thread
+    const priority = priorityOf(source.message)
+    const stuck = row.stuck ? row.reason : undefined
+    const since = row.updatedAt
+    items.push({ id: 'delivery:' + id, deliveryId: id, threadId, messageId, kind, priority, title, since, stuck })
   }
-  const rank = { urgent: 0, normal: 1, low: 2 }
-  return items.sort((a, b) => rank[a.priority ?? 'normal'] - rank[b.priority ?? 'normal'])
+  return items.sort(compareAttention)
 }

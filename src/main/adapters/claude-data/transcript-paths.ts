@@ -1,8 +1,8 @@
+import type { HistoryRead } from '../../ports/agent-session-data'
 import { lstat, open, readdir, type FileHandle } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { asObject } from '../../../shared/util/as-object'
 import type { BigIntStats } from 'node:fs'
-import type { HistoryEntry } from '../../../shared/session'
 import type { SessionId } from '../../../shared/brands'
 
 /** Eine Fortsetzung kann das SDK aus der Liste ausblenden, aus der Einzelabfrage aber nicht. */
@@ -88,20 +88,20 @@ export function transcriptPaths(projects: string) {
     // Datei während der Prüfung oder des Lesens lässt keinen Inhalt durch.
     async history(
       id: SessionId,
-      authorize: (() => Promise<void>) | undefined,
-      read: (file: string, handle: FileHandle, version: string) => Promise<HistoryEntry[]>
-    ): Promise<HistoryEntry[]> {
+      authorize: (() => Promise<boolean>) | undefined,
+      read: (file: string, handle: FileHandle, version: string) => Promise<HistoryRead>
+    ): Promise<HistoryRead> {
       const file = current.get(id)
-      if (!file || !(await unique(projects, file).catch(() => false))) return []
+      if (!file || !(await unique(projects, file).catch(() => false))) return { reason: 'missing' }
       const handle = await open(file, 'r').catch(() => undefined)
-      if (!handle) return []
+      if (!handle) return { reason: 'unreadable' }
       try {
         const before = await handle.stat({ bigint: true }).then(mark, () => undefined)
-        if (!before) return []
-        await authorize?.()
-        if (current.get(id) !== file || !(await sameFile(projects, file, before))) return []
+        if (!before) return { reason: 'unreadable' }
+        if (authorize && !(await authorize())) return { reason: 'denied' }
+        if (current.get(id) !== file || !(await sameFile(projects, file, before))) return { reason: 'changed' }
         const result = await read(file, handle, before)
-        return current.get(id) === file && (await sameFile(projects, file, before)) ? result : []
+        return current.get(id) === file && (await sameFile(projects, file, before)) ? result : { reason: 'changed' }
       } finally {
         await handle.close()
       }

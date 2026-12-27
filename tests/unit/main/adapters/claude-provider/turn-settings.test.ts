@@ -16,17 +16,17 @@ afterEach(async () => {
   await rm(base, { recursive: true, force: true })
 })
 it.each(['win32', 'darwin', 'linux'] as const)('akzeptiert unter %s nur die Paketdatei des Systems', async (id) => {
-  const command = claudeTurnSettings({ ...directories, id }).inboxCommand!
+  const command = claudeTurnSettings({ ...directories, id }).managedMcpCommand!
   expect(await command()).toBeUndefined()
   const path = join(base, 'bin', id === 'win32' ? 'minimap-inbox.exe' : 'minimap-inbox')
   await writeFile(path, 'Prüfdatei')
   expect(await command()).toBe(path)
 })
 it('verwirft Verzeichnisse, fehlende Systeme und relative Ressourcenpfade', async () => {
-  const command = claudeTurnSettings({ ...directories, id: 'linux' }).inboxCommand!
+  const command = claudeTurnSettings({ ...directories, id: 'linux' }).managedMcpCommand!
   await mkdir(join(base, 'bin', 'minimap-inbox'))
   expect(await command()).toBeUndefined()
-  expect(await claudeTurnSettings(directories).inboxCommand!()).toBeUndefined()
+  expect(await claudeTurnSettings(directories).managedMcpCommand!()).toBeUndefined()
   vi.stubGlobal('process', { ...process, resourcesPath: 'relativ' })
   expect(await command()).toBeUndefined()
 })

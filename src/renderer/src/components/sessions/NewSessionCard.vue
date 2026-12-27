@@ -18,6 +18,7 @@ import { useMessages } from '../../composables/use-i18n'
 import { choiceSummary } from '../../sessions/new-session-options'
 import { measureAfterPaint } from '../../util/performance'
 import { reportError } from '../../errors/report-error'
+import { useSettingsStore } from '../../stores/settings'
 import { useStartupStore } from '../../stores/startup'
 import { useNewSessionStore } from '../../stores/new-session'
 import { useShellsStore } from '../../stores/shells'
@@ -29,6 +30,11 @@ import TemplateSplitButton from '../workflow/TemplateSplitButton.vue'
 import { useWorktreesStore } from '../../stores/worktrees'
 import { NO_WORKTREE } from '../../sessions/worktree-choice'
 import WorktreeSwitch from './WorktreeSwitch.vue'
+import ProviderQuickStart from './ProviderQuickStart.vue'
+import { templatePreset } from '../../sessions/dialog-preset'
+import { targets, sameTarget } from '../../../../shared/provider-settings'
+import { useProviderSettingsStore } from '../../stores/provider-settings'
+import { providerName } from '../../sessions/session-identity'
 
 const props = defineProps<{
   /** Der Worktree der Ansicht, in dem die Session startet; `NO_WORKTREE` der Hauptordner, ohne ihn das ganze Raster. */
@@ -44,9 +50,19 @@ const workflowState = useWorkflowStateStore()
 const worktrees = useWorktreesStore()
 /** Der Schalter der freien Session: ohne Ticket und Feature. */
 const freeSession = {}
-/** Solange Claude Code nicht bereit ist, ist die Karte aus und sagt warum (app-rahmen/32). */
+/** Ohne Claude Code führt die Karte zur Wahl der Session-Art. */
 const startup = useStartupStore()
+const settings = useSettingsStore()
+const providers = useProviderSettingsStore()
+const agent = computed(() => !providers.backgroundDefault)
 const t = useMessages()
+const targetLabel = computed(() => {
+  const target = providers.preferred
+  if (!target) return t.value.providerSettings.idle
+  if (sameTarget(target, targets.direct)) return t.value.providerSettings.direct
+  if (sameTarget(target, targets.chat)) return t.value.providerSettings.chat
+  return providerName(target.instanceId, t.value.providerSettings) + ' · ' + t.value.providerSettings[target.kind]
+})
 
 /** Der Worktree der Ansicht, wenn sie einen zeigt; ohne den Hauptordner und das ganze Raster. */
 const viewWorktree = computed(() =>
@@ -57,9 +73,8 @@ const missing = computed(
   () => worktrees.worktrees.find(({ path }) => path === viewWorktree.value)?.state?.kind === 'missing'
 )
 
-/** Aus: Claude Code ist nicht bereit, oder der Worktree der Ansicht fehlt oder nimmt keine Session. */
+/** Ohne Claude Code bleibt die Auswahl der Session-Art im Dialog erreichbar. */
 const disabled = computed(() => {
-  if (startup.sessionBlock) return true
   if (viewWorktree.value === undefined) return false
   return missing.value || !worktrees.offers.startIn
 })
@@ -75,8 +90,15 @@ function openDialog(prompt?: string): void {
 }
 
 /** Mit Alt öffnet sich der Dialog, sonst startet sofort eine Session. */
-function newSessionClicked(event: MouseEvent): void {
-  if (event.altKey) return openDialog()
+async function newSessionClicked(event: MouseEvent) {
+  if (event.altKey || agent.value || startup.sessionBlock || !(await providers.refreshBackground())) return openDialog()
+  quickBackground()
+}
+function quickBackground() {
+  if (startup.sessionBlock || agent.value) {
+    newSessions.openDialog({ name: '', prompt: '', target: targets.background, worktree: props.worktree })
+    return
+  }
   // Im Worktree der Ansicht, oder mit Schalter: erst Basis und Name des neuen Worktrees, dann der Start (05).
   if (worktrees.quickStartIn(props.worktree, workflowState.config?.worktreeDefault ?? false)) return
   // Der Rahmen soll unter 100 ms stehen: in einer Aufzeichnung zu sehen.
@@ -91,10 +113,20 @@ function newSessionClicked(event: MouseEvent): void {
  * Ordner, Worktree und Modell wählt man dort.
  */
 function continueWithTemplate(choice: TemplateChoice): void {
-  openDialog(workflowTemplates.promptOf(choice, { kind: 'session' }))
+  const { id, agent, provider, model } = choice.template
+  settings.set(
+    'recentSessionTemplates',
+    [id, ...settings.values.recentSessionTemplates.filter((item) => item !== id)].slice(0, 3)
+  )
+  const prompt = workflowTemplates.promptOf(choice, { kind: 'session' })
+  if (!agent && !provider && !model) return openDialog(prompt)
+  newSessions.openDialog({ name: '', prompt, worktree: props.worktree, ...templatePreset(choice.template) })
 }
 
 onMounted(() => {
+  void providers.load().catch(() => {
+    providers.current = undefined
+  })
   stopChoices = followValue(
     api.newSession.onChoicesChanged,
     api.newSession.choices,
@@ -113,8 +145,10 @@ onBeforeUnmount(() => stopChoices?.())
       :class="{ button: compact, primary: compact }"
       :disabled="disabled"
       :title="
-        startup.sessionBlockText ??
-        t.environment.view.newSessionHint(shortcut.command('new-session'), shortcut.command('new-session-dialog'))
+        agent
+          ? targetLabel
+          : (startup.sessionBlockText ??
+            t.environment.view.newSessionHint(shortcut.command('new-session'), shortcut.command('new-session-dialog')))
       "
       aria-describedby="new-session-hint"
       @click="newSessionClicked"
@@ -122,14 +156,15 @@ onBeforeUnmount(() => stopChoices?.())
       <span class="new-icon"><AppIcon name="plus" /></span>
       {{ t.environment.common.newSession }}
       <!-- Was der Schnellstart nimmt, wenn es vom Standard abweicht (U10). -->
-      <small v-if="startup.claudeUnavailable" class="claude-unavailable">{{
+      <small v-if="agent && providers.preferred" class="quick-choices">{{ targetLabel }}</small>
+      <small v-else-if="startup.claudeUnavailable" class="claude-unavailable">{{
         t.environment.background.claudeUnavailable
       }}</small>
       <small v-else-if="startup.claudePending" class="claude-pending">{{ t.environment.background.claude }}</small>
-      <small v-else-if="quickChoices" class="quick-choices truncate">{{ quickChoices }}</small>
+      <small v-else-if="!agent && quickChoices" class="quick-choices truncate">{{ quickChoices }}</small>
     </button>
     <WorktreeSwitch
-      v-if="worktree === undefined"
+      v-if="worktree === undefined && !agent"
       class="new-worktree"
       checkbox
       :subject="freeSession"
@@ -137,14 +172,20 @@ onBeforeUnmount(() => stopChoices?.())
     />
     <!-- Zwei klar beschriftete Knöpfe; „Vorlage wählen …“ öffnet die Vorlagen, „Weiter“ führt in den Dialog. -->
     <div class="new-actions">
-      <button type="button" class="button quiet new-options" :disabled="disabled" @click="openDialog()">
+      <button type="button" class="button quiet new-options small" :disabled="disabled" @click="openDialog()">
         {{ t.environment.view.withOptions }}
       </button>
+      <ProviderQuickStart
+        v-if="!disabled"
+        :worktree="worktree"
+        @template="continueWithTemplate({ template: $event })"
+        @background="quickBackground"
+      />
       <TemplateSplitButton
         class="new-template"
         entry="session"
         :subject="() => ({ kind: 'session' })"
-        arrow-class="button quiet new-options"
+        arrow-class="button quiet new-options small"
         :label="t.workflow.templates.picker.withTemplate"
         :start-label="t.workflow.templates.picker.continue"
         :picker-title="t.workflow.templates.picker.sessionTitle"
@@ -154,7 +195,7 @@ onBeforeUnmount(() => stopChoices?.())
       <!-- Eine Shell braucht kein Claude: Nichts, was Sessions sperrt, sperrt sie (terminal/42); nur ein fehlender Worktree. -->
       <button
         type="button"
-        class="button quiet new-options new-terminal"
+        class="button quiet new-options new-terminal small"
         :disabled="missing"
         @click="shells.openHere()"
       >
@@ -164,7 +205,11 @@ onBeforeUnmount(() => stopChoices?.())
     </div>
     <!-- Was sonst nur der Tooltip sagt, auch für die Tastatur (U25). -->
     <span id="new-session-hint" class="visually-hidden">
-      {{ t.environment.view.newSessionHint(shortcut.command('new-session'), shortcut.command('new-session-dialog')) }}
+      {{
+        agent || startup.sessionBlock
+          ? t.sessionDialogs.newSession.native.kind
+          : t.environment.view.newSessionHint(shortcut.command('new-session'), shortcut.command('new-session-dialog'))
+      }}
     </span>
   </div>
 </template>
@@ -257,16 +302,6 @@ onBeforeUnmount(() => stopChoices?.())
 
 .compact .new-worktree {
   margin: 0;
-}
-
-.new-options,
-.new-actions :deep(.arrow) {
-  min-height: 26px;
-  font-size: var(--text-s);
-}
-
-.new-options {
-  padding: 3px 10px;
 }
 
 .new-terminal {

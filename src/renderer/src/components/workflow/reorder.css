@@ -1,0 +1,23 @@
+/*
+ * Ordnen per Ziehen im Feature Backlog (workflow-board/61): Die gezogene Karte bleibt als Lücke an der
+ * Stelle, an der sie landet; die anderen machen Platz (`TransitionGroup` ohne `name`, also `v-move`:
+ * Ein `name` stünde beim Rendern auf dem Server als Attribut an der Liste).
+ */
+[data-lifted] {
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-m);
+}
+
+[data-lifted] > * {
+  visibility: hidden;
+}
+
+.v-move {
+  transition: transform 160ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .v-move {
+    transition: none;
+  }
+}

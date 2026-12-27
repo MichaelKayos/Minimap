@@ -1,3 +1,4 @@
+import { jsonWorktrees } from '@src/main/adapters/app-data/worktree-profile'
 import { describe, expect, it, vi } from 'vitest'
 import { sid } from '@tests/fakes/session-id'
 import { cleanUpPreview, cleanUpWorktree, removeEntries, removeEntriesPreview } from '@src/main/git/worktree-cleanup'
@@ -5,8 +6,8 @@ import type { WorktreeGuard } from '@src/main/git/worktree-holds'
 import type { EndFree, WorktreeHolds } from '@src/shared/git/worktree-holds'
 import { createWorktreeMemory } from '@src/main/git/worktree-memory'
 import { createWorktreeUse } from '@src/main/git/worktree-use'
-import type { AppData } from '@src/main/ports/app-data'
 import type { GitRun } from '@src/main/ports/git-cli'
+import { fakeAppData } from '../../../fakes/app-data'
 import { fakeGitCli, gitOutput } from '../../../fakes/git-cli'
 import { fakeWorktreeFiles } from '../../../fakes/worktree-files'
 
@@ -36,9 +37,9 @@ const folders = (...paths: string[]) => fakeWorktreeFiles(paths)
 function memoryOf(
   worktrees: Record<string, object> = { [WORKTREE]: { owner: { kind: 'none' }, base: 'main', commitsOn: BRANCH } }
 ) {
-  const setKey = vi.fn()
-  const appData = { read: () => ({ '/repo': worktrees }), setKey, update: vi.fn() } as unknown as AppData
-  return createWorktreeMemory(appData, { error: vi.fn() }, 'posix')
+  const setKey = vi.fn(() => ({ ok: true }) as const)
+  const appData = fakeAppData({ read: () => ({ ok: true, value: { '/repo': worktrees } }), setKey })
+  return createWorktreeMemory(jsonWorktrees(appData), { error: vi.fn() }, 'posix')
 }
 
 const sourcesOf = (cli: ReturnType<typeof fakeGitCli>, files = folders('/repo', WORKTREE)) => ({

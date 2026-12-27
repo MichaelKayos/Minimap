@@ -1,3 +1,4 @@
+import { jsonWorktrees } from '@src/main/adapters/app-data/worktree-profile'
 import { describe, expect, it, vi } from 'vitest'
 import { createWorktreeUse } from '@src/main/git/worktree-use'
 import { createWorktreeRemoval } from '@src/main/git/worktree-removal'
@@ -17,7 +18,8 @@ function setup(
   shellFolders: string[],
   answers: Parameters<typeof fakeGitCli>[0] = {},
   remembered: object = {},
-  sessions: { id: SessionId; worktree: string; location: 'nowhere' }[] = []
+  sessions: { id: SessionId; worktree: string; location: 'nowhere' }[] = [],
+  previousWriter?: (path: string) => Promise<boolean>
 ) {
   const cli = fakeGitCli({
     listWorktrees: listing([{ path: WORKTREE, branch: BRANCH, locked: true }]),
@@ -30,16 +32,20 @@ function setup(
     ...answers
   })
   const appData = {
-    read: () => ({ '/repo': { [WORKTREE]: { owner: { kind: 'none' }, base: 'main', ...remembered } } }),
-    setKey: vi.fn(),
-    update: vi.fn()
+    read: () => ({
+      ok: true,
+      value: { '/repo': { [WORKTREE]: { owner: { kind: 'none' }, base: 'main', ...remembered } } }
+    }),
+    setKey: vi.fn(() => ({ ok: true })),
+    update: vi.fn(() => ({ ok: true }))
   } as unknown as AppData
-  const memory = createWorktreeMemory(appData, { error: vi.fn() }, 'posix')
+  const memory = createWorktreeMemory(jsonWorktrees(appData), { error: vi.fn() }, 'posix')
   const changed = vi.fn()
   const use = createWorktreeUse('posix')
   const sources = {
     cli,
     files: folders('/repo', WORKTREE),
+    previousWriter,
     platform: 'posix' as const,
     log: { error: vi.fn() },
     reserveCleanup: use.reserveCleanup
@@ -53,6 +59,11 @@ function setup(
 }
 
 describe('createWorktreeRemoval', () => {
+  it('entfernt die Arbeitskopie eines Schreibers aus einer früheren App-Instanz nicht', async () => {
+    const { cli, activity, removal } = setup([], {}, {}, [], async (path) => path === WORKTREE)
+    expect(await removal.removeWorktree('/repo', WORKTREE, activity)).toEqual({ ok: false, reason: 'running' })
+    expect(cli.calls.some(({ command }) => command === 'removeWorktree')).toBe(false)
+  })
   it('„Worktree entfernen …“ verweigert bei offener Shell im Worktree mit `running`', async () => {
     const { cli, changed, activity, removal } = setup([`${WORKTREE}/src`])
     expect(await removal.removeWorktree('/repo', WORKTREE, activity)).toEqual({ ok: false, reason: 'running' })

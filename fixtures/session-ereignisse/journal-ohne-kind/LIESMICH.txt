@@ -1,0 +1,1 @@
+Fixture für session-ereignisse/01: Zeilen von session.* im Format vom 17. Dezember 2026, noch ohne `kind`. Der Kern liest sie als `kind: cli`; die letzte Zeile hat ein `kind` außerhalb der Liste und fällt weg. Keine Datei des Journals.

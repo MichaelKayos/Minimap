@@ -121,25 +121,13 @@ describe('Schalter, Vorauswahl und Rückfrage an den Einstiegen (worktree-manage
     expect(useNoticesStore().notice?.text).toBe('Kein neuer Worktree: kein freier Name oder Ort')
   })
 
-  it('läuft im Worktree schon eine Session, fragt der Start; „Neuen Worktree“ startet in einem neuen', async () => {
+  it('läuft im Worktree schon eine Session, startet der Start trotzdem, ohne Rückfrage (ADR 0024)', async () => {
     const store = ready([own])
     useSessionsStore().sessions = [session({ id: 'a', worktree: own.path, status: 'running', location: 'app' })]
     api.newSession.start.mockResolvedValue({ ok: true, sessionId: sid('neu') })
     const request = { folder: '', name: '', prompt: '', worktree: { kind: 'existing' as const, path: own.path } }
-    await store.start(request, undefined, { ticket: ticketPath, feature: 'board' })
-    expect(store.busyQuestion).toMatchObject({ path: own.path, sessionId: 'a' })
-    expect(api.newSession.start).not.toHaveBeenCalled()
-
-    api.newSession.worktreeForm.mockResolvedValue(form)
-    await store.answerBusy('new')
-    expect(store.busyQuestion).toBeUndefined()
-    expect(api.newSession.start).toHaveBeenCalledWith(
-      expect.objectContaining({
-        request: expect.objectContaining({
-          worktree: { kind: 'new', base: 'main', short: '7f3a', ticket: ticketPath, feature: 'board' }
-        })
-      })
-    )
+    await store.start(request)
+    expect(api.newSession.start).toHaveBeenCalledWith(expect.objectContaining({ request }))
   })
 
   it('jeder Start mit Auftrag im Worktree bekommt den Absatz für den Agenten, ein Schnellstart nicht (07, Q24)', async () => {
@@ -171,49 +159,6 @@ describe('Schalter, Vorauswahl und Rückfrage an den Einstiegen (worktree-manage
     // Aus dem Dialog steht er schon sichtbar im Auftrag.
     await store.start(request, undefined, {}, 'shown')
     expect(api.newSession.start).toHaveBeenLastCalledWith(expect.objectContaining({ request }))
-  })
-
-  it('„Neuen Worktree“ in der Rückfrage tauscht den Absatz des Dialogs für den besetzten Worktree aus', async () => {
-    const store = ready([own])
-    useSessionsStore().sessions = [session({ id: 'a', worktree: own.path, status: 'running', location: 'app' })]
-    api.newSession.start.mockResolvedValue({ ok: true, sessionId: sid('neu') })
-    const shown =
-      'Du arbeitest im Worktree board-12 (Branch minimap/board/12-karte, Basis main). Committe auf diesem Branch und merge nicht selbst.'
-    const request = {
-      folder: '',
-      name: '',
-      prompt: `Los\n\n${shown}`,
-      worktree: { kind: 'existing' as const, path: own.path }
-    }
-    await store.start(request, undefined, {}, 'shown')
-    api.newSession.worktreeForm.mockResolvedValue(form)
-    await store.answerBusy('new')
-    expect(api.newSession.start).toHaveBeenCalledWith(
-      expect.objectContaining({
-        request: expect.objectContaining({
-          prompt:
-            'Los\n\nDu arbeitest im Worktree {{worktree}} (Branch {{branch}}, Basis {{base}}). Committe auf diesem Branch und merge nicht selbst.'
-        })
-      })
-    )
-  })
-
-  it('„Trotzdem hier starten“ startet wie gedacht, „Abbrechen“ nichts; eine beendete Session fragt nicht', async () => {
-    const store = ready([own])
-    useSessionsStore().sessions = [session({ id: 'a', worktree: own.path, status: 'running', location: 'app' })]
-    api.newSession.start.mockResolvedValue({ ok: true, sessionId: sid('neu') })
-    const request = { folder: '', name: '', prompt: '', worktree: { kind: 'existing' as const, path: own.path } }
-    await store.start(request)
-    await store.answerBusy('cancel')
-    expect(api.newSession.start).not.toHaveBeenCalled()
-    await store.start(request)
-    await store.answerBusy('here')
-    expect(api.newSession.start).toHaveBeenCalledWith(expect.objectContaining({ request }))
-
-    useSessionsStore().sessions = [session({ id: 'a', worktree: own.path, status: 'ended', location: 'nowhere' })]
-    await store.start(request)
-    expect(store.busyQuestion).toBeUndefined()
-    expect(api.newSession.start).toHaveBeenCalledTimes(2)
   })
 
   it('Schnellstart dort, wo man ist: im gezeigten Worktree, im Hauptordner ohne, im Raster nach der Voreinstellung', async () => {
@@ -268,7 +213,7 @@ describe('„Zusammenführen …“ (worktree-management/10)', () => {
     )
   })
 
-  it('läuft im Worktree schon eine Session, fragt es erst, ohne „Neuen Worktree“ und ohne Absatz (Q12)', async () => {
+  it('läuft im Worktree schon eine Session, startet das Zusammenführen trotzdem dort, ohne Absatz', async () => {
     api.newSession.choices.mockResolvedValue({ folder: '', model: 'opus' })
     api.newSession.start.mockResolvedValue({ ok: true, sessionId: sid('neu') })
     useSessionsStore().sessions = [
@@ -277,9 +222,6 @@ describe('„Zusammenführen …“ (worktree-management/10)', () => {
     const store = useWorktreesStore()
     store.merge('/repo.worktrees/a')
     await store.startMerge('Worktree zusammenführen', 'Führe den Worktree a zusammen.')
-    expect(api.newSession.start).not.toHaveBeenCalled()
-    expect(store.busyQuestion).toMatchObject({ path: '/repo.worktrees/a', sessionId: 'a', offersNew: false })
-    await store.answerBusy('here')
     expect(api.newSession.start).toHaveBeenCalledWith(
       expect.objectContaining({ request: expect.objectContaining({ prompt: 'Führe den Worktree a zusammen.' }) })
     )

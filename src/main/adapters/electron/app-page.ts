@@ -1,6 +1,6 @@
 /**
  * Woran der Hauptprozess die Seite der App erkennt (A12): die `index.html`
- * über das Schema `app://` (technik/181) oder, beim Entwickeln, der Dev-Server.
+ * über das Schema `app://` (security/06) oder, beim Entwickeln, der Dev-Server.
  * Andere Seiten, auch eine Datei über `file://`, eine Vorschau oder ein Fenster,
  * das woanders hin navigiert ist, fragen nicht.
  */

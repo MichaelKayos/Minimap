@@ -4,6 +4,7 @@ import { defaultConfig } from '@src/shared/workflow/config'
 import type { Feature, Ticket } from '@src/shared/workflow/model'
 import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
 import { useWorkflowNavigationStore } from '@src/renderer/src/stores/workflow-navigation'
+import { providePluginSlots } from '@src/renderer/src/plugins'
 import { renderHtml } from '../render.testutil'
 import WorkflowBoard from '@src/renderer/src/components/workflow/WorkflowBoard.vue'
 import { ticket as buildTicket } from '@tests/unit/builders'
@@ -40,7 +41,9 @@ const alpha: Feature = {
   sunsetReason: '',
   epic: '',
   sessions: [],
-  specHash: ''
+  specHash: '',
+  autopilot: false,
+  fastlane: false
 }
 
 function ticket(number: string, fields: Partial<Ticket> = {}): Ticket {
@@ -64,6 +67,8 @@ const column = (html: string, id: string): string =>
 beforeEach(() => {
   pinia = createPinia()
   setActivePinia(pinia)
+  // Die Hinweise am Ticket kommen von der Erweiterung Worktrees (erweiterungen/08), wie im Setup der Umgebung.
+  providePluginSlots()
   workflow = useWorkflowStateStore()
   workflow.config = defaultConfig(titles, 'P', 'F', 'B')
 })
@@ -229,5 +234,23 @@ describe('WorkflowBoard: Tickets aus einem Worktree (worktree-management/12)', (
     const html = await render()
     expect(hints(html)).toHaveLength(1)
     expect(html).toContain('<bdi class="worktree-name">alpha-01-ein-langer-name</bdi>')
+  })
+
+  it('zählt einen Blocker nur mit seinem Stand im Hauptordner als erledigt (Q58)', async () => {
+    // `01` ist nur im Worktree resolved, `02` im Hauptordner (doneInMain), im Worktree noch offen.
+    const onlyInWorktree = ticket('01', { status: 'resolved', worktree: '/wt/alpha-01' })
+    const doneInMain = ticket('02', { stage: 'build', worktree: '/wt/alpha-02' })
+    setup([
+      onlyInWorktree,
+      doneInMain,
+      ticket('03', { stage: 'ready', blockedBy: ['01'] }),
+      ticket('04', { stage: 'verify', blockedBy: ['02'] })
+    ])
+    workflow.snapshot = { ...workflow.snapshot!, doneInMain: [doneInMain.path] }
+    const html = await render()
+    const blocked = /class="(?:state blocked|blocked state)"/
+    expect(column(html, 'ready')).toMatch(blocked)
+    expect(column(html, 'verify')).not.toMatch(blocked)
+    expect(html).toMatch(/<strong>1<\/strong> blockiert/)
   })
 })

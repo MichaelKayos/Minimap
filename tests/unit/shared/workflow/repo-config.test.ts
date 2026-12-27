@@ -46,3 +46,45 @@ describe('repoConfigText', () => {
     expect(configText(defaults, true, undefined)).toBe(repoConfigText(defaults))
   })
 })
+
+describe('repoConfigText: Prioritätslisten (workflow-board/60)', () => {
+  const ranked = {
+    ...defaults,
+    epics: [
+      { id: 'welt', title: 'Welt', description: '', features: ['karte', 'dorf'] },
+      { id: 'farm', title: 'Farm', description: 'Felder.', features: [] }
+    ],
+    looseFeatures: ['notizen', 'ideen']
+  }
+
+  it('schreibt features je Epic und looseFeatures und liest sie zurück', () => {
+    const written = JSON.parse(repoConfigText(ranked)) as Record<string, unknown>
+    expect(written['epics']).toEqual([
+      { id: 'welt', title: 'Welt', features: ['karte', 'dorf'] },
+      { id: 'farm', title: 'Farm', description: 'Felder.' }
+    ])
+    expect(written['looseFeatures']).toEqual(['notizen', 'ideen'])
+    // `looseFeatures` steht direkt hinter `epics`.
+    const keys = Object.keys(written)
+    expect(keys.indexOf('looseFeatures')).toBe(keys.indexOf('epics') + 1)
+    const parsed = parseRepoConfig(repoConfigText(ranked), defaults)
+    expect(parsed).toMatchObject({ kind: 'ok', config: { epics: ranked.epics, looseFeatures: ranked.looseFeatures } })
+  })
+
+  it('lässt leere Listen weg', () => {
+    expect(JSON.parse(repoConfigText(defaults))).not.toHaveProperty('looseFeatures')
+  })
+
+  it('behält fremde Schlüssel neben den Listen, und eine geleerte Liste kommt nicht zurück', () => {
+    const previous = JSON.stringify({
+      epics: [{ id: 'welt', title: 'Welt', features: ['alt'], farbe: 'grün' }],
+      looseFeatures: ['alt'],
+      fremd: true
+    })
+    const emptied = { ...ranked, epics: [{ ...ranked.epics[0]!, features: [] }], looseFeatures: [] }
+    const written = JSON.parse(repoConfigText(emptied, true, previous)) as Record<string, unknown>
+    expect(written['epics']).toEqual([{ id: 'welt', title: 'Welt', farbe: 'grün' }])
+    expect(written).not.toHaveProperty('looseFeatures')
+    expect(written['fremd']).toBe(true)
+  })
+})

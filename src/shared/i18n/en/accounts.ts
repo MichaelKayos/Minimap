@@ -1,0 +1,67 @@
+import type { accounts as de } from '../de/accounts'
+
+export const accounts: typeof de = {
+  add: 'Add account …',
+  name: 'Name',
+  folder: 'Folder',
+  choose: 'Choose …',
+  create: 'Add',
+  createFolder: (folder) => `Create ${folder} empty?`,
+  createConfirm: 'Create',
+  rename: 'Rename',
+  renameOf: (name) => `Rename “${name}”`,
+  save: 'Save',
+  remove: 'Remove',
+  removeOf: (name) => `Remove “${name}”`,
+  removeQuestion: (name) => `Remove “${name}” from Minimap?`,
+  running: (name, count) =>
+    count === 1 ? `A session of “${name}” is running.` : `${count} sessions of “${name}” are running.`,
+  close: 'Close',
+  signIn: 'Sign in …',
+  signInOf: (name) => `Sign in “${name}” …`,
+  signOut: 'Sign out …',
+  signOutOf: (name) => `Sign out “${name}” …`,
+  inTerminal: { 'sign-in': 'sign-in open in terminal', 'sign-out': 'sign-out open in terminal' },
+  methodQuestion: 'Sign in with?',
+  methods: { subscription: 'Subscription', console: 'Console (API)' },
+  loginFailed: { 'sign-in': 'Sign-in not completed', 'sign-out': 'Sign-out not completed' },
+  loginReasons: {
+    'unknown-account': 'Account no longer registered',
+    'not-offered': 'Command missing in the installed CLI',
+    unreadable: 'CLI help not readable',
+    'sessions-running': 'Sessions running',
+    'sessions-unknown': 'Cannot tell whether sessions are running',
+    busy: 'Already open in a terminal',
+    cancelled: 'Cancelled',
+    failed: 'Command not started'
+  },
+  account: 'Account',
+  cancelSignIn: 'Cancel sign-in',
+  defaultAccount: 'Default account',
+  removed: 'Removed account',
+  onlyChosen: 'Selected accounts only',
+  chosen: 'Accounts in this project',
+  offHere: (name) => `${name} · off in this project`,
+  offAbove: (names) => `Off through the parent project: ${names.join(', ')}`,
+  unread: (names) => `Sessions of ${names.map((name) => `“${name}”`).join(', ')} not readable`,
+  states: {
+    'signed-in': 'signed in',
+    'signed-out': 'signed out',
+    unreachable: 'unreachable',
+    duplicate: (name) => `same account as “${name}”`
+  },
+  reasons: {
+    'invalid-name': 'Invalid name',
+    'duplicate-name': 'Name taken',
+    'folder-not-absolute': 'Not a full path',
+    'folder-missing': 'Folder missing',
+    'not-a-folder': 'Not a folder',
+    'folder-failed': 'Folder not accessible',
+    'duplicate-folder': 'Folder already added',
+    'unknown-account': 'Account no longer registered',
+    'first-account': 'The first account stays',
+    'sessions-running': 'Sessions running',
+    'sessions-unknown': 'Cannot tell whether sessions are running',
+    unsaved: 'Not saved'
+  }
+}

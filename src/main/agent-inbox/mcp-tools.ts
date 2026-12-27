@@ -1,6 +1,7 @@
 import * as v from 'valibot'
 import { toJsonSchema } from '@valibot/to-json-schema'
-import { inboxIdSchema as id, messageSchema, profileIdSchema } from '../../shared/agent-inbox/model'
+import { inboxIdSchema as id, messageSchema, prioritySchema } from '../../shared/agent-inbox/model'
+import { profileIdSchema } from '../../shared/agent-profiles/model'
 import { registrationSchema } from '../../shared/agent-inbox/access'
 
 const name = v.pipe(v.string(), v.trim(), v.nonEmpty(), v.maxLength(128))
@@ -16,7 +17,8 @@ const destination = {
   thread_id: v.optional(id),
   title: v.optional(text),
   context: fields.context,
-  references: fields.references
+  references: fields.references,
+  priority: v.optional(prioritySchema)
 }
 
 function tool<const Name extends string, const Fields extends v.ObjectEntries>(
@@ -104,22 +106,31 @@ const tools = [
     impact: text,
     options: v.pipe(v.array(name), v.maxLength(20)),
     recommendation: v.optional(text),
-    priority: v.optional(v.picklist(['urgent', 'normal', 'low'])),
+    priority: destination.priority,
     waiting: v.optional(v.pipe(v.array(name), v.maxLength(20)))
   }),
-  tool('claim_delivery', 'Claim an assignment addressed to you before starting it.', {
-    ...write,
-    delivery_id: id,
-    expected_revision: positive(Number.MAX_SAFE_INTEGER),
-    lease_ms: v.optional(positive(86400000), 60000)
-  }),
-  tool('acknowledge', 'Acknowledge receipt, start, or completion of an assignment.', {
-    ...write,
-    delivery_id: id,
-    claim_id: id,
-    phase: v.picklist(['received', 'started', 'completed', 'failed']),
-    result_id: v.optional(id)
-  }),
+  tool(
+    'claim_delivery',
+    'Claim an assignment addressed to you before starting it. The claim expires after lease_ms (default 60 seconds) unless you acknowledge started.',
+    {
+      ...write,
+      delivery_id: id,
+      expected_revision: positive(Number.MAX_SAFE_INTEGER),
+      lease_ms: v.optional(positive(86400000), 60000)
+    }
+  ),
+  tool(
+    'acknowledge',
+    'Acknowledge receipt, start, progress, or completion of an assignment. started and working extend the claim to lease_ms from now (default 15 minutes). Send working before expires_at while you are still busy. After expiry the outcome is uncertain and completion is refused.',
+    {
+      ...write,
+      delivery_id: id,
+      claim_id: id,
+      phase: v.picklist(['received', 'started', 'working', 'completed', 'failed']),
+      lease_ms: v.optional(positive(86400000), 900000),
+      result_id: v.optional(id)
+    }
+  ),
   tool('wait_for_reply', 'Wait for a reply to your message.', {
     parent_id: id,
     timeout_ms: v.optional(positive(20000), 5000)

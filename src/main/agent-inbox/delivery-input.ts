@@ -2,6 +2,7 @@ import { hasDeliveryRequests } from './scan'
 import type { DeliveryRecord, DeliveryJournal } from './delivery-journal'
 import { isChainLimit } from '../../shared/agent-inbox/delivery'
 import type { InboxMessage, InboxSnapshot } from '../../shared/agent-inbox/model'
+import type { AgentProfile } from '../../shared/agent-profiles/model'
 import { authorized, routeRecipients, transition } from './delivery-policy'
 
 type Chat = InboxSnapshot['threads'][number]
@@ -144,6 +145,17 @@ export class DeliveryInput {
     )
   }
 
+  /** Ein ungeklärter Checkout allein entzieht einem laufenden Auftrag keine Rechte. */
+  revokesDelivery(row: DeliveryRecord, previous: AgentProfile, journal: JournalRows): boolean {
+    if (this.checkout === undefined) return false
+    const current = this.profile(row.recipient)
+    return (
+      !this.canDeliver(row, journal) ||
+      current?.capabilityProfile !== previous.capabilityProfile ||
+      previous.allowedTargets.some((target) => !current.allowedTargets.includes(target))
+    )
+  }
+
   async reconcile(journal: DeliveryJournal, id: () => string, now: number): Promise<void> {
     const checkout = this.checkout
     if (checkout === undefined) return
@@ -252,22 +264,31 @@ export class DeliveryInput {
       history,
       delegated: message.from.startsWith('agent:'),
       round: message.round === true || thread.mode === 'round',
-      approved: false
+      approved: false,
+      receivedAt: now
     }
   }
 
   private recoverRows(journal: DeliveryJournal, resetThreads: ReadonlySet<string>, now: number): DeliveryRecord[] {
     const changes: DeliveryRecord[] = []
     for (const row of journal.deliveries.values()) {
-      const next = this.recoverRow(row, resetThreads, now)
+      const next = this.recoverRow(row, resetThreads, now, journal)
       if (next) changes.push(next)
     }
     return changes
   }
 
-  private recoverRow(row: DeliveryRecord, resetThreads: ReadonlySet<string>, now: number) {
+  /** Der Beleg eines Bündels ist die Antwort auf seine führende Nachricht, solange beide denselben Lauf meinen. */
+  private recoveredResponse(row: DeliveryRecord, { deliveries }: DeliveryJournal): string | undefined {
+    const lead = row.bundle === undefined ? row : deliveries.get(row.bundle)
+    if (!lead || lead.runId !== row.runId) return undefined
+    return this.publishedResponse(lead)?.id
+  }
+
+  private recoverRow(row: DeliveryRecord, resetThreads: ReadonlySet<string>, now: number, journal: DeliveryJournal) {
     if (row.managed) return
-    if (row.status === 'uncertain' && this.publishedResponse(row)) return transition(row, 'completed', now)
+    const responseId = row.status === 'uncertain' ? this.recoveredResponse(row, journal) : undefined
+    if (responseId) return transition({ ...row, responseId }, 'completed', now)
     if (pending.includes(row.status) && (row.checkout !== this.checkout || this.archived(row.threadId, row.messageId)))
       return transition(row, 'canceled', now, 'source-changed')
     if (row.status === 'blocked' && isChainLimit(row.reason) && resetThreads.has(row.threadId))

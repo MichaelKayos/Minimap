@@ -1,0 +1,39 @@
+{
+  "kind": "review",
+  "cases": [
+    {
+      "note": "Schließt nur innerhalb einer Prüfspalte",
+      "path": ".scratch/a/issues/01-a.md",
+      "text": "# 01: A\n\n**Status:** ready-for-agent\n",
+      "change": {
+        "kind": "review",
+        "action": {
+          "kind": "accept"
+        },
+        "date": "2026-12-15",
+        "notes": []
+      },
+      "expected": {
+        "refused": "column"
+      }
+    },
+    {
+      "note": "Erhält bei der Rückgabe den Status und legt Comments an",
+      "path": ".scratch/a/issues/01-a.md",
+      "text": "---\nstage: verify\n---\n# 01: A\n\n**Status:** ready-for-agent\n",
+      "change": {
+        "kind": "review",
+        "action": {
+          "kind": "return",
+          "task": "Suche prüfen",
+          "selected": []
+        },
+        "date": "2026-12-15",
+        "notes": []
+      },
+      "expected": {
+        "text": "---\nstage: build\n---\n# 01: A\n\n**Status:** ready-for-agent\n\n## Comments\n\n- 2026-12-15, Zurückgegeben — Suche prüfen\n"
+      }
+    }
+  ]
+}

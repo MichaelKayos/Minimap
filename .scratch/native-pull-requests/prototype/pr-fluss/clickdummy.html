@@ -1,0 +1,869 @@
+<!doctype html>
+<!-- Wegwerfprototyp. Welche Ansicht trägt vom Überblick bis zur Freigabe? ?variant=A, B oder C -->
+<html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Minimap · Native Pull Requests · Clickdummy</title>
+<style>
+/* Gemeinsame Muster aus dem Prüffluss und Feature Backlog, für den lokalen Clickdummy eingebettet. */
+@font-face {
+  font-family: "Cascadia Mono";
+  src: url("../../../../src/renderer/src/assets/fonts/CascadiaMono.woff2") format("woff2");
+  font-display: swap;
+}
+
+/* Tokens aus src/renderer/src/App.vue */
+:root {
+  color-scheme: dark;
+  --base: #111419;
+  --sidebar: #15191f;
+  --surface: #1a1f27;
+  --inset: #13171d;
+  --hover: #242c36;
+  --line: #2b333e;
+  --text: #ebeff5;
+  --muted: #a4afbf;
+  --hidden: #7e899a;
+  --accent: #b7ceff;
+  --selected: #23344e;
+  --amber: #f0bf78;
+  --green: #83d6af;
+  --blue: #a2bfff;
+  --red: #ffa9ac;
+  --line-strong: #45536b;
+  --field-line: #414c5f;
+  --line-hover: #53647d;
+  --line-accent: #7896ca;
+  --backdrop: #0a0d13b8;
+  --accent-bg: #1a2331;
+  --amber-bg: #251f18;
+  --amber-bg-strong: #362b1e;
+  --amber-line: #685437;
+  --amber-line-strong: #9c764c;
+  --red-bg: #2b2023;
+  --diff-added-bg: #19291f;
+  --diff-removed-bg: var(--red-bg);
+  --red-line: #704849;
+  --sans: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --mono: "Cascadia Mono", Consolas, Menlo, monospace;
+  --text-s: 12px;
+  --text-m: 13px;
+  --text-base: 14px;
+  --text-l: 16px;
+  --text-display: 29px;
+  --radius-s: 4px;
+  --radius-m: 7px;
+  --radius-l: 12px;
+  --radius-round: 999px;
+  --title-bar-height: 40px;
+  --page-inline: clamp(22px, 3.2cqw, 48px);
+  --page-top: 28px;
+  --page-top-back: 14px;
+  scrollbar-color: #3c4656 transparent;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--base);
+  color: var(--text);
+  font: var(--text-base)/1.5 var(--sans);
+}
+
+button, input, select, textarea { font: inherit; }
+.button, button, input, select, textarea, [tabindex] { outline-offset: 3px; }
+:focus-visible { outline: 2px solid var(--accent); }
+::selection { color: var(--base); background: var(--accent); }
+
+.ui-icon { width: 16px; height: 16px; flex: none; }
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+  overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;
+}
+
+/* Knöpfe (App.vue) */
+.button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  min-height: 34px; padding: 6px 11px; color: inherit;
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-m);
+  cursor: pointer; white-space: nowrap;
+}
+.button:hover:not(:disabled) { border-color: #46546a; background: var(--hover); }
+.button:disabled { color: var(--muted); opacity: .48; cursor: default; }
+.button.primary { border-color: #c3d6ff; background: #c3d6ff; color: #17233a; font-weight: 650; }
+.button.primary:hover:not(:disabled) { border-color: #d7e4ff; background: #d7e4ff; }
+.button.quiet { border-color: transparent; background: transparent; color: var(--muted); }
+.button.quiet:hover:not(:disabled) { background: var(--hover); color: var(--text); }
+/* Rahmen der App: Titelzeile und Hauptbereich */
+.app-frame { display: flex; flex-direction: column; height: 100vh; }
+.title-bar {
+  display: flex; align-items: center; gap: 10px; height: var(--title-bar-height);
+  padding: 0 12px; background: var(--sidebar); border-bottom: 1px solid var(--line);
+  font-size: var(--text-m); color: var(--muted);
+}
+.title-bar .folder { color: var(--text); font-weight: 600; }
+.title-bar .spacer { flex: 1; }
+.title-bar .proto-toggle { min-height: 28px; padding: 2px 10px; font-size: var(--text-s); }
+/* Workflow (WorkflowView.vue) */
+.workflow { container: workflow / inline-size; flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); min-height: 0; }
+.workflow-page { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.workflow-page > header {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 6px;
+  padding: var(--page-top) var(--page-inline) 12px; overflow: hidden; scrollbar-gutter: stable;
+}
+.workflow-page.with-back > header { padding-top: var(--page-top-back); gap: 4px; }
+.workflow-page .title-row { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px 16px; width: 100%; }
+.workflow-page h1 { margin: 0; font-size: var(--text-display); line-height: 1.2; letter-spacing: -0.035em; overflow-wrap: anywhere; }
+.workflow-page .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.workflow-page > .body { position: relative; flex: 1; min-height: 0; padding: 4px var(--page-inline) 18px; overflow: auto; scrollbar-gutter: stable; }
+
+.heading { display: flex; flex-direction: column; gap: 4px; min-width: min(100%, 280px); flex: 1 1 0; }
+.meta > span { white-space: nowrap; }
+.meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin: 0; color: var(--muted); font-size: var(--text-s); }
+.meta code { font-family: var(--mono); font-size: var(--text-s); overflow-wrap: anywhere; }
+.workflow :is(input:not([type='checkbox'], [type='radio']), select, textarea),
+.workflow-dialog :is(input:not([type='checkbox'], [type='radio']), select, textarea) {
+  min-height: 34px; padding: 6px 8px; font: inherit; color: var(--text);
+  background: var(--inset); border: 1px solid var(--field-line); border-radius: var(--radius-m);
+}
+.review-chat textarea::placeholder,
+.workflow :is(input, select, textarea)::placeholder,
+.workflow-dialog :is(input, select, textarea)::placeholder { color: var(--muted); }
+.workflow-dialog :is(input, select, textarea)[aria-invalid='true'] { border-color: var(--red); }
+.workflow-dialog textarea { resize: vertical; }
+:is(input[type='checkbox'], input[type='radio']) { accent-color: var(--accent); }
+
+/* Suche und Filter (FeatureFilters.vue) */
+.filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 12px; }
+.search-field { position: relative; display: flex; flex: 0 1 360px; min-width: 0; }
+.search { min-width: 0; width: 100%; padding-inline-end: 64px; }
+.search:hover:not(:focus) { border-color: var(--line-hover); }
+.search:focus-visible { border-color: var(--line-accent); }
+.search-field kbd {
+  position: absolute; top: 50%; right: 8px; padding: 0 4px; color: var(--hidden);
+  font: var(--text-s)/1.5 var(--sans); white-space: nowrap; border: 1px solid var(--line-strong);
+  border-radius: var(--radius-s); transform: translateY(-50%); pointer-events: none;
+}
+.search:focus + kbd, .search:not(:placeholder-shown) + kbd { display: none; }
+/* Abschnitte der Übersicht */
+.section-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 8px 0 4px; }
+.section-head h2 { margin: 0; font-size: var(--text-l); font-weight: 700; }
+.section-toggle {
+  display: inline-flex; align-items: center; gap: 8px; margin-left: -8px; padding: 2px 10px 2px 6px;
+  font: inherit; color: var(--text); background: transparent; border: 0; border-radius: var(--radius-m); cursor: pointer;
+}
+.section-toggle:hover { background: var(--hover); }
+.section-toggle .chev { color: var(--muted); transition: transform 120ms ease; }
+.section-toggle[aria-expanded='true'] .chev { transform: rotate(90deg); }
+.section-toggle:hover .chev { color: var(--text); }
+.section-toggle .count { color: var(--muted); font-size: var(--text-s); font-weight: 400; }
+@media (prefers-reduced-motion: reduce) { .section-toggle .chev { transition: none; } }
+.section + .section { margin-top: 28px; }
+/* Dialoge (dialog.css, WorkflowDialog.vue) */
+.modal-dialog {
+  max-height: calc(100vh - 32px); padding: 0; color: var(--text); background: var(--surface);
+  border: 1px solid var(--line-strong); border-radius: var(--radius-l);
+}
+.modal-dialog::backdrop { background: var(--backdrop); }
+.workflow-dialog { width: min(528px, calc(100vw - 24px)); overflow: auto; }
+:root { --frame-blue: #5876ad; --frame-green: #5a8872; --sidebar-row-end: 8px; --sidebar-action-inset: 2px; --red-line: #704849; }
+.app-view { display: grid; grid-template-columns: 252px minmax(0, 1fr); }
+.side { display: flex; flex-direction: column; min-height: 0; padding-top: 10px; background: var(--sidebar); border-right: 1px solid var(--line); }
+.views { display: flex; flex-direction: column; flex-shrink: 0; padding: 0 var(--sidebar-row-end) 8px 8px; overflow: hidden; }
+.view-line { display: flex; align-items: center; gap: 2px; margin-bottom: 1px; padding-inline-end: var(--sidebar-action-inset); border-radius: var(--radius-s); }
+.view-line:hover { background: var(--hover); }
+.view-line:has(> .view-row[aria-current='page']) { background: var(--selected); }
+.view-row { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; min-height: 30px; padding: 0 8px; color: var(--text); background: none; border: 0; border-radius: var(--radius-s); font: inherit; font-size: var(--text-m); text-align: left; cursor: pointer; }
+.view-row:focus-visible { outline-offset: -2px; }
+.view-row .name { flex: 1; min-width: 0; }
+.view-row .count { flex: none; color: var(--hidden); font-size: var(--text-s); font-variant-numeric: tabular-nums; }
+.view-row .count.to-review { color: var(--muted); }
+
+/* ---------- Prüfliste (NEU, pruefliste/01) ---------- */
+.review-list { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; border: 1px solid var(--line); border-radius: var(--radius-m); overflow: hidden; }
+.review-list li + li { border-top: 1px solid var(--line); }
+.review-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(150px, auto) 96px 16px; align-items: center; gap: 4px 16px;
+  width: 100%; padding: 9px 14px; font: inherit; color: inherit; text-align: left; background: transparent; border: 0; cursor: pointer;
+}
+.review-row:hover { background: var(--hover); }
+.review-row:hover .go { color: var(--accent); transform: translateX(2px); }
+.review-row .what { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.review-row .where { display: flex; gap: 8px; min-width: 0; color: var(--muted); font-size: var(--text-s); }
+.review-row .where .feat { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.review-row .title { overflow: hidden; font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
+.review-row .title .num { margin-right: 4px; color: var(--muted); font-family: var(--mono); font-size: var(--text-s); font-weight: 400; }
+.review-row .proof { color: var(--muted); font-size: var(--text-s); text-align: end; white-space: nowrap; }
+.review-row .waits { color: var(--muted); font-size: var(--text-s); font-variant-numeric: tabular-nums; text-align: end; white-space: nowrap; }
+.review-tabs { display: flex; flex: none; gap: 24px; padding: 0 var(--page-inline); border-bottom: 1px solid var(--line); overflow-x: auto; }
+.review-tabs button { display: flex; gap: 8px; align-items: baseline; white-space: nowrap; padding: 10px 0; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--muted); cursor: pointer; font: inherit; font-weight: 550; }
+.review-tabs button:hover { color: var(--text); }
+.review-tabs [aria-current] { color: var(--text); border-color: var(--accent); }
+.review-tabs :is(.amount, .delta) { font: 550 var(--text-s)/1.4 var(--sans); font-variant-numeric: tabular-nums; }
+.guided > header { border-bottom: 1px solid var(--line); }
+.guided > .body { padding-top: clamp(18px, 5vh, 60px); }
+.guide-sheet { width: min(100%, 790px); margin-inline: auto; padding-bottom: 16px; }
+.guide-position { font-size: var(--text-m); color: var(--muted); gap: 14px; }
+.guide-position b { color: var(--text); }
+.guide-nav { margin-left: auto; gap: 4px; }
+.guide-nav .button { min-height: 30px; padding: 6px; }
+.guide-meter { display: flex; gap: 4px; margin: 8px 0 24px; }
+.guide-meter span { flex: 1; background: var(--line-strong); height: 5px; border-radius: var(--radius-s); }
+.guide-meter .confirmed { background: var(--green); }
+.guide-meter .seen { background: var(--muted); }
+.guide-meter .flag { background: var(--red); }
+.guide-meter .here { background: var(--accent); }
+.guide-sheet h2 { font-size: var(--text-l); line-height: 1.45; margin: 0 0 16px; overflow-wrap: anywhere; }
+.guide-sheet h2:focus { outline: none; }
+.guide-facts { margin: 0; display: grid; grid-template-columns: max-content minmax(0,1fr); align-items: baseline; gap: 14px 22px; background: var(--surface); padding: 18px; border: 1px solid var(--line); border-radius: var(--radius-m); }
+.guide-facts dt { color: var(--muted); font-size: var(--text-m); }
+.guide-facts dd { margin: 0; line-height: 1.55; overflow-wrap: anywhere; white-space: pre-wrap; }
+.guide-evidence { margin: 14px 0 22px; }
+.guide-tools { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:12px; }
+.guide-tools .button { min-height:28px; padding:4px 8px; }
+.guide-actions { border-top: 1px solid var(--line); padding-top: 16px; }
+.guide-actions .primary { margin-left: auto; }
+
+.prSection,.prThread,.prCommits{margin:18px 0;overflow-wrap:anywhere;max-width:70ch}
+.prSection p,.prThread p{margin:6px 0 8px;white-space:pre-wrap}
+.prSection h3,.prStep{margin:0 0 8px}
+.prSection .flat{padding-inline:4px;color:#b7ceff}
+.prSection .diff{margin-bottom:6px;background:#1a2331;color:#ebeff5;display:block;padding:12px}
+.prThread{border-block:1px solid #2b333e;padding:14px 0;scroll-margin-block:24px}
+.prThread:focus{outline:2px solid #b7ceff;outline-offset:3px}
+.prCheck{justify-content:space-between;margin:6px 0 10px}
+.prCheck span+span,.prLog{color:#a4afbf}
+.prLog{list-style:none;padding:0;margin:12px 0;overflow-wrap:anywhere}
+.prLog li{padding:6px 0;border-top:1px solid #2b333e}
+.prCommits summary{cursor:pointer;color:#b7ceff;padding:6px 0}
+
+body{overflow-wrap:anywhere}
+.app-view{flex:1;min-height:0}
+.title-bar{flex:none}
+.workflow{min-width:0}
+.workflow-page>.body{scroll-padding:14px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+svg{width:16px;height:16px;flex:none;vertical-align:-3px}
+code,.num{font:var(--text-s)/1.5 var(--mono);color:var(--muted)}
+small,.dim,.tag{font-size:var(--text-s);color:var(--muted)}
+.tag.wait{color:var(--text);font-weight:600}
+input,textarea,select{max-width:100%;caret-color:var(--accent)}
+.button{white-space:normal;text-align:left}
+.row,.prFlow,.guide-position,.guide-actions,.prHead,.prCheck,.crumbs{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.right{margin-left:auto}
+h1:focus,h2:focus{outline:none}
+h3{font-size:14px;margin:0 0 6px}
+.view-line .view-row:not(button){cursor:default}
+.view-line:hover:not(:has(button)){background:none}
+.count-action{font-size:12px;background:none;border:none;color:var(--muted);padding:4px 6px;cursor:pointer}
+.count-action:hover{color:var(--text);text-decoration:underline}
+.view-line .add{margin-left:auto;padding:2px;display:grid;place-items:center;width:26px;height:26px}
+.filters{margin-bottom:14px}
+.workflow .filters .search{padding-right:60px}
+.filters .button,.section-head .button,.crumbs .button{min-height:28px;padding:3px 8px;font-size:12px}
+.filters select{font-size:13px}
+.section-head .chev{display:flex}
+.section-head svg{width:14px}
+.review-list{container-type:inline-size}
+.review-row:focus-visible{outline-offset:-3px}
+.review-row .go{color:var(--hidden)}
+.review-row[aria-current=true]{background:var(--selected)}
+.review-row .what{padding-left:calc(20px * var(--depth))}
+.review-row .where{overflow:hidden;white-space:nowrap;align-items:baseline}
+.review-row .where code{overflow:hidden;text-overflow:ellipsis}
+.review-row .title svg{color:var(--muted);margin-right:6px}
+.review-row .proof{white-space:normal}
+.split{display:grid;grid-template-columns:minmax(0,1fr) 230px;gap:24px}
+.split>*{min-width:0}
+.wide{grid-template-columns:minmax(274px,30%) minmax(0,1fr);align-items:start}
+.wide>section+section{padding-left:22px;border-left:1px solid var(--line)}
+.wide .filters{gap:6px}
+.wide .filters select{width:100%}
+.wide .section+.section{margin-top:16px}
+.wide .prContent{grid-template-columns:1fr}
+.wide .prHead h2{font-size:var(--text-l);margin:0}
+.crumbs{font-size:13px;color:var(--muted);width:100%}
+.crumbs .button:first-child{margin-left:-8px}
+.crumbs .goGuide{color:var(--accent)}
+.review-tabs{padding:0;margin:6px 0 0}
+.review-tabs button{outline-offset:-2px}
+.prHead{justify-content:space-between;align-items:flex-start}
+.heading h1 .num{font:inherit;font-weight:500}
+.prHead h1{flex:1;min-width:min(100%,260px)}
+.prFlow{margin:0 0 4px}
+.meta{margin-top:5px}
+.prContent .box,.guide-sheet .box{padding:0;margin:18px 0}
+.box p{margin:2px 0 12px}
+.prContent .box{border-left:1px solid var(--line);padding-left:20px}
+.prSection .diff{white-space:pre-wrap;overflow-wrap:anywhere;font-family:var(--mono)}
+.prSection .diff.added{background:var(--diff-added-bg);color:var(--green)}
+.prSection .diff.removed{background:var(--diff-removed-bg);color:var(--red)}
+.prSection .diff+.diff{margin-top:-6px}
+.guide-sheet p{max-width:72ch}
+.guide-sheet .guide-facts{margin:12px 0 16px}
+.guide-sheet .guide-facts dd{white-space:normal}
+.guide-sheet .guide-position{gap:14px}
+.guide-actions{margin-top:22px}
+.guide-sheet details{margin-top:16px}
+summary{cursor:pointer;color:var(--muted);font-size:13px}
+.guide-sheet .prThread{margin:10px 0}
+.guide-sheet .prSection{max-width:none}
+.guide-sheet .prCheck{border-bottom:1px solid var(--line);padding:8px 0}
+.notice{font-size:13px;margin:0 0 12px}
+.empty{padding:24px 0}
+.modal-dialog{padding:0 16px 16px}
+.modal-dialog h2{font-size:16px;margin:0 -16px 16px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.modal-dialog .row:last-child{padding:12px 16px;border-top:1px solid var(--line);margin:18px -16px -16px;justify-content:flex-end}
+.modal-dialog .row:last-child .right{margin-left:0}
+.modal-dialog label{display:block;margin:10px 0 5px}
+.modal-dialog input[type=text],textarea{width:100%}
+.modal-dialog [role=alert]{color:var(--red)}
+.modal-dialog .box{margin:14px 0;padding:12px;background:var(--inset);border:1px solid var(--line);border-radius:var(--radius-m)}
+#proto{position:relative}
+.switch{position:absolute;top:34px;right:0;z-index:5;display:grid;background:var(--surface);padding:6px;border:1px solid var(--line-strong);border-radius:7px;width:232px}
+.switch[hidden]{display:none}
+.switch button{justify-content:flex-start;font-size:13px}
+.switch .active{background:var(--selected);color:var(--text)}
+.switch small{padding:8px}
+@container(max-width:630px){
+ .review-row{grid-template-columns:minmax(0,1fr) 16px;gap:2px 6px;padding:9px 10px}
+ .review-row .proof{grid-row:2;text-align:left;padding-left:calc(20px * var(--depth))}
+ .review-row .go{grid-column:2;grid-row:1/3}
+ .review-row .waits{display:none}
+ .review-row .where{gap:4px}
+}
+@container workflow (max-width:720px){
+ .prContent{grid-template-columns:1fr;gap:0}
+ .prContent .box{padding-left:0;border-left:0}
+ .guide-facts{grid-template-columns:1fr;gap:5px;padding:12px}
+ .review-tabs{gap:14px}
+ .workflow-page h1{font-size:var(--text-l)}
+ .guided>.body{padding-top:18px}
+ .guide-actions .button{flex:auto}
+}
+@media(max-width:960px){.app-view{grid-template-columns:1fr}.side{display:none}}
+@media(max-width:640px),(max-height:560px){
+ .app-frame{height:auto;min-height:100vh}
+ .workflow-page{--page-inline:14px;--page-top:16px}
+ .workflow-page>header,.workflow-page>.body{scrollbar-gutter:auto}
+ .workflow-page>.body{overflow:visible}
+ .title-bar{padding:0 8px}
+}
+/* Der aktuelle Prüfpunkt bleibt im Mittelpunkt, die übrigen lassen sich nachlesen. */
+.guided>.body{padding-top:clamp(16px,3.8vh,40px)}
+.guide-meter{margin-bottom:6px}
+.guide-overview{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin-bottom:24px}
+.guide-overview button,.guide-current{
+ display:flex;align-items:center;text-align:left;gap:6px;min-width:0;flex-wrap:wrap;
+ font-size:13px;padding:4px 4px 4px 0;color:var(--muted);background:none;border:0;border-radius:4px
+}
+.guide-overview button{cursor:pointer}
+.guide-overview button:hover,.guide-overview button[aria-expanded=true]{background:var(--hover);color:var(--text)}
+.guide-overview button svg{width:12px}
+.guide-overview button[aria-expanded=true] svg{transform:rotate(90deg)}
+.guide-overview .peek{grid-column:1/-1;padding:0 12px 6px;border-bottom:1px solid var(--line);font-size:13px}
+.guide-overview .guide-current{font-weight:650;color:var(--text)}
+.cells{display:inline-grid;grid-template-columns:repeat(3,minmax(0,1fr));width:min(100%,324px);vertical-align:middle}
+.cells span{padding:5px 8px;border:1px solid var(--line-strong);background:var(--inset);font-size:13px}
+.cells span+span{border-left:0}
+.cells .company{grid-column:span 2}
+.cells .wrong{background:var(--red-bg);color:var(--red)}
+.sample{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.guide-sheet .sample small{white-space:nowrap}
+.wide .prFlow{margin:12px 0}
+.wide .review-tabs{gap:14px}
+.wide .prContent .box{border:0;border-top:1px solid var(--line);padding:16px 0;margin-top:0}
+.workflow-page>.body{min-width:0}
+.guide-sheet .diff-toggle{margin:8px 0 16px}
+.guide-facts code{color:var(--text);font-size:13px}
+.guide-actions>span{font-size:13px;color:var(--muted)}
+.guide-position,.guide-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.guide-sheet .guide-tools{margin-bottom:0}
+@container workflow (max-width:580px){
+ .guide-overview{display:flex;flex-direction:column}
+ .guide-overview button,.guide-current{padding:4px 0}
+ .guide-overview .peek{padding:0 0 6px}
+ .guide-overview{margin-bottom:16px}
+ .guide-actions .button.primary{margin-left:0}
+}
+</style>
+<body class="app-frame">
+<header class="title-bar"><span class="folder">Minimap</span><span class="spacer"></span>
+<div id="proto"><button class="button quiet proto-toggle" id="toggle" aria-expanded="false" aria-controls="variants" onclick="toggleProto()">Prototyp</button>
+<div class="switch" id="variants" hidden></div></div></header>
+<div id="app" class="app-view"></div><dialog class="modal-dialog workflow-dialog" id="modal"></dialog><div class="sr" id="announce" role="status"></div>
+<script>
+const $=id=>document.getElementById(id), modal=$('modal')
+const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+const labels=['A · Liste','B · Geteilte Ansicht','C · Prüfablauf']
+let v=Math.max(0,['A','B','C'].indexOf(new URLSearchParams(location.search).get('variant')))
+function pr(n,title,branch,base='main',state='Entwurf'){
+ return {n,title,branch,base,state,log:['Entwurf erstellt'],comments:[],checks:false,github:false,clean:false,commits:state==='Entwurf'?0:2}
+}
+const data=[pr(42,'CSV-Export','csv-export','main','In Prüfung'),pr(41,'Session-Layout','session-layout','main','Freigegeben'),pr(40,'Datenmodell','model'),pr(43,'API','api','model'),pr(44,'Tabellenansicht','table','api'),pr(39,'Druckvorschau','print','main','Zusammengeführt')]
+let p=data[0], detail=false,tab=0,expanded=true,filter='Alle',notice='',pending=null
+p.log.push('Zwei Commits zur Prüfung eingereicht')
+const btn=(label,action,style='',off=false)=>`<button class="button ${style==='flat'?'quiet':style}" onclick="${action}" ${off?'disabled':''}>${label}</button>`
+const done=x=>['Zusammengeführt','Geschlossen'].includes(x.state)
+const icon=name=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${{
+ plus:'M12 5v14M5 12h14',back:'M19 12H5m7-7-7 7 7 7',check:'m5 12 4 4L19 6',branch:'M6 3v12m0 0a3 3 0 1 0 .01 0M18 9a3 3 0 1 0-.01 0M6 15c0-6 12 0 12-6',chevron:'m9 6 6 6-6 6',pr:'M5 8a2.5 2.5 0 1 0-.01 0M5 8v8m0 0a2.5 2.5 0 1 0 .01 0M19 16a2.5 2.5 0 1 0 .01 0M19 16V9q0-4-4-4h-3m3-3-3 3 3 3',message:'M4 4h16v13H9l-5 4Z',search:'M18 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0m-2 5 5 5',stack:'m3 7 9-4 9 4-9 4zM3 12l9 4 9-4M3 17l9 4 9-4',turn:'M5 4v9q0 3 3 3h11m-4-4 4 4-4 4'
+ }[name]}"/></svg>`
+const needs=x=>!done(x)&&(blocked(x)||['In Prüfung','Bereit zur Prüfung','Änderungen angefordert'].includes(x.state))
+const status=x=>{
+ const stop=blocked(x)&&!done(x)
+ const tone=stop||x.state==='Änderungen angefordert'?'wait':x.state==='In Prüfung'?'running':x.state==='Freigegeben'?'ready':''
+ return `<span class="tag ${tone}">${x.state}${stop?' · Blockiert':''}</span>`
+}
+const title=x=>`<span class="num">#${x.n}</span> ${esc(x.title)}`
+const branch=x=>`<code>${esc(x.branch)} → ${esc(x.base)}</code>`
+const narrow=matchMedia('(max-width: 990px)')
+const splitView=()=>v===1&&!narrow.matches
+let recent=[42,41,40],query='',returnTo=null
+function remember(x){recent=[x.n,...recent.filter(id=>id!==x.n)].slice(0,3);query='';expanded=true}
+function cycle(d){
+ v=(v+d+3)%3
+ const url=new URL(location.href);url.searchParams.set('variant','ABC'[v]);history.replaceState(null,'',url)
+ if(v===2){
+  const rows=data.filter(matches)
+  if(rows.length&&!rows.includes(p)){p=rows[0];tab=0}
+  detail=!!rows.length
+ }
+ toggleProto(false);draw(detail?'prTitle':'pageTitle')
+}
+onkeydown=e=>{
+ if(e.key==='Escape'&&!$('variants').hidden){toggleProto(false);$('toggle').focus();return}
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='f'&&$('query')&&!modal.open){e.preventDefault();$('query').select();return}
+ if(modal.open||e.altKey||e.ctrlKey||e.metaKey||e.target.matches('input,textarea,select,[contenteditable]'))return;if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();cycle(e.key==='ArrowLeft'?-1:1)}}
+function depth(x,seen=[]){
+ const parent=data.find(y=>y.branch===x.base&&!done(y))
+ return parent&&!seen.includes(parent)?1+depth(parent,[...seen,x]):0
+}
+function matches(x){
+ return (filter==='Alle'||(filter==='Zuletzt geöffnet'?recent.includes(x.n):filter==='Offen'?!done(x):filter==='Zu prüfen'?needs(x):x.state===filter))&&
+ [x.title,x.branch,x.base,'#'+x.n].some(t=>t.toLowerCase().includes(query.trim().toLowerCase()))&&
+ (expanded||filter!=='Alle'||query||!depth(x))
+}
+function openPR(n,fromRecent=false){
+ p=data.find(x=>x.n===n);detail=true;tab=0;notice=''
+ if(fromRecent){filter='Alle';query='';expanded=true}
+ recent=[n,...recent.filter(id=>id!==n)].slice(0,3)
+ draw('prTitle')
+}
+function goList(reset=false){
+ collapsed.clear();if(reset){filter='Alle';query=''}
+ detail=false;notice='';draw(reset?'pageTitle':'item'+p.n)
+}
+function changeFilter(next,text=''){
+ collapsed.clear();filter=next;query=text;notice='';detail=false
+ const typing=document.activeElement.id==='query'
+ draw(typing?'query':'filter');$('announce').textContent=data.filter(matches).length+' Treffer'
+}
+const collapsed=new Set()
+function fold(key){
+ if(collapsed.has(key))collapsed.delete(key)
+ else collapsed.add(key)
+ draw('fold'+key)
+}
+function list(rows){
+ const options=['Alle','Offen','Zu prüfen','Entwurf','Bereit zur Prüfung','In Prüfung','Änderungen angefordert','Freigegeben','Zusammengeführt','Geschlossen','Zuletzt geöffnet']
+ const controls=`<div class="filters"><label class="search-field"><input class="search" id="query" type="search" aria-label="PR suchen" placeholder="Pull Requests suchen" oninput="changeFilter(filter,this.value)"><kbd>Strg+F</kbd></label>
+ <select id="filter" aria-label="Status" onchange="changeFilter(this.value,query)">${options.map(s=>`<option value="${s}" ${s===filter?'selected':''}>${s==='Alle'?'Alle Status':s}</option>`).join('')}</select>
+ ${filter==='Alle'&&!query?`<button id="stack" class="button quiet" aria-expanded="${expanded}" onclick="expanded=!expanded;draw()">${expanded?'Stapel zuklappen':'Stapel öffnen'}</button>`:btn('Filter löschen',"changeFilter('Alle');$('query').focus()",'quiet')}</div>`
+ if(!rows.length)return controls+'<div class="empty"><h3>Keine Treffer</h3><span class="dim">Suche oder Status anpassen.</span></div>'
+ const group=(key,label,items)=>{
+  if(!items.length)return ''
+  const open=!collapsed.has(key)||filter!=='Alle'||!!query
+  const head=`${label} <span class="count">${items.length}</span>`
+  return `<section class="section"><div class="section-head"><h2>${filter==='Alle'&&!query&&!splitView()?`<button class="section-toggle" id="fold${key}" aria-expanded="${open}" onclick="fold('${key}')"><span class="chev">${icon('chevron')}</span>${head}</button>`:head}</h2>
+  ${key==='review'&&!splitView()?btn('Geführt prüfen '+icon('chevron'),'guideStart('+items[0].n+')','right'):''}</div>
+  ${open?'<ul class="review-list">'+items.map(itemRow).join('')+'</ul>':''}</section>`
+ }
+ if(query||filter!=='Alle'||splitView())return controls+group('results',query?'Treffer':filter==='Alle'?'Pull Requests':filter,rows)
+ return controls+group('review','Zu prüfen',rows.filter(needs))+group('open','Weitere offene Pull Requests',rows.filter(x=>!needs(x)&&!done(x)))+group('done','Abgeschlossen',rows.filter(done))
+}
+function itemRow(x){
+ const level=depth(x),selected=splitView()&&x===p
+ return `<li><button id="item${x.n}" class="review-row item" aria-current="${selected}" onclick="openPR(${x.n})" style="--depth:${level}">
+ <span class="what"><span class="title">${level?icon('turn'):''}${title(x)}</span><span class="where">${branch(x)}${x.comments.length?' · '+x.comments.length+(x.comments.length===1?' Kommentar':' Kommentare'):''}</span></span>
+ <span class="proof">${status(x)}</span><span class="waits">${x.commits} ${x.commits===1?'Commit':'Commits'}</span><span class="go">${icon('chevron')}</span></button></li>`
+}
+function toggleProto(open=$('variants').hidden){
+ $('variants').hidden=!open
+ $('toggle').setAttribute('aria-expanded',String(open))
+ if(open)$('view'+v).focus()
+}
+document.addEventListener('click',e=>{if(!e.target.closest('#proto'))toggleProto(false)})
+function guideStart(n){
+ if(v===2){openPR(n);return}
+ openPR(n)
+ cycle(2-v)
+}
+function show(html){
+ if(!modal.open)returnTo=document.activeElement
+ modal.innerHTML=html;const heading=modal.querySelector('h2')
+ if(heading){heading.id='dialogTitle';modal.setAttribute('aria-labelledby',heading.id)}
+ if(!modal.open)modal.showModal()
+ else modal.querySelector('input,textarea,select,button')?.focus()
+}
+function closeBox(){if(modal.open)modal.close();draw();returnTo=null}
+modal.oncancel=()=>{returnTo=null}
+function eventLog(msg){
+ p.log.push(msg)
+ if(v===2&&detail&&p.state==='Bereit zur Prüfung')p.state='In Prüfung'
+ if(splitView()&&!matches(p)){filter='Alle';query='';expanded=true}
+ closeBox();$('announce').textContent=msg;if(v===2&&detail){$('guideTitle')?.focus();document.querySelector('.body').scrollTop=0;window.scrollTo(0,0)}
+}
+function create(feature=true){
+ show(`<h2>${feature?'Neues Feature':'Neuer Pull Request'}</h2>
+ <form onsubmit="event.preventDefault();start(${feature})" novalidate>
+ <label for="name">Titel</label><input id="name" type="text" required autofocus aria-describedby="nameError" value="Jahresbericht" oninput="suggestBranch()">
+ <small id="nameError" role="alert" class="amber"></small>
+ ${feature?'<label><input id="wt" type="checkbox" checked onchange="toggleSource()"> Neuen Worktree anlegen</label><label><input id="draft" type="checkbox" checked onchange="toggleSource()"> PR als Entwurf eröffnen</label><label><input id="session" type="checkbox" checked> Session starten</label>':''}
+ <div id="sourceFields"><label for="source">Quellbranch</label><input id="source" type="text" required aria-describedby="sourceError" oninput="this.dataset.edited=1;fieldError(this,\'\')">
+ <small id="sourceError" role="alert" class="amber"></small>
+ <p class="row">Zielbranch <code>main</code></p></div>
+ <label id="simulate" class="dim"><input id="fail" type="checkbox"> Speicherfehler simulieren</label>
+ <div class="row"><button type="button" class="button quiet" onclick="closeBox()">Abbrechen</button><button class="button primary right" type="submit">${feature?'Feature anlegen':'Entwurf anlegen'}</button></div></form>`)
+ suggestBranch()
+ $('name').select()
+}
+function fieldError(field,message){
+ $(field.id+'Error').textContent=message
+ field.setAttribute('aria-invalid',String(!!message))
+}
+function toggleSource(){
+ $('sourceFields').hidden=$('source').disabled=!$('draft').checked&&!$('wt').checked
+ $('simulate').hidden=!$('draft').checked
+}
+function suggestBranch(){
+ fieldError($('name'),'')
+ if($('source').dataset.edited)return
+ const slug=$('name').value.toLowerCase().replaceAll('ß','ss').normalize('NFD').replace(/\p{M}/gu,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')
+ $('source').value=slug?'minimap/'+slug+'/feature':''
+ fieldError($('source'),'')
+}
+function branchProblem(b){
+ if(!b)return 'Gib einen Quellbranch ein.'
+ if(b==='main')return 'main ist das Ziel. Wähle einen anderen Quellbranch.'
+ if(/(^-|^\.|\/\.|\.\.|\/\/|\/$|\.$|\.lock(\/|$)|@\{|[\s~^:?*\[\\])/.test(b))return 'Wähle einen gültigen Branchnamen, zum Beispiel bericht/export.'
+ const existing=data.find(x=>x.branch===b&&!done(x))
+ return existing?'PR #'+existing.n+' nutzt diesen Branch bereits. Wähle einen freien Branch.':''
+}
+function start(feature){
+ const b=$('source').value.trim(),name=$('name').value.trim(),draft=!feature||$('draft').checked,wt=feature&&$('wt').checked
+ const problem=draft||wt?branchProblem(b):''
+ fieldError($('name'),name?'':'Gib einen Titel ein.')
+ fieldError($('source'),problem)
+ if(!name||problem)return $(name?'source':'name').focus()
+ pending={b,name,wt,session:feature&&$('session').checked,feature}
+ if(draft&&$('fail').checked){
+  show(`<h2>Entwurf nicht gespeichert</h2><p>${esc(name)}<br>${branch({branch:b,base:'main'})}</p>
+  <p>${feature?(wt?'Feature und Worktree bleiben erhalten.':'Das Feature bleibt erhalten.'):'Deine Eingaben bleiben beim erneuten Versuch erhalten.'}</p>
+  <div class="row">${feature?btn('Ohne PR fortfahren','finish(false)'):btn('Abbrechen','closeBox()')}${btn('Erneut versuchen','finish(true)','primary right')}</div>`)
+  return modal.querySelector('.primary').focus()
+ }
+ finish(draft)
+}
+function finish(draft){
+ const {b,name,wt,session,feature}=pending
+ notice=[feature?'Feature „'+esc(name)+'“ angelegt':'',wt?'Worktree angelegt':'',draft?'PR als Entwurf eröffnet':'',session?'Session gestartet':''].filter(Boolean).join(' · ')
+ if(draft){
+  p=pr(Math.max(...data.map(x=>x.n))+1,name,b)
+  p.feature=feature
+  p.wt=wt
+  data.unshift(p)
+  remember(p)
+  tab=0
+  detail=true
+  filter='Alle'
+ }
+ pending=null
+ closeBox()
+ if(draft)$('prTitle')?.focus()
+}
+function context(){
+ return `<section class="box"><h3>Verknüpfungen</h3>
+ <small>Feature</small><p>${p.feature===false?'Ohne Feature':esc(p.title)}</p>
+ <small>Worktree</small><p>${p.clean?'Aufgeräumt':p.wt===false?'Nicht verknüpft':'<code>'+esc(p.branch)+'</code>'}</p>
+ <small>Reviewer</small><p>Luis · Review-Agent</p>
+ <small>GitHub</small><p>${p.github?'Nordlicht · #'+p.github:'Nicht verbunden'}</p>
+ ${btn(p.github?'Verbindung trennen':'GitHub verbinden','github()')}</section>`
+}
+function github(){
+ if(p.github){p.github=false;return eventLog('GitHub getrennt')}
+ show(`<h2>GitHub verbinden</h2>
+ <p>Beispielprojekt Nordlicht<br>${branch(p)}</p>
+ ${btn('Bestehenden PR #128 verknüpfen','connect(false)')}
+ <section class="box"><h3>Neuen PR veröffentlichen</h3>
+ <small>Titel</small><p>${esc(p.title)}</p>
+ <small>Beschreibung</small><p>${esc(description(p))}</p>
+ <small>Interne Notizen und Reviews bleiben lokal.</small></section>
+ ${!p.commits?'<p class="amber">Erstelle vor der Veröffentlichung den ersten Commit.</p>':''}
+ <div class="row">${btn('Abbrechen','closeBox()','flat')}${btn('Auf GitHub veröffentlichen','connect(true)','primary right',!p.commits)}</div>`)
+}
+function connect(pub){
+ p.github=pub?129+p.n:128
+ eventLog(pub?'Auf GitHub als #'+p.github+' veröffentlicht':'Mit GitHub #128 verknüpft')
+}
+function description(x){
+ return x.description||({42:'Gefilterte Tabellenzeilen als CSV herunterladen.',41:'Sessions im Workspace nebeneinander anordnen.',40:'Tabellen und Spalten gemeinsam modellieren.',43:'Tabellendaten über die API bereitstellen.',44:'Tabellen aus der API anzeigen.',39:'Seitenumbrüche vor dem Drucken prüfen.'})[x.n]||'Keine Beschreibung'
+}
+function note(line,request=false){
+ show(`<h2>${request?'Änderungen anfordern · #'+p.n:line?'src/export.ts · Zeile 18':'Kommentar zu #'+p.n}</h2>
+ <label for="note">${request?'Was soll sich ändern?':'Kommentar'}</label><textarea id="note" rows="4" autofocus aria-describedby="noteError" oninput="if(this.value.trim()){$('noteError').textContent='';this.removeAttribute('aria-invalid')}" placeholder="Was möchtest du anmerken?"></textarea>
+ <p id="noteError" role="alert"></p>
+ <label><input id="blocking" type="checkbox" ${request?'checked disabled':''}> Blockiert den Merge${p.state==='Freigegeben'?' und hebt die Freigabe auf':''}</label>
+ <div class="row">${btn('Abbrechen','closeBox()','flat')}${btn(request?'Änderungen anfordern':'Kommentieren','saveNote('+line+')','primary right')}</div>`)
+}
+function saveNote(line){
+ const text=$('note').value.trim(),block=$('blocking').checked
+ if(!text){
+  $('noteError').textContent='Gib einen Kommentar ein.'
+  $('note').setAttribute('aria-invalid','true')
+  return $('note').focus()
+ }
+ p.comments.push({text:(line?'Zeile 18 · ':'')+text,block,at:p.commits})
+ if(block&&p.state!=='Entwurf'){p.state='Änderungen angefordert';p.step=1}
+ eventLog(block?'Luis hat Änderungen angefordert':'Luis hat kommentiert')
+}
+function agent(){
+ if(p.n!==42||p.quoted){p.agentAt=p.commits;return eventLog('Agenten-Review · Keine offenen Befunde für Commit '+p.commits)}
+ p.comments.push({agent:true,csv:true,at:p.commits,text:'Review-Agent · Zeile 18: Werte mit Komma benötigen Anführungszeichen.',block:true})
+ p.state='Änderungen angefordert'
+ p.step=1
+ tab=0
+ eventLog('Agenten-Review abgeschlossen · 1 Befund')
+}
+function fix(i){
+ if($('fixText')&&!$('fixText').value.trim()){$('fixError').textContent='Beschreibe zuerst die Änderung.';return $('fixText').focus()}
+ if(p.comments[i].csv)p.quoted=true
+ if($('fixText'))p.log.push($('fixText').value.trim())
+ p.step=1
+ p.comments[i].resolved=true
+ p.commits++
+ p.checks=false
+ p.state=blocked()?'Änderungen angefordert':v===2?'In Prüfung':'Bereit zur Prüfung'
+ eventLog(blocked()?'Korrektur committet · Weitere Diskussionen offen':'Korrektur committet · Prüfung erneut angefordert')
+}
+function discussion(){
+
+ return p.comments.map((c,i)=>{
+  const label=c.csv?'Korrektur ansehen':'Korrektur dokumentieren'
+  return `<article class="prThread" id="thread${i}" tabindex="-1"><strong>${c.resolved?'Erledigt':c.block?'Blockierend':'Kommentar'}</strong>
+  <p>${esc(c.text)}</p>${!c.resolved&&!done(p)?btn(label,'previewFix('+i+')'):''}</article>`
+ }).join('')
+}
+function blocked(x=p){return x.comments.some(c=>c.block&&!c.resolved)}
+function review(){
+ if(done(p))return ''
+ if(blocked())return btn('Offene Diskussion anzeigen','jumpToThread()','primary')
+ if(!p.commits)return btn('Ersten Commit simulieren',"p.commits=1;eventLog('Erster Commit')",'primary')
+ if(p.state==='Entwurf')return btn('Review anfordern',"p.state='Bereit zur Prüfung';p.step=1;eventLog('Review angefordert')",'primary')
+ if(p.state==='Bereit zur Prüfung')return btn('Review starten',"p.state='In Prüfung';eventLog('Review gestartet')",'primary')
+ if(p.state==='Freigegeben')return ''
+ if(p.n===42&&!p.quoted)return btn('CSV-Fehler prüfen','guideStart('+p.n+')','primary')
+ if(!p.checks)return btn('Review fortsetzen','guideStart('+p.n+')','primary')
+ return btn('Zur Freigabe','p.step=3;guideStart('+p.n+')','primary')
+}
+function changes(){
+ if(p.n!==42)return p.commits?'<div class="prSection"><h3>Änderungen im Beispiel</h3>'+commitsView()+'</div>':'<p class="prSection dim">Noch keine Änderungen</p>'
+ return p.commits?`<div class="prSection"><h3>src/export.ts</h3><code class="diff">18 + return rows.map(${p.quoted?'quoteCell':'String'}).join(',')</code>
+ ${done(p)?'':btn(icon('message')+' Zeile 18 kommentieren','note(true)','flat')}</div>`:'<p class="prSection dim">Noch keine Änderungen</p>'
+}
+function checks(){
+ const result=p.checks?'Erfolgreich':done(p)?'Nicht erfasst':'Ausstehend'
+ return `<div class="prSection"><h3>Lokale Checks</h3>
+ ${['Typprüfung','Unit-Tests'].map(name=>`<div class="prCheck"><span>${name}</span><span>${result}</span></div>`).join('')}
+ ${!p.checks&&!done(p)&&!(v===2&&stage()===2)?p.commits?btn('Checks ausführen',"p.checks=true;eventLog('Beide Checks erfolgreich')",p.state==='Freigegeben'&&!blocked()?'primary':''):'<small>Checks sind ab dem ersten Commit verfügbar.</small>':''}</div>`
+}
+function strategyHelp(method){
+ return method==='Squash'?'Fasst alle Änderungen in einem neuen Commit zusammen.':'Behält die einzelnen Commits bei und fügt einen Merge-Commit hinzu.'
+}
+function merge(){
+ show(`<h2>Merge bestätigen</h2><p>${title(p)}</p><p>${branch(p)}</p><p>${p.commits===1?'1 Commit':p.commits+' Commits'} · Keine Konflikte · Lokal</p>
+ <label for="strategy">Merge-Strategie</label><select id="strategy" aria-describedby="strategyHelp" onchange="$('strategyHelp').textContent=strategyHelp(this.value)"><option>Squash</option><option>Merge-Commit</option></select>
+ <p id="strategyHelp" aria-live="polite">${strategyHelp('Squash')}</p>
+ <div class="row">${btn('Abbrechen','closeBox()','flat')}${btn('Zusammenführen','mergeNow()','primary right')}</div>`)
+}
+function mergeNow(){p.state='Zusammengeführt';tab=0;eventLog($('strategy').value+' nach '+p.base+' bestätigt')}
+function actions(){
+ if(p.state==='Zusammengeführt'){
+  const child=data.find(x=>x.base===p.branch&&!done(x))
+  if(child)return `<small>#${child.n} benötigt diesen Branch. Aufräumen gesperrt.</small>`+btn('Zielwechsel für #'+child.n+' prüfen','retarget('+child.n+')','primary')
+  return p.clean?'<small>Worktree aufgeräumt · Verlauf erhalten</small>':p.wt===false?'':btn('Worktree aufräumen',"p.clean=true;eventLog('Worktree aufgeräumt')")
+ }
+ if(done(p))return ''
+ if(blocked())return '<small>Merge durch Diskussion blockiert</small>'
+ if(p.state!=='Freigegeben')return v===2?'<small>Merge nach Freigabe und erfolgreichen Checks möglich</small>':''
+ if(!p.checks)return v===2||tab===3?'':btn('Checks anzeigen','switchView(3)','primary')
+ return btn('Merge-Vorschau','merge()','primary')
+}
+function retarget(n){
+ show(`<h2>Folge-PR #${n}</h2><p>Neues Ziel <code>${esc(p.base)}</code>. Der bisherige Branch bleibt erhalten. In diesem Beispiel muss der Folgebranch neu aufgebaut werden.</p>${btn('Abbrechen','closeBox()')} ${btn('Rebase prüfen','rebase('+n+')')}`)
+}
+function rebase(n){show(`<h2>Rebase separat bestätigen</h2><p>Die Commit-IDs von #${n} ändern sich. Die bisherige Freigabe verfällt.</p>${btn('Abbrechen','closeBox()')} ${btn('Rebase und Zielwechsel bestätigen','moveChild('+n+')','primary')}`)}
+function moveChild(n){let x=data.find(a=>a.n===n);x.base=p.base;x.state='Entwurf';x.checks=false;x.step=1;x.log.push('Ziel geändert');eventLog('Folge-PR #'+n+' umgehängt')}
+function historyBox(){return `<div class="prSection"><h3>Verlauf</h3><ol class="prLog">${p.log.map(s=>'<li>'+esc(s)+'</li>').join('')}</ol></div>`}
+function switchView(i){
+ tab=i
+ draw()
+ $('prNav'+i)?.focus()
+}
+function jumpToThread(){
+ if(v!==2&&tab!==0&&tab!==1)switchView(0)
+ const target=$('thread'+p.comments.findIndex(c=>c.block&&!c.resolved))
+ target?.focus()
+ target?.scrollIntoView({block:'center'})
+}
+function commitsView(){
+ return p.commits?`<ol class="prLog">${Array.from({length:p.commits},(_,i)=>'<li>Commit '+(i+1)+' · '+(i===0?'Grundlage':i===1?'Umsetzung':'Feedback')+'</li>').join('')}</ol>`:'<p class="dim">Noch keine Commits</p>'
+}
+function stage(){
+ if(done(p))return 5
+ if(blocked())return 1
+ if(p.state==='Freigegeben')return 4
+ if(!p.commits||p.state==='Entwurf')return 0
+ return p.step||1
+}
+function goStep(step){
+ p.step=step
+ if(p.state==='Bereit zur Prüfung')p.state='In Prüfung'
+ draw('guideTitle')
+}
+function togglePeek(el){
+ const opening=el.getAttribute('aria-expanded')==='false'
+ for(const toggle of document.querySelectorAll('.guide-overview button[aria-controls]')){
+  const show=toggle===el&&opening
+  toggle.setAttribute('aria-expanded',String(show))
+  $(toggle.getAttribute('aria-controls')).hidden=!show
+ }
+}
+function guideFrame(index,question,content,buttons){
+ const reviewing=index>=1&&index<=3
+ const states=[
+  blocked()?'Korrektur offen':index===1?'In Prüfung':index===0?'Ausstehend':'Geprüft',
+  p.checks?'Erfolgreich':done(p)?'Nicht erfasst':'Ausstehend',
+  index>=4?'Freigegeben':index===3?'Bereit':'Offen'
+ ]
+ const names=['Änderung','Lokale Checks','Freigabe']
+ const previews=[
+  example()+(index>1&&index<4?btn('Änderung erneut prüfen','goStep(1)','quiet'):''),
+  `<p>Typprüfung und Unit-Tests · ${states[1]}</p>${!p.checks?'<p>Die Checks prüfen den aktuellen Commit. Nach einer Korrektur müssen sie erneut laufen.</p>':''}`,
+  `<p>${index>=4?'Die Freigabe wurde erteilt.':'Du kannst freigeben, sobald die Änderung geprüft ist, alle blockierenden Diskussionen erledigt sind und die Checks bestanden wurden.'} Der Merge wird separat bestätigt.</p>`
+ ]
+ const entries=names.map((name,n)=>{
+  const current=index===n+1
+  const head=`<span>${n+1}. ${name}</span><small>· ${states[n]}</small>`
+  return current?`<div class="guide-current" aria-current="step">${head}</div>`:
+   `<button aria-expanded="false" aria-controls="peek${n}" onclick="togglePeek(this)">${head}${icon('chevron')}</button>`
+ }).join('')
+ return `<article class="guide-sheet">
+ <div class="guide-position"><b>${reviewing?'Schritt '+index+' von 3':index===0?'Entwurf':index===4?'Prüfung abgeschlossen':'Zusammengeführt'}</b><span>${reviewing?'Du prüfst PR #'+p.n:''}</span><span class="right">${p.commits} ${p.commits===1?'Commit':'Commits'}</span></div>
+ <div class="guide-meter" aria-hidden="true">${[1,2,3].map(i=>`<span class="${i===index?'here':i<index?'seen':''}"></span>`).join('')}</div>
+ <div class="guide-overview" role="group" aria-label="Prüfschritte">${entries}${previews.map((text,n)=>'<div id="peek'+n+'" class="peek" hidden>'+text+'</div>').join('')}</div>
+ <h2 tabindex="-1" id="guideTitle">${question}</h2>${content}
+ <div class="guide-actions">${buttons}</div>
+ <details><summary>Diskussion, Verlauf und Verknüpfungen</summary>${discussion()}${historyBox()}${commitsView()}${context()}</details></article>`
+}
+function example(){
+ if(p.n!==42)return `<dl class="guide-facts"><dt>Auftrag</dt><dd>${esc(description(p))}</dd><dt>Prüfstand</dt><dd>${branch(p)}</dd></dl>`
+ const sample=right=>`<dd class="sample"><span class="cells">${right?'<span class="company">Meyer, GmbH</span>':'<span class="wrong">Meyer</span><span class="wrong">GmbH</span>'}<span>Berlin</span></span><small>${right?2:3} Spalten</small></dd>`
+ return `<dl class="guide-facts"><dt>Auftrag</dt><dd>Firma und Ort als CSV exportieren. Der Firmenname darf ein Komma enthalten.</dd>
+ <dt>Erwartet</dt>${sample(true)}
+ <dt>Exportiert</dt>${sample(p.quoted)}</dl>`
+}
+function guide(){
+ const i=stage(),first=p.comments.findIndex(c=>c.block&&!c.resolved)
+ const back=step=>btn(icon('back')+' Zurück','goStep('+step+')')
+ if(i===5)return guideFrame(i,'PR #'+p.n+' wurde zusammengeführt',`<p>Die Änderung ist in <code>${esc(p.base)}</code>. Der Review-Verlauf bleibt erhalten.</p>`,actions()+btn('Zur PR-Liste','goList()','right'))
+ if(i===0)return guideFrame(i,p.commits?'Review für den Entwurf anfordern':'Der Entwurf hat noch keine Änderungen',`<p>${esc(description(p))}</p><p>${p.commits?'Fordere ein Review für diesen Stand an.':'Du brauchst mindestens einen Commit, um Änderungen zu vergleichen.'}</p>`,review())
+ if(i===4)return guideFrame(i,'PR #'+p.n+' ist freigegeben',`<p>Die Änderung ist freigegeben. Der Zielbranch <code>${esc(p.base)}</code> ist noch unverändert.</p>${p.checks?'<p>Beide lokalen Checks sind erfolgreich. Prüfe vor dem Merge die Strategie und das Ziel.</p>':checks()}`,btn('Zur PR-Liste','goList()')+actions())
+ if(first>=0){
+  const c=p.comments[first]
+  const proposed=c.csv&&!p.quoted
+  return guideFrame(i,'Was muss vor der Freigabe korrigiert werden?',`<p>${c.agent?'Der Review-Agent hat einen Fehler gefunden.':'Du hast eine Änderung angefordert.'} Die Freigabe wartet auf diese Korrektur.</p>
+   <dl class="guide-facts"><dt>Befund</dt><dd>${esc(c.text)}</dd><dt>Stand</dt><dd>Commit ${c.at} · ${branch(p)}</dd></dl>
+   <p>${proposed?'Vergleiche den Vorschlag, bevor du den neuen Commit im Prototyp simulierst.':'Dokumentiere die Korrektur, sobald du sie vorgenommen hast.'}</p>`,btn('Später prüfen','goList()')+btn(proposed?'Korrektur ansehen':'Korrektur dokumentieren','previewFix('+first+')','primary'))
+ }
+ if(i===1){
+  const verified=p.agentAt===p.commits
+  const support=verified?'<p role="status">Der Agent hat diesen Stand geprüft und keine offenen Befunde gemeldet.</p>':btn('Agenten-Review starten','agent()')
+  const mismatch=p.n===42&&!p.quoted
+  return guideFrame(i,p.n===42?'Bleibt „Meyer, GmbH“ beim Export in einer Zelle?':'Erfüllt die Änderung den Auftrag?',
+   `${p.quoted?'<p>Die Korrektur ist im neuen Commit. Vergleiche das Ergebnis erneut.</p>':''}
+   ${example()}<details class="diff-toggle"><summary>Codeänderung ansehen und kommentieren</summary>${changes()}</details><div class="guide-tools">${support}${btn('Kommentieren','note(false)','quiet')}</div>
+   ${p.comments.some(c=>!c.resolved)?discussion():''}`,
+   mismatch?'<span>Das Komma trennt den Firmennamen in zwei Spalten.</span>'+btn('Korrektur anfordern','requestCorrection()','primary'):btn('Änderungen anfordern','note(false,true)')+btn('Weiter zu den Checks','goStep(2)','primary'))
+ }
+ if(i===2)return guideFrame(i,'Besteht die Änderung die lokalen Checks?',
+  `<p>Prüfe den aktuellen Stand von <code>${esc(p.branch)}</code>. Beide Checks müssen vor dem Merge erfolgreich sein.</p>${checks()}`,
+  back(1)+(p.checks?btn('Weiter zur Entscheidung','goStep(3)','primary'):btn('Checks ausführen',"p.checks=true;eventLog('Beide Checks erfolgreich')",'primary')))
+ return guideFrame(3,'Möchtest du PR #'+p.n+' freigeben?',
+  `<dl class="guide-facts"><dt>Änderung</dt><dd>${esc(description(p))}</dd><dt>Ziel</dt><dd>${branch(p)}</dd><dt>Review</dt><dd>Keine blockierenden Diskussionen</dd><dt>Checks</dt><dd>Typprüfung und Unit-Tests erfolgreich</dd></dl>
+  <p>Du entscheidest über die Freigabe. Erst ein separat bestätigter Merge ändert den Zielbranch.</p>`,
+  back(2)+btn('Änderungen anfordern','note(false,true)')+btn('PR freigeben',"p.state='Freigegeben';eventLog('Luis hat freigegeben')",'primary'))
+}
+function requestCorrection(){
+ p.comments.push({text:'Ein Komma im Firmennamen erzeugt eine dritte Spalte. Bitte das Feld in Anführungszeichen setzen.',block:true,csv:true,at:p.commits})
+ p.state='Änderungen angefordert'
+ eventLog('Luis hat die CSV-Korrektur angefordert')
+}
+function previewFix(i){
+ const c=p.comments[i]
+ const csv=c.csv&&!p.quoted
+ show(`<h2>Korrektur prüfen</h2><p>${esc(c.text)}</p>${csv?
+ '<dl class="guide-facts"><dt>Vorher</dt><dd><code>Meyer, GmbH,Berlin</code> · 3 Spalten</dd><dt>Vorschlag</dt><dd><code>"Meyer, GmbH",Berlin</code> · 2 Spalten</dd></dl><p>Die Funktion <code>quoteCell</code> setzt Felder mit Komma in Anführungszeichen.</p>':
+ '<label for="fixText">Welche Änderung hast du vorgenommen?</label><textarea rows="3" id="fixText" required></textarea><small role="alert" id="fixError"></small>'}
+ <p>Der Prototyp simuliert einen neuen Commit und erledigt diesen Befund. Du prüfst die Änderung danach erneut.</p>
+ <div class="row">${btn('Abbrechen','closeBox()','quiet')}${btn('Korrektur übernehmen','fix('+i+')','primary')}</div>`)
+}
+function page(){
+ const top=`<div class="prHead"><h2 id="prTitle" tabindex="-1">${title(p)}</h2>${status(p)}</div>${branch(p)}`
+ const summary=`<div class="prSection"><h3>Beschreibung</h3><p>${esc(description(p))}</p>${done(p)?'':btn(icon('message')+' Kommentieren','note(false)','flat')}</div>`
+ const views=[summary+discussion()+historyBox(),changes()+discussion(),commitsView(),checks()]
+ return (splitView()?top+'<div class="prFlow">'+review()+actions()+'</div>':'')+`<nav class="review-tabs" aria-label="Pull Request #${p.n}">${['Übersicht','Änderungen','Commits','Checks'].map((s,i)=>`<button id="prNav${i}" onclick="switchView(${i})" ${tab===i?'aria-current="page"':''}>${s}${i===2?'<span class="amount">'+p.commits+'</span>':''}</button>`).join('')}</nav>
+ <div class="split prContent"><section>${views[tab]}</section><section>${context()}</section></div>`
+}
+function sideNav(count){
+ const other=(title,total)=>`<div class="view-line"><span class="view-row"><span class="name">${title}</span><span class="count">${total}</span></span></div>`
+ return `<aside class="side"><nav class="views" aria-label="Ansichten">
+ ${other('Workspace',2)}${other('Alle Sessions',5)}
+ <div class="view-line"><span class="view-row"><span class="name">Feature Backlog</span></span><button class="count-action add" aria-label="Neues Feature" title="Neues Feature" onclick="create()">${icon('plus')}</button></div>
+ <div class="view-line"><button class="view-row" aria-current="page" onclick="goList(true)"><span class="name">Pull Requests</span></button>
+ ${count?`<button class="count-action" onclick="changeFilter('Zu prüfen')">${count} zu prüfen</button>`:''}</div>
+ ${other('Workflows','')}${other('Inbox','')}</nav></aside>`
+}
+function pageHead(single){
+ if(!single)return `<header><div class="title-row"><div class="heading"><h1 id="pageTitle" tabindex="-1">Pull Requests</h1>
+ <p class="meta"><code>.minimap/pull-requests/</code> · ${data.length} Pull Requests · ${data.filter(x=>!done(x)).length} offen</p></div>
+ <div class="actions">${btn(icon('plus')+' Neues Feature','create()','quiet')}${btn(icon('plus')+' Neuer PR','create(false)')}</div></div></header>`
+ return `<header><div class="crumbs">${btn(icon('back')+' Alle Pull Requests','goList()','quiet')}<span>/</span>${esc(p.title)}
+ <span class="right">${v===2?'Geführte Prüfung':''}</span>${v===2?btn('Detailansicht','cycle(-2)','quiet'):btn('Geführt prüfen '+icon('chevron'),'cycle(2)','quiet goGuide')}</div>
+ <div class="title-row"><div class="heading"><h1 tabindex="-1" id="prTitle">${title(p)}</h1>
+ <p class="meta">${status(p)} · ${branch(p)}</p></div>
+ ${v===2?'':'<div class="actions">'+review()+actions()+'</div>'}</div></header>`
+}
+function draw(target){
+ const prev=returnTo||document.activeElement,key=prev?.getAttribute('onclick'),caret=prev?.selectionStart
+ const wide=splitView(),rows=data.filter(matches)
+ if(filter==='Zuletzt geöffnet')rows.sort((a,b)=>recent.indexOf(a.n)-recent.indexOf(b.n))
+ if(wide&&rows.length&&!rows.includes(p)){p=rows[0];tab=0}
+ const single=!wide&&detail
+ if(single&&v===2&&p.state==='Bereit zur Prüfung')p.state='In Prüfung'
+ const scroll=document.querySelector('.body')?.scrollTop||0
+ $('variants').innerHTML=labels.map((s,i)=>`<button id="view${i}" aria-pressed="${v===i}" class="button quiet ${v===i?'active':''}" onclick="cycle(${i}-v)">${s}</button>`).join('')+
+ '<small>Beispieldaten · Wechsel mit den Pfeiltasten</small>'+btn('Zurücksetzen','location.reload()','quiet')
+ const content=wide?'<div class="split wide"><section>'+list(rows)+'</section><section>'+(rows.length?page():'')+'</section></div>':single?v===2?guide():page():list(rows)
+ $('app').innerHTML=sideNav(data.filter(needs).length)+`<main class="workflow"><div class="workflow-page ${single?'with-back':''} ${single&&v===2?'guided':''}">
+ ${pageHead(single)}<div class="body">${notice?'<p role="status" class="notice">'+notice+'</p>':''}${content}</div></div></main>`
+ if($('query'))$('query').value=query
+ if(!target)document.querySelector('.body').scrollTop=scroll
+ let dest=target?$(target):$(prev?.id)||[...document.querySelectorAll('#app button')].find(el=>key&&el.getAttribute('onclick')===key&&!el.disabled)
+ if(!dest||dest.disabled||dest.closest('[hidden]'))dest=$('guideTitle')||$('prTitle')||$('pageTitle')
+ if(prev!==document.body||target)dest?.focus()
+ if((target==='guideTitle'||target==='prTitle')&&!wide){document.querySelector('.body').scrollTop=0;window.scrollTo(0,0)}
+ if(dest?.id==='query'&&caret!=null)dest.setSelectionRange(caret,caret)
+}
+narrow.onchange=()=>draw()
+detail=v===2
+draw()
+</script></body></html>

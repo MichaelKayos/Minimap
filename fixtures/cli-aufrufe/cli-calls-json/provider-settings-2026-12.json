@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "defaults": {
+    "primary": { "instanceId": "claude", "kind": "terminal" },
+    "remember": false,
+    "direct": true,
+    "disabled": []
+  },
+  "file": "C:\\Users\\alice\\AppData\\Roaming\\npm\\codex.exe"
+}

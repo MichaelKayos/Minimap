@@ -17,7 +17,7 @@ export interface DeleteOps {
   log: Pick<Logger, 'error'>
 }
 
-/** Gescheitert, mit dem Grund des Ports als Daten (technik/164); die Oberfläche übersetzt ihn. */
+/** Gescheitert, mit dem Grund des Ports als Daten (reliability/09); die Oberfläche übersetzt ihn. */
 const failed = (entry: EntryPath, refused: Refused & { leftAs?: string | undefined }): DeleteOutcome => ({
   path: entry,
   result: 'failed',

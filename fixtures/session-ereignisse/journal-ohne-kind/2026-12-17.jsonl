@@ -1,0 +1,4 @@
+{"name":"environment.opened","id":"l5h1c2:1","at":1797494400000,"payload":{"environment":"/home/nutzer/projekt"}}
+{"name":"session.status-changed","id":"l5h1c2:2","at":1797494460000,"payload":{"sessionId":"7c1d2e3f","status":"running"}}
+{"name":"session.ended","id":"l5h1c2:3","at":1797494520000,"payload":{"sessionId":"7c1d2e3f"}}
+{"name":"session.ended","id":"l5h1c2:4","at":1797494580000,"payload":{"sessionId":"7c1d2e3f","kind":"irgendwas"}}

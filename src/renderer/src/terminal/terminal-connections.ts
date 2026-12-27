@@ -32,7 +32,8 @@ export function terminalConnections() {
     close(event: TerminalConnection): void {
       if (current(event)) active.delete(event.sessionId)
     },
-    end(event: TerminalExit, now: number): ConnectionEnd {
+    /** Das Ende des Terminals einer Session (`terminal.exit` mit `sessionId`). */
+    end(event: TerminalConnection & Pick<TerminalExit, 'exit' | 'stopping'>, now: number): ConnectionEnd {
       if (!firstEnd(event)) return 'ignore'
       const { sessionId, exit, stopping } = event
       if (stopping) return 'stopped'

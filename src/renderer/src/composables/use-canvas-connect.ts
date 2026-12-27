@@ -5,15 +5,14 @@ import type {
   EdgeReconnectStartEvent,
   VueFlowInstance
 } from '@xyflow/vue'
-import { addEdge } from '../../../shared/canvas/edit'
-import type { CanvasDoc, Side } from '../../../shared/canvas/model'
+import type { Side } from '../../../shared/canvas/model'
 import { createConnector, type ConnectAction } from '../canvas/connect'
-import { flowNodeIdOf, measuredBox, reconnectEdge, sideAt } from '../canvas/interaction'
+import { flowNodeIdOf, measuredBox, sideAt } from '../canvas/interaction'
 import { useDomEvent } from './use-dom-event'
 
 interface CanvasConnectDeps {
   editable: () => boolean
-  apply: (change: (doc: CanvasDoc) => CanvasDoc) => void
+  connect: (action: ConnectAction) => void
   /** Die Fläche, in der die Knoten liegen. */
   surface: () => HTMLElement | undefined
   flow: Pick<VueFlowInstance, 'getInternalNode' | 'screenToFlowPosition'>
@@ -23,17 +22,10 @@ interface CanvasConnectDeps {
  * Kanten einer Canvas ziehen und umhängen (`canvas/connect.ts`). Wie in
  * Obsidian zählt der Knoten unter dem Zeiger, nicht nur ein naher Anschluss.
  */
-export function useCanvasConnect({ editable, apply, surface, flow }: CanvasConnectDeps) {
+export function useCanvasConnect({ editable, connect, surface, flow }: CanvasConnectDeps) {
   const connector = createConnector(editable)
   function perform(action: ConnectAction | undefined): void {
-    if (!action) return
-    if (action.kind === 'connect') {
-      const { fromNode, fromSide, toNode, toSide } = action
-      apply((d) => addEdge(d, { fromNode, fromSide, toNode, toSide }).doc)
-    } else {
-      // Ein eigener Schritt: id und alle Felder der Kante bleiben.
-      apply((d) => reconnectEdge(d, action.edge, action.end, action.node, action.side))
-    }
+    if (action) connect(action)
   }
 
   /**

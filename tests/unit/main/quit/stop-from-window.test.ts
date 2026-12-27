@@ -1,6 +1,6 @@
-import type { Page } from '@src/main/ports/page'
+import type { WindowConnection as Page } from '@src/main/ports/connection'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { createWindowScopes } from '@src/main/page/window-scope'
+import { createConnectionScopes } from '@src/main/page/connection-scope'
 import { checkedAttachId, claudeCli } from '@src/main/adapters/claude-cli'
 import type { Failure } from '@src/shared/failure'
 import { useLanguage } from '@src/shared/i18n/current'
@@ -12,13 +12,15 @@ import { fakePtyPort } from '../../../fakes/pty'
 import { showNotice } from '@src/main/page/window-notice'
 import type { SessionId } from '@src/shared/brands'
 import { sid } from '@tests/fakes/session-id'
+import { fakePage } from '@tests/fakes/connection'
+import { cliCallsOn } from '@tests/fakes/cli-calls'
 
 /** Jede Attrappe einer Seite bekommt ihre eigene `id`: Besitz gilt nach der `id`. */
 let lastPageId = 0
 const pageId = (): number => ++lastPageId
 
 /** Die Bereiche der Fenster, wie der Zusammenbau sie reicht. */
-const scopes = createWindowScopes(vi.fn())
+const scopes = createConnectionScopes(vi.fn())
 
 vi.mock('electron', () => ({ BrowserWindow: { fromWebContents: () => null } }))
 /** Die Rückfrage ersetzt der Test; `stopFromWindow` bekommt sie wie vom Zusammenbau. */
@@ -31,18 +33,18 @@ const closeTerminal = vi.fn<(sessionId: SessionId) => Promise<Failure | undefine
 const hasTerminalWork = vi.fn<(sessionId: SessionId) => boolean>()
 
 const id = sid('window-session')
-const owner = { id: pageId(), isDestroyed: () => false } as Page
+const owner = { ...fakePage(pageId()), isClosed: () => false } as Page
 const background: ListedNow = { location: 'background', attachId: checkedAttachId('1234abcd') }
 
 /** Der Dialog des Systems; Meldungen gehen hier an das Fenster (`showNotice` ist ersetzt). */
 const dialog = { message: vi.fn(async () => 0) }
 
 /** Beide Wege unabhängig vom System, auf dem der Test läuft. */
-function dependencies(host: 'win32' | 'darwin') {
+function dependencies(host: 'win32' | 'darwin' | 'linux') {
   const platform = { id: host, runClaude: vi.fn(async () => ({ stdout: '', stderr: '', exitCode: 0 })) }
   return {
     platform,
-    cli: claudeCli(platform),
+    cli: claudeCli(cliCallsOn(platform)),
     listedNow: vi.fn(async (_id: SessionId): Promise<ListedNow | undefined> => background),
     listedAfresh: vi.fn(async (_id: SessionId): Promise<ListedNow | undefined> => background),
     continuationOf: vi.fn(async (_id: SessionId): Promise<SessionId | undefined> => undefined),
@@ -204,6 +206,42 @@ describe('Beenden aus einem Fenster', () => {
     vi.mocked(askStop).mockResolvedValue(false)
     await expect(stopFromWindow(deps, id, 'Entwurf', owner, vi.fn())).resolves.toEqual({ ok: true, stopped: false })
     expect(askStop).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('Beenden-Frage bei offenem Terminal je System (testing/64)', () => {
+  beforeEach(() => {
+    vi.resetAllMocks()
+    useLanguage('de')
+  })
+
+  it.each(['darwin', 'linux'] as const)(
+    '%s: beendet eine ruhende Session mit offenem Terminal ohne Rückfrage',
+    async (host) => {
+      const deps = dependencies(host)
+      vi.mocked(hasTerminalWork).mockReturnValue(true)
+
+      await expect(stopFromWindow(deps, id, 'Entwurf', owner, vi.fn())).resolves.toEqual({ ok: true, stopped: true })
+      expect(askStop).not.toHaveBeenCalled()
+      expect(deps.listedNow).toHaveBeenCalledExactlyOnceWith(id)
+      expect(deps.platform.runClaude).toHaveBeenCalledExactlyOnceWith(['stop', '1234abcd'], { timing: 'stop' })
+    }
+  )
+
+  it('win32: fragt bei einer ruhenden Session mit offenem Terminal vor dem Trennen nach', async () => {
+    const deps = dependencies('win32')
+    vi.mocked(hasTerminalWork).mockReturnValue(true)
+    vi.mocked(askStop).mockResolvedValue(false)
+
+    await expect(stopFromWindow(deps, id, 'Entwurf', owner, vi.fn())).resolves.toEqual({ ok: true, stopped: false })
+    expect(vi.mocked(askStop).mock.calls.map(([, , question]) => question)).toEqual([
+      {
+        message: '„Entwurf“ beenden?',
+        detail: 'Die Terminalverbindung wird getrennt. Die Unterhaltung bleibt erhalten und lässt sich fortsetzen.'
+      }
+    ])
+    expect(closeTerminal).not.toHaveBeenCalled()
+    expect(deps.platform.runClaude).not.toHaveBeenCalled()
   })
 })
 

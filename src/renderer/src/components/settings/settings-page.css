@@ -1,0 +1,414 @@
+/*
+ * Die Seite „Einstellungen“ (app-rahmen/84, Entwurf `einstellungen.css` aus app-rahmen/83): ein Abschnitt zur Zeit,
+ * linierte Zeilen wie in den Inbox-Einstellungen (`SettingsRow.vue`), Gliederung mit Filter in der Seitenleiste
+ * (`SettingsNavigation.vue`). `SettingsPage.vue` lädt die Datei. Darunter die Regeln der Felder in den Abschnitten und
+ * der Listen mit Schaltern (Erweiterungen, MCP-Server).
+ */
+
+/* Die Seite füllt den Hauptbereich; Kopf und Inhalt rollen zusammen. */
+.settings-page {
+  container: settings / inline-size;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  overflow: auto;
+}
+
+.settings-page-inner {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: calc(640px + 2 * var(--page-inline));
+  padding: 24px var(--page-inline) 48px;
+}
+
+/* Vorlagen stellen Liste und Entwurf nebeneinander: Der Inhalt nimmt die Breite des alten Dialogs (F14). Der Aufruf je
+   Anbieter ebenso breit, für lange Aufrufe und JSON-Werte (cli-aufrufe/10, Q20). */
+.settings-page[data-section='workflow-templates'] .settings-page-inner,
+.settings-page[data-section='calls'] .settings-page-inner {
+  max-width: calc(860px + 2 * var(--page-inline));
+}
+
+.settings-page-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin-bottom: 8px;
+}
+
+.settings-page-head h1 {
+  margin: 0;
+  font-size: var(--text-l);
+  font-weight: 700;
+}
+
+/* Der Titel bekommt den Fokus nur als Ansage beim Wechsel; er ist kein Bedienelement. */
+.settings-page-head h1:focus {
+  outline: none;
+}
+
+.settings-page-head .parent {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.settings-page-head .scope {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: var(--text-s);
+}
+
+/* Ohne Gliederung (Seitenleiste eingeklappt, schmales Fenster): Filter und Auswahlfeld über dem Titel. */
+.settings-page-filter.settings-outline {
+  padding: 0 0 8px;
+}
+
+.settings-page-pick {
+  display: block;
+  width: 100%;
+  margin-bottom: 16px;
+}
+
+/* Zwischenüberschrift in einem Abschnitt; mehr Luft darüber als darunter. */
+.settings-page h2 {
+  margin: 28px 0 0;
+  padding: 0 0 8px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  color: var(--text);
+  font-size: var(--text-base);
+  font-weight: 600;
+}
+
+.settings-page h2.with-action {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 4px;
+}
+
+/* Rechts in einer Unterüberschrift: Aktion, dann die Geltung (Entscheidung 16). */
+.settings-page h2 .heading-end {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.settings-page h2 .scope {
+  color: var(--muted);
+  font-size: var(--text-s);
+  font-weight: 400;
+}
+
+/* Ein Zustand neben der Aktion einer Unterüberschrift: „Zurückgesetzt“ (Dokumente, app-rahmen/85). */
+.heading-end > .state {
+  color: var(--muted);
+  font-size: var(--text-s);
+  font-weight: 400;
+}
+
+.settings-page h3 {
+  margin: 24px 0 6px;
+  color: var(--text);
+  font-size: var(--text-base);
+  font-weight: 600;
+}
+
+/* Die Zeile: Beschriftung links, Bedienelement rechts, Linie zur nächsten (`SettingsRow.vue`). */
+.settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 24px;
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+/* Ein Treffer des Filters markiert seine Zeile kurz. */
+.settings-page [data-flash] {
+  background: var(--accent-bg);
+}
+
+.settings-row-label {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.settings-row-scope {
+  color: var(--muted);
+  font-size: var(--text-s);
+}
+
+.settings-row-control {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-shrink: 0;
+  max-width: 60%;
+}
+
+.settings-row-control select {
+  width: 200px;
+  max-width: 100%;
+  margin: 0;
+}
+
+.settings-row-control input[type='number'] {
+  width: 120px;
+}
+
+.settings-row-control .state {
+  color: var(--muted);
+  font-size: var(--text-s);
+}
+
+.settings-row-control .up {
+  transform: rotate(180deg);
+}
+
+/* Ein ungültiger Wert: roter Rahmen, der Bereich als Wort davor; geschrieben wird nichts (Critique Runde 2, F3). */
+.settings-row-control .state.error,
+.heading-end > .state.error {
+  color: var(--red);
+}
+
+.settings-page input[aria-invalid='true'] {
+  border-color: var(--red);
+}
+
+/* Eine abgelehnte Auswahl ebenso, etwa die Vorlage im Abschnitt Autopilot (app-rahmen/89, Q76). */
+.settings-page select[aria-invalid='true'] {
+  border-color: var(--red);
+}
+
+/* Rückfrage in der Zeile beim Abschalten eines Anbieters (Entscheidung 4). */
+.settings-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 6px 0;
+  padding: 10px 12px;
+  background: var(--inset);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-m);
+}
+
+.settings-confirm > span {
+  flex: 1;
+  min-width: 12em;
+}
+
+@container settings (max-width: 520px) {
+  .settings-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .settings-row-control {
+    justify-content: flex-start;
+    max-width: none;
+  }
+
+  /* Ein Haken als einziges Bedienelement (`label`), auch mit seinem Zustandswort davor, bleibt neben seiner
+     Beschriftung; Gruppen mit weiteren Knöpfen (Ribbon) stapeln wie die übrigen, ob ein Bereich ausgeblendet ist
+     oder nicht. */
+  label.settings-row:has(> .settings-row-control > input[type='checkbox']:last-child) {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .settings-row-control select {
+    width: 100%;
+  }
+
+  .settings-page-head .scope {
+    margin-left: 0;
+  }
+}
+
+/* Gliederung in der Seitenleiste: Filter, Gruppen, Unterpunkte der gezeigten Gruppe. */
+.settings-outline {
+  display: grid;
+  gap: 8px;
+  padding: 0 8px 12px;
+}
+
+.settings-outline input[type='search'] {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
+}
+
+.settings-outline ul {
+  display: grid;
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.settings-outline ul ul {
+  margin: 1px 0 4px;
+}
+
+.settings-outline button {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 30px;
+  margin: 0;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: var(--radius-m);
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.settings-outline ul ul button {
+  padding-left: 22px;
+}
+
+.settings-outline button:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.settings-outline button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.settings-outline button[aria-current] {
+  background: var(--selected);
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* Die Gruppe mit gezeigtem Unterpunkt: Text hell, ohne Fläche. */
+.settings-outline button.open {
+  color: var(--text);
+}
+
+.settings-outline button.hit {
+  display: grid;
+  gap: 1px;
+}
+
+.settings-outline .hit-section {
+  color: var(--muted);
+  font-size: var(--text-s);
+  font-weight: 400;
+}
+
+.settings-outline .no-hits {
+  margin: 4px 8px;
+  color: var(--muted);
+}
+
+/* Felder untereinander (`settings-fields`: Erweiterungen, MCP-Server). */
+.settings-page .settings-fields {
+  display: grid;
+  gap: 12px;
+}
+
+.settings-page .settings-fields > label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+/* Ein Hinweis zur Auswahl darüber (aria-describedby), dicht an ihr. */
+.settings-page .field-hint {
+  margin-top: -6px;
+}
+
+.settings-page .settings-fields > label.check {
+  justify-content: flex-start;
+}
+
+.settings-page .settings-fields select {
+  width: min(100%, 190px);
+  margin: 0;
+}
+
+/* Eine Zeile aus Name oder Zustand links und Knöpfen rechts; schmal bricht sie um (MCP-Server: Endpunkt, Im Projekt). */
+.settings-page .settings-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  min-height: 34px;
+}
+
+.settings-page .settings-empty {
+  margin: 0;
+  color: var(--muted);
+}
+
+/*
+ * Eine Liste mit Schalter, Namen, Zustand und Aktionen in Spalten: die Erweiterungen (`SettingsExtensions.vue`) und
+ * die Server der Gruppe „MCP-Server“ (`SettingsMcpServer.vue`). Die Zeilen nehmen die Spalten als subgrid, so stehen
+ * Zustand und Knöpfe aller Zeilen untereinander. Schmal rücken die Aktionen unter den Namen.
+ */
+.settings-page .switch-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  column-gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-block: 1px solid var(--line);
+}
+
+.settings-page .switch-row,
+.settings-page .switch-line {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+
+.settings-page .switch-row + .switch-row {
+  border-top: 1px solid var(--line);
+}
+
+.settings-page .switch-line {
+  align-items: center;
+  row-gap: 4px;
+  min-height: 44px;
+  padding: 4px 0;
+}
+
+@container settings (max-width: 520px) {
+  .settings-page .switch-list {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}
+
+/* Das Zustandswort eines Abschnitts über seinen Zeilen (Workflow › Board, app-rahmen/90); rot nur ein Fehler. */
+.settings-section-state {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: var(--text-s);
+  overflow-wrap: anywhere;
+}
+
+.settings-section-state.error {
+  color: var(--red);
+}

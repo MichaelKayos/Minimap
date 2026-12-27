@@ -23,7 +23,6 @@ const pathOf = (file: TemplateLists['invalid'][number]): string =>
         <code>{{ pathOf(file) }}</code>
       </li>
     </ul>
-    <small>{{ words.invalidHint }}</small>
   </section>
 </template>
 

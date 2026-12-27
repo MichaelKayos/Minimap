@@ -3,7 +3,7 @@ import type { SessionId } from '../../../shared/brands'
 import * as steps from '../sessions/start-steps'
 import { useTerminalTypeahead } from './use-terminal-typeahead'
 
-/** Was der Aufbau von der neuen Session ohne ID braucht (`NewSessionState` in `stores/terminals.ts`). */
+/** Was der Aufbau von der neuen Session ohne ID braucht (`NewSessionState` in `sessions/new-session-state.ts`). */
 interface NewSessionBuild {
   requestId: number
   failure?: unknown

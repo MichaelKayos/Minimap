@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, useTemplateRef } from 'vue'
-import type { AgentProfile, InboxMessage } from '../../../../shared/agent-inbox/model'
+import type { InboxMessage } from '../../../../shared/agent-inbox/model'
+import type { AgentProfile } from '../../../../shared/agent-profiles/model'
 import { INBOX_OWNER, nameOf, profileOf } from '../../agent-inbox/threads'
 import { currentLocale, useMessages } from '../../composables/use-i18n'
 import InboxMessageBody from './InboxMessageBody.vue'
@@ -34,6 +35,8 @@ const element = useTemplateRef('element')
 const failed = ref(false)
 const source = computed(() => '.minimap/chats/' + props.message.threadId + '/' + props.message.id + '.md')
 const sender = computed(() => profileOf(props.message.from, props.profiles))
+// Die Karte einer Entscheidung nennt ihre Priorität selbst.
+const priority = computed(() => (props.message.priority === 'normal' ? undefined : props.message.priority))
 const canRespond = computed(() => props.writable && !['decision_request', 'question'].includes(props.message.kind))
 function answer(forward = false) {
   close()
@@ -128,8 +131,9 @@ function time(timestamp: string): string {
         <span v-if="role" class="role">{{ role }}</span><span class="kind">{{ t.inbox.kinds[message.kind] }}</span
         ><span class="to">{{ recipients }}</span></template
       >
+      <span v-if="priority" class="kind">{{ t.inbox.questions.priority[priority] }}</span>
       <time :datetime="message.createdAt">{{ time(message.createdAt) }}</time>
-      <button v-if="canReply" class="button quiet quick" type="button" @click="emit('respond', message, false)">
+      <button v-if="canReply" class="button quiet quick small" type="button" @click="emit('respond', message, false)">
         {{ words.reply }}
       </button>
       <button
@@ -229,11 +233,6 @@ time {
 .continued {
   padding-top: 0;
   border-top: 0;
-}
-.quick {
-  min-height: 26px;
-  padding: 2px 6px;
-  font-size: var(--text-s);
 }
 .actions {
   border: 1px solid var(--line-strong);

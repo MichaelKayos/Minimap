@@ -1,0 +1,11 @@
+{
+  "args": [
+    "--resume",
+    "22222222-2222-4222-8222-222222222222"
+  ],
+  "env": {
+    "PATH": "/usr/bin",
+    "MINIMAP_WORKTREE": "feat-x",
+    "MINIMAP_PORT_BASE": "4100"
+  }
+}

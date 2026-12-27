@@ -2,8 +2,8 @@ import { flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import WorktreeRemoveEntriesDialog from '@src/renderer/src/components/dialogs/WorktreeRemoveEntriesDialog.vue'
-import { useWorktreesStore } from '@src/renderer/src/stores/worktrees'
-import { git } from '@src/shared/contract/git'
+import { useWorktreeManagementStore } from '@src/renderer/src/stores/worktree-management'
+import { worktrees } from '@src/shared/contract/worktrees'
 import { createFakeApi, type FakeApi } from '@tests/unit/fake-api'
 import { mountWithApp } from '@tests/unit/mount'
 
@@ -27,7 +27,7 @@ async function open(api: FakeApi) {
   const { wrapper } = mountWithApp(WorktreeRemoveEntriesDialog, { props: { onClose }, attach: true, api, pinia })
   mounted = wrapper
   await flushPromises()
-  return { wrapper, onClose, store: useWorktreesStore() }
+  return { wrapper, onClose, store: useWorktreeManagementStore() }
 }
 
 describe('Rückfrage „Eintrag entfernen …“ (Q30)', () => {
@@ -38,8 +38,8 @@ describe('Rückfrage „Eintrag entfernen …“ (Q30)', () => {
 
   function api(listed = entries): FakeApi {
     const fake = createFakeApi()
-    fake.answer(git.removeEntriesPreview, () => ({ ok: true, entries: listed }))
-    fake.answer(git.removeEntries, () => ({ ok: true }))
+    fake.answer(worktrees.removeEntriesPreview, () => ({ ok: true, entries: listed }))
+    fake.answer(worktrees.removeEntries, () => ({ ok: true }))
     return fake
   }
 
@@ -59,14 +59,14 @@ describe('Rückfrage „Eintrag entfernen …“ (Q30)', () => {
     store.removeEntry('/repo.worktrees/board-09')
     await wrapper.get('button.confirm').trigger('click')
     await flushPromises()
-    expect(fake.git.removeEntries).toHaveBeenCalledWith({ paths: entries.map(({ path }) => path) })
+    expect(fake.worktrees.removeEntries).toHaveBeenCalledWith({ paths: entries.map(({ path }) => path) })
     expect(store.removingEntries).toBe(false)
   })
 
   it('solange Git entfernt, dreht sich die Anzeige neben „Wird entfernt …“', async () => {
     const fake = api()
     let finish: (value: { ok: true }) => void = () => {}
-    fake.answer(git.removeEntries, () => new Promise((resolve) => (finish = resolve)))
+    fake.answer(worktrees.removeEntries, () => new Promise((resolve) => (finish = resolve)))
     const { wrapper, store } = await open(fake)
     store.removeEntry('/repo.worktrees/board-09')
     await wrapper.get('button.confirm').trigger('click')
@@ -87,7 +87,7 @@ describe('Rückfrage „Eintrag entfernen …“ (Q30)', () => {
 
   it('haben sich die Einträge geändert, sagt sie das', async () => {
     const fake = api()
-    fake.answer(git.removeEntries, () => ({ ok: false, reason: 'changed' }))
+    fake.answer(worktrees.removeEntries, () => ({ ok: false, reason: 'changed' }))
     const { wrapper } = await open(fake)
     await wrapper.get('button.confirm').trigger('click')
     await flushPromises()

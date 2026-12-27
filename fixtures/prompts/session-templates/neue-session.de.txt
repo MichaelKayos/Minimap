@@ -1,0 +1,3 @@
+Wir arbeiten am Feature „Anmeldung“ in .scratch/anmeldung/. Lies zuerst CLAUDE.md und docs/agents/issue-tracker.md. Die Spezifikation steht in .scratch/anmeldung/spec.md, die Tickets unter .scratch/anmeldung/issues/.
+
+Warte auf meine nächste Nachricht.

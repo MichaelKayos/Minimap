@@ -1,5 +1,5 @@
 /**
- * Port `MenuHost` mit `Menu` von Electron (technik/169): das Menü der App aus
+ * Port `MenuHost` mit `Menu` von Electron (architecture/93): das Menü der App aus
  * `menuTemplate` und Kontextmenüs aus Einträgen. Die Seite eines Klicks sucht
  * `pageOfWindow`, das Fenster einer Seite `browserWindowOf` (`windows.ts`).
  */

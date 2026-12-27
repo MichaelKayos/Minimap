@@ -98,8 +98,16 @@ export function contentOf(content: TemplateContent): TemplateContent {
     entries,
     defaults: entriesOf(content.defaults).filter((entry) => entries.includes(entry)),
     ...(content.target === undefined ? {} : { target: content.target }),
+    ...(content.provider === undefined ? {} : { provider: content.provider }),
+    ...(content.model === undefined ? {} : { model: content.model }),
+    ...(content.agent && { agent: plainAgent(content.agent) }),
     prompt: cleanPrompt(content.prompt)
   }
+}
+function plainAgent(agent: NonNullable<TemplateContent['agent']>) {
+  return agent.mode === 'portable'
+    ? { ...agent, requires: [...agent.requires] }
+    : { ...agent, target: { ...agent.target } }
 }
 
 /** Der Entwurf zu einer Vorlage. Eine eingebaute wird als Datei an `origin` gespeichert. */

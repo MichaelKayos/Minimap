@@ -1,0 +1,15 @@
+[
+  {
+    "launcher": "print",
+    "args": [
+      "--setting-sources",
+      "",
+      "auth",
+      "status",
+      "--json"
+    ],
+    "env": {},
+    "stdin": "",
+    "cwd": "/projekt"
+  }
+]

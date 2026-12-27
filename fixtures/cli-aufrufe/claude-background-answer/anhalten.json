@@ -1,0 +1,12 @@
+[
+  {
+    "launcher": "print",
+    "args": [
+      "stop",
+      "0b2bcfa8"
+    ],
+    "env": {},
+    "stdin": "",
+    "cwd": "/projekt"
+  }
+]

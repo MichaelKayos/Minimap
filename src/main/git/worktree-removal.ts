@@ -24,7 +24,10 @@ import { removeWorktree } from './worktree-remove'
 type DeleteBranchResult = { ok: true } | { ok: false; reason: DeleteBranchReason; gitMessage?: string }
 
 /** Was das Entfernen außer Git braucht: die Reservierung des Ordners gegen Shell-Starts (`worktree-use.ts`). */
-type RemovalSources = CleanUpSources & { reserveCleanup(path: string): Disposable | undefined }
+type RemovalSources = CleanUpSources & {
+  previousWriter?: ((path: string) => Promise<boolean>) | undefined
+  reserveCleanup(path: string): Disposable | undefined
+}
 
 /** Wie ein Entfernen ausging; `uncertain`: Git endete ohne Ergebnis. `pending`: der Plan für den Branch. */
 type Outcome = { ok: true } | { ok: false; reason: string; uncertain?: true; pending?: BranchPlan }
@@ -56,8 +59,9 @@ export function createWorktreeRemoval(
     work: () => Promise<R>
   ): Promise<R | { ok: false; reason: B }> {
     // Nach einem Zeitlimit gilt die gemerkte Reservierung weiter (etwa beim zweiten Verwerfen).
-    const reservation =
-      timedOut.take(environmentPath, path) ?? sources.reserveCleanup((await sources.files.realPath(path)) ?? path)
+    const real = await sources.files.realPath(path)
+    if (real && (await sources.previousWriter?.(real))) return { ok: false, reason: busy }
+    const reservation = timedOut.take(environmentPath, path) ?? sources.reserveCleanup(real ?? path)
     if (!reservation) return { ok: false, reason: busy }
     let held = false
     try {
@@ -115,6 +119,21 @@ export function createWorktreeRemoval(
      * Räumt einen Worktree auf; `activity` sagt, was ihn hält, und beendet
      * freie Sessions, aber nur die bestätigten (`confirmed`, Q38).
      */
+    async cleanUpAutomatic(
+      root: string,
+      path: string,
+      expected: { branch: string; head: string },
+      activity: WorktreeActivity
+    ) {
+      if (timedOut.planOf(root, path) !== undefined) return false
+      const guard = guardOf(root, activity, sources.platform, [])
+      const result = await reserved(root, path, 'running', () =>
+        cleanUpWorktree(root, path, sources, memory, guard, expected)
+      )
+      if (!result.ok && result.reason !== 'branch-kept') return false
+      changed(root)
+      return true
+    },
     async cleanUp(
       environmentPath: string,
       path: string,

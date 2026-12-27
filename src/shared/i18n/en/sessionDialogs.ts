@@ -3,9 +3,102 @@ import type { SessionDialogsMessages } from '../de/sessionDialogs'
 export const sessionDialogs: SessionDialogsMessages = {
   closeDialog: 'Close dialog',
   cancel: 'Cancel',
+  /** Die Rollenwahl in „Neue Session“ und im nativen Team (erweiterungen/26). */
+  agentRole: 'Agent role',
+  noAgentRole: 'No preset role',
+  roleDetails: 'Full role instructions',
   newSession: {
+    unsupportedStudio: 'Studio feedback requires a Claude Code background terminal session.',
+    native: {
+      failed: 'Could not save the agent session.',
+      options: 'Options',
+      kind: 'Session type',
+      native: 'Agent session',
+      terminal: 'Terminal session',
+      newTerminalSession: 'New terminal session',
+      preference: 'Preferred session type',
+      settings: 'Settings',
+      alternative: 'You can choose an agent session under “Session type”.',
+      chooseFolder: 'Choose a working folder',
+      missingFolder: 'This worktree is unavailable. Choose an existing working folder.',
+      folderUnavailable: 'The working folder is unavailable. Check that it still exists and try again.',
+      description: 'The default applies to all windows and folders. You can change it when starting a session.',
+      provider: 'Provider',
+      codex: 'Codex',
+      claude: {
+        name: 'Claude Code',
+        billing:
+          'Claude Code uses the account’s sign-in, whether subscription or API access. Usage is billed to the selected account. Sessions start in read-only mode. You can approve individual file changes in chat and separately enable requests for shell commands.',
+        ready: 'Claude Code is ready.',
+        signingIn: 'Finish signing in through Claude Code and check again.',
+        login: 'Sign in to the account and check again.',
+        missing: 'Install the Claude Code CLI and check again.',
+        incompatible: 'This Claude Code CLI does not support agent sessions. Check for an update.',
+        unavailable: 'Check that Claude Code starts in your terminal and try again.',
+        quota: 'Usage limit reached. Choose another account or wait.'
+      },
+      folder: 'Working folder',
+      model: 'Model',
+      notPermitted: 'Not allowed for this folder',
+      gitRequired: (state: string, minimum: string) => `${state} · requires ${minimum} or later`,
+      ready: 'Signed in',
+      checking: 'Checking connection …',
+      signIn: 'Sign in with browser',
+      signingIn: 'Complete sign-in in your browser',
+      cancel: 'Cancel sign-in',
+      retry: 'Check again',
+      missing: 'Install Codex CLI and check the connection again.',
+      unavailable: 'Codex is unavailable. Check your connection or choose a terminal session.',
+      quota: 'You have reached the Codex usage limit. Check your plan or try again later.',
+      serverConflict: 'The “minimap” entry in .codex/config.toml prevents the start.',
+      noAccess: 'This account does not include Codex access. Sign in with a different account.',
+      expired: 'Your sign-in has expired. Sign in again.',
+      revoked: 'Access was revoked. Sign in again.',
+      login: 'Sign in with a ChatGPT account that includes Codex access.',
+      incompatible:
+        'Codex chat requires Windows x64 and a compatible app-server protocol. Check your installation under Providers → Local diagnostics.',
+      openSession: 'Open session',
+      overviewFailed: 'The session started, but the overview could not load. Try opening the session again.',
+      startFailed: 'Could not start the agent session. Check your connection and try again.',
+      readOnly: 'Read only',
+      busy: 'In use',
+      /** Ein anderer Schreiber hält den Ordner: Der Start wurde abgelehnt. */
+      folderBusy: 'Working folder in use',
+      resumeFailed: 'Could not resume the session. Check your account and working folder.'
+    },
+    ollama: {
+      model: 'Model',
+      think: 'Think',
+      states: {
+        missing: 'Not installed',
+        stopped: 'Not running',
+        empty: 'No models',
+        unreadable: 'Models unreadable',
+        'no-tools': 'No model with tools',
+        ready: 'Ready'
+      },
+      abilities: { tools: 'Tools', chatOnly: 'Chat only', cloud: 'Cloud' },
+      context: (tokens: string) => `Context ${tokens}`,
+      copy: 'Copy',
+      copied: 'Copied',
+      recheck: 'Check again',
+      install: 'ollama.com/download'
+    },
     title: 'New session',
     folder: 'Start folder',
+    chatWorktree: {
+      create: 'Create worktree',
+      creating: 'Creating and preparing the worktree…',
+      stop: 'Stop preparation',
+      back: 'Choose another folder',
+      prepare: 'Retry preparation',
+      approve: 'Approve setup and run',
+      use: 'Use without setup',
+      setup: 'Review these setup commands before allowing them for this project.',
+      failure: 'Check the Worktrees list before retrying. No chat has started.',
+      missing: 'The ticket could not be copied. Check the prompt before starting.',
+      ready: 'Use this worktree'
+    },
     worktree: {
       label: 'Worktree',
       none: 'None',
@@ -25,29 +118,42 @@ export const sessionDialogs: SessionDialogsMessages = {
       switchNamedState: (name, state) => `Worktree ${name} · ${state}`,
       newFailed: (reason) => `No new worktree: ${reason}`,
       noName: 'no free name or location',
-      busy: {
-        title: (name) => `A session is already running in ${name}`,
-        session: 'Session',
-        open: 'Switch to session',
-        here: 'Start here anyway',
-        newWorktree: 'New worktree'
-      }
+      active: (count) => `${count} active`
     },
+    provider: 'Provider',
     model: 'Model',
     effort: 'Effort',
     permissionMode: 'Permission mode',
+    providerStates: {
+      ready: 'ready',
+      checking: 'checking',
+      'signed-out': 'sign-in required',
+      unavailable: 'not installed'
+    },
+    providerHints: {
+      claude: {
+        'signed-out': 'Sign in to Claude Code to start a Claude session.',
+        unavailable: 'Claude Code CLI is not installed. You can still start with another available provider.'
+      },
+      gemini: {
+        'signed-out': 'Run “agy login” in the terminal to start a Gemini session.',
+        unavailable: 'Antigravity CLI (agy) is not installed. You can still start with another available provider.'
+      }
+    },
+    geminiModes: {
+      auto: { name: 'Automatic' },
+      'accept-edits': { name: 'Accept edits' },
+      plan: { name: 'Plan only' }
+    },
     standard: (current) => (current ? `Default (currently ${current})` : 'Default'),
     bypassWarning: 'without any prompts',
     permissionModes: {
-      manual: { name: 'Ask', explanation: 'Asks before every file change and every command.' },
-      acceptEdits: { name: 'Accept edits', explanation: 'Edits files without asking, asks before commands.' },
-      plan: { name: 'Plan only', explanation: 'Reads and proposes, changes nothing.' },
-      auto: { name: 'Automatic', explanation: 'Decides what is safe without asking and asks about risky steps.' },
-      dontAsk: { name: "Don't ask", explanation: 'Never asks. Skips whatever is not allowed beforehand.' },
-      bypassPermissions: {
-        name: 'Allow everything',
-        explanation: 'Does everything without any prompt, risky steps too.'
-      }
+      manual: { name: 'Ask' },
+      acceptEdits: { name: 'Accept edits' },
+      plan: { name: 'Plan only' },
+      auto: { name: 'Automatic' },
+      dontAsk: { name: "Don't ask" },
+      bypassPermissions: { name: 'Allow everything' }
     },
     reset: 'Reset',
     resetHint: 'Forget the remembered choice for quick start',
@@ -55,10 +161,16 @@ export const sessionDialogs: SessionDialogsMessages = {
     prompt: 'First message',
     optional: '(optional)',
     link: 'Link to',
+    workContexts: 'Work context access',
     noLink: 'Nothing',
     linkHits: 'Tickets and features',
     clearLink: 'Remove link',
-    summaryLabels: { model: 'Model', effort: 'Effort', permissionMode: 'Permissions' },
+    summaryLabels: {
+      provider: 'Provider',
+      model: 'Model',
+      effort: 'Effort',
+      permissionMode: 'Permissions'
+    },
     standardShort: 'Default',
     change: 'change',
     collapse: 'collapse',

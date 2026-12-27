@@ -1,0 +1,119 @@
+.studio-interview {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+  container-type: inline-size;
+}
+.actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--line);
+}
+.status {
+  padding: 24px;
+}
+.conversation {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+}
+.started {
+  grid-template-columns: minmax(0, 1.55fr) minmax(270px, 1fr);
+}
+.chat {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  --chat-inset: clamp(16px, 3vw, 48px);
+  padding: 22px var(--chat-inset);
+  min-height: 0;
+  min-width: 0;
+  line-height: 1.55;
+}
+.welcome {
+  align-self: start;
+  margin: clamp(24px, 10vh, 112px) auto 0;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: calc(760px + 2 * var(--chat-inset));
+}
+.history {
+  overflow: auto;
+  min-height: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+  padding: 4px;
+}
+h2 {
+  font-size: var(--text-m);
+}
+small {
+  color: var(--muted);
+}
+.resume button:hover {
+  background: var(--hover);
+}
+.composer {
+  flex: none;
+  padding: 12px;
+  background: var(--composer-background);
+  border: 1px solid var(--composer-edge);
+  border-radius: var(--composer-radius);
+}
+.composer textarea,
+.composer textarea:hover,
+.composer textarea:active,
+.composer textarea:focus,
+.composer textarea:focus-visible {
+  display: block;
+  width: 100%;
+  padding: 4px;
+  resize: none;
+  line-height: 1.55;
+  border: none;
+  background: transparent;
+  outline: none;
+  box-shadow: none;
+  caret-color: currentColor;
+  transition: none;
+}
+.composer div {
+  text-align: right;
+}
+.composer button {
+  background: var(--composer-control);
+  border-color: var(--composer-edge);
+}
+.resume button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  background: none;
+  color: var(--text);
+  cursor: pointer;
+  width: 100%;
+  text-align: left;
+  justify-content: space-between;
+  padding: 8px;
+}
+.resume span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@container (max-width:590px) {
+  .started {
+    display: block;
+  }
+  .started .chat {
+    min-height: 380px;
+    height: 60vh;
+  }
+}

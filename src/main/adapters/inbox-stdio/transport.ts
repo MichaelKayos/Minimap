@@ -1,38 +1,13 @@
 import { Server } from '@modelcontextprotocol/sdk/server/index.js'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js'
-import * as v from 'valibot'
-import { inboxSummary } from './summary'
+import { INBOX_SERVER, inboxReply, type InboxToolDescriptor } from './reply'
 import type { InboxConnection } from '../../ports/inbox-host'
-
-const response = v.union([
-  v.strictObject({ value: v.unknown() }),
-  v.strictObject({
-    reason: v.picklist([
-      'invalid_input',
-      'unsupported_version',
-      'unauthorized',
-      'revoked',
-      'missing',
-      'conflict',
-      'unavailable',
-      'busy',
-      'expired',
-      'limit_reached',
-      'uncertain'
-    ])
-  })
-])
-interface Descriptor {
-  name: string
-  description: string
-  inputSchema: object
-}
 
 // Nur die stdio-Grenze kennt das MCP-SDK. Das Protokoll transportiert weder
 // Identität noch eine administrative Freigabe als Teil des Werkzeugaufrufs.
-export async function serveInbox(connection: InboxConnection, tools: readonly Descriptor[]) {
-  const server = new Server({ name: 'minimap-inbox', version: '2.0.0' }, { capabilities: { tools: {} } })
+export async function serveInbox(connection: InboxConnection, tools: readonly InboxToolDescriptor[]) {
+  const server = new Server(INBOX_SERVER, { capabilities: { tools: {} } })
   server.setRequestHandler(ListToolsRequestSchema, () => ({
     tools: tools.map((tool) => ({
       ...tool,
@@ -41,13 +16,11 @@ export async function serveInbox(connection: InboxConnection, tools: readonly De
   }))
   server.setRequestHandler(CallToolRequestSchema, async ({ params }) => {
     const result = await connection.request({ name: params.name, arguments: params.arguments ?? {} })
-    const parsed = v.safeParse(response, result)
-    const data = parsed.success ? parsed.output : { reason: 'unavailable' }
-    const error = 'reason' in data
+    const reply = inboxReply(result)
     return {
-      isError: error,
-      structuredContent: data,
-      content: [{ type: 'text' as const, text: error ? data.reason : inboxSummary(data.value) }]
+      isError: reply.isError,
+      structuredContent: reply.structured,
+      content: [{ type: 'text' as const, text: reply.text }]
     }
   })
   const closed = new Promise<void>((resolve) => {

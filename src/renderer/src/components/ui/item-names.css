@@ -1,0 +1,20 @@
+/*
+ * Name und Kennung in einer Zeile mit Schalter: eine Erweiterung in der Liste (`ExtensionRow.vue`) und in der Frage
+ * nach Vertrauen (`ExtensionTrustDialog.vue`), ein Server mit seinem Pfad (`McpServerRow.vue`, mcp-server/07).
+ * Eingebunden als `<style scoped src>`.
+ */
+.names {
+  display: grid;
+  min-width: 0;
+}
+
+.name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.meta {
+  color: var(--muted);
+  font: var(--text-s) var(--mono);
+  overflow-wrap: anywhere;
+}

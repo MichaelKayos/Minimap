@@ -17,11 +17,12 @@ const labels = (fields: Partial<EntryMenuOffer>, language: 'de' | 'en' = 'de'): 
     separated ? ['', label] : [label]
   )
 
-describe('Rechtsklick-Menü eines Eintrags, als Daten ohne Electron (technik/169)', () => {
+describe('Rechtsklick-Menü eines Eintrags, als Daten ohne Electron (architecture/93)', () => {
   it('zeigt „Neue Session mit Datei…“ nur, wenn angeboten (Dateien im Explorer), gleich nach „In Session einfügen“', () => {
     expect(labels({ newSession: true })).toEqual([
       'In Session einfügen',
       'Neue Session mit Datei…',
+      'In neuem Tab öffnen',
       'Rechts daneben öffnen',
       'Darunter öffnen',
       'Im Standardprogramm öffnen',
@@ -47,6 +48,7 @@ describe('Rechtsklick-Menü eines Eintrags, als Daten ohne Electron (technik/169
   it('bietet „Terminal hier öffnen“ nur an Ordnern, auch ohne Claude Code (terminal/46)', () => {
     expect(labels({ folder: true, canOpenBeside: false, canStartSession: false })).toEqual([
       'In Session einfügen',
+      'Hier importieren …',
       'Terminal hier öffnen',
       'Rechts daneben öffnen',
       'Darunter öffnen',
@@ -63,6 +65,22 @@ describe('Rechtsklick-Menü eines Eintrags, als Daten ohne Electron (technik/169
     expect(item?.enabled).toBe(true)
     expect(labels({ newSession: true }).join()).not.toContain('Terminal hier öffnen')
     expect(labels({}).join()).not.toContain('Terminal hier öffnen')
+  })
+
+  it('bietet „Neu laden“ nur im Kopfmenü der Vorschau an', () => {
+    expect(labels({ reload: true, canOpenBeside: false })).toEqual([
+      'In Session einfügen',
+      'Neu laden',
+      'Rechts daneben öffnen',
+      'Darunter öffnen',
+      'Im Standardprogramm öffnen',
+      'Im Datei-Explorer zeigen',
+      'Pfad kopieren',
+      '',
+      'Löschen …'
+    ])
+    expect(labels({ reload: true }, 'en')).toContain('Reload')
+    expect(labels({}).join()).not.toContain('Neu laden')
   })
 
   it('nennt die aktive Session, in die eingefügt wird (app-rahmen/39)', () => {
@@ -92,6 +110,7 @@ describe('Rechtsklick-Menü eines Eintrags, als Daten ohne Electron (technik/169
     expect(entryMenuItems(messagesFor('de'), 'win32', offer({ newSession: true }))).toEqual([
       { id: 'entry-insert', label: 'In Session einfügen', enabled: true, separated: false },
       { id: 'entry-new-session', label: 'Neue Session mit Datei…', enabled: true, separated: false },
+      { id: 'entry-new-tab', label: 'In neuem Tab öffnen', enabled: true, separated: false },
       { id: 'entry-beside', label: 'Rechts daneben öffnen', enabled: true, separated: false },
       { id: 'entry-below', label: 'Darunter öffnen', enabled: true, separated: false },
       { id: 'entry-open-default', label: 'Im Standardprogramm öffnen', enabled: true, separated: false },
@@ -107,7 +126,7 @@ describe('Rechtsklick-Menü eines Eintrags, als Daten ohne Electron (technik/169
       'win32',
       offer({ canInsert: false, canOpenBeside: false, canOpenDefault: false })
     )
-    // Jeder Eintrag trägt seine Kennung aus dem Register (technik/140).
+    // Jeder Eintrag trägt seine Kennung aus dem Register (user-interface/05).
     expect(items.map(({ id }) => id)).toEqual([
       'entry-insert',
       'entry-beside',
@@ -118,6 +137,14 @@ describe('Rechtsklick-Menü eines Eintrags, als Daten ohne Electron (technik/169
       'entry-delete'
     ])
     expect(items.map(({ enabled }) => enabled)).toEqual([false, false, false, false, true, true, true])
+  })
+
+  it('bietet „In neuem Tab öffnen“ nur an Dateien im Explorer, die in keinem Feld stehen (app-rahmen/92)', () => {
+    expect(labels({})).toContain('In neuem Tab öffnen')
+    expect(labels({}, 'en')).toContain('Open in new tab')
+    expect(labels({ inPane: true })).not.toContain('In neuem Tab öffnen')
+    expect(labels({ folder: true, canOpenBeside: false })).not.toContain('In neuem Tab öffnen')
+    expect(labels({ reload: true, canOpenBeside: false })).not.toContain('In neuem Tab öffnen')
   })
 
   it('„Rechts daneben öffnen“ und „Darunter öffnen“ haben eigene Kennungen (app-rahmen/38)', () => {

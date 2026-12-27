@@ -1,4 +1,4 @@
-import type { WebContents } from 'electron'
+import type { WindowConnection } from '@src/main/ports/connection'
 import { expect, it, vi } from 'vitest'
 import { Failed } from '@src/shared/failure'
 import { environmentPathIn } from '@src/main/ipc/routes/window'
@@ -8,7 +8,7 @@ vi.mock('@src/main/page/publish', () => ({ publish: vi.fn() }))
 it('wirft „gone“ mit Text aus dem Katalog, wenn das Fenster keinen Ordner zeigt (Feinschliff 17)', () => {
   const thrown = (() => {
     try {
-      environmentPathIn({ environmentOf: () => null })({} as WebContents)
+      environmentPathIn({ environmentOf: () => null })({} as WindowConnection)
     } catch (error) {
       return error
     }

@@ -14,7 +14,18 @@ import type { SetupOrigin } from './worktree-setup'
  * `failed`, `refused`). `cancelled`: abgebrochen (worktree-management/19);
  * Minimap hat den halben Worktree samt Branch wieder entfernt.
  */
-type NewWorktreeReason = 'unavailable' | 'exists' | 'exit' | 'missing' | 'timeout' | 'failed' | 'refused' | 'cancelled'
+export const NEW_WORKTREE_REASONS = [
+  'unavailable',
+  'exists',
+  'exit',
+  'missing',
+  'timeout',
+  'failed',
+  'refused',
+  'cancelled'
+] as const
+
+export type NewWorktreeReason = (typeof NEW_WORKTREE_REASONS)[number]
 
 /**
  * Wie Anlegen scheiterte (worktree-management/17): ein Grund, dazu Git's erste
@@ -51,6 +62,7 @@ export type SetupRunReason = 'missing' | 'timeout' | 'cancelled' | 'failed'
  * Kopieren: `cancelled`; bei einem Befehl: Grund `cancelled`.
  */
 type PrepareFailure =
+  | { step: 'setup'; denied: true }
   | { step: 'copy'; ignored: true }
   | { step: 'copy'; files: string[] }
   | { step: 'copy'; cancelled: true }
@@ -71,7 +83,7 @@ export const preparationCancelled = (result: PrepareResult): boolean =>
  * Session oder ein Terminal hält ihn (`heldAtAll`); `busy` seine Vorbereitung
  * läuft schon; `cancelled` mit „Abbrechen“ beendet.
  */
-export const PREPARE_AGAIN_REASONS = ['unknown', 'missing', 'prepared', 'held', 'busy', 'cancelled'] as const
+export const PREPARE_AGAIN_REASONS = ['unknown', 'missing', 'prepared', 'held', 'busy', 'cancelled', 'denied'] as const
 
 /**
  * Wie „Vorbereiten“ endet: fertig, ein Grund aus `PREPARE_AGAIN_REASONS`, die
@@ -90,6 +102,7 @@ export type PrepareAgainAnswer =
 /** Die Antwort von „Vorbereiten“ aus dem Ergebnis der Vorbereitung, wie sie auch beim Anlegen läuft. */
 export function prepareAgainAnswer(result: PrepareResult): PrepareAgainAnswer {
   if (result.ok) return result
+  if ('denied' in result) return { ok: false, reason: 'denied' }
   if (preparationCancelled(result)) return { ok: false, reason: 'cancelled' }
   if (result.step === 'copy')
     return 'files' in result ? { ok: false, reason: 'copy', files: result.files } : { ok: false, reason: 'copy' }

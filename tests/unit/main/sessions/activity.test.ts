@@ -3,6 +3,7 @@ import { checkedAttachId, claudeCli } from '@src/main/adapters/claude-cli'
 import { STARTING_HOLD_MS, watchActivity } from '@src/main/sessions/activity'
 import { sid } from '@tests/fakes/session-id'
 import type { SessionId } from '@src/shared/brands'
+import { cliCallsOn } from '@tests/fakes/cli-calls'
 
 /** Das Protokoll, das die Sessions sonst reichen. */
 const log = { error: vi.fn(), info: vi.fn() }
@@ -23,7 +24,7 @@ it.each([
   })
 
   watchActivity(
-    { cli: claudeCli({ runClaude }), data: { readHostApp: async () => undefined }, log },
+    { cli: claudeCli(cliCallsOn({ runClaude })), data: { readHostApp: async () => undefined }, log },
     () => true,
     vi.fn(),
     () => false,
@@ -45,7 +46,7 @@ it('plant die nächste Abfrage auch nach einem Wurf außerhalb der Abfrage (A14)
   })
   let wanted: () => boolean = () => true
   watchActivity(
-    { cli: claudeCli({ runClaude }), data: { readHostApp: async () => undefined }, log },
+    { cli: claudeCli(cliCallsOn({ runClaude })), data: { readHostApp: async () => undefined }, log },
     () => wanted(),
     changed,
     () => false,
@@ -66,12 +67,12 @@ it('plant die nächste Abfrage auch nach einem Wurf außerhalb der Abfrage (A14)
   expect(runClaude).toHaveBeenCalledTimes(3)
 })
 
-describe('Abbau (technik/148)', () => {
+describe('Abbau (architecture/81)', () => {
   it('nach dispose ist kein Zeitgeber mehr offen, und es folgt keine Abfrage', async () => {
     vi.useFakeTimers()
     const runClaude = vi.fn(async () => ({ exitCode: 0, stdout: '[]', stderr: '' }))
     const watch = watchActivity(
-      { cli: claudeCli({ runClaude }), data: { readHostApp: async () => undefined }, log },
+      { cli: claudeCli(cliCallsOn({ runClaude })), data: { readHostApp: async () => undefined }, log },
       () => true,
       vi.fn(),
       () => false,
@@ -98,7 +99,7 @@ describe('Abbau (technik/148)', () => {
     )
     const changed = vi.fn()
     const watch = watchActivity(
-      { cli: claudeCli({ runClaude }), data: { readHostApp: async () => undefined }, log },
+      { cli: claudeCli(cliCallsOn({ runClaude })), data: { readHostApp: async () => undefined }, log },
       () => true,
       changed,
       () => false,
@@ -131,7 +132,7 @@ function watchWith(answers: (unknown[] | Error)[], openInApp: (sessionId: Sessio
     return { exitCode: 0, stdout: JSON.stringify(answer), stderr: '' }
   })
   const watch = watchActivity(
-    { cli: claudeCli({ runClaude }), data: { readHostApp: async () => undefined }, log },
+    { cli: claudeCli(cliCallsOn({ runClaude })), data: { readHostApp: async () => undefined }, log },
     () => true,
     changed,
     openInApp,
@@ -261,6 +262,17 @@ describe('track: Status, Ort und Angaben aus der Liste', () => {
 })
 
 describe('Fehlerzählung', () => {
+  it('verlängert die Pause nach fortgesetztem Ausfall und wacht beim Fokus wieder auf', async () => {
+    const { watch, runClaude } = watchWith(Array.from({ length: 6 }, () => Error('CLI')))
+    await vi.advanceTimersByTimeAsync(8000)
+    expect(runClaude).toHaveBeenCalledTimes(5)
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(runClaude).toHaveBeenCalledTimes(5)
+    watch.wake()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(runClaude).toHaveBeenCalledTimes(6)
+    watch.dispose()
+  })
   it('behält nach einem Fehler den alten Stand', async () => {
     const { watch, afterPoll } = watchWith([[session({ status: 'busy' })], new Error('kaputt')])
     vi.spyOn(console, 'error').mockImplementation(() => {})

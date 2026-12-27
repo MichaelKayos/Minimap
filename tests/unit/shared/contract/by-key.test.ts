@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { byKey } from '@src/shared/contract/by-key'
-import type { Listen } from '@src/shared/contract/client'
+import type { Listen } from '@src/shared/contract/listen'
 
 /** Wie die Verteilung des Clients: merkt sich die Abonnenten je Kanal. */
 function fakeListen() {

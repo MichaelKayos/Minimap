@@ -1,0 +1,80 @@
+import type { StyleRuleWords } from '../../interactions/quick/style-rules'
+import type { InteractionStyleCheckMessages } from '../de/interaction-style-checks'
+import { interactionStyle } from './interaction-style'
+
+const rules: StyleRuleWords = {
+  heading: (subject) => `Design rules: ${subject}`,
+  direction: interactionStyle.direction,
+  properties: interactionStyle.properties,
+  values: interactionStyle.values,
+  targets: interactionStyle.targets,
+  locked: interactionStyle.lockedValue,
+  colors: 'Colors',
+  color: { ground: 'Ground', text: 'Text', accent: 'Accent' },
+  changes: (label) => `Changes from ${label}`,
+  change: (name, from, to, areas) => `${name}: ${from} → ${to} (${areas})`,
+  unchanged: 'No changes',
+  comment: (target) => `Comment on ${target}`
+}
+
+export const interactionStyleChecks: InteractionStyleCheckMessages = {
+  state: 'State',
+  states: { ready: 'With data', empty: 'Empty', loading: 'Loading', error: 'Error', long: 'Long text' },
+  width: 'Width',
+  widths: { wide: 'Wide', narrow: 'Narrow' },
+  sample: {
+    empty: 'No feedback yet',
+    loading: 'Loading feedback',
+    error: 'Feedback unavailable',
+    longTitle: 'Feedback on the import for the international pilot team across all locations',
+    longRow: 'Date formats in imported spreadsheets with mixed regional settings'
+  },
+  check: 'Check',
+  checked: 'Checked',
+  contrast: 'Contrast',
+  pairs: { text: 'Text on ground', accent: 'Accent on ground' },
+  ratio: (ratio) => `${ratio.toFixed(2)} : 1`,
+  passes: (min) => `at least ${min}`,
+  fails: (min) => `below ${min}`,
+  notMeasured: 'Not measured',
+  overflow: 'Overflow',
+  noOverflow: 'No overflow',
+  overflowing: (count) => (count === 1 ? '1 element wider than the area' : `${count} elements wider`),
+  measured: (width, count) => `${width} px · ${count} elements`,
+  scope: 'Scope',
+  scopeValue: (state, width) => `2 color pairs · current sample · ${state} · ${width}`,
+  limits: 'Limits',
+  limitsValue: 'no focus rings, zoom, images, large text or other interfaces',
+  changes: (label) => `Changes from ${label}`,
+  change: (name, from, to) => `${name}: ${from} → ${to}`,
+  unchanged: 'No changes',
+  areas: (names) => `Affected: ${names.join(', ')}`,
+  rounds: 'States',
+  round: (n, label) => `State ${n} · ${label}`,
+  restoredFrom: (n) => `from state ${n}`,
+  current: 'Current',
+  restore: 'Restore',
+  restoreName: (n) => `Restore state ${n}`,
+  rules,
+  rulesHeading: 'Design rules',
+  showRules: 'Show design rules',
+  hideRules: 'Close design rules',
+  ruleTargets: { project: 'Project', studio: 'Studio' },
+  review: 'Review hand-off',
+  loading: 'Computing change',
+  diff: (path) => `Planned change to ${path}`,
+  newFile: 'New file',
+  newPrototype: 'New prototype without source',
+  confirm: 'Hand off',
+  cancel: 'Cancel',
+  done: 'Handed off',
+  unchangedFile: 'Already handed off',
+  changed: 'File changed, preview recomputed',
+  failed: {
+    unauthorized: 'Target outside the project',
+    unsupported: 'Target is not a text document',
+    unavailable: 'Target not reachable',
+    conflict: 'Question changed',
+    other: 'Hand-off not possible'
+  }
+}

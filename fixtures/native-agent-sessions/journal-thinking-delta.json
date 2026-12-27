@@ -1,0 +1,56 @@
+{
+  "format": 1,
+  "entries": [
+    {
+      "environment": "/repo",
+      "cwd": "/repo",
+      "kind": "native",
+      "conversation": {
+        "snapshot": {
+          "sessionId": "b26ed63f-8ae6-4daa-9320-9e234eacb754",
+          "phase": "free",
+          "accountId": "local",
+          "providerId": "ollama",
+          "threadId": "b26ed63f-8ae6-4daa-9320-9e234eacb754",
+          "sequence": 4,
+          "lastRun": null
+        },
+        "history": [
+          {
+            "commandId": "one",
+            "prompt": "2+2?",
+            "events": [
+              {
+                "sessionId": "b26ed63f-8ae6-4daa-9320-9e234eacb754",
+                "runId": "one",
+                "kind": "thinking-delta",
+                "text": "Hm, ",
+                "sequence": 1
+              },
+              {
+                "sessionId": "b26ed63f-8ae6-4daa-9320-9e234eacb754",
+                "runId": "one",
+                "kind": "thinking-delta",
+                "text": "zwei plus zwei.",
+                "sequence": 2
+              },
+              {
+                "sessionId": "b26ed63f-8ae6-4daa-9320-9e234eacb754",
+                "runId": "one",
+                "kind": "text-delta",
+                "text": "4",
+                "sequence": 3
+              },
+              {
+                "sessionId": "b26ed63f-8ae6-4daa-9320-9e234eacb754",
+                "runId": "one",
+                "kind": "completed",
+                "sequence": 4
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

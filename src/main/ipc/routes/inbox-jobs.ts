@@ -3,7 +3,7 @@ import type { EnvironmentFiles } from '../../ports/environment-files'
 import type { WindowRegistry } from '../../ports/window-registry'
 import type { AppRouter } from '../sender'
 import { inboxJobs } from '../../../shared/contract/inbox-jobs'
-import type { Page } from '../../ports/page'
+import type { Connection } from '../../ports/connection'
 
 interface Parts {
   registry: Pick<WindowRegistry, 'environmentOf'>
@@ -15,9 +15,9 @@ const unavailable = { reason: 'unavailable' } as const
 /** Ursprung, Identität und Dateipfade ermittelt ausschließlich der Hauptprozess. */
 export function routeInboxJobs(router: AppRouter, { registry, files, inboxCoordinator }: Parts) {
   const jobs = inboxCoordinator && createInboxJobs(inboxCoordinator, createInboxClaims(inboxCoordinator), files)
-  function source(sender: Page) {
+  function source(sender: Connection) {
     const root = registry.environmentOf(sender)?.path
-    const live = () => !sender.isDestroyed() && registry.environmentOf(sender)?.path === root
+    const live = () => !sender.isClosed() && registry.environmentOf(sender)?.path === root
     return { root, live }
   }
   return router.area(inboxJobs, {

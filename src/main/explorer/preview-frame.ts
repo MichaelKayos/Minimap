@@ -7,15 +7,13 @@
  */
 import type { AbsolutePath, EntryPath } from '../../shared/brands'
 import { isHtmlFile, PREVIEW_HTML_BYTES } from '../../shared/explorer'
-import { PREVIEW_SCHEME } from '../../shared/preview-frame'
+import { FRAME_CSP, PREVIEW_SCHEME } from '../../shared/preview-frame'
 import type { AppShell, SchemeResponse } from '../ports/app-shell'
 import type { EnvironmentFiles } from '../ports/environment-files'
 import type { Disposable } from '../ports/disposable'
 import type { PreviewTickets } from './preview-tickets'
 
-/** Die CSP der Antwort, wörtlich aus dem Plan: Skripte ja, Netz, Rahmen und Formulare nein. */
-export const FRAME_CSP =
-  "sandbox allow-scripts allow-forms; default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; form-action 'none'; base-uri 'none'; webrtc 'block'"
+export { FRAME_CSP }
 
 const FRAME_HEADERS = {
   'Content-Type': 'text/html; charset=utf-8',

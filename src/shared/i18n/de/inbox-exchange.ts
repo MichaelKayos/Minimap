@@ -6,7 +6,7 @@ export const inboxExchange = {
     folder: 'Ordner exportieren',
     import: 'Ordner als Historie importieren',
     share: 'Profil als globale Vorlage speichern',
-    activate: 'Vorlage für diese Umgebung aktivieren'
+    activate: 'Vorlage für diesen Ordner aktivieren'
   },
   folder: 'Projektpfad des Ordners',
   file: 'Projektpfad der Markdown-Datei',

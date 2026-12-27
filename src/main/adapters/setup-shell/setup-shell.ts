@@ -9,7 +9,9 @@
 import { spawn, type ChildProcess } from 'node:child_process'
 import type { HostPlatform } from '../../ports/host-platform'
 import type { SetupRun, SetupShell } from '../../ports/setup-shell'
+import { withoutForeignSession } from '../../../shared/cli-calls/foreign-session'
 import { spawnFailure } from '../../../shared/util/spawn-failure'
+import { killTree } from '../kill-tree'
 
 type Environment = Record<string, string | undefined>
 
@@ -38,21 +40,6 @@ export function shellLaunch(id: HostPlatform['id'], command: string, comSpec: st
   return { file: '/bin/sh', args: ['-c', command], windowsVerbatimArguments: false, detached: true }
 }
 
-/** Beendet den Befehl samt allem, was er startete. */
-function killTree(id: HostPlatform['id'], child: ChildProcess): void {
-  if (child.pid === undefined) return
-  try {
-    if (id === 'win32') {
-      spawn('taskkill', ['/pid', String(child.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' }).on(
-        'error',
-        () => child.kill()
-      )
-    } else process.kill(-child.pid, 'SIGKILL')
-  } catch {
-    // Schon beendet.
-  }
-}
-
 /** Die Umgebung des Benutzers, unter macOS und Linux mit dem PATH der Login-Shell, dazu `extra`. */
 export function setupEnvironment(base: Environment, loginPath: string | undefined, extra: Record<string, string>) {
   return { ...base, ...(loginPath ? { PATH: loginPath } : {}), ...extra }
@@ -69,9 +56,13 @@ export function setupShellOn(platform: Pick<HostPlatform, 'id' | 'shellVariables
     return loginPath
   }
   return {
-    async run(command, { cwd, env, timeoutMs, signal, output }) {
+    async run(command, { cwd, env, timeoutMs, signal, output, waitForClose, canLaunch }) {
       if (signal?.aborted) return { reason: 'cancelled' }
-      const environment = setupEnvironment(process.env, await pathOfLoginShell(), { ...env })
+      const environment = setupEnvironment(withoutForeignSession(process.env), await pathOfLoginShell(), {
+        ...env
+      })
+      if (signal?.aborted) return { reason: 'cancelled' }
+      if (canLaunch && (!(await canLaunch()) || signal?.aborted)) return { reason: 'cancelled' }
       const launch = shellLaunch(platform.id, command, process.env['ComSpec'])
       return new Promise<SetupRun>((resolve) => {
         let settled = false
@@ -84,12 +75,12 @@ export function setupShellOn(platform: Pick<HostPlatform, 'id' | 'shellVariables
           resolve(run)
         }
         let stopped: 'timeout' | 'cancelled' | undefined
-        // Erst wenn der Prozess zu ist, ist der Worktree frei; länger als einige Sekunden wartet niemand.
+        // Die Vorbereitung wartet begrenzt. Ein Workflow hält den Worktree bis zum Prozessende.
         const stop = (reason: 'timeout' | 'cancelled'): void => {
           if (stopped) return
           stopped = reason
           killTree(platform.id, child)
-          setTimeout(() => finish({ reason }), STOP_GRACE_MS).unref()
+          if (!waitForClose) setTimeout(() => finish({ reason }), STOP_GRACE_MS).unref()
         }
         const cancel = (): void => stop('cancelled')
         try {
@@ -109,7 +100,9 @@ export function setupShellOn(platform: Pick<HostPlatform, 'id' | 'shellVariables
         signal?.addEventListener('abort', cancel, { once: true })
         child.stdout?.setEncoding('utf8').on('data', output)
         child.stderr?.setEncoding('utf8').on('data', output)
-        child.on('error', (error: NodeJS.ErrnoException) => finish({ reason: spawnFailure(error) }))
+        child.on('error', (error: NodeJS.ErrnoException) => {
+          if (!waitForClose || child.pid === undefined) finish({ reason: spawnFailure(error) })
+        })
         child.on('close', (exitCode) => {
           if (stopped) finish({ reason: stopped })
           else finish(exitCode === null ? { reason: 'failed' } : { exitCode })

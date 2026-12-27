@@ -16,10 +16,14 @@ type ModuleName =
 export declare const allowedModules: Record<ModuleName, ModuleRow>
 export declare const appShellAdapter: string
 export declare const platformChoice: string
+export declare const parentPortOwners: string[]
+export declare const envReaders: string[]
+export declare const envHandoffReaders: string[]
 export declare const windowKeyFile: string
 export declare const domEventFile: string
 export declare const commandKeysFile: string
 export declare const ownWindowKeys: string[]
 export declare const nodeGlobalNames: string[]
-declare const config: unknown
+export declare const ptyHandleOwners: string[]
+declare const config: import('eslint').Linter.Config[]
 export default config

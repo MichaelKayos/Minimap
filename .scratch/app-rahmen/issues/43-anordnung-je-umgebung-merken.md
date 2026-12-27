@@ -30,7 +30,7 @@ Heute fragt `backToGrid()` in `stores/terminals.ts` über `leaving(allHalves, ba
    - Gefragt wird nur noch, wenn eine Datei mit ungespeicherten Änderungen ihr Feld verlässt: ersetzt, geschlossen, beim Wechseln oder Schließen der Umgebung, beim Schließen des Fensters und bei Cmd+Q.
    - Bei mehreren Dateien einzeln, wie heute in `confirmLeave`. Das gilt auch für die Rückfragen einer Canvas (`leaveGuards` und `unsavedChecks` im Terminals-Store): Zurück zum Raster fragt auch dort nicht mehr.
 3. **Speichern:**
-   - Neuer Eintrag `layouts: 'layouts.json'` in `APP_FILES` (`main/ports/app-data.ts`) mit `{ version: 1, [Pfad der Umgebung]: Anordnung }`, geschrieben mit `setKey`/`update` wie `new-session-choices.ts`; kein neuer Port. Vertrag und Route im Bereich `app`; der Renderer ruft sie nur aus einem Store (Lint-Regel technik/138).
+   - Neuer Eintrag `layouts: 'layouts.json'` in `APP_FILES` (`main/ports/app-data.ts`) mit `{ version: 1, [Pfad der Umgebung]: Anordnung }`, geschrieben mit `setKey`/`update` wie `new-session-choices.ts`; kein neuer Port. Vertrag und Route im Bereich `app`; der Renderer ruft sie nur aus einem Store (Lint-Regel architecture/77).
    - Die Anordnung umfasst Baum, Inhalte (Session-ID und ob Leseansicht, Pfad relativ zur Umgebung), Anteile der Teiler und das aktive Feld. Leere Felder und das Vergrößern gehören nicht dazu.
    - Geschrieben wird atomar und gedrosselt (etwa 500 ms) nach jeder Änderung und beim Schließen des Fensters. Der Weg läuft über einen IPC-Eintrag im Vertrag.
 4. **Laden beim Öffnen der Umgebung:**

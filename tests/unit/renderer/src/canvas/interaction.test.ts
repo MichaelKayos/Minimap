@@ -13,6 +13,7 @@ import {
   reconnectEdge,
   sideAt,
   measuredBox,
+  nodeText,
   flowNodeIdOf,
   TEXT_NODE_SIZE,
   vaultFrom,
@@ -87,6 +88,50 @@ describe('Tasten', () => {
     expect(keyAction(key('z', { ctrlKey: true }), locked)).toBeUndefined()
     expect(keyAction(key('a', { ctrlKey: true }), locked)).toEqual({ kind: 'selectAll' })
     expect(keyAction(key('Escape'), locked)).toEqual({ kind: 'clearSelection' })
+  })
+
+  describe('mit Fokus auf der Fläche', () => {
+    const surface: KeyContext = { ...ready, hasSelection: false, onSurface: true }
+
+    it('ohne Auswahl verschieben Pfeile den Ausschnitt, mit Umschalt feiner; mit Auswahl die Auswahl', () => {
+      expect(keyAction(key('ArrowRight'), surface)).toEqual({ kind: 'pan', dx: -80, dy: 0 })
+      expect(keyAction(key('ArrowUp', { shiftKey: true }), surface)).toEqual({ kind: 'pan', dx: 0, dy: 10 })
+      expect(keyAction(key('ArrowRight'), { ...surface, hasSelection: true })).toEqual({ kind: 'move', dx: 10, dy: 0 })
+    })
+
+    it('Plus und Minus zoomen, 0 passt ein, auch mit Auswahl und nur zum Ansehen', () => {
+      for (const context of [surface, { ...surface, hasSelection: true }, { ...surface, editable: false }]) {
+        expect(keyAction(key('+'), context)).toEqual({ kind: 'zoomIn' })
+        expect(keyAction(key('+', { shiftKey: true }), context)).toEqual({ kind: 'zoomIn' })
+        // Auf der US-Tastatur liegt „+“ auf der Umschaltebene von „=“.
+        expect(keyAction(key('='), context)).toEqual({ kind: 'zoomIn' })
+        expect(keyAction(key('-'), context)).toEqual({ kind: 'zoomOut' })
+        expect(keyAction(key('0'), context)).toEqual({ kind: 'fit' })
+      }
+    })
+
+    it('Strg, ⌘ und Alt bleiben der App, etwa ihrem Zoom, und Tab dem Fokus', () => {
+      for (const k of ['+', '-', '0', 'ArrowLeft'])
+        for (const modifier of ['ctrlKey', 'metaKey', 'altKey'])
+          expect(keyAction(key(k, { [modifier]: true }), surface)).toBeUndefined()
+      expect(keyAction(key('Tab'), surface)).toBeUndefined()
+    })
+
+    it('ohne Fokus auf der Fläche oder beim Tippen gelten sie nicht', () => {
+      for (const k of ['+', '-', '0', 'ArrowLeft']) {
+        expect(keyAction(key(k), { ...surface, onSurface: false })).toBeUndefined()
+        expect(keyAction(key(k), { ...surface, typing: true })).toBeUndefined()
+      }
+    })
+  })
+
+  it('Enter und Leertaste wählen nur ein Element mit Fokus', () => {
+    for (const k of ['Enter', ' ']) {
+      expect(keyAction(key(k), { ...ready, hasSelection: false, onItem: true })).toEqual({ kind: 'toggle' })
+      expect(keyAction(key(k), { ...ready, editable: false, onItem: true })).toEqual({ kind: 'toggle' })
+      expect(keyAction(key(k), ready)).toBeUndefined()
+      expect(keyAction(key(k, { altKey: true }), { ...ready, onItem: true })).toBeUndefined()
+    }
   })
 
   it('lässt Pfeiltasten mit Strg, ⌘ oder Alt in Ruhe', () => {
@@ -323,5 +368,23 @@ describe('Kante umhängen', () => {
     expect(reconnectEdge(d, 'e', 'to', 'b', 'left')).toBe(d)
     expect(reconnectEdge(d, 'weg', 'to', 'c', 'top')).toBe(d)
     expect(reconnectEdge(d, 'e', 'to', 'weg', 'top')).toBe(d)
+  })
+})
+
+describe('nodeText: der Text eines Textknotens zum Bearbeiten (infrastructure/24)', () => {
+  it('liefert den Text, leer statt fehlend, und nichts für andere Knoten', () => {
+    const doc = {
+      nodes: [
+        { id: 't', type: 'text', text: 'Hallo', x: 0, y: 0, width: 1, height: 1 },
+        { id: 'leer', type: 'text', x: 0, y: 0, width: 1, height: 1 },
+        { id: 'g', type: 'group', x: 0, y: 0, width: 1, height: 1 }
+      ],
+      edges: []
+    } as unknown as CanvasDoc
+    expect(nodeText(doc, 't')).toBe('Hallo')
+    expect(nodeText(doc, 'leer')).toBe('')
+    expect(nodeText(doc, 'g')).toBeUndefined()
+    expect(nodeText(doc, 'fehlt')).toBeUndefined()
+    expect(nodeText(undefined, 't')).toBeUndefined()
   })
 })

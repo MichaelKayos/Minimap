@@ -11,6 +11,7 @@ let folder: string
 beforeEach(() => {
   folder = mkdtempSync(join(tmpdir(), 'minimap-log-'))
   vi.spyOn(console, 'error').mockImplementation(() => {})
+  vi.spyOn(console, 'log').mockImplementation(() => {})
 })
 
 afterEach(() => {
@@ -67,22 +68,28 @@ describe('errorLine', () => {
 })
 
 describe('folderLog: Fehler', () => {
-  it('schreibt ohne Ordner nur auf die Konsole wie bisher', () => {
-    const error = new Error('kaputt')
+  it('schreibt ohne Ordner nur auf stdout, als Zeile JSON (architecture/120)', () => {
+    const stdout = vi.spyOn(console, 'log').mockImplementation(() => {})
 
-    folderLog(undefined).error('App beenden', error)
+    folderLog(undefined).error('App beenden', new Error('kaputt'))
 
-    expect(console.error).toHaveBeenCalledWith('App beenden:', error)
+    expect(stdout).toHaveBeenCalledOnce()
+    expect(JSON.parse(String(stdout.mock.calls[0]?.[0]))).toMatchObject({
+      level: 'error',
+      operation: 'App beenden',
+      message: 'kaputt'
+    })
   })
 
   it('hängt jede Meldung als eigene Zeile an die Datei im Protokollordner', () => {
+    const stdout = vi.spyOn(console, 'log').mockImplementation(() => {})
     const log = folderLog(folder)
 
     log.error('eins', new Error('a'))
     log.error('zwei', new Error('b'))
 
     expect(lines().map((entry) => entry.operation)).toEqual(['eins', 'zwei'])
-    expect(console.error).toHaveBeenCalledTimes(2)
+    expect(stdout).toHaveBeenCalledTimes(2)
   })
 
   it('legt den Protokollordner an', () => {
@@ -110,9 +117,12 @@ describe('folderLog: Fehler', () => {
   })
 })
 
+/** Ein Prozess zum Nachbauen: Ereignisse am Prozess und an stdout. */
+const fakeProcess = () => Object.assign(new EventEmitter(), { stdout: new EventEmitter() })
+
 describe('logUncaught', () => {
   it('protokolliert unbehandelte Ablehnungen und Ausnahmen, ohne Ausnahmen selbst zu fangen', () => {
-    const target = new EventEmitter()
+    const target = fakeProcess()
     logUncaught(target as unknown as NodeJS.Process, folderLog(folder))
     target.emit('unhandledRejection', new Error('abgelehnt'))
     target.emit('uncaughtExceptionMonitor', new Error('geworfen'))
@@ -125,12 +135,13 @@ describe('logUncaught', () => {
     expect(target.listenerCount('uncaughtException')).toBe(0)
   })
 
-  it('meldet beide Zuhörer beim Abbau wieder ab (technik/123)', () => {
-    const target = new EventEmitter()
+  it('meldet beide Zuhörer beim Abbau wieder ab (architecture/64)', () => {
+    const target = fakeProcess()
 
     logUncaught(target as unknown as NodeJS.Process, folderLog(folder)).dispose()
 
     expect(target.listenerCount('unhandledRejection') + target.listenerCount('uncaughtExceptionMonitor')).toBe(0)
+    expect(target.stdout.listenerCount('error')).toBe(0)
   })
 })
 

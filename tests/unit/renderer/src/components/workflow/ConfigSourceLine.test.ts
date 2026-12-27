@@ -3,14 +3,14 @@ import { mountWithApp } from '@tests/unit/mount'
 import ConfigSourceLine from '@src/renderer/src/components/workflow/ConfigSourceLine.vue'
 import { seedWorkflow, settle } from './test-support'
 
-type Props = { dirty?: boolean; conflict?: 'save' | 'outside'; busy?: boolean }
+type Props = { conflict?: 'save' | 'outside'; busy?: boolean }
 
 function mountLine(props: Props = {}, store: { source?: 'repo' | 'local'; problem?: 'invalid' | 'version' } = {}) {
   const seeded = seedWorkflow()
   seeded.workflow.configSource = store.source ?? 'local'
   seeded.workflow.configProblem = store.problem
   const mounted = mountWithApp(ConfigSourceLine, {
-    props: { dirty: false, conflict: undefined, busy: false, ...props },
+    props: { conflict: undefined, busy: false, ...props },
     pinia: seeded.pinia
   })
   return { ...mounted, ...seeded }
@@ -43,13 +43,6 @@ describe('ConfigSourceLine', () => {
     wrapper.unmount()
   })
 
-  it('sagt bei geändertem Entwurf, dass nur der gespeicherte Stand angelegt wird', () => {
-    const { wrapper } = mountLine({ dirty: true })
-    expect(wrapper.get('#config-source-dirty').text()).toContain('Legt den gespeicherten Stand an')
-    expect(wrapper.get('button.store').attributes('aria-describedby')).toBe('config-source-dirty')
-    wrapper.unmount()
-  })
-
   it('zeigt nach dem Speichern das Ergebnis, auch einen Fehler als Warnung', async () => {
     const { wrapper, workflow } = mountLine()
     const store = vi
@@ -67,7 +60,7 @@ describe('ConfigSourceLine', () => {
     wrapper.unmount()
   })
 
-  it('speichert nicht doppelt und sperrt den Knopf, solange gespeichert wird oder der Dialog schreibt', async () => {
+  it('speichert nicht doppelt und sperrt den Knopf, solange gespeichert wird oder der Abschnitt schreibt', async () => {
     let finish: (value: { ok: boolean; message: string }) => void = () => undefined
     const { wrapper, workflow } = mountLine()
     const store = vi.spyOn(workflow, 'storeConfigInRepo').mockReturnValue(new Promise((resolve) => (finish = resolve)))
@@ -85,7 +78,7 @@ describe('ConfigSourceLine', () => {
   it('fragt bei einem neuen Stand: „Neu laden“ oder „Weiter bearbeiten“', async () => {
     const { wrapper } = mountLine({ conflict: 'outside' })
     expect(wrapper.get('.config-notice[role="alert"] strong').text()).toBe(
-      'Die Konfiguration wurde geändert, während dieser Dialog offen war.'
+      'Die Konfiguration wurde außerhalb geändert.'
     )
     await wrapper.findAll('.notice-actions button')[0]!.trigger('click')
     await wrapper.findAll('.notice-actions button')[1]!.trigger('click')

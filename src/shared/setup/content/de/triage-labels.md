@@ -16,7 +16,7 @@ Ein archiviertes Ticket bekommt `Status: archived`; der vorige Status bleibt im 
 
 Ein Feature, das nicht weiter verfolgt wird, wird eingestellt: Seine `spec.md` bekommt `Status: sunset` und optional eine Zeile `Sunset reason:`. Seine offenen Tickets werden `wontfix` mit einer Notiz unter `## Comments` und behalten ihren vorigen Status im Feld `sunset_from`. In einem eingestellten Feature beginnt keine neue Arbeit. Wiederbeleben setzt `Status: active`; wird es unter „Bearbeiten“ mit der Option wiederbelebt, die Tickets wieder zu öffnen, bekommt jedes Ticket, das noch `wontfix` ist und `sunset_from` hat, seinen Status zurück, und das Feld fällt weg.
 
-`needs-triage`- und `needs-info`-Tickets werden eingeschätzt, nicht gebaut: Eine Session daran triagiert oder fragt nach den fehlenden Angaben, und das Board hält sie in der Spalte ihres Status, egal was `stage` sagt. Ein Ticket in der Spalte zum Nachprüfen bekommt eine Review-Session, die Commit und Kriterien prüft und das Ticket dann schließt oder zurückschickt.
+`needs-triage`- und `needs-info`-Tickets werden eingeschätzt, nicht gebaut: Eine Session daran triagiert oder fragt nach den fehlenden Angaben, und das Board hält sie in der Spalte ihres Status, egal was `stage` sagt. Ein Ticket in der Spalte zum Nachprüfen bekommt eine Review-Session, die Commit, Kriterien und Belege prüft und ein Urteil abgibt. Bis der Nutzer entscheidet, bleibt das Ticket in der Prüfspalte.
 
 Nennt ein Skill eine Rolle (etwa „setze das Label für AFK-bereit“), nimm das passende Wort aus der Tabelle.
 

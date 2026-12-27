@@ -1,0 +1,154 @@
+{
+  "example": {
+    "requestKey": "release-plan-1",
+    "content": {
+      "type": "compose",
+      "title": "Release planen",
+      "children": [
+        {
+          "kind": "choice",
+          "id": "track",
+          "label": "Welcher Kanal?",
+          "options": [
+            { "id": "beta", "label": "Beta", "description": "Zuerst die Testgruppe" },
+            { "id": "stable", "label": "Stabil" }
+          ],
+          "recommendedId": "beta"
+        },
+        {
+          "kind": "steps",
+          "id": "plan",
+          "steps": [
+            {
+              "id": "order",
+              "label": "Reihenfolge",
+              "children": [
+                {
+                  "kind": "ranking",
+                  "id": "platforms",
+                  "label": "Plattformen nach Priorität",
+                  "items": [
+                    { "id": "mac", "label": "macOS" },
+                    { "id": "win", "label": "Windows" },
+                    { "id": "linux", "label": "Linux" }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "rollout",
+              "label": "Ausrollen",
+              "children": [
+                { "kind": "slider", "id": "share", "label": "Anteil der Nutzer", "min": 0, "max": 100, "step": 10, "unit": "%" },
+                { "kind": "slider", "id": "days", "label": "Tage bis zur vollen Verteilung", "min": 1, "max": 14, "optional": true }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "answer": { "track": "beta", "platforms": ["win", "mac", "linux"], "share": 30 },
+  "invalid": [
+    {
+      "name": "doppelte ID im Baum",
+      "content": {
+        "type": "compose",
+        "children": [
+          { "kind": "slider", "id": "a", "label": "A", "min": 0, "max": 5 },
+          { "kind": "slider", "id": "a", "label": "B", "min": 0, "max": 5 }
+        ]
+      },
+      "path": "/content/children/1",
+      "rule": "unique_ids"
+    },
+    {
+      "name": "Schritte in Schritten",
+      "content": {
+        "type": "compose",
+        "children": [
+          {
+            "kind": "steps",
+            "id": "outer",
+            "steps": [
+              { "id": "s1", "label": "Eins", "children": [{ "kind": "steps", "id": "inner", "steps": [] }] },
+              { "id": "s2", "label": "Zwei", "children": [{ "kind": "slider", "id": "x", "label": "X", "min": 0, "max": 1 }] }
+            ]
+          }
+        ]
+      },
+      "path": "/content/children/0/steps/0/children/0/kind",
+      "rule": "allowed_value"
+    },
+    {
+      "name": "Slider ohne Raster",
+      "content": {
+        "type": "compose",
+        "children": [{ "kind": "slider", "id": "s", "label": "S", "min": 0, "max": 10, "step": 3 }]
+      },
+      "path": "/content/children/0/step",
+      "rule": "invalid_value"
+    },
+    {
+      "name": "Slider mit max nicht über min",
+      "content": {
+        "type": "compose",
+        "children": [{ "kind": "slider", "id": "s", "label": "S", "min": 5, "max": 5 }]
+      },
+      "path": "/content/children/0/max",
+      "rule": "out_of_range"
+    },
+    {
+      "name": "Empfehlung ohne Option",
+      "content": {
+        "type": "compose",
+        "children": [
+          {
+            "kind": "choice",
+            "id": "c",
+            "label": "C",
+            "options": [{ "id": "a", "label": "A" }, { "id": "b", "label": "B" }],
+            "recommendedId": "z"
+          }
+        ]
+      },
+      "path": "/content/children/0/recommendedId",
+      "rule": "known_option"
+    },
+    {
+      "name": "Ranking mit doppeltem Eintrag",
+      "content": {
+        "type": "compose",
+        "children": [
+          { "kind": "ranking", "id": "r", "label": "R", "items": [{ "id": "a", "label": "A" }, { "id": "a", "label": "B" }] }
+        ]
+      },
+      "path": "/content/children/0/items/1/id",
+      "rule": "unique_ids"
+    },
+    {
+      "name": "reservierte Blatt-ID",
+      "content": {
+        "type": "compose",
+        "children": [{ "kind": "slider", "id": "constructor", "label": "S", "min": 0, "max": 1 }]
+      },
+      "path": "/content/children/0/id",
+      "rule": "invalid_value"
+    },
+    {
+      "name": "Pfad im Baum",
+      "content": {
+        "type": "compose",
+        "children": [{ "kind": "slider", "id": "s", "label": "S", "min": 0, "max": 1, "src": "../x.html" }]
+      },
+      "path": "/content/children/0/src",
+      "rule": "unknown_field"
+    },
+    {
+      "name": "leerer Baum",
+      "content": { "type": "compose", "children": [] },
+      "path": "/content/children",
+      "rule": "too_few"
+    }
+  ]
+}

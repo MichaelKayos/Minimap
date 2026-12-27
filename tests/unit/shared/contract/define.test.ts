@@ -7,7 +7,7 @@ interface Exit {
   signal?: number
 }
 
-describe('schemaOf (technik/172)', () => {
+describe('schemaOf (architecture/95)', () => {
   it('nimmt ein Schema, das genau den Typ beschreibt', () => {
     const exit = schemaOf<Exit>()(v.object({ code: v.number(), signal: v.exactOptional(v.number()) }))
     expect(v.parse(exit, { code: 1 })).toEqual({ code: 1 })

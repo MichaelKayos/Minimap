@@ -53,6 +53,39 @@ describe('Dauerhafte Publikation', () => {
     return result
   }
 
+  it('schreibt nur eine abweichende Priorität in die Datei', async () => {
+    const texts: string[] = []
+    for (const priority of ['urgent', 'normal', undefined] as const) {
+      const made = await writer.publish(
+        root,
+        journal,
+        { ...input, idempotencyKey: String(priority), ...(priority ? { priority } : {}) },
+        active
+      )
+      if ('reason' in made) throw new Error(made.reason)
+      const path = join(root, '.minimap', 'chats', made.threadId, made.messageId + '.md')
+      texts.push(await readFile(path, 'utf8'))
+    }
+    expect(readMessage(texts[0]!)).toMatchObject({ priority: 'urgent' })
+    expect(texts[1]).not.toContain('priority')
+    expect(texts[2]).not.toContain('priority')
+  })
+
+  it('führt die nächste eingereihte Publikation trotz eines Fehlers der ersten aus', async () => {
+    const failure = new Error('Prüfung abgebrochen')
+    const first = writer.publish(root, journal, input, active, {
+      witness: async () => {
+        throw failure
+      },
+      before: active
+    })
+    const next = writer.publish(root, journal, input, active, { witness: rejected, before: active })
+    expect(await Promise.allSettled([first, next])).toEqual([
+      { status: 'rejected', reason: failure },
+      { status: 'fulfilled', value: { reason: 'missing' } }
+    ])
+  })
+
   it('reserviert konkurrierende Wiederholungen einmal und bindet den Schlüssel an Inbox, Absender und Inhalt', async () => {
     const [one, two] = await Promise.all([publish(), publish()])
     expect(one).toEqual(two)

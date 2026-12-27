@@ -77,7 +77,7 @@ interface NewFeature {
  * Der Basisordner. Fehlt er, entsteht er, aber nur, wenn der vorhandene Teil
  * des Pfads nicht nach draußen zeigt. `undefined`, wenn es ihn danach gibt.
  */
-async function ensureRoot(
+export async function ensureRoot(
   files: EnvironmentFiles,
   environmentPath: AbsolutePath,
   rootPath: EntryPath,
@@ -158,7 +158,7 @@ async function writeFeatureFiles(
 
 /**
  * Beim Ergänzen eines Teilzustands: Das gewählte Epic kommt in die vorhandene
- * `spec.md`; nur die Zeile `epic:` ändert sich, über `update` (technik/166).
+ * `spec.md`; nur die Zeile `epic:` ändert sich, über `update` (architecture/90).
  * Ändert sich die Datei dazwischen, mit dem neuen Stand noch einmal; gelingt
  * es nicht, meldet das Anlegen es. Fehlt sie inzwischen, gibt es nichts zu tun.
  */

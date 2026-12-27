@@ -2,7 +2,7 @@ import { flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, expect, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 import { mountWithApp } from '@tests/unit/mount'
-import type { CanvasSaveResult } from '@src/shared/canvas/model'
+import type { CanvasSaveResult, CanvasState } from '@src/shared/canvas/model'
 import { useEditingStore } from '@src/renderer/src/stores/editing'
 import CanvasView from '@src/renderer/src/components/canvas/CanvasView.vue'
 import type { FlowState } from './xyflow-stub.testutil'
@@ -60,11 +60,9 @@ export async function open({ path = 'plan.canvas', pane = 'p1', active = true, t
     stubs: { FileSearch: FileSearchStub },
     attach: true
   })
-  const update = async (
-    state: Parameters<typeof mounted.api.emit<'canvas.update'>>[1]['state'],
-    slot = pane,
-    from = path
-  ) => {
+  // `CanvasState` benannt statt `typeof mounted…`: Die Typabfrage auf die lokale Variable lässt
+  // die Signatur der exportierten Funktion (inkrementelle Prüfung) endlos rekursieren.
+  const update = async (state: CanvasState, slot = pane, from = path): Promise<void> => {
     mounted.api.emit('canvas.update', { slot, path: from, state })
     await flushPromises()
   }
@@ -72,6 +70,32 @@ export async function open({ path = 'plan.canvas', pane = 'p1', active = true, t
   const vueFlow = () => mounted.wrapper.getComponent({ name: 'VueFlow' })
   opened.push(mounted.wrapper)
   return { ...mounted, update, vueFlow }
+}
+
+/** Öffnet ein Board des Projekts; `written` liest, was es zuletzt schrieb. */
+export async function openBoard(text = TEXT) {
+  const save = vi.fn((_: { text: string }) => Promise.resolve<CanvasSaveResult>({ kind: 'saved', hash: 'h2' }))
+  const mounted = mountWithApp(CanvasView, {
+    props: { path: 'plan.canvas', scope: 'project', active: true, name: 'Skizze' },
+    api: { canvas: { save } },
+    attach: true
+  })
+  opened.push(mounted.wrapper)
+  mounted.api.emit('whiteboardLibrary.update', {
+    scope: 'project',
+    path: 'plan.canvas',
+    state: { kind: 'text', text, hash: HASH }
+  })
+  await flushPromises()
+  const written = () => JSON.parse(save.mock.calls.at(-1)![0].text) as WrittenBoard
+  return { ...mounted, save, written, vueFlow: () => mounted.wrapper.getComponent({ name: 'VueFlow' }) }
+}
+
+/** Ein geschriebenes Board, so weit die Fälle es lesen. */
+interface WrittenBoard {
+  nodes: Record<string, unknown>[]
+  edges: Record<string, unknown>[]
+  metadata?: { minimap: { strokes: Record<string, unknown>[] } }
 }
 
 /** Der Text, den die Ansicht zuletzt zum Schreiben gab. */

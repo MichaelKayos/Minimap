@@ -35,6 +35,7 @@ import { deletePlanned, type BranchPlan } from './squash-branch'
 import type { WorktreeMemory } from './worktree-memory'
 
 export interface CleanUpSources {
+  protectRemoval?: ((root: string, branch: string | null, path?: string) => Promise<boolean>) | undefined
   cli: GitCli
   files: WorktreeFiles
   platform: PathPlatform
@@ -70,7 +71,7 @@ type CleanUpResult =
  */
 type RemoveFolderResult =
   | { ok: true }
-  | { ok: false; reason: 'git' | 'remove-refused' | 'timeout'; gitMessage?: string; uncertain?: true }
+  | { ok: false; reason: 'git' | 'remove-refused' | 'timeout' | 'pr-protected'; gitMessage?: string; uncertain?: true }
 
 /** Was die Rückfrage bei „Eintrag entfernen …“ nennt: die Einträge, die verschwinden, mit ihren Branches. */
 type RemoveEntriesPreview =
@@ -162,6 +163,55 @@ async function mergedIntoMain(
   return mergedOf(await cli.isMerged(environmentPath, branch, main.head))
 }
 
+/** Ein Squash bindet die Löschung an die gerade verglichenen Spitzen beider Branches. */
+function branchPlan(
+  state: WorktreeState | null,
+  entry: WorktreeEntry,
+  main: WorktreeEntry | undefined
+): BranchPlan | undefined {
+  if (!state || !main || !entry.branch) return undefined
+  return {
+    branch: entry.branch,
+    squash: branchDeletion(state) === 'force' ? { branch: main.branch, head: main.head } : false,
+    tip: entry.head
+  }
+}
+
+function matchesAutomatic(
+  environmentPath: string,
+  entry: WorktreeEntry,
+  memory: WorktreeMemory,
+  own: boolean,
+  expected: { branch: string; head: string }
+) {
+  return (
+    own &&
+    expected.branch === entry.branch &&
+    expected.head === entry.head &&
+    memory.recall(environmentPath, entry.path, entry.branch).automaticBranch === entry.branch
+  )
+}
+
+/** Vor jeder Wirkung den PR-Schutz prüfen, erst danach die bestätigten freien Sessions beenden. */
+export async function removeChecked(
+  environmentPath: string,
+  entry: WorktreeEntry,
+  sources: CleanUpSources,
+  memory: WorktreeMemory,
+  guard: WorktreeGuard,
+  holds: { own: boolean; ending: Parameters<typeof endFreeSessions>[2]; automatic: boolean }
+): Promise<RemoveFolderResult | { ok: false; reason: 'running' | 'stop-failed' | 'changed' }> {
+  if (await sources.protectRemoval?.(environmentPath, entry.branch, entry.path))
+    return { ok: false, reason: 'pr-protected' }
+  const ended = await endFreeSessions(entry.path, guard, holds.ending)
+  if (ended !== 'ended') return { ok: false, reason: ended }
+  if (holds.automatic && (await sources.files.detachModules?.(entry.path)) === false)
+    return { ok: false, reason: 'changed' }
+  const removed = await removeFolder(environmentPath, entry, holds.own, sources, checkUse(guard))
+  if (removed.ok) memory.markRemoved(environmentPath, [entry.path])
+  return removed
+}
+
 /**
  * Räumt den Worktree `path` auf (Q17, Q25, Q38, Q39): prüfen, die freien
  * Sessions der Rückfrage beenden, Sperre lösen, `worktree remove` ohne
@@ -175,13 +225,16 @@ export async function cleanUpWorktree(
   path: string,
   sources: CleanUpSources,
   memory: WorktreeMemory,
-  guard: WorktreeGuard
+  guard: WorktreeGuard,
+  automatic?: { branch: string; head: string }
 ): Promise<CleanUpResult> {
   const found = await findWorktree(environmentPath, path, sources)
   if ('reason' in found) return { ok: false, reason: found.reason }
   const { main, entry } = found
   const { cli } = sources
   const own = memory.isOwn(environmentPath, entry.path)
+  if (automatic && !matchesAutomatic(environmentPath, entry, memory, own, automatic))
+    return { ok: false, reason: 'changed' }
   const state = await freshState(environmentPath, found, sources, memory)
   const merged = await mergedIntoMain(environmentPath, entry.branch, main, cli)
   const holds = await guard.holds(entry.path)
@@ -193,19 +246,15 @@ export async function cleanUpWorktree(
     own,
     running: heldBack(holds, guard.confirmed)
   })
-  if (refusal || !state || !main) return { ok: false, reason: refusal ?? 'changed' }
-  const ended = await endFreeSessions(entry.path, guard, holds.ending)
-  if (ended !== 'ended') return { ok: false, reason: ended }
-  // `entry.branch` gibt es: Ohne Branch wäre der Worktree nie „zusammengeführt“. Ohne `-d` nur
-  // nach dem frischen Squash-Vergleich eben (Q37) und nur auf dem Commit, für den er galt.
-  const plan: BranchPlan = {
-    branch: entry.branch!,
-    squash: branchDeletion(state) === 'force' ? { branch: main.branch, head: main.head } : false,
-    tip: entry.head
-  }
-  const removed = await removeFolder(environmentPath, entry, own, sources, checkUse(guard))
+  if (refusal) return { ok: false, reason: refusal }
+  const plan = branchPlan(state, entry, main)
+  if (!plan) return { ok: false, reason: 'changed' }
+  const removed = await removeChecked(environmentPath, entry, sources, memory, guard, {
+    own,
+    ending: holds.ending,
+    automatic: !!automatic
+  })
   if (!removed.ok) return removed.reason === 'timeout' ? { ...removed, pending: plan } : removed
-  memory.markRemoved(environmentPath, [entry.path])
   return deleteBranchOf(environmentPath, plan, sources)
 }
 
@@ -238,8 +287,20 @@ export async function removeFolder<B extends 'running' | 'used' | 'changed'>(
   check: (path: string) => Promise<B | undefined>,
   force = false
 ): Promise<RemoveFolderResult | { ok: false; reason: B }> {
+  if (await sources.protectRemoval?.(environmentPath, entry.branch, entry.path))
+    return { ok: false, reason: 'pr-protected' }
   const unlocked = own ? await unlockOwn(environmentPath, entry, sources.cli) : false
   if (unlocked === 'failed') return { ok: false, reason: 'git' }
+  return removeUnlocked(environmentPath, entry, sources, check, { own, force, unlocked })
+}
+
+async function removeUnlocked<B extends 'running' | 'used' | 'changed'>(
+  environmentPath: string,
+  entry: WorktreeEntry,
+  sources: CleanUpSources,
+  check: (path: string) => Promise<B | undefined>,
+  { own, force, unlocked }: { own: boolean; force: boolean; unlocked: boolean }
+): Promise<RemoveFolderResult | { ok: false; reason: B }> {
   // Während Git entsperrt, kann eine Session starten oder fortgesetzt werden.
   // Vor --force gilt die letzte Prüfung auch für einen Worktree ohne eigene Sperre.
   let removed: GitRun | undefined

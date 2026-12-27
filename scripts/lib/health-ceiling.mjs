@@ -1,4 +1,4 @@
-// Deckel für Komplexität und CRAP (codebase-quality/62): die Zahl der Funktionen über einer Schwelle in
+// Deckel für Komplexität und CRAP (quality/25): die Zahl der Funktionen über einer Schwelle in
 // `fallow health` darf nur fallen. Bei 0 wird jeder Befund ein Fehler und der Deckel entfällt (Entscheidung vom
 // 10. Dezember 2026). `scripts/quality/quality.mjs` wendet die Prüfung auf den echten Bericht an.
 

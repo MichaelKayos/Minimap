@@ -8,7 +8,6 @@ import {
   type ManageChain,
   type DeliveryCommandResult,
   type DeliveryControl,
-  type DeliveryProvider,
   type DeliverySettings,
   type DeliverySnapshot
 } from '../../../shared/agent-inbox/delivery'
@@ -43,6 +42,8 @@ function groupBy(deliveries: Delivery[], key: 'threadId' | 'messageId'): Map<str
 
 export const useInboxDelivery = defineStore('inbox-delivery', () => {
   const snapshot = shallowRef<DeliverySnapshot>(empty)
+  /** Ob ein Stand des Hauptprozesses da ist; bis dahin gelten die Vorgaben nur als Platzhalter. */
+  const loaded = computed(() => snapshot.value !== empty)
   const byThread = computed(() => groupBy(snapshot.value.deliveries, 'threadId'))
   const byMessage = computed(() => groupBy(snapshot.value.deliveries, 'messageId'))
   const follow = followOnce(() => {
@@ -74,13 +75,9 @@ export const useInboxDelivery = defineStore('inbox-delivery', () => {
     return inboxRequest(inbox.pauseThread.input, { threadId, paused }, api.inbox.pauseThread, deliveryRefusals)
   }
 
-  function probeProvider(): Promise<DeliveryProvider> {
-    return api.inbox.deliveryProvider().catch(() => ({ authStatus: 'unknown' }))
-  }
-
   function transcript(id: SessionId): Promise<InboxTranscriptResult> {
     return api.inbox.transcript(id).catch(() => ({ reason: 'unavailable' }))
   }
 
-  return { snapshot, byThread, byMessage, follow, control, manage, configure, pauseThread, probeProvider, transcript }
+  return { snapshot, loaded, byThread, byMessage, follow, control, manage, configure, pauseThread, transcript }
 })

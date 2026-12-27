@@ -41,7 +41,9 @@ export function useTicketNextStep(ticket: Ref<Ticket | undefined>, { closed, bus
   const workflow = useWorkflowBoardStore()
   const terminals = useTerminalsStore()
 
-  const refusal = computed(() => (ticket.value ? closeRefusal(ticket.value, board.tickets) : 'closed'))
+  const refusal = computed(() =>
+    ticket.value ? closeRefusal(ticket.value, board.tickets, board.doneInMain) : 'closed'
+  )
   const { next, session } = useNextSession(ticket, closed)
   const openFirst = computed(() =>
     next.value?.preferOpen && session.value && canOpen(session.value) ? session.value : undefined

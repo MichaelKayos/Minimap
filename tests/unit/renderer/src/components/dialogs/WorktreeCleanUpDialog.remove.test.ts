@@ -4,8 +4,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import WorktreeCleanUpDialog from '@src/renderer/src/components/dialogs/WorktreeCleanUpDialog.vue'
 import { useNoticesStore } from '@src/renderer/src/stores/notices'
 import { useSessionsStore } from '@src/renderer/src/stores/sessions'
-import { useWorktreesStore } from '@src/renderer/src/stores/worktrees'
-import { git } from '@src/shared/contract/git'
+import { useWorktreeManagementStore } from '@src/renderer/src/stores/worktree-management'
+import { worktrees } from '@src/shared/contract/worktrees'
 import type { Session } from '@src/shared/session'
 import { session } from '@tests/unit/builders'
 import { createFakeApi, type FakeApi } from '@tests/unit/fake-api'
@@ -39,13 +39,19 @@ async function open(api: FakeApi, sessions: Session[] = []) {
   })
   mounted = wrapper
   await flushPromises()
-  return { wrapper, onClose, store: useWorktreesStore() }
+  return { wrapper, onClose, store: useWorktreeManagementStore() }
 }
 
-function api(answer: Awaited<ReturnType<FakeApi['git']['removeWorktree']>> = { ok: true }): FakeApi {
+function api(answer: Awaited<ReturnType<FakeApi['worktrees']['removeWorktree']>> = { ok: true }): FakeApi {
   const fake = createFakeApi()
-  fake.answer(git.cleanUpPreview, ({ path }) => ({ ok: true, path, branch: BRANCH, ignored: ['.env'], untracked: [] }))
-  fake.answer(git.removeWorktree, () => answer)
+  fake.answer(worktrees.cleanUpPreview, ({ path }) => ({
+    ok: true,
+    path,
+    branch: BRANCH,
+    ignored: ['.env'],
+    untracked: []
+  }))
+  fake.answer(worktrees.removeWorktree, () => answer)
   return fake
 }
 
@@ -71,8 +77,8 @@ describe('Rückfrage „Worktree entfernen …“ (worktree-management/17, Q36)'
     store.removeWorktree(PATH)
     await wrapper.get('button.confirm').trigger('click')
     await flushPromises()
-    expect(fake.git.removeWorktree).toHaveBeenCalledWith({ path: PATH, end: [] })
-    expect(fake.git.cleanUp).not.toHaveBeenCalled()
+    expect(fake.worktrees.removeWorktree).toHaveBeenCalledWith({ path: PATH, end: [] })
+    expect(fake.worktrees.cleanUp).not.toHaveBeenCalled()
     expect(store.removingWorktree).toBeUndefined()
     expect(useNoticesStore().notice?.text).toBe('terminal-35 entfernt')
   })

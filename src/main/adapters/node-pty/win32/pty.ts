@@ -19,6 +19,7 @@ import type { Logger } from '../../../ports/logger'
 import type { PtyExit, PtyPort, PtyProcess, PtyProcessEnd } from '../../../ports/pty'
 import { openFailedPty, ptyHandle, unstartedPty } from '../handle'
 import { helperRestarts } from './helper-restarts'
+import { helperExits } from './helper-exits'
 import helperPath from './process?modulePath'
 import type { PtyMessage, PtyRequest } from './host'
 
@@ -26,6 +27,7 @@ import type { PtyMessage, PtyRequest } from './host'
 interface Terminal {
   exited: boolean
   containedPid?: number
+  lost(): void
   data(text: string): void
   finish(exit: PtyExit, processEnd?: PtyProcessEnd): void
   started(): void
@@ -55,7 +57,7 @@ const STDERR_TAIL = 2_000
 /** Eine Nachricht, die zu einem Terminal gehört. */
 type TerminalMessage = Extract<PtyMessage, { id: number }>
 
-/** So lange wartet `PtyHandle.processes` auf den Helfer. */
+/** So lange wartet `PtyHandle.tree` auf den Helfer. */
 export const PROCESSES_LIMIT_MS = 2_000
 
 /** Ein einzelner Zuhörer: `ptyHandle` meldet sich je Ereignis genau einmal an. */
@@ -68,17 +70,6 @@ function slot<T>() {
     emit(value: T): void {
       listener?.(value)
     }
-  }
-}
-
-/** Eine wiederverwendete PID oder verweigerter Zugriff sind kein Nachweis. */
-function containedRootExited(pid: number | undefined): boolean {
-  if (pid === undefined) return false
-  try {
-    process.kill(pid, 0)
-    return false
-  } catch (error) {
-    return (error as NodeJS.ErrnoException).code === 'ESRCH'
   }
 }
 
@@ -106,6 +97,7 @@ export function jobObjectAddon(
 export function windowsPty(log: Logger, addon?: string): PtyPort {
   let helper: Helper | undefined
   const restarts = helperRestarts()
+  const pending = helperExits()
   const blocked: PtyExit = { kind: 'host-lost', restartBlocked: true }
   /** Offene Fragen nach Prozessen, nach ihrer Nummer. */
   const asked = new Map<number, (processes: readonly PtyProcess[] | undefined) => void>()
@@ -117,7 +109,7 @@ export function windowsPty(log: Logger, addon?: string): PtyPort {
 
   /**
    * Fragt den Helfer nach den Prozessen im Job-Objekt eines Terminals
-   * (`PtyHandle.processes`); `undefined`, wenn es geendet hat, sein Helfer
+   * (`PtyHandle.tree`); `undefined`, wenn es geendet hat, sein Helfer
    * nicht mehr läuft oder keine Antwort binnen 2 s kommt.
    */
   function askProcesses(known: {
@@ -155,6 +147,7 @@ export function windowsPty(log: Logger, addon?: string): PtyPort {
   }
 
   function handleMessage(current: Helper, message: PtyMessage): void {
+    if (helper !== current) return
     if (message.kind === 'hello') hello(message)
     else if (message.kind === 'fatal') {
       log.error('ConPTY-Helfer: Ausnahme', message.stack)
@@ -174,24 +167,28 @@ export function windowsPty(log: Logger, addon?: string): PtyPort {
     if (message.kind === 'started') {
       current.failedOpens = 0
       terminal.started()
-    } else if (message.kind === 'contained') terminal.containedPid = message.pid
-    else if (message.kind === 'data') terminal.data(message.data)
+    } else if (message.kind === 'contained') {
+      if (Number.isSafeInteger(message.pid) && message.pid > 0 && message.pid <= 0x7fffffff)
+        terminal.containedPid ??= message.pid
+    } else if (message.kind === 'data') terminal.data(message.data)
     else if (message.kind === 'open-failed') openFailed(current, terminal, message.error, message.processEnd)
-    else {
-      if (message.swallowed) {
-        const counts = Object.entries(message.swallowed).map(([operation, count]) => `${operation} ${count}`)
-        log.error('ConPTY-Helfer: verschluckte Fehler', counts.join(', '))
-      }
-      const { exitCode: code, signal, beforeOutput, killed } = message
-      // node-pty kann beim Schließen der Leitung schon „exit“ melden, bevor der
-      // Prozess-Code vorliegt. Das belegt nur den Verbindungsverlust (terminal/72).
-      if (code === undefined || !Number.isInteger(code)) {
-        log.error('ConPTY-Helfer: Exit-Code fehlt', message.id)
-        return terminal.finish({ kind: 'host-lost' })
-      }
-      if (beforeOutput && !killed && code !== 0) log.error('Terminal-Start gescheitert', `Code ${code}`)
-      terminal.finish({ kind: 'exited', code, ...(signal ? { signal } : {}), beforeOutput, killed })
+    else terminal.finish(observedExit(message))
+  }
+
+  /** Nur ein gültiger Exit des Helfers darf am Port als Prozessende zählen. */
+  function observedExit(message: Extract<TerminalMessage, { kind: 'exit' }>): PtyExit {
+    if (message.swallowed) {
+      const counts = Object.entries(message.swallowed).map(([operation, count]) => `${operation} ${count}`)
+      log.error('ConPTY-Helfer: verschluckte Fehler', counts.join(', '))
     }
+    const { exitCode: code, signal, beforeOutput, killed } = message
+    // Das Schließen der Leitung allein belegt kein Prozessende (terminal/72).
+    if (code === undefined || !Number.isSafeInteger(code) || (signal !== undefined && !Number.isSafeInteger(signal))) {
+      log.error('ConPTY-Helfer: Exit-Code fehlt', message.id)
+      return { kind: 'host-lost' }
+    }
+    if (beforeOutput && !killed && code !== 0) log.error('Terminal-Start gescheitert', `Code ${code}`)
+    return { kind: 'exited', code, ...(signal ? { signal } : {}), beforeOutput, killed }
   }
 
   /** Gehen zu viele Terminals in Folge nicht auf, startet der Helfer neu. */
@@ -210,8 +207,12 @@ export function windowsPty(log: Logger, addon?: string): PtyPort {
     const lost = [...current.terminals.values()]
     current.terminals.clear()
     for (const terminal of lost) {
-      const processEnd = helperExited && containedRootExited(terminal.containedPid) ? 'root-exited' : undefined
-      terminal.finish(exit, processEnd)
+      terminal.lost()
+      if (helperExited && terminal.containedPid) {
+        pending.observe(terminal.containedPid, (confirmed) =>
+          terminal.finish(exit, confirmed ? 'root-exited' : undefined)
+        )
+      } else terminal.finish(exit)
     }
     return lost.length
   }
@@ -294,6 +295,10 @@ export function windowsPty(log: Logger, addon?: string): PtyPort {
           clearTimeout(starting)
           markStarted(true)
         },
+        lost() {
+          clearTimeout(starting)
+          markStarted(false)
+        },
         finish(exit, processEnd) {
           if (terminal.exited) return
           terminal.exited = true
@@ -307,7 +312,7 @@ export function windowsPty(log: Logger, addon?: string): PtyPort {
       terminals.set(id, terminal)
 
       function send(message: PtyRequest): void {
-        if (!terminal.exited) child.postMessage(message)
+        if (!terminal.exited && helper === current) child.postMessage(message)
       }
 
       let closed = false
@@ -334,7 +339,7 @@ export function windowsPty(log: Logger, addon?: string): PtyPort {
           // Was der Helfer meldet, sind schon die Fakten: Er kennt den Vorspann des ConPTY.
           exitOf: (exit) => exit,
           // Aus dem Job-Objekt des Terminals (terminal/25), nur Dateinamen; ohne Addon `undefined` (gilt als „läuft“, terminal/49).
-          processes: () => askProcesses({ id, helper: current, terminal }),
+          tree: () => askProcesses({ id, helper: current, terminal }),
           log
         }
       )
@@ -378,6 +383,7 @@ export function windowsPty(log: Logger, addon?: string): PtyPort {
      */
     shutdown() {
       stopping = true
+      pending.shutdown()
       for (const answer of [...asked.values()]) answer(undefined)
       if (helper) finishAll(helper, { kind: 'host-lost' })
       // utilityProcess.kill() kann das Ende unter Last um Sekunden verzögern.

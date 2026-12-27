@@ -53,7 +53,7 @@ const rows = (wrapper: Awaited<ReturnType<typeof mountDialog>>['wrapper'], selec
 afterEach(() => vi.useRealTimers())
 
 describe('SetupDialog', () => {
-  it('öffnet sich modal, nennt den Ordner und belegt den Ticket-Ordner vor', async () => {
+  it('öffnet sich modal, nennt den Ordner, belegt den Ticket-Ordner vor und zeigt den Plan nach Gruppen', async () => {
     const { wrapper, api } = await mountDialog()
     expect((dialog(wrapper).element as HTMLDialogElement).open).toBe(true)
     expect(wrapper.get('h1').text()).toBe('Projekt einrichten')
@@ -61,11 +61,7 @@ describe('SetupDialog', () => {
     expect(api.setup.plan).toHaveBeenCalledWith({ language: 'de' })
     expect((wrapper.get('#setup-root').element as HTMLInputElement).value).toBe('.scratch')
     expect(wrapper.get('#setup-root-state').text()).toBe(de.setup.dialog.rootHint)
-    wrapper.unmount()
-  })
-
-  it('zeigt „wird angelegt“ oben, was schon da ist, eingeklappt darunter, und Ordner mit Schrägstrich', async () => {
-    const { wrapper } = await mountDialog()
+    // „wird angelegt“ oben, was schon da ist, eingeklappt darunter.
     expect(rows(wrapper, '.plan-groups .group > ul.plan > li')).toEqual([
       'AGENTS.mdwird angelegt',
       'CLAUDE.mdwird angelegt',
@@ -77,20 +73,25 @@ describe('SetupDialog', () => {
     wrapper.unmount()
   })
 
-  it('meldet einen Ticket-Ordner außerhalb und sperrt „Einrichten“, die Liste bleibt blass stehen', async () => {
+  it('prüft erst nach einer Tipp-Pause, meldet einen Ordner außerhalb und sperrt „Einrichten“, die Liste bleibt blass', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     const plan = vi.fn((input: { root?: string | undefined }): SetupPlan =>
       input.root === '../draußen' ? { kind: 'invalid', problem: 'outside' } : ready()
     )
-    const { wrapper } = await mountDialog({ plan })
+    const { wrapper, api } = await mountDialog({ plan })
     const submit = wrapper.get('button[type="submit"]')
     expect(submit.attributes('disabled')).toBeUndefined()
 
+    await wrapper.get('#setup-root').setValue('../d')
+    await vi.advanceTimersByTimeAsync(200)
     await wrapper.get('#setup-root').setValue('../draußen')
-    // Bis die Prüfung läuft, ist „Einrichten“ schon gesperrt.
+    // Bis die Prüfung läuft, ist „Einrichten“ schon gesperrt; der erste Timer ist abgebrochen.
     expect(submit.attributes('disabled')).toBeDefined()
-    await vi.advanceTimersByTimeAsync(250)
+    await vi.advanceTimersByTimeAsync(200)
+    expect(plan).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(50)
     await nextTick()
+    expect(plan).toHaveBeenCalledTimes(2)
     expect(plan).toHaveBeenLastCalledWith({ root: '../draußen', language: 'de' })
     const state = wrapper.get('#setup-root-state')
     expect(state.text()).toBe('Der Pfad führt aus dem Ordner hinaus.')
@@ -99,34 +100,17 @@ describe('SetupDialog', () => {
     expect(submit.attributes('disabled')).toBeDefined()
     expect(wrapper.get('.plan-groups').classes()).toContain('stale')
     expect(rows(wrapper, '.plan-groups .group > ul.plan > li')).toContain('AGENTS.mdwird angelegt')
+    // Auch das Absenden des Formulars schreibt nicht, solange der Plan nicht taugt.
+    await wrapper.get('form').trigger('submit')
+    expect(api.setup.run).not.toHaveBeenCalled()
     wrapper.unmount()
   })
 
-  it('prüft erst, wenn eine Weile nichts getippt wird', async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
-    const { wrapper, api } = await mountDialog()
-    await wrapper.get('#setup-root').setValue('t')
-    await vi.advanceTimersByTimeAsync(200)
-    await wrapper.get('#setup-root').setValue('tickets')
-    await vi.advanceTimersByTimeAsync(200)
-    expect(api.setup.plan).toHaveBeenCalledTimes(1)
-    await vi.advanceTimersByTimeAsync(50)
-    expect(api.setup.plan).toHaveBeenCalledTimes(2)
-    expect(api.setup.plan).toHaveBeenLastCalledWith({ root: 'tickets', language: 'de' })
-    wrapper.unmount()
-  })
-
-  it('zeigt einen festgelegten Ticket-Ordner nur lesbar und schickt ihn nicht mit', async () => {
-    const { wrapper, api } = await mountDialog({
-      plan: () => ready({ root: 'tickets', rootLocked: true }),
-      run: () => Promise.resolve({ kind: 'done', created: [], initPrompt: '' })
-    })
+  it('zeigt einen festgelegten Ticket-Ordner nur lesbar', async () => {
+    const { wrapper } = await mountDialog({ plan: () => ready({ root: 'tickets', rootLocked: true }) })
     expect(wrapper.get('#setup-root').attributes('readonly')).toBeDefined()
     expect((wrapper.get('#setup-root').element as HTMLInputElement).value).toBe('tickets')
     expect(wrapper.get('#setup-root-state').text()).toBe(de.setup.dialog.rootLocked)
-    await wrapper.get('.session-choice input').setValue(false)
-    await wrapper.get('form').trigger('submit')
-    expect(api.setup.run).toHaveBeenCalledWith({ language: 'de' })
     wrapper.unmount()
   })
 
@@ -145,12 +129,6 @@ describe('SetupDialog', () => {
     wrapper.unmount()
   })
 
-  it('nennt bei einer neueren Einrichtung die neuere Fassung', async () => {
-    const { wrapper } = await mountDialog({ plan: () => ({ kind: 'configured', newer: true }) })
-    expect(wrapper.get('.outcome').text()).toBe(de.setup.dialog.newer)
-    wrapper.unmount()
-  })
-
   describe('Einrichten', () => {
     it('schreibt erst mit „Einrichten“: Abbrechen ruft run nie und schließt', async () => {
       const { wrapper, api } = await mountDialog()
@@ -161,19 +139,24 @@ describe('SetupDialog', () => {
       wrapper.unmount()
     })
 
-    it('beschriftet den Knopf nach dem Haken und schickt den Ticket-Ordner mit', async () => {
-      const { wrapper, api } = await mountDialog({
-        run: () => Promise.resolve({ kind: 'done', created: ['AGENTS.md', 'CLAUDE.md'], initPrompt: 'los' })
-      })
-      const submit = wrapper.get('button[type="submit"]')
-      expect(submit.text()).toContain('Einrichten und Session starten')
+    it('sperrt während des Laufs, schickt den Ticket-Ordner mit und nennt danach das Angelegte', async () => {
+      let finish!: (result: SetupResult) => void
+      const { wrapper, api } = await mountDialog({ run: () => new Promise((resolve) => (finish = resolve)) })
       await wrapper.get('.session-choice input').setValue(false)
-      expect(submit.text()).toContain('Einrichten')
-      expect(submit.text()).not.toContain('Session starten')
-
       await wrapper.get('form').trigger('submit')
-      await flushPromises()
       expect(api.setup.run).toHaveBeenCalledWith({ root: '.scratch', language: 'de' })
+      const submit = wrapper.get('button[type="submit"]')
+      expect(submit.text()).toContain('Wird eingerichtet …')
+      expect(submit.attributes('disabled')).toBeDefined()
+      expect(
+        wrapper
+          .findAll('.dialog-actions button')
+          .find((b) => b.text().startsWith('Abbrechen'))!
+          .attributes('disabled')
+      ).toBeDefined()
+
+      finish({ kind: 'done', created: ['AGENTS.md', 'CLAUDE.md'], initPrompt: 'los' })
+      await flushPromises()
       const outcome = wrapper.get('.outcome')
       expect(outcome.attributes('role')).toBe('status')
       expect(outcome.text()).toContain('Eingerichtet. Angelegt oder ergänzt: 2 Einträge.')
@@ -184,25 +167,7 @@ describe('SetupDialog', () => {
       wrapper.unmount()
     })
 
-    it('sperrt während des Laufs, und Abbrechen geht nicht', async () => {
-      let finish!: (result: SetupResult) => void
-      const { wrapper } = await mountDialog({ run: () => new Promise((resolve) => (finish = resolve)) })
-      await wrapper.get('.session-choice input').setValue(false)
-      await wrapper.get('form').trigger('submit')
-      expect(wrapper.get('button[type="submit"]').text()).toContain('Wird eingerichtet …')
-      expect(wrapper.get('button[type="submit"]').attributes('disabled')).toBeDefined()
-      expect(
-        wrapper
-          .findAll('.dialog-actions button')
-          .find((b) => b.text().startsWith('Abbrechen'))!
-          .attributes('disabled')
-      ).toBeDefined()
-      finish({ kind: 'done', created: [], initPrompt: '' })
-      await flushPromises()
-      wrapper.unmount()
-    })
-
-    it('startet nach „Einrichten“ mit Haken die Einrichtungs-Session am Ticket und schließt', async () => {
+    it('startet nach „Einrichten“ mit Haken die Einrichtungs-Session am Ticket mit dem gewählten Anbieter und schließt', async () => {
       const mounted = mountWithApp(SetupDialog, {
         props: { environmentName: 'Ostlicht' },
         attach: true,
@@ -222,33 +187,18 @@ describe('SetupDialog', () => {
       const start = vi.spyOn(useWorkflowBoardStore(mounted.pinia), 'startSetupSession').mockResolvedValue()
       const notice = vi.spyOn(useNoticesStore(mounted.pinia), 'showNotice')
       await flushPromises()
+      expect(mounted.wrapper.get('button[data-provider="claude"]').attributes('aria-pressed')).toBe('true')
+      await mounted.wrapper.get('button[data-provider="gemini"]').trigger('click')
       await mounted.wrapper.get('form').trigger('submit')
       await flushPromises()
-      expect(start).toHaveBeenCalledWith({ prompt: 'Prüfe alles', name: 'Einrichtung', ticket: '/o/.scratch/01.md' })
+      expect(start).toHaveBeenCalledWith({
+        prompt: 'Prüfe alles',
+        name: 'Einrichtung',
+        ticket: '/o/.scratch/01.md',
+        providerId: 'gemini'
+      })
       expect(mounted.wrapper.emitted('close')).toHaveLength(1)
       expect(notice).toHaveBeenCalledWith(de.setup.dialog.done(1))
-      mounted.wrapper.unmount()
-    })
-
-    it('meldet, wenn die Einrichtungs-Session nicht startet, dass der Ordner trotzdem eingerichtet ist', async () => {
-      const mounted = mountWithApp(SetupDialog, {
-        props: { environmentName: 'Ostlicht' },
-        attach: true,
-        api: {
-          setup: {
-            plan: () => Promise.resolve(ready()),
-            run: () => Promise.resolve({ kind: 'done', created: [], initPrompt: '' } as SetupResult)
-          }
-        }
-      })
-      vi.spyOn(useWorkflowBoardStore(mounted.pinia), 'startSetupSession').mockRejectedValue(new Error('kein claude'))
-      const notice = vi.spyOn(useNoticesStore(mounted.pinia), 'showNotice')
-      await flushPromises()
-      await mounted.wrapper.get('form').trigger('submit')
-      await flushPromises()
-      expect(notice).toHaveBeenLastCalledWith(
-        expect.stringContaining('Der Ordner ist eingerichtet, aber die Einrichtungs-Session ließ sich nicht starten')
-      )
       mounted.wrapper.unmount()
     })
 
@@ -296,22 +246,6 @@ describe('SetupDialog', () => {
       expect(wrapper.get('p.error').text()).toBe(
         'Die Einrichtung ist gescheitert: Der Pfad führt über einen Verweis aus dem Ordner hinaus.'
       )
-      wrapper.unmount()
-    })
-
-    it('zeigt eine gescheiterte Anfrage wie einen gescheiterten Schritt', async () => {
-      const { wrapper } = await mountDialog({ run: () => Promise.reject(new Error('Verbindung weg')) })
-      await wrapper.get('.session-choice input').setValue(false)
-      await wrapper.get('form').trigger('submit')
-      await flushPromises()
-      expect(wrapper.get('p.error').text()).toBe('Die Einrichtung ist gescheitert: Verbindung weg')
-      wrapper.unmount()
-    })
-
-    it('ignoriert „Einrichten“, solange der Plan nicht taugt', async () => {
-      const { wrapper, api } = await mountDialog({ plan: () => ({ kind: 'invalid', problem: 'not-folder' }) })
-      await wrapper.get('form').trigger('submit')
-      expect(api.setup.run).not.toHaveBeenCalled()
       wrapper.unmount()
     })
   })

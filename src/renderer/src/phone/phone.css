@@ -1,0 +1,254 @@
+/*
+ * Was alle Ansichten der Handyseite teilen: Kopf, rollender Inhalt, Zeilen und der untere Rand. Tokens und Grundregeln
+ * kommen aus styles.css; hier stehen nur die Maße für den Finger.
+ */
+.remote {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  overflow: clip;
+  background: var(--base);
+}
+
+.remote .panes {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.remote :is(.master, .view) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.remote .panes.detail .master {
+  display: none;
+}
+
+/* Tablet oder Browser am Rechner: beides nebeneinander (`use-wide.ts`). */
+@media (min-width: 860px) {
+  .remote .master,
+  .remote .panes.detail .master {
+    display: flex;
+    flex: 0 0 360px;
+    border-right: 1px solid var(--line);
+  }
+}
+
+/* Fingerbreite Ziele und Felder ab 16 px: Darunter vergrößert iOS die Seite beim Tippen. */
+.remote :is(.button, .segmented > button) {
+  min-height: 44px;
+}
+
+.remote .icon-button {
+  width: 44px;
+  height: 44px;
+}
+
+.remote :is(input:not([type='checkbox'], [type='radio']), select, textarea) {
+  min-height: 44px;
+  font-size: var(--text-l);
+}
+
+.remote .ui-icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+
+.remote .top {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  min-height: 60px;
+  box-sizing: border-box;
+  padding: 8px 16px;
+}
+
+.remote .top h1 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--text-page);
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.remote .top.sub {
+  padding-left: 6px;
+  border-bottom: 1px solid var(--line);
+}
+
+.remote .top.sub h1 {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: var(--text-l);
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.remote .scroll {
+  flex: 1;
+  min-height: 0;
+  padding: 0 16px max(24px, env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* Ohne sichtbaren Kopf beginnt der Inhalt nicht direkt unter den Reitern. */
+.remote h1.visually-hidden + .scroll {
+  padding-top: 12px;
+}
+
+.remote .rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.remote .rows > li + li {
+  border-top: 1px solid var(--line);
+}
+
+.remote .row-button {
+  display: block;
+  width: calc(100% + 16px);
+  margin: 0 -8px;
+  padding: 11px 8px;
+  color: inherit;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-m);
+  cursor: pointer;
+}
+
+.remote .row-button:is(:hover, [aria-current]) {
+  background: var(--hover);
+}
+
+.remote .row-button:focus-visible {
+  outline-offset: -2px;
+}
+
+.remote .row-title {
+  display: -webkit-box;
+  overflow: hidden;
+  font-weight: 600;
+  font-size: var(--text-reader);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.remote .row-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: var(--text-m);
+  overflow-wrap: anywhere;
+}
+
+.remote .row-meta .age {
+  margin-left: auto;
+}
+
+/* Eine leise Angabe neben oder unter dem Eigentlichen. */
+.remote .quiet {
+  flex: none;
+  color: var(--muted);
+  font-size: var(--text-m);
+  font-variant-numeric: tabular-nums;
+}
+
+.remote .bad {
+  color: var(--red);
+}
+
+/* Ein Zeichen mit seinem Wort. */
+.remote .word {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.remote :where(h2) {
+  margin: 22px 0 6px;
+  font-size: var(--text-base);
+  font-weight: 650;
+}
+
+.remote .empty {
+  margin: 48px 0;
+  color: var(--muted);
+  text-align: center;
+}
+
+.remote .facts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px 16px;
+  margin: 0;
+  font-size: var(--text-m);
+}
+
+.remote .facts dt {
+  color: var(--muted);
+}
+
+.remote .facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Die Aktion am unteren Rand, in Reichweite des Daumens. */
+.remote .dock {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  padding: 10px 16px max(10px, env(safe-area-inset-bottom));
+  background: var(--sidebar);
+  border-top: 1px solid var(--line);
+}
+
+.remote .dock p {
+  flex: 1 1 100%;
+  margin: 0;
+  font-size: var(--text-m);
+  overflow-wrap: anywhere;
+}
+
+.remote .dock textarea {
+  flex: 1;
+  min-width: 0;
+  max-height: 160px;
+  padding: 9px 12px;
+  resize: none;
+  field-sizing: content;
+}
+
+/* Zwei gleich breite Wege nebeneinander. */
+.remote .dock.choice > .button {
+  flex: 1;
+}
+
+.remote .notice {
+  flex: none;
+  margin: 0;
+  padding: 10px 16px;
+  color: var(--amber);
+  font-size: var(--text-m);
+  background: var(--amber-bg);
+  border-bottom: 1px solid var(--amber-line);
+}

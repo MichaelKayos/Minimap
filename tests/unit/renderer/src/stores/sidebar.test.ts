@@ -1,3 +1,4 @@
+import { registeredArea, registeredPage } from '@tests/unit/renderer/src/frame/registered-area'
 import { createPinia, setActivePinia } from 'pinia'
 import { effectScope } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -5,6 +6,7 @@ import { fakeApi } from '../../../api-module'
 import type { FakeApi } from '../../../fake-api'
 import { useSettingsStore } from '@src/renderer/src/stores/settings'
 import { useSidebarStore } from '@src/renderer/src/stores/sidebar'
+import { useViewStore } from '@src/renderer/src/stores/view'
 import { settingDefaults, type SettingValues } from '@src/shared/settings'
 
 /** Die Fake-API dieses Tests (`tests/unit/setup-dom.ts` legt je Test eine frische an). */
@@ -14,7 +16,7 @@ beforeEach(() => {
 })
 vi.mock('@src/renderer/src/errors/report-error', () => ({ reportError: vi.fn() }))
 
-/** Folgen wie in der App: die Einstellungen für das Fenster, die Seitenleiste in einem Scope (technik/179). */
+/** Folgen wie in der App: die Einstellungen für das Fenster, die Seitenleiste in einem Scope (architecture/100). */
 function follow(sidebar: ReturnType<typeof useSidebarStore>) {
   const scope = effectScope()
   scope.run(() => {
@@ -57,7 +59,7 @@ describe('Breite der Seitenleiste im Speicher der Oberfläche (session-baum-seit
     expect(sidebar.width).toBe(400)
   })
 
-  it('folgt der Breite des Fensters und gibt den Zuhörer mit dem Scope frei (technik/179)', () => {
+  it('folgt der Breite des Fensters und gibt den Zuhörer mit dem Scope frei (architecture/100)', () => {
     const sidebar = useSidebarStore()
     const scope = follow(sidebar)
     const [[type, listener]] = vi.mocked(window.addEventListener).mock.calls as [[string, () => void]]
@@ -146,30 +148,168 @@ describe('Breite der Seitenleiste im Speicher der Oberfläche (session-baum-seit
     sidebar.setCollapsed(false)
     expect(api.settings.set).toHaveBeenLastCalledWith({ key: 'sidebarCollapsed', value: false })
   })
-  it('merkt den Reiter je Ordner über den Hauptprozess und lädt ihn nach dem Neustart (technik/144)', async () => {
+  it('merkt den Bereich je Ordner über den Hauptprozess und lädt ihn nach dem Neustart (user-interface/07)', async () => {
     stored({ sidebarTabs: { '/projekte/a': 'sessions' } })
     const sidebar = useSidebarStore()
     follow(sidebar)
     await vi.advanceTimersByTimeAsync(0)
-    expect(sidebar.tabOf('/projekte/a')).toBe('sessions')
-    expect(sidebar.tabOf('/projekte/b')).toBe('explorer')
-    sidebar.setTab('/projekte/b', 'sessions')
-    expect(sidebar.tabOf('/projekte/b')).toBe('sessions')
+    // Das frühere „sessions“ liest sich als Workspace, mit dem Session-Baum darin.
+    expect(sidebar.areaOf('/projekte/a')).toBe('workspace')
+    // Ohne gemerkten Bereich gilt jetzt Workspace (app-rahmen/65).
+    expect(sidebar.areaOf('/projekte/b')).toBe('workspace')
+    sidebar.setArea('/projekte/b', 'inbox')
+    expect(sidebar.areaOf('/projekte/b')).toBe('inbox')
     expect(api.settings.set).toHaveBeenCalledExactlyOnceWith({
       key: 'sidebarTabs',
-      value: { '/projekte/a': 'sessions', '/projekte/b': 'sessions' }
+      value: { '/projekte/a': 'sessions', '/projekte/b': 'inbox' }
     })
+    // Derselbe Bereich noch einmal schreibt nichts.
+    sidebar.setArea('/projekte/b', 'inbox')
+    expect(api.settings.set).toHaveBeenCalledOnce()
     // Ein neuer Start: Der Hauptprozess liefert, was er gemerkt hat.
     setActivePinia(createPinia())
-    stored({ sidebarTabs: { '/projekte/a': 'sessions', '/projekte/b': 'sessions' } })
+    stored({ sidebarTabs: { '/projekte/a': 'sessions', '/projekte/b': 'inbox' } })
     const restarted = useSidebarStore()
     follow(restarted)
     await vi.advanceTimersByTimeAsync(0)
-    expect(restarted.tabOf('/projekte/b')).toBe('sessions')
+    expect(restarted.areaOf('/projekte/b')).toBe('inbox')
+    // Ist die Inbox abgeschaltet, zeigt der Ordner Workspace; gemerkt bleibt ihr Bereich (erweiterungen/08).
+    useSettingsStore().set('pluginSwitches', { inbox: 'off' })
+    expect(restarted.areaOf('/projekte/b')).toBe('workspace')
+    useSettingsStore().set('pluginSwitches', {})
+    expect(restarted.areaOf('/projekte/b')).toBe('inbox')
+    // Wählt man im Ordner mit dem früheren „sessions“ den Workspace, wird er so gemerkt.
+    restarted.setArea('/projekte/a', 'workspace')
+    expect(api.settings.set).toHaveBeenLastCalledWith({
+      key: 'sidebarTabs',
+      value: { '/projekte/a': 'workspace', '/projekte/b': 'inbox' }
+    })
   })
-  it('merkt auch den Reiter „Worktrees“ (worktree-management/09)', () => {
+  it('setArea nimmt einen Namen: ein Bereich einer Erweiterung, die nicht läuft, oder ein unbekannter ändert nichts (erweiterungen/36)', async () => {
+    stored({})
     const sidebar = useSidebarStore()
-    sidebar.setTab('/projekte/c', 'worktrees')
-    expect(sidebar.tabOf('/projekte/c')).toBe('worktrees')
+    follow(sidebar)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(sidebar.setArea('/projekte/a', registeredArea('studio').id)).toBe(true)
+    expect(sidebar.areaOf('/projekte/a')).toBe('studio')
+    useSettingsStore().set('pluginSwitches', { 'design-studio': 'off' })
+    expect(sidebar.setArea('/projekte/b', registeredArea('studio').id)).toBe(false)
+    expect(sidebar.setArea('/projekte/b', 'gibt-es-nicht')).toBe(false)
+    expect(sidebar.areaOf('/projekte/b')).toBe('workspace')
+  })
+  it('Arbeitsstände merken sich je Ordner: Ein Projekt wählt den Bereich, ein anderes behält seinen (M15, 53, D50)', async () => {
+    stored({ sidebarTabs: { '/projekte/a': 'worktrees', '/projekte/b': registeredArea('studio').id } })
+    const sidebar = useSidebarStore()
+    follow(sidebar)
+    await vi.advanceTimersByTimeAsync(0)
+    sidebar.setArea('/projekte/a', 'workContexts')
+    expect(sidebar.areaOf('/projekte/a')).toBe('workContexts')
+    expect(sidebar.areaOf('/projekte/b')).toBe('studio')
+    expect(api.settings.set).toHaveBeenLastCalledWith({
+      key: 'sidebarTabs',
+      value: { '/projekte/a': 'workContexts', '/projekte/b': 'studio' }
+    })
+  })
+  it('die alten Werte der Reiter öffnen Dateien, Workspace (früher Sessions), Arbeitsstände (früher Worktrees) und Studio (Entscheidung 14, M15 74)', async () => {
+    stored({
+      sidebarTabs: {
+        '/projekte/a': 'explorer',
+        '/projekte/b': 'sessions',
+        '/projekte/c': 'worktrees',
+        '/projekte/d': registeredArea('studio').id
+      }
+    })
+    const sidebar = useSidebarStore()
+    follow(sidebar)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(['a', 'b', 'c', 'd'].map((name) => sidebar.areaOf(`/projekte/${name}`))).toEqual([
+      'explorer',
+      'workspace',
+      'workContexts',
+      'studio'
+    ])
+  })
+  it('merkt das ausgeklappte Ribbon für alle Ordner, auch über einen Neustart (app-rahmen/65)', async () => {
+    const sidebar = useSidebarStore()
+    follow(sidebar)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(sidebar.ribbonExpanded).toBe(false)
+    sidebar.setRibbonExpanded(true)
+    expect(api.settings.set).toHaveBeenLastCalledWith({ key: 'ribbonExpanded', value: true })
+    setActivePinia(createPinia())
+    stored({ ribbonExpanded: true })
+    const restarted = useSidebarStore()
+    follow(restarted)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(restarted.ribbonExpanded).toBe(true)
+  })
+})
+
+describe('Seitenleisten im Studio (design-studio/16, N6)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    setActivePinia(createPinia())
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  const windowOf = (innerWidth: number) =>
+    vi.stubGlobal('window', { innerWidth, addEventListener: vi.fn(), removeEventListener: vi.fn() })
+  function toStudio() {
+    const kind = registeredPage('studio')
+    return useViewStore().navigate({ type: 'page', kind })
+  }
+
+  it('klappt die linke Leiste unter 1440 px ein, ohne die Einstellung zu überschreiben', async () => {
+    windowOf(1280)
+    const sidebar = useSidebarStore()
+    follow(sidebar)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(sidebar.collapsed).toBe(false)
+    await toStudio()
+    expect(sidebar.collapsed).toBe(true)
+    // Aufklappen und wieder Einklappen gilt nur für diesen Aufenthalt.
+    sidebar.setCollapsed(false)
+    expect(sidebar.collapsed).toBe(false)
+    sidebar.setCollapsed(true)
+    expect(api.settings.set).not.toHaveBeenCalledWith(expect.objectContaining({ key: 'sidebarCollapsed' }))
+    await useViewStore().navigate({ type: 'grid' })
+    expect(sidebar.collapsed).toBe(false)
+    // Beim nächsten Besuch ist sie wieder eingeklappt.
+    await toStudio()
+    expect(sidebar.collapsed).toBe(true)
+  })
+
+  it('lässt die linke Leiste ab 1440 px, wie sie eingestellt ist', async () => {
+    windowOf(1600)
+    const sidebar = useSidebarStore()
+    follow(sidebar)
+    await vi.advanceTimersByTimeAsync(0)
+    await toStudio()
+    expect(sidebar.collapsed).toBe(false)
+    sidebar.setCollapsed(true)
+    expect(api.settings.set).toHaveBeenLastCalledWith({ key: 'sidebarCollapsed', value: true })
+  })
+
+  it('macht die rechte Leiste im Studio ohne gemerkte Breite 380 px breit', async () => {
+    windowOf(1280)
+    const sidebar = useSidebarStore()
+    follow(sidebar)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(sidebar.right.shown).toBe(252)
+    await toStudio()
+    expect(sidebar.right.shown).toBe(380)
+    await useViewStore().navigate({ type: 'grid' })
+    expect(sidebar.right.shown).toBe(252)
+
+    setActivePinia(createPinia())
+    stored({ rightSidebarWidth: 300 })
+    const again = useSidebarStore()
+    follow(again)
+    await vi.advanceTimersByTimeAsync(0)
+    await toStudio()
+    expect(again.right.shown).toBe(300)
   })
 })

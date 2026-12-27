@@ -1,6 +1,6 @@
-// Am Fenster nur über die Helfer: Tasten über `useWindowKey` (technik/137), es fragt den Stapel der
+// Am Fenster nur über die Helfer: Tasten über `useWindowKey` (user-interface/03), es fragt den Stapel der
 // Overlays, damit Esc nur das oberste schließt; jeder andere Zuhörer an `window` und `document` und
-// `setInterval` über `useDomEvent`/`useInterval` (technik/179), sie melden sich mit dem Besitzer ab.
+// `setInterval` über `useDomEvent`/`useInterval` (architecture/100), sie melden sich mit dem Besitzer ab.
 import { describe, expect, it } from 'vitest'
 import { domEventFile, windowKeyFile } from '../../eslint.config.js'
 import { eslintWithoutTypes } from './ohne-typen'
@@ -28,7 +28,7 @@ const places = [
 ]
 
 describe(
-  'Am Fenster nur über useWindowKey, useDomEvent und useInterval (technik/137, 179)',
+  'Am Fenster nur über useWindowKey, useDomEvent und useInterval (user-interface/03, architecture/100)',
   { timeout: 30_000 },
   () => {
     it.each([

@@ -13,7 +13,7 @@ import { absolutePath } from '@src/shared/brands'
 import { defaultDeliverySettings } from '@src/shared/agent-inbox/delivery'
 import type { InboxMessage } from '@src/shared/agent-inbox/model'
 import { inboxAttention } from '@src/shared/agent-inbox/questions'
-import { fixtureRuntime, message, names, noReply, snapshot, uid } from './delivery-fixture'
+import { deliveryProgress, fixtureRuntime, message, names, noReply, snapshot, uid } from './delivery-fixture'
 
 const root = absolutePath(join(tmpdir(), 'minimap-umgebung'))
 
@@ -30,21 +30,21 @@ describe('Zusteller mit dauerhaftem Journal und Ersatz-Runtime', () => {
     await rm(dir, { recursive: true, force: true })
   })
 
-  function load() {
-    return loadDeliveryJournal(
+  const load = () =>
+    loadDeliveryJournal(
       inboxJournal((...names) => absolutePath(join(dir, ...names))),
       root
     )
-  }
 
   async function build(runtime: DeliveryRuntime) {
     const journal = await load()
     if ('reason' in journal) throw new Error(journal.reason)
-    const engine = new DeliveryEngine(root, journal, runtime, () => undefined)
+    const { publish, completed } = deliveryProgress()
+    const engine = new DeliveryEngine(root, journal, runtime, publish)
     engines.push(engine)
     await engine.initialize()
     engine.resume()
-    return { engine, journal }
+    return { engine, journal, completed }
   }
 
   async function journalPath() {
@@ -189,7 +189,7 @@ describe('Zusteller mit dauerhaftem Journal und Ersatz-Runtime', () => {
           yield noReply
         }
       })
-      const { engine } = await build(runtime)
+      const { engine, completed } = await build(runtime)
       const first = message(1, { to: ['agent:architekt', 'agent:tester', 'agent:pruefer'], round: !mode })
       const answer = message(2, {
         from: 'agent:architekt',
@@ -205,9 +205,8 @@ describe('Zusteller mit dauerhaftem Journal und Ersatz-Runtime', () => {
       } finally {
         release()
       }
-      await vi.waitFor(() =>
-        expect(engine.snapshot().deliveries.filter((row) => row.status === 'completed')).toHaveLength(3)
-      )
+      await Promise.all(names.map((_, index) => completed(index)))
+      expect(engine.snapshot().deliveries.filter((row) => row.status === 'completed')).toHaveLength(3)
       expect(calls).toEqual(names)
       await engine.observe(round)
       expect(calls).toHaveLength(3)
@@ -268,10 +267,10 @@ describe('Zusteller mit dauerhaftem Journal und Ersatz-Runtime', () => {
   })
 
   it('lässt einen Agenten die Grenze weder mit einem neuen Chat noch mit einer neuen Kausalitäts-ID umgehen', async () => {
-    const { engine } = await build(fixtureRuntime())
+    const { engine, completed } = await build(fixtureRuntime())
     await engine.configure({ ...defaultDeliverySettings, activations: 1 })
     await engine.observe(snapshot([message(1)]))
-    await vi.waitFor(() => expect(engine.snapshot().deliveries[0]?.status).toBe('completed'))
+    await completed(0)
     const relay = { from: 'agent:architekt', to: ['agent:tester'], threadId: uid(901) }
     const continued = message(2, { ...relay, correlationId: uid(1) })
     const fabricated = message(3, relay)
@@ -283,7 +282,8 @@ describe('Zusteller mit dauerhaftem Journal und Ersatz-Runtime', () => {
     ])
     const otherChat = message(4)
     await engine.observe(snapshot([message(1), continued, fabricated, otherChat]))
-    await vi.waitFor(() => expect(engine.snapshot().deliveries.at(-1)?.status).toBe('completed'))
+    await completed(3)
+    expect(engine.snapshot().deliveries.at(-1)?.status).toBe('completed')
     expect(engine.snapshot().deliveries[1]?.status).toBe('blocked')
     const reply = message(5, {
       threadId: uid(901),
@@ -296,7 +296,8 @@ describe('Zusteller mit dauerhaftem Journal und Ersatz-Runtime', () => {
     expect(engine.snapshot().deliveries[1]?.status).toBe('blocked')
     const fresh = snapshot([message(1), continued, fabricated, otherChat, reply, message(6, { threadId: uid(901) })])
     await engine.observe(fresh)
-    await vi.waitFor(() => expect(engine.snapshot().deliveries.at(-1)?.status).toBe('completed'))
+    await completed(4)
+    expect(engine.snapshot().deliveries.at(-1)?.status).toBe('completed')
     expect(engine.snapshot().deliveries[1]?.status).toBe('canceled')
   })
 

@@ -14,6 +14,12 @@
     "erasableSyntaxOnly": true,
     "skipLibCheck": true,
     "noEmit": true,
-    "paths": { "@src/*": ["./src/*"], "@tests/*": ["./tests/*"], "@fixtures/*": ["./fixtures/*"] }
+    "paths": {
+      "@src/*": ["./src/*"],
+      "@tests/*": ["./tests/*"],
+      "@fixtures/*": ["./fixtures/*"],
+      "@clickdummy/*": ["./scripts/clickdummy/*"],
+      "@minimap/extension-api": ["./packages/extension-api/index.d.ts"]
+    }
   }
 }

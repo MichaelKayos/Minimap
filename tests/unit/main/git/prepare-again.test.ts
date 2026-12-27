@@ -51,12 +51,27 @@ function setup(
     end: async () => 'ended' as const
   }
   const phases: string[] = []
-  const run = (extra: { approved?: readonly string[]; signal?: AbortSignal } = {}) =>
-    again.run(ENV, WORKTREE, activity, { phase: (phase) => phases.push(phase), ...extra })
-  return { run, prepare, markPrepared, phases }
+  const run = (
+    extra: {
+      approved?: readonly string[]
+      signal?: AbortSignal
+      permitted?: (folder: string) => boolean
+      branch?: string
+    } = {}
+  ) => again.run(ENV, WORKTREE, activity, { phase: (phase) => phases.push(phase), ...extra })
+  const held = () => again.held(ENV, WORKTREE, activity)
+  return { run, held, prepare, markPrepared, phases }
 }
 
 describe('„Vorbereiten“ an einem nicht vorbereiteten Worktree (worktree-management/20)', () => {
+  it('bestätigt weder eine fremde Arbeitskopie noch einen gesperrten Aufruf', async () => {
+    for (const prepared of [true, false]) {
+      const { run, prepare } = setup({ prepared })
+      expect(await run({ branch: 'minimap/anderer' })).toEqual({ ok: false, reason: 'unknown' })
+      expect(await run({ permitted: () => false })).toEqual({ ok: false, reason: 'denied' })
+      expect(prepare).not.toHaveBeenCalled()
+    }
+  })
   it('führt dieselbe Vorbereitung aus wie beim Anlegen und merkt danach „vorbereitet“', async () => {
     const { run, prepare, markPrepared, phases } = setup()
     expect(await run()).toEqual({ ok: true })
@@ -144,6 +159,13 @@ describe('„Vorbereiten“ an einem nicht vorbereiteten Worktree (worktree-mana
     const shell = setup({ shells: [`${WORKTREE}/src`] })
     expect(await shell.run()).toEqual({ ok: false, reason: 'held' })
     expect(free.prepare).not.toHaveBeenCalled()
+  })
+
+  it('sagt auch für einen vorbereiteten Worktree, ob ihn jemand hält', async () => {
+    const free: Listed = { id: sid('b'), worktree: WORKTREE, location: 'background', status: 'free' }
+    expect(await setup({ prepared: true, sessions: [free] }).held()).toBe(true)
+    expect(await setup({ prepared: true, shells: [WORKTREE] }).held()).toBe(true)
+    expect(await setup({ prepared: true }).held()).toBe(false)
   })
 
   it('läuft für den Worktree schon eine, `busy`', async () => {

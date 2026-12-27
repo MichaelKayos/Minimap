@@ -14,7 +14,7 @@ export type DeleteOutcome =
   /** Kein Papierkorb: endgültig löschen nur nach eigener Rückfrage. Die Meldung des Systems steht im Protokoll. */
   | { path: string; result: 'no-trash' }
   /**
-   * Der Grund des Datei-Ports, als Daten (technik/164). `leftAs`: Das
+   * Der Grund des Datei-Ports, als Daten (reliability/09). `leftAs`: Das
    * Zurückbenennen nach der Probe ging schief; der Eintrag heißt jetzt so (Name im selben Ordner).
    */
   | { path: string; result: 'failed'; reason: FileReason; leftAs?: string | undefined }

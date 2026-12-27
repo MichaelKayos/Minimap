@@ -25,8 +25,8 @@ const area = {
   open: request('area.open', { in: v.string(), out: v.boolean() }),
   start: request('area.start', { in: v.optional(v.number()), out: nothing }),
   write: message('area.write', { in: v.object({ id: v.string(), data: v.string() }) }),
-  changed: event('area.changed', v.array(v.string())),
-  output: event('area.output', v.object({ id: v.string(), data: v.string() }), { key: 'id' })
+  changed: event('area.changed', v.array(v.string()), { role: 'state' }),
+  output: event('area.output', v.object({ id: v.string(), data: v.string() }), { key: 'id', role: 'stream' })
 }
 
 describe('apiOf', () => {
@@ -76,7 +76,7 @@ describe('apiOf', () => {
     }>()
   })
 
-  it('ordnet ein Ereignis mit Schlüssel je Wert zu, ohne Wert bekommt die Anmeldung jedes (technik/172)', () => {
+  it('ordnet ein Ereignis mit Schlüssel je Wert zu, ohne Wert bekommt die Anmeldung jedes (architecture/95)', () => {
     const { transport, emit } = fakeTransport()
     const api = apiOf(area, transport, connect(transport, ['area.output']).listen)
     const first = vi.fn()
@@ -96,7 +96,7 @@ describe('apiOf', () => {
 
   it('nimmt als Schlüssel nur ein Feld mit Text', () => {
     // @ts-expect-error `data` ist eine Zahl: danach lässt sich nicht zuordnen.
-    event('area.bad', v.object({ id: v.string(), data: v.number() }), { key: 'data' })
+    event('area.bad', v.object({ id: v.string(), data: v.number() }), { key: 'data', role: 'stream' })
   })
 })
 
@@ -257,38 +257,38 @@ describe('createApi', () => {
     expect(api.language).toBe('en')
   })
 
-  it('baut jeden Bereich des Vertrags aus der Schleife, ohne ready (technik/172)', () => {
+  it('baut jeden Bereich des Vertrags aus der Schleife, ohne ready (architecture/95)', () => {
     const api = createApi(fakeTransport().transport)
 
     expect(Object.keys(api).sort()).toEqual([...Object.keys(contract), 'host', 'language', 'onListenerError'].sort())
     expect(Object.keys(api.git).sort()).toEqual([
       'cancelPreparation',
-      'cleanUp',
-      'cleanUpPreview',
-      'deleteKeptBranch',
       'discardIncomplete',
+      'fileReview',
+      'markdownHead',
       'onBranch',
       'onCheckout',
+      'onLooked',
       'onPreparation',
       'onWorktreeSupport',
       'onWorktrees',
-      'openFolder',
       'openWorktreeFile',
       'prepareWorktree',
-      'removeEntries',
-      'removeEntriesPreview',
-      'removeWorktree',
+      'reviewDiff',
       'revokeSetupApproval',
+      'saveFileReview',
       'setupApproval',
       'showWorktreeFile',
       'watchBranch',
       'watchCheckout',
       'watchWorktrees',
-      'worktreeDetails'
+      'worktreeDetails',
+      'worktreeDiff',
+      'worktreeText'
     ])
   })
 
-  it('hat je Ereigniskanal genau einen Empfänger am Transport, auch je Session', () => {
+  it('hat je Ereigniskanal genau einen Empfänger am Transport, auch je Terminal', () => {
     const { transport, emit } = fakeTransport()
     const api = createApi(transport)
     const first = vi.fn()
@@ -298,13 +298,13 @@ describe('createApi', () => {
     api.sessions.onChanged(vi.fn())
     api.sessions.onChanged(vi.fn())
 
-    emit('terminal.data', { sessionId: 'b', data: 'x' })
+    emit('terminal.data', { terminalId: 'b', phase: 'live', data: 'x' })
 
     const channels = transport.on.mock.calls.map(([channel]) => channel)
     expect(channels.filter((channel) => channel === 'terminal.data')).toHaveLength(1)
     expect(new Set(channels).size).toBe(channels.length)
     expect(first).not.toHaveBeenCalled()
-    expect(second).toHaveBeenCalledWith({ sessionId: 'b', data: 'x' })
+    expect(second).toHaveBeenCalledWith({ terminalId: 'b', phase: 'live', data: 'x' })
   })
 
   it('antwortet auf die Frage zum Schließen selbst mit Ja, solange niemand angemeldet ist', () => {

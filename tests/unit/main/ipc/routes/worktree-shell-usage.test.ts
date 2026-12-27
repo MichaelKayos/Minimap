@@ -1,21 +1,25 @@
+import { jsonReviews } from '@src/main/adapters/app-data/review-profile'
+import { jsonWorktrees } from '@src/main/adapters/app-data/worktree-profile'
 import { describe, expect, it, vi } from 'vitest'
-import { createBranchWatch, createCheckoutWatch, createWorktrees } from '@src/main/git'
-import { routeGit } from '@src/main/ipc/routes/git'
+import { createBranchWatch, createCheckoutWatch, createWorktrees, createPrepareAgain } from '@src/main/git'
+import { routeGit } from '@src/main/ipc/plugins/git/routes/git'
+import { worktreeHoldChecks } from '@src/main/ipc/routes/worktree-holds'
+import { routeWorktrees } from '@src/main/ipc/routes/worktrees'
 import { routeShell } from '@src/main/ipc/routes/shell'
-import { createWindowScopes } from '@src/main/page/window-scope'
+import { createConnectionScopes } from '@src/main/page/connection-scope'
 import type { EnvironmentFiles, EntryKind, Resolved } from '@src/main/ports/environment-files'
 import type { GitRun } from '@src/main/ports/git-cli'
 import { createTerminals } from '@src/main/terminal'
 import { absolutePath, entryPath } from '@src/shared/brands'
-import { git } from '@src/shared/contract/git'
+import { worktrees as worktreeArea } from '@src/shared/contract/worktrees'
 import { shell } from '@src/shared/contract/shell'
-import { fakeAppData } from '@tests/fakes/claude-data'
+import { fakeAppData } from '@tests/fakes/app-data'
 import { fakeGitCli, gitOutput } from '@tests/fakes/git-cli'
-import { fakePage } from '@tests/fakes/page'
+import { fakePage } from '@tests/fakes/connection'
 import { fakePtyPort } from '@tests/fakes/pty'
 import { fakeWorktreeFiles } from '@tests/fakes/worktree-files'
 import { routeHarness } from '@tests/support/route-harness'
-import type { Page } from '@src/main/ports/page'
+import type { WindowConnection as Page } from '@src/main/ports/connection'
 import type { StopDependencies } from '@src/main/quit'
 import { CLEAN, listing } from '@tests/unit/main/git/worktree-watch-fakes'
 
@@ -53,7 +57,7 @@ function world({ startedAtOnce = true } = {}) {
     removeWorktree
   }
 
-  const scopes = createWindowScopes(vi.fn())
+  const scopes = createConnectionScopes(vi.fn())
   const ptys = fakePtyPort({ startedAtOnce })
   const platform = {
     shellTerminal: () => ({ file: 'sh', args: [], env: {}, name: 'sh' }),
@@ -64,15 +68,18 @@ function world({ startedAtOnce = true } = {}) {
     cli,
     files: gitFiles,
     platform: 'posix',
-    appData: {
+    worktreeProfile: jsonWorktrees({
       ...fakeAppData(),
-      read: () => ({ [repo]: { [listedFolder]: { commitsOn: 'thema' }, [sibling]: { commitsOn: 'anderes' } } })
-    },
+      read: () => ({
+        ok: true,
+        value: { [repo]: { [listedFolder]: { commitsOn: 'thema' }, [sibling]: { commitsOn: 'anderes' } } }
+      })
+    }),
     log,
     rootsChanged: vi.fn()
   })
   const terminals = createTerminals({
-    attachSession: (id) => platform.claudeTerminal(['attach', id]),
+    attachSession: ({ attachId }) => platform.claudeTerminal(['attach', attachId!]),
     pty: ptys.port,
     scopeOf: scopes.scopeOf,
     log
@@ -106,6 +113,32 @@ function world({ startedAtOnce = true } = {}) {
   const route = routeHarness<Page>((router) => {
     const checkouts = createCheckoutWatch()
     const shellRoutes = routeShell(router, shellDependencies)
+    // Aufräumen meldet die Erweiterung Worktrees an, mit demselben, was Worktrees hält (erweiterungen/08).
+    const activityParts = {
+      platform: 'posix' as const,
+      sessions: { environmentSessions: async () => [] },
+      terminals,
+      // Ohne Sessions im Worktree beendet Aufräumen keine.
+      stop: {} as StopDependencies
+    }
+    const prepared = { ...worktrees, prepare: vi.fn() }
+    const holds = worktreeHoldChecks({
+      prepareAgain: createPrepareAgain({
+        worktrees: prepared,
+        prepare: (...args) => prepared.prepare(...args),
+        files: { ...gitFiles, readText: async () => undefined } as never,
+        platform: activityParts.platform
+      }),
+      sessions: activityParts.sessions,
+      terminals,
+      stop: activityParts.stop
+    })
+    const worktreeRoutes = routeWorktrees(router, {
+      worktrees,
+      registry,
+      shell: { openPath: async () => null },
+      held: holds.held
+    })
     const gitRoutes = routeGit(
       router,
       { ...gitFiles, readText: async () => undefined },
@@ -115,6 +148,7 @@ function world({ startedAtOnce = true } = {}) {
       createBranchWatch(checkouts),
       checkouts,
       {
+        reviewProfile: jsonReviews(fakeAppData()),
         // Vorbereiten kommt hier nicht vor.
         worktrees: { ...worktrees, prepare: vi.fn() },
         platform: 'posix',
@@ -129,6 +163,7 @@ function world({ startedAtOnce = true } = {}) {
     )
     return {
       dispose() {
+        worktreeRoutes.dispose()
         shellRoutes.dispose()
         gitRoutes.dispose()
       }
@@ -142,7 +177,7 @@ function world({ startedAtOnce = true } = {}) {
     kind,
     removeWorktree,
     worktreeWindow,
-    cleanUp: () => route.call(git.cleanUp, { path: listedFolder }, mainWindow),
+    cleanUp: () => route.call(worktreeArea.cleanUp, { path: listedFolder }, mainWindow),
     open: (folder?: string, connection = firstConnection) =>
       route.call(
         shell.open,
@@ -153,7 +188,7 @@ function world({ startedAtOnce = true } = {}) {
     /** „Im Terminal öffnen“ (worktree-management/22): aus dem Hauptfenster, mit dem Pfad, wie Git ihn nennt. */
     openInWorktree: () => route.call(shell.open, { shellId: 's3', size, worktree: listedFolder }, mainWindow),
     kept: () => route.call(shell.kept, undefined, worktreeWindow),
-    close: () => route.send(shell.close, { shellId: 's1' }, worktreeWindow),
+    close: () => route.send(shell.forget, { shellId: 's1' }, worktreeWindow),
     dispose() {
       scopes.dispose()
       for (const pty of ptys.spawned) pty.exit()

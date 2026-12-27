@@ -8,6 +8,7 @@ import { afterAll, describe, expect, it } from 'vitest'
 import { claudeCli } from '../../src/main/adapters/claude-cli'
 import { isAgentList, isAttachHelp } from '../../src/shared/claude/claude-cli'
 import type { ShellResult } from '../../src/main/ports/claude-cli'
+import { cliCallsOn } from '../fakes/cli-calls'
 
 const fake = resolve(import.meta.dirname, 'claude.cjs')
 const claudeDir = mkdtempSync(join(tmpdir(), 'minimap-fake-claude-'))
@@ -30,7 +31,7 @@ function runClaude(args: readonly string[], options: { cwd?: string } = {}): Pro
   })
 }
 
-const cli = claudeCli({ runClaude })
+const cli = claudeCli(cliCallsOn({ runClaude }))
 
 describe('Nachgebautes claude hinter dem echten Adapter', () => {
   it('besteht die Prüfung beim Start', async () => {
@@ -42,7 +43,9 @@ describe('Nachgebautes claude hinter dem echten Adapter', () => {
   // unter der Last der ganzen Suite bis 0,7. Zusammen reichen die üblichen
   // 5 Sekunden dann nicht; je Aufruf gelten 2.
   it('startet im Hintergrund, listet, stoppt und entfernt', { timeout: 7 * 2_000 }, async () => {
-    const started = await cli.startInBackground({ folder: '', name: 'Probe', prompt: 'Hallo Welt' }, project)
+    const result = await cli.startInBackground({ folder: '', name: 'Probe', prompt: 'Hallo Welt' }, project)
+    if (!result.ok) throw Error(result.failure.message)
+    const started = result.value
     expect(started.attachId).toMatch(/^[0-9a-f]{8}$/)
     expect(started.output).toContain('Starting background service')
 

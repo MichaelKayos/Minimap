@@ -1,3 +1,4 @@
+export { reviewLinks } from './review-links'
 import { isAbsolute, relative, sep } from 'node:path'
 import * as v from 'valibot'
 import type { AbsolutePath } from '../../shared/brands'
@@ -10,7 +11,7 @@ import {
 import { collect } from '../../shared/util/collect'
 import { follow, poll } from '../../shared/util/follow'
 import { createDeferrals } from './deferrals'
-import type { AppData } from '../ports/app-data'
+import type { InboxProfile } from '../ports/inbox-profile'
 import type { Disposable } from '../ports/disposable'
 import type { EnvironmentFiles } from '../ports/environment-files'
 import { inboxWatchRule } from './watch-rule'
@@ -32,7 +33,7 @@ export const emptyInboxSnapshot: InboxSnapshot = {
 type InboxListener = (snapshot: InboxSnapshot) => void
 
 interface InboxDependencies {
-  data?: AppData
+  data?: InboxProfile
   files: Pick<EnvironmentFiles, 'kind' | 'list' | 'readText' | 'checkReference'>
   watcher: FileWatcher
   /** Der Branch oder der abgelöste Commit des Ordners. Außerhalb eines Repositorys leer. */
@@ -324,20 +325,20 @@ export { copyArtifact, previewArtifact } from './artifacts'
 export { archiveInactive } from './inactive'
 export { diagnoseInbox } from './diagnosis'
 export { createInboxSearch } from './search'
-export { previewInboxProfile, readEditableInboxProfile, saveInboxProfile } from './profile-writer'
+export { previewInboxProfile, saveInboxProfile } from './profile-writer'
 
 export { createInboxDelivery, type InboxDelivery } from './delivery-service'
+export { inboxBundling, type BundlePolicy } from './delivery-bundles'
+export { inspectSessionIds } from './delivery-journal'
 export { createInboxThreadWriter, type InboxThreadWriter } from './thread-writer'
 export { writeInboxAnswer } from './write-answer'
 export { answerInboxQuestion } from './question-actions'
 export { watchInboxAttention } from './attention'
 export { emptyDeliverySnapshot } from './delivery-service'
 
-export {
-  createAutopilotQuestions,
-  type AutopilotQuestions,
-  type AutopilotQuestionSessions
-} from './autopilot-questions'
+export { createAutopilotQuestions, type AutopilotQuestions } from './autopilot-questions'
+export type { AutopilotQuestionSessions } from './session-hold'
+export { createAutopilotDecisions } from './autopilot-decisions'
 export { createInboxAccess, type InboxAccess } from './access'
 
 export { createInboxCoordinator, type InboxCoordinator } from './coordinator'
@@ -358,4 +359,4 @@ export { readInboxMemory, createInboxNotices } from './notices'
 
 export { createInboxJobs } from './jobs'
 
-export { createInboxBackground, type InboxBackground } from './background'
+export { createInboxBackground, type AppTrayInbox, type InboxBackground, type InboxTraySlot } from './background'

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { app } from '@src/shared/contract/app'
 import { broadcaster, publish } from '@src/main/page/publish'
 
-const page = (destroyed = false) => ({ isDestroyed: () => destroyed, send: vi.fn() })
+const page = (destroyed = false) => ({ isClosed: () => destroyed, send: vi.fn() })
 
 describe('broadcast', () => {
   it('schickt jeder offenen Seite das Ereignis genau einmal und überspringt zerstörte', () => {
@@ -31,7 +31,7 @@ describe('broadcast', () => {
   })
 })
 
-describe('publish in Vitest (technik/171)', () => {
+describe('publish in Vitest (testing/29)', () => {
   it('wirft bei einem Wert, der nicht zum Vertrag passt, und schickt ihn nicht', () => {
     const target = page()
 
@@ -44,7 +44,7 @@ describe('publish in Vitest (technik/171)', () => {
   })
 })
 
-describe('publish und zerstörte Seiten (technik/165)', () => {
+describe('publish und zerstörte Seiten (reliability/10)', () => {
   it('schickt einer zerstörten Seite nichts, auch wenn der Aufrufer nicht prüft', () => {
     const gone = page(true)
     publish(gone, app.languageChanged, 'de')
@@ -53,7 +53,7 @@ describe('publish und zerstörte Seiten (technik/165)', () => {
 
   it('prüft erst beim Senden: Eine Seite, die nach dem Warten zerstört ist, bekommt nichts', async () => {
     let destroyed = false
-    const target = { isDestroyed: () => destroyed, send: vi.fn() }
+    const target = { isClosed: () => destroyed, send: vi.fn() }
     await Promise.resolve()
     destroyed = true
     publish(target, app.languageChanged, 'de')

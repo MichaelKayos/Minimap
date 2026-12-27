@@ -6,9 +6,11 @@ import { useDragStore } from '../../stores/drag'
 import { useNewSessionStore } from '../../stores/new-session'
 import { useShellsStore } from '../../stores/shells'
 import { useViewStore } from '../../stores/view'
+import { useViewPanesStore } from '../../stores/view-panes'
 
 const props = defineProps<{ pane: PaneId }>()
 const mainView = useViewStore()
+const mainViewPanes = useViewPanesStore()
 const drag = useDragStore()
 const dialogs = useDialogsStore()
 const newSessions = useNewSessionStore()
@@ -16,12 +18,12 @@ const shells = useShellsStore()
 const t = useMessages()
 
 function chooseSession(): void {
-  mainView.activate(props.pane)
+  mainViewPanes.activate(props.pane)
   drag.openPicker(props.pane, 'into')
 }
 
 function chooseFile(): void {
-  mainView.activate(props.pane)
+  mainViewPanes.activate(props.pane)
   dialogs.openAppSearch('files', { pane: props.pane, owner: mainView.restorations })
 }
 </script>
@@ -32,7 +34,7 @@ function chooseFile(): void {
       {{ t.environment.pane.chooseSession }}
     </button>
     <button type="button" class="button new-session-here" @click="newSessions.startInPane(pane)">
-      {{ t.environment.pane.newSession }}
+      {{ t.sessionDialogs.newSession.native.newTerminalSession }}
     </button>
     <button type="button" class="button new-terminal-here" @click="shells.openInto(pane)">
       {{ t.environment.shell.newTerminal }}

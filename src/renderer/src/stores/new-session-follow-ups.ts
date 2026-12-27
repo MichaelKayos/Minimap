@@ -6,17 +6,17 @@
  * gibt diese Funktionen unverändert weiter.
  */
 import { startsAnyway } from '../../../shared/failure'
-import type { NewSessionRequest } from '../../../shared/new-session'
-import type { TerminalSize } from '../../../shared/terminal'
+import type { StartScreen } from '../../../shared/terminal'
 import { api } from '../app/api'
 import { reportError } from '../errors/report-error'
-import type { SessionLink } from '../sessions/dialog-preset'
+import type { LaunchRequest, SessionLink } from '../sessions/dialog-preset'
 import { withSetup } from '../sessions/new-session-form'
 import { cancelling } from '../sessions/start-cancel'
 import * as steps from '../sessions/start-steps'
 import type { useDialogsStore } from './dialogs'
 import { onlyInFullscreen, refusedRemoval, removeWorktreeAt } from './new-session-outcome'
-import type { NewSessionState, useTerminalsStore } from './terminals'
+import type { NewSessionState } from '../sessions/new-session-state'
+import type { useTerminalsStore } from './terminals'
 
 /** Was die Schritte vom Store brauchen. */
 interface FollowUpParts {
@@ -24,14 +24,14 @@ interface FollowUpParts {
   dialogs: ReturnType<typeof useDialogsStore>
   nextRequestId(): number
   show(state: NewSessionState): void
-  launch(state: NewSessionState, terminal?: TerminalSize): Promise<void>
+  launch(state: NewSessionState, terminal?: StartScreen): Promise<void>
   confirm(
-    request: NewSessionRequest | undefined,
+    request: LaunchRequest | undefined,
     ticket: SessionLink | undefined,
     destination: Pick<NewSessionState, 'onStarted'>
   ): void
   startNow(
-    request: NewSessionRequest | undefined,
+    request: LaunchRequest | undefined,
     ticket: SessionLink | undefined,
     destination: Pick<NewSessionState, 'onStarted'>
   ): Promise<void>

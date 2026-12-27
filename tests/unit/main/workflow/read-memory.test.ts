@@ -3,13 +3,13 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { createWorkflowReader, type ReadWorkflow } from '@src/main/workflow/read'
 import { memoryFiles } from '../../../fakes/memory-files'
 
-/** Je Fall ein neuer Leser: Das Gedächtnis gehört zu ihm, nicht zum Modul (technik/170). */
+/** Je Fall ein neuer Leser: Das Gedächtnis gehört zu ihm, nicht zum Modul (architecture/94). */
 let readWorkflow: ReadWorkflow
 beforeEach(() => {
   readWorkflow = createWorkflowReader()
 })
 
-describe('Board einlesen gegen Dateien im Speicher (technik/110)', () => {
+describe('Board einlesen gegen Dateien im Speicher (architecture/53)', () => {
   it('liest Features und Tickets ohne Dateisystem', async () => {
     const files = memoryFiles({
       '.scratch/a/spec.md': '---\ntitle: Alpha\n---\n# Egal\n',

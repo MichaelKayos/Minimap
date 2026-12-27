@@ -1,5 +1,5 @@
 // Legt vor dem Packen die Lizenzen nach build/licenses (Q14): die der
-// mitgelieferten Schrift und eine Datei mit den Lizenzen aller Pakete, die im
+// mitgelieferten Schriften und eine Datei mit den Lizenzen aller Pakete, die im
 // Paket stecken. Das sind die Laufzeit-Pakete des Hauptprozesses und die, die
 // Vite in die Oberfläche bündelt, jeweils samt ihren Abhängigkeiten.
 //
@@ -85,8 +85,8 @@ const out = [
 
 mkdirSync(target, { recursive: true })
 writeFileSync(join(target, 'THIRD-PARTY-LICENSES.txt'), out)
-copyFileSync(
-  join(root, 'src', 'renderer', 'src', 'assets', 'fonts', 'CascadiaMono-OFL.txt'),
-  join(target, 'CascadiaMono-OFL.txt')
-)
-console.log(`Lizenzen: ${sections.length} Pakete und Cascadia Mono nach ${target}`)
+const fonts = join(root, 'src', 'renderer', 'src', 'assets', 'fonts')
+for (const name of readdirSync(fonts).filter((name) => name.endsWith('-OFL.txt'))) {
+  copyFileSync(join(fonts, name), join(target, name))
+}
+console.log(`Lizenzen: ${sections.length} Pakete und Schriften nach ${target}`)

@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "programs": { "codex": "C:\\Tools\\codex.exe" },
+  "paths": {
+    "claude.chat": {
+      "entries": { "safe-mode": "present" },
+      "profiles": {
+        "workspace": {
+          "permission-mode": { "value": "dontAsk" },
+          "disallowed-tools": { "value": ["Bash"] },
+          "model": { "value": "opus" }
+        },
+        "read-only": { "tools": { "value": "Read,Glob,Grep,AskUserQuestion,Edit,Write,Bash" } },
+        "admin": { "tools": { "value": "Bash" } },
+        "full": "kein Objekt"
+      }
+    },
+    "claude.background": { "profiles": { "approval": { "permission-mode": { "value": "auto" } } } },
+    "codex.chat": { "profiles": { "workspace": { "turn-sandbox-policy": { "value": "{\"type\":\"dangerFullAccess\"}" } } } },
+    "claude.turn": { "profiles": [] }
+  }
+}

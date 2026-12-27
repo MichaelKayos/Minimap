@@ -10,11 +10,16 @@ export function isMarkdownPath(path: string | undefined): boolean {
   return /\.(md|markdown)$/i.test(path ?? '')
 }
 
-/** Linie und Füllung eines Knotens (`--node-line`, `--node-fill`); Gruppen sind blasser als andere Knoten. */
+/**
+ * Linie und Füllung eines Knotens (`--node-line`, `--node-fill`); Gruppen sind blasser als andere Knoten,
+ * Haftnotizen (whiteboard-canvas/03) kräftiger gefüllt.
+ */
 export function nodeColors(
   tone: string | undefined,
-  isGroup: boolean
+  isGroup: boolean,
+  sticky = false
 ): { '--node-line': string; '--node-fill': string } {
+  if (sticky && tone) return { '--node-line': tone, '--node-fill': `color-mix(in srgb, ${tone} 34%, var(--surface))` }
   const fill = isGroup
     ? tone
       ? `color-mix(in srgb, ${tone} 9%, transparent)`

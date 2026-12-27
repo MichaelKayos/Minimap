@@ -1,0 +1,5 @@
+Build a clickdummy: a clickable HTML file at .scratch/<area>/prototype/<topic>/clickdummy.html. Read CLAUDE.md first and, if it exists, docs/agents/.
+
+First ask me for the area, the topic and the screen it should show, one question at a time. Take the look of the app from its code: colours, font, spacing and components. Everything is in this one file, without a build and without the network.
+
+At the end, name the path of the file.

@@ -1,0 +1,98 @@
+{
+  "description": "Anker-Korpus SP-03 (design-studio/05). Anker werden auf base.html aufgenommen und in jeder Fassung neu gesucht. Ohne Eintrag unter expect gilt: found mit dem Basis-Selektor des Ankers. Ein Ziel in einem offenen Shadow Root wird als 'host >>> innerer Selektor' geschrieben.",
+  "base": { "file": "base.html", "hash": "#/kunden", "viewport": { "width": 1280, "height": 800 } },
+  "stableAttributes": ["data-testid"],
+  "anchors": {
+    "A01": { "label": "Überschrift „Kunden“", "selector": "h1" },
+    "A02": { "label": "Button „+ Neu“ (Kunde anlegen)", "selector": "[data-testid=\"create-customer\"]" },
+    "A03": { "label": "Suchfeld", "selector": "[data-testid=\"search\"]" },
+    "A04": { "label": "Auswahl Statusfilter", "selector": "[data-testid=\"status-filter\"]" },
+    "A05": { "label": "Zeile KA-102 Mira Bauer", "selector": "[data-testid=\"row-KA-102\"]" },
+    "A06": { "label": "Navigationslink „Berichte“", "selector": "a[href=\"#/berichte\"]" },
+    "A07": { "label": "Eingabefeld Name (Formular)", "selector": "#kunde-name" },
+    "A08": { "label": "Auswahl Status (Formular)", "selector": "#kunde-status" },
+    "A09": { "label": "Button „Speichern“", "selector": "[data-testid=\"save-customer\"]" },
+    "A10": { "label": "Button „Weiter“ (Seiten)", "selector": "nav[aria-label=\"Seiten\"] button:not([disabled])" },
+    "A11": { "label": "Zeile KA-104 Lena Vogt", "selector": "[data-testid=\"row-KA-104\"]" },
+    "A12": { "label": "Link „Details“ in Zeile KA-103", "selector": "a[href=\"#/kunden/KA-103\"]" }
+  },
+  "changes": [
+    { "file": "changes/00-unveraendert.html", "control": true, "title": "Unveränderte Seite (Kontrolle, zählt nicht zu den 30)", "covers": ["Kontrolle"] },
+    { "file": "changes/01-text-button.html", "title": "Button-Beschriftung „+ Neu“ → „Kunde anlegen“", "covers": ["Text", "Labeländerung bei gleichem Schlüssel"] },
+    { "file": "changes/02-text-ueberschrift.html", "title": "Überschrift „Kunden“ → „Kundenübersicht“", "covers": ["Text"] },
+    { "file": "changes/03-zeilen-umsortiert.html", "title": "Tabellenzeilen absteigend sortiert", "covers": ["Umordnung"] },
+    { "file": "changes/04-filter-reihenfolge.html", "title": "Statusfilter vor dem Suchfeld", "covers": ["Umordnung"] },
+    { "file": "changes/05-wrapper-hinzu.html", "title": "Wrapper um Filter, Button und Tabelle", "covers": ["Wrapper hinzugefügt"] },
+    { "file": "changes/06-wrapper-entfernt.html", "title": "Wrapper von Kopfzeile und Formularknöpfen entfernt", "covers": ["Wrapper entfernt"] },
+    { "file": "changes/07-klassen-umbenannt.html", "title": "Alle Klassen umbenannt (CSS-Module-Hashes)", "covers": ["Klassen umbenannt"] },
+    { "file": "changes/08-attribute-geaendert.html", "title": "Attribute geändert (type, aria-label, href, title)", "covers": ["Attribute"], "expect": { "A06": { "found": "a[href=\"#/reports\"]" } } },
+    { "file": "changes/09-ids-geaendert.html", "title": "HTML-ids im Formular umbenannt", "covers": ["ids geändert"], "expect": { "A07": { "found": "#customer-name" }, "A08": { "found": "#customer-status" } } },
+    {
+      "file": "changes/10-testids-entfernt.html", "title": "Alle data-testid entfernt", "covers": ["Test-IDs entfernt"],
+      "expect": {
+        "A02": { "found": ".kp-head button" }, "A03": { "found": "input[type=\"search\"]" }, "A04": { "found": ".kp-filters select" },
+        "A05": { "found": "tbody tr:nth-child(2)" }, "A09": { "found": "button[type=\"submit\"]" }, "A11": { "found": "tbody tr:nth-child(4)" }
+      }
+    },
+    {
+      "file": "changes/11-testids-umbenannt.html", "title": "Alle data-testid umbenannt", "covers": ["Test-IDs geändert"],
+      "expect": {
+        "A02": { "found": "[data-testid=\"kunden-anlegen-button\"]" }, "A03": { "found": "[data-testid=\"kunden-suche\"]" },
+        "A04": { "found": "[data-testid=\"kunden-status-filter\"]" }, "A05": { "found": "[data-testid=\"kunde-KA-102\"]" },
+        "A09": { "found": "[data-testid=\"kunde-speichern\"]" }, "A11": { "found": "[data-testid=\"kunde-KA-104\"]" }
+      }
+    },
+    {
+      "file": "changes/12-testid-doppelt.html", "title": "Zweiter „+ Neu“-Button mit derselben Test-ID unter der Tabelle", "covers": ["doppelte Test-ID", "dupliziert"],
+      "expect": { "A02": { "ambiguous": [".kp-head [data-testid=\"create-customer\"]", ".kp-more [data-testid=\"create-customer\"]"] } }
+    },
+    {
+      "file": "changes/13-zeile-dupliziert.html", "title": "Zeile KA-102 doppelt (gleiche Test-ID)", "covers": ["dupliziert", "doppelte Test-ID"],
+      "expect": { "A05": { "ambiguous": ["tbody tr:nth-child(2)", "tbody tr:nth-child(3)"] } }
+    },
+    {
+      "file": "changes/14-filter-doppelt.html", "title": "Zweiter Filter per Kopie (gleiche Test-ID, gleicher Name)", "covers": ["zwei gleichartige Filter", "doppelte Test-ID"],
+      "expect": { "A04": { "ambiguous": [".kp-filters select:nth-of-type(1)", ".kp-filters select:nth-of-type(2)"] } }
+    },
+    { "file": "changes/15-filter-entfernt.html", "title": "Statusfilter entfernt, Suchfeld bleibt", "covers": ["entfernt"], "expect": { "A04": { "missing": true } } },
+    { "file": "changes/16-button-entfernt.html", "title": "„+ Neu“ ersetzt durch „Exportieren“ an gleicher Stelle", "covers": ["entfernt", "Nachbar bleibt"], "expect": { "A02": { "missing": true } } },
+    { "file": "changes/17-zeile-entfernt.html", "title": "Zeile KA-102 gelöscht, KA-103 rückt nach", "covers": ["entfernt", "gemeinsames Ziel"], "expect": { "A05": { "missing": true } } },
+    { "file": "changes/18-in-anderen-container.html", "title": "„+ Neu“ in die Filterleiste verschoben", "covers": ["anderer Container"] },
+    { "file": "changes/19-formular-in-dialog.html", "title": "Formular als offener Dialog außerhalb von main", "covers": ["anderer Container", "Wrapper geändert"] },
+    { "file": "changes/20-responsive-mobil.html", "title": "Mobil 390 × 844, CSS-Umordnung (Button unten, Navigation verborgen)", "covers": ["responsive Umsortierung", "Viewport"], "viewport": { "width": 390, "height": 844 } },
+    { "file": "changes/21-responsive-karten.html", "title": "Mobil-Markup: Karten statt Tabelle, Menü, Button unten", "covers": ["responsive Umsortierung", "Elementart geändert", "anderer Container"], "viewport": { "width": 390, "height": 844 } },
+    { "file": "changes/22-labeltausch-reihenfolge.html", "title": "„Weiter“/„Zurück“ und „Speichern“/„Abbrechen“ tauschen die Plätze", "covers": ["Labeltausch", "Umordnung"] },
+    { "file": "changes/23-text-und-testid-geaendert.html", "title": "Button: Beschriftung und Test-ID geändert", "covers": ["Test-IDs geändert", "Text"], "expect": { "A02": { "found": "[data-testid=\"add-customer\"]" } } },
+    { "file": "changes/24-neue-erste-zeile.html", "title": "Neue erste Zeile KA-100", "covers": ["Einfügung", "Umordnung"] },
+    { "file": "changes/25-mehr-zeilen.html", "title": "20 statt 5 Zeilen", "covers": ["Einfügung"] },
+    { "file": "changes/26-button-zu-link.html", "title": "„+ Neu“ als Link statt Button", "covers": ["Elementart geändert"] },
+    { "file": "changes/27-route-query.html", "title": "Route mit Query (?sort=name&seite=1), andere Sortierung", "covers": ["Route/Hash"], "hash": "#/kunden?sort=name&seite=1" },
+    {
+      "file": "changes/28-andere-route.html", "title": "Andere Route #/kunden/neu mit demselben Formular", "covers": ["Route/Hash", "fremder Kontext"], "hash": "#/kunden/neu",
+      "expect": {
+        "A01": { "missing": true }, "A02": { "missing": true }, "A03": { "missing": true }, "A04": { "missing": true }, "A05": { "missing": true }, "A06": { "missing": true },
+        "A07": { "missing": true }, "A08": { "missing": true }, "A09": { "missing": true }, "A10": { "missing": true }, "A11": { "missing": true }, "A12": { "missing": true }
+      }
+    },
+    {
+      "file": "changes/29-shadow-offen.html", "title": "Filter in offenem Shadow Root", "covers": ["Shadow DOM offen"],
+      "expect": { "A03": { "found": "kp-filters >>> [data-testid=\"search\"]" }, "A04": { "found": "kp-filters >>> [data-testid=\"status-filter\"]" } }
+    },
+    {
+      "file": "changes/30-shadow-geschlossen.html", "title": "Filter in geschlossenem Shadow Root", "covers": ["unzugänglicher Teilbaum"],
+      "expect": { "A03": { "missing": true, "unsupported": true }, "A04": { "missing": true, "unsupported": true } }
+    },
+    { "file": "changes/31-englisch.html", "title": "Ganze Seite auf Englisch", "covers": ["Text", "Labeländerung bei gleichem Schlüssel"], "expect": { "A10": { "found": "nav[aria-label=\"Pages\"] button:not([disabled])" } } },
+    { "file": "changes/32-status-geaendert.html", "title": "Status von KA-102 geändert", "covers": ["Inhalt"] },
+    { "file": "changes/33-feld-hinzu.html", "title": "Neues Feld E-Mail vor Status", "covers": ["Einfügung"] },
+    { "file": "changes/34-zweites-formular.html", "title": "Zweites Formular mit gleichen Feldnamen", "covers": ["gleichnamige Elemente"] },
+    { "file": "changes/35-hochstapler-zeile.html", "title": "KA-102 gelöscht, neue Zeile KA-106 gleichen Namens an derselben Stelle", "covers": ["Hochstapler", "entfernt"], "expect": { "A05": { "missing": true } } },
+    { "file": "changes/36-testid-auf-wrapper.html", "title": "Test-ID wandert vom Button auf einen Wrapper", "covers": ["Schlüssel verschoben", "Wrapper hinzugefügt"], "expect": { "A02": { "found": ".kp-head-actions > button" } } },
+    { "file": "changes/37-testid-wiederverwendet.html", "title": "Test-ID von „Speichern“ sitzt jetzt auf „Abbrechen“", "covers": ["Schlüssel verschoben"], "expect": { "A09": { "found": ".kp-actions button[type=\"submit\"]" } } },
+    { "file": "changes/38-zeile-in-andere-tabelle.html", "title": "Zeile KA-104 in eine zweite Tabelle „Archiv“ verschoben", "covers": ["anderer Container"] },
+    {
+      "file": "changes/39-tabelle-als-canvas.html", "title": "Tabelle als Canvas gezeichnet", "covers": ["unzugänglicher Teilbaum", "entfernt"],
+      "expect": { "A05": { "missing": true, "unsupported": true }, "A11": { "missing": true, "unsupported": true }, "A12": { "missing": true, "unsupported": true } }
+    }
+  ]
+}

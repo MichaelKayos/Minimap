@@ -1,6 +1,7 @@
 /*
- * Eingabefelder überall gleich: Textfelder, Auswahllisten und mehrzeilige
- * Felder, in Dialogen wie in Ansichten, ob die Komponente, die sie zuerst
+ * Eingabefelder überall gleich: Textfelder, Auswahllisten, mehrzeilige
+ * Felder, Häkchen und Wahlknöpfe, Schieberegler, Fortschrittsbalken und die
+ * Dateiauswahl, in Dialogen wie in Ansichten, ob die Komponente, die sie zuerst
  * gestaltet hat, schon geladen ist oder nicht. Die Breite setzt, wer das Feld
  * zeigt.
  *
@@ -74,8 +75,155 @@
   resize: vertical;
 }
 
+/*
+ * Häkchen und Wahlknöpfe selbst gezeichnet: das Kästchen wie ein Feld, gewählt
+ * in Akzentfarbe. Haken, Strich (teilweise gewählt) und Punkt sind `::before`,
+ * absolut in die Mitte gesetzt, damit die Grundlinie mit und ohne Haken gleich
+ * bleibt; ein Bild als `data:`-Adresse ließe die Content-Security-Policy nicht zu.
+ */
 :where(input[type='checkbox'], input[type='radio']) {
-  accent-color: var(--accent);
+  position: relative;
+  display: inline-block;
+  flex: none;
+  width: 14px;
+  height: 14px;
+  box-sizing: border-box;
+  vertical-align: -2px;
+  background: var(--inset);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-s);
+  cursor: pointer;
+  appearance: none;
+}
+
+:where(input[type='radio']) {
+  border-radius: var(--radius-round);
+}
+
+:where(input[type='checkbox'], input[type='radio']):where(:hover:not(:disabled)) {
+  border-color: var(--line-hover);
+}
+
+:where(input[type='checkbox']):where(:checked, :indeterminate) {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+:where(input[type='radio']):where(:checked) {
+  border-color: var(--accent);
+}
+
+:where(input[type='checkbox']):where(:checked)::before {
+  position: absolute;
+  inset: -1px 0 1px;
+  width: 3px;
+  height: 7px;
+  margin: auto;
+  border: solid var(--on-accent);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+  content: '';
+}
+
+:where(input[type='checkbox']):where(:indeterminate)::before {
+  position: absolute;
+  inset: 0;
+  width: 8px;
+  height: 2px;
+  margin: auto;
+  background: var(--on-accent);
+  content: '';
+}
+
+:where(input[type='radio']):where(:checked)::before {
+  position: absolute;
+  inset: 0;
+  width: 6px;
+  height: 6px;
+  margin: auto;
+  background: var(--accent);
+  border-radius: var(--radius-round);
+  content: '';
+}
+
+:where(input[type='checkbox'], input[type='radio']):where(:disabled) {
+  cursor: default;
+}
+
+/* Schieberegler: schmale Spur, runder Griff in Akzentfarbe. */
+:where(input[type='range']) {
+  height: 16px;
+  background: transparent;
+  cursor: pointer;
+  appearance: none;
+}
+
+:where(input[type='range'])::-webkit-slider-runnable-track {
+  height: 4px;
+  background: var(--line-strong);
+  border-radius: var(--radius-round);
+}
+
+:where(input[type='range'])::-webkit-slider-thumb {
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  background: var(--accent);
+  border: 2px solid var(--surface);
+  border-radius: var(--radius-round);
+  appearance: none;
+}
+
+/* Fortschritt und Füllstand: 5 px, rund, Akzentfarbe; ein Füllstand außerhalb des guten Bereichs bernstein oder rot. */
+:where(progress, meter) {
+  height: 5px;
+  overflow: hidden;
+  background: var(--line);
+  border: 0;
+  border-radius: var(--radius-round);
+  appearance: none;
+}
+
+:where(progress)::-webkit-progress-bar,
+:where(meter)::-webkit-meter-bar {
+  height: 5px;
+  background: var(--line);
+  border: 0;
+  border-radius: var(--radius-round);
+}
+
+:where(progress)::-webkit-progress-value,
+:where(meter)::-webkit-meter-optimum-value {
+  background: var(--accent);
+  border-radius: var(--radius-round);
+}
+
+:where(meter)::-webkit-meter-suboptimum-value {
+  background: var(--amber);
+  border-radius: var(--radius-round);
+}
+
+:where(meter)::-webkit-meter-even-less-good-value {
+  background: var(--red);
+  border-radius: var(--radius-round);
+}
+
+/* Der Knopf der Dateiauswahl wie `.button` (styles/buttons.css). */
+:where(input[type='file'])::file-selector-button {
+  min-height: 30px;
+  margin-right: 8px;
+  padding: 4px 11px;
+  color: var(--text);
+  font: inherit;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-m);
+  cursor: pointer;
+}
+
+:where(input[type='file'])::file-selector-button:hover {
+  background: var(--hover);
+  border-color: var(--line-hover);
 }
 
 /* Im Kontrastmodus von Windows trägt der gezeichnete Pfeil nicht: der native. */
@@ -83,5 +231,12 @@
   :where(select) {
     appearance: auto;
     background-image: none;
+  }
+  /* Ebenso die gezeichneten Häkchen, Wahlknöpfe, Regler und Balken. */
+  :where(input[type='checkbox'], input[type='radio'], input[type='range'], progress, meter) {
+    appearance: auto;
+  }
+  :where(input[type='checkbox'], input[type='radio'])::before {
+    content: none;
   }
 }

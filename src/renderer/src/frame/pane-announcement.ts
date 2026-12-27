@@ -5,7 +5,14 @@
  * und Status holt der Aufrufer.
  */
 import { entryName } from '../../../shared/explorer'
+import { worktreeName } from '../../../shared/git/worktrees'
 import type { PaneId } from '../../../shared/pane'
+import type { Session } from '../../../shared/session'
+import { m } from '../composables/use-i18n'
+import { startTitle } from '../sessions/session-facts'
+import type { Build } from '../sessions/start-steps'
+import { sessionStatusWord } from '../sessions/status'
+import { shellStateWord } from '../terminal/shell-facts'
 import type { Content, Pane } from './layout'
 import type { SessionId } from '../../../shared/brands'
 
@@ -30,12 +37,51 @@ export function paneFacts(
   }: { session: (id: SessionId) => PaneFacts; shell: (id: string) => PaneFacts; worktree: (path: string) => string },
   empty: string
 ): PaneFacts {
+  if (content?.kind === 'workflowRun') return { title: content.title, status: '' }
   if (content?.kind === 'file') return { title: entryName(content.path), status: '' }
+  if (content?.kind === 'gitDiff' || content?.kind === 'worktreeDiff')
+    return { title: entryName(content.target.path), status: '' }
+  if (content?.kind === 'gitRemoteBranches') return { title: m().gitBranches.remote.title, status: '' }
   if (content?.kind === 'ticketCopy' || content?.kind === 'worktreeFile')
     return { title: entryName(content.path), status: worktree(content.worktree) }
   if (content?.kind === 'session') return session(content.id)
   if (content?.kind === 'shell') return shell(content.shell)
   return { title: empty, status: '' }
+}
+
+/** Was `paneFactsFrom` über Sessions und Terminals nachschlägt; die Anordnung reicht Stores herein. */
+export interface PaneSources {
+  sessions: readonly Session[]
+  build: (id: SessionId) => Build | undefined
+  /** Der Shell-Store: Zustand und Name eines Terminals. */
+  shells: {
+    byId: (id: string) => Parameters<typeof shellStateWord>[0] | undefined
+    titleOf: (id: string) => string
+  }
+}
+
+/**
+ * Titel und Status eines Feldes aus den Stores (infrastructure/27, aus `use-pane-announcer.ts`): eine
+ * Session mit ihrem Starttitel und Statuswort, ein Terminal mit Namen und Zustand (ohne Eintrag
+ * beendet), ein Worktree mit seinem Namen.
+ */
+export function paneFactsFrom({ content }: Pane, sources: PaneSources): PaneFacts {
+  const words = m()
+  return paneFacts(
+    content,
+    {
+      session: (id) => {
+        const session = sources.sessions.find((candidate) => candidate.id === id)
+        return { title: startTitle(session, sources.build(id), false), status: sessionStatusWord(session?.status) }
+      },
+      shell: (id) => {
+        const shell = sources.shells.byId(id) ?? { state: 'ended' as const }
+        return { title: sources.shells.titleOf(id), status: shellStateWord(shell, words.environment.shell) }
+      },
+      worktree: (path) => words.workflow.board.inWorktreeLabel(worktreeName(path))
+    },
+    words.environment.pane.empty
+  )
 }
 
 /**

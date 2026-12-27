@@ -2,13 +2,12 @@ import * as v from 'valibot'
 import { describe, expect, it } from 'vitest'
 import { PREVIEW_TEXT_BYTES } from '@src/shared/explorer'
 import { app } from '@src/shared/contract/app'
-import { canvas } from '@src/shared/contract/canvas'
 import { preview } from '@src/shared/contract/preview'
 
 const accepts = (schema: v.GenericSchema, input: unknown): boolean => v.safeParse(schema, input).success
 
 describe('Vertrag Vorschau', () => {
-  it('Vorschau und Canvas tragen bei Bildern die Adresse, keine Bytes', () => {
+  it('Vorschau trägt bei Bildern die Adresse, keine Bytes', () => {
     const old = { kind: 'image', mimeType: 'image/png', data: new Uint8Array() }
     const current = { kind: 'image', url: 'minimap-image://bild/' }
     const slot = 'p1'
@@ -18,8 +17,28 @@ describe('Vertrag Vorschau', () => {
       [current, true]
     ] as const) {
       expect(accepts(preview.update.value, { slot, path, preview: image })).toBe(expected)
-      expect(accepts(canvas.files.value, { slot, files: { [path]: { path, preview: image } } })).toBe(expected)
     }
+  })
+
+  it('nimmt lokale Entwürfe nur mit gültigem Markdown-Pfad, Revision und begrenztem Text an', () => {
+    const draft = { text: 'Text', baseHash: 'h1' }
+    const change = { path: 'docs/Entwurf.MD', expected: null, draft }
+    const input = preview.writeMarkdownDraft.input
+    expect(accepts(input, change)).toBe(true)
+    for (const path of ['../Plan.md', '/Plan.md', 'Plan.txt', ''])
+      expect(accepts(input, { ...change, path })).toBe(false)
+    expect(accepts(input, { ...change, expected: 3 })).toBe(false)
+    expect(accepts(input, { ...change, draft: { ...draft, text: 'a'.repeat(2 * PREVIEW_TEXT_BYTES + 1) } })).toBe(false)
+  })
+
+  it('prüft fünf MiB ASCII gemeinsam am Speicher-, Entwurfs- und Versionsvertrag', () => {
+    const path = 'Plan.md'
+    const text = 'a'.repeat(5 * PREVIEW_TEXT_BYTES)
+    expect(accepts(preview.save.input, { path, text, expectedHash: 'h', overwrite: false })).toBe(false)
+    expect(accepts(preview.writeMarkdownDraft.input, { path, expected: null, draft: { text, baseHash: 'h' } })).toBe(
+      false
+    )
+    expect(accepts(preview.markdownHistory.input, { action: 'name', name: 'Probe', path, text })).toBe(false)
   })
 
   it('nimmt als Slot nur eine Feld-ID (app-rahmen/46)', () => {
@@ -29,13 +48,6 @@ describe('Vertrag Vorschau', () => {
       expect(accepts(preview.show.input, { slot, path: 'a.txt' })).toBe(false)
     }
     expect(accepts(preview.show.input, { slot: 'p1', path: 3 })).toBe(false)
-  })
-
-  it('Canvas: dieselbe Prüfung für Anzeige, Dateiknoten und Ereignis', () => {
-    expect(accepts(canvas.show.input, { slot: 'p2', path: 'a.canvas' })).toBe(true)
-    expect(accepts(canvas.show.input, { slot: 'secondary', path: 'a.canvas' })).toBe(false)
-    expect(accepts(canvas.watchFiles.input, { slot: 'p2', canvasPath: 'a.canvas', files: [] })).toBe(true)
-    expect(accepts(canvas.watchFiles.input, { slot: '../p2', canvasPath: 'a.canvas', files: [] })).toBe(false)
   })
 
   it('nimmt zum Speichern Pfad, Text, Stand und Überschreiben', () => {
@@ -93,5 +105,9 @@ describe('Vertrag Verlassen', () => {
     }
     expect(accepts(app.answerQuit.input, { requestId: 2, choice: 'quit' })).toBe(false)
     expect(accepts(app.answerQuit.input, { requestId: 2, choice: true })).toBe(false)
+    const withSandbox = (id: string, choice: string) => ({ requestId: 2, choice: 'keep', sandboxes: [{ id, choice }] })
+    expect(accepts(app.answerQuit.input, withSandbox('abc234', 'remove'))).toBe(true)
+    expect(accepts(app.answerQuit.input, withSandbox('abc234', 'delete'))).toBe(false)
+    expect(accepts(app.answerQuit.input, withSandbox('../x', 'remove'))).toBe(false)
   })
 })

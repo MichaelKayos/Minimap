@@ -1,4 +1,4 @@
-// Der Paketschritt von `npm run check:full` (technik/44): baut das Paket des
+// Der Paketschritt von `npm run check:full` (infrastructure/10): baut das Paket des
 // Systems, auf dem er läuft, prüft seinen Inhalt und startet es einmal.
 //   Windows: build:win (prüft danach mit check-win-package.mjs), smoke-win-package.mjs
 //   Linux:   build:linux (prüft danach mit check-linux-package.mjs), smoke-linux-package.mjs

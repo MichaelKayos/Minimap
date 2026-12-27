@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef, watch } from 'vue'
-import type { AgentProfile, InboxSnapshot } from '../../../shared/agent-inbox/model'
+import type { InboxSnapshot } from '../../../shared/agent-inbox/model'
+import type { AgentProfile } from '../../../shared/agent-profiles/model'
 import type {
   InboxProfilePreview,
   InboxProfileOpenResult,
@@ -12,9 +13,10 @@ import { inbox } from '../../../shared/contract/inbox'
 import { inboxRequest, inboxWriteRefusals } from '../agent-inbox/ipc'
 import { followValue } from '../../../shared/contract/follow-value'
 import { useInboxDeferrals } from './inbox-deferrals'
+import { useInboxQuestionFailures } from './inbox-question-failures'
 import { useInboxAccess } from './inbox-access'
 import { useInboxViewStore } from './inbox-view'
-import { inboxRows, matchesFilter } from '../agent-inbox/threads'
+import { inboxRows } from '../agent-inbox/threads'
 import { api } from '../app/api'
 import { followOnce } from '../composables/use-followers'
 
@@ -25,6 +27,7 @@ export const useInboxStore = defineStore('inbox', () => {
   const unavailable = shallowRef(false)
   const memory = useInboxViewStore()
   const reminders = useInboxDeferrals()
+  const questionFailures = useInboxQuestionFailures()
   const profiles = computed(() => snapshot.value.profiles)
   const access = useInboxAccess()
   const recipients = computed(() => {
@@ -52,7 +55,6 @@ export const useInboxStore = defineStore('inbox', () => {
     return [...known.values()]
   })
   const rows = computed(() => inboxRows(snapshot.value, memory.seen))
-  const openCount = computed(() => rows.value.filter((row) => matchesFilter(row, 'all')).length)
   const loaded = shallowRef(false)
   const following = ref(false)
 
@@ -60,6 +62,7 @@ export const useInboxStore = defineStore('inbox', () => {
     snapshot.value = empty
     memory.follow()
     reminders.follow()
+    questionFailures.follow()
     unavailable.value = false
     loaded.value = false
     return [
@@ -134,7 +137,6 @@ export const useInboxStore = defineStore('inbox', () => {
     profiles,
     recipients,
     rows,
-    openCount,
     follow,
     background,
     changeJob,

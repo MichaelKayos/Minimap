@@ -1,4 +1,5 @@
-import type { InboxSnapshot, AgentProfile } from '../../shared/agent-inbox/model'
+import type { InboxSnapshot } from '../../shared/agent-inbox/model'
+import type { AgentProfile } from '../../shared/agent-profiles/model'
 import type { InboxAccessSnapshot } from '../../shared/agent-inbox/access'
 import type { Delivery } from '../../shared/agent-inbox/delivery'
 import type { InboxClaimRow } from './claim-ledger'
@@ -17,8 +18,8 @@ export type DispatchSource = {
   reviewRequired?: boolean
   resumeOf?: string
 }
-export type Candidate = DispatchSource & { claim: InboxClaimRow }
-type State = Pick<Delivery, 'status' | 'reason'>
+export type Candidate = DispatchSource & { claim: InboxClaimRow; blocker?: InboxClaimRow | undefined }
+type State = Pick<Delivery, 'status' | 'reason' | 'blockedBy'>
 
 function senderPolicy(input: InboxAccessSnapshot, profiles: AgentProfile[], message: Source, target: string) {
   if (message.from === 'human:owner') return 'allowed'
@@ -122,14 +123,37 @@ function confirmedStop(claim: InboxClaimRow, old?: DeliveryRecord) {
   )
 }
 
+// Endete im gemeinsamen Turn eine andere Kette, ist auch dieser Anspruch beendet. Der Grund bleibt lesbar und zählt
+// nicht als Fehler des Auftrags.
+function interruptedTogether(claim: InboxClaimRow, old?: DeliveryRecord): State | undefined {
+  const interrupted = claim.state === 'failed' && !claim.decision && !!claim.claimId && old?.runId === claim.claimId
+  return interrupted && old.reason === 'interrupted' ? { status: 'failed', reason: 'interrupted' } : undefined
+}
+
+const settled: Partial<Record<InboxClaimRow['state'], State>> = {
+  completed: { status: 'completed' },
+  failed: { status: 'failed' },
+  uncertain: { status: 'uncertain' },
+  reassigned: { status: 'canceled' },
+  declined: { status: 'canceled' },
+  question: { status: 'blocked' },
+  blocked: { status: 'blocked' }
+}
+function settledState({ state, decision }: InboxClaimRow): State | undefined {
+  // Das bestätigte Ende ist schon eine Entscheidung und braucht keine zweite.
+  if (state === 'failed' && decision?.action.kind === 'resolve') return { status: 'failed', reason: 'resolved' }
+  return settled[state]
+}
+
 function projectState(candidate: Candidate, trust: InboxAccessSnapshot['trust'], old?: DeliveryRecord): State {
   const { claim } = candidate
   if (confirmedStop(claim, old)) return { status: 'canceled', reason: 'canceled' }
-  if (claim.state === 'completed' || claim.state === 'failed' || claim.state === 'uncertain')
-    return { status: claim.state }
-  if (claim.state === 'reassigned' || claim.state === 'declined') return { status: 'canceled' }
-  if (claim.state === 'question' || claim.state === 'blocked') return { status: 'blocked' }
-  return activeState(claim, old) ?? queuedState(candidate, trust, old)
+  return (
+    interruptedTogether(claim, old) ??
+    settledState(claim) ??
+    activeState(claim, old) ??
+    queuedState(candidate, trust, old)
+  )
 }
 
 // Eine Postfachübernahme läuft außerhalb des Desktops. Nur bei einem
@@ -145,22 +169,51 @@ function activeState(claim: InboxClaimRow, old?: DeliveryRecord): State | undefi
     return old?.status === 'running' ? { status: 'running' } : { status: 'uncertain', reason: 'interrupted' }
   if (claim.state === 'claimed') return { status: 'blocked', reason: 'claimed' }
 }
-function queuedState(candidate: Candidate, trust: InboxAccessSnapshot['trust'], old?: DeliveryRecord): State {
-  const { profile, publication, manual } = candidate
-  if (candidate.reviewRequired) return { status: 'blocked', reason: 'unauthorized' }
-  if (profile.provider === 'mailbox') return { status: 'blocked', reason: 'mailbox' }
-  if (!old?.approved) {
-    if (publication.origin === 'approval' && trust !== 'trusted')
-      return { status: 'awaiting_approval', reason: 'file-approval' }
-    if (manual) return { status: 'awaiting_approval', reason: 'manual' }
-  }
-  if (
-    old?.status === 'blocked' &&
-    old.reason &&
-    !['mailbox', 'claimed', 'received', 'unauthorized'].includes(old.reason)
+
+/** Der Auftrag, der denselben Empfänger belegt. Eigene laufende Turns ordnet der Desktop schon selbst nacheinander. */
+export function blockerOf(
+  claim: InboxClaimRow,
+  occupied: readonly InboxClaimRow[],
+  deliveries: ReadonlyMap<string, Pick<DeliveryRecord, 'status'>>
+) {
+  return occupied.find(
+    (row) =>
+      row.recipient === claim.recipient &&
+      row.deliveryId !== claim.deliveryId &&
+      deliveries.get(row.deliveryId)?.status !== 'running'
   )
-    return { status: 'blocked', reason: old.reason }
-  return { status: 'queued' }
+}
+
+function recipientBusy({ profile, blocker }: Candidate): State | undefined {
+  // Ein Postfach arbeitet seine Aufträge selbst nacheinander ab. Erst ein unklarer Ausgang hält es auf.
+  if (!blocker || (profile.provider === 'mailbox' && blocker.state !== 'uncertain')) return
+  const { threadId, messageId } = blocker
+  return { status: 'blocked', reason: 'recipient-busy', blockedBy: { threadId, messageId } }
+}
+
+function approvalState(
+  { publication, manual }: Candidate,
+  trust: InboxAccessSnapshot['trust'],
+  old?: DeliveryRecord
+): State | undefined {
+  if (old?.approved) return
+  if (publication.origin === 'approval' && trust !== 'trusted')
+    return { status: 'awaiting_approval', reason: 'file-approval' }
+  if (manual) return { status: 'awaiting_approval', reason: 'manual' }
+}
+
+// Diese Gründe leitet jeder Abgleich neu ab. Die übrigen setzt nur die Zustellung selbst.
+const derived: readonly State['reason'][] = ['mailbox', 'recipient-busy', 'claimed', 'received', 'unauthorized']
+function keptReason(old?: DeliveryRecord): State | undefined {
+  if (old?.status !== 'blocked' || !old.reason || derived.includes(old.reason)) return
+  return { status: 'blocked', reason: old.reason }
+}
+
+function queuedState(candidate: Candidate, trust: InboxAccessSnapshot['trust'], old?: DeliveryRecord): State {
+  if (candidate.reviewRequired) return { status: 'blocked', reason: 'unauthorized' }
+  const occupied = recipientBusy(candidate)
+  if (candidate.profile.provider === 'mailbox') return occupied ?? { status: 'blocked', reason: 'mailbox' }
+  return approvalState(candidate, trust, old) ?? occupied ?? keptReason(old) ?? { status: 'queued' }
 }
 
 type Projection = {
@@ -173,14 +226,22 @@ type Projection = {
   trust: InboxAccessSnapshot['trust']
 }
 
-function executionHistory(old?: DeliveryRecord) {
-  return { attempt: old?.attempt ?? 0, task: old?.task, starts: old?.starts, firstStartedAt: old?.firstStartedAt }
+function executionHistory(now: number, old?: DeliveryRecord) {
+  return {
+    attempt: old?.attempt ?? 0,
+    uncounted: old?.uncounted,
+    task: old?.task,
+    starts: old?.starts,
+    firstStartedAt: old?.firstStartedAt,
+    receivedAt: old ? old.receivedAt : now
+  }
 }
 function sameProjection(candidate: Candidate, current: DeliveryRecord | undefined, state: State) {
   return (
     current?.managed?.revision === candidate.claim.revision &&
     current.status === state.status &&
-    current.reason === state.reason
+    current.reason === state.reason &&
+    current.blockedBy?.messageId === state.blockedBy?.messageId
   )
 }
 
@@ -209,15 +270,18 @@ export function project(candidate: Candidate, context: Projection, old?: Deliver
     correlationId: message.correlationId,
     responseId: claim.resultId ?? old?.responseId ?? uuid(),
     approved: current?.approved ?? false,
+    limitLifted: current?.limitLifted,
     checkout,
     delegated: message.from.startsWith('agent:'),
     round: message.round === true || thread.mode === 'round',
     history: before.map(({ id, fingerprint }) => ({ id, fingerprint })),
     sessionId: current?.sessionId,
     runId: claim.claimId,
-    ...executionHistory(old),
+    bundle: claim.bundle,
+    ...executionHistory(now, old),
     sender: message.from,
-    updatedAt: now,
+    // Seit wann er in diesem Zustand steht: Ein Commit im Hauptordner ändert nur den Beleg, nicht die Wartezeit.
+    updatedAt: old && old.status === state.status && old.reason === state.reason ? old.updatedAt : now,
     ...state
   }
 }

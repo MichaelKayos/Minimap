@@ -30,7 +30,7 @@ async function mountState(one: Ticket, tickets: Ticket[] = [...standardTickets()
     invalid: []
   }
   const mounted = mountWithApp(TicketState, {
-    props: { ticket: one, blockers: openBlockers(one, tickets) },
+    props: { ticket: one, blockers: openBlockers(one, tickets, []) },
     stubs,
     pinia
   })
@@ -49,6 +49,13 @@ describe('TicketState', () => {
     const request = vi.spyOn(useWorkflowBoardStore(), 'requestStart').mockImplementation(() => undefined)
     await start.trigger('click', { altKey: true })
     expect(request).toHaveBeenCalledWith(two.path, true)
+  })
+
+  it('der Start nennt im Namen Vorlage und Ticket und im Tooltip Alt+Klick (session-templates/11)', async () => {
+    const { wrapper } = await mountState(standardTickets()[1]!, standardTickets())
+    const start = wrapper.get('button.start')
+    expect(start.attributes('aria-label')).toBe('Bauen: Session für #02 starten')
+    expect(start.attributes('title')).toContain('Alt+Klick: mit Optionen')
   })
 
   it('blockiert: die Nummer des Blockers öffnet sein Ticket, ein fehlender ist nur Text', async () => {

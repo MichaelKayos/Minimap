@@ -1,8 +1,9 @@
-<script setup lang="ts" generic="Shell extends { id: string }">
+<script setup lang="ts" generic="Shell extends { id: string; agent?: string }">
 /** Die Gruppe „Terminals“ im Popup: Titel, Zustand und Ordner; ein schon offenes Terminal ist gesperrt. */
 import { computed } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
 import PickerCard from './PickerCard.vue'
+import { providerLabel } from '../../sessions/session-identity'
 
 defineProps<{
   rows: readonly {
@@ -43,6 +44,7 @@ const words = computed(() => t.value.environment.picker)
         <span class="title">{{ title }}</span>
         <span class="facts">
           <span>{{ status }}</span>
+          <span v-if="shell.agent">{{ providerLabel({ providerId: shell.agent }, t.providerSettings) }}</span>
           <span v-if="blocked" class="reason">{{ words.alreadyOpen }}</span>
           <span v-else-if="folder" class="folder truncate">{{ folder }}</span>
         </span>

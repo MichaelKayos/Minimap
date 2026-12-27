@@ -11,13 +11,22 @@ You are reviewing one area of the app at [repo path] (branch [branch], commit [s
 READ-ONLY: change no file, and run no check, test, E2E, build or fallow (the coordinator
 runs them; parallel runs exhaust the machine). grep, git log/diff/show and reading are fine.
 
-Background: read CLAUDE.md, docs/architecture.md and GLOSSARY.md first. The previous review
+Background: read AGENTS.md where applicable, CLAUDE.md, docs/architecture.md,
+docs/howto/architektur-pruefen.md and GLOSSARY.md first. The previous review
 is [path] (against [old sha]); its plan was [path]; changes since: `git diff [old sha]..HEAD`.
 Today's numbers for your area: [rows of the baseline that concern it].
 The owner's goal: a solid foundation that is EASY TO MODIFY AND EXTEND, by people and by
 coding agents. Docs and tickets are mostly German.
 
 Your area: [dimension name]. Start from: [folders]. Find the rest yourself.
+
+Use the current repository conventions as testable checks. Sample an external value
+and follow its Valibot validation, closed refusal reason and localized UI outcome.
+Check layer direction, narrow ports, English identifiers, German comments and test
+names, both catalogs, test placement and the appropriate Electron journey.
+Check imports including types. Pure renderer modules must stay free of Vue and Pinia.
+Cite the enforcing rule or mark a check as manual. Treat a design goal as a gap
+until a real caller and a negative test support it.
 
 Answer:
 1. Previous findings in your area ([sections]): fixed in depth, or only to the letter?
@@ -28,6 +37,9 @@ Answer:
    code, count the files a developer edits, and name every file that only maps one list
    to another. Compare with the count the recipe states.
 4. Current practice for the technology of your area, with counts from grep.
+   Trace a second consumer. Count domain files, wiring, contracts, catalogs and tests
+   separately. Identify the source of truth, scoped authority and cleanup owner.
+   Distinguish a proposed contract from a tested guarantee on this commit.
 5. Test value: do the tests fail when the behaviour breaks, or restate the implementation?
    What that matters has no test?
 6. Ceremony: abstractions with one user, guards that cost more than they protect,
@@ -53,6 +65,8 @@ When `docs/architecture.md` shows a layer or area this table lacks, add a dimens
 
 | Dimension | Start from | Dimension questions |
 |---|---|---|
+| App, core and plugin lifecycle | `src/main/app`, `src/main/ipc/plugins`, `src/main/lifecycle`, `src/shared/registration.ts` | Can a second plugin register through the same bounded context? Trace environment, permission, owner and disposal through disable, restart, late response and removal. Check diagnostics for payload leaks and duplicate registrations. |
+| Product model, events and workflows | `src/shared/studio`, `src/main/workflows`, `src/shared/contract/events`, `src/renderer/src/components/studio/model` | Can one definition drive product, editor and replay? Test unknown versions, duplicate delivery, stale evidence and the boundary between simulation and effects. Compare UI, extension, CLI and MCP operations only where implemented. |
 | Main shell and Electron | `src/main/app`, `src/main/adapters/electron`, windows, quit, menu, diagnostics; `electron-builder.yml`, `scripts/package`, `src/renderer/index.html` | Teardown order and what runs at quit. Electron security for the pinned version: sandbox, CSP, protocol, permission and navigation guards, sender validation, fuses, signing. What runs before the first window. Do files outside `adapters/`, `app/`, `ipc/` reach Electron or Node I/O, also through types? |
 | Contract and transport | `src/shared/contract`, `src/main/ipc`, `src/preload`, the fakes under `tests/support` and `tests/unit` | Where is each schema enforced: router, tests, E2E, shipped build? Can schema and type drift? Compile errors for a wrong handler result. Cost on hot paths and payload sizes. Lists a developer must remember. |
 | Files, watching, app data | the file, watcher and app-data ports with their adapters; explorer, workflow and setup in `src/main`; `src/shared/workflow`; `fixtures/` | Every write path against other processes writing the same folder and against a crash. Check-to-use gaps, symlinks, unbounded reads. Polling and watcher churn. Read cost of the board per ticket. Sync I/O on the main thread. |

@@ -33,5 +33,15 @@ export const useEnvironmentStore = defineStore('environment', () => {
     return api.environments.restore(request)
   }
 
-  return { environment, load, forget, restore }
+  /**
+   * Beim Absenden einer Anfrage: ob das Fenster danach noch dieselbe Umgebung
+   * zeigt. Nach einem Wechsel verwirft der Aufrufer die Antwort, statt sie auf
+   * die neue Umgebung anzuwenden.
+   */
+  function staysHere(): () => boolean {
+    const at = environment.value?.path
+    return () => environment.value?.path === at
+  }
+
+  return { environment, load, forget, restore, staysHere }
 })

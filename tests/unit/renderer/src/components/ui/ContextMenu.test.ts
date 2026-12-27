@@ -1,4 +1,4 @@
-// Das Kontextmenü der Oberfläche (technik/140): Einträge aus dem Register, Tasten wie die Menüs an einem Knopf (`menuKey`).
+// Das Kontextmenü der Oberfläche (user-interface/05): Einträge aus dem Register, Tasten wie die Menüs an einem Knopf (`menuKey`).
 import { flushPromises, type VueWrapper } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mountWithApp } from '@tests/unit/mount'
@@ -28,6 +28,7 @@ const state: SessionMenuState = {
 }
 const runs = {
   'session-open': vi.fn(),
+  'session-new-tab': vi.fn(),
   'session-beside': vi.fn(),
   'session-right-sidebar': vi.fn(),
   'session-rename': vi.fn(),
@@ -57,17 +58,18 @@ describe('ContextMenu', () => {
     const entries = wrapper.findAll('[role="menuitem"]')
     expect(entries.map((entry) => entry.attributes('data-command'))).toEqual([
       'session-open',
+      'session-new-tab',
       'session-beside',
       'session-rename',
       'session-stop',
       'session-archive'
     ])
     expect(entries[0]!.get('kbd').text()).toBe('Enter')
-    expect(entries[1]!.attributes('aria-disabled')).toBe('true')
+    expect(entries[2]!.attributes('aria-disabled')).toBe('true')
     expect(wrapper.findAll('[role="separator"]')).toHaveLength(2)
-    await entries[1]!.trigger('click')
+    await entries[2]!.trigger('click')
     expect(runs['session-beside']).not.toHaveBeenCalled()
-    await entries[4]!.trigger('click')
+    await entries[5]!.trigger('click')
     expect(runs['session-archive']).toHaveBeenCalledOnce()
   })
 

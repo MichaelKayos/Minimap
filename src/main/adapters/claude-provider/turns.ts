@@ -1,162 +1,48 @@
 import * as v from 'valibot'
-import { managedInboxTools, turnInputSchema, type TurnEvent, type TurnInput } from '../../../shared/agent-provider'
+import { turnInputSchema, type TurnInput } from '../../../shared/agent-provider'
+import { claudeTurnCall } from '../../../shared/cli-calls/claude-runs'
+import { inboxServerEntry } from '../../../shared/mcp/inbox-server'
 import type { AgentTurns } from '../../ports/agent-provider'
-import type { ClaudePrintOptions, ClaudeProcess } from '../../ports/claude-cli'
-import { parsedJson } from '../../../shared/workflow/repo-config'
+import type { CliCalls } from '../../ports/agent-cli'
 import { ClaudeTurnOutput } from './turn-output'
+import { composeTurnPrompt, turnRefusal } from '../../../shared/prompts/compose'
+import { catalogueTexts, type PromptTextOf } from '../../../shared/prompts/text-of'
+import { loginStop } from '../claude-native/access'
 import type { ClaudeTurnSettings } from './turn-settings'
 
-type Print = NonNullable<ClaudeProcess['printClaude']>
-const authSchema = v.object({
-  loggedIn: v.boolean(),
-  authMethod: v.optional(v.string()),
-  apiProvider: v.optional(v.string())
-})
-const scopeArgs = ['--setting-sources', '']
-const maxPrompt = 64 * 1024
-
-export async function claudePrintAuth(print: Print, options: ClaudePrintOptions) {
-  let text = ''
-  const outcome = await print([...scopeArgs, 'auth', 'status', '--json'], options, (part) => {
-    text = (text + part).slice(0, 16384)
-  })
-  if ('reason' in outcome) return outcome.reason
-  const read = v.safeParse(authSchema, parsedJson(text))
-  if (!read.success) return 'failed'
-  const { loggedIn, authMethod, apiProvider } = read.output
-  return loggedIn &&
-    outcome.exitCode === 0 &&
-    authMethod === 'claude.ai' &&
-    (!apiProvider || apiProvider === 'firstParty')
-    ? 'signed-in'
-    : 'signed-out'
+type Calls = Pick<CliCalls, 'start'> & Partial<Pick<CliCalls, 'admit'>>
+/**
+ * Die geprüfte Eingabe und der Text für stdin aus dem Prompt-Modul (cli-aufrufe/17); sonst der Grund: `too-large` über
+ * der Grenze des Turns (P6), jeder andere als `invalid-input`.
+ */
+function checkedTurn(candidate: TurnInput, promptText: PromptTextOf) {
+  const read = v.safeParse(turnInputSchema, candidate)
+  if (!read.success || !v.is(v.pipe(v.string(), v.uuid()), candidate.session?.id)) return 'invalid-input' as const
+  const composed = composeTurnPrompt(read.output.prompt, promptText('turn.decision'), 'stdin-text')
+  return 'reason' in composed ? turnRefusal(composed) : { input: read.output, composed }
 }
 
-const decisionJson = JSON.stringify({
-  type: 'object',
-  properties: {
-    kind: { enum: ['reply', 'no_reply', 'delegate', 'request_human'] },
-    body: { type: 'string', maxLength: 60000 },
-    targets: {
-      type: 'array',
-      minItems: 2,
-      maxItems: 99,
-      items: { type: 'string', pattern: '^agent:[a-z0-9]+(?:-[a-z0-9]+)*$' }
-    },
-    target: { type: 'string', pattern: '^agent:[a-z0-9]+(?:-[a-z0-9]+)*$' }
-  },
-  required: ['kind'],
-  additionalProperties: false
-})
-const providerContext = [
-  'Return a structured decision: reply, no_reply, delegate, or request_human.',
-  'reply and request_human require a body. delegate requires a body and a target from the allowed recipients.'
-].join(' ')
-
-function mcpArgs(input: TurnInput, command?: string) {
-  if (!command) return ['--disallowedTools', 'mcp__*']
-  const server = {
-    command,
-    args: ['inbox', '--environment', input.cwd],
-    env: { MINIMAP_INBOX_TURN: '${MINIMAP_INBOX_TURN}' }
-  }
-  return [
-    '--mcp-config',
-    JSON.stringify({ mcpServers: { inbox: server } }),
-    '--allowedTools',
-    managedInboxTools.map((name) => 'mcp__inbox__' + name).join(',')
-  ]
-}
-function turnArgs(input: TurnInput, permissions: object, command?: string): string[] {
-  const { capabilityProfile: profile, model, effort, session } = input
-  const mode = profile === 'read-only' ? 'plan' : profile === 'edit' ? 'acceptEdits' : 'dontAsk'
-  const rules =
-    profile === 'full'
-      ? permissions
-      : {
-          blockReadsOutsideWorkingDirectories: true,
-          blockWritesOutsideWorkingDirectories: true
-        }
-  const args = [
-    ...scopeArgs,
-    '-p',
-    '--verbose',
-    '--output-format',
-    'stream-json',
-    '--include-partial-messages',
-    '--permission-mode',
-    mode,
-    '--permission-prompts',
-    'none',
-    '--strict-mcp-config',
-    ...mcpArgs(input, command),
-    '--settings',
-    JSON.stringify({ disableAllHooks: true, permissions: rules }),
-    '--json-schema',
-    decisionJson,
-    session.kind === 'new' ? '--session-id' : '--resume',
-    session.id
-  ]
-  if (profile !== 'full') args.push('--tools', profile === 'edit' ? 'Read,Glob,Grep,Edit,Write' : 'Read,Glob,Grep')
-  if (model) args.push('--model', model)
-  if (effort) args.push('--effort', effort)
-  return args
-}
-
-async function* stream(
-  print: Print,
-  input: TurnInput,
-  args: string[],
-  options: ClaudePrintOptions
-): AsyncGenerator<TurnEvent> {
-  const events: TurnEvent[] = []
-  const stop = new AbortController()
-  let wake: (() => void) | undefined
-  const output = new ClaudeTurnOutput(input.session, (event) => {
-    events.push(event)
-    wake?.()
-  })
-  const finished = print(args, { ...options, signal: AbortSignal.any([options.signal, stop.signal]) }, (text) =>
-    output.read(text)
-  )
-    .then((result) => output.end(result))
-    .catch((): TurnEvent => ({ kind: 'failure', reason: 'unclear' }))
-    .then((terminal) => {
-      events.push(terminal)
-      wake?.()
-    })
-  try {
-    for (;;) {
-      const event = events.shift()
-      if (!event) {
-        await new Promise<void>((ready) => (wake = ready))
-        continue
-      }
-      yield event
-      if (event.kind === 'result' || event.kind === 'failure') break
-    }
-  } finally {
-    stop.abort()
-    await finished
-  }
-}
-
-export function claudeTurns(print: Print, policy: ClaudeTurnSettings): AgentTurns {
+export function claudeTurns(
+  calls: Calls,
+  policy: ClaudeTurnSettings,
+  promptText: PromptTextOf = catalogueTexts('en')
+): AgentTurns {
   return {
     async *startTurn(candidate, signal) {
-      const read = v.safeParse(turnInputSchema, candidate)
-      if (!read.success || !v.is(v.pipe(v.string(), v.uuid()), candidate.session?.id)) {
-        yield { kind: 'failure', reason: 'invalid-input' }
+      const checked = checkedTurn(candidate, promptText)
+      if (typeof checked === 'string') {
+        yield { kind: 'failure', reason: checked }
         return
       }
-      const input = read.output
+      const { input, composed } = checked
       const { cwd, deadline } = input
-      const command = input.managedMcp ? await policy.inboxCommand?.().catch(() => undefined) : undefined
+      const program = input.managedMcp ? await policy.managedMcpCommand?.().catch(() => undefined) : undefined
+      const inbox = program ? inboxServerEntry(program, cwd) : undefined
       if (
         input.managedMcp &&
-        (!command ||
+        (!inbox ||
           input.session.kind !== 'new' ||
-          [cwd, command].some((path) => path.includes('${') || path.includes('\0')))
+          [cwd, inbox.command].some((path) => path.includes('${') || path.includes('\0')))
       ) {
         yield { kind: 'failure', reason: 'invalid-input' }
         return
@@ -165,9 +51,9 @@ export function claudeTurns(print: Print, policy: ClaudeTurnSettings): AgentTurn
         yield { kind: 'failure', reason: 'permission-required' }
         return
       }
-      const auth = await claudePrintAuth(print, { cwd, deadline, signal, stdin: '' }).catch(() => 'failed' as const)
-      if (auth !== 'signed-in') {
-        yield { kind: 'failure', reason: auth === 'unsupported' ? 'not-installed' : auth }
+      const stop = await loginStop(calls, { cwd, deadline, signal })
+      if (stop) {
+        yield { kind: 'failure', reason: stop }
         return
       }
       const permissions = input.capabilityProfile === 'full' ? await policy.permissions().catch(() => undefined) : {}
@@ -175,17 +61,11 @@ export function claudeTurns(print: Print, policy: ClaudeTurnSettings): AgentTurn
         yield { kind: 'failure', reason: 'permission-required' }
         return
       }
-      const stdin = Buffer.from(providerContext + '\n\n' + input.prompt, 'utf8')
-        .subarray(0, maxPrompt)
-        .toString('utf8')
-      yield { kind: 'started' }
-      yield* stream(print, input, turnArgs(input, permissions, command), {
-        cwd,
-        deadline,
-        signal,
-        stdin,
-        inboxTurn: input.managedMcp?.handle
-      })
+      const hooks = input.capabilityProfile === 'workspace' ? await policy.hooksFolders?.(cwd) : undefined
+      // Autopilot, Inbox und Antwort nur lesend: ein Weg, verschieden nur in den Werten je Aufruf (Q6).
+      const { values, profile, env } = claudeTurnCall(input, permissions, composed.schema, inbox, hooks)
+      const request = { values, profile, input: { kind: composed.kind, value: composed.value }, ...(env && { env }) }
+      yield* new ClaudeTurnOutput(input).streamCliTurn(calls, request, signal)
     }
   }
 }

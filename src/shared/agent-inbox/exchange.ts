@@ -1,6 +1,7 @@
 import type { Refused } from '../file-problem'
 import * as v from 'valibot'
-import { inboxIdSchema, profileIdSchema, agentProfileSchema } from './model'
+import { inboxIdSchema } from './model'
+import { profileIdSchema, agentProfileSchema } from '../agent-profiles/model'
 
 const digest = v.pipe(v.string(), v.regex(/^[a-f0-9]{64}$/))
 const token = v.optional(digest)

@@ -1,14 +1,13 @@
 <script setup lang="ts">
 import { computed, watch } from 'vue'
-import { useMessages } from '../../composables/use-i18n'
+import { useInboxProfileMessages } from '../../composables/use-inbox-profile-messages'
 import { useInboxRoles } from '../../stores/inbox-roles'
 import { useInboxStore } from '../../stores/inbox'
 
-defineProps<{ inSettings?: boolean }>()
 defineEmits<{ review: [] }>()
 const inbox = useInboxStore()
 const roles = useInboxRoles()
-const messages = useMessages()
+const messages = useInboxProfileMessages()
 const text = computed(() => messages.value.inboxProfile)
 const waiting = computed(() => roles.pending.filter((item) => item.before || item.after.profile.provider !== 'mailbox'))
 // Neue Nachrichten ändern die Prüfliste nicht. Nur die Rollen und ihre Rechte zählen.
@@ -21,7 +20,7 @@ watch(
 )
 </script>
 <template>
-  <div v-if="!inSettings && inbox.profiles.length && waiting.length" class="role-notice">
+  <div v-if="inbox.profiles.length && waiting.length" class="role-notice">
     <span>{{ text.waitingRoles(waiting.length) }}</span>
     <button class="button" type="button" data-review-roles @click="$emit('review')">{{ text.reviewRoles }}</button>
   </div>

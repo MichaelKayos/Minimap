@@ -24,9 +24,22 @@
   overflow: clip;
 }
 
-/* Ohne Seitenleiste trennt die Linie unter der Titelzeile die ganze Breite. */
+/*
+ * Die eine Linie unter der Titelzeile, in jeder Ansicht über die ganze Breite
+ * (app-rahmen/67, Entscheidung 11 der Seitenleiste). In der Umgebung beginnen
+ * die senkrechten Linien von Ribbon, Seitenleiste, rechter Seitenleiste und
+ * Schublade an ihr: Sie stehen alle darunter im Raster von EnvironmentView.vue
+ * und ziehen selbst keine waagerechte Linie.
+ */
 .app-view.lined {
   border-top: 1px solid var(--line);
+}
+
+/* Im hohen Kontrast bleibt die Linie in der Farbe des Textes stehen. */
+@media (forced-colors: active) {
+  .app-view.lined {
+    border-top-color: CanvasText;
+  }
 }
 
 /*

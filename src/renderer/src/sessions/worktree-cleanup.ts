@@ -3,6 +3,8 @@
  * (worktree-management/11, Q18, Q25, Q30; worktree-management/18, Q38). Reine Funktionen.
  */
 import { listed } from '../../../shared/explorer-delete'
+import { worktreeName } from '../../../shared/git/worktrees'
+import type { Messages } from '../../../shared/i18n'
 import { sessionHold } from '../../../shared/git/worktree-holds'
 import type { Session } from '../../../shared/session'
 import { titleOf } from './status'
@@ -52,4 +54,39 @@ export function nextStep(
   if (reason === undefined) return 'confirm'
   if (reason === 'timeout') return 'retry'
   return reason === 'branch-kept' && !keepsBranch && branch ? 'delete-branch' : 'none'
+}
+
+/** Was die Rückfrage gerade fragt: aufräumen, nur den Ordner entfernen oder den Branch löschen. */
+interface CleanUpQuestion {
+  path: string
+  branch: string | null | undefined
+  keepsBranch: boolean
+  /** Nach `branch-kept` und „Branch löschen …“ (worktree-management/18). */
+  deletingBranch: boolean
+  step: ReturnType<typeof nextStep>
+}
+
+/**
+ * Titel, Knopf und Angaben der Rückfrage: Ordner und Branch, beim Löschen des Branches nur der
+ * Branch. Der Knopf heißt nach dem Zeitlimit „Erneut versuchen“, nach `branch-kept`
+ * „Branch löschen …“.
+ */
+export function cleanUpHeading(question: CleanUpQuestion, list: Messages['sidebar']['worktreeList']) {
+  const { path, branch } = question
+  if (question.deletingBranch) {
+    const words = list.deleteBranchDialog
+    return {
+      title: words.title(branch ?? ''),
+      confirm: words.confirm,
+      facts: [{ label: words.branch, value: branch ?? '' }]
+    }
+  }
+  const words = question.keepsBranch ? list.removeWorktreeDialog : list.cleanUpDialog
+  const folder = { label: words.folder, value: path }
+  const confirm = question.step === 'retry' ? words.retry : words.confirm
+  return {
+    title: words.title(worktreeName(path)),
+    confirm: question.step === 'delete-branch' ? list.cleanUpDialog.deleteBranch : confirm,
+    facts: branch ? [folder, { label: words.branch, value: branch }] : [folder]
+  }
 }

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { usePrEntry } from '../../composables/use-pr-entry'
 /**
  * Die Aktionen unten in den Ticket-Details, in einer Zeile. Was ein Knopf
  * bewirkt oder warum er nicht geht, steht in seinem Tooltip. Schließen fragt immer nach, Archivieren bei einem
@@ -8,7 +9,7 @@ import { computed, toRef } from 'vue'
 import type { Ticket } from '../../../../shared/workflow/model'
 import { statusLineWord as trackerStatus } from '../../../../shared/workflow/markdown'
 import { api } from '../../app/api'
-import { useMessages } from '../../composables/use-i18n'
+import { usePrMessages } from '../../composables/use-pr-messages'
 import { shortcutsFor } from '../../menus/shortcuts'
 import { useWorkflowTemplatesStore } from '../../stores/workflow-templates'
 import { useWorkflowWritesStore } from '../../stores/workflow-writes'
@@ -26,7 +27,8 @@ const emit = defineEmits<{ ask: [kind: 'resolve' | 'archive'] }>()
 const workflowTemplates = useWorkflowTemplatesStore()
 const writes = useWorkflowWritesStore()
 const workflow = useWorkflowBoardStore()
-const t = useMessages()
+const prEntry = usePrEntry()
+const t = usePrMessages()
 const shortcut = shortcutsFor(api.host)
 
 const { refusal, next, openFirst, entry, template, primary } = useTicketNextStep(toRef(props, 'ticket'), {
@@ -88,6 +90,22 @@ function archive(): void {
         @click="writes.reopenTicket(ticket.path)"
       >
         <AppIcon name="history" class="small" /> {{ t.workflow.reopen.action }}
+      </button>
+      <button
+        v-if="prEntry.available() && !closed && !archived"
+        type="button"
+        class="button quiet"
+        :disabled="busy"
+        @click="
+          prEntry.begin({
+            title: ticket.title,
+            prompt: ticket.title + '\n' + ticket.description,
+            tickets: [ticket.path],
+            links: [{ kind: 'ticket', ref: ticket.path }]
+          })
+        "
+      >
+        {{ t.pullRequests.newWorkContext }}
       </button>
       <template v-if="!closed">
         <!-- Gesperrt bleibt der Knopf erreichbar (`aria-disabled`): Tastatur und Vorleser erfahren den Grund. -->

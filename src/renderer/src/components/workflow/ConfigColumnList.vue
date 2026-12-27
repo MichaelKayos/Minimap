@@ -1,10 +1,10 @@
 <script setup lang="ts">
 /**
- * Die Spalten des Entwurfs in „Workflow konfigurieren“: Name, Farbe, Folge und
- * Entfernen. Jede Änderung geht als neuer Entwurf an den Dialog (`change`).
+ * Die Spalten des Entwurfs im Abschnitt „Workflow › Board“ der Einstellungen: Name, Farbe, Folge und
+ * Entfernen. Jede Änderung geht als neuer Entwurf an den Abschnitt (`change`).
  * Eine Spalte, die bleiben muss, sagt sichtbar, warum.
  */
-import { computed } from 'vue'
+import { computed, useId } from 'vue'
 import { moveColumn, removeColumn } from '../../../../shared/workflow/config'
 import type { ColumnColor, WorkflowConfig } from '../../../../shared/workflow/model'
 import { useMessages } from '../../composables/use-i18n'
@@ -19,6 +19,7 @@ const emit = defineEmits<{ change: [config: WorkflowConfig] }>()
 
 const board = useWorkflowStateStore()
 const t = useMessages()
+const id = useId()
 
 /** Spalten, in denen offene Tickets per `stage` stehen: Sie lassen sich nicht entfernen. */
 const usedStages = computed(() => usedStagesOf(board.tickets))
@@ -33,12 +34,6 @@ function remove(id: string): void {
 function reasonText(id: string): string | undefined {
   const reason = reasonOf(id)
   return reason && t.value.workflow.config.keepReason[reason]
-}
-
-function removeLabel(id: string, title: string): string {
-  const reason = reasonOf(id)
-  const texts = t.value.workflow.config
-  return reason ? texts.keepReasonLong[reason](title || id) : texts.remove(title || id)
 }
 
 function setTitle(id: string, title: string): void {
@@ -71,8 +66,8 @@ function move(id: string, by: -1 | 1): void {
         @input="setTitle(column.id, ($event.target as HTMLInputElement).value)"
       />
       <span class="column-meta">
-        <code class="column-id truncate" :title="column.id">{{ column.id }}</code>
-        <span v-if="reasonText(column.id)" class="keep-reason">
+        <code class="column-id truncate">{{ column.id }}</code>
+        <span v-if="reasonText(column.id)" :id="`${id}-reason-${index}`" class="keep-reason">
           <AppIcon name="lock" /> {{ reasonText(column.id) }}
         </span>
       </span>
@@ -109,8 +104,9 @@ function move(id: string, by: -1 | 1): void {
           type="button"
           class="icon-button remove"
           :aria-disabled="!!reasonOf(column.id)"
-          :aria-label="removeLabel(column.id, column.title)"
-          :title="removeLabel(column.id, column.title)"
+          :aria-label="t.workflow.config.remove(column.title || column.id)"
+          :aria-describedby="reasonOf(column.id) ? `${id}-reason-${index}` : undefined"
+          :title="t.workflow.config.remove(column.title || column.id)"
           @click="remove(column.id)"
         >
           <svg
@@ -190,7 +186,7 @@ function move(id: string, by: -1 | 1): void {
   font-size: var(--text-s);
 }
 
-/* Warum die Spalte bleibt: sichtbar an der Zeile, nicht nur im Tooltip. */
+/* Warum die Spalte bleibt: sichtbar an der Zeile; der Knopf „entfernen“ verweist mit aria-describedby darauf. */
 .workflow-config .keep-reason {
   display: inline-flex;
   align-items: center;

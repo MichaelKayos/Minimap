@@ -9,6 +9,7 @@ import { Failed, remoteFailure } from '@src/shared/failure'
 import { useLanguage } from '@src/shared/i18n/current'
 import type { IpcEventLike, RouterIpc } from '@src/main/ports/app-shell'
 import { createRouter } from '@src/main/ipc/router'
+import { fakePage } from '@tests/fakes/connection'
 
 /** Wie ipcMain: merkt sich je Kanal einen Handler und einen Empfänger. */
 function fakeIpc() {
@@ -23,8 +24,8 @@ function fakeIpc() {
   return { ipc, handlers, listeners }
 }
 
-const fromApp: IpcEventLike = { sender: { id: 1 } }
-const fromElsewhere: IpcEventLike = { sender: { id: 2 } }
+const fromApp: IpcEventLike = { sender: fakePage(1) }
+const fromElsewhere: IpcEventLike = { sender: fakePage(2) }
 const isAppFrame = (event: IpcEventLike) => event === fromApp
 
 const open = request('test.open', { in: v.string(), out: v.string() })
@@ -50,7 +51,7 @@ describe('Router für Anfragen', () => {
     await expect(handlers.get('test.recent')?.(fromApp)).resolves.toEqual([1, 2])
   })
 
-  it('wirft in Vitest bei einem Ergebnis, das nicht zum Vertrag passt, ohne Markierung und ohne Protokoll (technik/171)', async () => {
+  it('wirft in Vitest bei einem Ergebnis, das nicht zum Vertrag passt, ohne Markierung und ohne Protokoll (testing/29)', async () => {
     const { ipc, handlers } = fakeIpc()
     const log = vi.fn()
     createRouter(ipc, isAppFrame, log).handle(recent, () => ['eins'] as unknown as number[])
@@ -155,7 +156,7 @@ describe('Router für Anfragen', () => {
     expect(remoteFailure(plain)).toEqual({ kind: 'unexpected', message: 'x ist kein Ordner.' })
   })
 
-  it('protokolliert einen Fehler eines Handlers ohne Art, einen mit Art nicht (technik/164)', async () => {
+  it('protokolliert einen Fehler eines Handlers ohne Art, einen mit Art nicht (reliability/09)', async () => {
     const { ipc, handlers } = fakeIpc()
     const log = vi.fn()
     const router = createRouter(ipc, isAppFrame, log)
@@ -174,7 +175,7 @@ describe('Router für Anfragen', () => {
     expect(log).toHaveBeenCalledTimes(1)
     expect(log).toHaveBeenCalledWith('Anfrage test.open', thrown)
     // Über IPC geht er als `unexpected`; was die Oberfläche daraus zeigt, prüft
-    // `tests/unit/renderer/src/errors/readable-error.test.ts` mit demselben Text.
+    // `tests/unit/renderer/src/errors/readable-error.node.test.ts` mit demselben Text.
     expect(remoteFailure(rejected)).toEqual({ kind: 'unexpected', message: thrown.message })
   })
 
@@ -236,6 +237,27 @@ describe('Router für Nachrichten', () => {
     expect(notice).toHaveBeenCalledWith(fromApp.sender, new Error('wirft'))
   })
 
+  it('scheitert der Hinweis an das Fenster, steht auch das im Protokoll, nicht auf der Konsole (architecture/120)', () => {
+    const { ipc, listeners } = fakeIpc()
+    const log = vi.fn()
+    const console = vi.spyOn(globalThis.console, 'error').mockImplementation(() => {})
+    const router = createRouter(ipc, isAppFrame, log, () => {
+      throw new Error('Fenster weg')
+    })
+    router.on(write, () => {
+      throw new Error('wirft')
+    })
+
+    expect(() => listeners.get('test.write')?.(fromApp, { id: 's1', data: 'ls' })).not.toThrow()
+
+    expect(log.mock.calls).toEqual([
+      ['Nachricht test.write', new Error('wirft')],
+      ['Hinweis test.write', new Error('Fenster weg')]
+    ])
+    expect(console).not.toHaveBeenCalled()
+    console.mockRestore()
+  })
+
   it('verwirft falsch geformte Nachrichten und solche von fremden Absendern', () => {
     const { ipc, listeners } = fakeIpc()
     const log = vi.fn()
@@ -250,8 +272,13 @@ describe('Router für Nachrichten', () => {
   })
 })
 
-describe('Router für einen Bereich (technik/172)', () => {
-  const area = { open, write, later: message('test.later', { in: none }), changed: event('test.changed', v.string()) }
+describe('Router für einen Bereich (architecture/95)', () => {
+  const area = {
+    open,
+    write,
+    later: message('test.later', { in: none }),
+    changed: event('test.changed', v.string(), { role: 'state' })
+  }
 
   it('meldet Anfragen und Nachrichten an, Ereignisse nicht, und meldet mit dispose alle ab', async () => {
     const { ipc, handlers, listeners } = fakeIpc()

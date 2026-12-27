@@ -9,6 +9,7 @@ import { useMessages } from '../../composables/use-i18n'
 import { useSessionsStore } from '../../stores/sessions'
 import ErrorDetails from '../ui/ErrorDetails.vue'
 import LoadingNotice from '../ui/LoadingNotice.vue'
+import NativeHistoryNotice from '../sessions/NativeHistoryNotice.vue'
 
 defineProps<{ empty: boolean }>()
 
@@ -22,12 +23,13 @@ const hint = computed(() => {
 </script>
 
 <template>
+  <NativeHistoryNotice />
   <div v-if="store.failure" class="notice" role="alert">
     {{ t.environment.view.loadFailed(store.failure.text) }}
     <ErrorDetails :error="store.failure" />
   </div>
   <LoadingNotice v-else-if="!store.sessions" :label="t.environment.view.loading" />
-  <div v-else-if="empty" class="empty-raster">
+  <div v-else-if="empty && !store.nativeFailure" class="empty-raster">
     <h2>{{ t.environment.view.empty }}</h2>
     <p>{{ hint.before }}<code>/bg</code>{{ hint.after }}</p>
   </div>

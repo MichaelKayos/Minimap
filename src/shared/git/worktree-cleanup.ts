@@ -31,6 +31,7 @@ export const CLEAN_UP_REASONS = [
   'base-elsewhere',
   'unmerged',
   'git',
+  'pr-protected',
   'remove-refused',
   'timeout',
   'branch-kept'
@@ -87,7 +88,13 @@ export interface OfferFacts {
   sessions: number
   /** Offene Terminals im Worktree (worktree-management/22). */
   terminals: number
+  /** Ein anderer als Minimap sperrt ihn (`worktree lock`); seine Sperre löst Minimap nie. */
+  lockedByOther?: boolean | undefined
 }
+
+/** Hält etwas den Worktree, sodass das Angebot nur gesperrt dasteht, mit dem Wort, warum? */
+export const offerHeld = ({ sessions, terminals, lockedByOther }: Omit<OfferFacts, 'baseCheckedOut'>): boolean =>
+  sessions > 0 || terminals > 0 || lockedByOther === true
 
 /**
  * Wie „Aufräumen“ dasteht (Q4, Q17, Q38, Q39): `offered` als Knopf;
@@ -98,11 +105,11 @@ export interface OfferFacts {
  */
 export function cleanUpOffer(
   state: WorktreeState | null | undefined,
-  { baseCheckedOut, sessions, terminals }: OfferFacts
+  { baseCheckedOut, ...holds }: OfferFacts
 ): 'offered' | 'blocked' | 'elsewhere' | 'none' {
   if (state?.kind !== 'merged') return 'none'
   if (!baseCheckedOut) return 'elsewhere'
-  return sessions > 0 || terminals > 0 ? 'blocked' : 'offered'
+  return offerHeld(holds) ? 'blocked' : 'offered'
 }
 
 /** Was der Hauptprozess unmittelbar vor dem ersten Schritt feststellt. */
@@ -144,7 +151,10 @@ export function cleanUpRefusal({
   if (!baseCheckedOut) return 'base-elsewhere'
   if (running) return 'running'
   if (locked && !own) return 'locked'
-  if (state.squash) return undefined
+  return state.squash ? undefined : ancestryRefusal(mergedIntoMain)
+}
+
+function ancestryRefusal(mergedIntoMain: boolean | undefined): CleanUpReason | undefined {
   if (mergedIntoMain === undefined) return 'git'
   return mergedIntoMain ? undefined : 'unmerged'
 }
@@ -179,7 +189,7 @@ export interface PruneCandidate {
 }
 
 /** Ohne Ordner und nicht fremd gesperrt: ein Eintrag für „Eintrag entfernen …“, im Menü wie in der Rückfrage. */
-export function isPruneCandidate({ folder, locked, own }: Pick<PruneInput, 'folder' | 'locked' | 'own'>): boolean {
+function isPruneCandidate({ folder, locked, own }: Pick<PruneInput, 'folder' | 'locked' | 'own'>): boolean {
   return !folder && (!locked || own)
 }
 
@@ -203,8 +213,8 @@ export function sameEntries(confirmed: readonly string[], candidates: readonly {
 }
 
 /**
- * Die ignorierten Dateien aus `git ls-files --others --ignored --exclude-standard
- * --directory --no-empty-directory -z` für die Rückfrage: ganz ignorierte Ordner
+ * Die ignorierten Dateien aus
+ * `git ls-files --others --ignored --exclude-standard --directory --no-empty-directory -z` für die Rückfrage: ganz ignorierte Ordner
  * als `name/`. Gelesen wie bei der Vorbereitung (`parseIgnoredEntries`), auch
  * ohne Pfade, die den Ordner verlassen.
  */

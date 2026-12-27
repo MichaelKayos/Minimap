@@ -16,6 +16,7 @@ import type { WorktreeOwner } from './worktrees'
 export type WorktreePurpose =
   | { kind: 'ticket'; feature: string; number: string; slug: string }
   | { kind: 'feature'; feature: string }
+  | { kind: 'package'; title: string }
   | { kind: 'none' }
 
 /** Der Ordnername des Worktrees und sein neuer Branch. */
@@ -88,6 +89,11 @@ export function worktreeNames(purpose: WorktreePurpose, short: string): Worktree
   if (purpose.kind === 'feature') {
     const feature = slugOf(purpose.feature)
     return { name: feature, branch: `${PREFIX}${feature}/feature` }
+  }
+  if (purpose.kind === 'package') {
+    const slug = slugOf(purpose.title).slice(0, 40).replace(/-+$/, '')
+    const name = slug ? slug + '-' + short : short
+    return { name: 'package-' + name, branch: PREFIX + 'package-' + name }
   }
   return { name: `session-${short}`, branch: `${PREFIX}session-${short}` }
 }

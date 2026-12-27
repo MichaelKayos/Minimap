@@ -1,0 +1,9 @@
+Prüfe
+
+Beende deine letzte Antwort mit diesen Werten als JSON-Objekt in einem Block, der mit ```minimap-values beginnt und mit ``` endet. Lass weg, was du nicht belegen kannst.
+
+- befunde (number)
+- gruen (boolean)
+- bericht (file)
+- daten (json)
+- fazit (string)

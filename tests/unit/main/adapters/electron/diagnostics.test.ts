@@ -15,22 +15,31 @@ vi.mock('electron', () => ({
   contentTracing: {
     startRecording: vi.fn(async () => undefined),
     stopRecording: vi.fn(async () => undefined)
+  },
+  crashReporter: {
+    start: vi.fn()
   }
 }))
 /** Das Protokoll, das der Zusammenbau sonst reicht. */
 const log = { error: vi.fn(), info: vi.fn() }
 
-import { contentTracing } from 'electron'
+import { contentTracing, crashReporter } from 'electron'
 import { electronDiagnostics } from '@src/main/adapters/electron/diagnostics'
 
-const { diagnosticFolder, diagnosticsRecording, finishDiagnostics, startDiagnostics, stopDiagnostics } =
-  electronDiagnostics(
-    {
-      file: (name: string) => `${electron.userData}/${name}`,
-      info: () => ({ version: '9.9.9', packaged: true, runtime: '1' })
-    },
-    log
-  )
+const {
+  diagnosticFolder,
+  diagnosticsRecording,
+  finishDiagnostics,
+  startCrashReports,
+  startDiagnostics,
+  stopDiagnostics
+} = electronDiagnostics(
+  {
+    file: (name: string) => `${electron.userData}/${name}`,
+    info: () => ({ version: '9.9.9', packaged: true, runtime: '1' })
+  },
+  log
+)
 
 const lines = (): Record<string, unknown>[] => {
   const [recording] = readdirSync(diagnosticFolder())
@@ -131,5 +140,21 @@ describe('Diagnose-Aufzeichnung', () => {
     await finishing
     expect(diagnosticsRecording()).toBe(false)
     expect(lines().at(-1)).toMatchObject({ kind: 'stop' })
+  })
+
+  it('startet Absturzberichte nur lokal und im E2E-Bau ohne System-Crash-Handler', () => {
+    startCrashReports()
+    expect(crashReporter.start).toHaveBeenLastCalledWith({ uploadToServer: false })
+
+    vi.stubEnv('MINIMAP_E2E_SEAMS', 'on')
+    try {
+      startCrashReports()
+      expect(crashReporter.start).toHaveBeenLastCalledWith({
+        uploadToServer: false,
+        ignoreSystemCrashHandler: true
+      })
+    } finally {
+      vi.unstubAllEnvs()
+    }
   })
 })

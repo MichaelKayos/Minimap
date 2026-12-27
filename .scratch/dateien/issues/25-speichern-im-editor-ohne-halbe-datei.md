@@ -7,11 +7,11 @@ stage: verify
 
 **Type:** bug
 
-**Blocked by:** technik/95
+**Blocked by:** reliability/03
 
 **Status:** resolved
 
-Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 3.2. Plan: [Fundament](../../technik/specs/fundament.md), Welle 0.
+Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 3.2. Plan: [Fundament](../../architecture/specs/fundament.md), Welle 0.
 
 ## Was passiert
 

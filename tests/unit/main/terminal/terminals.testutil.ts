@@ -1,12 +1,14 @@
-import type { Page } from '@src/main/ports/page'
+import type { WindowConnection as Page } from '@src/main/ports/connection'
+import type { EventSink } from '@src/main/ports/event-sink'
 import { vi } from 'vitest'
-import { createWindowScopes } from '@src/main/page/window-scope'
+import { createConnectionScopes } from '@src/main/page/connection-scope'
 import type { AttachTarget } from '@src/main/terminal/terminal-runtime'
 import { createTerminals, type Terminals } from '@src/main/terminal/terminals'
 import type { PtyPort } from '@src/main/ports/pty'
+import type { Logger } from '@src/main/ports/logger'
 import type { HostPlatform } from '@src/main/ports/host-platform'
 import type { AttachSessionResult } from '@src/shared/terminal'
-import { fakePage, type FakePage } from '@tests/fakes/page'
+import { fakePage, type FakePage } from '@tests/fakes/connection'
 
 // Gemeinsamer Aufbau der Tests von createTerminals (terminals*.test.ts).
 
@@ -25,16 +27,19 @@ export const notAttached: AttachSessionResult = { ok: true, attached: false }
 export const log = { error: vi.fn(), info: vi.fn() }
 
 /** Plattform, Port und Protokoll des Falls; die Testdatei hält den Wert, weil Fälle ihn neu setzen. */
-export type Current = { platform: typeof platform; port: PtyPort; log: Pick<typeof log, 'info'> }
-export type Scopes = ReturnType<typeof createWindowScopes>
+export type Current = { platform: typeof platform; port: PtyPort; log: Pick<Logger, 'info'> }
+export type Scopes = ReturnType<typeof createConnectionScopes>
 
 const usedPorts = new Set<PtyPort>()
 
 /** Die Terminals eines Falls: Sie nehmen Plattform, Port und Protokoll von `currentOf` zur Zeit des Aufrufs. */
-export function terminalsFor(currentOf: () => Current): { terminals: Terminals; scopes: Scopes } {
-  const scopes = createWindowScopes(vi.fn())
+export function terminalsFor(
+  currentOf: () => Current,
+  events?: Pick<EventSink, 'publish'>
+): { terminals: Terminals; scopes: Scopes } {
+  const scopes = createConnectionScopes(vi.fn())
   const terminals = createTerminals({
-    attachSession: (id) => currentOf().platform.claudeTerminal(['attach', id]),
+    attachSession: ({ attachId }) => currentOf().platform.claudeTerminal(['attach', attachId!]),
     pty: {
       ...currentOf().port,
       spawn(request) {
@@ -43,7 +48,8 @@ export function terminalsFor(currentOf: () => Current): { terminals: Terminals; 
       }
     },
     log: { info: (...args) => currentOf().log.info(...args) },
-    scopeOf: scopes.scopeOf
+    scopeOf: scopes.scopeOf,
+    events
   })
   return { terminals, scopes }
 }
@@ -63,7 +69,7 @@ export function attachVia(setCurrent: (next: Current) => void, terminalsOf: () =
     size: { cols: number; rows: number },
     owner: Page,
     port: PtyPort,
-    withLog: Pick<typeof log, 'info'>
+    withLog: Pick<Logger, 'info'>
   ): Promise<AttachSessionResult> {
     setCurrent({ platform: withPlatform, port, log: withLog })
     return terminalsOf().attachSession(session.id, size, owner, {

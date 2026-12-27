@@ -7,11 +7,11 @@ stage: verify
 
 **Type:** task
 
-**Blocked by:** [technik/166](../../technik/issues/166-update-als-ein-schreibweg.md)
+**Blocked by:** [architecture/90](../../architecture/issues/90-update-als-ein-schreibweg.md)
 
 **Status:** ready-for-agent
 
-Plan: [Politur](../../technik/specs/politur.md), Paket 2.2, Größe M, Modell `sonnet`. Belege im [Review](../../../docs/review/foundation-review-2.md).
+Plan: [Politur](../../architecture/specs/politur.md), Paket 2.2, Größe M, Modell `sonnet`. Belege im [Review](../../../docs/review/foundation-review-2.md).
 
 ## Entwurf
 

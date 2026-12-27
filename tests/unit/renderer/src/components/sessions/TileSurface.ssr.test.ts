@@ -11,7 +11,7 @@ describe('TileSurface', () => {
 
   it('zeigt einen Fehler als Meldung mit „Erneut versuchen“', async () => {
     expect(await renderHtml(TileSurface, { text: 'Gescheitert', retry: true })).toBe(
-      '<div class="surface failed" role="alert">\n<p class="step">Gescheitert</p>\n<button type="button" class="button">Erneut versuchen</button>\n</div>'
+      '<div class="surface failed" role="alert">\n<p class="step">Gescheitert</p>\n<button type="button" class="button small">Erneut versuchen</button>\n</div>'
     )
   })
 })

@@ -7,15 +7,17 @@
  * ✕ schließt das Feld. „Terminal schließen“ steht im ⋯-Menü; bei einer
  * beendeten Shell steht „Neu öffnen“ in der Kopfzeile.
  */
-import { computed, useTemplateRef } from 'vue'
+import { computed, useTemplateRef, defineAsyncComponent } from 'vue'
 import type { PaneId } from '../../../../shared/pane'
 import { useMessages } from '../../composables/use-i18n'
 import { usePaneHandle } from '../../composables/use-pane-handle'
 import { useShellsStore, type ShellEntry } from '../../stores/shells'
 import { shellReopenLabel, shellStateWord } from '../../terminal/shell-facts'
+import { providerLabel } from '../../sessions/session-identity'
 import AppIcon from '../ui/AppIcon.vue'
 import PaneActions from '../frame/PaneActions.vue'
 
+const NativeTerminalLink = defineAsyncComponent(() => import('../sessions/NativeTerminalLink.vue'))
 const props = defineProps<{ shellId: string; pane: PaneId; current: boolean }>()
 
 const shells = useShellsStore()
@@ -41,14 +43,22 @@ defineExpose({ stage })
           <AppIcon name="terminal" />
           <bdi class="truncate">{{ title }}</bdi>
         </h1>
-        <p class="facts">
+        <p class="facts inline-facts">
           <span class="state-word" :class="shell.state">{{ stateWord }}</span>
-          <span v-if="shell.shell" class="fact">{{ shell.shell }}</span>
+          <span v-if="shell.shell" class="fact">{{
+            shell.agent ? providerLabel({ providerId: shell.agent }, t.providerSettings) : shell.shell
+          }}</span>
           <span v-if="folder" class="fact folder truncate" :title="shell.folder">{{ folder }}</span>
         </p>
       </div>
       <div class="end">
-        <button v-if="shell.state === 'ended'" type="button" class="button reopen" @click="shells.reopen(shellId)">
+        <NativeTerminalLink v-if="shell.agent" :id="shellId" />
+        <button
+          v-if="shell.state === 'ended' && !shell.agent"
+          type="button"
+          class="button reopen"
+          @click="shells.reopen(shellId)"
+        >
           {{ shellReopenLabel(shell) }}
         </button>
         <PaneActions ref="actions" :pane="pane" beside />
@@ -74,12 +84,13 @@ defineExpose({ stage })
   flex: 0 0 var(--header-height);
   align-items: center;
   justify-content: space-between;
-  gap: 8px 12px;
+  gap: 12px;
   min-width: 0;
   padding: 0 12px;
   overflow: hidden;
   background: var(--sidebar);
   border-bottom: 1px solid var(--line);
+  container-type: inline-size;
 }
 
 .bar.active-pane {
@@ -94,17 +105,26 @@ defineExpose({ stage })
   gap: 6px;
 }
 
-.identity,
+/* Titel und Angaben in einer Zeile: Ordner und Anbieter kürzen zuerst, das Zustandswort bleibt. */
+.identity {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
 .title bdi {
   min-width: 0;
 }
 
 .title {
   display: flex;
+  flex: 0 1 auto;
   align-items: center;
   gap: 6px;
+  min-width: 0;
   margin: 0;
-  font-size: var(--text-l);
+  font-size: var(--text-base);
   font-weight: 670;
   line-height: 1.3;
 }
@@ -116,18 +136,8 @@ defineExpose({ stage })
   color: var(--muted);
 }
 
-.facts {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  margin: 3px 0 0;
-  color: var(--muted);
-  font-size: var(--text-s);
-  white-space: nowrap;
-}
-
 .state-word {
+  flex: none;
   color: var(--text);
   font-weight: 600;
 }
@@ -136,13 +146,21 @@ defineExpose({ stage })
   color: var(--red);
 }
 
-.fact::before {
-  margin-inline-end: 6px;
-  content: '·';
-}
-
 .folder {
   font-family: var(--mono);
+}
+
+/* Im schmalen Feld fallen Ordner, dann Anbieter weg; das Zustandswort bleibt ganz stehen. */
+@container (max-width: 420px) {
+  .folder {
+    display: none;
+  }
+}
+
+@container (max-width: 300px) {
+  .fact {
+    display: none;
+  }
 }
 
 /* Wie der Rahmen des Terminals einer Session (PaneTerminal.vue). */

@@ -1,0 +1,36 @@
+/*
+ * Gemeinsam für die Blätter in der Spalte des Studios: Auftrag (StudioHandoffPreview.vue)
+ * und Rückmeldung (StudioNoteEditor.vue). Überschrift, Fakten als Liste aus Name und
+ * Wert und das mehrzeilige Feld. Beide Komponenten laden die Datei, deshalb nicht `scoped`.
+ */
+.studio-sheet h2 {
+  margin: 0;
+  font-size: var(--text-base);
+}
+
+.studio-sheet .facts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 2px 10px;
+  margin: 0;
+  font-size: var(--text-s);
+}
+
+.studio-sheet .facts dt {
+  color: var(--muted);
+}
+
+.studio-sheet .facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.studio-sheet textarea {
+  padding: 6px 8px;
+  color: var(--text);
+  background: var(--inset);
+  border: 1px solid var(--field-line);
+  border-radius: var(--radius-m);
+  font: var(--text-m) var(--sans);
+  resize: vertical;
+}

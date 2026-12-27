@@ -1,0 +1,109 @@
+{
+  "comment": "Aufzeichnungen der Lesebefehle für die Stashes der Git-Leiste (git-integration/10, git 2.54.0 unter macOS, kleines Repo mit festen Zeiten: ein Stash mit Nachricht auf main, einer mit -u, Umbenennung und ohne Nachricht auf feature/graph, einer mit losgelöstem HEAD). Fälle mit „(von Hand)“ sind nicht aufgezeichnet. `expected: null`: keine lesbare Ausgabe, nie „keine“. Zeiten in Millisekunden.",
+  "lists": [
+    {
+      "name": "drei Stashes: losgelöst, WIP mit -u, mit Nachricht",
+      "run": {
+        "stdout": "stash@{0}\u00001e780138fdf8231292beaffc95f52f6d04b4c7c8\u0000bd7a0612243970afe25c8f8d7d5f5f2251d97c8a 36526305ad5af7ed2c595222695802916de947b4\u00001797066000\u0000On (no branch): ohne Branch\u0000stash@{1}\u0000bf3a88b5251df4a75175569c6b14c0cea4cff337\u0000bd7a0612243970afe25c8f8d7d5f5f2251d97c8a eae920974f1890a72e5fb141ffeb13b101981986 5a76cd6b07b8afe1c8b0517cd819b2211533a74c\u00001797064200\u0000WIP on feature/graph: bd7a061 Readme und Karte\u0000stash@{2}\u00007c3703397279f44a4045cad930a6a34fbf29dc3c\u0000bd7a0612243970afe25c8f8d7d5f5f2251d97c8a 0c4106a98ad3945c3bb51babe6e190d32629ded3\u00001796979600\u0000On main: Statusleiste: Abstände\u0000",
+        "stderr": "",
+        "exitCode": 0
+      },
+      "expected": [
+        {
+          "index": 0,
+          "hash": "1e780138fdf8231292beaffc95f52f6d04b4c7c8",
+          "untracked": null,
+          "branch": null,
+          "message": "ohne Branch",
+          "time": 1797066000000
+        },
+        {
+          "index": 1,
+          "hash": "bf3a88b5251df4a75175569c6b14c0cea4cff337",
+          "untracked": "5a76cd6b07b8afe1c8b0517cd819b2211533a74c",
+          "branch": "feature/graph",
+          "message": null,
+          "time": 1797064200000
+        },
+        {
+          "index": 2,
+          "hash": "7c3703397279f44a4045cad930a6a34fbf29dc3c",
+          "untracked": null,
+          "branch": "main",
+          "message": "Statusleiste: Abstände",
+          "time": 1796979600000
+        }
+      ]
+    },
+    {
+      "name": "keine Stashes (von Hand)",
+      "run": { "stdout": "", "stderr": "", "exitCode": 0 },
+      "expected": []
+    },
+    {
+      "name": "kein Repo",
+      "run": {
+        "stdout": "",
+        "stderr": "fatal: not a git repository (or any of the parent directories): .git\n",
+        "exitCode": 128
+      },
+      "expected": null
+    },
+    {
+      "name": "fehlendes Feld (von Hand)",
+      "run": {
+        "stdout": "stash@{0}\u00007c3703397279f44a4045cad930a6a34fbf29dc3c\u00001796979600\u0000On main: x\u0000",
+        "stderr": "",
+        "exitCode": 0
+      },
+      "expected": null
+    },
+    {
+      "name": "Stelle nicht lesbar (von Hand)",
+      "run": {
+        "stdout": "stash@{gestern}\u00007c3703397279f44a4045cad930a6a34fbf29dc3c\u0000bd7a0612243970afe25c8f8d7d5f5f2251d97c8a 0c4106a98ad3945c3bb51babe6e190d32629ded3\u00001796979600\u0000On main: x\u0000",
+        "stderr": "",
+        "exitCode": 0
+      },
+      "expected": null
+    },
+    {
+      "name": "nur ein Elter (von Hand)",
+      "run": {
+        "stdout": "stash@{0}\u00007c3703397279f44a4045cad930a6a34fbf29dc3c\u0000bd7a0612243970afe25c8f8d7d5f5f2251d97c8a\u00001796979600\u0000On main: x\u0000",
+        "stderr": "",
+        "exitCode": 0
+      },
+      "expected": null
+    }
+  ],
+  "subjects": [
+    { "name": "mit Nachricht", "subject": "On main: Statusleiste: Abstände", "expected": { "branch": "main", "message": "Statusleiste: Abstände" } },
+    { "name": "ohne Nachricht", "subject": "WIP on feature/graph: bd7a061 Readme und Karte", "expected": { "branch": "feature/graph", "message": null } },
+    { "name": "losgelöst", "subject": "On (no branch): ohne Branch", "expected": { "branch": null, "message": "ohne Branch" } },
+    { "name": "fremdes Format (von Hand, `git stash store -m`)", "subject": "Sicherung vor dem Umbau", "expected": { "branch": null, "message": "Sicherung vor dem Umbau" } }
+  ],
+  "files": [
+    {
+      "name": "verfolgt: Umbenennung und Änderung (stash@{1})",
+      "run": {
+        "stdout": ":100644 100644 a7c7b97 a7c7b97 R100\u0000readme.md\u0000liesmich.md\u0000:100644 100644 f0d0f63 24e2777 M\u0000src/karte.ts\u00000\t0\t\u0000readme.md\u0000liesmich.md\u00001\t0\tsrc/karte.ts\u0000",
+        "stderr": "",
+        "exitCode": 0
+      },
+      "expected": [
+        { "path": "liesmich.md", "from": "readme.md", "change": "renamed", "added": 0, "deleted": 0 },
+        { "path": "src/karte.ts", "from": null, "change": "modified", "added": 1, "deleted": 0 }
+      ]
+    },
+    {
+      "name": "nicht verfolgt: der dritte Elter (stash@{1}^3)",
+      "run": {
+        "stdout": ":000000 100644 0000000 e627aa2 A\u0000notiz.txt\u00001\t0\tnotiz.txt\u0000",
+        "stderr": "",
+        "exitCode": 0
+      },
+      "expected": [{ "path": "notiz.txt", "from": null, "change": "added", "added": 1, "deleted": 0 }]
+    }
+  ]
+}

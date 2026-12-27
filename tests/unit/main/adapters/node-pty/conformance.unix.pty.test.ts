@@ -11,7 +11,7 @@ import { describeConformance, type ConformanceDriver } from '@tests/pty/conforma
 import { byKind, type ConformanceProgram, type ProgramHandlers } from '@tests/pty/programs'
 import { unixPty, type NodePtySpawn } from '@src/main/adapters/node-pty/unix'
 
-const log = { error: () => {}, info: () => {} }
+const log = { error: () => {}, warn: () => {}, info: () => {}, debug: () => {} }
 
 /** Die UTF-8-Bytes als Befehl für `printf`, jedes Byte oktal. */
 const printfBytes = (bytes: Iterable<number>): string =>
@@ -90,7 +90,8 @@ const commands: ProgramHandlers<[], { file: string; args: string[] }> = {
   'show-launch': (program) =>
     sh('for a; do printf "[%s]" "$a"; done; printf "[%s][%s]" "$(pwd -P)" "$MINIMAP_PROBE"', ...program.args),
   missing: () => ({ file: '/nonexistent/minimap-pty-test', args: [] }),
-  tree
+  tree,
+  child: () => sh(`sleep 30 & printf 'child %s\\n' "$!"; wait`)
 }
 
 /** Lebt der Prozess noch? Ein Zombie zählt als beendet (unter Linux aus /proc gelesen). */
@@ -146,6 +147,7 @@ const driver: ConformanceDriver = {
       },
       shutdown: () => port.shutdown(),
       beginQuit: () => port.beginQuit(),
+      tree: { values: true },
       processes: {
         alive,
         reap(pid) {
@@ -172,6 +174,7 @@ const driver: ConformanceDriver = {
 }
 
 describeConformance('PtyPort-Konformität: node-pty unter Unix', driver, {
-  skip: process.platform === 'win32',
-  processes: true
+  skip: process.platform === 'win32' ? 'nur unter Unix: node-pty mit Prozessgruppen und Signalen' : undefined,
+  processes: true,
+  tree: true
 })

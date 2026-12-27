@@ -1,3 +1,4 @@
+import { jsonWindowProfile } from '@src/main/adapters/app-data/window-profile'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -14,9 +15,9 @@ import { createAppData } from '@src/main/adapters/app-data'
 import { rememberWindowState as remember, windowStateOf as stateOf } from '@src/main/windows/window-state-store'
 
 const appData = createAppData((name) => `${folder.userData}/${name}`)
-const windowStateOf = (path: string) => stateOf(appData, path, workAreas, log)
+const windowStateOf = (path: string) => stateOf(jsonWindowProfile(appData, log).bounds, path, workAreas, log)
 const rememberWindowState = (path: string, window: Parameters<typeof remember>[2]) =>
-  remember(appData, path, window, log)
+  remember(jsonWindowProfile(appData, log).bounds, path, window, log)
 
 const file = () => join(folder.userData, 'window-state.json')
 

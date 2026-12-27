@@ -1,31 +1,29 @@
 <script setup lang="ts">
 /**
- * Der Reiter „Worktrees“ der Seitenleiste (worktree-management/09, Spec
- * „Anzeige und Verwaltung“, wie im Clickdummy): die Anzahl, dann der
+ * Der Bereich „Worktrees“ der Seitenleiste (worktree-management/09, Spec
+ * „Anzeige und Verwaltung“, wie im Clickdummy): unter der Kopfzeile (app-rahmen/66,
+ * ohne die frühere Zeile mit der Anzahl, Clickdummy Variante D) der
  * Hauptordner als schmale Zeile (zählt nicht mit, ohne Menü, Q29), die
  * Worktrees neueste zuerst und darunter „Zusammengeführt (n)“. Ohne Git steht
  * „Kein Git“. Ein Suchfeld hat der Reiter nicht mehr (suche/07, Q14). Die Liste ist eine Tab-Stelle: ↑/↓, Pos1/Ende wandern, Enter
  * öffnet die Ansicht, Umschalt+F10 oder die Kontextmenü-Taste das Menü ⋯,
- * ebenso Rechtsklick (Q30).
+ * ebenso Rechtsklick (Q30). Für Vorleser ein Baum mit einer Ebene wie im
+ * Session-Baum (worktree-management/33): Seine Einträge dürfen, anders als
+ * `option`, Knöpfe enthalten.
  */
 import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
-import { menuEntries, worktreeMenuCommands } from '../../../../shared/commands'
-import { worktreeName, type WorktreeView } from '../../../../shared/git/worktrees'
+import { worktreeName } from '../../../../shared/git/worktrees'
 import type { Session } from '../../../../shared/session'
-import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'
 import { toMenuItems, type MenuItem } from '../../menus/menu-items'
-import { ticketDone } from '../../../../shared/git/worktree-preselect'
-import { sessionsIn, worktreeSections } from '../../sessions/worktree-list'
-import { useWorktreeOffers } from '../../composables/use-worktree-offers'
-import { heldLabels, heldOf, worktreeMenuState } from '../../sessions/worktree-offers'
-import { nextEntryIndex } from '../../start/start-page'
+import { sessionsIn, worktreeGroups, worktreeKeyAction } from '../../sessions/worktree-list'
+import { useWorktreeActions } from '../../composables/use-worktree-actions'
+import { focusNextEntry } from '../../menus/roving-focus'
 import { useGitBranchStore } from '../../stores/git-branch'
 import { useSessionsStore } from '../../stores/sessions'
 import { useViewStore } from '../../stores/view'
 import { useWorkflowStateStore } from '../../stores/workflow-state'
 import { useWorktreesStore } from '../../stores/worktrees'
-import { useWorktreePreparationStore } from '../../stores/worktree-preparation'
 import ContextMenu from '../ui/ContextMenu.vue'
 import WorktreeItem from './WorktreeItem.vue'
 import WorktreeMainRow from './WorktreeMainRow.vue'
@@ -39,30 +37,18 @@ const emit = defineEmits<{
 
 const t = useMessages()
 const store = useWorktreesStore()
-const preparation = useWorktreePreparationStore()
 const sessions = useSessionsStore()
 const workflow = useWorkflowStateStore()
 const gitBranch = useGitBranchStore()
 const view = useViewStore()
-const offersOf = useWorktreeOffers()
+const { actionsOf, runsOf } = useWorktreeActions()
 const list = useTemplateRef('list')
 
 /** Der Schlüssel des Hauptordners neben den Pfaden der Worktrees. */
 const MAIN = '\0main'
 
 /** Offene Worktrees, darunter „Zusammengeführt (n)“; leere Gruppen fehlen. */
-const groups = computed(() => {
-  const { open, merged } = worktreeSections(store.worktrees)
-  return [
-    { id: 'worktrees-open', heading: '', worktrees: open, aria: { 'aria-label': t.value.sidebar.worktreeList.label } },
-    {
-      id: 'worktrees-merged',
-      heading: t.value.sidebar.worktreeList.merged(merged.length),
-      worktrees: merged,
-      aria: { 'aria-labelledby': 'worktrees-merged' }
-    }
-  ].filter(({ worktrees }) => worktrees.length)
-})
+const groups = computed(() => worktreeGroups(store.worktrees, t.value.sidebar.worktreeList.merged))
 const visibleKeys = computed(() => [
   MAIN,
   ...groups.value.flatMap(({ worktrees }) => worktrees.map(({ path }) => path))
@@ -95,31 +81,16 @@ function open(key: string): void {
   emit('open-worktree', key === MAIN ? null : key)
 }
 
-/** Was eine Taste am Eintrag tut: wandern (wie auf der Startseite), öffnen oder das Menü. */
-function actionOf(event: KeyboardEvent): 'move' | 'open' | 'menu' | undefined {
-  if (event.key === 'ContextMenu' || (event.key === 'F10' && event.shiftKey)) return 'menu'
-  if (event.shiftKey) return undefined
-  return event.key === 'Enter' ? 'open' : 'move'
-}
-
 /** ↑/↓, Pos1/Ende, Enter und das Menü, nur am Eintrag selbst, nicht an Knöpfen darin. */
 function onKeydown(event: KeyboardEvent): void {
   const item = event.target as HTMLElement
   if (!item.matches('[data-worktree-item]') || event.altKey || event.ctrlKey || event.metaKey) return
-  const action = actionOf(event)
-  if (action === 'move') return moveFrom(item, event)
+  const action = worktreeKeyAction(event.key, event.shiftKey)
+  if (action === 'move') return focusNextEntry(event, items(), item)
   if (!action) return
   event.preventDefault()
   if (action === 'open') open(keyOf(item))
   else menuFromKeyboard(item)
-}
-
-function moveFrom(item: HTMLElement, event: KeyboardEvent): void {
-  const all = items()
-  const to = nextEntryIndex(event.key, all.indexOf(item), all.length)
-  if (to === undefined) return
-  event.preventDefault()
-  all[to]?.focus()
 }
 
 /** Das Menü am Eintrag; der Hauptordner hat keins (Q29). */
@@ -148,34 +119,14 @@ const menuWorktree = computed(() => store.worktrees.find(({ path }) => path === 
 const menuLabel = computed(() =>
   menuWorktree.value ? t.value.sidebar.worktreeList.actions(worktreeName(menuWorktree.value.path)) : ''
 )
+/** Der Schritt zuerst (worktree-management/32); Gesperrtes mit dem Wort, warum (worktree-management/18). */
 const menuItems = computed<MenuItem[]>(() => {
   const worktree = menuWorktree.value
   if (!worktree) return []
-  const { path } = worktree
-  // Gesperrt mit dem Wort, warum; neben der Basis statt „Aufräumen“ „Worktree entfernen …“ (worktree-management/18).
-  const offers = offersOf(worktree)
-  const state = worktreeMenuState(worktree, offers, store.offers, api.host.id)
-  return toMenuItems(heldLabels(menuEntries(worktreeMenuCommands, t.value, state, api.host.id), offers), {
-    'worktree-open-folder': () => void store.openFolder(path),
-    'worktree-open-terminal': () => store.openShell(path),
-    'worktree-copy-path': () => store.copyPath(path),
-    'worktree-merge': () => store.merge(path),
-    'worktree-clean-up': () => store.cleanUp(path),
-    'worktree-remove-entry': () => store.removeEntry(path),
-    'worktree-remove': () => store.removeWorktree(path),
-    'worktree-prepare': () => void preparation.open(path)
-  })
+  return toMenuItems(actionsOf(worktree).entries, runsOf(worktree.path))
 })
-
-/** Was an jedem Worktree geht, einmal je Änderung, nicht je Zeile und Frage. */
-const rowOffers = computed(() => new Map(store.worktrees.map((worktree) => [worktree.path, offersOf(worktree)])))
-const rowOffersOf = (worktree: WorktreeView) => rowOffers.value.get(worktree.path) ?? offersOf(worktree)
-const offerCleanUp = (worktree: WorktreeView): boolean =>
-  store.offers.cleanUp && rowOffersOf(worktree).cleanUp === 'offered'
-/** Das Ticket des Worktrees ist erledigt (worktree-management/24). */
-const doneTicket = (worktree: WorktreeView): boolean => ticketDone(worktree.owner, workflow.tickets)
-/** Gesperrtes „Aufräumen“ sagt, warum (worktree-management/18); leer, wenn es nicht gesperrt ist. */
-const cleanUpHeld = (worktree: WorktreeView): string => heldOf('worktree-clean-up', rowOffersOf(worktree))
+/** Der Schritt je Zeile, einmal je Änderung und nicht bei jedem Wechsel des Fokus. */
+const steps = computed(() => new Map(store.worktrees.map((worktree) => [worktree.path, actionsOf(worktree).step])))
 
 // Der Branch des Hauptordners kommt vom selben Beobachter wie in der Statusleiste.
 let releaseBranch: (() => void) | undefined
@@ -194,36 +145,42 @@ defineExpose({ focusList })
   <div class="worktree-list">
     <p v-if="store.support === 'none'" class="empty">{{ t.sidebar.worktreeList.noGit }}</p>
     <template v-else-if="store.support === 'git'">
-      <p class="caption">{{ t.sidebar.worktreeList.count(store.worktrees.length) }}</p>
-      <div id="sidebar-worktree-list" ref="list" class="scroller" @keydown="onKeydown" @focusin="rememberFocus">
-        <WorktreeMainRow
-          :sessions="mainSessions"
-          :active="activeKey === MAIN"
-          :current="currentKey === MAIN"
-          @open="open(MAIN)"
-        />
+      <div class="scroller">
+        <div
+          id="sidebar-worktree-list"
+          ref="list"
+          role="tree"
+          :aria-label="t.sidebar.worktreeList.label"
+          @keydown="onKeydown"
+          @focusin="rememberFocus"
+        >
+          <WorktreeMainRow
+            :sessions="mainSessions"
+            :active="activeKey === MAIN"
+            :current="currentKey === MAIN"
+            @open="open(MAIN)"
+          />
+          <template v-for="group in groups" :key="group.id">
+            <h3 v-if="group.heading" :id="group.id" role="none" class="side-section">{{ group.heading }}</h3>
+            <ul class="side-items" v-bind="group.aria">
+              <WorktreeItem
+                v-for="worktree in group.worktrees"
+                :key="worktree.path"
+                :worktree="worktree"
+                :sessions="sessionsOf(worktree.path)"
+                :feature-title="featureTitle"
+                :active="activeKey === worktree.path"
+                :current="currentKey === worktree.path"
+                :step="steps.get(worktree.path)"
+                :ticket="workflow.ticketProgressOf(worktree.owner)"
+                @open="open(worktree.path)"
+                @open-session="emit('open-session', $event)"
+                @menu="(x, y, opener) => showMenu(worktree.path, x, y, opener)"
+              />
+            </ul>
+          </template>
+        </div>
         <p v-if="!store.worktrees.length" class="empty">{{ t.sidebar.worktreeList.none }}</p>
-        <template v-for="group in groups" :key="group.id">
-          <h3 v-if="group.heading" :id="group.id" class="section">{{ group.heading }}</h3>
-          <ul class="items" v-bind="group.aria">
-            <WorktreeItem
-              v-for="worktree in group.worktrees"
-              :key="worktree.path"
-              :worktree="worktree"
-              :sessions="sessionsOf(worktree.path)"
-              :feature-title="featureTitle"
-              :active="activeKey === worktree.path"
-              :current="currentKey === worktree.path"
-              :offer-clean-up="offerCleanUp(worktree)"
-              :clean-up-held="cleanUpHeld(worktree)"
-              :ticket-done="doneTicket(worktree)"
-              @open="open(worktree.path)"
-              @open-session="emit('open-session', $event)"
-              @menu="(x, y, opener) => showMenu(worktree.path, x, y, opener)"
-              @clean-up="store.cleanUp(worktree.path)"
-            />
-          </ul>
-        </template>
       </div>
     </template>
     <ContextMenu
@@ -248,35 +205,9 @@ defineExpose({ focusList })
   min-height: 0;
 }
 
-.caption {
-  flex-shrink: 0;
-  margin: 0;
-  padding: 2px 20px 8px;
-  color: var(--muted);
-  font-size: var(--text-s);
-  font-weight: 600;
-}
-
 .scroller {
   flex: 1;
   min-height: 0;
   overflow: auto;
-}
-
-.items {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 2px;
-  margin: 0;
-  padding: 0 8px 12px;
-  list-style: none;
-}
-
-.section {
-  margin: 12px 0 4px;
-  padding: 0 20px;
-  color: var(--muted);
-  font-size: var(--text-s);
-  font-weight: 600;
 }
 </style>

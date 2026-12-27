@@ -1,5 +1,5 @@
 /**
- * Dialoge, Shell und Zwischenablage für Unit-Tests (technik/84): jede Methode
+ * Dialoge, Shell und Zwischenablage für Unit-Tests (architecture/47): jede Methode
  * ein `vi.fn`. Der Test reicht es weiter, wie der Zusammenbau die echten.
  */
 import { vi } from 'vitest'
@@ -12,6 +12,9 @@ export function fakeSystemHost() {
     dialog: {
       message: vi.fn<DialogHost['message']>(async () => 0),
       chooseFolder: vi.fn<DialogHost['chooseFolder']>(async () => null),
+      chooseSaveFile: vi.fn<DialogHost['chooseSaveFile']>(async () => null),
+      writeChosenFile: vi.fn<DialogHost['writeChosenFile']>(async () => ({ ok: true })),
+      chooseFile: vi.fn<DialogHost['chooseFile']>(async () => null),
       fatal: vi.fn<DialogHost['fatal']>()
     },
     shell: {
@@ -23,6 +26,7 @@ export function fakeSystemHost() {
     },
     clipboard: {
       readText: vi.fn<ClipboardHost['readText']>(async () => ''),
+      writeImage: vi.fn<ClipboardHost['writeImage']>(async () => {}),
       writeText: vi.fn<ClipboardHost['writeText']>(async () => {}),
       readPaste: vi.fn<ClipboardHost['readPaste']>(async () => ({ kind: 'nothing' }))
     }

@@ -9,6 +9,7 @@ import {
   isImageShown,
   isMarkdownName,
   isOwnUpdate,
+  previewNames,
   isRenderPending,
   isTruncated,
   lineNumbers,
@@ -154,12 +155,15 @@ describe('lineNumbers', () => {
 
 describe('renderJobOf', () => {
   it('stellt Markdown dar und gibt den Dateinamen für den Code mit', () => {
-    expect(renderJobOf({ text: '# x', asMarkdown: true, fileName: 'a.md', uiLanguage: 'de' })).toEqual({
-      kind: 'markdown',
-      text: '# x',
-      uiLanguage: 'de'
-    })
-    expect(renderJobOf({ text: 'a', asMarkdown: false, fileName: 'a.ts', uiLanguage: 'de' })).toEqual({
+    expect(renderJobOf({ profile: 'file', text: '# x', asMarkdown: true, fileName: 'a.md', uiLanguage: 'de' })).toEqual(
+      {
+        kind: 'markdown',
+        profile: 'file',
+        text: '# x',
+        uiLanguage: 'de'
+      }
+    )
+    expect(renderJobOf({ profile: 'file', text: 'a', asMarkdown: false, fileName: 'a.ts', uiLanguage: 'de' })).toEqual({
       kind: 'code',
       text: 'a',
       fileName: 'a.ts'
@@ -167,8 +171,10 @@ describe('renderJobOf', () => {
   })
 
   it('hat keinen Auftrag ohne Text', () => {
-    expect(renderJobOf({ text: undefined, asMarkdown: true, fileName: 'a.md', uiLanguage: 'de' })).toBeUndefined()
-    expect(renderJobOf({ text: '', asMarkdown: false, fileName: 'a.ts', uiLanguage: 'de' })).toEqual({
+    expect(
+      renderJobOf({ profile: 'file', text: undefined, asMarkdown: true, fileName: 'a.md', uiLanguage: 'de' })
+    ).toBeUndefined()
+    expect(renderJobOf({ profile: 'file', text: '', asMarkdown: false, fileName: 'a.ts', uiLanguage: 'de' })).toEqual({
       kind: 'code',
       text: '',
       fileName: 'a.ts'
@@ -226,5 +232,15 @@ describe('isOwnUpdate und savesOnRequest', () => {
     expect(savesOnRequest(true, true)).toBe(true)
     expect(savesOnRequest(false, true)).toBe(false)
     expect(savesOnRequest(true, false)).toBe(false)
+  })
+})
+
+describe('previewNames (infrastructure/27)', () => {
+  it('nennt Datei und Pfad, unsichere Zeichen stehen als „�“ da', () => {
+    expect(previewNames('docs/Plan\u202e.md')).toEqual({
+      name: 'Plan\u202e.md',
+      label: 'Plan\ufffd.md',
+      pathLabel: 'docs/Plan\ufffd.md'
+    })
   })
 })

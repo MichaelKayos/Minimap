@@ -1,9 +1,11 @@
+import { jsonSettings } from '@src/main/adapters/app-data/settings'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createAppData } from '@src/main/adapters/app-data'
 import { createLanguage } from '@src/main/i18n'
+import type { Language } from '@src/shared/i18n'
 import { createSettings } from '@src/main/settings'
 
 /** Ordner der App-Daten und die Sprachen des Systems, wie die Hülle sie meldet. */
@@ -11,21 +13,24 @@ const profile = { userData: '', system: ['de-DE'] }
 /** Das Protokoll, das der Zusammenbau sonst reicht. */
 const log = { error: vi.fn(), info: vi.fn() }
 
-/** Ein frisches Objekt: wie ein neuer Start der App. */
-const fresh = async () =>
+/** Ein frisches Objekt: wie ein neuer Start der App. `fixed`: was `MINIMAP_LANGUAGE` sagt (`host-parts.ts`). */
+const fresh = async (fixed?: () => Language | undefined) =>
   createLanguage(
-    createSettings({ appData: createAppData((name) => `${profile.userData}/${name}`), broadcast: vi.fn(), log }),
-    () => profile.system
+    createSettings({
+      store: jsonSettings(createAppData((name) => `${profile.userData}/${name}`)),
+      broadcast: vi.fn(),
+      log
+    }),
+    () => profile.system,
+    fixed
   )
 
 describe('Sprache merken und wieder lesen (app-rahmen/06)', () => {
   beforeEach(() => {
     profile.userData = mkdtempSync(join(tmpdir(), 'minimap-sprache-'))
     profile.system = ['de-DE']
-    vi.stubEnv('MINIMAP_LANGUAGE', '')
   })
   afterEach(() => {
-    vi.unstubAllEnvs()
     rmSync(profile.userData, { recursive: true, force: true })
   })
 
@@ -53,8 +58,16 @@ describe('Sprache merken und wieder lesen (app-rahmen/06)', () => {
 
   it('MINIMAP_LANGUAGE geht vor', async () => {
     writeFileSync(join(profile.userData, 'settings.json'), JSON.stringify({ language: 'de' }))
-    vi.stubEnv('MINIMAP_LANGUAGE', 'en')
-    expect((await fresh()).chosenLanguage()).toBe('en')
+    expect((await fresh(() => 'en')).chosenLanguage()).toBe('en')
+  })
+
+  it('fragt MINIMAP_LANGUAGE bei jedem Mal: Die E2E-Suite setzt und löscht sie im laufenden Prozess', async () => {
+    writeFileSync(join(profile.userData, 'settings.json'), JSON.stringify({ language: 'de' }))
+    let fixed: Language | undefined = 'en'
+    const language = await fresh(() => fixed)
+    expect(language.chosenLanguage()).toBe('en')
+    fixed = undefined
+    expect(language.chosenLanguage()).toBe('de')
   })
 
   it('nimmt bei kaputter Datei oder fremdem Wert das System', async () => {

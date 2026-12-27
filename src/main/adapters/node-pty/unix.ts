@@ -22,15 +22,16 @@
  * Terminal vorher endet. Jede spätere Momentaufnahme kommt hinzu; die Art des
  * Baums gilt auch hier, der Hintergrunddienst von Claude Code bleibt.
  *
- * Die Prozesse unter einem Terminal nennt `ps` mit Befehlszeile
- * (`process-list.ts`, terminal/49), dieselbe Rechnung wie für das Ende.
+ * Die Prozesse unter einem Terminal (`tree`) nennt `ps` mit Befehlszeile, CPU
+ * und Speicher (`process-list.ts`, terminal/49, terminal/74), dieselbe
+ * Rechnung wie für das Ende; eine Abfrage für alle Terminals des Ports.
  */
 import { spawn as spawnNodePty, type IPty, type IPtyForkOptions } from 'node-pty'
 import { OUTPUT_BATCH_MS, outputBatcher } from '../../../shared/terminal/terminal-output'
 import type { Logger } from '../../ports/logger'
 import type { PtyPort, PtyProcessTree } from '../../ports/pty'
 import { openFailedPty, ptyHandle, type KillMode } from './handle'
-import { listProcesses, sharedProcessList, type ListProcesses } from './process-list'
+import { listProcesses, sharedProcessList, type SharedProcessList } from './process-list'
 import {
   killTargets,
   processesBelow,
@@ -148,7 +149,8 @@ export function unixPty(
   log: Logger,
   spawn: NodePtySpawn = spawnNodePty,
   system: UnixProcesses = psProcesses(),
-  list: ListProcesses = listProcesses
+  /** Ein `ps` für alle Terminals, die zugleich oder kurz nacheinander fragen (terminal/49, terminal/74), und für den Systemmonitor (systemmonitor/03). */
+  processList: SharedProcessList = sharedProcessList(listProcesses)
 ): PtyPort {
   /** Die lebenden Terminals, je mit dem, was `shutdown` für sie tut. */
   const live = new Set<(table: TableNow) => void>()
@@ -156,8 +158,6 @@ export function unixPty(
   const ending = new Set<TreeEnding>()
   /** Die Bäume der lebenden Terminals, für `beginQuit`. */
   const living = new Set<TreeEnding>()
-  /** Ein `ps` für alle Terminals, die zugleich fragen (terminal/49). */
-  const processList = sharedProcessList(list)
   return {
     spawn(request) {
       let pty: ReturnType<NodePtySpawn>
@@ -211,9 +211,9 @@ export function unixPty(
             ending.add(tree)
             tree.kill(mode)
           },
-          async processes() {
+          async tree(age) {
             if (!root) return undefined
-            const rows = await processList()
+            const rows = await processList(age)
             return rows && processesBelow(rows, root, request.tree, system.self)
           },
           exitOf: ({ exitCode, signal }, facts) => ({
@@ -229,7 +229,8 @@ export function unixPty(
         if (tree) {
           ending.delete(tree)
           tree.now(table)
-        } else handle.kill('hangup')
+        } else signal(UNIX_SIGNALS.hangup)
+        // Unmittelbar am Prozess, nicht über `handle.kill`: Das Ende ist `host-lost`, kein Beenden durch die App.
         end({ kind: 'host-lost' })
       }
       live.add(stop)

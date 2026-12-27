@@ -1,5 +1,5 @@
 /**
- * Warum eine Datei der Umgebung nicht ging, als Daten (technik/164): Der
+ * Warum eine Datei der Umgebung nicht ging, als Daten (reliability/09): Der
  * Hauptprozess schickt den Grund des Datei-Ports und den Eintrag, nie einen
  * Text wie `"locked: <pfad>"` und nie die Meldung des Systems. Die Oberfläche
  * fasst ihn mit `fileProblemText` in Worte; das ist die eine Tabelle dafür.
@@ -30,8 +30,7 @@ export interface Refused<R extends string = FileReason> {
 }
 
 /** Ein Dateifehler über den Vertrag: der Grund und der Eintrag, relativ zur Umgebung (bei Vorlagen der App: zu ihrem Ordner). */
-export interface FileProblem {
-  reason: FileReason
+export interface FileProblem extends Refused {
   entry: string
 }
 

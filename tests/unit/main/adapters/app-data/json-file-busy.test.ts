@@ -7,7 +7,7 @@ import { writeJsonFile } from '@src/main/adapters/app-data/json-file'
 // `rename` lässt sich so scheitern lassen, wie es nur Windows tut (Datei gehalten).
 vi.mock('node:fs', async (original) => {
   const actual = await original<typeof import('node:fs')>()
-  return { ...actual, renameSync: vi.fn(actual.renameSync) }
+  return { ...actual, renameSync: vi.fn(actual.renameSync), writeFileSync: vi.fn(actual.writeFileSync) }
 })
 
 const fs = await import('node:fs')
@@ -17,6 +17,7 @@ const busy = (code: string): NodeJS.ErrnoException => Object.assign(new Error(`$
 let folder: string | undefined
 afterEach(() => {
   vi.mocked(fs.renameSync).mockReset().mockImplementation(actual.renameSync)
+  vi.mocked(fs.writeFileSync).mockReset().mockImplementation(actual.writeFileSync)
   if (folder) rmSync(folder, { recursive: true, force: true })
   folder = undefined
 })
@@ -45,5 +46,31 @@ describe('Ersetzen einer App-Datei mit Wiederholen (Windows)', () => {
     })
     writeJsonFile(join(folder, 'a.json'), { x: 1 }, { retryBusy: true })
     expect(fs.renameSync).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('Entwurf einer App-Datei', () => {
+  it.for([false, true])(
+    'liegt mit flush auf der Platte, bevor er das Original ersetzt (Wiederholen: %s)',
+    (retryBusy) => {
+      folder = mkdtempSync(join(tmpdir(), 'minimap-json-flush-'))
+      writeJsonFile(join(folder, 'a.json'), { x: 1 }, { retryBusy })
+      expect(fs.writeFileSync).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/\.tmp$/), expect.any(String), {
+        flush: true
+      })
+      const [written] = vi.mocked(fs.writeFileSync).mock.invocationCallOrder
+      const [replaced] = vi.mocked(fs.renameSync).mock.invocationCallOrder
+      expect(written).toBeLessThan(replaced!)
+    }
+  )
+
+  it('bleibt nicht liegen, wenn schon das Schreiben scheitert (volle Platte)', () => {
+    folder = mkdtempSync(join(tmpdir(), 'minimap-json-flush-'))
+    vi.mocked(fs.writeFileSync).mockImplementationOnce((file) => {
+      actual.writeFileSync(file, '{')
+      throw busy('ENOSPC')
+    })
+    expect(() => writeJsonFile(join(folder!, 'a.json'), { x: 1 })).toThrow('ENOSPC')
+    expect(readdirSync(folder)).toEqual([])
   })
 })

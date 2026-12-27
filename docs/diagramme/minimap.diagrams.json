@@ -1,0 +1,432 @@
+{
+  "format": "minimap-diagrams/1",
+  "title": "Minimap verstehen",
+  "revision": "72fe200df",
+  "language": "de",
+  "diagrams": {
+    "system": {
+      "type": "c4",
+      "title": "Minimap",
+      "elements": [
+        {
+          "id": "entwickler",
+          "label": "Entwickler",
+          "kind": "person",
+          "description": "Baut ein Produkt zusammen mit Agenten",
+          "source": "PRODUCT.md:1"
+        },
+        {
+          "id": "minimap",
+          "label": "Minimap",
+          "kind": "system",
+          "description": "Desktop-App für Sessions, Dateien und Tickets eines Projekts",
+          "source": "src/main/index.ts:2"
+        },
+        {
+          "id": "claude",
+          "label": "Claude Code",
+          "kind": "system",
+          "description": "Coding-Agent von Anthropic",
+          "source": "src/main/adapters/claude-cli/index.ts:45"
+        },
+        {
+          "id": "codex",
+          "label": "Codex",
+          "kind": "system",
+          "description": "Coding-Agent von OpenAI",
+          "source": "src/main/adapters/codex/process.ts:147"
+        },
+        {
+          "id": "gemini",
+          "label": "Antigravity",
+          "kind": "system",
+          "description": "Coding-Agent von Google",
+          "source": "src/main/adapters/gemini-provider/cli.ts:119"
+        },
+        {
+          "id": "ollama",
+          "label": "Ollama",
+          "kind": "system",
+          "description": "Führt Modelle auf dem eigenen Rechner aus",
+          "source": "src/main/adapters/ollama/chat-stream.ts:19"
+        },
+        {
+          "id": "git",
+          "label": "Git",
+          "kind": "system",
+          "description": "Versionsverwaltung des Projekts",
+          "source": "src/main/adapters/git-cli/git-cli.ts:4"
+        },
+        {
+          "id": "github",
+          "label": "GitHub",
+          "kind": "system",
+          "description": "Pull Requests und CI",
+          "source": "src/main/adapters/github-cli/command.ts:21"
+        },
+        {
+          "id": "ui",
+          "label": "Oberfläche",
+          "kind": "container",
+          "description": "Zeigt Sessions, Dateien und das Board",
+          "technology": "Vue 3, Pinia",
+          "parent": "minimap",
+          "source": "src/renderer/src/main.ts:22"
+        },
+        {
+          "id": "bridge",
+          "label": "Brücke",
+          "kind": "container",
+          "description": "Gibt der Oberfläche nur typisierte Anfragen",
+          "technology": "Electron Preload",
+          "parent": "minimap",
+          "source": "src/preload/index.ts:24"
+        },
+        {
+          "id": "main",
+          "label": "Hauptprozess",
+          "kind": "container",
+          "description": "Startet Agenten, liest und schreibt Dateien",
+          "technology": "Node, Electron",
+          "parent": "minimap",
+          "source": "src/main/index.ts:2"
+        },
+        {
+          "id": "host",
+          "label": "Erweiterungs-Host",
+          "kind": "container",
+          "description": "Führt Erweiterungen getrennt aus",
+          "technology": "Electron utilityProcess",
+          "parent": "minimap",
+          "source": "src/extension-host/index.ts:15"
+        },
+        {
+          "id": "routes",
+          "label": "Routen",
+          "kind": "component",
+          "description": "Nehmen Anfragen der Oberfläche an",
+          "technology": "TypeScript",
+          "parent": "main",
+          "source": "src/main/app/request-routes.ts:7"
+        },
+        {
+          "id": "logic",
+          "label": "Fachmodule",
+          "kind": "component",
+          "description": "Regeln je Bereich, etwa Terminal oder Autopilot",
+          "technology": "TypeScript",
+          "parent": "main",
+          "source": "src/main/environment/index.ts:1"
+        },
+        {
+          "id": "ports",
+          "label": "Ports",
+          "kind": "component",
+          "description": "Schnittstellen zu allem Fremden oder Langsamen",
+          "technology": "TypeScript",
+          "parent": "main",
+          "source": "src/main/ports/environment-files.ts:227"
+        },
+        {
+          "id": "adapters",
+          "label": "Adapter",
+          "kind": "component",
+          "description": "Rufen Dateisystem, Git und Agenten-CLIs auf",
+          "technology": "Node, Electron",
+          "parent": "main",
+          "source": "src/main/adapters/node-files/text-files.ts:38"
+        }
+      ],
+      "relations": [
+        {
+          "id": "steuert",
+          "from": "entwickler",
+          "to": "minimap",
+          "label": "steuert Agenten, liest und bearbeitet",
+          "protocol": "Desktop-App"
+        },
+        {
+          "id": "zu-claude",
+          "from": "minimap",
+          "to": "claude",
+          "label": "startet und liest Sessions",
+          "protocol": "CLI · Agent SDK",
+          "source": "src/main/adapters/claude-cli/index.ts:45"
+        },
+        {
+          "id": "zu-codex",
+          "from": "minimap",
+          "to": "codex",
+          "label": "startet und liest Sessions",
+          "protocol": "App Server",
+          "source": "src/main/adapters/codex/process.ts:147"
+        },
+        {
+          "id": "zu-gemini",
+          "from": "minimap",
+          "to": "gemini",
+          "label": "startet Sessions",
+          "protocol": "CLI agy",
+          "source": "src/main/adapters/gemini-provider/cli.ts:119"
+        },
+        {
+          "id": "zu-ollama",
+          "from": "minimap",
+          "to": "ollama",
+          "label": "chattet mit Modellen",
+          "protocol": "HTTP lokal"
+        },
+        {
+          "id": "zu-git",
+          "from": "minimap",
+          "to": "git",
+          "label": "liest Stand, schreibt Commits",
+          "protocol": "CLI git"
+        },
+        {
+          "id": "zu-github",
+          "from": "minimap",
+          "to": "github",
+          "label": "liest und schreibt Pull Requests",
+          "protocol": "CLI gh",
+          "source": "src/main/adapters/github-cli/command.ts:55"
+        },
+        {
+          "id": "bedient",
+          "from": "entwickler",
+          "to": "ui",
+          "label": "öffnet eine Datei",
+          "protocol": "Fenster"
+        },
+        {
+          "id": "fragt",
+          "from": "ui",
+          "to": "bridge",
+          "label": "stellt eine Anfrage",
+          "protocol": "window.minimap",
+          "source": "src/renderer/src/app/api.ts:8"
+        },
+        {
+          "id": "reicht",
+          "from": "bridge",
+          "to": "main",
+          "label": "reicht sie weiter",
+          "protocol": "IPC",
+          "source": "src/main/adapters/electron/app-shell.ts:76"
+        },
+        {
+          "id": "antwortet",
+          "from": "main",
+          "to": "ui",
+          "label": "schickt den Inhalt zurück",
+          "protocol": "IPC"
+        },
+        {
+          "id": "startet-host",
+          "from": "main",
+          "to": "host",
+          "label": "startet und verbindet ihn",
+          "protocol": "MessagePort",
+          "source": "src/main/adapters/electron/extension-host-port.ts:56"
+        },
+        {
+          "id": "main-claude",
+          "from": "main",
+          "to": "claude",
+          "label": "startet und liest Sessions",
+          "protocol": "CLI · Agent SDK",
+          "source": "src/main/adapters/claude-cli/index.ts:45"
+        },
+        {
+          "id": "main-git",
+          "from": "main",
+          "to": "git",
+          "label": "liest Stand, schreibt Commits",
+          "protocol": "CLI git"
+        },
+        {
+          "id": "ruft-route",
+          "from": "bridge",
+          "to": "routes",
+          "label": "schickt Anfragen",
+          "protocol": "IPC"
+        },
+        {
+          "id": "ruft-logik",
+          "from": "routes",
+          "to": "logic",
+          "label": "lässt sie bearbeiten",
+          "protocol": "Aufruf"
+        },
+        {
+          "id": "nutzt-port",
+          "from": "logic",
+          "to": "ports",
+          "label": "ruft auf",
+          "protocol": "Interface",
+          "source": "src/main/environment/environment-file.ts:26"
+        },
+        {
+          "id": "setzt-um",
+          "from": "adapters",
+          "to": "ports",
+          "label": "erfüllt",
+          "protocol": "Interface",
+          "source": "src/main/adapters/node-files/text-files.ts:38"
+        },
+        {
+          "id": "adapter-git",
+          "from": "adapters",
+          "to": "git",
+          "label": "führt Befehle aus",
+          "protocol": "CLI git"
+        }
+      ],
+      "views": [
+        {
+          "id": "kontext",
+          "kind": "context",
+          "title": "Minimap",
+          "scope": "minimap",
+          "members": [
+            "entwickler",
+            "minimap",
+            "git",
+            "github",
+            "ollama",
+            "claude",
+            "codex",
+            "gemini"
+          ],
+          "links": [
+            "steuert",
+            "zu-claude",
+            "zu-codex",
+            "zu-gemini",
+            "zu-ollama",
+            "zu-git",
+            "zu-github"
+          ]
+        },
+        {
+          "id": "container",
+          "kind": "container",
+          "title": "Die Prozesse von Minimap",
+          "scope": "minimap",
+          "members": [
+            "entwickler",
+            "ui",
+            "bridge",
+            "main",
+            "host",
+            "claude",
+            "git"
+          ],
+          "links": [
+            "bedient",
+            "fragt",
+            "reicht",
+            "startet-host",
+            "main-claude",
+            "main-git"
+          ]
+        },
+        {
+          "id": "hauptprozess",
+          "kind": "component",
+          "title": "Im Hauptprozess",
+          "scope": "main",
+          "members": [
+            "bridge",
+            "routes",
+            "logic",
+            "ports",
+            "adapters",
+            "git"
+          ],
+          "links": [
+            "ruft-route",
+            "ruft-logik",
+            "nutzt-port",
+            "setzt-um",
+            "adapter-git"
+          ]
+        },
+        {
+          "id": "datei",
+          "kind": "dynamic",
+          "title": "Eine Datei öffnen",
+          "scope": "minimap",
+          "members": [
+            "entwickler",
+            "ui",
+            "bridge",
+            "main"
+          ],
+          "links": [
+            "bedient",
+            "fragt",
+            "reicht",
+            "antwortet"
+          ]
+        }
+      ]
+    },
+    "stufen": {
+      "type": "mermaid",
+      "title": "Stufen eines Pull Requests",
+      "code": "stateDiagram-v2\n  direction LR\n  [*] --> ideation\n  ideation --> design\n  design --> refinement\n  refinement --> development\n  development --> review\n  review --> development: Befund\n  review --> [*]: erledigt\n  ideation: Idee\n  design: Design\n  refinement: Refinement\n  development: Entwicklung\n  review: Review"
+    }
+  },
+  "story": [
+    {
+      "title": "Ein Fenster für alle Agenten",
+      "text": "Minimap ist die Mitte: Der Entwickler arbeitet mit einem Programm, dahinter stehen Agenten mehrerer Anbieter, Git und GitHub.",
+      "diagram": "system",
+      "view": "kontext"
+    },
+    {
+      "title": "Minimap selbst schreibt keinen Code",
+      "text": "Die Arbeit machen die Agenten. Minimap startet ihre Sessions und liest sie mit.",
+      "diagram": "system",
+      "view": "kontext",
+      "focus": [
+        "zu-claude",
+        "zu-codex",
+        "zu-gemini",
+        "zu-ollama"
+      ]
+    },
+    {
+      "title": "Innen getrennte Prozesse",
+      "text": "Die Oberfläche fasst weder Dateien noch Agenten an. Das tut nur der Hauptprozess; dazwischen liegt eine schmale Brücke.",
+      "diagram": "system",
+      "view": "container",
+      "focus": [
+        "fragt",
+        "reicht"
+      ]
+    },
+    {
+      "title": "Eine Datei öffnen",
+      "text": "So läuft eine Anfrage durch die Prozesse. Jede andere nimmt denselben Weg.",
+      "diagram": "system",
+      "view": "datei"
+    },
+    {
+      "title": "Im Hauptprozess: Regeln vor Technik",
+      "text": "Die Fachmodule kennen nur Ports. Die Adapter dahinter lassen sich austauschen, im Test etwa durch Attrappen.",
+      "diagram": "system",
+      "view": "hauptprozess",
+      "focus": [
+        "nutzt-port",
+        "setzt-um"
+      ]
+    },
+    {
+      "title": "So entsteht eine Änderung",
+      "text": "Jede Änderung ist ein Pull Request. Die Stufen sind eine Empfehlung: Ein Befund im Review führt etwa zurück in die Entwicklung.",
+      "diagram": "stufen"
+    }
+  ]
+}

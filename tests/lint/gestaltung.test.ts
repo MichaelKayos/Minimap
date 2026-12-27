@@ -1,11 +1,8 @@
 // Farben, Schriften und Größen der Oberfläche stehen als Variablen in styles/tokens.css
 // (Feinschliff 17, U22 und U25). Dieser Wächter findet, was daran vorbeigeht.
-import { readdirSync, readFileSync } from 'node:fs'
-import { join, matchesGlob, relative, sep } from 'node:path'
+import { matchesGlob } from 'node:path'
 import { describe, expect, it } from 'vitest'
-
-const root = process.cwd()
-const renderer = join(root, 'src/renderer/src')
+import { rendererSources } from './quellen'
 
 /** Hier dürfen feste Werte stehen, mit Grund. Der Schlüssel ist ein Muster (nur der Dateiname), kein fester Pfad. */
 const owners: Record<string, string> = {
@@ -15,18 +12,7 @@ const owners: Record<string, string> = {
   '**/diagram.ts': 'Läuft im Arbeits-Thread ohne DOM und misst mit derselben Schrift wie --sans und --mono.'
 }
 
-function files(directory: string): string[] {
-  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
-    const path = join(directory, entry.name)
-    if (entry.isDirectory()) return files(path)
-    return /\.(ts|vue|css)$/.test(entry.name) && !/\.test\.ts$/.test(entry.name) ? [path] : []
-  })
-}
-
-const sources = files(renderer).map((path) => ({
-  file: relative(root, path).split(sep).join('/'),
-  text: readFileSync(path, 'utf8')
-}))
+const sources = rendererSources.filter(({ file }) => !file.endsWith('.test.ts'))
 
 const FIXED_COLOR = /#[0-9a-fA-F]{3,8}\b|\b(rgba?|hsla?)\(/
 const FIXED_FONT =

@@ -9,19 +9,28 @@ import { insertTarget } from '../terminal/insert-target'
 import { useDialogsStore } from './dialogs'
 import { useSessionsStore } from './sessions'
 import { useViewStore } from './view'
+import { useViewTabsStore } from './view-tabs'
+import { useViewPanesStore } from './view-panes'
+import { useViewOpenStore } from './view-open'
 import type { SessionId } from '../../../shared/brands'
 import type { PaneId } from '../../../shared/pane'
+import { useImportStore } from './outside-import'
 import type { EntryPaneAction } from '../../../shared/entry-menu-commands'
 
 /**
  * Das Menü einer Datei oder eines Ordners und „In Session einfügen“. Aus dem
- * Terminals-Store gezogen (technik/136).
+ * Terminals-Store gezogen (user-interface/02).
  */
 /** So lang darf der Name der Session im Menü werden. */
 const MAX_MENU_TITLE = 40
 
 export const useEntryMenuStore = defineStore('entryMenu', () => {
+  const imports = useImportStore()
+  const originOption = (path: string) => (imports.origins.has(path) ? { imported: true } : {})
   const view = useViewStore()
+  const viewOpen = useViewOpenStore()
+  const viewTabs = useViewTabsStore()
+  const viewPanes = useViewPanesStore()
   const dialogs = useDialogsStore()
   const sessions = useSessionsStore()
   /**
@@ -49,13 +58,35 @@ export const useEntryMenuStore = defineStore('entryMenu', () => {
     insert(text)
     return true
   }
+  const prompts = shallowReactive(new Map<SessionId, (text: string) => boolean>())
+  const handoffTargets = computed(() =>
+    (sessions.sessions ?? [])
+      .filter(
+        (session) =>
+          !session.archived && !session.worktreeRemoved && session.status === 'free' && prompts.has(session.id)
+      )
+      .map(({ id }) => ({ id, title: insertTitle(id) }))
+  )
+
+  function insertPrompt(id: SessionId, text: string) {
+    return handoffTargets.value.some((item) => item.id === id) && prompts.get(id)?.(text) === true
+  }
+
   /** Das Terminal der Session nimmt Eingaben an. */
-  function setInsertable(sessionId: SessionId, insert: (text: string) => void): void {
+  function setInsertable(
+    sessionId: SessionId,
+    insert: (text: string) => void,
+    prompt?: (text: string) => boolean
+  ): void {
+    if (prompt) prompts.set(sessionId, prompt)
+    else prompts.delete(sessionId)
     insertables.set(sessionId, insert)
   }
   /** Es nimmt keine mehr an. Nur wenn noch `insert` eingetragen ist, nicht das eines anderen. */
   function clearInsertable(sessionId: SessionId, insert: (text: string) => void): void {
-    if (insertables.get(sessionId) === insert) insertables.delete(sessionId)
+    if (insertables.get(sessionId) !== insert) return
+    prompts.delete(sessionId)
+    insertables.delete(sessionId)
   }
 
   /** Das zuletzt gezeigte Menü eines Eintrags, mit dem, was es einfügen würde. */
@@ -67,6 +98,8 @@ export const useEntryMenuStore = defineStore('entryMenu', () => {
         sessionFiles: { path: string; mention: string }[]
         pane?: PaneId | undefined
         movePane?: (() => void) | undefined
+        moveToTab?: (() => void) | undefined
+        reload?: (() => void) | undefined
         restoreCount: number
       }
     | undefined
@@ -88,27 +121,45 @@ export const useEntryMenuStore = defineStore('entryMenu', () => {
       sessionFiles = [],
       inPane = false,
       pane,
-      movePane
+      movePane,
+      moveToTab,
+      reload
     }: {
       targets?: string[]
       sessionFiles?: { path: string; mention: string }[]
       inPane?: boolean
       pane?: PaneId | undefined
       movePane?: () => void
+      /** „In Tab verschieben …“: nur im Kopfmenü der Vorschau, deren Feld umziehen kann (app-rahmen/100). */
+      moveToTab?: () => void
+      /** „Neu laden“: nur im Kopfmenü der Vorschau, die die Datei zeigt. */
+      reload?: () => void
     } = {}
   ): void {
-    entryMenu = { path, mention, targets, sessionFiles, pane, movePane, restoreCount: view.restorations }
+    entryMenu = {
+      path,
+      mention,
+      targets,
+      sessionFiles,
+      pane,
+      movePane,
+      moveToTab,
+      reload,
+      restoreCount: view.restorations
+    }
     const target = insertTargetId.value
     const canInsert = mention !== undefined && target !== undefined
     const paneLayout = movePane && filePaneLayout(path, pane)
     api.explorer.showMenu({
+      ...originOption(path),
       path,
       canInsert,
       ...(canInsert && target !== undefined ? { insertTitle: insertTitle(target) } : {}),
       canOpenBeside,
       ...(inPane ? { inPane } : {}),
+      ...(reload ? { reload: true } : {}),
       ...(paneLayout && { paneLayout }),
-      ...(pane !== undefined && view.paneOfFile(path) === pane ? { paneLocked: view.isPaneLocked(pane) } : {}),
+      ...paneOffer(path, pane, !!moveToTab),
       newSession: sessionFiles.length > 0,
       ...(sessionFiles.length > 0 ? { newSessionFiles: sessionFiles.length } : {})
     })
@@ -155,24 +206,48 @@ export const useEntryMenuStore = defineStore('entryMenu', () => {
   function entryBesideChosen({ path, edge }: { path: string; edge: 'right' | 'bottom' }): void {
     if (entryMenu?.path !== path) return
     entryMenu = undefined
-    view.showFileBeside(path, edge)
+    viewOpen.showFileBeside(path, edge)
   }
 
   /** „Feld aktivieren“: das Feld der Datei wird aktiv. */
   function entryActivateChosen(path: string): void {
     if (entryMenu?.path !== path) return
     entryMenu = undefined
-    void view.showFile(path)
+    void viewOpen.showFile(path)
+  }
+
+  /** „In neuem Tab öffnen“: ein fester Tab mit der Datei (app-rahmen/92). */
+  function entryNewTabChosen(path: string): void {
+    if (entryMenu?.path !== path) return
+    entryMenu = undefined
+    void viewTabs.openInNewTab({ content: { kind: 'file', path } })
   }
 
   function entryPaneLockChosen(path: string): void {
     const pane = entryMenu?.path === path ? entryMenu.pane : undefined
     entryMenu = undefined
-    if (pane !== undefined && view.paneOfFile(path) === pane) view.setPaneLocked(pane, !view.isPaneLocked(pane))
+    if (pane !== undefined && viewTabs.paneOfFile(path) === pane)
+      viewPanes.setPaneLocked(pane, !viewPanes.isPaneLocked(pane))
+  }
+
+  /** „Neu laden“: Die Vorschau, deren Menü es war, liest ihre Datei neu. */
+  function entryReloadChosen(path: string): void {
+    const reload = entryMenu?.path === path ? entryMenu.reload : undefined
+    entryMenu = undefined
+    reload?.()
+  }
+
+  /** Sperre und „In Tab verschieben …“ (app-rahmen/100) für das Feld, das die Datei zeigt. */
+  function paneOffer(path: string, pane: PaneId | undefined, tab: boolean): { paneLocked?: boolean; paneTab?: true } {
+    if (pane === undefined || viewTabs.paneOfFile(path) !== pane) return {}
+    return {
+      paneLocked: viewPanes.isPaneLocked(pane),
+      ...(tab && viewTabs.canMoveToTab(pane) && { paneTab: true as const })
+    }
   }
 
   function filePaneLayout(path: string, pane: PaneId | undefined): 'free' | undefined {
-    if (pane === undefined || !view.isSplit || view.view.kind !== 'open' || view.paneOfFile(path) !== pane) return
+    if (pane === undefined || !view.isSplit || view.view.kind !== 'open' || viewTabs.paneOfFile(path) !== pane) return
     return 'free'
   }
 
@@ -180,23 +255,44 @@ export const useEntryMenuStore = defineStore('entryMenu', () => {
     const menu = entryMenu
     if (menu?.path !== path) return
     entryMenu = undefined
-    if (!menu.movePane || menu.restoreCount !== view.restorations) return
-    const layout = filePaneLayout(path, menu.pane)
-    if (action === 'balance' && layout) view.balancePanes()
-    if (action === 'move' && layout === 'free' && !view.isPaneLocked(menu.pane)) menu.movePane()
+    if (menu.restoreCount !== view.restorations) return
+    if (action === 'tab') return void (viewTabs.canMoveToTab(menu.pane) && menu.moveToTab?.())
+    changePaneLayout(menu, action)
+  }
+
+  /** „Feld verschieben …“ und „Felder gleichmäßig verteilen“ aus dem Kopfmenü einer Datei (app-rahmen/45). */
+  function changePaneLayout(menu: NonNullable<typeof entryMenu>, action: 'move' | 'balance'): void {
+    if (!menu.movePane) return
+    const layout = filePaneLayout(menu.path, menu.pane)
+    if (action === 'balance' && layout) viewPanes.balancePanes()
+    if (action === 'move' && layout === 'free' && !viewPanes.isPaneLocked(menu.pane)) menu.movePane()
   }
 
   /** Hört auf die Wahl im Menü, solange das Fenster offen ist. */
   const follow = followOnce(() => [
+    api.explorer.onImportChosen((path) => {
+      imports.options.target = path
+      imports.history = false
+      void view.navigate({ type: 'page', kind: 'imports' })
+    }),
+    api.explorer.onOriginChosen((path) => {
+      imports.focusRun = imports.origins.get(path)?.id
+      imports.history = true
+      void view.navigate({ type: 'page', kind: 'imports' })
+    }),
     api.explorer.onInsertChosen(entryInsertChosen),
     api.explorer.onBesideChosen(entryBesideChosen),
     api.explorer.onActivateChosen(entryActivateChosen),
+    api.explorer.onNewTabChosen(entryNewTabChosen),
     api.explorer.onPaneLockChosen(entryPaneLockChosen),
+    api.explorer.onReloadChosen(entryReloadChosen),
     api.explorer.onPaneLayoutChosen(entryPaneLayoutChosen),
     api.explorer.onNewSessionChosen(entryNewSessionChosen)
   ])
 
   return {
+    handoffTargets,
+    insertPrompt,
     insertText,
     setInsertable,
     clearInsertable,

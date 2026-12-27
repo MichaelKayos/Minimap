@@ -1,4 +1,4 @@
-import { ref, type Ref } from 'vue'
+import { nextTick, ref, type Ref } from 'vue'
 import { useDomEvent } from './use-dom-event'
 import { menuKey, menuToggleKey } from '../menus/menu-keyboard'
 import { useOverlay } from './use-overlay'
@@ -11,13 +11,15 @@ interface PopupMenuOptions {
   show: (focus: OpenFocus) => void
   /** Buchstaben springen (Vorgabe: ja). */
   letters?: boolean
+  /** Der Zustand offen oder zu, wenn ihn noch jemand liest oder setzt (ohne: eigener). */
+  open?: Ref<boolean>
 }
 
 /**
  * Ein kleines Menü an einem Knopf, etwa „Neues Ticket ▾“ oder das Statuswort in
  * den Ticket-Details: offen oder zu, Schließen mit oder ohne Fokus zurück auf den
  * Knopf, und ein Klick daneben schließt es. Offen liegt es im Stapel der
- * Overlays (technik/137). Tasten wie im Kontextmenü (`menuKey`).
+ * Overlays (user-interface/03). Tasten wie im Kontextmenü (`menuKey`).
  *
  * `root` umfasst Knopf und Menü, `toggle` ist der Knopf.
  */
@@ -31,7 +33,7 @@ export function usePopupMenu(
   onToggleKey: (event: KeyboardEvent) => void
   onMenuKey: (event: KeyboardEvent) => void
 } {
-  const open = ref(false)
+  const open = options.open ?? ref(false)
   useOverlay('menu', () => open.value)
 
   function hide(returnFocus: boolean): void {
@@ -67,4 +69,26 @@ export function usePopupMenu(
   useDomEvent('document', 'pointerdown', outside, { capture: true })
 
   return { open, hide, onToggleKey, onMenuKey }
+}
+
+/**
+ * Ein Knopf mit einem kleinen Menü aus wenigen Einträgen, ohne Buchstabensprung: die Refs für
+ * Vorlage und Menü und `show`, das öffnet, optional neben den Knopf legt und den ersten Eintrag
+ * fokussiert (Tastatur). Für „Neues Ticket ▾“ und „⋯“ im Feature Backlog.
+ */
+export function useButtonMenu(place?: (menu: HTMLElement | undefined, toggle: HTMLButtonElement | undefined) => void) {
+  const root = ref<HTMLElement>()
+  const toggle = ref<HTMLButtonElement>()
+  const items = ref<HTMLButtonElement[]>([])
+  const menu = ref<HTMLElement>()
+  const popup = usePopupMenu(root, toggle, { items: () => items.value, show: () => void show(true), letters: false })
+
+  async function show(focusFirst: boolean): Promise<void> {
+    popup.open.value = true
+    await nextTick()
+    place?.(menu.value, toggle.value)
+    if (focusFirst) items.value[0]?.focus()
+  }
+
+  return { root, toggle, items, menu, show, ...popup }
 }

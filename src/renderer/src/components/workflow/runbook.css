@@ -1,0 +1,13 @@
+.runbook .run-progress,
+.runbook .run-filters,
+.runbook .run-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.runbook code {
+  display: block;
+  color: var(--muted);
+  font: var(--text-s)/1.5 var(--mono);
+}

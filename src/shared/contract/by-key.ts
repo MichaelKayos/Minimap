@@ -5,7 +5,7 @@
  * Kanal gibt es nur einen Abonnenten.
  */
 import { isRecord } from '../util/as-object'
-import type { Listen } from './client'
+import type { Listen } from './listen'
 
 /** Je Wert des Schlüssels gibt es in einem Fenster genau einen Empfänger, etwa ein Terminal je Session. */
 export function byKey(

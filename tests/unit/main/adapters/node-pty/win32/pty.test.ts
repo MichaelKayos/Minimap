@@ -31,6 +31,26 @@ const helper = (index = 0): Helper => forks[index] as Helper
 const lastId = (of = helper()) => requests(of, 'start').at(-1)!.id
 
 describe('Ein Helfer für alle Terminals', () => {
+  it('bewahrt ein bestätigtes Signal und die Schreibfreigabe nach dem Prozessende', () => {
+    const observed = vi.fn()
+    spawn().onExit(observed)
+    helper().emit('message', { ...exited(0), signal: 15, id: lastId() })
+    expect(observed).toHaveBeenCalledExactlyOnceWith(
+      { kind: 'exited', code: 0, signal: 15, beforeOutput: false, killed: false },
+      'root-exited'
+    )
+  })
+  it.each([
+    { ...exited(0), exitCode: undefined },
+    { ...exited(0), exitCode: NaN },
+    { ...exited(0), signal: Infinity }
+  ])('liefert bei %o keine Schreibfreigabe', (message) => {
+    const observed = vi.fn()
+    spawn().onExit(observed)
+    helper().emit('message', { ...message, id: lastId() })
+    helper().emit('message', { ...exited(0), id: lastId() })
+    expect(observed).toHaveBeenCalledExactlyOnceWith({ kind: 'host-lost' }, undefined)
+  })
   it('liest nur stderr des Helfers; stdout geht nirgends hin und kann nicht volllaufen (Nachlauf 02)', () => {
     forkOptions.length = 0
     port.warmUp()
@@ -166,6 +186,8 @@ describe('Ein Helfer für alle Terminals', () => {
       }
       helper().emit('exit', 1)
       expect(observed[0]).toHaveBeenCalledExactlyOnceWith({ kind: 'host-lost' }, 'root-exited')
+      expect(observed[1]).not.toHaveBeenCalled()
+      port.shutdown()
       expect(observed[1]).toHaveBeenCalledExactlyOnceWith({ kind: 'host-lost' }, undefined)
       expect(observed[2]).toHaveBeenCalledExactlyOnceWith({ kind: 'host-lost' }, undefined)
       expect(probe.mock.calls).toEqual([
@@ -174,6 +196,80 @@ describe('Ein Helfer für alle Terminals', () => {
       ])
     } finally {
       probe.mockRestore()
+    }
+  })
+
+  it('lässt nach Helferverlust drei Attach-Prozesse einzeln erst nach dem jeweils passenden Ende wieder zu', () => {
+    vi.useFakeTimers()
+    const gone = new Set([12001])
+    const probe = vi.spyOn(process, 'kill').mockImplementation((pid, signal) => {
+      if (signal !== 0) throw Error('Kein Signal senden')
+      if (gone.has(pid)) throw Object.assign(new Error('beendet'), { code: 'ESRCH' })
+      if (pid === 12003) throw Object.assign(new Error('unklar'), { code: 'EPERM' })
+      return true
+    })
+    const attempts: number[] = []
+    try {
+      for (const pid of [12001, 12002, 12003]) {
+        spawn().onExit((exit, proof) => {
+          if (exit.kind === 'host-lost' && proof === 'root-exited') {
+            attempts.push(pid)
+            spawn()
+          }
+        })
+        helper().emit('message', { kind: 'contained', id: lastId(), pid })
+        helper().emit('message', { kind: 'started', id: lastId() })
+      }
+      vi.advanceTimersByTime(1100)
+      helper().emit('exit', 1)
+      expect(attempts).toEqual([12001])
+      // Doppelte und fremde Nachrichten dürfen keine andere Instanz freigeben.
+      helper().emit('message', { ...exited(0), id: 2 })
+      helper(1).emit('message', { ...exited(0), id: 3 })
+      helper().emit('exit', 1)
+      vi.advanceTimersByTime(3000)
+      expect(attempts).toEqual([12001])
+      gone.add(12003)
+      vi.advanceTimersByTime(2000)
+      expect(attempts).toEqual([12001, 12003])
+      gone.add(12002)
+      vi.advanceTimersByTime(2000)
+      expect(attempts).toEqual([12001, 12003, 12002])
+      vi.advanceTimersByTime(6000)
+      expect(requests(helper(1), 'start')).toHaveLength(3)
+      expect(probe.mock.calls.every(([, signal]) => signal === 0)).toBe(true)
+    } finally {
+      port.shutdown()
+      probe.mockRestore()
+      vi.useRealTimers()
+    }
+  })
+
+  it('beendet beim Abbau auch einen noch ungeklärten Job genau einmal ohne Schreibfreigabe', () => {
+    vi.useFakeTimers()
+    const probe = vi.spyOn(process, 'kill').mockReturnValue(true)
+    try {
+      const observed = vi.fn()
+      const old = spawn()
+      old.onExit(observed)
+      const id = lastId()
+      helper().emit('message', { kind: 'contained', id, pid: 12001 })
+      helper().emit('exit', 1)
+      const count = helper().postMessage.mock.calls.length
+      old.write('Darf nicht mehr ankommen')
+      expect(helper().postMessage).toHaveBeenCalledTimes(count)
+      vi.advanceTimersByTime(31000)
+      expect(observed).not.toHaveBeenCalled()
+      port.beginQuit()
+      port.shutdown()
+      const attempts = probe.mock.calls.length
+      vi.advanceTimersByTime(5000)
+      helper().emit('message', { ...exited(0), id })
+      expect(probe).toHaveBeenCalledTimes(attempts)
+      expect(observed).toHaveBeenCalledExactlyOnceWith({ kind: 'host-lost' }, undefined)
+    } finally {
+      probe.mockRestore()
+      vi.useRealTimers()
     }
   })
 

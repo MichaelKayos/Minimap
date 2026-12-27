@@ -1,0 +1,7 @@
+@docs/notiz.md
+
+Bereite diesen Ordner für die Arbeit vor. Lies zuerst CLAUDE.md und, falls es sie gibt, docs/agents/.
+
+Installiere die Abhängigkeiten und prüfe, ob Build und Tests laufen, mit den Befehlen, die das Projekt dafür vorsieht. Berichte kurz, was du getan hast und was nicht klappte.
+
+Setze danach nichts um, sondern warte auf meinen Auftrag.

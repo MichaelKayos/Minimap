@@ -1,20 +1,25 @@
 <script setup lang="ts">
 /**
- * Ein Knoten der Canvas, je nach Art: Text, Datei, Link oder Gruppe. Text kommt
- * nur als HTML aus dem Arbeits-Thread (`MarkdownView`) oder als reiner Text.
+ * Ein Knoten der Canvas, je nach Art: Text, Datei, Link oder Gruppe, mit Bezug ein Ticket oder eine
+ * Session. Text kommt nur als HTML aus dem Arbeits-Thread (`MarkdownView`) oder als reiner Text.
  */
 import { Handle, NodeResizer, Position } from '@xyflow/vue'
 import { computed } from 'vue'
 import type { Side } from '../../../../shared/canvas/model'
+import { isSticky } from '../../../../shared/canvas/minimap-extension'
+import { sourceRefOf } from '../../../../shared/canvas/source-ref'
 import { presetColor } from '../../canvas/colors'
 import { useCanvasContext } from '../../composables/use-canvas-context'
 import type { CanvasNodeData } from '../../canvas/flow'
-import { groupBackgroundStyle, nodeColors } from '../../canvas/node-view'
+import { nodeColors } from '../../canvas/node-view'
 import { nodeStyle } from '../../canvas/style'
 import CanvasFileBody from './CanvasFileBody.vue'
+import CanvasGroupBody from './CanvasGroupBody.vue'
 import CanvasLinkBody from './CanvasLinkBody.vue'
+import CanvasSessionBody from './CanvasSessionBody.vue'
 import CanvasShape from './CanvasShape.vue'
 import CanvasTextBody from './CanvasTextBody.vue'
+import CanvasTicketBody from './CanvasTicketBody.vue'
 
 defineOptions({ inheritAttrs: false })
 const props = defineProps<{ data: CanvasNodeData; selected?: boolean; width?: number; height?: number }>()
@@ -25,9 +30,13 @@ const node = computed(() => props.data.node)
 const look = computed(() => nodeStyle(node.value))
 const tone = computed(() => presetColor(node.value.color, context.theme))
 const isGroup = computed(() => node.value.type === 'group')
+/** Ein Bezug auf ein Ticket oder eine Session zeigt die Quelle statt Datei oder Text (whiteboard-canvas/04). */
+const source = computed(() => sourceRefOf(node.value))
 const dynamic = computed(() => !!node.value.dynamicHeight && !isGroup.value)
 
-const rootStyle = computed(() => nodeColors(tone.value, isGroup.value))
+/** Eine Haftnotiz ist ein Textknoten mit `minimap.kind` (whiteboard-canvas/03). */
+const sticky = computed(() => isSticky(node.value))
+const rootStyle = computed(() => nodeColors(tone.value, isGroup.value, sticky.value))
 
 const SIDES: Record<Side, Position> = {
   top: Position.Top,
@@ -43,19 +52,13 @@ const rootClass = computed(() => [
   `shape-${look.value.shape}`,
   `border-${look.value.border}`,
   `align-${look.value.align}`,
-  { dynamic: dynamic.value, selected: props.selected, editable: canEdit.value }
+  { dynamic: dynamic.value, selected: props.selected, editable: canEdit.value, sticky: sticky.value }
 ])
 /** Mit `ratio` behält der Knoten beim Ändern der Größe sein Seitenverhältnis. */
 const keepRatio = computed(() => !!node.value.ratio)
 
 /** Vue Flow zeigt einen Knoten erst, wenn er vermessen ist; vorher nimmt er keinen Fokus. */
 const measured = computed(() => !!props.width && !!props.height)
-
-// --- Gruppe ---
-const background = computed(() =>
-  isGroup.value && node.value.background ? context.image(node.value.background) : undefined
-)
-const backgroundStyle = computed(() => groupBackgroundStyle(background.value, node.value.backgroundStyle))
 </script>
 
 <template>
@@ -69,13 +72,12 @@ const backgroundStyle = computed(() => groupBackgroundStyle(background.value, no
       @resize-start="context.resizeStart(node.id)"
       @resize-end="context.resizeEnd(node.id, $event.params)"
     />
-    <template v-if="isGroup">
-      <div v-if="background" class="group-background" :style="backgroundStyle"></div>
-      <div v-if="node.label" class="group-label truncate" :title="node.label">{{ node.label }}</div>
-    </template>
+    <CanvasGroupBody v-if="isGroup" :node="node" />
     <template v-else>
       <CanvasShape :shape="look.shape" :width="node.width" :height="node.height" />
-      <CanvasTextBody v-if="node.type === 'text'" :node="node" :measured="measured" />
+      <CanvasTicketBody v-if="source?.kind === 'ticket'" :node="node" />
+      <CanvasSessionBody v-else-if="source?.kind === 'session'" :id="source.id" />
+      <CanvasTextBody v-else-if="node.type === 'text'" :node="node" :measured="measured" />
       <CanvasFileBody v-else-if="node.type === 'file'" :node="node" />
       <CanvasLinkBody v-else :node="node" />
     </template>
@@ -197,6 +199,11 @@ const backgroundStyle = computed(() => groupBackgroundStyle(background.value, no
   cursor: pointer;
 }
 
+/* Haftnotiz (whiteboard-canvas/03): liegt sichtbar auf der Fläche. */
+.sticky {
+  filter: drop-shadow(0 2px 4px var(--sticky-shadow));
+}
+
 /* Gruppe: Rahmen mit Beschriftung, der Inhalt liegt als eigene Knoten darüber. */
 .type-group {
   background: var(--node-fill);
@@ -214,20 +221,6 @@ const backgroundStyle = computed(() => groupBackgroundStyle(background.value, no
 
 .type-group.border-invisible {
   border-color: transparent;
-}
-
-.group-background {
-  position: absolute;
-  inset: 0;
-  border-radius: calc(var(--radius-l) - 2px);
-  opacity: 0.55;
-}
-
-.group-label {
-  position: relative;
-  max-width: 100%;
-  padding: 8px 14px;
-  font-weight: 600;
 }
 
 /* Die Anschlüsse sind 1 px groß und messen die Enden der Kanten; der Punkt zum Greifen hängt daran. */

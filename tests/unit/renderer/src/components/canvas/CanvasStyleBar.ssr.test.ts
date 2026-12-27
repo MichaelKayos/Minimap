@@ -45,7 +45,7 @@ describe('CanvasStyleBar', () => {
     expect(html.match(/<option value="" disabled hidden>/g)).toHaveLength(1)
     expect(html).not.toContain('class="divider"')
     expect(html).not.toContain('Richtung umdrehen')
-    expect(html).toContain('<button type="button" class="button remove">Löschen</button>')
+    expect(html).toContain('<button type="button" class="button remove small">Löschen</button>')
   })
 
   it('zeigt für eine Gruppe den Namen und keine Form, für mehrere Gruppen keinen Namen', async () => {
@@ -82,7 +82,7 @@ describe('CanvasStyleBar', () => {
       ['Beschriftung der Kante', 'L']
     ])
     expect(pressed(html)).toEqual(['Violett'])
-    expect(html).toContain('<button type="button" class="button">Richtung umdrehen</button>')
+    expect(html).toContain('<button type="button" class="button small">Richtung umdrehen</button>')
   })
 
   it('trennt Knoten und Kanten und zeigt bei verschiedenen Werten leere Felder', async () => {

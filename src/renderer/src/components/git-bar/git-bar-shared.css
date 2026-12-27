@@ -1,0 +1,30 @@
+/*
+ * Gemeinsame Regeln für die Teile der Git-Leiste: einzeilige Monospace-Eingaben
+ * in den Dialogen (GitNewBranchDialog.vue, GitRemoteDialog.vue), leise Hinweise
+ * unter einem Abschnitt und rote Fehlerzeilen.
+ */
+.git-mono-input {
+  width: 100%;
+  min-height: 34px;
+  padding: 6px 8px;
+  color: var(--text);
+  background: var(--inset);
+  border: 1px solid var(--field-line);
+  border-radius: var(--radius-m);
+  font: var(--text-m) var(--mono);
+}
+
+/* Leer oder sauber, unter der Überschrift eines Abschnitts (GitChanges.vue, GitHistory.vue, GitStashes.vue). */
+.git-note {
+  margin: 0;
+  padding: 0 22px 4px;
+  color: var(--hidden);
+  font-size: var(--text-s);
+}
+
+/* Was nicht geklappt hat, in einer Zeile (GitCommitField.vue, GitConflictDock.vue, GitNewBranchDialog.vue). */
+.git-failure {
+  margin: 0;
+  color: var(--red);
+  font-size: var(--text-s);
+}

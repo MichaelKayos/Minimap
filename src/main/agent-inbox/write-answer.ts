@@ -6,11 +6,14 @@ import type { InboxThreadWriter } from './thread-writer'
 export async function writeInboxAnswer(
   writer: InboxThreadWriter,
   root: AbsolutePath,
-  { id, createdAt, sessionId, message, profile, decision }: InboxAnswer,
+  answer: InboxAnswer,
   live?: () => Promise<boolean>
 ): Promise<{ ok: true } | { reason: 'failed' | 'unauthorized' }> {
-  const [target, ...others] = answerTargets(decision, message)
-  if (!target || others.length || !profile.allowedTargets.includes(target)) return { reason: 'unauthorized' }
+  const { id, createdAt, sessionId, message, profile, decision } = answer
+  const to = answerTargets(answer)
+  const allowed = to.every((target) => profile.allowedTargets.includes(target))
+  // Nur die Antwort auf ein Bündel hat mehrere Empfänger.
+  if (!to.length || !allowed || (to.length > 1 && decision.kind !== 'reply')) return { reason: 'unauthorized' }
   const source = {
     body: decision.body,
     replyTo: message.id,
@@ -32,7 +35,7 @@ export async function writeInboxAnswer(
       sessionId,
       threadId: message.threadId,
       from: 'agent:' + profile.id,
-      to: [target],
+      to,
       kind,
       ...source,
       correlationId: message.correlationId,

@@ -1,0 +1,3 @@
+{
+  "configuration": "{\n  \"mcpServers\": {\n    \"minimap-inbox\": {\n      \"command\": \"/opt/Minimap/resources/../bin/minimap-inbox\",\n      \"args\": [\n        \"inbox\",\n        \"--environment\",\n        \"/repo\"\n      ]\n    }\n  }\n}"
+}

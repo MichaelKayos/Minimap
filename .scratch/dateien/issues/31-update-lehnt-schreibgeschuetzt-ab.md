@@ -9,11 +9,11 @@ stage: verify
 
 **Status:** ready-for-agent
 
-Plan: [Politur](../../technik/specs/politur.md), Paket 3.1, Größe S, Modell `sonnet`. Belege im [Review](../../../docs/review/foundation-review-2.md).
+Plan: [Politur](../../architecture/specs/politur.md), Paket 3.1, Größe S, Modell `sonnet`. Belege im [Review](../../../docs/review/foundation-review-2.md).
 
 ## Entwurf
 
-Bezug: Entscheidung vom 10. Dezember 2026; technik/166; Review 5.1. **Was:** `files.update` gibt `read-only` zurück, wenn die Datei selbst schreibgeschützt ist, nicht erst das Laufwerk. Heute fragt `saveFile` (`src/main/explorer/save.ts`) vorher `mayChange`; die Frage entfällt, das Speichern im Editor ist genau ein Aufruf von `update`. Die Bedeutung von `read-only` am Port (`src/main/ports/environment-files.ts`) nennt beide Fälle. Text und Verhalten in der Oberfläche bleiben.
+Bezug: Entscheidung vom 10. Dezember 2026; architecture/90; Review 5.1. **Was:** `files.update` gibt `read-only` zurück, wenn die Datei selbst schreibgeschützt ist, nicht erst das Laufwerk. Heute fragt `saveFile` (`src/main/explorer/save.ts`) vorher `mayChange`; die Frage entfällt, das Speichern im Editor ist genau ein Aufruf von `update`. Die Bedeutung von `read-only` am Port (`src/main/ports/environment-files.ts`) nennt beide Fälle. Text und Verhalten in der Oberfläche bleiben.
 
 ## Abnahmekriterien
 

@@ -17,7 +17,7 @@ Geprüfter Head: `13bea40cf357e1a535f6ec7ba9003cbb80554fce` in [PR20](https://gi
 - [I05: Tracker-Konventionen](https://github.com/MichaelKayos/Minimap/blob/13bea40cf357e1a535f6ec7ba9003cbb80554fce/docs/agents/issue-tracker.md): bestehende Area-Frontmatter und Research-Pfade beibehalten, keine erfundenen Ticketnummern.
 - [I06: Stack](https://github.com/MichaelKayos/Minimap/blob/13bea40cf357e1a535f6ec7ba9003cbb80554fce/package.json): Electron, Vue, Pinia, TS, chokidar 6, Valibot, SDK, Vitest/Playwright/Stryker. Keine neue Bibliothek als zwingend voraussetzen.
 - [I07: User Flows](https://github.com/MichaelKayos/Minimap/blob/13bea40cf357e1a535f6ec7ba9003cbb80554fce/docs/user-flows.md): Projektumgebungen, Navigation, Session- und Statuskonzepte.
-- [I08: Architektur](https://github.com/MichaelKayos/Minimap/blob/13bea40cf357e1a535f6ec7ba9003cbb80554fce/.scratch/technik/specs/architektur.md): Ports/Adapter, Main/Renderer-Vertrag und Plattformen.
+- [I08: Architektur](https://github.com/MichaelKayos/Minimap/blob/13bea40cf357e1a535f6ec7ba9003cbb80554fce/.scratch/architecture/specs/architektur.md): Ports/Adapter, Main/Renderer-Vertrag und Plattformen.
 
 AGENTS.md im Root konnte über GitHub am Head nicht gelesen werden (404); keine Aussagen über seinen Inhalt. Die UI- und Codearchitektur wurde auf Dokument-/Dependency-Ebene untersucht, kein vollständiger Sourcecode-Audit. Die PR-Beschreibung berichtet erfolgreiche Checks auf einem früheren Commit; daraus folgt keine Verifikation des aktuellen Heads.
 

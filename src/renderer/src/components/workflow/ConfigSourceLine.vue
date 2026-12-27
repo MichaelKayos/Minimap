@@ -1,11 +1,10 @@
 <script setup lang="ts">
 /**
- * Oben in „Workflow konfigurieren“ (workflow-board/41): wo die Konfiguration
- * liegt, im Repository (`.minimap/workflow.json`) oder nur auf diesem Rechner.
- * Lokal bietet ein Knopf „Im Repository speichern“ an, mit dem Ergebnis in der
- * Zeile darunter. Taugt die Datei im Repository nicht, sagt ein roter Hinweis,
- * dass die lokale gilt. Änderte sich die Konfiguration, während der Entwurf
- * geändert ist, fragt ein Hinweis: neu laden (verwirft) oder weiter bearbeiten.
+ * Oben im Abschnitt „Workflow › Board“ der Einstellungen (workflow-board/41, app-rahmen/90): wo die Konfiguration
+ * liegt, im Repository (`.minimap/workflow.json`) oder nur auf diesem Rechner. Lokal bietet ein Knopf „Im Repository
+ * speichern“ an, mit dem Ergebnis in der Zeile darunter. Taugt die Datei im Repository nicht, sagt ein roter Hinweis,
+ * dass die lokale gilt. Änderte sich die Konfiguration, während der Entwurf geändert ist, fragt eine Zeile: neu laden
+ * (verwirft) oder weiter bearbeiten.
  */
 import { computed, ref } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
@@ -14,9 +13,7 @@ import AppIcon from '../ui/AppIcon.vue'
 import ConfigCodeText from './ConfigCodeText.vue'
 
 const props = defineProps<{
-  /** Der Entwurf ist geändert: „Im Repository speichern“ legt nur den gespeicherten Stand an. */
-  dirty: boolean
-  /** `save`: Speichern traf auf einen neuen Stand. `outside`: Er kam, während der Dialog offen war. */
+  /** `save`: Speichern traf auf einen neuen Stand. `outside`: Er kam, während der Entwurf geändert war. */
   conflict: 'save' | 'outside' | undefined
   busy: boolean
 }>()
@@ -31,11 +28,6 @@ const sourceIcon = computed(() => (repo.value ? 'branch' : 'app'))
 const whereText = computed(() =>
   repo.value ? t.value.workflow.configSource.repo : t.value.workflow.configSource.local
 )
-const hintText = computed(() =>
-  repo.value ? t.value.workflow.configSource.repoHint : t.value.workflow.configSource.localHint
-)
-const describedBy = computed(() => (props.dirty ? 'config-source-dirty' : undefined))
-const showDirty = computed(() => offerStore.value && props.dirty)
 const conflictText = computed(() =>
   props.conflict === 'save' ? t.value.workflow.configSource.changed : t.value.workflow.configSource.changedWhileEditing
 )
@@ -67,16 +59,8 @@ async function store(): Promise<void> {
         <p class="where">
           <ConfigCodeText v-slot="{ text }" :text="whereText"><code>{{ text }}</code></ConfigCodeText>
         </p>
-        <p class="source-hint">{{ hintText }}</p>
       </div>
-      <button
-        v-if="offerStore"
-        type="button"
-        class="button store"
-        :disabled="storeDisabled"
-        :aria-describedby="describedBy"
-        @click="store"
-      >
+      <button v-if="offerStore" type="button" class="button store" :disabled="storeDisabled" @click="store">
         {{ storeLabel }}
       </button>
     </div>
@@ -86,7 +70,6 @@ async function store(): Promise<void> {
         ><ConfigCodeText v-slot="{ text }" :text="result.message"><code>{{ text }}</code></ConfigCodeText></span
       >
     </p>
-    <p v-else-if="showDirty" id="config-source-dirty" class="source-result">{{ t.workflow.configSource.storeDirty }}</p>
 
     <!-- Die Datei taugt nicht: Es gilt die lokale. Rot, weil die Datei im Repository repariert werden muss. -->
     <!-- Ein `span` um den Satz: Sonst wäre jedes Stück ein eigenes Flex-Element, und der Dateiname stünde abgesetzt in eigener Zeile. -->
@@ -104,7 +87,6 @@ async function store(): Promise<void> {
         <strong
           ><ConfigCodeText v-slot="{ text }" :text="conflictText"><code>{{ text }}</code></ConfigCodeText></strong
         >
-        {{ t.workflow.configSource.changedChoice }}
       </p>
       <div class="notice-actions">
         <button type="button" class="button" :disabled="busy" @click="emit('reload')">
@@ -123,7 +105,7 @@ async function store(): Promise<void> {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 12px 16px 0;
+  margin-bottom: 8px;
 }
 
 .source-row {
@@ -160,11 +142,6 @@ async function store(): Promise<void> {
 .where {
   font-size: var(--text-m);
   font-weight: 600;
-}
-
-.source-hint {
-  color: var(--muted);
-  font-size: var(--text-s);
 }
 
 .store {

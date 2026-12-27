@@ -70,6 +70,20 @@ export const canvasPlan = `{
 
 const writeJson = (path, data) => writeFile(path, JSON.stringify(data))
 
+const sessionIdAt = (index) => `00000000-0000-4000-8000-00000000000${index + 1}`
+const startedAtOf = (index) => firstMessageAt + index * 60_000
+
+/**
+ * Die Liste der laufenden Sessions (`agents.json`), wie `seedFixtures` sie unter `root` anlegt: die
+ * Ausgangslage, auf die jede Journey `agents.json` zurücksetzt (tests/e2e/support/start-state.mjs).
+ */
+export function seededAgents(root) {
+  const cwd = join(root, projectName)
+  return sessions.flatMap(({ status }, index) =>
+    status ? [{ sessionId: sessionIdAt(index), kind: 'interactive', status, cwd, startedAt: startedAtOf(index) }] : []
+  )
+}
+
 export async function seedFixtures(root) {
   const cwd = join(root, projectName)
   const profile = join(root, 'profile')
@@ -91,13 +105,14 @@ export async function seedFixtures(root) {
     writeFile(join(cwd, 'plan.canvas'), canvasPlan),
     writeJson(join(profile, 'environments.json'), [{ path: cwd, openedAt: firstMessageAt }]),
     // Der Dialog „Projekt einrichten“ geht hier nicht von selbst auf; die Fälle dazu schalten es ein.
-    writeJson(join(profile, 'settings.json'), { setupAutoOffer: false })
+    // Die Fälle gehen von Dateien in der Seitenleiste aus, wie vor dem Ribbon; ohne gemerkten
+    // Bereich stünde dort jetzt Workspace (app-rahmen/65).
+    writeJson(join(profile, 'settings.json'), { setupAutoOffer: false, sidebarTabs: { [cwd]: 'explorer' } })
   ])
 
-  const agents = []
-  for (const [index, { title, prompt, between, reply, status, archived }] of sessions.entries()) {
-    const sessionId = `00000000-0000-4000-8000-00000000000${index + 1}`
-    const startedAt = firstMessageAt + index * 60_000
+  for (const [index, { title, prompt, between, reply, archived }] of sessions.entries()) {
+    const sessionId = sessionIdAt(index)
+    const startedAt = startedAtOf(index)
     const origin = { sessionId, cwd, timestamp: new Date(startedAt).toISOString() }
     const answer = (text) => ({
       ...origin,
@@ -113,12 +128,13 @@ export async function seedFixtures(root) {
     const file = join(transcripts, `${sessionId}.jsonl`)
     await writeFile(file, `${lines.map((line) => JSON.stringify(line)).join('\n')}\n`)
     await utimes(file, new Date(startedAt), new Date(startedAt))
-    if (status) agents.push({ sessionId, kind: 'interactive', status, cwd, startedAt })
     if (archived) {
       await writeJson(join(archive, 'local_demo.json'), { cliSessionId: sessionId, isArchived: true })
     }
   }
-  await writeJson(join(root, 'agents.json'), agents)
-  // Der erste Fall prüft die Seite „claude fehlt“ und entfernt die Datei (tests/fakes/platform.ts).
+  await writeJson(join(root, 'agents.json'), seededAgents(root))
+  // Die App beginnt mit der Seite „claude fehlt“ (tests/fakes/platform.ts). Die Datei entfernt der erste Rahmen
+  // nordlicht() (support/nordlicht.mjs); die Journey „Projekt aufnehmen › Claude Code nachinstallieren“ legt sie
+  // selbst an und startet neu.
   await writeFile(join(root, 'claude-fehlt'), '')
 }

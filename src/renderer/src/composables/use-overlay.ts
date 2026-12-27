@@ -1,5 +1,5 @@
 import { onScopeDispose, watch } from 'vue'
-import { useOverlaysStore, type Overlay, type OverlayKind } from '../stores/overlays'
+import { useOverlaysStore, type OpenOverlay, type OverlayKind } from '../stores/overlays'
 
 /** Ein angemeldetes Overlay: Es fragt, ob es oben liegt. */
 export interface OverlayHandle {
@@ -8,14 +8,14 @@ export interface OverlayHandle {
 }
 
 /**
- * Meldet ein Overlay im Stapel an (technik/137): sofort, oder mit `open`
+ * Meldet ein Overlay im Stapel an (user-interface/03): sofort, oder mit `open`
  * solange es offen ist. Mit dem Besitzer meldet es sich ab. Angemeldet wird
  * schon beim Aufbau, nicht erst beim Einhängen: Ein Dialog in einem Dialog
  * hängt sich vor seinem Rahmen ein, liegt aber über ihm.
  */
 export function useOverlay(kind: OverlayKind, open?: () => boolean): OverlayHandle {
   const overlays = useOverlaysStore()
-  let current: Overlay | undefined
+  let current: OpenOverlay | undefined
 
   function show(now: boolean): void {
     if (now && !current) current = overlays.open(kind)

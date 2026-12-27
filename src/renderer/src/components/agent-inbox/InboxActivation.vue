@@ -27,7 +27,7 @@ const label = computed(() => {
   if (!profiles.length) return ''
   const mailbox = profiles.filter((a) => a?.provider === 'mailbox').length
   const automatic = profiles.filter(
-    (a) => a?.provider === 'claude-code' && a.activation === 'addressed' && a.capabilityProfile === 'read-only'
+    (a) => a && a.provider !== 'mailbox' && a.activation === 'addressed' && a.capabilityProfile === 'read-only'
   ).length
   const manual = profiles.length - automatic - mailbox
   if (automatic && waiting.value) return words.waiting

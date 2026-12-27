@@ -25,18 +25,8 @@ export const inbox: typeof German = {
     unavailable: 'Transcript unavailable'
   },
   questions,
-  handoffHeadings: {
-    goal: 'Goal',
-    source: 'Source',
-    decisions: 'Decisions',
-    context: 'Context and decisions',
-    artifacts: 'Changed artifacts',
-    questions: 'Open questions',
-    nextStep: 'Next step'
-  },
   title: 'Inbox',
   agents: 'Agents',
-  settings: 'Settings',
   newChat: 'New conversation',
   newAgent: 'Create agent',
   filters: {
@@ -86,6 +76,5 @@ export const inbox: typeof German = {
     questions: 'Questions for you',
     folder: 'Folder'
   },
-  permissionQuestion: 'Approval needed. Allow the required access in Claude Code and try again.',
   unavailable: 'Inbox unavailable'
 }

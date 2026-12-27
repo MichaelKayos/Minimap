@@ -6,6 +6,7 @@
  * Schritt an Ein- und Ausgabe tut und wie das Anhängen endet.
  */
 import type { Failure } from '../../shared/failure'
+import type { LaunchContext } from '../../shared/sessions/session-access-model'
 import type { AccessEffect, AccessEvent } from '../../shared/sessions/session-access'
 import type { AttachSessionResult } from '../../shared/terminal'
 import type { AttachId } from '../adapters/claude-cli'
@@ -26,7 +27,12 @@ export interface AttachSteps {
    * Prüft vor dem Anhängen. `false`: ohne Fehler nicht anhängen; ein `Failure`
    * wird das Ergebnis. `own`: Das Fenster hat die Session selbst gestartet oder fortgesetzt.
    */
-  check(found: { attachId?: AttachId | undefined; own: boolean }): Promise<AttachTarget | Failure | false>
+  check(found: {
+    attachId?: AttachId | undefined
+    direct?: true | undefined
+    own: boolean
+    launch?: LaunchContext | undefined
+  }): Promise<AttachTarget | Failure | false>
 }
 
 /** Die Schritte eines Anhängens, ausgelöst durch die Wirkungen des Zugangs. */
@@ -85,13 +91,13 @@ export function attachAttempt({ attempt, steps, dispatch, forget, admit, busy }:
       if (effects.some((effect) => effect.kind === 'attach-rejected')) finish(outcome)
     }
     run = {
-      'look-up': ({ attachId, generation }) =>
-        void (attachId ? Promise.resolve(attachId) : steps.lookUp()).then(
+      'look-up': ({ attachId, direct, generation }) =>
+        void (attachId || direct ? Promise.resolve(attachId) : steps.lookUp()).then(
           (found) => dispatch({ type: 'looked-up', attempt, generation, ...(found && { attachId: found }) }),
           (error: unknown) => failed('looked-up', generation, () => reject(error))
         ),
-      check: ({ attachId, own, generation }) =>
-        void steps.check({ attachId, own }).then(
+      check: ({ attachId, direct, own, generation, launch }) =>
+        void steps.check({ attachId, direct, own, launch }).then(
           (checked) => {
             if (!checked) return failed('checked', generation, () => resolve(notAttached))
             if ('kind' in checked) return failed('checked', generation, () => resolve({ ok: false, failure: checked }))
@@ -104,6 +110,9 @@ export function attachAttempt({ attempt, steps, dispatch, forget, admit, busy }:
         void Promise.resolve().then(() => {
           try {
             if (target?.generation !== generation) return
+            // Auch nach dem Warten auf das Ende der alten PTY gelten die aktuellen Regeln.
+            const failure = target.context.permission?.()
+            if (failure) return finish(() => resolve({ ok: false, failure }))
             const attached = admit(target.context, generation)
             if (attached) finish(() => resolve(attached))
           } catch (error) {

@@ -6,6 +6,7 @@ import { useMessages } from '../../composables/use-i18n'
 import type { PickerSessionRow } from '../../sessions/session-picker'
 import { originWord, sessionStatusWord, statusClass, titleOf } from '../../sessions/status'
 import PickerCard from './PickerCard.vue'
+import { providerLabel } from '../../sessions/session-identity'
 
 defineProps<{ rows: readonly PickerSessionRow[]; pressed: string | undefined }>()
 const emit = defineEmits<{ choose: [session: Session]; dragstart: [event: DragEvent, session: Session]; dragend: [] }>()
@@ -32,7 +33,8 @@ const words = computed(() => t.value.environment.picker)
       >
         <span class="title">{{ titleOf(session) }}</span>
         <span class="facts">
-          <span class="status-word">{{ sessionStatusWord(session.status) }}</span>
+          <span class="status-word">{{ sessionStatusWord(session.status) || t.providerSettings.unknown }}</span>
+          <span>{{ providerLabel(session, t.providerSettings) }}</span>
           <span v-if="reason" class="reason">{{ words[reason] }}</span>
           <span v-else>{{ originWord(session) }}</span>
         </span>

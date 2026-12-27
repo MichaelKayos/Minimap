@@ -7,28 +7,22 @@
  * Pfeil am Knopf „Anlegen + <Vorlage>“ wählt eine andere (session-templates/05).
  */
 import { computed, ref } from 'vue'
-import type { CreateResult } from '../../../../shared/workflow/model'
 import { firstTickets, type PromptSubject } from '../../../../shared/workflow/prompt'
 import { useCreateStart } from '../../composables/use-create-start'
+import { useFeatureCreate } from '../../composables/use-feature-create'
 import { currentLanguage, useMessages } from '../../composables/use-i18n'
 import { useMadeEpic } from '../../composables/use-made-epic'
-import { errorText } from '../../errors/readable-error'
 import { useWorkflowStateStore } from '../../stores/workflow-state'
 import { useWorkflowNavigationStore } from '../../stores/workflow-navigation'
 import { useWorkflowDialogsStore } from '../../stores/workflow-dialogs'
 import { useWorkflowWritesStore } from '../../stores/workflow-writes'
 import { useWorkflowBoardStore } from '../../stores/workflow-board'
-import type { TemplateChoice } from '../../workflow/template-picker'
 import AppIcon from '../ui/AppIcon.vue'
-import ConfigDiscardConfirm from './ConfigDiscardConfirm.vue'
+import ConfigDiscardConfirm from '../ui/ConfigDiscardConfirm.vue'
 import { epicChoiceReady, isNewEpic, noEpicChoice, usableEpic, type EpicChoice } from '../../workflow/epic-field'
 import EpicField from './EpicField.vue'
 import {
-  canCreateFeature,
-  createFeatureRequest,
-  featureFailure,
   featureSubject,
-  offersComplete,
   resultPath as pathOf,
   shownSlug as slugOf,
   slugProblemOf,
@@ -51,8 +45,6 @@ const title = ref('')
 const slug = ref('')
 const slugEdited = ref(false)
 const description = ref('')
-const busy = ref(false)
-const problem = ref<string>()
 /**
  * Das Epic (workflow-board/50): im geöffneten Epic oder über „Neues Feature darin“
  * vorbelegt. „Neues Epic …“ legt es erst an, wenn das Feature angelegt wird.
@@ -65,12 +57,9 @@ const epic = ref<EpicChoice>(
     )
   )
 )
-const epicInvalid = ref(false)
 /** Rot erst nach einem Versuch, und nur, solange die Wahl nicht reicht. */
 const epicShownInvalid = computed(() => epicInvalid.value && !epicChoiceReady(epic.value))
 const madeEpic = useMadeEpic()
-/** Nach einem Teilzustand: Fehlendes ergänzen, ohne Vorhandenes zu ändern. */
-const offerComplete = ref(false)
 /** Vorgabe aus der Konfiguration; gilt nur für dieses Feature. */
 const startSession = ref(!!board.config?.featureSession)
 const { startNow, template, withTemplate, picker, alt, choiceOf } = useCreateStart('new-feature', startSession)
@@ -83,6 +72,24 @@ const fields = computed(() => ({
   slugEdited: slugEdited.value,
   description: description.value
 }))
+/** Nach einem Teilzustand (`offerComplete`): Fehlendes ergänzen, ohne Vorhandenes zu ändern. */
+const { busy, problem, offerComplete, epicInvalid, canCreate, create } = useFeatureCreate(
+  {
+    fields: () => fields.value,
+    epicReady: () => epicChoiceReady(epic.value),
+    startNow: () => startNow.value,
+    slug: () => shownSlug.value,
+    choiceOf
+  },
+  {
+    chosenEpic: () => madeEpic.chosenId(epic),
+    settleEpic: (id) => madeEpic.settle(id),
+    write: (request) => writes.writeFeature(request),
+    close: () => emit('close'),
+    openCreated: (slug) => navigation.openCreatedFeature(slug),
+    startSession: (feature) => workflow.startFeatureSession(feature)
+  }
+)
 const typed = computed(() => typedAnything(fields.value) || (isNewEpic(epic.value) && !!epic.value.title.trim()))
 
 /** Schließen ohne geschriebenes Feature: ein dafür angelegtes, noch leeres Epic geht wieder. */
@@ -104,7 +111,6 @@ const slugProblem = computed(() => {
   return found && (found === 'invalid' ? t.value.workflow.newFeature.invalidName : t.value.workflow.newFeature.reserved)
 })
 
-const canCreate = computed(() => canCreateFeature(fields.value, busy.value))
 const slugHint = computed(() => slugProblem.value ?? t.value.workflow.newFeature.slugHint)
 const sessionHint = computed(() =>
   startNow.value ? t.value.workflow.newFeature.startSessionHint : t.value.workflow.newFeature.hint
@@ -117,69 +123,6 @@ function editSlug(event: Event): void {
   slug.value = (event.target as HTMLInputElement).value
   slugEdited.value = !!slug.value
   offerComplete.value = false
-}
-
-function describe(result: Exclude<CreateResult, { kind: 'created' }>): string {
-  const text = t.value.workflow.newFeature
-  const failure = featureFailure(result)
-  switch (failure.kind) {
-    case 'exists':
-      return text.exists
-    case 'reserved':
-      return text.reserved
-    case 'invalidRoot':
-      return text.invalidRoot
-    case 'invalidName':
-      return text.invalidName
-    case 'partial':
-      return `${t.value.workflow.ticket.writeFailed(failure.message)} ${text.partial(failure.created)}`
-  }
-}
-
-/**
- * `choice` kommt aus der Auswahl der Vorlage; ohne sie startet (mit Haken)
- * die Standard-Vorlage. Ein unveränderter Text wird erst mit den wirklichen
- * Pfaden gefüllt, ein geänderter gilt wörtlich.
- */
-async function create(complete = false, picked?: TemplateChoice): Promise<void> {
-  const choice = choiceOf(picked)
-  if (!canCreate.value) return
-  if (!epicChoiceReady(epic.value)) {
-    epicInvalid.value = true
-    return
-  }
-  busy.value = true
-  problem.value = undefined
-  try {
-    const chosen = await madeEpic.chosenId(epic)
-    if (!chosen.ok) {
-      problem.value = chosen.message
-      return
-    }
-    const epicId = chosen.id
-    const result = await writes.writeFeature(createFeatureRequest(fields.value, complete, startNow.value, epicId))
-    if (result.kind === 'created') {
-      // Hat man nach dem Fehler ein anderes Epic gewählt, bleibt das angelegte leer: raus damit.
-      madeEpic.settle(epicId)
-      emit('close')
-      navigation.openCreatedFeature(shownSlug.value)
-      void workflow.startFeatureSession({
-        title: title.value.trim(),
-        path: result.path,
-        description: description.value.trim(),
-        ticket: result.ticket,
-        startSession: startNow.value,
-        choice
-      })
-      return
-    }
-    problem.value = describe(result)
-    offerComplete.value = offersComplete(result)
-  } catch (error) {
-    problem.value = t.value.workflow.ticket.writeFailed(errorText(error))
-  } finally {
-    busy.value = false
-  }
 }
 </script>
 

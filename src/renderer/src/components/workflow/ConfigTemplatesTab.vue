@@ -1,49 +1,42 @@
 <script setup lang="ts">
 /**
- * Reiter „Vorlagen“ in „Workflow konfigurieren“
- * (.scratch/session-templates/issues/06-reiter-vorlagen.md): links die Liste
- * der Vorlagen mit Herkunft und Standard, rechts der Entwurf der gewählten.
- * Gespeichert wird je Vorlage in ihre Datei, erst auf „Vorlage speichern“
- * (Knopf im Fuß des Dialogs oder Strg/Cmd+Enter), nur über den gelesenen Stand:
- * Hat sich die Datei außerhalb geändert, sagt der Reiter es und lässt wählen.
+ * Die Vorlagen im Abschnitt „Workflow › Vorlagen“ der Einstellungen (session-templates/06, app-rahmen/90): links die
+ * Liste der Vorlagen mit Herkunft und Standard, rechts der Entwurf der gewählten. Gespeichert wird je Vorlage still in
+ * ihre Datei, nach der Frist und beim Verlassen (`use-template-autosave.ts`), nur über den gelesenen Stand: Hat sich
+ * die Datei außerhalb geändert, sagt der Abschnitt es und lässt wählen.
  *
- * Gibt es noch keine Datei, stehen die eingebauten Vorgaben in der Liste;
- * „Vorlagen anlegen …“ legt sie als Dateien an, und eine einzelne bearbeitet
- * zu speichern legt nur sie an. Der Zustand steht in use-template-drafts.ts,
- * Regeln ohne Vue in template-form.ts.
+ * Gibt es noch keine Datei, stehen die eingebauten Vorgaben in der Liste; „Vorlagen anlegen …“ legt sie als Dateien
+ * an, und eine geänderte wird zur eigenen Datei, bei der ersten mit der Frage nach den übrigen Vorgaben. Der Zustand
+ * steht in use-template-drafts.ts, Regeln ohne Vue in template-form.ts.
  */
 import { reactive, useTemplateRef } from 'vue'
 import { MAX_TEMPLATE_DESCRIPTION, MAX_TEMPLATE_NAME, MAX_TEMPLATE_PROMPT } from '../../../../shared/workflow/templates'
+import { useTemplateAutosave } from '../../composables/use-template-autosave'
 import { useTemplateDrafts } from '../../composables/use-template-drafts'
 import { makeDefault, toggleEntry } from '../../workflow/template-form'
 import AppIcon from '../ui/AppIcon.vue'
-import ConfigCodeText from './ConfigCodeText.vue'
 import TemplateEntryRow from './TemplateEntryRow.vue'
 import TemplateFileRow from './TemplateFileRow.vue'
 import TemplateInvalidFiles from './TemplateInvalidFiles.vue'
 import TemplateList from './TemplateList.vue'
 import TemplateSeedSection from './TemplateSeedSection.vue'
 import TemplateTargetField from './TemplateTargetField.vue'
+import TemplateAgentField from './TemplateAgentField.vue'
+import TemplateProviderFields from './TemplateProviderFields.vue'
+import TemplatePromptVariables from './TemplatePromptVariables.vue'
+
+/** `reveal`: ein Verweis unter dem Prompt auf den Eintrag einer Variable im Reiter „Variablen“ (cli-aufrufe/38). */
+const emit = defineEmits<{ reveal: [id: string] }>()
 
 const nameInput = useTemplateRef('nameInput')
 /** Der Zustand des Reiters; `reactive`, damit die Vorlage seine Werte ohne `.value` liest und setzt. */
 const raw = useTemplateDrafts(() => nameInput.value?.select())
 const drafts = reactive(raw)
-
-defineExpose({
-  save: () => raw.save(),
-  dirty: raw.dirty,
-  canSave: raw.canSave,
-  blocker: raw.blocker,
-  busy: raw.busy,
-  builtin: raw.isBuiltin
-})
+const autosave = reactive(useTemplateAutosave(raw))
 </script>
 
 <template>
   <div class="config-templates">
-    <p class="templates-intro">{{ drafts.words.intro }}</p>
-
     <!-- Nur Vorgaben: anlegen als Dateien, erst wählen, dann die Vorschau. -->
     <TemplateSeedSection
       v-if="!drafts.hasFiles"
@@ -67,10 +60,9 @@ defineExpose({
           :items="drafts.items"
           :selected="drafts.selected"
           :new-item="drafts.newItem"
-          @choose="drafts.choose"
+          @choose="autosave.choose"
         />
-        <p v-if="drafts.builtinRest" class="list-note">{{ drafts.words.builtinRest }}</p>
-        <button type="button" class="button add" :disabled="drafts.busy" @click="drafts.request(drafts.openNew)">
+        <button type="button" class="button add" :disabled="drafts.busy" @click="autosave.openNew">
           <AppIcon name="plus" /> {{ drafts.words.add }}
         </button>
 
@@ -104,24 +96,23 @@ defineExpose({
         <div v-if="drafts.seedAsk" class="note" role="alert" aria-labelledby="templates-seed-ask">
           <span id="templates-seed-ask">{{ drafts.seedAskText }}</span>
           <span class="note-actions">
-            <button type="button" class="button quiet" :disabled="drafts.busy" @click="drafts.seedAsk = undefined">
+            <button type="button" class="button quiet" :disabled="drafts.busy" @click="autosave.decline">
               {{ drafts.words.seedAskCancel }}
             </button>
-            <button type="button" class="button" :disabled="drafts.busy" @click="drafts.save('no')">
+            <button type="button" class="button" :disabled="drafts.busy" @click="autosave.answer('no')">
               {{ drafts.words.seedAskNo }}
             </button>
-            <button type="button" class="button primary" :disabled="drafts.busy" @click="drafts.save('yes')">
+            <button type="button" class="button primary" :disabled="drafts.busy" @click="autosave.answer('yes')">
               {{ drafts.words.seedAskYes }}
             </button>
           </span>
         </div>
         <p v-if="drafts.failure" class="error" role="alert">{{ drafts.failure }}</p>
         <p v-else-if="drafts.notice" class="saved-note" role="status">{{ drafts.notice }}</p>
+        <p v-else-if="autosave.held" class="saved-note" role="status">{{ autosave.held }}</p>
 
         <p v-if="!drafts.draft" class="none">{{ drafts.words.none }}</p>
         <template v-else>
-          <p v-for="note in drafts.quietNotes" :key="note" class="note quiet">{{ note }}</p>
-
           <label class="field">
             <span class="caption">{{ drafts.words.name }}</span>
             <input
@@ -132,12 +123,11 @@ defineExpose({
               required
               :aria-invalid="drafts.problem === 'name'"
               @input="drafts.setName(($event.target as HTMLInputElement).value)"
+              @change="autosave.nameCommitted"
             />
           </label>
           <label class="field">
-            <span class="caption"
-              >{{ drafts.words.description }} <small>{{ drafts.words.descriptionHint }}</small></span
-            >
+            <span class="caption">{{ drafts.words.description }}</span>
             <input
               :value="drafts.draft.description"
               type="text"
@@ -146,6 +136,7 @@ defineExpose({
             />
           </label>
 
+          <TemplateAgentField :value="drafts.draft.agent" @change="drafts.edit({ ...drafts.draft, agent: $event })" />
           <fieldset class="field entries">
             <legend class="caption">{{ drafts.words.entries }}</legend>
             <TemplateEntryRow
@@ -156,6 +147,13 @@ defineExpose({
               @make-default="drafts.edit(makeDefault(drafts.draft, row.entry))"
             />
           </fieldset>
+
+          <TemplateProviderFields
+            :provider="drafts.draft.provider"
+            :model="drafts.draft.model"
+            @provider="drafts.setProvider"
+            @model="drafts.setModel"
+          />
 
           <div class="pair">
             <TemplateTargetField :target="drafts.draft.target" @change="drafts.setTarget" />
@@ -182,12 +180,13 @@ defineExpose({
               spellcheck="false"
               required
               :aria-invalid="drafts.problem === 'prompt'"
-              aria-describedby="template-prompt-hint"
               @input="drafts.edit({ ...drafts.draft, prompt: ($event.target as HTMLTextAreaElement).value })"
             ></textarea>
-            <small id="template-prompt-hint" class="prompt-hint">
-              <ConfigCodeText v-slot="{ text }" :text="drafts.words.promptHint"><code>{{ text }}</code></ConfigCodeText>
-            </small>
+            <TemplatePromptVariables
+              :prompt="drafts.draft.prompt"
+              :entries="drafts.draft.entries"
+              @reveal="emit('reveal', $event)"
+            />
           </div>
 
           <TemplateFileRow
@@ -212,14 +211,26 @@ defineExpose({
   flex-direction: column;
   gap: 12px;
   min-width: 0;
-  padding: 16px;
 }
 
-.templates-intro {
-  margin: 0;
+/* Ein Feld des Editors: Beschriftung über dem Feld in voller Breite (Critique Runde 2, F4); auch in den Teilen. */
+.config-templates :deep(.field) {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.config-templates :deep(.caption) {
   color: var(--muted);
   font-size: var(--text-s);
-  line-height: 1.5;
+  font-weight: 600;
+}
+
+.config-templates :deep(.field > :is(input, select, textarea)) {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
 }
 
 /* Liste links, Editor rechts; schmal untereinander. */
@@ -241,13 +252,6 @@ defineExpose({
   flex-direction: column;
   gap: 8px;
   min-width: 0;
-}
-
-.list-note {
-  margin: 0;
-  color: var(--muted);
-  font-size: var(--text-s);
-  line-height: 1.5;
 }
 
 .add {
@@ -282,11 +286,6 @@ defineExpose({
   border-radius: var(--radius-m);
 }
 
-.note.quiet {
-  color: var(--muted);
-  border-color: var(--line);
-}
-
 .note-actions {
   display: flex;
   gap: 8px;
@@ -318,19 +317,5 @@ textarea.prompt {
   font-family: var(--mono);
   font-size: var(--text-m);
   line-height: 1.5;
-}
-
-small.prompt-hint {
-  line-height: 1.8;
-}
-
-.prompt-hint code {
-  padding: 0 4px;
-  color: var(--text);
-  font-size: var(--text-s);
-  white-space: nowrap;
-  background: var(--inset);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-s);
 }
 </style>

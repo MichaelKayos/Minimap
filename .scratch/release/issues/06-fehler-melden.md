@@ -15,4 +15,4 @@
 
 ## Comments
 
-- 2026-12-10, angelegt aus der Produktrecherche vom 2026-12-10, Research-ID R10, Testfall A12. Grundlage: Menü „Diagnose“ (`app-rahmen/53`), Absturzberichte (`technik/183`).
+- 2026-12-10, angelegt aus der Produktrecherche vom 2026-12-10, Research-ID R10, Testfall A12. Grundlage: Menü „Diagnose“ (`app-rahmen/53`), Absturzberichte (`reliability/11`).

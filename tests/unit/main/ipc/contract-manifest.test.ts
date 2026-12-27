@@ -2,10 +2,10 @@ import { writeFileSync } from 'node:fs'
 import type { JsonSchema } from '@valibot/to-json-schema'
 import { describe, expect, it } from 'vitest'
 import { contractEntries } from '@src/shared/contract'
-import { contractManifest } from '../../../support/contract-manifest'
+import { contractManifest } from '@src/shared/contract/manifest'
 
-describe('Manifest des Vertrags in JSON Schema (technik/125)', () => {
-  // Ohne feste Zahl (technik/172): Jeder Eintrag des Vertrags lässt sich umwandeln, gleich wie viele es sind.
+describe('Manifest des Vertrags in JSON Schema (architecture/66)', () => {
+  // Ohne feste Zahl (architecture/95): Jeder Eintrag des Vertrags lässt sich umwandeln, gleich wie viele es sind.
   it('entsteht für jeden Eintrag des Vertrags, jeder Kanal einmal', () => {
     const manifest = contractManifest()
 
@@ -40,19 +40,25 @@ describe('Manifest des Vertrags in JSON Schema (technik/125)', () => {
       required: ['root', 'active'],
       properties: { root: { $ref: expect.any(String) }, active: { type: 'integer' }, fixed: { const: true } }
     })
+    /** Die gemerkten Tabs (app-rahmen/95), in denen die Anordnungen stehen. */
+    const tabsShape = () => ({
+      type: 'object',
+      required: ['version', 'tabs', 'front'],
+      properties: { version: { const: 2 }, tabs: { type: 'array' }, front: { type: 'integer' } }
+    })
     const object = (schema: JsonSchema | boolean | undefined): JsonSchema | undefined =>
       typeof schema === 'object' ? schema : undefined
 
-    it('beschreibt app.set-layout mit optionalen freien Plätzen', () => {
+    it('beschreibt app.set-layout mit den Tabs und ihren Anordnungen', () => {
       const { input, output } = contractManifest()['app.set-layout'] ?? {}
-      const nullableLayout = { anyOf: [layoutShape(), { type: 'null' }] }
+      const nullableLayout = { anyOf: [tabsShape(), { type: 'null' }] }
       expect(input).toMatchObject({
         anyOf: [
           nullableLayout,
           {
             type: 'object',
             required: ['layout', 'ifStored'],
-            properties: { layout: nullableLayout, ifStored: layoutShape() }
+            properties: { layout: nullableLayout, ifStored: tabsShape() }
           }
         ]
       })
@@ -69,14 +75,16 @@ describe('Manifest des Vertrags in JSON Schema (technik/125)', () => {
       )
     })
 
-    it('beschreibt app.layout mit der herkömmlichen Anordnung', () => {
-      expect(contractManifest()['app.layout']?.output).toMatchObject({
+    it('beschreibt app.layout mit den gemerkten Tabs, einem alten Eintrag und Anordnungen darin', () => {
+      const output = contractManifest()['app.layout']?.output
+      expect(output).toMatchObject({
         anyOf: [
           { type: 'null' },
           { const: 'unavailable' },
-          { properties: { layout: layoutShape(), incomplete: { const: true } } }
+          { properties: { tabs: tabsShape(), legacy: { const: true }, incomplete: { const: true } } }
         ]
       })
+      expect(JSON.stringify(output)).toContain(JSON.stringify(layoutShape().required))
     })
 
     it('beschreibt app.change-workspace mit der Anordnung einer Vorlage', () => {
@@ -93,7 +101,7 @@ describe('Manifest des Vertrags in JSON Schema (technik/125)', () => {
       })
     })
   })
-  it('führt den Zähler revision in den Ständen von Sessions, Board und Explorer (technik/149)', () => {
+  it('führt den Zähler revision in den Ständen von Sessions, Board und Explorer (architecture/82)', () => {
     const manifest = contractManifest()
 
     for (const channel of ['sessions.changed', 'workflow.snapshot', 'explorer.listing']) {

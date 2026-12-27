@@ -1,6 +1,11 @@
 import { createHash } from 'node:crypto'
 import type { ChainRule, DeliveryReason, DeliverySettings, ManageChain } from '../../shared/agent-inbox/delivery'
-import { chainIncrements as increments, chainMaximum as maximum, isChainLimit } from '../../shared/agent-inbox/delivery'
+import {
+  chainIncrements as increments,
+  chainMaximum as maximum,
+  isChainLimit,
+  isProviderStop
+} from '../../shared/agent-inbox/delivery'
 import type { InboxMessage } from '../../shared/agent-inbox/model'
 import type { DeliveryJournal, DeliveryRecord } from './delivery-journal'
 
@@ -48,18 +53,16 @@ export function controlChanges(journal: DeliveryJournal, command: ManageChain, u
     .map((r) => ({ ...r, status: 'blocked' as const, reason: 'chain-ended' as const, updatedAt }))
   return { chain, deliveries }
 }
-const temporary: readonly DeliveryReason[] = [
-  'provider-unavailable',
-  'hour-limit',
-  'agent-limit',
-  'queue-limit',
-  'active-limit'
-]
+const temporary: readonly DeliveryReason[] = ['hour-limit', 'agent-limit', 'queue-limit', 'active-limit']
 export function waiting(row: DeliveryRecord) {
   if (row.status === 'queued') return true
   if (row.status !== 'blocked' || !row.reason) return false
-  return temporary.includes(row.reason) || (row.attempt === 0 && isChainLimit(row.reason))
+  if (isProviderStop(row.reason) || temporary.includes(row.reason)) return true
+  return row.attempt === 0 && isChainLimit(row.reason)
 }
+/** Was der Nutzer selbst gestartet hat, geht vor und wartet nicht. */
+export const chosen = ({ approved, limitLifted }: DeliveryRecord) => approved || limitLifted === true
+
 export function held(journal: DeliveryJournal, row: DeliveryRecord) {
   const rule = journal.chains.get(row.correlationId)
   return journal.pausedAgents.includes(row.recipient) || (rule?.paused === true && !rule.ended)
@@ -70,28 +73,41 @@ function recent(row: DeliveryRecord, since: number) {
   return row.updatedAt > since ? row.attempt : 0
 }
 
+/** Ob für eine weitere Kette ein Platz frei ist; eine, die schon läuft, braucht keinen. */
+function freeSlot({ activeChains }: DeliverySettings, rows: DeliveryRecord[], row: DeliveryRecord): boolean {
+  const running = rows.filter((r) => r.status === 'running')
+  if (!activeChains || running.some((r) => r.correlationId === row.correlationId)) return true
+  // Ein Turn mit mehreren Ketten belegt einen Platz, den seiner führenden Nachricht.
+  const slots = new Set(running.filter((r) => r.bundle === undefined).map((r) => r.correlationId))
+  return slots.size < activeChains
+}
+
+/** Die Starts der letzten Stunde, gesamt und je Empfänger. */
+function hourlyLimit(
+  { hourly, perAgent }: DeliverySettings,
+  rows: DeliveryRecord[],
+  { recipient }: DeliveryRecord,
+  now: number
+): DeliveryReason | undefined {
+  const starts = (records: DeliveryRecord[]) =>
+    records.reduce((total, record) => total + recent(record, now - 3600000), 0)
+  if (hourly && starts(rows) >= hourly) return 'hour-limit'
+  if (perAgent && starts(rows.filter((r) => r.recipient === recipient)) >= perAgent) return 'agent-limit'
+}
+
 function capacity(
   settings: DeliverySettings,
   rows: DeliveryRecord[],
   row: DeliveryRecord,
-  now: number
+  now: number,
+  follows: boolean
 ): DeliveryReason | undefined {
-  const { hourly, perAgent, queue, activeChains } = settings
-  if (queue && rows.filter(waiting).indexOf(row) >= queue) return 'queue-limit'
-  if (activeChains) {
-    const running = new Set(rows.filter((r) => r.status === 'running').map((r) => r.correlationId))
-    if (!running.has(row.correlationId) && running.size >= activeChains) return 'active-limit'
+  // Wer in einem Turn mitläuft, belegt keinen weiteren Platz.
+  if (!follows) {
+    if (settings.queue && rows.filter(waiting).indexOf(row) >= settings.queue) return 'queue-limit'
+    if (!freeSlot(settings, rows, row)) return 'active-limit'
   }
-  if (!hourly && !perAgent) return
-  let total = 0
-  let agent = 0
-  for (const record of rows) {
-    const count = recent(record, now - 3600000)
-    total += count
-    if (record.recipient === row.recipient) agent += count
-  }
-  if (hourly && total >= hourly) return 'hour-limit'
-  if (perAgent && agent >= perAgent) return 'agent-limit'
+  return hourlyLimit(settings, rows, row, now)
 }
 
 /** Neue IDs und reine Schreibvarianten sind kein Fortschritt. Nur der Digest bleibt lokal. */
@@ -104,7 +120,11 @@ function taskKey(message: InboxMessage) {
 function repetition(prior: DeliveryRecord[], row: DeliveryRecord, message: InboxMessage): DeliveryReason | undefined {
   const task = taskKey(message)
   const sameAgent = prior.filter((r) => r.recipient === row.recipient)
-  if (sameAgent.filter((r) => r.status === 'failed').length >= 2) return 'repeated-failure'
+  // Ein gescheitertes Bündel ist ein Fehler, nicht einer je Nachricht. Eine Unterbrechung ist keiner.
+  const failures = sameAgent
+    .filter((r) => r.status === 'failed' && r.reason !== 'interrupted')
+    .map((r) => r.runId ?? r.id)
+  if (new Set(failures).size >= 2) return 'repeated-failure'
   if (sameAgent.some((r) => r.task === task)) return 'repeated-task'
   const predecessors = prior.filter((r) => r.task === task && r.delegated)
   if (predecessors.some((r) => r.sender === 'agent:' + row.recipient) || predecessors.length >= 2) return 'cycle'
@@ -114,13 +134,18 @@ export function additionalLimit(
   journal: DeliveryJournal,
   row: DeliveryRecord,
   message: InboxMessage | undefined,
-  now: number
+  now: number,
+  follows = false
 ): DeliveryReason | undefined {
   if (journal.chains.get(row.correlationId)?.ended) return 'chain-ended'
   const rows = [...journal.deliveries.values()]
-  const reason = capacity(journal.settings, rows, row, now)
+  const reason = capacity(journal.settings, rows, row, now, follows)
   if (reason || !message || !row.delegated || row.approved) return reason
-  const prior = rows.filter((r) => r.id !== row.id && r.correlationId === row.correlationId && r.attempt > 0)
+  // Was im selben Lauf lief, ist kein früherer Auftrag.
+  const together = (r: DeliveryRecord) => row.runId !== undefined && r.runId === row.runId
+  const prior = rows.filter(
+    (r) => r.id !== row.id && r.correlationId === row.correlationId && r.attempt > 0 && !together(r)
+  )
   return repetition(prior, row, message)
 }
 

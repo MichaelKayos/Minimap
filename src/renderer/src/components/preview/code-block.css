@@ -1,0 +1,121 @@
+.markdown-view[data-profile='file'] .markdown-code {
+  max-width: 100%;
+  min-width: 0;
+  background: var(--reader-code-ground, var(--inset));
+  color: var(--reader-code-ink, var(--text));
+  border-radius: var(--radius-m);
+  overflow: hidden;
+}
+.markdown-code .code-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 3px 8px;
+  position: relative;
+  font: var(--text-s)/1.4 var(--sans);
+  user-select: none;
+}
+.markdown-code .code-title {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.markdown-code .code-buttons {
+  display: flex;
+  gap: 4px;
+  max-width: 85%;
+  overflow: auto;
+  opacity: 0;
+}
+.markdown-code:hover .code-buttons,
+.markdown-code:focus-within .code-buttons {
+  opacity: 1;
+}
+@media (hover: none) {
+  .markdown-code .code-buttons {
+    opacity: 1;
+  }
+}
+.markdown-code .code-controls .button,
+.markdown-code .code-expand {
+  font-size: var(--text-s);
+  padding: 3px 7px;
+  white-space: nowrap;
+  min-height: 26px;
+  flex-shrink: 0;
+}
+.markdown-code .code-controls .button[aria-pressed='true'] {
+  color: var(--accent);
+  background: var(--selected);
+}
+.markdown-code .code-feedback:not(:empty) {
+  position: absolute;
+  right: 6px;
+  top: 100%;
+  padding: 4px 8px;
+  background: var(--base);
+  color: var(--text);
+  border-radius: var(--radius-s);
+  z-index: 1;
+}
+.markdown-code .code-summary:not(:empty) {
+  text-align: center;
+  padding: 0 6px 6px;
+}
+.markdown-view .markdown-code pre {
+  margin: 0;
+}
+.markdown-code[data-short] pre code {
+  display: block;
+  max-height: 15lh;
+  overflow: clip;
+  width: max-content;
+  min-width: 100%;
+}
+:is(.markdown-code, .code-full)[data-numbers] pre code {
+  counter-reset: code-line;
+}
+:is(.markdown-code, .code-full)[data-numbers] pre code .line::before {
+  content: counter(code-line);
+  counter-increment: code-line;
+  display: inline-block;
+  position: sticky;
+  left: 0;
+  text-align: right;
+  width: calc(var(--digits, 1) * 1ch);
+  padding-inline: 6px 12px;
+  color: var(--muted);
+  background: var(--inset);
+  user-select: none;
+}
+:is(.markdown-code, .code-full)[data-wrap] pre code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  width: auto;
+}
+.code-dialog {
+  width: min(96vw, 1500px);
+  max-width: 96vw;
+  height: 92vh;
+  max-height: 92vh;
+}
+.code-dialog .dialog-heading h1 {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.code-full {
+  overflow: auto;
+  min-height: 0;
+  flex: 1;
+}
+.code-full pre {
+  min-height: 100%;
+  margin: 0;
+  padding: 16px;
+  font: var(--text-m)/1.65 var(--mono);
+}

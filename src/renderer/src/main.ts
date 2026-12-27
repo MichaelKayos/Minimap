@@ -21,5 +21,5 @@ reportUncaught(window)
 api.onListenerError((error) => reportError('Abonnent eines Ereignisses', error))
 const app = createApp(App)
 app.config.errorHandler = (error, _instance, info) => reportError(`Vue: ${info}`, error)
-// Das erste Bild misst `App.vue` gleich nach dem Einhängen (`minimap.start.first-paint`, technik/151).
+// Das erste Bild misst `App.vue` gleich nach dem Einhängen (`minimap.start.first-paint`, performance/03).
 app.use(createPinia()).mount('#app')

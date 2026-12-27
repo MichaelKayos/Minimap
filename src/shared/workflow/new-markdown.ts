@@ -3,6 +3,7 @@
  * Ticket, dazu der Ordnername aus einem Namen. Was das Board darin lesen
  * würde, ohne dass es gemeint ist, wird entschärft.
  */
+import { planLine, type CheckPlan } from './check-plan'
 import { toLf } from '../text-shape'
 
 /** Eine Überschrift, die Markdown-Zeichen im Namen nicht auswertet. */
@@ -46,6 +47,13 @@ function sectionBody(text: string): string {
     .trim()
 }
 
+export type NewCriterion = string | { label: string; plan?: CheckPlan | undefined }
+
+export function criterionMarkdown(input: NewCriterion): string {
+  const { label, plan } = typeof input === 'string' ? { label: input, plan: undefined } : input
+  return '- [ ] ' + label.replace(/\s+/g, ' ').trim() + (plan ? '\n  - ' + planLine(plan) : '')
+}
+
 /** Der Text eines neuen Tickets im Format des Trackers. */
 export function ticketMarkdown(input: {
   number: string
@@ -54,7 +62,7 @@ export function ticketMarkdown(input: {
   description: string
   status: string
   criteriaHeading: string
-  criteria?: readonly string[] | undefined
+  criteria?: readonly NewCriterion[] | undefined
   /** Abschnitte vor den Kriterien, etwa die eines Bugs. Leere fallen weg. */
   sections?: readonly { heading: string; body: string }[] | undefined
 }): string {
@@ -74,9 +82,7 @@ export function ticketMarkdown(input: {
     ...sections.flatMap(({ heading, body }) => [`## ${heading}`, '', body, '']),
     `## ${input.criteriaHeading}`,
     '',
-    ...(input.criteria?.length
-      ? [...input.criteria.map((label) => `- [ ] ${label.replace(/\s+/g, ' ').trim()}`), '']
-      : []),
+    ...(input.criteria?.length ? [...input.criteria.map(criterionMarkdown), ''] : []),
     '## Comments',
     ''
   ].join('\n')

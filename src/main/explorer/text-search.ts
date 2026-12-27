@@ -9,10 +9,10 @@ import { search as contract } from '../../shared/contract/search'
 import { TEXT_SEARCH_LIMITS, type TextLineMatch, type TextSearchChunk } from '../../shared/text-search'
 import type { Disposable } from '../ports/disposable'
 import type { Logger } from '../ports/logger'
-import type { Page } from '../ports/page'
+import type { Connection } from '../ports/connection'
 import type { TextSearch } from '../ports/text-search'
 import { publish } from '../page/publish'
-import { WindowPart, type ScopeOf } from '../page/window-scope'
+import { WindowPart, type ScopeOf } from '../page/connection-scope'
 
 /** Spätestens nach dieser Zeit kommt, was bis dahin gefunden ist. */
 export const CHUNK_MS = 100
@@ -41,14 +41,14 @@ type Limits = { perFile: number; lineLength: number; total: number }
 export function createTextSearch(port: TextSearch, limits: Limits = TEXT_SEARCH_LIMITS) {
   const searches = new WindowPart<TextSearchOfWindow>()
 
-  function stopTextSearch(contents: Page, scopeOf: ScopeOf): void {
+  function stopTextSearch(contents: Connection, scopeOf: ScopeOf): void {
     searches.find(scopeOf(contents))?.dispose()
   }
 
   function startTextSearch(
     root: AbsolutePath,
     { searchId, query }: TextSearchStart,
-    contents: Page,
+    contents: Connection,
     scopeOf: ScopeOf,
     log: Pick<Logger, 'error'>
   ): void {

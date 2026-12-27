@@ -6,6 +6,7 @@ import type { FrameNavigationEvent } from '@src/main/ports/app-shell'
 import { absolutePath, entryPath } from '@src/shared/brands'
 import { preview } from '@src/shared/contract/preview'
 import { frameUrl, type PreviewTicket } from '@src/shared/preview-frame'
+import { fakePage } from '@tests/fakes/connection'
 
 const tickets = createPreviewTickets()
 const issued = tickets.issueTicket({
@@ -25,11 +26,12 @@ function frameAt(url: string, executeJavaScript = vi.fn(async () => undefined)) 
 }
 
 /** Eine Seite mit den Ereignissen, die der Wächter braucht, ihren Rahmen und einer Uhr. */
-function guarded(frames: Record<string, ReturnType<typeof frameAt>> = {}) {
+function guarded(frames: Record<string, ReturnType<typeof frameAt>> = {}, guest = false) {
   let listener: ((event: FrameNavigationEvent) => void) | undefined
   let loaded: ((event: unknown, isMainFrame: boolean, processId: number, routingId: number) => void) | undefined
   const page = {
-    isDestroyed: () => false,
+    ...fakePage(4),
+    isClosed: () => false,
     send: vi.fn(),
     on: (name: string, handler: never) => {
       if (name === 'will-frame-navigate') listener = handler
@@ -46,7 +48,7 @@ function guarded(frames: Record<string, ReturnType<typeof frameAt>> = {}) {
     },
     frameOf: (processId: number, routingId: number) => frames[`${processId}/${routingId}`] ?? null
   }
-  guardPreviewFrames(app, { tickets, log, now: () => clock.now })
+  guardPreviewFrames(app, { tickets, log, now: () => clock.now, isGuest: (found) => guest && found.pageId === 4 })
   created?.({}, page)
   /** Der Rahmen `processId/routingId` hat fertig geladen. */
   const finishLoad = (processId: number, routingId: number, isMainFrame = false) =>
@@ -82,6 +84,15 @@ describe('guardPreviewFrames (html-vorschau 4.3)', () => {
       path: 'docs/Seite.html',
       address: 'https://example.com/'
     })
+  })
+
+  it('übergeht die Rahmen eines Gastes des Studios; die regelt seine Quellpolicy (S9)', () => {
+    const run = vi.fn(async () => undefined)
+    const { page, navigate, finishLoad } = guarded({ '1/2': frameAt(current, run) }, true)
+    expect(navigate('https://example.com/')).toBe(false)
+    finishLoad(1, 2)
+    expect(run).not.toHaveBeenCalled()
+    expect(page.send).not.toHaveBeenCalled()
   })
 
   it('übergeht den Hauptrahmen; den schützt will-navigate', () => {

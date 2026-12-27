@@ -18,7 +18,7 @@ const isWindowsName = (name: string): boolean => !FORBIDDEN.test(name) && !isRes
 
 /**
  * Ob jeder Name in `entry` (getrennt mit `/` oder `\`) auf dem System so
- * gilt, wie er dasteht (technik/113). Unter Windows nicht: `:` (sonst legt
+ * gilt, wie er dasteht (architecture/56). Unter Windows nicht: `:` (sonst legt
  * das Speichern von `a.md:x` einen alternativen Datenstrom an), reservierte
  * Namen wie `con`, ein Punkt oder Leerzeichen am Ende. `.` und `..` prüft die
  * Pfadprüfung. Anderswo gilt jeder Name.
@@ -56,5 +56,8 @@ export function pathProblem(value: string): 'outside' | 'unsupported' | undefine
   return 'unsupported'
 }
 
-/** Ein Ordnername für ein Feature: klein, Ziffern und Bindestriche. */
-export const FEATURE_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
+/** Klein, Ziffern und Bindestriche. Der Ideenordner darf kein unsichtbares Feature werden. */
+export const FEATURE_SLUG = /^(?!ideen$)[a-z0-9]+(?:-[a-z0-9]+)*$/
+
+/** Der Ordner des Features, zu dem ein Ticket unter `<Feature>/issues/` gehört. */
+export const featureFolderOf = (ticket: string): string => ticket.split('/').slice(0, -2).join('/')

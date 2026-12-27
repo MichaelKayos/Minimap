@@ -1,0 +1,21 @@
+{
+  "args": [
+    "--output-format",
+    "stream-json",
+    "--disable-slash-commands",
+    "--json-schema=<schema>",
+    "--mode",
+    "plan",
+    "--print-timeout",
+    "95s",
+    "--model",
+    "gemini-4-neon-high",
+    "--effort",
+    "high",
+    "--resume",
+    "22222222-2222-4222-8222-222222222222",
+    "--print=<prompt>"
+  ],
+  "env": {},
+  "stdin": "ignore"
+}

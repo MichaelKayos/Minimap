@@ -4,6 +4,7 @@
  * Beschreibung und Reihenfolge stehen unter `epics` in der Workflow-Konfiguration.
  * Hier: das Epic eines Features auflösen, neue IDs und die Zeile `epic:` schreiben.
  */
+import { compareText } from '../util/compare'
 import { removeField, setField } from './markdown'
 import { featureMarkdown, folderSlug } from './new-markdown'
 import type { Feature, WorkflowEpic } from './model'
@@ -29,7 +30,7 @@ export function unlistedEpicIds(features: readonly Pick<Feature, 'epic'>[], epic
   const unlisted = new Set(
     features.map((feature) => featureEpic(feature, epics)).flatMap((one) => (one?.kind === 'unlisted' ? [one.id] : []))
   )
-  return [...unlisted].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
+  return [...unlisted].sort(compareText)
 }
 
 const MAX_EPIC_ID = 40

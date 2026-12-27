@@ -1,3 +1,4 @@
+import { jsonWorktrees } from '@src/main/adapters/app-data/worktree-profile'
 import { describe, expect, it, vi } from 'vitest'
 import { createHalfCreated, discardIncomplete } from '@src/main/git/incomplete-worktree'
 import { createWorktreeMemory } from '@src/main/git/worktree-memory'
@@ -10,8 +11,12 @@ const WORKTREE = '/repo.worktrees/session-7f3a'
 const BRANCH = 'minimap/session-7f3a'
 
 function memoryOf(worktrees: Record<string, object> = { [WORKTREE]: { owner: { kind: 'none' }, base: 'main' } }) {
-  const appData = { read: () => ({ '/repo': worktrees }), setKey: vi.fn(), update: vi.fn() } as unknown as AppData
-  return createWorktreeMemory(appData, { error: vi.fn() }, 'posix')
+  const appData = {
+    read: () => ({ ok: true, value: { '/repo': worktrees } }),
+    setKey: vi.fn(() => ({ ok: true })),
+    update: vi.fn(() => ({ ok: true }))
+  } as unknown as AppData
+  return createWorktreeMemory(jsonWorktrees(appData), { error: vi.fn() }, 'posix')
 }
 
 const sourcesOf = (cli: ReturnType<typeof fakeGitCli>) => ({

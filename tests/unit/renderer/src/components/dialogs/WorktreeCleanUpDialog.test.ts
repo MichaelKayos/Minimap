@@ -4,8 +4,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import WorktreeCleanUpDialog from '@src/renderer/src/components/dialogs/WorktreeCleanUpDialog.vue'
 import { useNoticesStore } from '@src/renderer/src/stores/notices'
 import { useSessionsStore } from '@src/renderer/src/stores/sessions'
-import { useWorktreesStore } from '@src/renderer/src/stores/worktrees'
-import { git } from '@src/shared/contract/git'
+import { useWorktreeManagementStore } from '@src/renderer/src/stores/worktree-management'
+import { worktrees } from '@src/shared/contract/worktrees'
 import type { CleanUpReason } from '@src/shared/git/worktree-cleanup'
 import type { Session } from '@src/shared/session'
 import { session } from '@tests/unit/builders'
@@ -37,14 +37,14 @@ async function open(api: FakeApi, sessions: Session[] = []) {
   const { wrapper } = mountWithApp(WorktreeCleanUpDialog, { props: { path: PATH, onClose }, attach: true, api, pinia })
   mounted = wrapper
   await flushPromises()
-  return { wrapper, onClose, store: useWorktreesStore() }
+  return { wrapper, onClose, store: useWorktreeManagementStore() }
 }
 
 describe('Rückfrage „Aufräumen“ (Q18, Q25)', () => {
   function api(ignored: string[] = ['.env', 'node_modules/'], result?: CleanUpReason): FakeApi {
     const fake = createFakeApi()
-    fake.answer(git.cleanUpPreview, ({ path }) => ({ ok: true, path, branch: BRANCH, ignored, untracked: [] }))
-    fake.answer(git.cleanUp, () => (result ? { ok: false, reason: result } : { ok: true }))
+    fake.answer(worktrees.cleanUpPreview, ({ path }) => ({ ok: true, path, branch: BRANCH, ignored, untracked: [] }))
+    fake.answer(worktrees.cleanUp, () => (result ? { ok: false, reason: result } : { ok: true }))
     return fake
   }
 
@@ -80,7 +80,7 @@ describe('Rückfrage „Aufräumen“ (Q18, Q25)', () => {
 
   it('nennt nicht verfolgte Dateien zuerst unter „Geht verloren“ und sperrt das Aufräumen', async () => {
     const fake = api()
-    fake.answer(git.cleanUpPreview, ({ path }) => ({
+    fake.answer(worktrees.cleanUpPreview, ({ path }) => ({
       ok: true,
       path,
       branch: BRANCH,
@@ -105,7 +105,7 @@ describe('Rückfrage „Aufräumen“ (Q18, Q25)', () => {
     store.cleanUp(PATH)
     await wrapper.get('button.confirm').trigger('click')
     await flushPromises()
-    expect(fake.git.cleanUp).toHaveBeenCalledWith({ path: PATH, end: [] })
+    expect(fake.worktrees.cleanUp).toHaveBeenCalledWith({ path: PATH, end: [] })
     expect(store.cleaning).toBeUndefined()
     expect(useNoticesStore().notice?.text).toBe('terminal-35 aufgeräumt')
   })
@@ -125,7 +125,7 @@ describe('Rückfrage „Aufräumen“ (Q18, Q25)', () => {
     store.cleanUp(PATH)
     await wrapper.get('button.confirm').trigger('click')
     await flushPromises()
-    expect(fake.git.cleanUp).toHaveBeenCalledWith({ path: PATH, end: [sid('frei')] })
+    expect(fake.worktrees.cleanUp).toHaveBeenCalledWith({ path: PATH, end: [sid('frei')] })
   })
 
   it('nach dem Zeitlimit heißt der Knopf „Erneut versuchen“ und versucht es noch einmal', async () => {
@@ -137,17 +137,17 @@ describe('Rückfrage „Aufräumen“ (Q18, Q25)', () => {
     const retry = wrapper.get('button.confirm')
     expect(retry.text()).toBe('Erneut versuchen')
     expect(retry.attributes('disabled')).toBeUndefined()
-    fake.answer(git.cleanUp, () => ({ ok: true }))
+    fake.answer(worktrees.cleanUp, () => ({ ok: true }))
     await retry.trigger('click')
     await flushPromises()
-    expect(fake.git.cleanUp).toHaveBeenCalledTimes(2)
+    expect(fake.worktrees.cleanUp).toHaveBeenCalledTimes(2)
     expect(store.cleaning).toBeUndefined()
   })
 
   it('blieb der Branch, führt „Branch löschen …“ zur Rückfrage für branch -d; danach „<name> aufgeräumt“', async () => {
     const fake = api([])
-    fake.answer(git.cleanUp, () => ({ ok: false, reason: 'branch-kept', gitMessage: 'error: not fully merged' }))
-    fake.answer(git.deleteKeptBranch, () => ({ ok: true }))
+    fake.answer(worktrees.cleanUp, () => ({ ok: false, reason: 'branch-kept', gitMessage: 'error: not fully merged' }))
+    fake.answer(worktrees.deleteKeptBranch, () => ({ ok: true }))
     const { wrapper, store } = await open(fake)
     store.cleanUp(PATH)
     await wrapper.get('button.confirm').trigger('click')
@@ -157,21 +157,21 @@ describe('Rückfrage „Aufräumen“ (Q18, Q25)', () => {
     expect(wrapper.get('button.confirm').text()).toBe('Branch löschen …')
     await wrapper.get('button.confirm').trigger('click')
     await flushPromises()
-    expect(fake.git.deleteKeptBranch).not.toHaveBeenCalled()
+    expect(fake.worktrees.deleteKeptBranch).not.toHaveBeenCalled()
     expect(wrapper.get('button.confirm').text()).toBe('Branch löschen')
     expect(wrapper.get('h1').text()).toBe(`Branch ${BRANCH} löschen?`)
     expect(facts(wrapper)).toEqual([['Branch', BRANCH]])
     expect(wrapper.find('[role="alert"]').exists()).toBe(false)
     await wrapper.get('button.confirm').trigger('click')
     await flushPromises()
-    expect(fake.git.deleteKeptBranch).toHaveBeenCalledWith({ branch: BRANCH })
+    expect(fake.worktrees.deleteKeptBranch).toHaveBeenCalledWith({ branch: BRANCH })
     expect(store.cleaning).toBeUndefined()
     expect(useNoticesStore().notice?.text).toBe('terminal-35 aufgeräumt')
   })
 
   it('verweigert Git auch branch -d, steht der Grund mit seiner Zeile da, ohne zweiten Versuch', async () => {
     const fake = api([], 'branch-kept')
-    fake.answer(git.deleteKeptBranch, () => ({ ok: false, reason: 'refused', gitMessage: 'error: nein' }))
+    fake.answer(worktrees.deleteKeptBranch, () => ({ ok: false, reason: 'refused', gitMessage: 'error: nein' }))
     const { wrapper, store } = await open(fake)
     store.cleanUp(PATH)
     await wrapper.get('button.confirm').trigger('click')
@@ -189,7 +189,7 @@ describe('Rückfrage „Aufräumen“ (Q18, Q25)', () => {
   it('solange Git aufräumt, dreht sich die Anzeige neben „Wird aufgeräumt …“, und beide Knöpfe ruhen', async () => {
     const fake = api()
     let finish: (value: { ok: true }) => void = () => {}
-    fake.answer(git.cleanUp, () => new Promise((resolve) => (finish = resolve)))
+    fake.answer(worktrees.cleanUp, () => new Promise((resolve) => (finish = resolve)))
     const { wrapper, store } = await open(fake)
     store.cleanUp(PATH)
     expect(wrapper.find('.detail .spinner').exists()).toBe(false)
@@ -217,7 +217,7 @@ describe('Rückfrage „Aufräumen“ (Q18, Q25)', () => {
 
   it('verweigert Git das Entfernen, steht seine erste Zeile unter dem Grund (worktree-management/17)', async () => {
     const fake = api()
-    fake.answer(git.cleanUp, () => ({ ok: false, reason: 'remove-refused', gitMessage: 'fatal: nein' }))
+    fake.answer(worktrees.cleanUp, () => ({ ok: false, reason: 'remove-refused', gitMessage: 'fatal: nein' }))
     const { wrapper, store } = await open(fake)
     store.cleanUp(PATH)
     await wrapper.get('button.confirm').trigger('click')
@@ -227,7 +227,7 @@ describe('Rückfrage „Aufräumen“ (Q18, Q25)', () => {
 
   it('kennt Git den Worktree nicht, lässt sie nichts aufräumen', async () => {
     const fake = createFakeApi()
-    fake.answer(git.cleanUpPreview, () => ({ ok: false, reason: 'unknown' }))
+    fake.answer(worktrees.cleanUpPreview, () => ({ ok: false, reason: 'unknown' }))
     const { wrapper } = await open(fake)
     expect(wrapper.get('[role="alert"]').text()).toBe('Git kennt diesen Worktree nicht mehr.')
     expect(wrapper.get('button.confirm').attributes('disabled')).toBeDefined()
@@ -239,7 +239,7 @@ describe('Rückfrage „Aufräumen“ (Q18, Q25)', () => {
       const { wrapper, onClose } = await open(fake)
       await wrapper.get(selector).trigger('click')
       expect(onClose).toHaveBeenCalledOnce()
-      expect(fake.git.cleanUp).not.toHaveBeenCalled()
+      expect(fake.worktrees.cleanUp).not.toHaveBeenCalled()
       wrapper.unmount()
     }
   })

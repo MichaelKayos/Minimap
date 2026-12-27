@@ -10,7 +10,7 @@ import type { AbsolutePath } from '../brands'
 import { cwdMatches, sameFolder, type PathPlatform } from '../path-containment'
 import type { WorktreeEntry } from './worktree-output'
 
-/** Ein Ordner, wie `git worktree list` ihn nennt: ein voller Pfad des Systems, markiert über ein Schema (technik/187). */
+/** Ein Ordner, wie `git worktree list` ihn nennt: ein voller Pfad des Systems, markiert über ein Schema (architecture/103). */
 const gitFolderSchema = v.pipe(v.string(), v.brand('AbsolutePath'))
 
 /** Der Ordner eines Worktrees (oder der Umgebung, aus der er stammt) als `AbsolutePath`, für die Ports der Dateien. */
@@ -27,11 +27,12 @@ export type WorktreeOwner =
  * Eintrag noch führt (ein gesperrter Worktree ohne Ordner ist nicht `prunable`).
  * `merged` mit `squash`: Der Branch hat noch Commits voraus, sein Inhalt steckt
  * aber in der Basis (Squash-Merge, Q37); Aufräumen löscht ihn dann auch
- * ohne `branch -d`, nur auf dem geprüften Commit.
+ * ohne `branch -d`, nur auf dem geprüften Commit. `dirty` mit `commits`: so
+ * viele Commits ist er außerdem voraus (worktree-management/28).
  */
 export type WorktreeState =
   | { kind: 'clean' }
-  | { kind: 'dirty' }
+  | { kind: 'dirty'; commits?: number }
   | { kind: 'ahead'; commits: number }
   | { kind: 'merged'; squash?: true }
   | { kind: 'missing' }
@@ -57,7 +58,7 @@ export interface WorktreeFacts {
 }
 
 const PREFIX = 'minimap/'
-const FREE_SESSION = /^session-[^/]+$/
+const FREE_SESSION = /^(?:session|package)-[^/]+$/
 /** Das Blatt eines Feature-Branches (Q33), auch mit Zusatz: `feature`, `feature-2`. */
 const FEATURE_LEAF = /^feature(?:-\d+)?$/
 const TICKET = /^(\d+)(?:-[^/]+)?$/
@@ -128,7 +129,7 @@ export function ownerOfBranch(branch: string | null): WorktreeOwner | undefined 
 export function worktreeState({ folder, changes, ahead, hadCommits, squash }: WorktreeFacts): WorktreeState | null {
   if (!folder) return { kind: 'missing' }
   if (changes === null) return null
-  if (changes > 0) return { kind: 'dirty' }
+  if (changes > 0) return typeof ahead === 'number' && ahead > 0 ? { kind: 'dirty', commits: ahead } : { kind: 'dirty' }
   if (ahead === null) return null
   if (ahead === 'no-base') return { kind: 'clean' }
   if (ahead > 0) return squash ? { kind: 'merged', squash: true } : { kind: 'ahead', commits: ahead }
@@ -164,6 +165,8 @@ export type WorktreeSupport = (typeof WORKTREE_SUPPORT)[number]
 
 /** Was ein Fenster über einen Worktree seiner Umgebung erfährt (Ereignis `git.worktrees`). */
 export interface WorktreeView {
+  /** Nur beim Anlegen durch den Autopiloten gemerkt. Ein Branchwechsel ändert diese Herkunft nicht. */
+  automaticBranch?: string
   /** Der Ordner, wie Git ihn nennt; derselbe Wert wie `Session.worktree`. */
   path: string
   /** Ohne Branch (detached) `null`. */
@@ -176,8 +179,9 @@ export interface WorktreeView {
   /** Wann Minimap den Worktree zuerst sah (ms seit 1970); ordnet den Reiter „Worktrees“, neueste zuerst. */
   since: number
   /**
-   * Der Ordner fehlt, und Git führt den Eintrag mit einer Sperre, die nicht von
-   * Minimap ist: „Eintrag entfernen …“ entfernt ihn nicht (`isPruneCandidate`).
+   * Git führt den Eintrag mit einer Sperre, die nicht von Minimap ist: „Aufräumen“
+   * und „Worktree entfernen …“ sind gesperrt, und fehlt der Ordner, entfernt ihn
+   * auch „Eintrag entfernen …“ nicht (`isPruneCandidate`). Vor Git 2.31 unbekannt.
    */
   lockedByOther?: true
   /**

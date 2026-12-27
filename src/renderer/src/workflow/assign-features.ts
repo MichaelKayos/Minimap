@@ -1,8 +1,9 @@
 /**
  * „Features zuordnen“ ohne Vue (workflow-board/50, Entscheidung 21): welche
  * Features zur Wahl stehen, in welchen Gruppen (zuerst „Ohne Epic“, danach je
- * anderes Epic, auch nicht eingetragene), was die Suche zeigt und wann eine
- * Gruppe offen ist.
+ * anderes Epic, auch nicht eingetragene), was die Suche zeigt, wann eine
+ * Gruppe offen ist, was Auf- und Zuklappen und ein Haken daran ändern und wohin
+ * die Pfeiltasten führen.
  */
 import { unlistedEpicIds } from '../../../shared/workflow/epics'
 import type { Feature, WorkflowEpic } from '../../../shared/workflow/model'
@@ -70,4 +71,53 @@ export function groupOpen(
   others: { hasLoose: boolean; searching: boolean; opened: ReadonlySet<string> }
 ): boolean {
   return !group.epic || !others.hasLoose || others.searching || others.opened.has(group.epic)
+}
+
+/**
+ * Die geöffneten Gruppen, nachdem der Nutzer eine auf- oder zugeklappt hat;
+ * `undefined`, wenn das nicht zählt: Eine Suche öffnet die Gruppen von selbst,
+ * und „Ohne Epic“ ist immer offen.
+ */
+export function toggledGroups(
+  opened: ReadonlySet<string>,
+  group: Pick<AssignGroup, 'epic'>,
+  open: boolean,
+  searching: boolean
+): Set<string> | undefined {
+  if (searching || !group.epic) return undefined
+  const next = new Set(opened)
+  if (open) next.add(group.epic)
+  else next.delete(group.epic)
+  return next
+}
+
+/**
+ * Gewähltes und geöffnete Gruppen nach einem Haken: Gewähltes soll nach der
+ * Suche sichtbar bleiben, darum bleibt seine Gruppe offen.
+ */
+export function afterCheck(
+  state: { checked: ReadonlySet<string>; opened: ReadonlySet<string> },
+  group: Pick<AssignGroup, 'epic'>,
+  id: string,
+  on: boolean
+): { checked: Set<string>; opened: Set<string> } {
+  const checked = new Set(state.checked)
+  const opened = new Set(state.opened)
+  if (on) checked.add(id)
+  else checked.delete(id)
+  if (on && group.epic) opened.add(group.epic)
+  return { checked, opened }
+}
+
+/**
+ * Wohin eine Pfeiltaste führt, aus der Suche (`'search'`) oder vom sichtbaren
+ * Kästchen an Stelle `from`: Pfeil nach unten ins nächste (aus der Suche ins
+ * erste), Pfeil nach oben ins vorige, aus dem ersten zurück in die Suche.
+ * `undefined`: Die Taste gehört nicht der Liste. Hinter dem letzten Kästchen
+ * ist die Stelle leer; die Taste ist trotzdem verbraucht.
+ */
+export function assignArrowTarget(key: string, from: number | 'search'): number | 'search' | undefined {
+  if (key === 'ArrowDown') return from === 'search' ? 0 : from + 1
+  if (key !== 'ArrowUp' || from === 'search') return undefined
+  return from === 0 ? 'search' : from - 1
 }

@@ -1,3 +1,4 @@
+import { jsonInbox } from '@src/main/adapters/app-data/inbox-profile'
 import { describe, it, expect } from 'vitest'
 import { safeParse } from 'valibot'
 import { message, snapshot, uid } from '@tests/fakes/inbox-snapshot'
@@ -5,7 +6,7 @@ import { defaultDeliverySettings, type DeliverySnapshot } from '@src/shared/agen
 import { initialMemory, changeMemory, inboxMemory } from '@src/shared/agent-inbox/view-memory'
 import { absolutePath, entryPath } from '@src/shared/brands'
 import { memoryFiles } from '@tests/fakes/memory-files'
-import { fakeAppData } from '@tests/fakes/claude-data'
+import { fakeAppData } from '@tests/fakes/app-data'
 import { createInboxThreadWriter } from '@src/main/agent-inbox/thread-writer'
 import { archiveInactive, archiveEligible } from '@src/main/agent-inbox/inactive'
 
@@ -59,7 +60,7 @@ describe('Ordnung in der Inbox', () => {
         writer: createInboxThreadWriter(files),
         current: () => view,
         live: () => true,
-        data: { ...fakeAppData(), read: () => ({ [root]: memory }) },
+        data: jsonInbox({ ...fakeAppData(), read: () => ({ ok: true, value: { [root]: memory } }) }),
         delivery: { read: async () => base },
         coordinator: { run: async (context, work) => work({ id: 'local', context, root, checkout: null }) }
       })

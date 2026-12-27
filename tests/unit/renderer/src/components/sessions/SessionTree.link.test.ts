@@ -3,8 +3,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mountWithApp } from '@tests/unit/mount'
 import { feature, session as buildSession, snapshot, ticket } from '@tests/unit/builders'
 import type { Session } from '@src/shared/session'
+import { sid } from '@tests/fakes/session-id'
 import { useDialogsStore } from '@src/renderer/src/stores/dialogs'
 import { useSessionsStore } from '@src/renderer/src/stores/sessions'
+import { useViewStore } from '@src/renderer/src/stores/view'
 import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
 import { useWorkflowWritesStore } from '@src/renderer/src/stores/workflow-writes'
 import SessionTree from '@src/renderer/src/components/sessions/SessionTree.vue'
@@ -113,5 +115,18 @@ describe('SessionTree: Verknüpfen im Kontextmenü (sessions/55)', () => {
     expect(useDialogsStore().open).toEqual({ kind: 'link', sessionId: 'am-ticket' })
     await wrapper.get('[data-key="s:frei"]').trigger('contextmenu')
     expect(wrapper.findAll('[role="menuitem"]').map((item) => item.text())).toContain('Verknüpfen …')
+  })
+})
+
+// Vorher E2E in 14c-feld-verschieben-und-einmal, Fall „Session-Baum: … im Feld …“ (testing/47).
+describe('SessionTree: eine Session im Feld (app-rahmen/39)', () => {
+  it('trägt „im Feld“ im Namen der Zeile und bleibt ziehbar, für die rechte Seitenleiste', async () => {
+    const { wrapper } = await tree()
+    await useViewStore().navigate({ type: 'show', content: { kind: 'session', id: sid('frei'), reading: false } })
+    await flushPromises()
+    const row = wrapper.get('[data-key="s:frei"]')
+    expect(row.attributes('aria-label')).toMatch(/, im Feld$/)
+    expect(row.attributes('aria-disabled')).toBeUndefined()
+    expect(row.attributes('draggable')).toBe('true')
   })
 })

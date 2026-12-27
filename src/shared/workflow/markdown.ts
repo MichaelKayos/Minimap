@@ -5,11 +5,23 @@
  * „Markdown als Arbeitsstand“). Beim Schreiben bleiben Zeilenenden, unbekannte
  * Felder und der übrige Text erhalten.
  */
+import * as v from 'valibot'
 import { splitHead } from '../frontmatter'
 import { markdownShape, stripBom, toLf } from '../text-shape'
-import { sessionIdsIn, type Feature, type Ticket } from './model'
-import { headingText } from './new-markdown'
-import { COMMENTS_HEADING, criteriaOf, criterionMatches, replaceCriterion, sectionsOf, ticketPart } from './ticket-body'
+import { FEATURE_MARKS, sessionIdsIn, type Feature, type FeatureMark, type Ticket } from './model'
+import type { CheckPlan } from './check-plan'
+import { IMPORTED_BUCKET, WITHOUT_FEATURE_BUCKET } from './import/bucket'
+import { criterionMarkdown, headingText } from './new-markdown'
+import {
+  COMMENTS_HEADING,
+  criteriaOf,
+  criterionBlock,
+  criterionMatches,
+  replacePlan,
+  replaceCriterion,
+  sectionsOf,
+  ticketPart
+} from './ticket-body'
 
 /** `NN-slug.md` im Ordner `issues/`. */
 export const ISSUE_FILE = /^(\d+)-[^/\\]+\.md$/i
@@ -160,6 +172,12 @@ export function ticketLocation(path: string): { feature: string; file: string; n
   return { feature, file, number: pad(number) }
 }
 
+/** Eine Kennung, kein Link, Pfad oder Befehl. Unbekannte Ziele löst erst die Bibliothek auf. */
+function studioLink(value: string) {
+  const studio = value.trim()
+  return /^[\w.-]{1,100}(?::[\w.-]{1,120})?$/.test(studio) ? { studio } : {}
+}
+
 /** Liest ein Ticket. `path` relativ zur Umgebung, `hash` vom Leser. */
 export function readTicket(path: Ticket['path'], text: string, hash: string): Ticket | undefined {
   const location = ticketLocation(path)
@@ -179,6 +197,7 @@ export function readTicket(path: Ticket['path'], text: string, hash: string): Ti
     status: statusLineWord(statusText),
     statusText,
     stage: field('stage'),
+    ...studioLink(field('studio')),
     blockedBy:
       blockedByField === undefined
         ? legacyBlockers(legacyField(body, 'Blocked by'))
@@ -195,6 +214,18 @@ export function readTicket(path: Ticket['path'], text: string, hash: string): Ti
   }
 }
 
+/** Ist es das Feature „Ohne Feature“ (releases/09)? Der Wert von `imported_bucket` sagt es, nicht der Titel. */
+const bucketMark = (value: string) => (value.trim() === WITHOUT_FEATURE_BUCKET ? { withoutFeature: true as const } : {})
+
+/** `true` in YAML (Kernschema); alles andere, auch `"true"`, `yes` oder eine Liste, ist aus. */
+const MARK_ON = v.picklist(['true', 'True', 'TRUE'])
+
+/** Roh gelesen, damit `"true"` als Text aus bleibt; ein YAML-Kommentar dahinter (`#` nach Leerraum) zählt nicht. */
+function hasMark(frontmatter: string | undefined, mark: FeatureMark): boolean {
+  const raw = frontmatterField(frontmatter, mark)
+  return typeof raw === 'string' && v.is(MARK_ON, raw.replace(/[ \t]+#.*$/, ''))
+}
+
 /**
  * Titel, Beschreibung, ob es eingestellt ist und sein Epic: aus `spec.md`,
  * der Titel ersatzweise aus dem Ordnernamen.
@@ -202,7 +233,19 @@ export function readTicket(path: Ticket['path'], text: string, hash: string): Ti
 export function featureInfo(
   id: string,
   spec: string | undefined
-): Pick<Feature, 'title' | 'description' | 'sunset' | 'sunsetReason' | 'epic' | 'sessions'> {
+): Pick<
+  Feature,
+  | 'title'
+  | 'description'
+  | 'sunset'
+  | 'sunsetReason'
+  | 'epic'
+  | 'ideas'
+  | 'studio'
+  | 'withoutFeature'
+  | 'sessions'
+  | FeatureMark
+> {
   const { frontmatter, body } = splitMarkdown(normalize(spec ?? ''))
   const sunset = statusLineWord(fieldText(frontmatter, 'status') || legacyField(body, 'Status') || '') === 'sunset'
   const sunsetReason = sunset ? fieldText(frontmatter, 'sunset_reason') || legacyField(body, 'Sunset reason') || '' : ''
@@ -212,32 +255,55 @@ export function featureInfo(
   const description = fieldText(frontmatter, 'description')
   // Das Epic steht nur im Frontmatter (workflow-board/48).
   const epic = fieldText(frontmatter, 'epic').trim()
+  const ideas = [
+    ...new Set(readList(frontmatterField(frontmatter, 'ideas')).filter((id) => /^ideen\/\d{2,}$/.test(id)))
+  ]
   // Sessions am Feature selbst (sessions/54), wie `sessions:` im Ticket.
   const sessions = sessionIdsIn(readList(frontmatterField(frontmatter, 'sessions')))
-  return { title: title || fallback, description, sunset, sunsetReason, epic, sessions }
+  return {
+    title: title || fallback,
+    description,
+    sunset,
+    sunsetReason,
+    epic,
+    ...(ideas.length && { ideas }),
+    ...studioLink(fieldText(frontmatter, 'studio')),
+    ...bucketMark(fieldText(frontmatter, IMPORTED_BUCKET)),
+    sessions,
+    autopilot: hasMark(frontmatter, 'autopilot'),
+    fastlane: hasMark(frontmatter, 'fastlane')
+  }
 }
 
-/** Ein Wert fürs Frontmatter: Listen und Text mit Sonderzeichen als JSON, das YAML ebenso liest. */
-function yamlValue(value: string | readonly string[]): string {
-  if (typeof value !== 'string') return JSON.stringify(value)
+/**
+ * JSON in einer Zeile: Die Zeilen- und Absatztrenner U+2028 und U+2029 lässt
+ * `JSON.stringify` stehen, der Leser (`frontmatterField`) endet an ihnen die Zeile.
+ */
+const jsonLine = (value: string | readonly string[]): string =>
+  JSON.stringify(value).replace(/[\u2028\u2029]/g, (char) => `\\u${char.charCodeAt(0).toString(16)}`)
+
+/** Ein Wert fürs Frontmatter: Listen und Text mit Sonderzeichen als JSON, das YAML ebenso liest; ein Wahrheitswert bloß. */
+function yamlValue(value: string | readonly string[] | boolean): string {
+  if (typeof value === 'boolean') return String(value)
+  if (typeof value !== 'string') return jsonLine(value)
   return /^[\w./-]+$/.test(value) && !/^(true|false|null|yes|no|on|off|~)$/i.test(value) && !/^[\d.]+$/.test(value)
     ? value
-    : JSON.stringify(value)
+    : jsonLine(value)
 }
 
 /**
  * Setzt ein Feld im Frontmatter oder legt es an. Andere Felder bleiben, wie sie sind.
- * `quoted`: Text immer in Anführungszeichen, etwa `epic: "farm"`.
+ * `quoted`: Text immer in Anführungszeichen, etwa `epic: "farm"`. Ein Wahrheitswert steht bloß, etwa `autopilot: true`.
  */
 export function setField(
   markdown: string,
   name: string,
-  value: string | readonly string[],
+  value: string | readonly string[] | boolean,
   options: { quoted?: boolean } = {}
 ): string {
   return edit(markdown, (text) => {
     const { frontmatter, body } = splitMarkdown(text)
-    const line = `${name}: ${options.quoted ? JSON.stringify(value) : yamlValue(value)}`
+    const line = `${name}: ${options.quoted && typeof value !== 'boolean' ? jsonLine(value) : yamlValue(value)}`
     if (frontmatter === undefined) return `---\n${line}\n---\n\n${body}`
     // Auch die `- …`-Zeilen einer Liste darunter.
     const pattern = new RegExp(`^${escapeRegExp(name)}:[^\\n]*(?:\\n[ \\t]*-[ \\t]+[^\\n]*)*`, 'm')
@@ -271,6 +337,10 @@ export function setCriterion(markdown: string, index: number, checked: boolean):
   })
 }
 
+export function setCriterionPlan(markdown: string, index: number, plan: CheckPlan | null): string {
+  return editBody(markdown, (body, head) => head + replacePlan(body, index, plan))
+}
+
 /** Entfernt das Kriterium an der Stelle `index`. */
 export function removeCriterion(markdown: string, index: number): string {
   return edit(markdown, (text) => {
@@ -278,8 +348,8 @@ export function removeCriterion(markdown: string, index: number): string {
     const match = criterionMatches(body)[index]
     if (match?.index === undefined) return text
     // Mit dem Zeilenende dahinter.
-    const end = match.index + match[0].length + (body[match.index + match[0].length] === '\n' ? 1 : 0)
-    return text.slice(0, text.length - body.length) + body.slice(0, match.index) + body.slice(end)
+    const { end } = criterionBlock(body, match)
+    return text.slice(0, text.length - body.length) + body.slice(0, match.index) + body.slice(end + 1)
   })
 }
 
@@ -300,12 +370,12 @@ function commentsHeading(body: string): RegExpExecArray | null {
  * Hängt ein Kriterium an die letzte Checkliste an. Ohne Checkliste entsteht
  * der Abschnitt `heading` vor „## Comments“ oder am Ende.
  */
-export function addCriterion(markdown: string, label: string, heading: string): string {
-  const line = `- [ ] ${label.replace(/\s+/g, ' ').trim()}`
+export function addCriterion(markdown: string, label: string, heading: string, plan?: CheckPlan): string {
+  const line = criterionMarkdown({ label, plan })
   return editBody(markdown, (body, head) => {
     const last = criterionMatches(body).at(-1)
     if (last?.index !== undefined) {
-      const end = last.index + last[0].length
+      const { end } = criterionBlock(body, last)
       return head + body.slice(0, end) + `\n${line}` + body.slice(end)
     }
     const section = `## ${heading}\n\n${line}\n\n`
@@ -333,7 +403,8 @@ export function setStatus(markdown: string, status: string): string {
       const end = found.index + found[0].length
       return head + parts.body.slice(0, found.index) + `${found[1]}${status}` + parts.body.slice(end)
     }
-    const heading = /^#[ \t]+[^\n]*\n/m.exec(parts.body)
+    // Eine Überschrift in einem Code-Block zählt nicht: Dort läse der Leser die Zeile nicht.
+    const heading = /^#[ \t]+[^\n]*\n/m.exec(ticketPart(parts.body))
     const at = heading ? heading.index + heading[0].length : 0
     return head + parts.body.slice(0, at) + `\n**Status:** ${status}\n` + (heading ? '' : '\n') + parts.body.slice(at)
   })
@@ -393,8 +464,15 @@ const LEGACY_SUNSET_REASON = /^(?:\*\*)?Sunset reason:(?:\*\*)?[^\n]*\n?/im
 /**
  * Stellt ein Feature ein (`reason` gesetzt, auch leer) oder belebt es wieder
  * (`undefined`): Status `sunset` oder `active` in `spec.md`, der Grund daneben.
+ * Beim Einstellen fallen die Markierungen (`FEATURE_MARKS`) weg (workflow-board/62):
+ * Wiederbelebt gelten sie erst wieder, wenn jemand sie setzt.
  */
 export function setSunset(markdown: string, reason: string | undefined): string {
+  const next = withSunset(markdown, reason)
+  return reason === undefined ? next : FEATURE_MARKS.reduce(removeField, next)
+}
+
+function withSunset(markdown: string, reason: string | undefined): string {
   const text = reason?.replace(/\s+/g, ' ').trim()
   const next = setStatus(markdown, reason === undefined ? 'active' : 'sunset')
   if (frontmatterField(splitMarkdown(normalize(next)).frontmatter, 'status') !== undefined) {

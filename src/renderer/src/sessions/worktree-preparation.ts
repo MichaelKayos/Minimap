@@ -31,6 +31,7 @@ export function prepareStatusText({ state, phase }: PrepareProgress): string {
 /** Warum „Vorbereiten“ scheiterte, als Satz; bei Kopieren und Befehlen wie im Aufbau einer Session. */
 export function prepareFailureText(failure: PrepareFailure): string {
   const text = m().failures.newSession
+  if (failure.reason === 'denied') return m().failures.common.executionDenied
   if (failure.reason === 'copy') return failure.files ? text.copyFailed(failure.files.join(', ')) : text.ignoredUnknown
   if (failure.reason === 'setup')
     return failure.exitCode === undefined

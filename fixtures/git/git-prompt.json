@@ -1,0 +1,17 @@
+{
+  "comment": "Fragt Git im sichtbaren Terminal etwas (I6)? `output` ist die Ausgabe bis hier, wie node-pty sie liefert (`\\r\\n`). `prompt`: Terminal klappt sofort auf; `partial`: erst nach `PROMPT_QUIET_MS` ohne weitere Ausgabe; `none`: nichts.",
+  "cases": [
+    { "name": "Benutzername über HTTPS (aufgezeichnet, Git 2.48)", "output": "Username for 'https://github.com': ", "expected": "prompt" },
+    { "name": "Passwort über HTTPS", "output": "Username for 'https://github.com': me\r\nPassword for 'https://me@github.com': ", "expected": "prompt" },
+    { "name": "Passwort, deutsch übersetzt", "output": "Passwort für 'https://me@example.org': ", "expected": "prompt" },
+    { "name": "Passphrase von ssh", "output": "Enter passphrase for key '/Users/me/.ssh/id_ed25519': ", "expected": "prompt" },
+    { "name": "Host-Schlüssel von ssh", "output": "The authenticity of host 'github.com (140.82.121.4)' can't be established.\r\nED25519 key fingerprint is SHA256:+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU.\r\nAre you sure you want to continue connecting (yes/no/[fingerprint])? ", "expected": "prompt" },
+    { "name": "PIN eines Sicherheitsschlüssels", "output": "Enter PIN for ED25519-SK key /Users/me/.ssh/id_ed25519_sk: ", "expected": "prompt" },
+    { "name": "Farbe vor der Abfrage zählt nicht", "output": "\u001b[1mUsername for 'https://example.org':\u001b[0m ", "expected": "prompt" },
+    { "name": "Fortschritt endet auf \\r", "output": "Receiving objects:  45% (450/1000)\r", "expected": "none" },
+    { "name": "fertige Zeilen", "output": "From github.com:a/b\r\n * branch            main       -> FETCH_HEAD\r\n", "expected": "none" },
+    { "name": "nichts", "output": "", "expected": "none" },
+    { "name": "unbekannte angefangene Zeile", "output": "Bitte Code vom Gerät eingeben > ", "expected": "partial" },
+    { "name": "Zeile mit Wort Token, aber beendet", "output": "remote: token accepted\r\n", "expected": "none" }
+  ]
+}

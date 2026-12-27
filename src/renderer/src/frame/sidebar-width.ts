@@ -13,6 +13,13 @@ const STEP = 16
 const BIG_STEP = 64
 /** Abstand zum Fensterrand, wenn die Seitenleiste als Schublade über dem Inhalt liegt. */
 const DRAWER_MARGIN = 24
+/**
+ * Das Ribbon eingeklappt und ausgeklappt (`AppRibbon.vue`, Entscheidung 5). Die Umgebung gibt
+ * beide als `--ribbon-width` und `--ribbon-open-width` an ihr CSS (`use-sidebar-drawer.ts`); im
+ * schmalen Fenster steht es eingeklappt links neben der Schublade (app-rahmen/68).
+ */
+export const RIBBON_WIDTH = 44
+export const RIBBON_OPEN_WIDTH = 176
 
 /** Höchstens die Hälfte des Fensters, nie mehr als 480 und nie unter dem Mindestwert. */
 export function maxWidthFor(windowWidth: number): number {
@@ -30,26 +37,31 @@ export function stepWidth(
   key: string,
   shift: boolean,
   windowWidth: number,
-  { side = 'left', max = maxWidthFor(windowWidth) }: { side?: 'left' | 'right'; max?: number } = {}
+  {
+    side = 'left',
+    max = maxWidthFor(windowWidth),
+    min = MIN_WIDTH,
+    reset = DEFAULT_WIDTH
+  }: { side?: 'left' | 'right'; max?: number; min?: number; reset?: number } = {}
 ): number | undefined {
   const step = (shift ? BIG_STEP : STEP) * (side === 'right' ? -1 : 1)
   switch (key) {
     case 'ArrowLeft':
-      return Math.min(max, Math.max(MIN_WIDTH, current - step))
+      return Math.min(max, Math.max(min, current - step))
     case 'ArrowRight':
-      return Math.min(max, Math.max(MIN_WIDTH, current + step))
+      return Math.min(max, Math.max(min, current + step))
     case 'Home':
-      return MIN_WIDTH
+      return min
     case 'End':
       return max
     case 'Enter':
-      return DEFAULT_WIDTH
+      return reset
     default:
       return undefined
   }
 }
 
-/** Als Schublade in einem schmalen Fenster: gemerkte Breite, aber mit Rand zum Fensterrand. */
+/** Als Schublade in einem schmalen Fenster: gemerkte Breite, rechts vom Ribbon und mit Rand zum Fensterrand. */
 export function drawerWidth(stored: number, windowWidth: number): number {
-  return Math.min(stored, windowWidth - DRAWER_MARGIN)
+  return Math.min(stored, windowWidth - RIBBON_WIDTH - DRAWER_MARGIN)
 }

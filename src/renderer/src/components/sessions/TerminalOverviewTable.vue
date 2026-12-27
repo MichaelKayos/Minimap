@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, useTemplateRef } from 'vue'
-import { useItemDetail } from '../../composables/use-item-detail'
+import { useShowAlone } from '../../composables/use-show-alone'
 import { useMessages } from '../../composables/use-i18n'
 import { useSidebarDragSource } from '../../composables/use-sidebar-drag-source'
 import { useDialogsStore } from '../../stores/dialogs'
@@ -16,7 +16,7 @@ const t = useMessages()
 const words = computed(() => t.value.environment.view.sessionsLayout)
 const shells = useShellsStore()
 const dialogs = useDialogsStore()
-const { focus } = useItemDetail()
+const { focus } = useShowAlone()
 const table = useTemplateRef('table')
 const menu = useTemplateRef('menu')
 const sidebarDrag = useSidebarDragSource()
@@ -98,7 +98,7 @@ function showMenu(event: MouseEvent, id: string): void {
           <td class="actions">
             <div class="row-actions">
               <button
-                v-if="shell.state === 'ended'"
+                v-if="shell.state === 'ended' && !shell.agent"
                 type="button"
                 class="icon-button"
                 :aria-label="words.terminalAction(shellReopenLabel(shell), title)"

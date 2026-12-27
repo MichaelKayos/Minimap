@@ -1,5 +1,8 @@
 /** Die Session-Vorlagen im Bereich Workflow (`workflow.ts`, session-templates/03): Eingaben und Ergebnisse. */
 import * as v from 'valibot'
+import { agentProviderIdSchema } from '../agent-provider'
+import { sessionModelSchema } from '../new-session'
+import { templateAgent } from '../workflow/template-agent'
 import {
   isTemplateId,
   MAX_TEMPLATE_DESCRIPTION,
@@ -7,6 +10,7 @@ import {
   MAX_TEMPLATE_NAME,
   MAX_TEMPLATE_PROMPT,
   templateEntries,
+  templateOrigins,
   type SeedEntry,
   type SessionTemplate,
   type TemplateContent,
@@ -30,19 +34,26 @@ export const templateContent = schemaOf<TemplateContent>()(
     defaults: templateEntryList,
     /** Fehlt: `sessionTarget` der Konfiguration; `''`: Das Ticket bleibt stehen. */
     target: v.optional(columnId),
+    provider: v.optional(agentProviderIdSchema),
+    model: v.optional(sessionModelSchema),
+    agent: v.optional(templateAgent),
     prompt: text(MAX_TEMPLATE_PROMPT)
   })
 )
 
-const sessionTemplate = schemaOf<SessionTemplate>()(
+/** Eine Session-Vorlage, wie die Listen sie tragen; auch für den Start über die API v1 (erweiterungen/09). */
+export const sessionTemplate = schemaOf<SessionTemplate>()(
   v.object({
     id: v.string(),
-    origin: v.picklist(['repo', 'local', 'builtin']),
+    origin: v.picklist(templateOrigins),
     name: v.string(),
     description: v.string(),
     entries: v.array(v.picklist(templateEntries)),
     defaults: v.array(v.picklist(templateEntries)),
     target: v.optional(v.string()),
+    provider: v.optional(agentProviderIdSchema),
+    model: v.optional(sessionModelSchema),
+    agent: v.optional(templateAgent),
     prompt: v.string(),
     hash: v.optional(v.string())
   })

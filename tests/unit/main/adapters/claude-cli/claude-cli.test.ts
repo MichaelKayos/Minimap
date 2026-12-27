@@ -3,8 +3,10 @@ import { join } from 'node:path'
 import { stripVTControlCharacters as nodeStrip } from 'node:util'
 import { describe, expect, it, vi } from 'vitest'
 import { stripVTControlCharacters } from '@src/shared/terminal/vt-control'
-import { attachCommand, checkedAttachId, claudeCli } from '@src/main/adapters/claude-cli'
+import { checkedAttachId, claudeCli } from '@src/main/adapters/claude-cli'
 import { sid } from '@tests/fakes/session-id'
+import { cliCallsOn, terminalCommand } from '@tests/fakes/cli-calls'
+import { attachCall } from '@src/shared/claude/claude-cli'
 
 describe('Fehler von claude agents (A15)', () => {
   it('nennt Befehl und Code, nicht die Ausgabe des Prozesses', async () => {
@@ -13,7 +15,7 @@ describe('Fehler von claude agents (A15)', () => {
       stderr: 'Token abc123 abgelaufen',
       exitCode: 3
     }))
-    const error: unknown = await claudeCli({ runClaude })
+    const error: unknown = await claudeCli(cliCallsOn({ runClaude }))
       .listAgents()
       .catch((caught: unknown) => caught)
     expect(String(error)).toContain('„claude agents --json“ ist gescheitert (Exit-Code 3).')
@@ -31,24 +33,28 @@ describe('Kurze IDs', () => {
     )
   })
 
-  it('prüft die ID auch vor `stop`, `rm` und `attach`', async () => {
+  it('prüft die ID auch vor `stop` und `rm`', async () => {
     const runClaude = vi.fn(async () => ({ stdout: '', stderr: '', exitCode: 0 }))
-    const cli = claudeCli({ runClaude })
+    const cli = claudeCli(cliCallsOn({ runClaude }))
     const unchecked = 'x y' as Parameters<typeof cli.stop>[0]
     await expect(cli.stop(unchecked)).rejects.toThrow('Unerwartete ID')
     await expect(cli.remove(unchecked)).rejects.toThrow('Unerwartete ID')
-    expect(() => attachCommand({ claudeTerminal: vi.fn() }, unchecked)).toThrow('Unerwartete ID')
     expect(runClaude).not.toHaveBeenCalled()
   })
 
   it('ruft `stop`, `rm` und `attach` mit der geprüften ID', async () => {
     const runClaude = vi.fn(async (_args: readonly string[]) => ({ stdout: '', stderr: '', exitCode: 0 }))
-    const claudeTerminal = vi.fn()
-    const cli = claudeCli({ runClaude })
+    const claudeTerminal = vi.fn((args: readonly string[]) => ({
+      file: 'claude',
+      args: [...args],
+      env: {},
+      startMarker: null
+    }))
+    const cli = claudeCli(cliCallsOn({ runClaude }))
     const attachId = checkedAttachId('0b2bcfa8')
     await cli.stop(attachId)
     await cli.remove(attachId)
-    attachCommand({ claudeTerminal }, attachId)
+    await terminalCommand(cliCallsOn({ claudeTerminal }), attachCall(attachId))
     expect(runClaude.mock.calls.map(([args]) => args)).toEqual([
       ['stop', '0b2bcfa8'],
       ['rm', '0b2bcfa8']
@@ -107,7 +113,7 @@ describe('Steuerfolgen wie node:util', () => {
 describe('Start mit den Variablen des Worktrees (worktree-management/07)', () => {
   it('reicht sie an runClaude, ohne sie nicht', async () => {
     const runClaude = vi.fn(async () => ({ stdout: 'backgrounded · e122b841', stderr: '', exitCode: 0 }))
-    const cli = claudeCli({ runClaude })
+    const cli = claudeCli(cliCallsOn({ runClaude }))
     await cli.startInBackground({ folder: '' }, '/w', { MINIMAP_WORKTREE: '07-x' })
     expect(runClaude).toHaveBeenLastCalledWith(['--bg'], { cwd: '/w', timing: 'bg', env: { MINIMAP_WORKTREE: '07-x' } })
     await cli.startInBackground({ folder: '' }, '/w')
@@ -116,7 +122,7 @@ describe('Start mit den Variablen des Worktrees (worktree-management/07)', () =>
 
   it('auch beim Fortsetzen einer Session im Worktree', async () => {
     const runClaude = vi.fn(async () => ({ stdout: 'backgrounded · e122b841', stderr: '', exitCode: 0 }))
-    const cli = claudeCli({ runClaude })
+    const cli = claudeCli(cliCallsOn({ runClaude }))
     await cli.resumeInBackground(sid('s1'), '/w', { MINIMAP_PORT_BASE: '41020' })
     expect(runClaude).toHaveBeenLastCalledWith(['--bg', '--resume', 's1'], {
       cwd: '/w',
@@ -125,5 +131,25 @@ describe('Start mit den Variablen des Worktrees (worktree-management/07)', () =>
     })
     await cli.resumeInBackground(sid('s1'), '/w')
     expect(runClaude).toHaveBeenLastCalledWith(['--bg', '--resume', 's1'], { cwd: '/w', timing: 'bg' })
+  })
+})
+
+describe('Startprompt über den Schutzsatz (cli-aufrufe/20)', () => {
+  it('startet nicht, wenn der Prompt über der Grenze liegt, und nennt die Überlänge', async () => {
+    const runClaude = vi.fn(async () => ({ stdout: 'backgrounded · e122b841', stderr: '', exitCode: 0 }))
+    const cli = claudeCli(cliCallsOn({ runClaude }))
+    const result = await cli.startInBackground({ folder: '', prompt: 'a '.repeat(50_000) + 'b' }, '/w')
+    expect(result).toEqual({
+      ok: false,
+      failure: { kind: 'too-large', message: 'Der Startprompt ist zu lang. Kürze ihn und starte erneut.' }
+    })
+    expect(runClaude).not.toHaveBeenCalled()
+  })
+
+  it('entfernt Steuerzeichen und schützt ein einzelnes Wort', async () => {
+    const runClaude = vi.fn(async () => ({ stdout: 'backgrounded · e122b841', stderr: '', exitCode: 0 }))
+    const cli = claudeCli(cliCallsOn({ runClaude }))
+    await cli.startInBackground({ folder: '', prompt: '\u001bupdate\0' }, '/w')
+    expect(runClaude).toHaveBeenLastCalledWith(['--bg', '--', 'update '], { cwd: '/w', timing: 'bg' })
   })
 })

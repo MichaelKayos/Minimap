@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
-import { toggled, type BacklogSection } from '../../../shared/workflow/backlog'
+import { toggled } from '../../../shared/workflow/backlog'
+import type { BacklogSection } from '../../../shared/workflow/backlog-sections'
 import { useSettingsStore } from './settings'
 
 /**
@@ -25,5 +26,7 @@ export const useBacklogSectionsStore = defineStore('backlog-sections', () => {
     else settings.set('backlogCollapsed', { ...settings.values.backlogCollapsed, [environment]: next })
   }
 
-  return { collapsedOf, toggle }
+  const reviewPosition = ref<{ path: string; top: number }>()
+  const reviewExpanded = ref(false)
+  return { collapsedOf, toggle, reviewPosition, reviewExpanded }
 })

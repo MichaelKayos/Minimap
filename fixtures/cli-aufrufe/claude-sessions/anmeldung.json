@@ -1,0 +1,12 @@
+[
+  {
+    "launcher": "run",
+    "args": [
+      "auth",
+      "status",
+      "--json"
+    ],
+    "env": {},
+    "cwd": null
+  }
+]

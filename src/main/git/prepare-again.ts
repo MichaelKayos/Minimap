@@ -35,6 +35,8 @@ interface PrepareAgainParts {
 
 /** Wohin „Vorbereiten“ berichtet: den Schritt, die gerade zugelassenen Befehle (Q34) und das Signal von „Abbrechen“. */
 interface PrepareAgainReport {
+  permitted?: ((folder: string) => boolean) | undefined
+  branch?: string | undefined
   phase(step: 'copying' | 'setup'): void
   approved?: readonly string[] | undefined
   signal?: AbortSignal | undefined
@@ -46,6 +48,9 @@ export function createPrepareAgain({ worktrees, prepare, files, platform }: Prep
   /** Die Worktrees, deren Vorbereitung gerade läuft, als Schlüssel. */
   const running = new Set<string>()
 
+  const held = async (environmentPath: string, path: string, activity: WorktreeActivity): Promise<boolean> =>
+    heldAtAll(await holdsIn(environmentPath, activity, platform)(path))
+
   /** Warum nicht, frisch gelesen; `undefined`: Es darf. */
   async function refusal(
     environmentPath: string,
@@ -55,31 +60,36 @@ export function createPrepareAgain({ worktrees, prepare, files, platform }: Prep
     if (!worktrees.rootsOf(environmentPath).includes(path)) return 'unknown'
     if ((await files.kind(path)) !== 'directory') return 'missing'
     if (worktrees.isPrepared(environmentPath, path)) return 'prepared'
-    return heldAtAll(await holdsIn(environmentPath, activity, platform)(path)) ? 'held' : undefined
+    return (await held(environmentPath, path, activity)) ? 'held' : undefined
   }
 
   return {
     /** Läuft gerade die Vorbereitung des Worktrees `path`? Dann hält sie ihn wie ein Start (worktree-management/20). */
     isPreparing: (path: string): boolean => running.has(folderKey(path, platform)),
+    held,
     /** Bereitet den Worktree `path` der Umgebung vor; `activity` sagt, was ihn hält. */
     async run(
       environmentPath: string,
       path: string,
       activity: WorktreeActivity,
-      { phase, approved, signal }: PrepareAgainReport
+      { phase, approved, signal, permitted, branch }: PrepareAgainReport
     ): Promise<PrepareAgainAnswer> {
       const key = folderKey(path, platform)
       if (running.has(key)) return { ok: false, reason: 'busy' }
       running.add(key)
       try {
         const refused = await refusal(environmentPath, path, activity)
-        if (refused) return { ok: false, reason: refused }
+        if (refused && refused !== 'prepared') return { ok: false, reason: refused }
         const worktree = await worktrees.agentWorktreeOf(environmentPath, path)
+        if (permitted && !permitted(path)) return { ok: false, reason: 'denied' }
+        if (branch && branch !== worktree.branch) return { ok: false, reason: 'unknown' }
+        if (refused) return { ok: false, reason: refused }
         const prepared = await prepare(environmentPath, path, worktree, {
           phase,
           // Die Ausgabe der Befehle zeigt nur der Aufbau einer Session.
           output: () => {},
           approved,
+          permitted,
           signal
         })
         if (prepared.ok) worktrees.markPrepared(environmentPath, path, true)

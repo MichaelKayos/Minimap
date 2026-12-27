@@ -10,7 +10,7 @@ import AppSearch from '@src/renderer/src/components/search/AppSearch.vue'
 import { useDialogsStore } from '@src/renderer/src/stores/dialogs'
 import { useEnvironmentStore } from '@src/renderer/src/stores/environment'
 import { useStartupStore } from '@src/renderer/src/stores/startup'
-import { useViewStore } from '@src/renderer/src/stores/view'
+import { useViewOpenStore } from '@src/renderer/src/stores/view-open'
 
 function mountText() {
   const pinia = createPinia()
@@ -71,7 +71,7 @@ describe('Reiter „Text“ der Suche (suche/06)', () => {
 
   it('Enter öffnet die Datei an Zeile und Spalte; eine neue Eingabe beendet die alte Suche', async () => {
     const mounted = mountText()
-    const showFile = vi.spyOn(useViewStore(), 'showFile').mockResolvedValue()
+    const showFile = vi.spyOn(useViewOpenStore(), 'showFile').mockResolvedValue(true)
     const searchId = await search(mounted, 'suche')
     await search(mounted, 'suchen')
     expect(mounted.api.search.textStop).toHaveBeenCalled()

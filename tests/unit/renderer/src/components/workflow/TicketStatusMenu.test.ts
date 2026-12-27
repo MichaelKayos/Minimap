@@ -109,7 +109,7 @@ describe('TicketStatusMenu', () => {
   })
 })
 
-describe('TicketStatusMenu ohne CSS Anchor Positioning (technik/145)', () => {
+describe('TicketStatusMenu ohne CSS Anchor Positioning (user-interface/08)', () => {
   it('setzt das Menü in px unter den Knopf', async () => {
     vi.stubGlobal('CSS', { supports: () => false })
     vi.stubGlobal('innerHeight', 600)

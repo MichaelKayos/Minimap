@@ -1,5 +1,5 @@
 import type { AppRouter } from '../sender'
-import type { Page } from '../../ports/page'
+import type { Connection } from '../../ports/connection'
 import type { WindowRegistry } from '../../ports/window-registry'
 import type { EnvironmentFiles } from '../../ports/environment-files'
 import { copyArtifact, previewArtifact, type InboxCoordinator } from '../../agent-inbox'
@@ -11,10 +11,10 @@ interface Parts {
   inboxCoordinator?: InboxCoordinator | undefined
 }
 export function routeInboxArtifacts(router: AppRouter, parts: Parts) {
-  function work(page: Page) {
+  function work(page: Connection) {
     const context = parts.registry.environmentOf(page)?.path
     if (!context || !parts.inboxCoordinator) return
-    const live = () => !page.isDestroyed() && parts.registry.environmentOf(page)?.path === context
+    const live = () => !page.isClosed() && parts.registry.environmentOf(page)?.path === context
     return { context, coordinator: parts.inboxCoordinator, files: parts.files, live }
   }
   const unavailable = { reason: 'unavailable' } as const

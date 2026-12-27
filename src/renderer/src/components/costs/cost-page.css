@@ -1,0 +1,242 @@
+/*
+ * Gemeinsame Teile der Kostenseiten (kosten/06, 07): Abschnitte mit Überschrift und leisem
+ * Zusatz, Tabellen im Rahmen wie im Klick-Dummy, ruhige Hinweise. Beträge und Balken bleiben
+ * neutral (DESIGN.md, „The Colour Is State Rule“).
+ */
+.cost-section {
+  margin-bottom: 28px;
+}
+
+.cost-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin-bottom: 10px;
+}
+
+.cost-section-head h2 {
+  margin: 0;
+  font-size: var(--text-l);
+  font-weight: 700;
+}
+
+.cost-section-head .muted {
+  color: var(--muted);
+  font-size: var(--text-s);
+}
+
+.cost-rows {
+  display: grid;
+  gap: 8px;
+}
+
+.cost-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: var(--text-m);
+  background: var(--inset);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-l);
+}
+
+.cost-table thead th {
+  padding: 8px 12px;
+  color: var(--muted);
+  font-size: var(--text-s);
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+  background: var(--sidebar);
+  border-bottom: 1px solid var(--line);
+}
+
+.cost-table thead th.end {
+  text-align: right;
+}
+
+.cost-table thead th:first-child {
+  border-top-left-radius: var(--radius-l);
+}
+
+.cost-table thead th:last-child {
+  border-top-right-radius: var(--radius-l);
+}
+
+.cost-table td {
+  padding: 9px 12px;
+  vertical-align: middle;
+  border-bottom: 1px solid var(--line);
+}
+
+.cost-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.cost-table .end {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.cost-table .narrow {
+  width: 1%;
+  white-space: nowrap;
+}
+
+.cost-table .share {
+  width: 120px;
+}
+
+/* Der Titel einer Session bricht nur zwischen Wörtern; schmal rollt die Tabelle selbst, nicht die Seite. */
+.cost-table .title {
+  min-width: 8rem;
+}
+
+.cost-table .runtime {
+  white-space: normal;
+}
+
+.cost-table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+/* Schmal brechen Köpfe und Beginn um, der Anteil an Sessions zeigt nur die Zahl: So passt die Tabelle meist ohne Rollen. */
+.costs-page > .body {
+  container: cost-page / inline-size;
+}
+
+@container cost-page (max-width: 760px) {
+  .cost-table thead th,
+  .cost-table thead .sort,
+  .cost-table .start {
+    white-space: normal;
+  }
+
+  .cost-table thead .sort {
+    display: inline;
+    text-align: inherit;
+  }
+
+  .cost-sessions .share {
+    width: auto;
+  }
+
+  .cost-sessions .share-cell {
+    grid-template-columns: auto;
+  }
+
+  .cost-sessions .share-cell .cost-bar {
+    display: none;
+  }
+}
+
+/* „Ohne Ticket“: Der Anteil zeigt nur die Zahl, damit „Mit Ticket verknüpfen“ je Zeile Platz hat. */
+.cost-sessions.linking .share {
+  width: auto;
+}
+
+.cost-sessions.linking .share-cell {
+  grid-template-columns: auto;
+}
+
+.cost-sessions.linking .share-cell .cost-bar {
+  display: none;
+}
+
+/* Schmal zeigt „Mit Ticket verknüpfen“ nur das Zeichen; der Name bleibt Name des Knopfs und Tooltip. */
+@container cost-page (max-width: 860px) {
+  .cost-sessions .link-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .cost-sessions.linking .title {
+    min-width: 6rem;
+  }
+}
+
+.cost-table .share-cell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: var(--text-s);
+}
+
+.cost-table tfoot td {
+  padding: 9px 12px;
+  font-weight: 600;
+  background: var(--sidebar);
+  border-top: 1px solid var(--line);
+}
+
+.cost-table tfoot tr td:first-child {
+  border-bottom-left-radius: var(--radius-l);
+}
+
+.cost-table tfoot tr td:last-child {
+  border-bottom-right-radius: var(--radius-l);
+}
+
+.cost-table .mono {
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: var(--text-s);
+}
+
+.cost-notes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  margin-top: 3px;
+}
+
+.cost-note {
+  color: var(--muted);
+  font-size: var(--text-s);
+}
+
+.cost-footnote {
+  max-width: 80ch;
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: var(--text-s);
+}
+
+/* „Preis eintragen“ unter einer Summe und in der Tabelle nach Modell. */
+.enter-price {
+  padding: 0;
+  color: var(--accent);
+  font: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: var(--line-accent);
+  text-underline-offset: 3px;
+}
+
+.enter-price:hover {
+  text-decoration-color: currentColor;
+}
+
+/* Tabellen nebeneinander, etwa die Aufschlüsselungen. */
+.cost-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 24px;
+}
+
+.cost-columns h3 {
+  margin: 0 0 10px;
+  font-size: var(--text-m);
+  font-weight: 700;
+}

@@ -18,18 +18,24 @@ const t = useMessages()
 const view = computed(() => resumeView(props.session, terminals.resuming))
 const resuming = computed(() => view.value.resuming)
 const shown = computed(() => view.value.shown)
+/** In schmalen Kopfzeilen steht nur das Zeichen da; der Name bleibt fürs Vorlesen. */
+const label = computed(() =>
+  resuming.value ? t.value.sessionDialogs.resume.resuming : t.value.sessionDialogs.resume.resume
+)
 </script>
 
 <template>
   <button
     v-if="session && shown"
     type="button"
-    class="button"
-    :disabled="resuming || !!startup.sessionBlock"
-    :title="startup.sessionBlockText"
+    class="button resume"
+    :disabled="resuming || (session.kind !== 'native' && !!startup.sessionBlock)"
+    :title="session.kind === 'native' ? undefined : startup.sessionBlockText"
+    :aria-label="label"
     @click="terminals.resume(session.id)"
   >
-    <AppIcon v-if="!resuming" name="play" />
-    {{ resuming ? t.sessionDialogs.resume.resuming : t.sessionDialogs.resume.resume }}
+    <span v-if="resuming" class="spinner small" aria-hidden="true"></span>
+    <AppIcon v-else name="play" />
+    <span class="resume-label">{{ label }}</span>
   </button>
 </template>

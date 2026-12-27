@@ -1,0 +1,824 @@
+{
+  "cli": "codex-cli 0.175.0",
+  "platform": "win32-x64",
+  "node": "v24.20.0",
+  "evidence": [
+    {
+      "step": "localServer (echte Erkennung)",
+      "ms": 2605,
+      "value": {
+        "version": "0.175.0",
+        "approval": true,
+        "verified": true,
+        "workspace": false
+      }
+    },
+    {
+      "step": "1 open (thread/start mit config)",
+      "ms": 8523,
+      "value": {
+        "openMs": 2982,
+        "configKeys": [
+          "mcp_servers"
+        ],
+        "serverEntryKeys": [
+          "command",
+          "args",
+          "env",
+          "cwd",
+          "default_tools_approval_mode",
+          "tools"
+        ],
+        "startReplyEchoesConfig": false,
+        "startReplyHasToken": false,
+        "thread": {
+          "approvalPolicy": "never",
+          "sandbox": {
+            "type": "readOnly",
+            "networkAccess": false
+          }
+        },
+        "statusSent": {
+          "threadId": "01a2946f-7b3f-7f63-b54f-09d52d053810",
+          "serverName": "minimap-interactions",
+          "detail": "toolsAndAuthOnly"
+        },
+        "statusReply": {
+          "resultKeys": [
+            "data",
+            "nextCursor"
+          ],
+          "servers": [
+            {
+              "name": "minimap-interactions",
+              "runtimeStatus": "connected",
+              "toolsType": "object",
+              "tools": [
+                "list_interactions",
+                "get_response",
+                "create_interaction",
+                "get_capabilities",
+                "create_from_template",
+                "wait_for_response",
+                "get_template",
+                "update_interaction",
+                "list_templates",
+                "get_docs",
+                "close_interaction",
+                "get_state"
+              ]
+            }
+          ]
+        },
+        "support": "confirmed",
+        "processes": {
+          "codex": [
+            42052
+          ],
+          "servers": [
+            {
+              "pid": 18980,
+              "parent": 42052,
+              "underCodex": true
+            }
+          ]
+        },
+        "methods": [
+          "initialize",
+          "initialized",
+          "model/list",
+          "thread/start",
+          "mcpServerStatus/list"
+        ]
+      }
+    },
+    {
+      "step": "2a get_capabilities",
+      "ms": 8561,
+      "value": {
+        "isError": false,
+        "keys": [
+          "contract",
+          "docs",
+          "server",
+          "tools",
+          "purposes",
+          "modes",
+          "levels",
+          "contentTypes",
+          "closeReasons",
+          "limits"
+        ]
+      }
+    },
+    {
+      "step": "2 Quick",
+      "ms": 8770,
+      "value": {
+        "ms": 198,
+        "owner": {
+          "environmentId": "<BASE>\\t25-repo\\minimap-zwei-sessions-noG2s6\\eins",
+          "workdir": "<BASE>\\t25-repo\\minimap-zwei-sessions-noG2s6\\eins",
+          "principal": "codex",
+          "sessionId": "cccccccc-2525-4525-8525-252525252525"
+        },
+        "sent": {
+          "kind": "answer",
+          "optionId": "pilot",
+          "delivery": "stored"
+        },
+        "answered": {
+          "state": "answered",
+          "cursor": 1,
+          "event": {
+            "contract": 1,
+            "interactionId": "i4581b8a474ae449484d95463bb58af30",
+            "version": 1,
+            "sequence": 1,
+            "eventId": "antwort-25-quick",
+            "kind": "answer",
+            "payload": {
+              "optionId": "pilot"
+            }
+          }
+        },
+        "payloadKey": "optionId",
+        "jobsBeforeAck": [
+          {
+            "job": {
+              "interactionId": "i4581b8a474ae449484d95463bb58af30",
+              "eventId": "antwort-25-quick",
+              "sequence": 1,
+              "recipient": "codex:cccccccc-2525-4525-8525-252525252525",
+              "state": "stored",
+              "attempts": 1,
+              "storedAt": 1797786668175,
+              "lastAttemptAt": 1797786668226
+            },
+            "event": {
+              "contract": 1,
+              "interactionId": "i4581b8a474ae449484d95463bb58af30",
+              "version": 1,
+              "sequence": 1,
+              "eventId": "antwort-25-quick",
+              "kind": "answer",
+              "payload": {
+                "optionId": "pilot"
+              }
+            }
+          }
+        ],
+        "ack": {
+          "acknowledged": 1,
+          "events": [
+            {
+              "contract": 1,
+              "interactionId": "i4581b8a474ae449484d95463bb58af30",
+              "version": 1,
+              "sequence": 1,
+              "eventId": "antwort-25-quick",
+              "kind": "answer",
+              "payload": {
+                "optionId": "pilot"
+              }
+            }
+          ]
+        },
+        "jobsAfterAck": []
+      }
+    },
+    {
+      "step": "2 Custom",
+      "ms": 8934,
+      "value": {
+        "ms": 148,
+        "owner": {
+          "environmentId": "<BASE>\\t25-repo\\minimap-zwei-sessions-noG2s6\\eins",
+          "workdir": "<BASE>\\t25-repo\\minimap-zwei-sessions-noG2s6\\eins",
+          "principal": "codex",
+          "sessionId": "cccccccc-2525-4525-8525-252525252525"
+        },
+        "sent": {
+          "kind": "answer",
+          "optionId": "side",
+          "delivery": "stored"
+        },
+        "answered": {
+          "state": "answered",
+          "cursor": 1,
+          "event": {
+            "contract": 1,
+            "interactionId": "id71711844c8f40b4a65bbe99dd595ac5",
+            "version": 1,
+            "sequence": 1,
+            "eventId": "antwort-25-custom",
+            "kind": "answer",
+            "payload": {
+              "layout": "side"
+            }
+          }
+        },
+        "payloadKey": "layout",
+        "jobsBeforeAck": [
+          {
+            "job": {
+              "interactionId": "id71711844c8f40b4a65bbe99dd595ac5",
+              "eventId": "antwort-25-custom",
+              "sequence": 1,
+              "recipient": "codex:cccccccc-2525-4525-8525-252525252525",
+              "state": "stored",
+              "attempts": 1,
+              "storedAt": 1797786668357,
+              "lastAttemptAt": 1797786668383
+            },
+            "event": {
+              "contract": 1,
+              "interactionId": "id71711844c8f40b4a65bbe99dd595ac5",
+              "version": 1,
+              "sequence": 1,
+              "eventId": "antwort-25-custom",
+              "kind": "answer",
+              "payload": {
+                "layout": "side"
+              }
+            }
+          }
+        ],
+        "ack": {
+          "acknowledged": 1,
+          "events": [
+            {
+              "contract": 1,
+              "interactionId": "id71711844c8f40b4a65bbe99dd595ac5",
+              "version": 1,
+              "sequence": 1,
+              "eventId": "antwort-25-custom",
+              "kind": "answer",
+              "payload": {
+                "layout": "side"
+              }
+            }
+          ]
+        },
+        "jobsAfterAck": []
+      }
+    },
+    {
+      "step": "3 Abrufweg",
+      "ms": 10591,
+      "value": {
+        "pending": {
+          "state": "pending",
+          "cursor": 0
+        },
+        "stored": {
+          "kind": "answer",
+          "optionId": "top",
+          "delivery": "stored"
+        },
+        "adapterMethodsAfterAnswer": [],
+        "notificationsAfterAnswer": [
+          null,
+          "thread/started",
+          "mcpServer/startupStatus/updated",
+          "mcpServer/startupStatus/updated",
+          null
+        ],
+        "pulled": {
+          "acknowledged": 1,
+          "events": [
+            {
+              "contract": 1,
+              "interactionId": "i369eb574dc404af3ad02e8ec4fc415c5",
+              "version": 1,
+              "sequence": 1,
+              "eventId": "spaet-25",
+              "kind": "answer",
+              "payload": {
+                "layout": "top"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "step": "4 Modellzug",
+      "ms": 12009,
+      "value": {
+        "started": {
+          "value": true
+        },
+        "events": [
+          {
+            "kind": "started"
+          },
+          {
+            "kind": "failed",
+            "reason": "expired"
+          }
+        ],
+        "serverRequests": []
+      }
+    },
+    {
+      "step": "5 zweiter Schreiber",
+      "ms": 17482,
+      "value": {
+        "busy": {
+          "reason": "busy"
+        },
+        "newGrants": 0,
+        "resumeSent": false,
+        "processes": {
+          "codex": [
+            42052
+          ],
+          "servers": [
+            {
+              "pid": 18980,
+              "parent": 42052,
+              "underCodex": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "step": "6 resume mit config",
+      "ms": 28105,
+      "value": {
+        "afterClose": {
+          "codex": [],
+          "servers": []
+        },
+        "resumed": {
+          "threadId": true
+        },
+        "resumeMs": 2974,
+        "newToken": true,
+        "resumeSentConfig": true,
+        "statusReply": {
+          "resultKeys": [
+            "data",
+            "nextCursor"
+          ],
+          "servers": [
+            {
+              "name": "minimap-interactions",
+              "runtimeStatus": "connected",
+              "toolsType": "object",
+              "tools": [
+                "get_state",
+                "list_templates",
+                "update_interaction",
+                "create_interaction",
+                "get_capabilities",
+                "get_response",
+                "get_template",
+                "wait_for_response",
+                "close_interaction",
+                "create_from_template",
+                "get_docs",
+                "list_interactions"
+              ]
+            }
+          ]
+        },
+        "support": "confirmed",
+        "toolAfterResume": {
+          "isError": false
+        },
+        "processes": {
+          "codex": [
+            14856
+          ],
+          "servers": [
+            {
+              "pid": 36800,
+              "parent": 14856,
+              "underCodex": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "step": "7 Status ohne serverName",
+      "ms": 33526,
+      "value": {
+        "reply": {
+          "resultKeys": [
+            "data",
+            "nextCursor"
+          ],
+          "servers": [
+            {
+              "name": "minimap-interactions",
+              "runtimeStatus": "connected",
+              "toolsType": "object",
+              "tools": [
+                "create_from_template",
+                "close_interaction",
+                "get_capabilities",
+                "get_state",
+                "list_templates",
+                "get_response",
+                "update_interaction",
+                "create_interaction",
+                "get_template",
+                "wait_for_response",
+                "get_docs",
+                "list_interactions"
+              ]
+            }
+          ]
+        },
+        "processes": {
+          "codex": [
+            14856
+          ],
+          "servers": [
+            {
+              "pid": 36800,
+              "parent": 14856,
+              "underCodex": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "step": "8 roh mit cwd",
+      "ms": 41138,
+      "value": {
+        "startMs": 916,
+        "namedMs": 1540,
+        "named": {
+          "resultKeys": [
+            "data",
+            "nextCursor"
+          ],
+          "servers": [
+            {
+              "name": "minimap-interactions",
+              "runtimeStatus": "connected",
+              "toolsType": "object",
+              "tools": [
+                "get_capabilities",
+                "create_interaction",
+                "get_template",
+                "list_interactions",
+                "close_interaction",
+                "list_templates",
+                "wait_for_response",
+                "get_state",
+                "update_interaction",
+                "create_from_template",
+                "get_response",
+                "get_docs"
+              ]
+            }
+          ]
+        },
+        "all": {
+          "resultKeys": [
+            "data",
+            "nextCursor"
+          ],
+          "servers": [
+            {
+              "name": "minimap-interactions",
+              "runtimeStatus": "connected",
+              "toolsType": "object",
+              "tools": [
+                "wait_for_response",
+                "close_interaction",
+                "create_interaction",
+                "get_state",
+                "get_template",
+                "list_interactions",
+                "get_docs",
+                "get_capabilities",
+                "create_from_template",
+                "list_templates",
+                "update_interaction",
+                "get_response"
+              ]
+            },
+            {
+              "name": "profil-echo",
+              "runtimeStatus": "connected",
+              "toolsType": "object",
+              "tools": [
+                "ping"
+              ]
+            }
+          ]
+        },
+        "profileServerCwd": "Ordner des Threads",
+        "tool": {
+          "isError": false,
+          "text": "{\"id\":\"spike-4\",\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\\"interactions\\\":[]}\"}],\"structuredContent\":{\"interactions\":[]},\"isError\":false}}"
+        },
+        "processes": {
+          "codex": [
+            39508
+          ],
+          "servers": [
+            {
+              "pid": 45608,
+              "parent": 39508,
+              "underCodex": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "step": "8 roh ohne cwd",
+      "ms": 47491,
+      "value": {
+        "startMs": 898,
+        "namedMs": 1361,
+        "named": {
+          "resultKeys": [
+            "data",
+            "nextCursor"
+          ],
+          "servers": [
+            {
+              "name": "minimap-interactions",
+              "runtimeStatus": "connected",
+              "toolsType": "object",
+              "tools": [
+                "update_interaction",
+                "get_template",
+                "list_templates",
+                "close_interaction",
+                "create_from_template",
+                "get_state",
+                "get_docs",
+                "get_capabilities",
+                "get_response",
+                "create_interaction",
+                "list_interactions",
+                "wait_for_response"
+              ]
+            }
+          ]
+        },
+        "all": {
+          "resultKeys": [
+            "data",
+            "nextCursor"
+          ],
+          "servers": [
+            {
+              "name": "minimap-interactions",
+              "runtimeStatus": "connected",
+              "toolsType": "object",
+              "tools": [
+                "create_from_template",
+                "update_interaction",
+                "wait_for_response",
+                "get_state",
+                "get_capabilities",
+                "close_interaction",
+                "create_interaction",
+                "get_response",
+                "get_template",
+                "list_interactions",
+                "list_templates",
+                "get_docs"
+              ]
+            },
+            {
+              "name": "profil-echo",
+              "runtimeStatus": "connected",
+              "toolsType": "object",
+              "tools": [
+                "ping"
+              ]
+            }
+          ]
+        },
+        "profileServerCwd": "Ordner des Threads",
+        "tool": {
+          "isError": false,
+          "text": "{\"id\":\"spike-4\",\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\\"interactions\\\":[]}\"}],\"structuredContent\":{\"interactions\":[]},\"isError\":false}}"
+        },
+        "processes": {
+          "codex": [
+            37556
+          ],
+          "servers": [
+            {
+              "pid": 2272,
+              "parent": 37556,
+              "underCodex": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "step": "8 roh cwd Unterordner",
+      "ms": 54792,
+      "value": {
+        "startMs": 1172,
+        "namedMs": 1737,
+        "named": {
+          "resultKeys": [
+            "data",
+            "nextCursor"
+          ],
+          "servers": [
+            {
+              "name": "minimap-interactions",
+              "runtimeStatus": "connected",
+              "toolsType": "object",
+              "tools": [
+                "get_docs",
+                "wait_for_response",
+                "get_capabilities",
+                "get_template",
+                "list_templates",
+                "get_state",
+                "update_interaction",
+                "close_interaction",
+                "create_from_template",
+                "list_interactions",
+                "create_interaction",
+                "get_response"
+              ]
+            }
+          ]
+        },
+        "all": {
+          "resultKeys": [
+            "data",
+            "nextCursor"
+          ],
+          "servers": [
+            {
+              "name": "minimap-interactions",
+              "runtimeStatus": "connected",
+              "toolsType": "object",
+              "tools": [
+                "list_templates",
+                "get_state",
+                "create_from_template",
+                "list_interactions",
+                "get_capabilities",
+                "close_interaction",
+                "create_interaction",
+                "get_template",
+                "update_interaction",
+                "wait_for_response",
+                "get_response",
+                "get_docs"
+              ]
+            },
+            {
+              "name": "profil-echo",
+              "runtimeStatus": "connected",
+              "toolsType": "object",
+              "tools": [
+                "ping"
+              ]
+            }
+          ]
+        },
+        "profileServerCwd": "Ordner des Threads",
+        "tool": {
+          "isError": false,
+          "text": "{\"id\":\"spike-4\",\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\\"interactions\\\":[]}\"}],\"structuredContent\":{\"interactions\":[]},\"isError\":false}}"
+        },
+        "processes": {
+          "codex": [
+            45488
+          ],
+          "servers": [
+            {
+              "pid": 43596,
+              "parent": 45488,
+              "underCodex": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "step": "8 roh cwd außerhalb",
+      "ms": 60244,
+      "value": {
+        "startMs": 875,
+        "namedMs": 1219,
+        "named": {
+          "resultKeys": [
+            "data",
+            "nextCursor"
+          ],
+          "servers": [
+            {
+              "name": "minimap-interactions",
+              "runtimeStatus": "connected",
+              "toolsType": "object",
+              "tools": [
+                "close_interaction",
+                "list_interactions",
+                "get_response",
+                "get_docs",
+                "create_interaction",
+                "get_capabilities",
+                "get_template",
+                "wait_for_response",
+                "update_interaction",
+                "list_templates",
+                "get_state",
+                "create_from_template"
+              ]
+            }
+          ]
+        },
+        "all": {
+          "resultKeys": [
+            "data",
+            "nextCursor"
+          ],
+          "servers": [
+            {
+              "name": "minimap-interactions",
+              "runtimeStatus": "connected",
+              "toolsType": "object",
+              "tools": [
+                "create_from_template",
+                "create_interaction",
+                "get_state",
+                "get_template",
+                "get_response",
+                "get_capabilities",
+                "list_templates",
+                "close_interaction",
+                "get_docs",
+                "update_interaction",
+                "list_interactions",
+                "wait_for_response"
+              ]
+            },
+            {
+              "name": "profil-echo",
+              "runtimeStatus": "connected",
+              "toolsType": "object",
+              "tools": [
+                "ping"
+              ]
+            }
+          ]
+        },
+        "profileServerCwd": "Ordner des Threads",
+        "tool": {
+          "isError": true,
+          "reason": "unauthorized",
+          "text": "{\"id\":\"spike-4\",\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\\"reason\\\":\\\"unauthorized\\\"}\"}],\"structuredContent\":{\"reason\":\"unauthorized\"},\"isError\":true}}"
+        },
+        "processes": {
+          "codex": [
+            37324
+          ],
+          "servers": [
+            {
+              "pid": 31488,
+              "parent": 37324,
+              "underCodex": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "step": "9 Tokens",
+      "ms": 151330,
+      "value": {
+        "issued": 6,
+        "rolloutFiles": 2,
+        "rolloutHits": 0,
+        "inAppServerMessages": 0,
+        "files": 23811,
+        "found": [],
+        "errors": []
+      }
+    },
+    {
+      "step": "10 Ende",
+      "ms": 156245,
+      "value": {
+        "processes": {
+          "codex": [],
+          "servers": []
+        }
+      }
+    }
+  ]
+}

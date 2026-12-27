@@ -1,0 +1,28 @@
+export const monitorHistory = {
+  extensions: 'Messungen von Erweiterungen',
+  elapsed: 'Dauer',
+  extensionResult: { ok: 'Erfolgreich', failed: 'Fehlgeschlagen', aborted: 'Abgebrochen' },
+  history: 'Diagnoseverlauf',
+  source: 'Quelle',
+  all: 'Alle',
+  period: 'Zeitraum',
+  seconds: (n: number) => `Letzte ${n} Sekunden`,
+  result: 'Ergebnis',
+  trace: 'Ablauf',
+  latest: 'Letzter passender Ablauf',
+  inactive: 'nicht mehr aktiv',
+  outside: 'Ausgewählter Ablauf außerhalb des Filters oder Verlaufs.',
+  empty: 'Kein passender Ablauf.',
+  operationLabel: 'Vorgang',
+  count: 'Anzahl',
+  errors: 'Fehler',
+  mean: 'Mittlere Dauer',
+  measured: 'Gemessen',
+  missing: 'Ausgelassen',
+  noDuration: 'Nicht gemessen',
+  gaps: (missing: number, dropped: number) =>
+    `Schritte in diesem Fenster · ${missing} im Zeitraum ausgelassen · ${dropped} seit dem Öffnen wegen Platzmangels verdrängt`,
+  parent: 'Vorgänger',
+  children: 'Folgeschritte',
+  time: (timestamp: number) => new Date(timestamp).toLocaleTimeString('de-DE')
+}

@@ -4,6 +4,7 @@ import { startPaneDrag } from '../explorer/file-drag'
 import { useDragStore } from '../stores/drag'
 import { useRightSidebarStore } from '../stores/right-sidebar'
 import { useViewStore } from '../stores/view'
+import { useViewPanesStore } from '../stores/view-panes'
 import { useMessages } from './use-i18n'
 import { useSidebarDragSource } from './use-sidebar-drag-source'
 
@@ -20,6 +21,7 @@ const INTERACTIVE = 'button, a, input, select, textarea, summary, [role="button"
  */
 export function usePaneHandle(pane: () => PaneId | undefined): ComputedRef<Record<string, unknown>> {
   const view = useViewStore()
+  const viewPanes = useViewPanesStore()
   const drag = useDragStore()
   const sidebar = useRightSidebarStore()
   const sidebarDrag = useSidebarDragSource()
@@ -34,7 +36,7 @@ export function usePaneHandle(pane: () => PaneId | undefined): ComputedRef<Recor
     const id = pane()
     if (id === undefined) return {}
     // Ein gesperrtes Feld bleibt an seinem Platz: Seine Kopfzeile ist kein Griff.
-    if (view.isSplit && view.isPaneLocked(id)) return {}
+    if (view.isSplit && viewPanes.isPaneLocked(id)) return {}
     const split = view.isSplit
     const item = split ? undefined : sidebar.itemInPane(id)
     if (!split && (!item || !sidebar.canDock(item))) return {}
@@ -53,7 +55,7 @@ export function usePaneHandle(pane: () => PaneId | undefined): ComputedRef<Recor
         if (item) return sidebarDrag.start(event, item)
         startPaneDrag(event.dataTransfer, id)
         const active = document.activeElement
-        focused = view.maximized === id && active instanceof HTMLElement ? active : undefined
+        focused = viewPanes.maximized === id && active instanceof HTMLElement ? active : undefined
         drag.paneDragStarted(id)
       },
       onDragend(): void {
@@ -61,7 +63,7 @@ export function usePaneHandle(pane: () => PaneId | undefined): ComputedRef<Recor
         if (!dragging) return
         dragging = false
         drag.fileDragEnded()
-        if (view.maximized === id && focused?.isConnected) focused.focus({ preventScroll: true })
+        if (viewPanes.maximized === id && focused?.isConnected) focused.focus({ preventScroll: true })
         focused = undefined
       }
     }

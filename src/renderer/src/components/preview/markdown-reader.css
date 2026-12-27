@@ -1,0 +1,396 @@
+.markdown-view[data-profile='file'] {
+  box-sizing: border-box;
+  /* Der Verlauf setzt die Lesestelle. Nachgeladene Bilder dürfen sie nicht erneut verschieben. */
+  overflow-anchor: none;
+  width: 100%;
+  min-height: 100%;
+  background: var(--reader-ground, var(--base));
+  --selection: var(--reader-selection);
+  --selection-text: var(--reader-selected-text);
+  min-width: 0;
+  padding: 24px clamp(16px, 6cqw, 36px) 42vh;
+  color: var(--reader-text, var(--text));
+  font-family: var(--reader-font, var(--reader-sans));
+  font-size: var(--reader-size, var(--text-reader));
+  line-height: var(--reader-leading, 1.52);
+  overflow-wrap: anywhere;
+}
+
+/* Shiki liefert dark-plus mit festen Zeichenfarben. Seine Codeblöcke behalten den dunklen Grund. */
+.markdown-view[data-profile='file'] :deep(pre.shiki) {
+  background: var(--reader-code-ground, var(--inset)) !important;
+  --selection: var(--reader-code-selection);
+  --selection-text: var(--reader-code-ink);
+}
+
+.markdown-view[data-profile='file'] :deep(a:focus-visible) {
+  outline-offset: 3px;
+}
+
+/* Nur der Fließtext folgt der gewählten Spalte. Breite Blöcke nutzen das Feld. */
+.markdown-view[data-profile='file'] :deep(> *) {
+  margin: 0 auto 1em;
+  max-width: var(--reader-width, 100%);
+}
+
+.markdown-view[data-profile='file'] :deep(:is(h1, h2, h3, h4, h5, h6)) {
+  margin-block: 1.65em 0.55em;
+  padding: 0;
+  font-weight: 650;
+  line-height: 1.27;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+  border: none;
+}
+
+.markdown-view[data-profile='file'] :deep(h1) {
+  font-size: 2em;
+  letter-spacing: -0.035em;
+}
+
+.markdown-view[data-profile='file'] :deep(h2) {
+  font-size: 1.5em;
+}
+
+.markdown-view[data-profile='file'] :deep(h3) {
+  font-size: 1.25em;
+}
+
+.markdown-view[data-profile='file'] :deep(h4) {
+  font-size: 1.125em;
+}
+
+.markdown-view[data-profile='file'] :deep(:is(h5, h6)) {
+  font-size: 1em;
+}
+
+.markdown-view[data-profile='file'] :deep(> :first-child) {
+  margin-top: 0;
+}
+
+.markdown-view[data-profile='file'] :deep(a) {
+  color: var(--reader-link, var(--accent));
+  text-underline-offset: 4px;
+  text-decoration-thickness: 1px;
+}
+
+.markdown-view[data-profile='file'] :deep(:is(ul, ol)) {
+  padding-inline-start: 1.6em;
+}
+
+.markdown-view[data-profile='file'] :deep(li) {
+  margin-block: 5px;
+}
+
+.markdown-view[data-profile='file'] :deep(blockquote) {
+  box-sizing: border-box;
+  padding: 12px 16px;
+  background: var(--reader-wash, var(--inset));
+  border-inline-start: 2px solid var(--line-strong);
+}
+
+.markdown-view[data-profile='file'] :deep(blockquote > :first-child) {
+  margin-block-start: 0;
+}
+
+.markdown-view[data-profile='file'] :deep(blockquote > :last-child) {
+  margin-block-end: 0;
+}
+
+.markdown-view[data-profile='file'] :deep(:is(pre, code)) {
+  font: 0.89em/1.65 var(--reader-mono);
+}
+
+.markdown-view[data-profile='file'] :deep(pre code) {
+  font: inherit;
+}
+
+.markdown-view[data-profile='file'] :deep(:is(table, pre, .diagram, img)) {
+  box-sizing: border-box;
+  max-width: 100%;
+}
+
+.markdown-view[data-profile='file'] :deep(table) {
+  display: block;
+  overflow-x: auto;
+  font-size: 0.93em;
+}
+
+.markdown-view[data-profile='file'] :deep(:is(th, td)) {
+  min-width: 7ch;
+  padding: 7px 10px;
+  text-align: start;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.markdown-view[data-profile='file'] :deep(:is(th, tr:hover)) {
+  background: var(--reader-wash, var(--inset));
+}
+/* Die Lesestatistik schaltet das Dateifeld ein. Sie braucht keinen neuen Worker-Auftrag. */
+.markdown-view[data-profile='file'] :deep(.reading-stats) {
+  display: var(--reader-metadata, none);
+  margin-bottom: 16px;
+  color: var(--muted);
+  font-size: var(--text-m);
+}
+
+.markdown-view[data-profile='file'] :deep(> .reading-stats:first-child + *) {
+  margin-top: 0;
+}
+
+.markdown-view[data-profile='file'] :deep(.properties) {
+  margin-bottom: 20px;
+  padding-bottom: 0;
+  border: none;
+}
+
+.markdown-view[data-profile='file'] :deep(.property[data-kind='status'] .property-value) {
+  font-weight: 600;
+}
+
+.markdown-view[data-profile='file'] :deep(.raw-yaml) {
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: var(--text-m);
+}
+
+.markdown-view[data-profile='file'] :deep(.raw-yaml > summary) {
+  width: fit-content;
+  cursor: pointer;
+}
+
+.markdown-view[data-profile='file'] :deep(.raw-yaml pre) {
+  margin: 8px 0 0;
+  color: var(--text);
+  font-size: var(--text-m);
+}
+
+.markdown-view[data-profile='file'] :deep(.yaml-notice) {
+  margin-bottom: 6px;
+  font-size: var(--text-m);
+  color: var(--amber);
+}
+
+.markdown-view[data-profile='file'][data-editable='false'] :deep(.empty-hint) {
+  display: none;
+}
+
+.markdown-view :deep(.diagram-tools) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 16px;
+  text-align: left;
+  font: var(--text-m)/1.4 var(--sans);
+}
+.markdown-view :deep(.diagram-tools :is(select, button)) {
+  color: var(--text);
+  background-color: var(--surface);
+  min-height: 28px;
+  max-width: 100%;
+  border-color: var(--line-strong);
+}
+.markdown-view :deep(.diagram-tools button) {
+  padding: 4px 8px;
+}
+.markdown-view :deep(.diagram-tools button:hover) {
+  background: var(--hover);
+}
+.markdown-view :deep(.diagram pre) {
+  text-align: left;
+  white-space: pre-wrap;
+}
+.markdown-view :deep(.diagram[data-tone] > svg) {
+  background: var(--pele-bg);
+}
+
+/* Diagramme aus Mermaid-Blöcken; Pele färbt über diese Variablen. */
+.markdown-view :deep(.diagram) {
+  margin: 16px 0;
+  padding: 16px;
+  overflow-x: auto;
+  text-align: center;
+  background: var(--inset);
+  border-radius: var(--radius-m);
+}
+
+.markdown-view :deep(.pele) {
+  --pele-bg: var(--drawing-bg, var(--inset));
+  --pele-fg: var(--drawing-text, var(--text));
+  --pele-muted: var(--drawing-line, var(--muted));
+  --pele-line: var(--drawing-line, var(--hidden));
+  --pele-surface: var(--drawing-surface, var(--surface));
+  --pele-surface-alt: var(--drawing-bg, var(--hover));
+  --pele-border: var(--drawing-line, var(--line-strong));
+  --pele-accent: var(--drawing-accent, var(--accent));
+  --pele-font: var(--sans);
+  --pele-font-mono: var(--mono);
+  --pele-radius: 4px;
+}
+
+.markdown-view :deep(.diagram-error) {
+  margin-top: -8px;
+  color: var(--red);
+  font-family: var(--mono);
+  font-size: var(--text-s);
+  white-space: pre-wrap;
+}
+
+.markdown-view :deep(mark) {
+  color: var(--text);
+  background: color-mix(in srgb, var(--amber) 24%, var(--reader-ground, var(--base)));
+  border-radius: var(--radius-s);
+}
+.markdown-view :deep(dt) {
+  font-weight: 650;
+}
+.markdown-view :deep(dd) {
+  margin: 4px 0 12px 1.5em;
+}
+.markdown-view :deep(li.task-list-item) {
+  list-style: none;
+}
+.markdown-view :deep(.task-list-item-checkbox) {
+  margin: 0 0.55em 0 -1.55em;
+  width: 1em;
+  height: 1em;
+  vertical-align: -0.08em;
+}
+.markdown-view :deep(.footnotes-sep) {
+  border: none;
+  border-top: 1px solid var(--line);
+  margin-block: 24px 12px;
+}
+.markdown-view :deep(.footnotes) {
+  font-size: var(--text-m);
+}
+.markdown-view :deep(:is(.footnote-ref button, .footnote-backref)) {
+  color: var(--accent);
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  font-size: var(--text-m);
+}
+.markdown-view :deep(.footnote-preview) {
+  display: none;
+  position: absolute;
+  z-index: 2;
+  margin-top: 1.75em;
+  inset-inline: 12px;
+  margin-inline: auto;
+  width: fit-content;
+  max-width: min(48ch, calc(100% - 48px));
+  padding: 8px 12px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-m);
+  font-size: var(--text-m);
+  line-height: 1.5;
+  pointer-events: none;
+}
+.markdown-view :deep(.footnote-preview::before) {
+  content: attr(data-preview);
+}
+.markdown-view :deep(.footnote-ref:is(:hover, :focus-within) .footnote-preview[data-preview]:not([data-preview=''])) {
+  display: inline-block;
+}
+
+/* Die Beschriftung bleibt in der Textfarbe des Lesethemes. Der Akzent ergänzt das Symbol. */
+.markdown-view :deep(.callout) {
+  box-sizing: border-box;
+  background: var(--reader-wash, var(--inset));
+  color: var(--reader-text, var(--text));
+  border-inline-start: 3px solid var(--reader-link, var(--accent));
+  padding: 0.65em 1em;
+  border-radius: var(--radius-s);
+}
+.markdown-view:is([data-profile='chat'], [data-profile='ticket'], [data-profile='canvas']) :deep(.callout) {
+  margin-block: 0.6em;
+  padding: 0.45em 0.7em;
+  overflow-wrap: anywhere;
+}
+.markdown-view :deep(.callout-title svg) {
+  margin-inline-end: 0.5em;
+  color: var(--reader-link, var(--accent));
+  vertical-align: -0.12em;
+}
+.markdown-view :deep(.callout > summary) {
+  cursor: pointer;
+  min-height: 24px;
+}
+.markdown-view :deep(.callout > summary:focus-visible) {
+  outline: 2px solid var(--reader-link, var(--accent));
+  outline-offset: 3px;
+}
+.markdown-view :deep(.callout > :not(.callout-title)) {
+  margin-block: 0.5em 0;
+}
+
+.markdown-view :deep(li.task-progress) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 26px;
+  flex-wrap: wrap;
+  list-style: none;
+  user-select: none;
+  counter-increment: none;
+}
+.markdown-view :deep(.task-list-item-checkbox:enabled) {
+  cursor: pointer;
+}
+.markdown-view :deep(.task-list-item-checkbox:focus-visible) {
+  outline: 2px solid var(--reader-link, var(--accent));
+  outline-offset: 3px;
+}
+
+/* Die Gleichung darf für sich rollen, auch in einer schmalen Listenzeile. */
+.markdown-view :deep(.katex-display) {
+  max-width: min(100%, var(--reader-width, 100%));
+  overflow-x: auto;
+  padding-block: 4px;
+  margin-inline: auto;
+  text-align: center;
+}
+.markdown-view :deep(.katex-display > .katex) {
+  width: max-content;
+  min-width: 100%;
+}
+.markdown-view :deep(.math-source) {
+  color: var(--amber);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.markdown-view :deep(.markdown-details) {
+  padding: 8px 12px;
+  border-inline-start: 2px solid var(--line-strong);
+}
+.markdown-view :deep(.markdown-details > summary) {
+  min-height: 24px;
+  cursor: pointer;
+  font-weight: 600;
+}
+.markdown-view :deep(.markdown-details[open] > summary) {
+  margin-bottom: 8px;
+}
+.markdown-view :deep(.markdown-details > :last-child) {
+  margin-bottom: 0;
+}
+.markdown-view :deep(kbd) {
+  display: inline-block;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 1px 5px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-bottom-width: 2px;
+  border-radius: var(--radius-s);
+  font: var(--text-m)/1.35 var(--mono);
+  vertical-align: baseline;
+}

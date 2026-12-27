@@ -75,8 +75,6 @@ const name = computed(() => words.value.entryNames[props.row.entry])
 }
 
 .entry-toggle input {
-  width: 16px;
-  height: 16px;
   margin: 0;
 }
 

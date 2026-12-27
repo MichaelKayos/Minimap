@@ -14,6 +14,7 @@ import { homedir } from 'node:os'
 import path, { join } from 'node:path'
 import { asObject } from '../../../shared/util/as-object'
 import {
+  autoModeHidden,
   claudeDefaults,
   dropInNames,
   localSettingsFolders,
@@ -128,6 +129,16 @@ export async function defaultsFrom(
   const userFolder = shell.CLAUDE_CONFIG_DIR || places.userFolder
   const files = await collectSettingsFiles(startFolder, { ...places, userFolder })
   return claudeDefaults(files, shell, chosenModel)
+}
+
+/** Blendet eine der Dateien für `startFolder` den Modus `auto` aus (always-on-agents/03)? */
+export async function autoModeHiddenFor(
+  startFolder: string,
+  places: SettingsPlaces,
+  shell: Variables
+): Promise<boolean> {
+  const userFolder = shell.CLAUDE_CONFIG_DIR || places.userFolder
+  return autoModeHidden(await collectSettingsFiles(startFolder, { ...places, userFolder }))
 }
 
 /** Wo die Einstellungen liegen. Das sagt die Plattform. */

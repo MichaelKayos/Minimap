@@ -16,6 +16,9 @@ import type { EntryPath } from '../../../../shared/brands'
 import { entryName, type FilePreview } from '../../../../shared/explorer'
 import type { PaneId } from '../../../../shared/pane'
 import { api } from '../../app/api'
+import { usePluginSlotsStore } from '../../stores/plugin-slots'
+import { useSettingsStore } from '../../stores/settings'
+import { readerStyle } from '../../preview/reader-style'
 import { useMessages } from '../../composables/use-i18n'
 import { useRenderedPreview } from '../../composables/use-rendered-preview'
 import { usePaneHandle } from '../../composables/use-pane-handle'
@@ -23,14 +26,16 @@ import { useWindowKey } from '../../composables/use-window-key'
 import { previewSlots } from '../../frame/pane-slots'
 import { handlesEscape } from '../../preview/escape'
 import { isMarkdownName, isOwnUpdate } from '../../preview/file-view'
-import { useViewStore } from '../../stores/view'
+import { useViewPanesStore } from '../../stores/view-panes'
 import { useWorkflowBoardStore } from '../../stores/workflow-board'
 import { visibleName } from '../../terminal/mention'
 import FileGlyph from '../explorer/FileGlyph.vue'
 import MaximizeButton from '../frame/MaximizeButton.vue'
 import PaneCloseButton from '../frame/PaneCloseButton.vue'
-import BoardWorktreeHint from '../workflow/BoardWorktreeHint.vue'
+import WorktreeDiffButton from '../sessions/WorktreeDiffButton.vue'
 import FilePreviewContent from './FilePreviewContent.vue'
+import BoardWorktreeHint from '../workflow/BoardWorktreeHint.vue'
+import { ticketRef } from '../../../../shared/workflow/ticket-ref'
 
 const props = withDefaults(
   defineProps<{
@@ -52,7 +57,9 @@ const props = withDefaults(
 const emit = defineEmits<{ back: []; close: [] }>()
 
 const t = useMessages()
-const mainView = useViewStore()
+const slots = usePluginSlotsStore()
+const settings = useSettingsStore()
+const mainViewPanes = useViewPanesStore()
 const workflowBoard = useWorkflowBoardStore()
 /** Der Worktree im Titel: der, aus dem der Hauptprozess liest. */
 const shownWorktree = ref(props.worktree)
@@ -60,16 +67,20 @@ const handle = usePaneHandle(() => props.pane)
 const name = entryName(props.path)
 const label = visibleName(name)
 const isMarkdown = isMarkdownName(name)
+// Eine fremde Worktree-Datei hat keine Pfadbasis in der aktuellen Umgebung.
+const profile = props.worktreeFile ? 'file' : 'ticket'
 
 const preview = shallowRef<FilePreview>()
-const text = computed(() => (preview.value?.kind === 'text' ? preview.value.text : undefined))
-const { html, pending } = useRenderedPreview(text, ref(isMarkdown), name)
+const text = computed(() =>
+  preview.value?.kind === 'text' && !preview.value.markdownMode ? preview.value.text : undefined
+)
+const { html, pending } = useRenderedPreview(text, ref(isMarkdown), name, profile)
 
 // Esc wie in der Vorschau einer Datei (app-rahmen/41, 42): erst das Vergrößern, dann zurück zum Raster.
 useWindowKey((event) => {
   if (!handlesEscape(event, props.active)) return
   event.preventDefault()
-  if (!mainView.restore()) emit('back')
+  if (!mainViewPanes.restore()) emit('back')
 })
 
 /** Die Antwort des Hauptprozesses; scheitert die Anfrage, bleibt das Feld nicht beim Lesen stehen. */
@@ -112,24 +123,42 @@ onBeforeUnmount(() => {
     <header class="bar preview-bar" :class="{ 'active-pane': split && active }" v-bind="handle">
       <div class="file-label">
         <h1 class="name preview-name" :title="label"><FileGlyph :name="name" /><bdi>{{ label }}</bdi></h1>
-        <p class="path-line"><BoardWorktreeHint :worktree="shownWorktree" /></p>
+        <p class="path-line">
+          <!-- Eine Datei eines Worktrees ist kein Ticket: Den Worktree zeigt der Kern selbst (erweiterungen/26). -->
+          <BoardWorktreeHint v-if="worktreeFile" :worktree="shownWorktree" />
+          <template v-else>
+            <component
+              :is="hint"
+              v-for="(hint, index) in slots.ticketHints"
+              :key="`plugin-hint-${index}`"
+              :ticket="ticketRef(path, shownWorktree, 'copy')"
+            />
+          </template>
+        </p>
       </div>
       <div class="preview-actions">
+        <WorktreeDiffButton v-if="worktreeFile" :path="path" :worktree="worktree" />
         <MaximizeButton :pane="pane" />
         <PaneCloseButton
           :pane="pane"
-          :show-close="split || mainView.canClosePane(pane)"
-          class="quiet square close"
+          :show-close="split || mainViewPanes.canClosePane(pane)"
+          class="close"
           @close="emit('close')"
         />
       </div>
     </header>
-    <div class="body" tabindex="0" :aria-label="t.files.preview.content">
+    <div
+      class="body"
+      :data-reader-theme="isMarkdown && profile === 'file' ? settings.values.markdownReader.theme : undefined"
+      :style="isMarkdown && profile === 'file' ? readerStyle(settings.values.markdownReader) : undefined"
+      tabindex="0"
+      :aria-label="t.files.preview.content"
+    >
       <FilePreviewContent
         :preview="preview"
-        :editable="false"
         :label="label"
         :text="text"
+        :context="{ profile }"
         :as-markdown="isMarkdown"
         :html="html"
         :pending="pending"
@@ -150,8 +179,17 @@ onBeforeUnmount(() => {
   background: var(--base);
 }
 
+/* Name und Hinweise in einer Zeile: Die Hinweise kürzen zuerst, dann der Name. */
 .file-label {
+  display: flex;
   flex: 1 1 125px;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.name {
+  flex: 0 1 auto;
   min-width: 0;
 }
 
@@ -163,8 +201,10 @@ onBeforeUnmount(() => {
 
 .path-line {
   display: flex;
+  flex: 0 1000 auto;
   min-width: 0;
-  margin: 3px 0 0;
+  margin: 0;
+  overflow: hidden;
 }
 
 .preview-actions {

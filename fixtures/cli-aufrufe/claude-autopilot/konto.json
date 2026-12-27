@@ -1,0 +1,14 @@
+[
+  {
+    "launcher": "run",
+    "args": [
+      "--bg",
+      "--permission-mode=acceptEdits",
+      "--mcp-config=/d/i.json"
+    ],
+    "env": {
+      "CLAUDE_CONFIG_DIR": "/konten/arbeit"
+    },
+    "cwd": "/projekt"
+  }
+]

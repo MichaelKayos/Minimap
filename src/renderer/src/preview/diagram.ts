@@ -9,7 +9,7 @@ import { PeleError, renderAsync } from 'pele/lazy'
 const SANS = '"Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif'
 const MONO = '"Cascadia Mono", Consolas, Menlo, monospace'
 
-export type Diagram = { svg: string } | { error: string }
+export type Diagram = { svg: string } | { error: string; line: number; column: number }
 
 /** Ist der Code-Block ein Diagramm? Das erste Wort hinter dem Zaun entscheidet. */
 export const isDiagram = (info: string): boolean => /^mermaid$/i.test(info.trim().split(/\s+/)[0] ?? '')
@@ -17,7 +17,7 @@ export const isDiagram = (info: string): boolean => /^mermaid$/i.test(info.trim(
 // Mehrere Diagramme auf einer Seite dürfen keine IDs teilen.
 let count = 0
 
-export async function renderDiagram(code: string): Promise<Diagram> {
+export async function renderDiagram(code: string, document = false): Promise<Diagram> {
   try {
     const { svg } = await renderAsync(code, {
       idPrefix: `diagram-${++count}-`,
@@ -25,11 +25,12 @@ export async function renderDiagram(code: string): Promise<Diagram> {
       fontFamilyMono: MONO,
       fontSize: 14,
       images: false,
+      links: !document,
       linkSchemes: ['http', 'https']
     })
     return { svg }
   } catch (error) {
-    if (error instanceof PeleError) return { error: error.message }
+    if (error instanceof PeleError) return { error: error.message, line: error.line, column: error.column }
     throw error
   }
 }

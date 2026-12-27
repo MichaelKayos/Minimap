@@ -306,6 +306,14 @@ export function isComplete(current: Build): boolean {
 }
 
 /**
+ * Das Terminal einer Session ist erst zu sehen, wenn sein Bild steht; ohne Aufbau gleich. Bis
+ * dahin zeigt die Ansicht die Schritte des Aufbaus (`StartSteps.vue`).
+ */
+export function isShown(build: Build | undefined): boolean {
+  return !build || isComplete(build)
+}
+
+/**
  * Der Text eines Schritts in seiner Form: laufend (auch noch offen), fertig
  * oder gescheitert. Wartet `claude` beim Zeichnen auf den Dienst oder weckt die
  * Session, sagt der laufende Schritt das.

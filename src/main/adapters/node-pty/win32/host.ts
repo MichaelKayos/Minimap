@@ -65,9 +65,10 @@ export type PtyMessage =
   /** Start gescheitert. `never-started` gilt nur, wenn der Helfer noch keinen Spawn versucht hat. */
   | { kind: 'open-failed'; id: number; error: string; processEnd?: 'never-started' }
   /**
-   * Antwort auf `processes`: die Nachkommen, die flachsten zuerst, ohne den
-   * Prozess des Terminals; `command` ist nur der Dateiname des Programms, etwa
-   * `node.exe` (die Befehlszeile läse nur der fremde Prozess selbst). Ohne
+   * Antwort auf `processes` (`PtyHandle.tree`): die Nachkommen, die flachsten
+   * zuerst, ohne den Prozess des Terminals, je mit PID; `command` ist nur der
+   * Dateiname des Programms, etwa `node.exe` (die Befehlszeile läse nur der
+   * fremde Prozess selbst). CPU und Speicher fehlen bis terminal/75. Ohne
    * Feld, wenn es kein Job-Objekt gibt oder die Abfrage scheitert.
    */
   | { kind: 'processes'; request: number; processes?: PtyProcess[] }
@@ -371,7 +372,10 @@ export function ptyHost(dependencies: PtyHostDependencies): { handle(request: Pt
         const act = actions[request.kind] as (terminal: Running, request: PtyRequest) => void
         act(terminal, request)
       } catch {
-        // Der Prozess kann zwischen Nachricht und Verarbeitung beendet worden sein.
+        // Der Prozess kann zwischen Nachricht und Verarbeitung beendet worden sein. Eine Größe für ein
+        // beendetes Terminal geht ohne Verlust verloren (node-pty: „Cannot resize a pty that has already
+        // exited“), darum zählt sie nicht (testarchitektur/85); eine verlorene Eingabe zählt.
+        if (request.kind === 'resize') return
         terminal.swallowed[request.kind] = (terminal.swallowed[request.kind] ?? 0) + 1
       }
     }
@@ -397,7 +401,7 @@ export function descendants(root: number, found: readonly JobProcess[]): PtyProc
     parents = new Set(level.map((process) => process.pid))
   }
   ordered.push(...rest.filter((process) => !ordered.includes(process)))
-  return ordered.map(({ name }) => ({ command: fileName(name) }))
+  return ordered.map(({ pid, name }) => ({ pid, command: fileName(name) }))
 }
 
 interface FatalExitDependencies {

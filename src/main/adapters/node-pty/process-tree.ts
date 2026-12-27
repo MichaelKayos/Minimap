@@ -1,7 +1,7 @@
 /**
  * Unter macOS und Linux: welche Prozesse zu einem Terminal gehören, aus einer
  * Momentaufnahme von `ps` (terminal/25, terminal/49, ADR 0018). Dieselbe
- * Rechnung entscheidet, was das harte Ende trifft und was `processes` nennt,
+ * Rechnung entscheidet, was das harte Ende trifft und was `tree` nennt,
  * damit die Rückfrage vor dem Schließen genau das zeigt, was das Schließen beendet.
  *
  * Zwei Arten (`PtyProcessTree` im Port, entschieden 2026-12-10):
@@ -32,6 +32,10 @@ export interface ProcessRow {
   pgid: number
   /** Das steuernde Terminal, wie `ps` es nennt; ohne eins `?` (Linux) oder `??` (macOS). */
   tty: string
+  /** Prozent eines Kerns, wie `ps` (`pcpu`) ihn nennt; nur in der Prozessliste (`process-list.ts`). */
+  cpu?: number
+  /** Der belegte Arbeitsspeicher (`rss`) in Bytes; nur in der Prozessliste. */
+  memory?: number
   /** Die Befehlszeile; leer, wenn `ps` sie nicht lieferte (`snapshot`) oder sie fehlt (Zombie). */
   command: string
 }
@@ -118,8 +122,13 @@ export function killTargets(
   return { groups: [], pids: [root, ...below].filter((pid) => pid > 1 && pid !== self) }
 }
 
+/** Ein Prozess, wie der Port ihn nennt: was `ps` nicht lieferte, fehlt. */
+function portProcess({ pid, command, cpu, memory }: ProcessRow): PtyProcess {
+  return { pid, command, ...(cpu === undefined ? {} : { cpu }), ...(memory === undefined ? {} : { memory }) }
+}
+
 /**
- * Die Prozesse, die das Beenden träfe, ohne `root` (terminal/49): erst die
+ * Die Prozesse, die das Beenden träfe, ohne `root` (terminal/49, terminal/74): erst die
  * Nachkommen, flachste zuerst, dann bei `session` die übrigen Mitglieder der
  * Gruppen nach PID, etwa ein Job, dessen Elternteil schon geendet hat.
  */
@@ -130,7 +139,7 @@ export function processesBelow(rows: ProcessTable, root: number, tree: PtyProces
     const seen = new Set([root, ...below.map((row) => row.pid)])
     below.push(...rows.filter((row) => groups.has(row.pgid) && !seen.has(row.pid)).sort((a, b) => a.pid - b.pid))
   }
-  return below.map((row) => ({ command: row.command }))
+  return below.map(portProcess)
 }
 
 /** Was `unixPty` von den Prozessen des Systems braucht. Wirft nie. */

@@ -7,13 +7,15 @@
  * ein Wächter im neu angelegten Ordner nichts mehr). Darum sieht der Adapter
  * selbst nach der Wurzel: bei jedem Ereignis, das sie betreffen kann, und alle
  * `checkMs`, aber nur, solange sie fehlt oder ein Fehler anliegt. Im Leerlauf
- * fragt er das Dateisystem nicht (technik/121). Hat sich die Wurzel geändert
+ * fragt er das Dateisystem nicht (performance/01). Hat sich die Wurzel geändert
  * oder gab es einen Fehler, beobachtet ein neuer Wächter, und es kommt `rescan`.
  */
 import { realpath, stat } from 'node:fs/promises'
 import { basename, isAbsolute, join, relative, sep } from 'node:path'
 import { watch as watchWithChokidar, type FSWatcher } from 'chokidar'
 import { ruleKeeps, type FileWatcher, type WatchEvent } from '../../ports/file-watcher'
+import type { PlatformId } from '../../ports/host-platform'
+import { platform as host } from '../platform'
 
 /** So oft sieht der Adapter nach der Wurzel, solange sie fehlt oder ein Fehler anlag. */
 const CHECK_MS = 2_000
@@ -38,7 +40,21 @@ async function rootState(root: string): Promise<RootState> {
 
 const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error))
 
-export function chokidarFileWatcher({ checkMs = CHECK_MS }: { checkMs?: number } = {}): FileWatcher {
+/**
+ * Unter Windows bleibt eine Datei, die gelöscht wird, solange noch ein Griff offen ist, kurz „Löschen ausstehend“;
+ * `lstat` antwortet dann mit `EPERM` statt `ENOENT` (testarchitektur/89). Das ist ein verschwindender Eintrag, kein
+ * Fehler: Der Wächter hängt trotzdem neu an und meldet `rescan`, nur ohne `error`.
+ */
+const vanishing = (error: unknown, platform: PlatformId): boolean =>
+  platform === 'win32' &&
+  error instanceof Error &&
+  (error as NodeJS.ErrnoException).code === 'EPERM' &&
+  (error as NodeJS.ErrnoException).syscall === 'lstat'
+
+export function chokidarFileWatcher({
+  checkMs = CHECK_MS,
+  platform = host.id
+}: { checkMs?: number; platform?: PlatformId } = {}): FileWatcher {
   return {
     watch(root, rule, on) {
       let closed = false
@@ -126,7 +142,7 @@ export function chokidarFileWatcher({ checkMs = CHECK_MS }: { checkMs?: number }
           })
           .on('error', (error) => {
             if (!live()) return
-            emit({ kind: 'error', message: messageOf(error) })
+            if (!vanishing(error, platform)) emit({ kind: 'error', message: messageOf(error) })
             // Was der Wächter danach noch meldet, ist ungewiss: neu anhängen,
             // nicht sofort, damit ein bleibender Fehler nicht im Kreis läuft.
             failed = true
@@ -172,5 +188,14 @@ export function chokidarFileWatcher({ checkMs = CHECK_MS }: { checkMs?: number }
   }
 }
 
-/** Der Wächter der App. */
+/** Der Wächter der App; ihn bekommt nur der Verteiler (`createWatchHubs`, architecture/137). */
 export const fileWatcher = chokidarFileWatcher()
+
+/** Der Pfad ohne Verweise für den Verteiler; `undefined`, wenn es ihn nicht gibt. */
+export async function realPathOf(path: string): Promise<string | undefined> {
+  try {
+    return await realpath(path)
+  } catch {
+    return undefined
+  }
+}

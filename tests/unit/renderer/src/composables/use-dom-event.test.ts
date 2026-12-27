@@ -1,10 +1,10 @@
 import { mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, effectScope, h, nextTick, onMounted, ref } from 'vue'
-import { useDomEvent, useInterval } from '@src/renderer/src/composables/use-dom-event'
+import { ownInterval, useDomEvent, useInterval } from '@src/renderer/src/composables/use-dom-event'
 import { useNow } from '@src/renderer/src/composables/use-now'
 
-describe('useDomEvent (technik/179)', () => {
+describe('useDomEvent (architecture/100)', () => {
   it('meldet am Fenster an und mit dem Scope ab', () => {
     const listener = vi.fn()
     const owner = effectScope()
@@ -53,7 +53,7 @@ describe('useDomEvent (technik/179)', () => {
   })
 })
 
-describe('useInterval (technik/179)', () => {
+describe('useInterval (architecture/100)', () => {
   beforeEach(() => vi.useFakeTimers())
   afterEach(() => vi.useRealTimers())
 
@@ -75,6 +75,17 @@ describe('useInterval (technik/179)', () => {
     owner.stop()
     vi.advanceTimersByTime(500)
     expect(tick).toHaveBeenCalledTimes(3)
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('ownInterval: tickt ohne Besitzer, bis sein Aufrufer es beendet (poll der API v1)', () => {
+    const tick = vi.fn()
+    const stop = ownInterval(tick, 100)
+    vi.advanceTimersByTime(250)
+    expect(tick).toHaveBeenCalledTimes(2)
+    stop()
+    vi.advanceTimersByTime(500)
+    expect(tick).toHaveBeenCalledTimes(2)
     expect(vi.getTimerCount()).toBe(0)
   })
 

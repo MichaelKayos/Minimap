@@ -1,0 +1,9 @@
+{
+  "id": "agenten-verzeichnis",
+  "name": "Agenten-Verzeichnis",
+  "version": "1.0.0",
+  "minAppVersion": "0.1.0",
+  "renderer": "dist/renderer.js",
+  "capabilities": ["agent-directory"],
+  "messages": { "en": {} }
+}

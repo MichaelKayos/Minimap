@@ -1,16 +1,18 @@
+import { jsonWorktrees } from '@src/main/adapters/app-data/worktree-profile'
+import { fakeAppData } from '@tests/fakes/app-data'
 import { describe, expect, it, vi } from 'vitest'
 import { createWorktrees } from '@src/main/git/worktree-watch'
-import { createWindowScopes } from '@src/main/page/window-scope'
-import type { AppData } from '@src/main/ports/app-data'
+import { createConnectionScopes } from '@src/main/page/connection-scope'
 import type { GitRun } from '@src/main/ports/git-cli'
-import type { Page } from '@src/main/ports/page'
+import type { WindowConnection as Page } from '@src/main/ports/connection'
 import { fakeGitCli, gitOutput } from '../../../fakes/git-cli'
 import { CLEAN, folders, HEAD, listing, settle, VERSION } from './worktree-watch-fakes'
+import { fakePage } from '@tests/fakes/connection'
 
 const WORKTREE = '/repo.worktrees/a-01'
 const BRANCH = 'minimap/a/01-eins'
 
-const page = (id: number) => ({ id, isDestroyed: () => false, send: vi.fn() }) as unknown as Page
+const page = (id: number) => ({ ...fakePage(id), isClosed: () => false, send: vi.fn() }) as unknown as Page
 
 /** Der Beobachter mit einem Worktree; `ahead` und `behind` antworten auf `rev-list` in beide Richtungen. */
 function watched(answers: {
@@ -29,13 +31,13 @@ function watched(answers: {
     committedPaths: gitOutput('src/a.ts\0'),
     sameContent: answers.same ?? gitOutput('', 1)
   })
-  const scopes = createWindowScopes(vi.fn())
+  const scopes = createConnectionScopes(vi.fn())
   const worktrees = createWorktrees({
     cli,
     files: folders('/repo', WORKTREE),
     platform: 'posix',
     log: { error: vi.fn() },
-    appData: { read: () => undefined, setKey: vi.fn(), update: vi.fn() } as unknown as AppData,
+    worktreeProfile: jsonWorktrees(fakeAppData()),
     rootsChanged: vi.fn()
   })
   const window = page(1)
@@ -51,7 +53,7 @@ function watched(answers: {
   }
 }
 
-describe('„Basis n neuer“ im Beobachter (worktree-management/24, Notiz G08)', () => {
+describe('„n Commits zurück“ im Beobachter (worktree-management/24, Notiz G08)', () => {
   it('zählt die Commits der Basis, die dem Branch fehlen, mit `rev-list --count <branch>..<basis>`', async () => {
     const { cli, view, close } = watched({
       head: () => 'aaaa',

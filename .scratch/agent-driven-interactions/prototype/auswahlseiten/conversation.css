@@ -1,0 +1,362 @@
+.conversation .prompt {
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--line);
+  padding: 10px 14px;
+  max-width: min(91%, 57ch);
+  border-radius: 12px 12px 4px 12px;
+}
+.conversation .prompt button {
+  font-size: 12px;
+  min-height: 26px;
+  margin-top: 6px;
+  padding: 2px 6px;
+}
+.authorLine {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.authorLine p {
+  flex-basis: 100%;
+}
+.workTalk {
+  font-size: 15px;
+  line-height: 1.55;
+  gap: 12px;
+}
+.workTalk p {
+  margin: 0;
+  max-width: 70ch;
+}
+.workTalk h2 {
+  font-size: 16px;
+}
+.workTalk button {
+  font-size: 13px;
+}
+.workTalk button.quiet {
+  min-height: 28px;
+  padding: 3px 7px;
+}
+.workTalk .prompt {
+  font-size: 14px;
+}
+.workTalk .warnText {
+  color: var(--amber);
+}
+.activity {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 8px;
+}
+.activity summary {
+  width: 100%;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.activity[open] > summary {
+  color: var(--text);
+}
+.detailBody {
+  font-size: 14px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 4px 12px;
+  background: var(--side);
+  border-radius: 7px;
+}
+.detailBody ol,
+.detailBody ul {
+  margin: 5px 0;
+  padding-left: 22px;
+}
+.detailBody p {
+  padding: 6px 0;
+}
+.codePane,
+.runningTest {
+  background: #13171d;
+  border-radius: 7px;
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+.codePane > .row {
+  padding: 4px 10px;
+  background: var(--surface);
+  font-size: 13px;
+}
+.codePane pre,
+.runningTest pre {
+  background: #13171d;
+  line-height: 1.75;
+  padding: 10px;
+  font:
+    13px/1.7 'Cascadia Mono',
+    Consolas,
+    monospace;
+}
+.codePane :focus-visible {
+  outline-offset: -2px;
+}
+.codePane code span {
+  color: #c6b0ec;
+}
+.codePane code em {
+  color: #cddbad;
+}
+.patch del,
+.patch ins {
+  display: block;
+  text-decoration: none;
+}
+.patch del {
+  background: #2b2023;
+  color: #ffa9ac;
+}
+.patch ins {
+  background: #19291f;
+  color: #83d6af;
+}
+.decision code {
+  font:
+    13px/1.5 'Cascadia Mono',
+    Consolas,
+    monospace;
+}
+.workTalk .decision {
+  gap: 6px;
+}
+.decision p {
+  font-size: 13px;
+}
+.runningTest {
+  padding: 12px;
+}
+.running {
+  color: #a2bfff;
+}
+.running:before {
+  content: '● ';
+  font-size: 12px;
+}
+.followActions {
+  gap: 6px;
+}
+.sampleChart {
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--side);
+  display: grid;
+  gap: 10px;
+}
+.workTalk .bars {
+  display: grid;
+  gap: 4px;
+}
+.workTalk .bars button {
+  display: grid;
+  width: 100%;
+  grid-template-columns: minmax(80px, 110px) minmax(0, 1fr) 24px;
+  text-align: left;
+  color: var(--text);
+  padding: 4px;
+}
+.bars span,
+.bars strong {
+  font-variant-numeric: tabular-nums;
+}
+.bars strong {
+  text-align: right;
+}
+.barTrack {
+  display: block;
+  background: var(--line);
+  height: 12px;
+  border-radius: 3px;
+  overflow: hidden;
+}
+.barTrack i {
+  display: block;
+  height: 100%;
+  background: #7896ca;
+}
+.citation {
+  color: var(--accent);
+}
+.sourceQuote {
+  padding: 10px 14px;
+  border-radius: 7px;
+  background: var(--surface);
+}
+.sourceQuote blockquote {
+  margin: 6px 0;
+}
+.tableScroll {
+  overflow: auto;
+  min-width: 0;
+}
+.tableScroll table {
+  border-collapse: collapse;
+  font-size: 13px;
+  width: 100%;
+}
+.tableScroll caption {
+  text-align: left;
+  color: var(--dim);
+  margin-bottom: 6px;
+}
+.tableScroll td,
+.tableScroll th {
+  text-align: left;
+  padding: 4px;
+  border-bottom: 1px solid var(--line);
+}
+.tableScroll tbody th button.quiet {
+  color: var(--accent);
+}
+.sheetExample {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.searchLine {
+  padding: 8px 12px;
+  background: var(--side);
+  border-bottom: 1px solid var(--line);
+}
+.match {
+  outline: 2px solid #f0bf78;
+  outline-offset: 2px;
+}
+@container (max-width:480px) {
+  .workTalk {
+    font-size: 14px;
+  }
+  .workTalk .decision .row {
+    gap: 4px;
+  }
+  .workTalk button {
+    font-size: 12px;
+    padding: 6px;
+  }
+  .workTalk .sampleChart {
+    padding: 9px;
+  }
+  .workTalk .bars button {
+    grid-template-columns: 92px minmax(0, 1fr) 20px;
+  }
+  .workTalk .segments {
+    flex: 1;
+  }
+  .workTalk .segments button {
+    flex: 1;
+  }
+  .searchLine small {
+    flex-basis: 100%;
+  }
+}
+@media (forced-colors: active) {
+  .barTrack i {
+    background: Highlight;
+  }
+}
+
+.nativeDock {
+  padding: 0 20px 10px;
+  overflow: auto;
+  max-height: 58%;
+  flex-shrink: 0;
+  container-type: inline-size;
+}
+.dockWidth {
+  max-width: 720px;
+  margin: 0 auto;
+}
+.nativeDock .composer {
+  width: 100%;
+  margin: 6px auto 0;
+  max-height: none;
+}
+.nativeDock .decision {
+  padding: 9px 12px;
+  gap: 6px;
+}
+.nativeDock .decision p {
+  margin: 0;
+}
+.nativeDock .decision button {
+  font-size: 13px;
+  min-height: 30px;
+}
+.nativeDock .latest {
+  display: block;
+  margin: 4px auto;
+  padding: 3px 8px;
+  min-height: 26px;
+  font-size: 12px;
+}
+.nativeDock .latest[hidden] {
+  display: none;
+}
+.nativeDock .composer .sendButton {
+  background: #262626;
+  color: var(--text);
+}
+.nativeDock .composer .sendButton:disabled {
+  color: #afafaf;
+}
+.scroll:focus-visible {
+  outline-offset: -2px;
+}
+@container (max-width:600px) {
+  .nativeDock {
+    padding: 0 8px 8px;
+  }
+}
+@media (max-height: 500px) {
+  .nativeDock {
+    max-height: 50%;
+  }
+}
+
+.workTalk .sourceQuote:focus-visible {
+  outline: 2px solid var(--accent);
+}
+.workTalk table button {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.nativeDock .decision {
+  overflow-wrap: anywhere;
+}
+.codePane del,
+.codePane ins {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+@media (forced-colors: active) {
+  .contextLine,
+  .inlineFlow,
+  .composer,
+  .prompt {
+    border: 1px solid CanvasText;
+  }
+  .composer:focus-within {
+    outline: 2px solid Highlight;
+  }
+}
+@container (max-width:420px) {
+  .sessionHead .grow {
+    min-width: 120px;
+  }
+  .nativeDock .decision .row {
+    gap: 4px;
+  }
+  .nativeDock .decision button {
+    font-size: 12px;
+    padding: 4px 7px;
+  }
+}

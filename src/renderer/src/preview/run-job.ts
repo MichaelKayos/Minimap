@@ -1,6 +1,6 @@
 import { highlightCode } from './highlight'
 import { languageOf } from './language'
-import { renderMarkdown } from './markdown'
+import { renderMarkdown, renderMarkdownFile } from './markdown'
 import type { RenderJob, RenderResult } from './render-job'
 import { reportError } from '../errors/report-error'
 
@@ -9,7 +9,9 @@ export async function runJob(job: RenderJob): Promise<RenderResult> {
   try {
     switch (job.kind) {
       case 'markdown':
-        return { html: await renderMarkdown(job.text, { frontmatter: true, language: job.uiLanguage }) }
+        if (job.profile === 'ticket')
+          return { html: await renderMarkdown(job.text, { frontmatter: true, language: job.uiLanguage }) }
+        return await renderMarkdownFile(job.text, job.uiLanguage, job.deferDiagrams)
       case 'code': {
         const language = languageOf(job.fileName)
         return language ? { html: await highlightCode(job.text, language) } : {}

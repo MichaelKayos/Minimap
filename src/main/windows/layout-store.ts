@@ -1,18 +1,16 @@
 /**
- * Die Anordnung der Felder je Umgebung (app-rahmen/43): in `layouts.json` im
- * Benutzerdatenordner, ein Eintrag je Pfad der Umgebung, `{ version: 1, [Pfad]: Anordnung }`.
- * `version` setzt und prüft `AppData` (dateien/29): Eine neuere Fassung überschreibt es
- * nicht. Geschrieben wird über `AppData` (atomar), gedrosselt nach jeder Änderung und
- * beim Schließen des Fensters (`writer().dispose()` mit dem Bereich des Fensters).
- * Eine fehlende und eine nicht verwendbare Anordnung sind verschiedene Ergebnisse.
+ * Die Tabs je Umgebung (app-rahmen/95; früher die eine Anordnung, app-rahmen/43) werden nach Änderungen gedrosselt
+ * geschrieben und beim Schließen des Fensters (`writer().dispose()` mit dem Bereich des Fensters). Mit zwei Fenstern
+ * eines Ordners gilt, was zuletzt geschrieben wird, also der Stand des zuletzt geschlossenen.
+ * Ein fehlender und ein nicht verwendbarer Eintrag sind verschiedene Ergebnisse.
  */
 import type { AbsolutePath, EntryPath } from '../../shared/brands'
 import type { LayoutWriteOutcome } from '../../shared/contract/app'
 import * as v from 'valibot'
-import { storedLayout, type StoredLayout, type StoredNode } from '../../shared/contract/stored-layout'
+import type { StoredLayout, StoredNode } from '../../shared/contract/stored-layout'
+import type { RememberedTabs, StoredTabs } from '../../shared/contract/stored-tabs'
 import { filledEntry } from '../../shared/contract/values'
-import { asObject } from '../../shared/util/as-object'
-import { APP_FILES, type AppData } from '../ports/app-data'
+import type { WindowProfile } from '../ports/window-profile'
 import type { EnvironmentFiles } from '../ports/environment-files'
 import type { Logger } from '../ports/logger'
 
@@ -31,48 +29,38 @@ const realTimers: Timers = {
 
 /** Ein Schreiber je Fenster: Die letzte Anordnung gewinnt; `dispose` schreibt, was noch wartet. */
 export interface LayoutWriter {
-  /** `null`: Die Umgebung hat keine Anordnung mehr. */
-  set(environmentPath: AbsolutePath, layout: StoredLayout | null, ifStored?: StoredLayout): Promise<LayoutWriteOutcome>
+  /** `null`: Die Umgebung hat keine gemerkten Tabs mehr. */
+  set(environmentPath: AbsolutePath, layout: StoredTabs | null, ifStored?: StoredTabs): Promise<LayoutWriteOutcome>
   dispose(): void
 }
 
-export function createLayoutStore(appData: AppData, log: Pick<Logger, 'error'>, timers: Timers = realTimers) {
+export function createLayoutStore(
+  layouts: WindowProfile['layouts'],
+  log: Pick<Logger, 'error'>,
+  timers: Timers = realTimers
+) {
   let revision = 0
   const latest = new Map<AbsolutePath, number>()
 
   /** `null` nur bei einem nachweislich fehlenden Eintrag. */
-  function remembered(environmentPath: AbsolutePath): StoredLayout | null | 'unavailable' {
-    const data = appData.readChecked(APP_FILES.layouts)
-    if (!data.ok) return 'unavailable'
-    if (!data.value || !Object.hasOwn(data.value, environmentPath)) return null
-    const parsed = v.safeParse(storedLayout, data.value[environmentPath])
-    return parsed.success ? parsed.output : 'unavailable'
+  function remembered(environmentPath: AbsolutePath): RememberedTabs | null | 'unavailable' {
+    return layouts.read(environmentPath)
   }
 
-  function write(environmentPath: AbsolutePath, layout: StoredLayout | null): LayoutWriteOutcome {
-    try {
-      let updated = false
-      appData.update(APP_FILES.layouts, (current) => {
-        const next: Record<string, unknown> = { ...asObject(current) }
-        if (layout) next[environmentPath] = layout
-        else delete next[environmentPath]
-        updated = true
-        return next
-      })
-      return updated ? 'stored' : 'failed'
-    } catch (error) {
-      log.error('layouts.write', error)
-      return 'failed'
-    }
+  function write(environmentPath: AbsolutePath, layout: StoredTabs | null): LayoutWriteOutcome {
+    const saved = layouts.save(environmentPath, layout)
+    if (saved === true) return 'stored'
+    if (saved.reason === 'io') log.error('layouts.write', saved.reason)
+    return 'failed'
   }
 
   function writer(): LayoutWriter {
     let pending:
       | {
           path: AbsolutePath
-          layout: StoredLayout | null
+          layout: StoredTabs | null
           revision: number
-          ifStored?: StoredLayout | undefined
+          ifStored?: StoredTabs | undefined
           settle(result: LayoutWriteOutcome): void
         }
       | undefined
@@ -88,7 +76,7 @@ export function createLayoutStore(appData: AppData, log: Pick<Logger, 'error'>, 
       // Ein späteres Dispose eines alten Fensters darf nichts mehr schreiben.
       if (latest.get(due.path) !== due.revision) return due.settle('superseded')
       latest.delete(due.path)
-      if (due.ifStored && JSON.stringify(remembered(due.path)) !== JSON.stringify(due.ifStored)) {
+      if (due.ifStored && JSON.stringify(tabsOf(remembered(due.path))) !== JSON.stringify(due.ifStored)) {
         return due.settle('superseded')
       }
       due.settle(write(due.path, due.layout))
@@ -120,6 +108,16 @@ export function createLayoutStore(appData: AppData, log: Pick<Logger, 'error'>, 
 
 export type LayoutStore = ReturnType<typeof createLayoutStore>
 
+const tabsOf = (read: RememberedTabs | null | 'unavailable') => (read && read !== 'unavailable' ? read.tabs : read)
+
+/** Die Anordnungen der gemerkten Tabs; ein gespeicherter Workspace-Tab die, die er zuletzt zeigte (app-rahmen/94). */
+function layoutsOf(stored: StoredTabs): StoredLayout[] {
+  return stored.tabs.flatMap((tab) => {
+    if (tab.kind === 'workspace' || tab.kind === 'saved') return tab.layout ?? []
+    return tab.view.kind === 'layout' ? [tab.view.layout] : []
+  })
+}
+
 /**
  * Die Dateien der gemerkten Anordnung als Einträge. `storedLayout` hat sie beim
  * Lesen geprüft; die Marke entsteht hier mit dem Schema des Vertrags, denn der
@@ -131,13 +129,13 @@ function filesOf(node: StoredNode): EntryPath[] {
   return file?.success ? [file.output] : []
 }
 
-/** Die Dateien der Anordnung, die es in der Umgebung nicht mehr als Datei gibt. */
+/** Die Dateien der gemerkten Tabs, die es in der Umgebung nicht mehr als Datei gibt. */
 export async function missingFiles(
   files: Pick<EnvironmentFiles, 'kind'>,
   environmentPath: AbsolutePath,
-  layout: StoredLayout
+  stored: StoredTabs
 ): Promise<{ missing: string[]; incomplete?: true }> {
-  const paths = filesOf(layout.root)
+  const paths = [...new Set(layoutsOf(stored).flatMap(({ root }) => filesOf(root)))]
   const kinds = await fileKinds(files, environmentPath, paths)
   const incomplete = kinds.some(
     (kind) =>

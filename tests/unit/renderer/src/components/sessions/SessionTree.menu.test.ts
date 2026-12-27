@@ -9,6 +9,9 @@ import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
 import SessionTree from '@src/renderer/src/components/sessions/SessionTree.vue'
 import { session as buildSession } from '@tests/unit/builders'
 import { sid } from '@tests/fakes/session-id'
+import { native } from '@src/shared/contract/native'
+
+const AGENT = 'c80d23f9-41e1-46e6-9375-bdf46fff93be'
 
 const NOW = Date.now()
 const session = (id: string, extra: Partial<Session> = {}): Session =>
@@ -43,22 +46,49 @@ async function openFoldMenu(wrapper: VueWrapper) {
 }
 
 describe('SessionTree: „Alle archivieren“ auf „n beendet“', () => {
+  // native-agent-sessions/81: Agenten-Sessions haben ein eigenes Archiv; der Store wählt die Route.
+  it('archiviert eine beendete Agenten-Session einzeln und mit „Alle archivieren“ über ihr eigenes Archiv', async () => {
+    const { wrapper, api } = await tree(
+      [session(AGENT, { kind: 'native' }), session('live-agent', { kind: 'native', status: 'free', location: 'app' })],
+      async () => ({ ok: true })
+    )
+    api.answer(native.archive, () => ({ value: true }))
+    const fold = await openFoldMenu(wrapper)
+    expect(fold.map((item) => item.text())).toEqual(['1 Session archivieren', 'Aufklappen'])
+    await fold[0]!.trigger('click')
+    await flushPromises()
+    expect(api.native.archive).toHaveBeenCalledExactlyOnceWith(AGENT)
+    expect(api.sessions.archive).not.toHaveBeenCalled()
+    await openFoldMenu(wrapper)
+    await wrapper.findAll('[role="menuitem"]').at(-1)!.trigger('click')
+    await flushPromises()
+    await wrapper.get(`[data-key="s:${AGENT}"]`).trigger('contextmenu')
+    const single = wrapper.findAll('[role="menuitem"]').find((item) => item.text() === 'Archivieren')
+    await single!.trigger('click')
+    await flushPromises()
+    expect(api.native.archive).toHaveBeenCalledTimes(2)
+    await wrapper.get('[data-key="s:live-agent"]').trigger('contextmenu')
+    expect(wrapper.findAll('[role="menuitem"]').map((item) => item.text())).not.toContain('Archivieren')
+  })
   it('archiviert jede Session der Gruppe, auch Nachkommen, eine nach der anderen', async () => {
     const { wrapper, api } = await tree(
       [
         session('live', { status: 'running', location: 'background' }),
         session('e1'),
         session('e2'),
+        session(AGENT, { kind: 'native' }),
         session('kind', { startedFrom: sid('e1') })
       ],
       () => Promise.resolve({ ok: true })
     )
+    api.answer(native.archive, () => ({ value: true }))
     const items = await openFoldMenu(wrapper)
-    expect(items.map((item) => item.text())).toEqual(['Alle 3 archivieren', 'Aufklappen'])
+    expect(items.map((item) => item.text())).toEqual(['Alle 4 archivieren', 'Aufklappen'])
     await items[0]!.trigger('click')
     await flushPromises()
     expect(api.sessions.archive).toHaveBeenCalledTimes(3)
     expect(new Set(api.sessions.archive.mock.calls.map(([id]) => id))).toEqual(new Set(['e1', 'kind', 'e2']))
+    expect(api.native.archive).toHaveBeenCalledExactlyOnceWith(AGENT)
     expect(useNoticesStore().notice).toBeUndefined()
   })
 
@@ -134,5 +164,17 @@ describe('SessionTree: Sessions eines entfernten Worktrees (worktree-management/
     await row.trigger('contextmenu')
     const resume = wrapper.findAll('[role="menuitem"]').find((item) => item.text().startsWith('Fortsetzen'))!
     expect(resume.attributes('aria-disabled')).toBe('true')
+  })
+})
+
+describe('SessionTree: Sessions des Autopiloten (always-on-agents/06, Q17)', () => {
+  it('tragen hinter dem Titel leise „automatisch“, auch im Namen der Zeile', async () => {
+    const { wrapper } = await tree(
+      [session('auto', { status: 'running', location: 'background', automatic: true })],
+      () => Promise.resolve({ ok: true })
+    )
+    const row = wrapper.get('[data-key="s:auto"]')
+    expect(row.get('.in-field-label').text()).toBe('· automatisch')
+    expect(row.attributes('aria-label')).toContain('automatisch')
   })
 })

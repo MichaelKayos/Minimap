@@ -3,7 +3,7 @@
  * „braucht dich“) und, während die App beendet, dem Fortschritt dahinter.
  * Wechselt der eine, bleibt der andere (Nachlauf 02). Ohne Electron, damit es
  * sich prüfen lässt. Beide Teile gelten nach der `id` der Seite des Fensters,
- * nicht nach dem Objekt (technik/118).
+ * nicht nach dem Objekt (architecture/61).
  */
 export interface TitledWindow {
   getTitle(): string

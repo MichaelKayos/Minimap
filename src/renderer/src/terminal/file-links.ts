@@ -74,8 +74,11 @@ export function joinedLine(buffer: BufferReader, y: number): JoinedLine {
   return joined
 }
 
-/** Wo der Kandidat im Puffer steht; das Ende gehört dazu. */
-function rangeOf(line: JoinedLine, { start, end }: PathCandidate): IBufferRange | undefined {
+/** Wo der Kandidat (oder ein anderer Treffer im Text, `internal-links.ts`) im Puffer steht; das Ende gehört dazu. */
+export function rangeOf(
+  line: JoinedLine,
+  { start, end }: Pick<PathCandidate, 'start' | 'end'>
+): IBufferRange | undefined {
   const first = line.cells[start]
   const last = line.cells[end - 1]
   if (!first || !last) return undefined
@@ -90,6 +93,20 @@ export interface FileLinkSetup {
   /** Je Eintrag der Eintrag der Datei, wie er auf der Platte steht, sonst `null` (`explorer.existingFiles`). */
   existing(entries: EntryPath[]): Promise<(EntryPath | null)[]>
   open(entry: EntryPath, target?: LineTarget): unknown
+}
+
+/**
+ * Wogegen Dateipfade im Terminal einer Session gelten (infrastructure/27, aus `use-session-links.ts`):
+ * nur im Vollbild und mit Ordner der Umgebung, dann relativ zu ihm und zum Arbeitsordner.
+ */
+export function fileLinkContext(state: {
+  fullscreen: boolean
+  root: string | undefined
+  cwd: string | undefined
+  platform: PathContext['platform']
+}): PathContext | undefined {
+  if (!state.fullscreen || !state.root) return undefined
+  return { root: state.root, cwd: state.cwd, platform: state.platform }
 }
 
 /**

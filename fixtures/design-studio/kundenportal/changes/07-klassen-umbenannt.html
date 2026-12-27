@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kundenportal – Kunden</title>
+<style>
+/* Fiktives Kundenportal für den Anker-Korpus (SP-03). Gehört nicht zur App. */
+* { box-sizing: border-box; }
+body { margin: 0; color: #1d2733; background: #f6f7f9; font: 15px/1.45 system-ui, sans-serif; }
+._header_q3x1 { display: flex; align-items: center; gap: 16px; padding: 12px 24px; background: #fff; border-bottom: 1px solid #dfe3e8; }
+._brand_7hd2 { font-weight: 700; color: #1b4d89; }
+._nav_k2m9 { display: flex; gap: 14px; font-size: 14px; }
+._nav_k2m9 a { color: #5a6675; text-decoration: none; }
+._nav_k2m9 a[aria-current] { color: #1d2733; font-weight: 600; }
+._main_p0z4 { padding: 24px; max-width: 1100px; }
+._head_v8c1 { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+h1 { margin: 0; font-size: 26px; }
+h2 { margin: 0 0 12px; font-size: 18px; }
+._button_1x9qa { padding: 8px 14px; color: #fff; background: #1b4d89; border: 0; border-radius: 6px; font: 600 14px system-ui; cursor: pointer; text-decoration: none; }
+._button_1x9qa._secondary_t5e7 { color: #1b4d89; background: #fff; border: 1px solid #b9c6d6; }
+._toolbar_b6n3 { display: flex; gap: 8px; margin-bottom: 8px; }
+._input_r4w8, ._select_d1s5 { padding: 8px 10px; color: #1d2733; background: #fff; border: 1px solid #c8d0da; border-radius: 6px; font: 14px system-ui; }
+._toolbar_b6n3 ._input_r4w8 { flex: 1; min-width: 160px; }
+._count_h9u2 { margin: 0 0 8px; color: #5a6675; font-size: 13px; }
+._table_m3y6 { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid #dfe3e8; }
+._table_m3y6 th, ._table_m3y6 td { padding: 10px 12px; border-bottom: 1px solid #edf0f3; text-align: left; font-size: 14px; }
+._table_m3y6 th { color: #5a6675; font-weight: 600; }
+._badge_c7f0 { padding: 2px 8px; color: #23613f; background: #e3f3ea; border-radius: 999px; font-size: 13px; }
+._badge_c7f0._badgeLead_x2q8 { color: #7a4b0c; background: #fdf0dc; }
+._link_e5r1 { color: #1b4d89; }
+._pager_n4j7 { display: flex; align-items: center; gap: 12px; margin: 12px 0 24px; font-size: 14px; }
+._panel_g8l3 { max-width: 460px; padding: 18px; background: #fff; border: 1px solid #dfe3e8; border-radius: 8px; }
+._form_w1o9 { display: grid; gap: 8px; }
+._form_w1o9 label { font-size: 14px; }
+._actions_z6k4 { display: flex; gap: 8px; margin-top: 8px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+@media (max-width: 600px) {
+  ._header_q3x1 ._nav_k2m9 { display: none; }
+  ._main_p0z4 { padding: 14px 16px; }
+  h1 { font-size: 22px; }
+  ._toolbar_b6n3 { flex-wrap: wrap; }
+  ._table_m3y6 th:nth-child(3), ._table_m3y6 td:nth-child(3) { display: none; }
+}
+</style>
+</head>
+<body>
+<header class="_header_q3x1">
+  <span class="_brand_7hd2">Kundenportal</span>
+  <nav class="_nav_k2m9" aria-label="Hauptnavigation">
+    <a href="#/kunden" aria-current="page">Kunden</a>
+    <a href="#/auftraege">Aufträge</a>
+    <a href="#/berichte">Berichte</a>
+  </nav>
+</header>
+<main class="_main_p0z4">
+  <div class="_head_v8c1">
+    <h1>Kunden</h1>
+    <button class="_button_1x9qa" type="button" data-testid="create-customer">+ Neu</button>
+  </div>
+  <div class="_toolbar_b6n3" role="search">
+    <input class="_input_r4w8" type="search" data-testid="search" aria-label="Suche" placeholder="Name oder Nummer">
+    <select class="_select_d1s5" data-testid="status-filter" aria-label="Status">
+      <option>Alle Status</option>
+      <option>Aktiv</option>
+      <option>Interessentin</option>
+    </select>
+  </div>
+  <p class="_count_h9u2">5 Kunden</p>
+  <table class="_table_m3y6">
+    <thead>
+      <tr><th>Name</th><th>Status</th><th>Nummer</th><th><span class="sr">Aktionen</span></th></tr>
+    </thead>
+    <tbody>
+      <tr data-testid="row-KA-101"><td>Aylin Demir</td><td><span class="_badge_c7f0">Aktiv</span></td><td>KA-101</td><td><a class="_link_e5r1" href="#/kunden/KA-101">Details</a></td></tr>
+      <tr data-testid="row-KA-102"><td>Mira Bauer</td><td><span class="_badge_c7f0 _badgeLead_x2q8">Interessentin</span></td><td>KA-102</td><td><a class="_link_e5r1" href="#/kunden/KA-102">Details</a></td></tr>
+      <tr data-testid="row-KA-103"><td>Noah Roth</td><td><span class="_badge_c7f0">Aktiv</span></td><td>KA-103</td><td><a class="_link_e5r1" href="#/kunden/KA-103">Details</a></td></tr>
+      <tr data-testid="row-KA-104"><td>Lena Vogt</td><td><span class="_badge_c7f0">Aktiv</span></td><td>KA-104</td><td><a class="_link_e5r1" href="#/kunden/KA-104">Details</a></td></tr>
+      <tr data-testid="row-KA-105"><td>Jonas Weber</td><td><span class="_badge_c7f0 _badgeLead_x2q8">Interessentin</span></td><td>KA-105</td><td><a class="_link_e5r1" href="#/kunden/KA-105">Details</a></td></tr>
+    </tbody>
+  </table>
+  <nav class="_pager_n4j7" aria-label="Seiten">
+    <button class="_button_1x9qa _secondary_t5e7" type="button" disabled>Zurück</button>
+    <span>Seite 1 von 3</span>
+    <button class="_button_1x9qa _secondary_t5e7" type="button">Weiter</button>
+  </nav>
+  <section class="_panel_g8l3" aria-labelledby="form-title">
+    <h2 id="form-title">Kunde anlegen</h2>
+    <form class="_form_w1o9">
+      <label for="kunde-name">Name</label>
+      <input class="_input_r4w8" id="kunde-name" type="text" autocomplete="off">
+      <label for="kunde-status">Status</label>
+      <select class="_select_d1s5" id="kunde-status">
+        <option>Aktiv</option>
+        <option>Interessentin</option>
+      </select>
+      <div class="_actions_z6k4">
+        <button class="_button_1x9qa" type="submit" data-testid="save-customer">Speichern</button>
+        <button class="_button_1x9qa _secondary_t5e7" type="button">Abbrechen</button>
+      </div>
+    </form>
+  </section>
+</main>
+</body>
+</html>

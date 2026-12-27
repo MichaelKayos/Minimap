@@ -47,13 +47,13 @@ watch(
       class="text-field nodrag nopan nowheel"
       :class="{ halted: !canEdit }"
       :readonly="!canEdit"
-      :aria-label="t.files.canvas.edit.textField"
+      :aria-label="t.canvas.edit.textField"
       spellcheck="false"
       @input="context.edit.typed()"
       @blur="context.edit.end()"
       @keydown.esc.prevent="context.edit.end()"
     ></textarea>
-    <MarkdownView v-else-if="textHtml !== undefined" :html="textHtml" />
+    <MarkdownView v-else-if="textHtml !== undefined" :html="textHtml" :context="{ profile: 'canvas' }" />
     <p v-else class="plain">{{ node.text }}</p>
   </div>
 </template>

@@ -1,0 +1,11 @@
+{
+  "leere-datei": "(leere Datei)",
+  "zeilen-von": "4\ta\n5\tb\n(Zeilen 4-5 von 10; weiterlesen mit offset=6)",
+  "zeilen-mehr": "4\ta\n5\tb\n(Zeilen 4-5; es folgt mehr; weiterlesen mit offset=6)",
+  "weitere-eintraege": "(24 weitere Einträge nicht gezeigt)",
+  "leerer-ordner": "(leerer Ordner)",
+  "keine-treffer": "Keine Treffer.",
+  "nach-treffern-gestoppt": "(nach 50 Treffern angehalten; grenze Muster oder Pfad ein)",
+  "bearbeitet": "a.txt bearbeitet.",
+  "angelegt": "src/{{path}} $&.ts angelegt."
+}

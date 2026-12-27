@@ -29,8 +29,11 @@ export function textOf(content: unknown): string {
     .join(' ')
 }
 
+/** Die Marke, die Claude Code einträgt, wenn der Nutzer einen Lauf abbricht (Esc), auch „… for tool use“. */
+const INTERRUPTED = /^\[Request interrupted by user[^\]]*\]$/
+
 /** Was Claude Code selbst als Nachricht einträgt, ohne dass sie jemand schrieb. */
-export const MARKERS = /^(\[Request interrupted by user[^\]]*\]|No response requested\.)$/
+export const MARKERS = new RegExp(`${INTERRUPTED.source}|^No response requested\\.$`)
 
 /** Einschübe in Eingaben, die nur für das Model oder zur Ausgabe da sind. */
 const HIDDEN_BLOCKS =
@@ -110,8 +113,24 @@ interface MessageLine {
   message: Json
   /** Der Wert des Feldes `entrypoint`, ungeprüft. */
   entrypoint: unknown
+  /** Der Ordner, in dem Claude Code gerade arbeitet, ungeprüft. */
+  cwd: unknown
   /** Die Zeile stammt aus einer Session im Hintergrund (`claude --bg`). */
   background: boolean
+  /** Wann die Zeile entstand, in Millisekunden seit 1970; `NaN`, wenn sie es nicht sagt. */
+  at: number
+}
+
+/**
+ * Wie ein Zug mit dieser Zeile endet, von hinten gelesen: `interrupted` bei der
+ * Marke des Abbruchs, sonst `other`. Eine Eingabe ohne Text (etwa ein
+ * Werkzeug-Ergebnis) sagt nichts: `undefined`, die Zeile davor entscheidet.
+ */
+export function turnEnd({ role, message }: MessageLine): 'interrupted' | 'other' | undefined {
+  if (role === 'assistant') return 'other'
+  const typed = asTyped(textOf(message['content'])).trim()
+  if (!typed) return undefined
+  return INTERRUPTED.test(typed) ? 'interrupted' : 'other'
 }
 
 /** Die Nachricht einer Zeile. Zeilen, die nicht zum Gespräch gehören, fehlen. */
@@ -124,6 +143,8 @@ export function messageLine(line: string): MessageLine | undefined {
     role: entry['type'],
     message: isRecord(entry['message']) ? entry['message'] : {},
     entrypoint: entry['entrypoint'],
-    background: entry['sessionKind'] === 'bg'
+    cwd: entry['cwd'],
+    background: entry['sessionKind'] === 'bg',
+    at: typeof entry['timestamp'] === 'string' ? Date.parse(entry['timestamp']) : NaN
   }
 }

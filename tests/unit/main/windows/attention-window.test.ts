@@ -6,7 +6,7 @@ import { createFakeWindow, type FakeWindow } from '../../fake-window'
 import { createAttention } from '@src/main/windows/attention-window'
 import { createWindowTitles } from '@src/main/windows/window-title'
 
-/** Je Fall neu: Die Zahlen je Fenster gehören zum Objekt des Zusammenbaus (technik/170). */
+/** Je Fall neu: Die Zahlen je Fenster gehören zum Objekt des Zusammenbaus (architecture/94). */
 let showAttention: ReturnType<typeof createAttention>['showAttention']
 
 const session = (id: string, status: Session['status']): Session => buildSession({ id, status })

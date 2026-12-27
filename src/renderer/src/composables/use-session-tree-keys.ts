@@ -1,7 +1,7 @@
 import type { ComputedRef } from 'vue'
 import type { Session } from '../../../shared/session'
 import { typeAheadIndex, type TreeNode, type TreeRow as AnyTreeRow } from '../sessions/session-tree'
-import { treeKey, type TreeKeyAction } from '../sessions/session-tree-keys'
+import { treeKey, type TreeKeyAction } from '../util/tree-keys'
 import { rowStarts } from '../sessions/session-tree-rows'
 import { TypedWord } from '../terminal/typed-word'
 import { useMessages } from './use-i18n'

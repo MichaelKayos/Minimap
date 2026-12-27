@@ -1,0 +1,76 @@
+{
+  "comment": "Aufzeichnungen von `git status --porcelain=v2 --branch -z` und `git diff [--cached] -z --raw --numstat` im Arbeitsordner (git/06, git 2.54.0 unter macOS, dasselbe kleine Repo wie `history.json`) und was „Änderungen“ zeigt. Fälle mit „(von Hand)“ sind nicht aufgezeichnet. `expected: null`: keine lesbare Ausgabe.",
+  "states": [
+    {
+      "name": "teils vorgemerkt und neu",
+      "status": "# branch.oid 86573a36e0cea75568a18d72597c229b797877d7\u0000# branch.head main\u00001 MM N... 100644 100644 100644 b77b4eb1d946f923f61785536da9ca5af6909f06 04ec35a6dc0776b83fdb3d9d238007c7dea360c8 readme.txt\u0000? neu.txt\u0000",
+      "staged": {
+        "stdout": ":100644 100644 b77b4eb 04ec35a M\u0000readme.txt\u00001\t0\treadme.txt\u0000",
+        "exitCode": 0
+      },
+      "unstaged": {
+        "stdout": ":100644 100644 04ec35a 0000000 M\u0000readme.txt\u00001\t1\treadme.txt\u0000",
+        "exitCode": 0
+      },
+      "expected": {
+        "head": "86573a36e0cea75568a18d72597c229b797877d7",
+        "branch": "main",
+        "upstream": null,
+        "changes": [
+          {
+            "path": "readme.txt",
+            "from": null,
+            "change": "modified",
+            "staging": "partly",
+            "staged": {
+              "added": 1,
+              "deleted": 0
+            },
+            "unstaged": {
+              "added": 1,
+              "deleted": 1
+            }
+          },
+          {
+            "path": "neu.txt",
+            "from": null,
+            "change": "untracked",
+            "staging": "unstaged",
+            "staged": null,
+            "unstaged": null
+          }
+        ]
+      }
+    },
+    {
+      "name": "losgelöst mit Upstream, Diffs unlesbar (von Hand)",
+      "status": "# branch.oid 86573a36e0cea75568a18d72597c229b797877d7\u0000# branch.head (detached)\u0000# branch.upstream origin/main\u0000",
+      "staged": {
+        "reason": "timeout"
+      },
+      "unstaged": {
+        "stdout": "",
+        "exitCode": 128
+      },
+      "expected": {
+        "head": "86573a36e0cea75568a18d72597c229b797877d7",
+        "branch": null,
+        "upstream": "origin/main",
+        "changes": []
+      }
+    },
+    {
+      "name": "kein status (von Hand)",
+      "status": "fatal",
+      "staged": {
+        "stdout": "",
+        "exitCode": 0
+      },
+      "unstaged": {
+        "stdout": "",
+        "exitCode": 0
+      },
+      "expected": null
+    }
+  ]
+}

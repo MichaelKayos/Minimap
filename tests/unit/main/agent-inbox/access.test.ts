@@ -1,3 +1,4 @@
+import { jsonInbox } from '@src/main/adapters/app-data/inbox-profile'
 import { absolutePath } from '@src/shared/brands'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { mkdtemp, rm } from 'node:fs/promises'
@@ -35,7 +36,7 @@ describe('Lokale Inbox-Freigaben', () => {
   })
   afterEach(async () => rm(folder, { recursive: true, force: true }))
   function service() {
-    return createAccessStore(data, () => now)
+    return createAccessStore(jsonInbox(data), () => now)
   }
   function grant(mode: 'once' | 'always' = 'always', until?: number) {
     const access = service()
@@ -149,11 +150,11 @@ describe('Lokale Inbox-Freigaben', () => {
   it('verweigert konkurrierende Schreiber und reicht Entscheidungen nur an den Besitzer weiter', async () => {
     const context = absolutePath(folder)
     const root = { context, root: context, id: channel.inboxId, checkout: null }
-    const owner = createInboxAccess(data, {
+    const owner = createInboxAccess(jsonInbox(data), {
       run: async (_, work) => work(root),
       resolve: async () => ({ value: root })
     })
-    const peer = createInboxAccess(data, {
+    const peer = createInboxAccess(jsonInbox(data), {
       run: async () => ({ reason: 'busy' }),
       resolve: async () => ({ value: root })
     })

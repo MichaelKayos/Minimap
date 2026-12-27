@@ -1,4 +1,4 @@
-// Die Oberfläche merkt nichts im Speicher des Webview (technik/144): localStorage,
+// Die Oberfläche merkt nichts im Speicher des Webview (user-interface/07): localStorage,
 // sessionStorage und indexedDB sind in src/renderer verboten, auch über window,
 // globalThis oder self. Der Zustand geht über api.* in die App-Daten.
 import { describe, expect, it } from 'vitest'
@@ -18,8 +18,8 @@ const renderer = probe.renderer
 
 // Zeitlimit über der Vorgabe (5 s): Der erste Fall baut die ESLint-Konfiguration
 // kalt auf (rund 0,6 s allein, unter Last mehr); die Fälle danach sind kurz
-// (technik/152).
-describe('Kein Speicher des Webview in der Oberfläche (technik/144)', { timeout: 30_000 }, () => {
+// (testing/24).
+describe('Kein Speicher des Webview in der Oberfläche (user-interface/07)', { timeout: 30_000 }, () => {
   it.each([
     "localStorage.getItem('a')",
     "sessionStorage.setItem('a', 'b')",
@@ -29,6 +29,12 @@ describe('Kein Speicher des Webview in der Oberfläche (technik/144)', { timeout
     "self.indexedDB.open('a')"
   ])('meldet %s in src/renderer', async (code) => {
     expect(await storageUses(renderer, `export const x = ${code}\n`)).toHaveLength(1)
+  })
+
+  it('erlaubt ihn auf der Handyseite nur für den Zugang (remote-control/03)', async () => {
+    const code = "export const x = localStorage.getItem('a')\n"
+    expect(await storageUses('src/renderer/src/phone/token-store.ts', code)).toEqual([])
+    expect(await storageUses('src/renderer/src/phone/route.ts', code)).toHaveLength(1)
   })
 
   it('lässt die App-Daten über api durch und gilt nur für die Oberfläche', async () => {

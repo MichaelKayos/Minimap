@@ -1,0 +1,2070 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Workflows · Minimap</title><style>
+/* src/renderer/src/styles/tokens.css */
+/*
+ * Die Variablen der Oberfläche: Farben, Schriften, Größen, Radien und Kanten.
+ * Feste Werte stehen nur hier (tests/lint/gestaltung.test.ts).
+ */
+
+:root {
+  color-scheme: dark;
+  --base: #111419;
+  --sidebar: #15191f;
+  --surface: #1a1f27;
+  --inset: #13171d;
+  --hover: #242c36;
+  --line: #2b333e;
+  --text: #ebeff5;
+  --muted: #a4afbf;
+  --hidden: #7e899a;
+  --accent: #b7ceff;
+  --selected: #23344e;
+  --amber: #f0bf78;
+  --green: #83d6af;
+  --blue: #a2bfff;
+  --red: #ffa9ac;
+  /*
+   * Stufen-Töne der Spalten im Workflow-Board. Nie ein Status: Gelb, Blau,
+   * Grün und Grau gehören den Sessions (DESIGN.md, „The Colour Is State Rule“).
+   * Eine Spalte zeigt ihren Ton nur als Punkt neben dem Namen.
+   */
+  --stage-slate: #a4afbf;
+  --stage-violet: #c6b0ec;
+  --stage-teal: #76cdc6;
+  --stage-orchid: #e3a8d5;
+  --stage-moss: #b4cb8e;
+  --stage-stone: #c0b5aa;
+  /* Frühere Namen, bis die Komponenten die Stufen-Töne nutzen. */
+  --violet: var(--stage-violet);
+  --teal: var(--stage-teal);
+  /* Linien: Rahmen von Dialogen, Felder, unter der Maus, hervorgehoben. */
+  --line-strong: #45536b;
+  --field-line: #414c5f;
+  --line-hover: #53647d;
+  --line-accent: #7896ca;
+  /* Der eine helle Knopf je Ansicht und der für Unumkehrbares (styles/buttons.css). */
+  --primary-fill: #c3d6ff;
+  --primary-fill-hover: #d7e4ff;
+  --on-primary: #17233a;
+  --danger-fill-hover: #ffc4c6;
+  --on-danger: #3a1214;
+  --button-line-hover: #46546a;
+  /* Markierter Text. */
+  --selection-text: white;
+  --selection: #355484;
+  /* Flächen für Hinweise und Hervorhebungen. */
+  --backdrop: #0a0d13b8;
+  --accent-bg: #1a2331;
+  --amber-bg: #251f18;
+  --amber-bg-strong: #362b1e;
+  --amber-line: #685437;
+  --amber-line-strong: #9c764c;
+  --red-bg: #2b2023;
+  --red-line: #704849;
+  --frame-blue: #5876ad;
+  --frame-green: #5a8872;
+  --checker-light: #3a3a3a;
+  --checker-dark: #2a2a2a;
+  /* Grund einer gerenderten HTML-Datei ohne eigenen Hintergrund, weiß wie im Browser. */
+  --page-paper: #fff;
+  --logo-ground: #1e2530;
+  --logo-line: #5a6578;
+  /* Dateisymbole in Explorer, Suche und Vorschau. */
+  --file-blue: #93bcff;
+  --file-yellow: #e2c28e;
+  --file-green: #8ad1b3;
+  --file-orange: #e5b295;
+  --file-purple: #d8b8ec;
+  --file-red: #e8a7ae;
+  --file-indigo: #bac6ed;
+  --file-folder: #b5c7e4;
+  --sans: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+  --mono: 'Cascadia Mono', Consolas, Menlo, monospace;
+  /* Schriftgrößen: nichts unter 12 px (U25). */
+  --text-s: 12px;
+  --text-m: 13px;
+  --text-base: 14px;
+  --text-l: 16px;
+  --text-display: 29px;
+  --radius-s: 4px;
+  --radius-m: 7px;
+  --radius-l: 12px;
+  --radius-round: 999px;
+  /* Die Titelzeile (TitleBar.vue); der Hauptprozess setzt die Fensterknöpfe gleich hoch (src/shared/title-bar.ts). */
+  --title-bar-height: 40px;
+  /*
+   * Die Kanten jeder Seite im Hauptbereich (Sessions, Features, Board, Beendet,
+   * Archiv): seitlich mit der Breite des Arbeitsbereichs, oben fest. Seiten mit
+   * „← Zurück“ darüber beginnen höher, damit die Überschrift nicht absackt.
+   */
+  --page-inline: clamp(22px, 3.2cqw, 48px);
+  --page-top: 28px;
+  --page-top-back: 14px;
+  scrollbar-color: #3c4656 transparent;
+}
+
+/* src/renderer/src/styles/base.css */
+/* Grundregeln für Seite, Schrift, Fokus und Auswahl. */
+
+body {
+  margin: 0;
+  background: var(--base);
+  color: var(--text);
+  font: var(--text-base)/1.5 var(--sans);
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+.button,
+button,
+input,
+select,
+textarea,
+[tabindex] {
+  outline-offset: 3px;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+}
+
+::selection {
+  color: var(--selection-text);
+  background: var(--selection);
+}
+
+/* src/renderer/src/styles/buttons.css */
+/* Knöpfe: `.button` mit `.primary` (höchstens einer je Ansicht), `.emphasised`, `.danger` und `.quiet`. */
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  box-sizing: border-box;
+  min-height: 34px;
+  padding: 6px 11px;
+  color: inherit;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.button:hover:not(:disabled, [aria-disabled='true']) {
+  border-color: var(--button-line-hover);
+  background: var(--hover);
+}
+
+/* Gesperrt, auch per `aria-disabled`: Der Knopf bleibt erreichbar und sagt im Titel, warum. */
+.button:is(:disabled, [aria-disabled='true']) {
+  color: var(--muted);
+  opacity: 0.48;
+  cursor: default;
+}
+
+.button.primary {
+  border-color: var(--primary-fill);
+  background: var(--primary-fill);
+  color: var(--on-primary);
+  font-weight: 650;
+}
+
+.button.primary:hover:not(:disabled, [aria-disabled='true']) {
+  border-color: var(--primary-fill-hover);
+  background: var(--primary-fill-hover);
+}
+
+/* Was sich nicht ohne Weiteres zurücknehmen lässt, etwa „Beenden“ im Dialog. */
+.button.danger {
+  border-color: var(--red);
+  background: var(--red);
+  color: var(--on-danger);
+  font-weight: 650;
+}
+
+.button.danger:hover:not(:disabled, [aria-disabled='true']) {
+  border-color: var(--danger-fill-hover);
+  background: var(--danger-fill-hover);
+}
+
+/*
+ * Der nächste Schritt neben einer Primärfläche: hervorgehoben durch Gewicht und
+ * Linie, ohne Farbe, denn das eine Licht der Ansicht hat schon ein anderer Knopf
+ * und Blau heißt „läuft“ (DESIGN.md).
+ */
+.button.emphasised:not(:disabled, [aria-disabled='true']) {
+  border-color: var(--line-strong);
+  color: var(--text);
+  font-weight: 650;
+}
+
+/* Die Taste an einem Knopf im Dialog: „Abbrechen Esc“, „Starten Strg+Enter“. */
+.button kbd {
+  padding: 1px 5px;
+  font: var(--text-s)/1.5 var(--sans);
+  white-space: nowrap;
+  border: 1px solid currentColor;
+  border-radius: var(--radius-s);
+}
+
+.button.quiet {
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+}
+
+.button.quiet:hover:not(:disabled, [aria-disabled='true']) {
+  background: var(--hover);
+  color: var(--text);
+}
+
+/* Ein Knopf nur mit Symbol, ohne Fläche, bis die Maus darüber steht. */
+.icon-button {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  color: var(--muted);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-s);
+  cursor: pointer;
+}
+
+.icon-button:hover:not(:disabled, [aria-disabled='true']) {
+  color: var(--text);
+  background: var(--hover);
+}
+
+.icon-button:is(:disabled, [aria-disabled='true']) {
+  opacity: 0.48;
+  cursor: default;
+}
+
+/* Quadratisch, nur mit Symbol, 30 px: in Kopfzeilen und neben Titeln. */
+:is(.button, .icon-button).square {
+  flex-shrink: 0;
+  width: 30px;
+  padding: 0;
+}
+
+/* Nur die Mindesthöhe: Schmale Kopfzeilen setzen sie herab (SessionHeader.vue). */
+.button.square {
+  min-height: 30px;
+}
+
+.icon-button.square {
+  height: 30px;
+}
+
+/* „Zurück“ über dem Seitentitel: leise, bündig mit dem Text darunter. */
+.back-link {
+  min-height: 28px;
+  margin-left: -8px;
+  padding: 0 8px;
+}
+
+/*
+ * Ein Chip, der zu etwas führt, in einer Zeile mit Angaben: der Worktree im
+ * Kopf einer Session (SessionWorktree.vue) und der Ticket-Chip (TicketLink.vue).
+ */
+.chip-button {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 20px;
+  padding: 0 5px;
+  font: inherit;
+  font-size: var(--text-s);
+  color: var(--muted);
+  background: none;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+  cursor: pointer;
+}
+
+.chip-button:hover {
+  color: var(--accent);
+  border-color: var(--line-hover);
+}
+
+.chip-button:focus-visible {
+  outline-offset: 1px;
+}
+
+/* Ein Knopf, der sich wie Text liest, etwa „Erneut versuchen“ in einem Hinweis. */
+.text-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.text-button:hover:not(:disabled) {
+  color: var(--accent);
+}
+
+/*
+ * Einträge der kleinen Menüs an einem Knopf: „Neues Ticket ▾“ im Board und das
+ * Statuswort in den Details. Aufbau und Abstände setzt jedes Menü selbst.
+ */
+.menu-item {
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  font: inherit;
+  color: var(--text);
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-s);
+  cursor: pointer;
+}
+
+.menu-item:hover,
+.menu-item:focus-visible {
+  background: var(--hover);
+}
+
+.menu-item:focus-visible {
+  outline-offset: -2px;
+}
+
+/* src/renderer/src/styles/fields.css */
+/*
+ * Eingabefelder überall gleich: Textfelder, Auswahllisten und mehrzeilige
+ * Felder, in Dialogen wie in Ansichten, ob die Komponente, die sie zuerst
+ * gestaltet hat, schon geladen ist oder nicht. Die Breite setzt, wer das Feld
+ * zeigt.
+ *
+ * `:where` hält die Regeln ohne Gewicht: Jede Regel einer Komponente gewinnt,
+ * etwa für die Suchzeilen ohne Rahmen oder die Felder der Leinwand. Das
+ * versteckte Eingabefeld von xterm.js bleibt außen vor.
+ */
+:where(
+  input:not([type='checkbox'], [type='radio'], [type='file'], [type='color'], [type='range'], [type='hidden']),
+  select,
+  textarea
+):where(:not(.xterm-helper-textarea)) {
+  min-height: 34px;
+  box-sizing: border-box;
+  padding: 6px 8px;
+  color: var(--text);
+  background: var(--inset);
+  border: 1px solid var(--field-line);
+  border-radius: var(--radius-m);
+}
+
+/*
+ * Auswahllisten mit eigenem Pfeil und Luft zum Rand; der native sitzt direkt
+ * an der Kante. Der Pfeil ist aus zwei Verläufen gezeichnet: Ein Bild als
+ * `data:`-Adresse ließe die Content-Security-Policy nicht zu (img-src).
+ */
+:where(select) {
+  padding-right: 30px;
+  appearance: none;
+  /* Zwei Striche zu einem Winkel, je ein Quadrat von 6 px, unten zusammen. */
+  background-image:
+    linear-gradient(
+      45deg,
+      transparent calc(50% - 0.8px),
+      var(--muted) calc(50% - 0.8px),
+      var(--muted) calc(50% + 0.8px),
+      transparent calc(50% + 0.8px)
+    ),
+    linear-gradient(
+      -45deg,
+      transparent calc(50% - 0.8px),
+      var(--muted) calc(50% - 0.8px),
+      var(--muted) calc(50% + 0.8px),
+      transparent calc(50% + 0.8px)
+    );
+  background-position:
+    right 17px center,
+    right 11px center;
+  background-size: 6px 6px;
+  background-repeat: no-repeat;
+  cursor: pointer;
+}
+
+:where(select):where(:hover:not(:disabled)) {
+  border-color: var(--line-hover);
+}
+
+:where(input, select, textarea)::placeholder {
+  color: var(--muted);
+}
+
+:where(input, select, textarea):where(:disabled) {
+  opacity: 0.6;
+}
+
+:where(input, select, textarea):where([aria-invalid='true']) {
+  border-color: var(--red);
+}
+
+:where(textarea) {
+  resize: vertical;
+}
+
+:where(input[type='checkbox'], input[type='radio']) {
+  accent-color: var(--accent);
+}
+
+/* Im Kontrastmodus von Windows trägt der gezeichnete Pfeil nicht: der native. */
+@media (forced-colors: active) {
+  :where(select) {
+    appearance: auto;
+    background-image: none;
+  }
+}
+
+/* src/renderer/src/styles/dialogs.css */
+/*
+ * Die modalen Dialoge, überall derselbe Rahmen (DESIGN.md, „Dialogs“).
+ *
+ * `modal-dialog`: Fläche, Rahmen, Ecken und Schleier, dazu Kopf
+ * (`.dialog-heading` mit `h1` und `.close`) und Knopfleiste (`.actions` oder
+ * `.dialog-actions`). Kopf und Leiste stehen fest, die Knöpfe brechen um, wenn
+ * es eng wird. Breite und Überlauf setzt jeder Dialog selbst; die Felder darin:
+ * `form-dialog` in forms.css.
+ *
+ * `question-dialog`: eine Rückfrage aus Frage, Erklärung (`.detail`, bei
+ * einem Fehler `.detail.failure`), Angaben (`.facts`) und Antworten, etwa vor
+ * dem Beenden einer Session oder der App. Die Breite setzt jede selbst.
+ */
+.modal-dialog {
+  max-height: calc(100vh - 32px);
+  box-sizing: border-box;
+  padding: 0;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-l);
+}
+
+.modal-dialog::backdrop {
+  background: var(--backdrop);
+}
+
+.modal-dialog .dialog-heading,
+.modal-dialog :is(.actions, .dialog-actions) {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+}
+
+.modal-dialog .dialog-heading {
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+}
+
+.modal-dialog :is(.actions, .dialog-actions) {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  border-top: 1px solid var(--line);
+}
+
+.modal-dialog .dialog-heading h1 {
+  margin: 0;
+  font-size: var(--text-l);
+}
+
+.modal-dialog .dialog-heading .close {
+  width: 30px;
+  height: 30px;
+  min-height: 0;
+  padding: 0;
+}
+
+.question-dialog {
+  white-space: normal;
+  overflow: auto;
+}
+
+.question-dialog h1 {
+  overflow-wrap: anywhere;
+}
+
+.question-dialog .close {
+  flex-shrink: 0;
+}
+
+.question-dialog .detail {
+  margin: 0;
+  padding: 14px 16px;
+  color: var(--muted);
+}
+
+/*
+ * Angaben einer Rückfrage als Liste aus Name und Wert (`.facts`, ein `<dl>`),
+ * etwa Ordner, Branch und was verloren geht beim Aufräumen eines Worktrees.
+ * Werte in `.mono` stehen in Festbreite, Listen darin ohne Punkte.
+ */
+.question-dialog .facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 8px 14px;
+  margin: 0;
+  padding: 14px 16px;
+}
+
+.question-dialog .facts dt {
+  color: var(--muted);
+}
+
+.question-dialog .facts dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.question-dialog .facts .mono {
+  font-family: var(--mono);
+}
+
+.question-dialog .facts ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.question-dialog .detail.failure {
+  color: var(--red);
+}
+
+/* src/renderer/src/styles/pages.css */
+/*
+ * Eine Seite mit Kopf und eigenem Scrollbereich: Feature Backlog, Epic und Board
+ * (`.page`). Der Kopf trägt „Zurück“ (`.back-link`), die Titelzeile
+ * (`.title-row`: Titel links, `.actions` rechts) und darunter, was die Seite
+ * braucht; `.body` scrollt.
+ */
+.page {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+
+.page > header {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: var(--page-top) var(--page-inline) 12px;
+  /* Derselbe Platz für die Scrollleiste wie darunter: Die Knöpfe enden bündig mit der Liste. */
+  overflow: hidden;
+  scrollbar-gutter: stable;
+}
+
+/* Der Kopf über dem Raster der Sessions, in der Übersicht (OverviewTop.vue) wie in der Ansicht eines Worktrees (WorktreeTop.vue). */
+.raster-top {
+  box-sizing: border-box;
+  width: 100%;
+  padding-inline: var(--overview-padding);
+  padding-top: var(--page-top);
+}
+
+.page .title-row {
+  display: flex;
+  flex-wrap: wrap;
+  /* Die Knöpfe stehen auf der Höhe der Überschrift, wie bei „Sessions“ (OverviewTop.vue). */
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px 16px;
+  width: 100%;
+}
+
+.page .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.page > .body {
+  /* Bezug für absolut gesetzte Kinder (.visually-hidden): Sonst rollen sie nicht mit und verlängern die ganze Seite. */
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  padding: 4px var(--page-inline) 18px;
+  overflow: auto;
+  scrollbar-gutter: stable;
+}
+
+.page .notice {
+  margin: 0 0 10px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+/* Der Titel einer Ansicht: Sessions, Start, Feature Backlog, Board, Listen. */
+/* Mit dem Weg zurück über dem Titel (Epic, Board): oben enger, Kopf dichter. */
+.page.has-back > header {
+  gap: 4px;
+  padding-top: var(--page-top-back);
+  padding-bottom: 10px;
+}
+
+.page-title {
+  margin: 0;
+  font-size: var(--text-display);
+  line-height: 1.2;
+  letter-spacing: -0.035em;
+  overflow-wrap: anywhere;
+}
+
+/* src/renderer/src/styles/utilities.css */
+/* Kleine Bausteine ohne eigenes Aussehen: Symbole, nur für Bildschirmleser, Ladeanzeige. */
+
+.ui-icon {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+
+/* Klein neben Text in Zeilen und Menüs: 14 px, Strich wie gehabt. */
+.ui-icon.small {
+  width: 14px;
+  height: 14px;
+}
+
+/* Ein Strichsymbol direkt im Markup (svg mit 20er viewBox), etwa Lupe und Ordnerpfeil. */
+.line-icon {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.45;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Klein in Kopfzeilen und Knöpfen: 14 px, feinerer Strich. */
+.line-icon.small {
+  width: 14px;
+  height: 14px;
+  stroke-width: 1.3;
+}
+
+/* Eine Zeile; was nicht passt, endet in „…“. Braucht eine begrenzte Breite (min-width: 0 im Flex). */
+.truncate {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Für Bildschirmleser da, auf dem Bildschirm nicht (Hinweise, Ansagen). */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Dreht sich, solange etwas lädt. Die Größe setzt, wer ihn zeigt; bei reduzierter Bewegung steht er still. */
+.spinner {
+  flex: none;
+  border: 2px solid var(--line);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spinner-turn 0.9s linear infinite;
+}
+
+@keyframes spinner-turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* Global: Übergänge und Animationen enden sofort, auch wo eine Komponente keine eigene Regel hat. */
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0s !important;
+    scroll-behavior: auto !important;
+  }
+
+  .spinner {
+    animation: none;
+  }
+
+  /*
+   * Die Schreibmarke im DOM-Zeichner von xterm.js (Windows) blinkt als CSS-Animation.
+   * `cursorBlink` folgt dem Wunsch erst mit dem nächsten Bild (`blinkFollowsMotion`), CSS
+   * sofort: Ein Terminal, das dazwischen den Fokus bekommt, blinkte sonst (testing/27).
+   * `!important`, weil xterm.js die Animation mit sechs Klassen setzt.
+   */
+  .xterm .xterm-cursor.xterm-cursor-blink {
+    animation: none !important;
+  }
+}
+
+/* Menü oder Popover ohne CSS Anchor Positioning: `placeWithoutAnchor` setzt die Position in px, der Außenabstand
+   des Menüs (und der des Popovers aus dem Browser) entfällt. `!important`, weil Komponenten ihren eigenen
+   `margin` mit gleicher Gewichtung setzen. */
+.anchor-fallback {
+  margin: 0 !important;
+}
+
+/* Eine unsichtbare Probe, an der ein Skript die Breite von Text misst, etwa die eines Zeichens im Editor. */
+.text-probe {
+  position: absolute;
+  visibility: hidden;
+  white-space: pre;
+}
+
+/* Abstände und Ausrichtung gemeinsamer Listen, Steuerelemente und Kopfzeilen. */
+.compact-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.control-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.inline-content {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.message-byline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+}
+
+.inbox-detail-heading {
+  margin: 16px 0 6px;
+  color: var(--muted);
+  font-size: var(--text-s);
+  font-weight: 600;
+}
+
+/* src/renderer/src/components/frame/SidebarViews.vue */
+
+.views {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  padding: 0 var(--sidebar-row-end) 8px 8px;
+  overflow: hidden;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+}
+
+.view-line {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-bottom: 1px;
+  padding-inline-end: var(--sidebar-action-inset);
+  border-radius: var(--radius-s);
+}
+
+.view-line:hover {
+  background: var(--hover);
+}
+
+.view-line:has(> .view-row[aria-current='page']) {
+  background: var(--selected);
+}
+
+/* Klein und ruhig am Ende von „Alle Sessions“ und „Features“, wie „Alle zuklappen“. */
+.view-add {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  flex: none;
+  padding: 0;
+  color: var(--muted);
+  background: none;
+  border: 0;
+  border-radius: var(--radius-s);
+  cursor: pointer;
+}
+
+.view-add:hover:not(:disabled) {
+  color: var(--text);
+}
+
+.view-add:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.view-add:focus-visible {
+  outline-offset: -2px;
+}
+
+.view-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  min-height: 30px;
+  padding: 0 8px;
+  color: var(--text);
+  background: none;
+  border: 0;
+  border-radius: var(--radius-s);
+  font: inherit;
+  font-size: var(--text-m);
+  text-align: left;
+  cursor: pointer;
+}
+
+.view-row:focus-visible {
+  outline-offset: -2px;
+}
+
+.view-row .name {
+  flex: 1;
+  min-width: 0;
+}
+
+.view-row .count {
+  flex: none;
+  color: var(--hidden);
+  font-size: var(--text-s);
+  font-variant-numeric: tabular-nums;
+}
+
+.view-row .count.status-needs-you {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--status-color);
+}
+
+
+/* src/renderer/src/components/canvas/CanvasToolbar.vue */
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  background: var(--sidebar);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+}
+
+.toolbar .button {
+  min-height: 28px;
+  padding: 3px 9px;
+  font-size: var(--text-s);
+}
+
+.link {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.link input {
+  width: 220px;
+  min-height: 28px;
+  box-sizing: border-box;
+  padding: 3px 8px;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-s);
+  background: var(--base);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-m);
+}
+
+.link input[aria-invalid='true'] {
+  border-color: var(--amber);
+}
+
+.invalid {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--amber);
+  font-size: var(--text-s);
+}
+
+/* Workflows */
+*{box-sizing:border-box}body{overflow:hidden}#app{height:100dvh;display:flex;flex-direction:column}
+button{color:inherit;background:none;border:0;cursor:pointer;padding:0;text-align:left}button:disabled{opacity:.5;cursor:default}
+svg{display:block;flex:none}small,.small{font-size:12px}small,.muted,label,summary{color:var(--muted)}
+.row,.bar,.top,.strip,.cardfoot,.tabs,.navline{display:flex;gap:8px;align-items:center;min-width:0}
+.row{flex-wrap:wrap}.grow{flex:1;min-width:0}.cut,.name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.top{height:40px;padding:0 12px;border-bottom:1px solid var(--line);font-size:13px;background:var(--sidebar);flex:none}
+.shell{display:flex;min-height:0;flex:1}.rail{width:232px;flex:none;border-right:1px solid var(--line);background:var(--sidebar);display:flex;flex-direction:column;overflow:auto;--sidebar-row-end:8px}
+.project{padding:18px 16px}.side{padding:14px 12px;border-top:1px solid var(--line)}
+.side .navline{font-size:13px;padding:6px 5px;width:100%;border-radius:4px}.navline:hover,.icon:hover,.line:hover{background:var(--hover)}.side small{display:block;padding:0 5px 8px;font-weight:600}
+.page{flex:1;container-type:inline-size}.page .title-row{align-items:center}
+.tabs{gap:20px;overflow:auto;width:100%;border-bottom:1px solid var(--line);margin:8px 0 0}.tabs button{padding:8px 0 10px;color:var(--muted);white-space:nowrap;border-bottom:2px solid transparent;font-size:13px;font-weight:600}.tabs button.on{color:var(--text);border-color:var(--accent)}
+.tabs button:hover,summary:hover,.quiet:hover{color:var(--text)}.icon{display:inline-grid;place-items:center;min-width:30px;height:30px;border-radius:var(--radius-m);color:var(--muted);flex:none}.on,.icon.on{color:var(--text);background:var(--selected)}.tabs .on{background:none}
+.search{display:flex;gap:7px;align-items:center;background:var(--inset);padding:0 10px;border:1px solid var(--field-line);border-radius:7px;color:var(--muted);flex:1;max-width:380px;min-width:140px}.search input{padding:5px 0;border:none;background:none;min-width:0;width:100%}.search:focus-within{border-color:var(--accent)}.search input:focus{outline:none}
+.bar{margin:0 0 18px;flex-wrap:wrap}.seg{display:flex;gap:2px;border-radius:7px;background:var(--inset);border:1px solid var(--line);padding:2px}.seg button{padding:4px 9px;border-radius:var(--radius-s);font-size:13px;white-space:nowrap}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(310px,100%),1fr));gap:16px}
+.card{border-radius:12px;overflow:hidden;border:1px solid var(--line-strong);background:var(--surface);min-width:0;cursor:pointer}.card:hover{border-color:var(--line-accent)}
+.preview,.stage{background-color:var(--inset);background-image:radial-gradient(var(--line) 1px,transparent 1px);background-size:16px 16px}
+.preview{height:148px;display:grid;place-items:center;padding:12px;border-bottom:1px solid var(--line)}.preview svg{width:100%;height:122px}
+.cardfoot{padding:12px 14px 0;gap:4px}.cardfoot b{font-size:16px}.meta{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:6px 14px 15px;color:var(--muted);font-size:13px}.status{display:inline-flex;gap:6px;align-items:center;font-size:12px;font-weight:600;white-space:nowrap}.status:before{content:'';width:7px;height:7px;border-radius:50%;background:currentColor}
+.blue{color:var(--blue)}.amber{color:var(--amber)}.red{color:var(--red)}.green{color:var(--green)}
+.line{display:flex;align-items:center;gap:12px;padding:12px 6px;border-bottom:1px solid var(--line);width:100%;min-width:0;flex-wrap:wrap}.line .grow{min-width:110px}.line small,.line b{display:block;overflow-wrap:anywhere}
+.editor{flex:1;min-width:0;display:flex;flex-direction:column}.strip{padding:8px 12px;flex-wrap:wrap;border-bottom:1px solid var(--line);background:var(--sidebar);font-size:13px}.strip b{max-width:260px}
+.palette,.inspect,.drawer{overflow:auto;background:var(--sidebar);padding:14px;flex:none;min-height:0}
+.palette{width:159px;padding:14px 8px;border-right:1px solid var(--line)}.palette button{padding:9px 6px;font-size:13px;width:100%;border-radius:var(--radius-s)}.palette b{display:block;padding:3px 6px 10px}
+.inspect,.drawer{width:292px;border-left:1px solid var(--line);overflow-wrap:anywhere}.inspect h3,.drawer h3{margin:2px 0;font-size:16px}.inspect .button,.drawer .button,.strip .button{font-size:13px;padding:5px 8px;min-height:30px}
+.stage{position:relative;overflow:hidden;flex:1;min-width:0;touch-action:none;background-size:24px 24px;background-color:var(--base);cursor:grab}.stage>svg{width:100%;height:100%;user-select:none}.stage:active{cursor:grabbing}.node{cursor:pointer;outline:none}.node:hover .outline:not(.state),.node:focus-visible .outline:not(.state),.wire:hover{stroke:var(--accent);stroke-width:2.5}.node:hover .state~.ring:not(.on){stroke:var(--line-hover)}.floating{position:absolute;left:12px;bottom:12px;background:var(--surface);border:1px solid var(--line-strong);display:flex;align-items:center;padding:2px;gap:4px;border-radius:7px;font-size:12px}.floating button{color:var(--text)}
+.stage .message{position:absolute;top:10px;left:10px;right:10px;background:var(--surface);padding:8px 10px;border:1px solid var(--line-strong);border-radius:7px;font-size:13px}
+label{display:block;font-size:13px;margin:12px 0}label :is(input:not([type=checkbox]),textarea,select){width:100%;display:block;margin-top:5px}input,textarea,select{max-width:100%;color:var(--text)}textarea{resize:vertical;min-height:92px}input[type=checkbox]{accent-color:var(--accent)}details{border-top:1px solid var(--line);margin:14px 0;padding-top:12px}summary{cursor:pointer;font-weight:600}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.6 var(--mono);padding:12px;background:var(--inset);border:1px solid var(--line);border-radius:7px}
+dialog{background:var(--surface);color:var(--text);border:1px solid var(--line-strong);border-radius:12px;width:min(528px,94vw);max-height:88dvh;overflow:auto;padding:20px}dialog::backdrop{background:var(--backdrop)}dialog h2{margin:0;font-size:var(--text-l)}dialog .foot{margin-top:20px;justify-content:flex-end}.drawer{position:absolute;right:0;top:40px;bottom:0;z-index:5;width:min(340px,100%);border-color:var(--line-strong)}.pad{padding:24px;overflow:auto;min-width:0;flex:1}.empty{padding:40px;text-align:center;color:var(--muted)}.chip{background:var(--inset);border:1px solid var(--line);border-radius:4px;padding:2px 6px;color:var(--muted);font-size:12px}
+@media(max-width:1120px){.grid{grid-template-columns:repeat(auto-fill,minmax(min(265px,100%),1fr))}.rail{width:204px}.inspect{width:250px}.palette{width:48px}.palette span,.palette b{display:none}.editor .button{font-size:12px}}
+@media(max-width:850px){.rail{position:absolute;z-index:4;top:40px;bottom:0;width:232px}.inspect{width:240px}.strip{gap:5px}.grid{gap:10px}.top .branch{display:none}}
+@media(max-width:580px){.inspect{position:absolute;right:0;bottom:0;top:148px;z-index:2;width:min(290px,86vw);border-top:1px solid var(--line-strong)}.tabs{gap:13px}.top .projectname{display:none}.page .title-row{gap:6px}.preview{height:120px;padding:0}.top{gap:3px}.palette{width:40px;padding:5px}.strip{max-height:170px;overflow:auto}.bar .grow{display:none}}
+.status,.node text{font-variant-numeric:tabular-nums}.node text,.wire-label{paint-order:stroke;stroke-width:3;stroke-linejoin:round}.wire-label{stroke:var(--base)}.node .caption{stroke:var(--base)}
+.stage .message{right:auto;max-width:calc(100% - 24px)}
+@media(max-width:850px){.rail:not(.forced){display:none}}
+@media(max-width:1080px){.sessionsplit .inspect:not(:last-child){display:none}}
+
+/* Bedienung, Lesbarkeit und schmale Ansichten */
+button,.button,summary,select{touch-action:manipulation}
+button:focus-visible,summary:focus-visible,.node:focus-visible{outline-offset:-2px}
+[aria-pressed=true]:focus-visible{outline-offset:-2px}
+.top{border-color:var(--line);gap:10px}
+.top .button{min-height:28px;padding:3px 9px}
+.top .projectname{font-weight:650}
+.rail .side .navline{min-height:32px}
+.side .navline small{padding:0}
+.bar{margin-bottom:14px}
+.bar #filter{font-size:13px}
+.bar .seg button{padding:0;min-width:32px}
+.grid{gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(292px,100%),1fr))}
+.card{display:flex;flex-direction:column;cursor:default;border-color:var(--line);min-height:0}
+.card:focus-within{border-color:var(--line-accent)}
+.preview{width:100%;height:124px;padding:12px 14px;overflow:hidden}
+.preview svg{height:100px;max-width:100%}
+.cardfoot{padding:8px 10px 0 14px}
+.open-title{font-size:16px;font-weight:650;flex:1;max-width:100%;padding:2px 0}
+.open-title:hover,.live:hover{text-decoration:underline;text-underline-offset:3px}
+.live{min-height:24px;display:inline-flex;align-items:center}
+.meta{padding:2px 14px 12px;justify-content:space-between;font-size:12px;min-height:38px;flex:1;gap:2px 6px}
+.list-item .grow{display:grid}.list-item .open-title{font-size:14px}
+.run-row>svg:last-child{transform:rotate(180deg)}
+.empty{display:grid;place-items:center;gap:12px;padding:40px 10px}
+.empty h3{margin:0;color:var(--text);font-size:16px}
+.strip>.cut{max-width:min(36vw,340px);font-size:14px;font-weight:650}
+.strip .button{min-height:32px}
+.strip .playbtn{min-width:8.4em}
+.editor .strip+.strip{padding-block:6px;gap:6px;background:var(--base)}
+.strip .seg button{min-height:28px}
+.strip button:focus-visible,.icon:focus-visible{outline-offset:-2px}
+.inspector-keys{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-block:8px}
+.inspector-keys .button{justify-content:flex-start;overflow:hidden;white-space:normal;text-align:left}
+.inspect{width:clamp(282px,24vw,348px);font-size:13px;scrollbar-width:thin}
+.inspect .button{white-space:normal;text-align:center;min-height:32px}
+.inspect h3,.inspect p{overflow-wrap:anywhere}
+.inspect details summary{min-height:28px;color:var(--text)}
+.inspect input,.inspect select{min-height:34px}
+.inspect .runhead,.inspect .runfoot{position:sticky;z-index:1;background:var(--sidebar);padding:10px 0}
+.inspect .runhead{top:-14px;border-bottom:1px solid var(--line);margin-top:-14px}
+.inspect .runhead h3{margin-block:8px}
+.inspect .runfoot{bottom:-14px;border-top:1px solid var(--line);margin-bottom:-14px}
+.runfoot .button{flex:1}
+.inspect .journal{display:grid;gap:0;list-style:none;padding:0}
+.journal li{padding:6px 0;border-bottom:1px solid var(--line);display:flex;gap:8px;align-items:baseline}
+.journal li small{min-width:18px}
+.audit{min-height:32px;border-top:1px solid var(--line);padding:6px 12px;font-size:13px;overflow:auto;max-height:12vh}
+.audit button{color:var(--accent);text-decoration:underline;white-space:nowrap}
+.empty-canvas{position:absolute;inset:30% 5% auto;text-align:center;color:var(--muted)}
+.empty-canvas .button{display:flex;margin:14px auto}
+.skip-props:not(:focus){position:absolute;overflow:hidden;clip-path:inset(100%);height:1px;width:1px}
+.chosen{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.chosen .status{white-space:normal}
+.ins-title{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.inspect .subheading{font-weight:600;margin:12px 0 4px}
+.ins-msg{padding:6px;color:var(--amber)}
+@media(max-width:1110px){.grid{grid-template-columns:repeat(auto-fill,minmax(min(254px,100%),1fr))}.inspect{width:264px}.strip .seg button{padding-inline:7px}.meta{padding-inline:11px}}
+@media(max-width:850px){.inspect{width:248px}.grid{gap:10px}.strip{padding:6px 9px;gap:5px}.strip>.cut{max-width:32vw}.rail.forced{z-index:6}.top{gap:5px}}
+@media(max-width:600px){.top{padding:0 6px}.page>.body,.page>header{padding-inline:14px}.page>header{padding-top:16px}.page .actions{gap:5px}.title-row .button{padding:4px 8px;font-size:13px}.bar .search{max-width:none;flex-basis:100%}.tabs{gap:16px}.tabs button{padding-block:7px}.preview{height:108px;padding:4px 10px}.meta{padding-bottom:8px;min-height:34px}.strip>.cut{max-width:44vw}.editor>.strip:first-child .seg{order:6;width:100%}.editor>.strip:first-child .seg button{flex:1;text-align:center}.editor>.strip:first-child{gap:4px}.editor .strip+.strip{max-height:116px;overflow-y:auto}.strip>.button{min-height:30px}.editor>.shell{position:relative}.editor .inspect{position:absolute;right:0;top:0;bottom:0;width:min(320px,90vw);z-index:3;max-height:100%}.editor .sessionpane{z-index:4}.inspect .runhead,.inspect .runfoot{position:static}.inspect .runhead{padding-top:14px}.strip .seg button{min-height:28px}.drawer{z-index:7}.inspect{padding:12px}.strip select{max-width:48%}}
+@media(max-height:600px){.inspect .runhead,.inspect .runfoot{position:static}}
+
+#modal .mBody #err{font-size:13px;margin:6px 0;scroll-margin-block:14px}
+#modal .mBody details summary{color:var(--accent)}
+#modal .mBody textarea:focus-visible{outline-offset:1px}
+#modal .mHeader h2{flex:1}
+#modal .mBody .mCheck{min-height:26px;cursor:pointer}
+#modal .foot .button:focus-visible{outline-offset:1px}
+@media(max-width:600px){.editor .inspect{width:min(320px,100%)}.editor .inspect .ins-title{position:sticky;top:-12px;background:var(--sidebar);padding:4px 0;z-index:2}}
+
+#modal .foot a.button{padding:6px 10px;text-decoration:none}
+#modal .mHeader h2{font-size:var(--text-l);font-weight:700}
+#modal .mBody .line:focus-visible{outline-offset:-2px}
+#modal .mHistory li{overflow-wrap:anywhere;padding-block:4px}
+#modal .mBody .button:focus-visible{outline-offset:1px}
+#modal .mBody .mFacts dd{min-width:0}
+#modal .mBody input[type=file]{font-size:13px}
+#modal .mBody .mFacts+details{margin-top:0}
+#modal .mBody pre{overflow:auto}
+#modal .mBody dl+dl{border-top:1px solid var(--line);padding-top:12px}
+
+/* Dialogkopf und Aktionen bleiben beim Scrollen erreichbar. */
+#modal[open]{display:flex;flex-direction:column;padding:0;max-height:min(90dvh,calc(100dvh - 16px));overflow:hidden;overflow-wrap:anywhere}
+#modal .mHeader,#modal .foot{display:flex;align-items:center;gap:8px;flex:none;margin:0;padding:14px 20px}
+#modal .mHeader{justify-content:space-between;border-bottom:1px solid var(--line)}
+#modal h2{line-height:1.35;max-height:16dvh;overflow:auto;outline:none}
+#modal .mHeader button{flex:none}
+#modal .mBody{min-height:0;overflow:auto;overscroll-behavior:contain;padding:16px 20px;scroll-padding:14px}
+#modal .mBody>:first-child,#modal label:first-child{margin-top:0}
+#modal .mBody>:last-child,#modal label:last-child{margin-bottom:0}
+#modal .foot{border-top:1px solid var(--line);justify-content:flex-end;max-height:35dvh;overflow:auto}
+#modal .foot [data-a^="modalBack"]{margin-right:auto}
+#modal .button{max-width:100%;height:auto;min-height:32px;white-space:normal;line-height:1.35}
+#modal [data-a="menu:remove"],#modal [data-a^="unlink:"]{color:var(--red)}
+#modal .line{text-align:left;white-space:normal;height:auto;line-height:1.4;padding:12px 8px}
+#modal .line:last-child{border-bottom:0}
+#modal .line small{display:block;color:var(--muted);font-size:13px;margin-top:3px}
+#modal .mFacts{display:grid;grid-template-columns:fit-content(36%) minmax(0,1fr);gap:7px 16px;line-height:1.45;margin:14px 0}
+#modal .mFacts dt,#modal .mHint{color:var(--muted)}
+#modal .mFacts dd{margin:0}
+#modal h3{margin:18px 0 8px;font-size:14px}
+#modal .row h3{margin:0}
+#modal p{line-height:1.5}
+#modal .mCheck{display:flex;align-items:baseline;gap:8px;line-height:1.4;margin:8px 0}
+#modal .mCheck input{flex:none;margin:0}
+#modal #err:empty{display:none}
+#modal #runGrants{border-top:1px solid var(--line);margin-top:16px;padding-top:12px}
+#modal .menuGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(184px,100%),1fr));gap:8px}
+#modal .menuGrid button{justify-content:flex-start}
+#modal .mBody a.button{margin:4px 8px 4px 0}
+@media(max-width:480px),(max-height:480px){
+#modal .mHeader,#modal .foot{padding:9px 12px}
+#modal .mBody{padding:12px}
+#modal .foot{gap:5px}
+#modal .foot button{font-size:13px;padding:5px 8px}
+}
+</style><body><div id="app"></div><dialog id="modal"></dialog><script>
+'use strict'
+
+const $=q=>document.querySelector(q),app=$('#app'),modal=$('#modal'),copy=structuredClone
+const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const S={lang:'en',logs:[],data:'normal',filter:'all',q:'',tab:0,mode:0,active:0,sel:null,panel:false,side:innerWidth>850,palette:true,ins:true,list:false,undo:[],redo:[],x:0,y:0,z:1,view:'library',speed:1,scenario:0,log:[],runs:[],t:0,dialog:'',details:{},agents:['Researcher','Architect','Implementer','Reviewer','Tester'],selected:[],run:null}
+const T=v=>{let a=String(v??'').split('|');return (a[S.lang=='de'?1:0]??a[0]).replaceAll('\uE123','|')}
+const labels=['Feature development|Feature-Entwicklung','Bug fixing|Fehlerbehebung','Code review|Code-Review','Release preparation|Release vorbereiten','Autopilot']
+const types=['Start','Prompt','Agent','Human|Mensch','Service','Decision|Entscheidung','Parallel','Subprocess|Teilprozess','End|Ende']
+const scenarios=['Success|Erfolg','Human input|Rückfrage','Failed task|Fehler','Parallel execution|Parallele Arbeit','Agent busy|Agent belegt','Permission denied|Recht fehlt','Interrupted|Unterbrechung','Budget exceeded|Budget erreicht','Compensation|Kompensation']
+const paths={pause:'M8 5v14M16 5v14',plus:'M12 5v14M5 12h14',panel:'M3 4H21V20H3ZM9 4V20',dots:'M5 12h.2M12 12h.2M19 12h.2',search:'M20 20l-5-5M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0',grid:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',list:'M4 5h16M4 12h16M4 19h16',play:'M6 4l13 8-13 8z',close:'M5 5l14 14M19 5L5 19',back:'M10 5l-7 7 7 7M3 12h18',agent:'M4 7h16v13H4zM12 3v4M9 12v2M15 12v2',prompt:'M3 4h18v16H3zM7 9l3 3-3 3M13 15h4',human:'M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21q0-7 8-7t8 7',service:'M8 6l-6 6 6 6M16 6l6 6-6 6M14 3l-4 18',flow:'M2 3h7v6H2zM15 15h7v6h-7zM6 9v9h9M15 3h7v6h-7zM9 6h6',gate:'M12 2l10 10-10 10L2 12zM9 9l6 6M9 15l6-6',par:'M12 2l10 10-10 10L2 12zM8 12h8M12 8v8',start:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0',end:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M18 12a6 6 0 1 1-12 0 6 6 0 1 1 12 0',fit:'M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6',undo:'M8 4l-6 6 6 6M3 10h12q7 0 5 10',redo:'M16 4l6 6-6 6M21 10H9q-7 0-5 10',branch:'M6 3v13m0 0a3 3 0 1 0 .1 0M6 14q12 0 12-6M18 2a3 3 0 1 0 .1 0',folder:'M2 5h8l2 3h10v12H2z',inbox:'M2 14l4-10h12l4 10v6H2zM2 14h6l2 3h4l2-3h6',ai:'M10 3Q10 12 2 12Q10 12 10 21Q10 12 18 12Q10 12 10 3M19 2v6M16 5h6',check:'M4 12l5 5L20 6',minus:'M5 12h14',clock:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 6v6l4 2',link:'M9 14l6-6M10 8l3-3a5 5 0 0 1 7 7l-4 4M14 16l-3 3a5 5 0 0 1-7-7l4-4'}
+const marks=['start','prompt','agent','human','service','gate','par','flow','end']
+function icon(k,w=16){return `<svg width="${w}" height="${w}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${k=='dots'?4:1.75}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[k]}"/></svg>`}
+const B=(a,l,c='',i='',dis=false)=>`<button class="button ${c}" data-a="${a}" ${dis?'disabled':''}>${i?icon(i):''}${esc(T(l))}</button>`
+const I=(a,i,l,on=false)=>`<button ${['palette','ins','list','gallery','side'].includes(a)?`aria-pressed="${on}"`:''} class="icon ${on?'on':''}" data-a="${a}" title="${esc(T(l))}" aria-label="${esc(T(l))}">${icon(i)}</button>`
+const status=(l,c='muted')=>`<span class="status ${c}">${esc(T(l))}</span>`
+const opt=(arr,v)=>arr.map((l,i)=>`<option value="${i}" ${i==v?'selected':''}>${esc(T(l))}</option>`).join('')
+const field=(l,id,v='',kind='text')=>`<label>${T(l)}${Array.isArray(kind)?`<select id="${id}">${opt(kind,v)}</select>`:kind=='area'?`<textarea id="${id}">${esc(T(v))}</textarea>`:`<input id="${id}" type="${kind}" value="${esc(T(v))}">`}</label>`
+const tabs=(a,arr,v,c='tabs')=>`<div class="${c}">${arr.map((l,i)=>`<button data-a="${a}:${i}" aria-pressed="${v==i}" class="${v==i?'on':''}">${T(l)}</button>`).join('')}</div>`
+function node(id,k,name,x,y){return {id,k,name,x,y,agent:2,skill:'',prompt:'',out:'result',complete:k==1||k==3?1:0,tries:0,limit:30,model:0,break:false}}
+function example(i){
+const names=[
+['Start','Research|Recherche','Specify|Spezifikation','Approve|Freigabe','Approved?|Freigabe?','Implement|Umsetzen','Test|Prüfen','Review','End|Ende'],
+['Start','Reproduce|Nachstellen','Fix|Beheben','Test','Passed?|Bestanden?','Review','End|Ende'],
+['Start','Split|Aufteilen','Code','Tests','Docs|Doku','Join|Sammeln','Report|Bericht','End|Ende'],
+['Start','Changelog','Build','Approve|Freigabe','Publish|Freigeben','End|Ende'],
+['Ready|Bereit','Claim ticket|Übernehmen','Worktree','Orchestrate|Koordinieren','Check|Prüfen','Review','End|Ende']][i]
+const kinds=[[0,2,1,3,5,2,4,2,8],[0,2,2,4,5,3,8],[0,6,2,2,2,6,7,8],[0,2,4,3,4,8],[0,4,4,7,4,3,8]][i]
+const nodes=names.map((name,j)=>{
+let n=node(j,kinds[j],name,100+j*196,130)
+n.agent=/Review|Code/.test(name)?3:/Research|Changelog|Docs/.test(name)?0:/Tests|Reproduce/.test(name)?4:/Specify/.test(name)?1:2
+n.skill=['feature-discovery-research','grilling','implement-ticket','code-review','tdd'][n.agent]
+n.prompt=n.k==4?(i==4?(j==1?'ticket.claim {{ticket}}':j==2?'git worktree add ../feature':'npm run check'):i==3&&j==4?'release.publish':(['npm run check','npm test','npm test','npm run build','git status'][i])):name.split('|')[0]+' {{feature}}'+(name.includes('|')?'|'+name.split('|')[1]+' {{feature}}':'')
+n.out=['dossier','spec','changes','review','tests'][n.agent]
+return n})
+let pairs=nodes.slice(1).map((_,j)=>[j,j+1])
+if(i==2){pairs=[[0,1],[1,2],[1,3],[1,4],[2,5],[3,5],[4,5],[5,6],[6,7]];nodes.forEach((n,j)=>{n.x=[60,205,390,390,390,578,759,915][j];n.y=[220,220,72,220,368,220,220,220][j]})}
+else if(i==0||i==1){pairs.push([4,i?2:1]);nodes.forEach((n,j)=>{n.x=[52,210,405,600,760,600,405,210,52][j];n.y=j<4?90:j==4?235:380})}
+else {nodes.forEach((n,j)=>{n.x=[60,220,420,620,620,420,220][j];n.y=j>3?270:85})}
+let w={i,name:labels[i],v:['1.2','2.1','1.4','1.0','1.0'][i],draft:false,nodes,edges:pairs.map(([a,b])=>({a,b,label:a==4&&i<2?(b<4?'No|Nein':'Yes|Ja'):''})),versions:[],trigger:i==4?1:0}
+let prev=snapshot(w);prev.v=(+w.v-0.1).toFixed(1);prev.nodes[1].name='Plan';prev.nodes[1].agent=1;w.versions.push(prev,snapshot(w));return w
+}
+function snapshot(w){let {versions,...rest}=w;return copy(rest)}
+const SKILLS=['claim-pr','ui-clickdummy','implement-ticket','implement-feature','ready-for-orchestrator','product-review','integration-review','foundation-review','design-system-audit','live-check','feature-discovery-research','continuous-product-intelligence','testing','impeccable','simplify','research','security-review','grilling','code-review','tdd']
+// Projekt-Skills aus .claude/skills/ als Workflows, nach den fünf Beispielen angehängt (die README-Links zählen die Position).
+// Schritt: [Art, Name, Spalte, Zeile, Agent oder Befehl, Skill, Ausgabe, Anweisung]. Kante: [von, nach, Bedingung]. Der Ja-Weg steht zuerst, außer nach einer Prüfung ohne Mensch (dort der Weg der Simulation).
+const skillSpecs=[
+{skill:'ui-clickdummy',name:'UI clickdummy|UI-Clickdummy',v:'1.3',steps:[[0,'Start',0,1],[3,'Clarify questions|Fragen klären',1,1,null,null,null,'Answer the open UI questions for {{feature}}|Offene UI-Fragen zu {{feature}} beantworten'],[2,'Build draft|Entwurf bauen',2,1,2,'ui-clickdummy','draft','Build the clickdummy for {{feature}} from the real components|Clickdummy für {{feature}} aus den echten Komponenten bauen'],[6,'Split|Aufteilen',3,1],[2,'Design review|Design-Review',4,0,3,'impeccable','findings','Critique the draft against DESIGN.md|Entwurf gegen DESIGN.md prüfen'],[4,'Detector|Detektor',4,2,'impeccable detect --json'],[6,'Join|Sammeln',5,1],[3,'Acceptance|Abnahme',6,1,null,null,null,'Accept the clickdummy or name the changes|Clickdummy abnehmen oder Änderungen nennen'],[5,'Accepted?|Angenommen?',7,2],[7,'Implement feature|Feature umsetzen',7,3,2,'implement-feature',null,'Build all tickets of {{feature}}|Alle Tickets von {{feature}} umsetzen'],[8,'End|Ende',6,3]],edges:[[0,1],[1,2],[2,3],[3,4],[3,5],[4,6],[5,6],[6,7],[7,8],[8,9,'Yes|Ja'],[8,2,'No|Nein'],[9,10]]},
+{skill:'implement-ticket',name:'Implement ticket|Ticket umsetzen',v:'2.0',steps:[[0,'Start',0,1],[4,'Create worktree|Worktree anlegen',1,1,'git worktree add -b feature/{{ticket}}'],[2,'Explore code|Code erkunden',2,1,0,'implement-ticket','map','Map the code that {{ticket}} touches|Code kartieren, den {{ticket}} berührt'],[6,'Split|Aufteilen',3,1],[2,'Writer part A|Writer Teil A',4,0,2,'tdd','changes','Build the main-process part of {{ticket}} test-first|Main-Teil von {{ticket}} testgetrieben umsetzen'],[2,'Writer part B|Writer Teil B',4,2,2,'testing','changes','Build the renderer part of {{ticket}} with its tests|Renderer-Teil von {{ticket}} mit Tests umsetzen'],[6,'Join|Sammeln',5,1],[2,'Review',6,1,3,'code-review','review','Review the diff against the criteria of {{ticket}}|Diff gegen die Kriterien von {{ticket}} prüfen'],[5,'Findings open?|Befunde offen?',7,2],[2,'Polish|Polieren',7,3,2,'simplify','changes','Simplify the diff without changing behaviour|Diff vereinfachen, ohne Verhalten zu ändern'],[8,'End|Ende',6,3],[2,'Fix findings|Befunde beheben',6,0,2,'tdd','fixes','Fix each open finding with a test|Jeden offenen Befund mit einem Test beheben']],edges:[[0,1],[1,2],[2,3],[3,4],[3,5],[4,6],[5,6],[6,7],[7,8],[8,9,'No|Nein'],[8,11,'Yes|Ja'],[11,7],[9,10]]},
+{skill:'implement-feature',name:'Implement feature|Feature umsetzen',v:'1.1',steps:[[0,'Start',0,1],[3,'Agree waves|Wellen abstimmen',1,1,null,null,null,'Confirm the wave plan for {{feature}}|Wellenplan für {{feature}} bestätigen'],[7,'Build wave|Welle bauen',2,1,2,'implement-ticket',null,'Build each ticket of the wave in its own worktree|Jedes Ticket der Welle im eigenen Worktree umsetzen'],[4,'Merge and check|Mergen und prüfen',3,1,'npm run check:fast'],[5,'More waves?|Weitere Wellen?',4,2],[6,'Split|Aufteilen',5,2],[2,'Reviewer spec|Reviewer Spec',6,1,3,'code-review','review','Check the diff against the spec of {{feature}}|Diff gegen die Spezifikation von {{feature}} prüfen'],[2,'Reviewer integration|Reviewer Integration',6,2,3,'integration-review','review','Check how the tickets of {{feature}} fit together|Zusammenspiel der Tickets von {{feature}} prüfen'],[2,'Reviewer standards|Reviewer Standards',6,3,3,'code-review','review','Check the diff against AGENTS.md and the architecture|Diff gegen AGENTS.md und die Architektur prüfen'],[6,'Join|Sammeln',7,2],[8,'End|Ende',7,3]],edges:[[0,1],[1,2],[2,3],[3,4,''],[4,5,'No|Nein'],[4,2,'Yes|Ja'],[5,6],[5,7],[5,8],[6,9],[7,9],[8,9],[9,10]]},
+{skill:'ready-for-orchestrator',name:'Hand over to Autopilot|An Autopilot übergeben',v:'1.0',steps:[[0,'Start',0,1],[1,'Record session|Sitzung festhalten',1,1,1,'grilling','spec','Record the decisions of the session on {{feature}}|Entscheidungen der Sitzung zu {{feature}} festhalten'],[2,'Check tickets|Tickets prüfen',2,1,3,'ready-for-orchestrator','verdicts','Check each ticket of {{feature}} for unattended work|Jedes Ticket von {{feature}} auf unbeaufsichtigte Arbeit prüfen'],[3,'Confirm handover|Übergabe bestätigen',3,1,null,null,null,'Confirm which tickets go to the Autopilot|Bestätigen, welche Tickets an den Autopilot gehen'],[5,'Confirmed?|Bestätigt?',4,2],[1,'Set status|Status setzen',5,2,2,'ready-for-orchestrator','tickets','Move the ready tickets to the trigger column|Bereite Tickets in die Auslöserspalte setzen'],[4,'Commit',6,2,'git commit -m "{{feature}}: Übergabe an den Autopilot"'],[3,'Decide merge|Merge entscheiden',7,2,null,null,null,'Decide whether the handover is merged now|Entscheiden, ob die Übergabe jetzt gemergt wird'],[8,'End|Ende',7,3]],edges:[[0,1],[1,2],[2,3],[3,4],[4,5,'Yes|Ja'],[4,1,'No|Nein'],[5,6],[6,7],[7,8]]},
+{skill:'product-review',name:'Product review|Produktreview',v:'1.2',steps:[[0,'Start',0,1],[1,'Define subject|Gegenstand bestimmen',1,1,0,'product-review','subject','Name the users and entry points of {{feature}}|Nutzer und Einstiege von {{feature}} bestimmen'],[4,'Measure resources|Ressourcen messen',2,1,'Get-CimInstance Win32_OperatingSystem'],[6,'Split|Aufteilen',3,1],[2,'Product value|Produktnutzen',4,0,0,'product-review','findings','Judge what {{feature}} is worth to its users|Nutzen von {{feature}} für die Nutzer beurteilen'],[2,'UI and a11y|Oberfläche und A11y',4,1,3,'impeccable','findings','Critique layout, states and keyboard use|Layout, Zustände und Tastaturbedienung prüfen'],[2,'Reliability|Zuverlässigkeit',4,2,4,'testing','findings','Probe failure paths and missing tests|Fehlerwege und fehlende Tests prüfen'],[6,'Join|Sammeln',5,1],[3,'Prioritize|Priorisieren',6,1,null,null,null,'Choose the findings to fix now|Jetzt zu behebende Befunde wählen'],[5,'Fix now?|Jetzt beheben?',7,2],[2,'Fix and polish|Beheben und polieren',7,3,2,'simplify','changes','Fix the chosen findings and polish the flow|Gewählte Befunde beheben und den Ablauf polieren'],[4,'Verify|Nachprüfen',6,3,'npm run check:fast'],[8,'End|Ende',5,3],[8,'Report only|Nur Bericht',7,0]],edges:[[0,1],[1,2],[2,3],[3,4],[3,5],[3,6],[4,7],[5,7],[6,7],[7,8],[8,9],[9,10,'Yes|Ja'],[9,13,'No|Nein'],[10,11],[11,12]]},
+{skill:'integration-review',name:'Integration review|Integrationsreview',v:'1.0',steps:[[0,'Start',0,1],[1,'Record state|Stand festhalten',1,1,0,'integration-review','state','Record branch, commit and open tickets|Branch, Commit und offene Tickets festhalten'],[1,'Derive plan|Prüfplan ableiten',2,1,1,'integration-review','plan','Derive the review plan from the change range|Prüfplan aus dem Änderungsbereich ableiten'],[6,'Split|Aufteilen',3,1],[2,'Architecture|Architektur',4,0,1,'integration-review','findings','Check layers and boundaries of the change|Schichten und Grenzen der Änderung prüfen'],[2,'Security|Sicherheit',4,1,3,'security-review','findings','Check inputs, IPC and permissions|Eingaben, IPC und Rechte prüfen'],[2,'Performance|Leistung',4,2,4,'integration-review','findings','Measure start time, memory and hot paths|Startzeit, Speicher und heiße Pfade messen'],[6,'Join|Sammeln',5,1],[2,'Challenge findings|Befunde herausfordern',6,1,3,'grilling','findings','Challenge each finding against its evidence|Jeden Befund an seinen Belegen messen'],[1,'Write reports|Berichte schreiben',7,1,2,'integration-review','report','Write the report and the triage tickets|Bericht und Triage-Tickets schreiben'],[8,'End|Ende',7,2]],edges:[[0,1],[1,2],[2,3],[3,4],[3,5],[3,6],[4,7],[5,7],[6,7],[7,8],[8,9],[9,10]]},
+{skill:'foundation-review',name:'Foundation review|Fundament-Review',v:'1.1',steps:[[0,'Start',0,1],[3,'Agree scope|Umfang abstimmen',1,1,null,null,null,'Confirm the scope of the review|Umfang des Reviews bestätigen'],[4,'Baseline',2,1,'node .claude/skills/foundation-review/baseline.mjs'],[6,'Split|Aufteilen',3,1],[2,'Reviewer renderer|Reviewer Renderer',4,0,3,'foundation-review','findings','Review src/renderer for structure and debt|src/renderer auf Struktur und Schulden prüfen'],[2,'Reviewer main|Reviewer Main',4,1,3,'foundation-review','findings','Review src/main and src/shared for structure and debt|src/main und src/shared auf Struktur und Schulden prüfen'],[2,'Stack research|Stack-Recherche',4,2,0,'research','sources','Research current practice for the stack|Aktuelle Praxis für den Stack recherchieren'],[6,'Join|Sammeln',5,1],[1,'Write review and plan|Review und Plan schreiben',6,1,1,'foundation-review','plan','Write the dated review and the wave plan|Datiertes Review und Wellenplan schreiben'],[7,'Implement plan|Plan umsetzen',7,1,2,'implement-feature',null,'Build the wave plan|Wellenplan umsetzen'],[8,'End|Ende',7,2]],edges:[[0,1],[1,2],[2,3],[3,4],[3,5],[3,6],[4,7],[5,7],[6,7],[7,8],[8,9],[9,10]]},
+{skill:'design-system-audit',name:'Design system audit|Designsystem-Audit',v:'1.0',steps:[[0,'Start',0,1],[4,'Run audit|Audit laufen',1,1,'node .claude/skills/design-system-audit/audit.mjs report'],[3,'Choose groups|Gruppen wählen',2,1,null,null,null,'Choose the rule groups to move|Zu verschiebende Regelgruppen wählen'],[4,'Capture baseline|Baseline erfassen',3,1,'node .claude/skills/design-system-audit/snapshot.js base'],[2,'Move rules|Regeln verschieben',4,1,2,'design-system-audit','changes','Move the chosen rules into src/renderer/src/styles/|Gewählte Regeln nach src/renderer/src/styles/ verschieben'],[4,'Compare|Vergleichen',5,1,'node .claude/skills/design-system-audit/snapshot.js cmp'],[5,'Difference?|Abweichung?',6,2],[1,'Report|Bericht',7,2,0,'design-system-audit','report','Report the moved rules and what remains|Verschobene Regeln und den Rest berichten'],[8,'End|Ende',7,3]],edges:[[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[6,7,'No|Nein'],[6,4,'Yes|Ja'],[7,8]]},
+{skill:'live-check',name:'Live check|Live-Prüfung',v:'1.0',steps:[[0,'Start',0,1],[4,'Start app|App starten',1,1,'npm run live -- start'],[4,'Look first|Erst ansehen',2,1,'npm run live -- shot'],[2,'Reproduce|Nachstellen',3,1,4,'live-check','evidence','Reproduce the bug in the dev app|Fehler in der Dev-App nachstellen'],[2,'Diagnose and fix|Diagnose und Fix',4,1,2,'testing','changes','Find the cause and fix it with a test|Ursache finden und mit Test beheben'],[4,'Check again|Erneut prüfen',5,1,'npm run live -- shot'],[5,'Fixed?|Behoben?',6,2],[4,'Clean up|Aufräumen',7,2,'npm run live -- stop'],[8,'End|Ende',7,3]],edges:[[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[6,7,'Yes|Ja'],[6,3,'No|Nein'],[7,8]]},
+{skill:'feature-discovery-research',name:'Feature discovery|Feature-Discovery',v:'1.0',steps:[[0,'Start',0,1],[1,'Frame research|Forschung rahmen',1,1,0,'feature-discovery-research','questions','Frame the research questions for {{feature}}|Forschungsfragen zu {{feature}} rahmen'],[6,'Split|Aufteilen',2,1],[2,'Problem',3,0,0,'feature-discovery-research','evidence','Collect evidence for the problem behind {{feature}}|Belege für das Problem hinter {{feature}} sammeln'],[2,'Market|Markt',3,1,0,'research','evidence','Compare how other tools solve it|Vergleichen, wie andere Werkzeuge es lösen'],[2,'Feasibility|Machbarkeit',3,2,1,'feature-discovery-research','evidence','Check feasibility in the codebase|Machbarkeit in der Codebasis prüfen'],[6,'Join|Sammeln',4,1],[2,'Critical review|Kritisches Review',5,1,3,'grilling','dossier','Challenge the dossier before the recommendation|Dossier vor der Empfehlung herausfordern'],[3,'Recommendation|Empfehlung',6,1,null,null,null,'Decide go or park for {{feature}}|Über Go oder Parken für {{feature}} entscheiden'],[5,'Go?',7,2],[7,'Clickdummy',7,3,2,'ui-clickdummy',null,'Build the clickdummy for {{feature}}|Clickdummy für {{feature}} bauen'],[8,'End|Ende',6,3],[8,'Park|Parken',7,0]],edges:[[0,1],[1,2],[2,3],[2,4],[2,5],[3,6],[4,6],[5,6],[6,7],[7,8],[8,9],[9,10,'Go'],[9,12,'Park|Parken'],[10,11]]},
+{skill:'continuous-product-intelligence',name:'Product intelligence|Produkt-Intelligence',draft:true,steps:[[0,'Start',0,1],[5,'Mode?|Modus?',1,1],[1,'Load last run|Letzten Lauf laden',2,0,0,'continuous-product-intelligence','baseline','Load the knowledge base of the last run|Wissensbasis des letzten Laufs laden'],[1,'Capture baseline|Baseline erfassen',2,2,0,'continuous-product-intelligence','baseline','Capture product, market and users from scratch|Produkt, Markt und Nutzer neu erfassen'],[6,'Split|Aufteilen',3,1],[2,'Competitors|Wettbewerb',4,0,0,'research','evidence','Track what changed at competitors|Änderungen bei Wettbewerbern verfolgen'],[2,'Voice of customer|Kundenstimme',4,1,0,'continuous-product-intelligence','evidence','Collect user feedback since the last run|Nutzerstimmen seit dem letzten Lauf sammeln'],[2,'Capabilities|Fähigkeiten',4,2,1,'continuous-product-intelligence','evidence','Map our capabilities against the gaps|Eigene Fähigkeiten gegen die Lücken abgleichen'],[6,'Join|Sammeln',5,1],[2,'Critical review|Kritisches Review',6,1,3,'grilling','findings','Challenge findings without evidence|Befunde ohne Beleg herausfordern'],[4,'Validate|Validieren',7,1,'python scripts/validate-research.py'],[4,'HTML report|HTML-Bericht',7,2,'python scripts/build-html-report.py'],[8,'End|Ende',6,2]],edges:[[0,1],[1,2,'Incremental|Inkrementell'],[1,3,'Baseline'],[2,4],[3,4],[4,5],[4,6],[4,7],[5,8],[6,8],[7,8],[8,9],[9,10],[10,11],[11,12]]},
+{skill:'implement-ticket',name:'Idea to merged PR|Von der Idee zum gemergten PR',v:'1.0',steps:[[0,'Idea|Idee',0,1],[2,'Grilling',1,1,1,'grilling','spec','Grill the idea {{feature}} into decisions and tickets|Idee {{feature}} zu Entscheidungen und Tickets klären'],[5,'UI?|Oberfläche?',2,1],[7,'Clickdummy',3,0,2,'ui-clickdummy',null,'Prototype the screens of {{feature}}|Oberfläche von {{feature}} als Clickdummy bauen'],[7,'Hand to Autopilot|An Autopilot übergeben',4,1,1,'ready-for-orchestrator',null,'Hand the ready tickets of {{feature}} to the Autopilot|Bereite Tickets von {{feature}} an den Autopilot übergeben'],[7,'Build in worktree|Im Worktree bauen',5,1,2,'implement-ticket',null,'Build {{ticket}} in its own worktree|{{ticket}} im eigenen Worktree umsetzen'],[4,'Draft PR and CI|Draft-PR und CI',6,1,'gh pr checks --watch'],[5,'CI green?|CI grün?',7,2],[2,'Review session|Review-Session',7,3,3,'code-review','verdict','Give a verdict on the pull request of {{ticket}}|Urteil zum Pull Request von {{ticket}} abgeben'],[3,'Accept and merge|Abnehmen und mergen',6,3,null,null,null,'Accept {{ticket}} or return it|{{ticket}} abnehmen oder zurückgeben'],[5,'Accepted?|Abgenommen?',5,4],[4,'Merge PR|PR mergen',4,4,'gh pr merge --squash'],[8,'Merged|Gemergt',3,4]],edges:[[0,1],[1,2],[2,3,'Yes|Ja'],[2,4,'No|Nein'],[3,4],[4,5],[5,6],[6,7],[7,8,'Yes|Ja'],[7,5,'No|Nein'],[8,9],[9,10],[10,11,'Yes|Ja'],[10,5,'No|Nein'],[11,12]]},
+{skill:'claim-pr',name:'Claim and work on a PR|PR übernehmen und weiterarbeiten',v:'1.0',steps:[[0,'PR open|PR offen',0,1],[4,'Claim PR|PR beanspruchen',1,1,'gh pr edit {{pr}} --add-label claimed --add-label owner:{{owner}}'],[4,'Check out state|Stand auschecken',2,1,'gh pr checkout {{pr}}'],[2,'Continue work|Weiterarbeiten',3,1,2,'implement-ticket','commits','Read the handover note and continue {{pr}}|Übergabenotiz lesen und {{pr}} fortsetzen'],[4,'Push|Pushen',4,1,'git push'],[3,'Finish or hand over|Fertig oder abgeben',5,1,null,null,null,'Decide whether {{pr}} is finished or goes to a teammate|Entscheiden, ob {{pr}} fertig ist oder weitergegeben wird'],[5,'Finished?|Fertig?',6,1],[4,'Release and mark ready|Freigeben, bereit',7,1,'gh pr edit {{pr}} --remove-label claimed --remove-label owner:{{owner}} && gh pr ready {{pr}}'],[8,'Ready for review|Bereit zum Review',7,2],[2,'Handover note|Übergabenotiz',6,2,2,'implement-ticket','handover','Comment on {{pr}}: what is done, what is open, the next step|Auf {{pr}} festhalten: Erledigtes, Offenes, nächster Schritt'],[4,'Release claim|Anspruch freigeben',5,2,'gh pr edit {{pr}} --remove-label claimed --remove-label owner:{{owner}}'],[3,'Teammate claims|Übernahme durch Kollegin',1,2,null,null,null,'Another person claims {{pr}} on their machine|Eine andere Person übernimmt {{pr}} auf ihrem Rechner']],edges:[[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[6,7,'Yes|Ja'],[6,9,'No|Nein'],[7,8],[9,10],[10,11],[11,1]]}]
+function skillFlow(spec,i){
+let nodes=spec.steps.map(([k,name,col,row,who,skill,out,say],j)=>{
+let n=node(j,k,name,60+col*180,90+row*150)
+if(k==4)n.prompt=who
+else if([1,2,3,7].includes(k)){let [en,de=en]=name.split('|');n.prompt=say||en+' · {{feature}}|'+de+' · {{feature}}';n.agent=who??2;n.skill=skill??spec.skill}
+if(out)n.out=out
+return n})
+let w={i,name:spec.name,v:spec.draft?'0.1':spec.v,draft:!!spec.draft,nodes,edges:spec.edges.map(([a,b,label=''])=>({a,b,label})),versions:[],trigger:0}
+if(!spec.draft){if(+spec.v>1){let prev=snapshot(w),first=prev.nodes.find(n=>[1,2].includes(n.k));prev.v=(+spec.v-0.1).toFixed(1);if(first)first.prompt='Follow the skill|Dem Skill folgen';w.versions.push(prev)}w.versions.push(snapshot(w))}
+return w
+}
+function skillFlows(){return skillSpecs.map((s,j)=>skillFlow(s,labels.length+j))}
+const W=()=>S.items[S.active], N=()=>W()?.nodes.find(n=>n.id===S.sel), R=()=>S.run
+function log(s){S.logs.unshift(s)}
+function dataset(d){
+S.sim=null;S.mode=0;S.msg='';S.data=d;S.items=labels.map((_,i)=>example(i)).concat(skillFlows())
+if(d=='stress')for(let j=0;j<26;j++){let w=example(j%5);w.name='Minimap / '+(j+1)+' · '+T(w.name)+' · API migration & integration checks';S.items.push(w)}
+if(d=='empty')S.items=[]
+if(d=='archive')S.items.forEach(w=>w.archived=true)
+if(d=='missing')S.items[0].nodes[1].agent=99
+S.filter=d=='archive'?'archive':'all';S.view='library';S.tab=0;S.q='';S.active=0;S.run=null;S.runs=[]
+if(S.items.length)for(let [id,wi,st,at] of [[42,0,2,3],[41,2,1,2],[40,1,3,3],[39,3,3,4],[38,4,3,5],[37,0,3,7],[36,2,3,6],[35,7,1,3],[34,10,3,10]]){
+let w=S.items[wi];S.runs.push({id,wi,w:snapshot(w),st,at,done:w.nodes.slice(0,st==3?undefined:at).map(n=>n.id),history:w.nodes.slice(0,st==3?undefined:at+1).map(n=>n.name),hit:st==2,scenario:st==2?1:0,speed:1,live:true,group:id==41?[3,4]:[],seen:[],count:0,auto:false})
+}
+}
+const runStates=['Paused|Pausiert','Running|Läuft','Needs you|Braucht dich','Completed|Abgeschlossen','Failed|Fehler','Waiting for agent|Wartet auf Agent','Blocked|Blockiert','Recovering|Wiederherstellung','Budget reached|Budget erreicht','Cancelled|Abgebrochen','Stopped|Gestoppt']
+const colors=['muted','blue','amber','muted','red','amber','amber','amber','amber','muted','muted']
+function state(st){return status(runStates[st],colors[st])}
+function current(i){return S.runs.find(r=>r.wi==i&&![3,9,10].includes(r.st))}
+function name(w){return esc(T(w.name))}
+
+function short(s,max){return s.length>max?s.slice(0,max-1)+'…':s}
+function dims(n){return n.k==0||n.k==8?[21,21]:[5,6].includes(n.k)?[31,31]:[78,40]}
+function bounds(w){
+if(!w.nodes.length)return [0,0,500,300]
+let xx=w.nodes.map(n=>n.x),yy=w.nodes.map(n=>n.y),l=Math.min(...xx)-92,t=Math.min(...yy)-(w.i<2?86:66)
+for(let e of w.edges)for(let [,py] of route(w,e)?.pts||[])t=Math.min(t,py-24)
+return [l,t,Math.max(...xx)+92-l,Math.max(...yy)+77-t]
+}
+const canvasMeasure=document.createElement('canvas').getContext('2d')
+function textWidth(text,size,bold=false,mono=false){canvasMeasure.font=`${bold?600:400} ${size}px ${mono?'"Cascadia Mono",Consolas,monospace':'"Segoe UI",system-ui,sans-serif'}`;return canvasMeasure.measureText(text).width}
+function fitText(value,size,width,bold=false,mono=false){
+let text=String(value),chars=Array.from(text)
+if(textWidth(text,size,bold,mono)<=width)return text
+while(chars.length&&textWidth(chars.join('')+'…',size,bold,mono)>width)chars.pop()
+return chars.join('')+'…'
+}
+function diagramLabel(value,size,width,bold=false){return esc(fitText(value,size,width,bold))}
+// Zwei Zeilen, bevor gekürzt wird: Umbruch an Leerzeichen und Bindestrichen; ein zu langes erstes Wort wird getrennt.
+function wrapText(value,size,width,bold=false,loose=false){
+let text=String(value),fits=s=>textWidth(s.trim(),size,bold)<=width
+if(fits(text)||loose&&!/[ -]/.test(text.trim())&&textWidth(text,size,bold)<=width*1.5)return [text]
+let parts=text.split(/(?<=[ -])/),line=''
+while(parts.length&&fits(line+parts[0]))line+=parts.shift()
+if(!line){let chars=Array.from(parts[0]);while(chars.length>1&&fits(line+chars[0]+'-'))line+=chars.shift();while(chars.length<3&&line.length>4)chars.unshift(line.at(-1)),line=line.slice(0,-1);parts[0]=chars.join('');line+='-'}
+return [line.trim(),fitText(parts.join(''),size,width,bold)]
+}
+// Befehlskopf am Service-Knoten: bis zu drei Wörter, so viele passen, sonst nichts.
+function commandHead(command,size){
+let words=String(command).trim().split(/\s+/).filter(Boolean)
+return [3,2,1].map(c=>words.slice(0,c).join(' ')).find(s=>s&&textWidth(s,size,false,true)<=134)||''
+}
+function route(w,e){
+let a=w.nodes.find(n=>n.id==e.a),d=w.nodes.find(n=>n.id==e.b)
+if(!a||!d)return null
+let [aw,ah]=dims(a),[dw,dh]=dims(d),dx=d.x-a.x,dy=d.y-a.y,vert=Math.abs(dy)>Math.abs(dx),u=Math.sign(dx),t=Math.sign(dy)
+let ax=a.x+(vert?0:u*aw),ay=a.y+(vert?t*ah:0),bx=d.x-(vert?0:u*dw),by=d.y-(vert?t*dh:0),mid=(ax+bx)/2,my=(ay+by)/2
+let pts=vert?[[ax,ay],[ax,my],[bx,my],[bx,by]]:[[ax,ay],[mid,ay],[mid,by],[bx,by]]
+let side=vert||Math.abs(dy)>42
+// In eine Entscheidung aus einer anderen Zeile: senkrecht nah an der Quelle, damit die Beschriftung der Entscheidung frei bleibt.
+if(!vert&&dy&&[5,6].includes(d.k)&&![5,6].includes(a.k)){mid=ax+u*14;pts=[[ax,ay],[mid,ay],[mid,by],[bx,by]]}
+// Rücksprung aus einer Entscheidung: seitlich ins Ziel, wenn der Weg frei ist, sonst über alle Knoten dazwischen, damit er keine Zweige kreuzt.
+if(a.k==5&&dy<0&&dx<0){
+let block=w.nodes.filter(n=>n!=a&&n.x>=d.x-80&&n.x<=a.x+80)
+if(!block.some(n=>n!=d&&(n.x>d.x&&n.x<a.x&&Math.abs(n.y-d.y)<60||Math.abs(n.x-a.x)<80&&n.y<a.y&&n.y>d.y-60))){pts=[[a.x,a.y-31],[a.x,d.y],[d.x+dw,d.y]];my=(a.y-31+d.y)/2}
+else{let top=Math.min(...block.map(n=>n.y-dims(n)[1]))-30;pts=[[a.x,a.y-31],[a.x,top],[d.x,top],[d.x,d.y-dh]];my=a.y-73}
+mid=a.x;side=true}
+if(a.k==5&&dy>0&&dx<0){pts=[[a.x,a.y+31],[a.x,d.y],[d.x+dw,d.y]];mid=a.x;my=a.y+73;side=true}
+if(w.i==2&&a.k==6&&dy)pts=[[a.x,a.y+t*31],[a.x,d.y],[d.x-u*dw,d.y]]
+if(w.i==2&&d.k==6&&dy)pts=[[a.x+u*aw,a.y],[d.x,a.y],[d.x,d.y-t*31]]
+return {a,d,pts,p:'M'+pts.map(q=>q.join(' ')).join('L'),mid,my,side,span:Math.abs(bx-ax)}
+}
+function edgeLabel(ro,e,z){
+let fs=Math.max(13,Math.ceil(12/z)),text=fitText(T(e.label),fs,ro.side?Math.max(110,80/z):Math.max(85,ro.span-10)),wid=textWidth(text,fs)
+let x=ro.mid+(ro.side?9:0),y=ro.my+(ro.side?fs/3:-10),x0=ro.side?x:x-wid/2
+return {fs,text,x,y,box:[x0,y-fs*.8,x0+wid,y+fs*.25]}
+}
+function graphEdge(w,e,i,tag,z,mini,ro=route(w,e)){
+if(!ro)return ''
+let {a,d,p}=ro
+let label=[T('Sequence flow|Sequenzfluss'),T(a.name)+' → '+T(d.name),T(e.label)].filter(Boolean).join(' · ')
+let edit=!mini&&!S.mode,link=edit?`data-a="edge:${i}" tabindex="0" role="button" aria-label="${esc(label)}" style="cursor:pointer"`:'pointer-events="none"'
+let l=e.label&&!mini?edgeLabel(ro,e,z):null
+return `<g ${link}>${edit?'<title>'+esc(label)+'</title>':''}<path d="${p}" fill="none" stroke="var(--muted)" stroke-width="${mini?4:Math.max(1.6,Math.min(4,1.3/z))}" marker-end="url(#arr${tag})" class="wire"/>${edit?`<path d="${p}" fill="none" stroke="transparent" stroke-width="${Math.max(16,14/z)}"/>`:''}${l?`<text class="wire-label" x="${l.x}" y="${l.y}" text-anchor="${ro.side?'start':'middle'}" fill="var(--text)" font-size="${l.fs}">${esc(l.text)}</text>`:''}</g>`
+}
+document.addEventListener('wheel',e=>{if(e.target.closest('#graph foreignObject'))e.stopImmediatePropagation()},{passive:true})
+document.addEventListener('keydown',e=>{
+if(e.defaultPrevented||S.mode||modal.open||!['Enter',' '].includes(e.key))return
+if(e.target.matches('#graph [data-a^="edge:"]')){e.preventDefault();action(e.target.dataset.a)}
+})
+function diagram(w,mini=false,tag='main'){
+let [x,y,b,h]=bounds(w),z=mini?1:S.z, v=mini?`${x} ${y} ${b} ${h}`:null
+let run=!mini&&S.mode?R():null,compact=!mini&&z<.72,tiny=mini||z<.36,groups=new Map()
+let svg=`<svg ${mini?`viewBox="${v}" aria-hidden="true"`:`id="graph" role="group" aria-label="Canvas"`} xmlns="http://www.w3.org/2000/svg"><defs><marker id="arr${tag}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="${mini?4:5}" markerHeight="${mini?4:5}" orient="auto-start-reverse"><path d="M0 0L10 5 0 10Z" fill="var(--muted)"/></marker></defs>${mini?'':'<style>#graph [data-a]:is(:focus-visible,:hover) .wire{stroke:var(--accent);stroke-width:3}#graph .node:focus-visible .outline:not(.state){stroke:var(--text);stroke-width:4}#graph .node:focus-visible .ring{stroke:var(--text)}</style>'}<g ${mini?'':`id="world" transform="translate(${S.x},${S.y}) scale(${z})"`}>`
+if(w.lanes)for(let [i,l] of ['Agent','Human|Mensch'].entries())svg+=`<rect x="${x}" y="${y+i*h/2}" width="${b}" height="${h/2}" stroke="var(--line-strong)" fill="var(--surface)" fill-opacity=".4"/>${tiny?'':`<text x="${x+8}" y="${y+i*h/2+21}" font-size="${Math.max(13,12/z)}" fill="var(--muted)">${T(l)}</text>`}`
+let routes=w.edges.map(e=>route(w,e))
+for(let [i,e] of w.edges.entries())svg+=graphEdge(w,e,i,tag,z,mini,routes[i])
+// Hindernisse für Beschriftungen unter Entscheidungen und Ereignissen: Linien, Bedingungen und andere Knoten.
+let segs=routes.filter(Boolean).flatMap(ro=>ro.pts.slice(1).map((q,j)=>[ro.pts[j],q]))
+let marksAt=mini?[]:w.edges.map((e,i)=>e.label&&routes[i]?edgeLabel(routes[i],e,z).box:null).filter(Boolean)
+// Wertung: eine gekreuzte Linie oder Bedingung wiegt schwerer als die Nähe zu einem Knoten.
+let hits=(x0,y0,x1,y1,self)=>2*segs.some(([[sx,sy],[tx,ty]])=>Math.max(sx,tx)>=x0&&Math.min(sx,tx)<=x1&&Math.max(sy,ty)>=y0&&Math.min(sy,ty)<=y1)+2*marksAt.some(([p0,q0,p1,q1])=>p1>=x0&&p0<=x1&&q1>=y0&&q0<=y1)+w.nodes.some(m=>{if(m==self)return false;let [mw,mh]=dims(m);return m.x+mw+5>=x0&&m.x-mw-5<=x1&&m.y+mh+5>=y0&&m.y-mh-5<=y1})
+for(let n of w.nodes){
+let [a,b]=dims(n),select=!mini&&n.id===S.sel,active=run&&run.st!=3&&activeIds(run).includes(n.id),redo=!active&&run?.redoIds?.includes(n.id)
+let st=active?run.st:!redo&&run?.done.includes(n.id)?3:null
+let delta=tag=='proposal'&&S.dialog!='aiNew'&&W()&&!W().nodes.some(m=>m.id==n.id)
+let k=n.k,missing=k==2&&!S.agents[n.agent],type=T(types[k]),str=T(n.name)||T('Untitled|Ohne Namen')
+let statusWord=T(redo?'Needs rework|Erneut erforderlich':st!=null?runStates[st]:missing?'Missing agent|Agent fehlt':'')
+let small=Math.max(13,12/z),cmd=k==4&&!statusWord?commandHead(T(n.prompt),small):''
+let detail=statusWord||(k==2?T(S.agents[n.agent]):cmd||type)
+let ink=redo?'text':st!=null?colors[st]:missing?'red':'muted'
+// Der Statusrahmen bleibt auch bei Auswahl; die Auswahl ist ein eigener Ring außen.
+let color=delta?'accent':mini?'muted':statusWord?ink:'line-hover',fill=delta?'selected':st==2?'amber-bg':st==1?'accent-bg':select?'selected':'surface'
+let shape=a==21?`circle r="21"`:a==31?`path d="M0 -31L31 0 0 31 -31 0Z"`:`rect x="-78" y="-40" width="156" height="80" rx="8"`
+let o=Math.max(6,4/z),ring=a==21?`circle r="${21+o}"`:a==31?`path d="M0 ${-31-o*1.4}L${31+o*1.4} 0 0 ${31+o*1.4} ${-31-o*1.4} 0Z"`:`rect x="${-78-o}" y="${-40-o}" width="${156+2*o}" height="${80+2*o}" rx="${8+o}"`
+let label=esc([...new Set([str,type,k==2?T(S.agents[n.agent]):'',statusWord,n.break?T('Breakpoint|Haltepunkt'):''].filter(Boolean))].join(' · '))
+if(compact&&(statusWord||n.break||select)){
+let word=statusWord||(n.break?T('Breakpoint|Haltepunkt'):detail)
+if(!groups.has(word))groups.set(word,{ink,names:[],priority:active?0:select?1:st==3?3:2})
+groups.get(word).names.push(str)
+}
+svg+=`<g transform="translate(${n.x} ${n.y})" ${mini?'':`class="node" data-node="${n.id}" tabindex="0" role="button" aria-pressed="${select}" aria-label="${label}"`}>${mini?'':`<title>${label}</title>`}<${shape} class="outline${statusWord&&!mini?' state':''}" stroke="var(--${color})" fill="var(--${fill})" stroke-width="${mini?k==8?9:5:(k==8?4:active?2.5:1.6)/Math.min(1,z)}"/>${mini?'':`<${ring} class="ring${select?' on':''}" fill="none" stroke="${select?'var(--accent)':'none'}" stroke-width="${2/Math.min(1,z)}"/>`}`
+if(a==31)svg+=`<path d="M-10 0H10M0 -10V10" transform="rotate(${k==5?45:0})" stroke="var(--text)" stroke-width="${tiny?5:2}"/>`
+let fs=Math.max(14,Math.ceil(12/z))
+if(a==78){
+let m=Math.min(1,10/(24*z))
+if(tiny||!compact)svg+=`<g transform="${tiny?'translate(-23 -23) scale(1.95)':'translate(-65 -26) scale(.74)'}" stroke="var(--${tiny?'muted':'accent'})" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"><path d="${paths[marks[k]]}"/></g>`
+else svg+=`<g transform="translate(-74 -37) scale(${m})" stroke="var(--accent)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"><path d="${paths[marks[k]]}"/></g>`
+if(compact&&!tiny){
+// Typmarke oben links, der Name darunter auf bis zu zwei Zeilen über die volle Breite.
+let lines=wrapText(str,fs,138,true),lh=fs*1.1,y0=-(lines.length-1)*lh/2+fs*.35
+y0+=Math.max(0,Math.min(-35+24*m-(y0-fs*.72),35-y0-(lines.length-1)*lh))
+svg+=`<text text-anchor="middle" fill="var(--text)" font-weight="600" font-size="${fs}">${lines.map((l,j)=>`<tspan x="0" y="${y0+j*lh}">${esc(l)}</tspan>`).join('')}</text>`
+}
+if(!compact&&!mini){
+let twoDetail=redo&&fitText(detail,small,134)!=detail,lines=twoDetail?[fitText(str,fs,111,true)]:wrapText(str,fs,111,true)
+svg+=`<text fill="var(--text)" font-weight="600" font-size="${fs}">${lines.map((l,j)=>`<tspan x="-41" y="${lines.length>1?-17+j*17:-11}">${esc(l)}</tspan>`).join('')}</text>`
+if(twoDetail)svg+=`<text x="-66" y="10" font-size="${small}" fill="var(--text)">${esc(detail.split(' ')[0])}<tspan x="-66" dy="1.1em">${esc(detail.split(' ').slice(1).join(' '))}</tspan></text>`
+else svg+=`<text x="-66" y="${lines.length>1?24:18}" font-size="${small}" fill="var(--${ink})" ${detail==cmd?'style="font-family:var(--mono)"':''}>${esc(fitText(detail,small,134,false,detail==cmd))}</text>`
+}
+}else if(!tiny){
+// Beschriftung dort, wo keine Linie, Bedingung oder anderer Knoten liegt: unten, sonst oben oder daneben.
+let lines=wrapText(compact?str:statusWord||str,fs,150,false,true),lh=fs*1.15,th=lines.length*lh,wid=Math.max(...lines.map(l=>textWidth(l,fs))),g=a==31?13:0
+let spots=a==31?[[-g,b+6,'end'],[g,b+6,'start'],[-g,-b-6-th,'end'],[g,-b-6-th,'start']]:[[0,b+6,'middle'],[0,-b-6-th,'middle'],[b+8,-th/2,'start'],[-b-8,-th/2,'end']]
+let box=([sx,sy,an])=>{let x0=n.x+sx-(an=='end'?wid:an=='middle'?wid/2:0);return [x0-2,n.y+sy+fs*.2,x0+wid+2,n.y+sy+th+2,n]}
+let [sx,sy,an]=spots.map(s=>[hits(...box(s)),s]).reduce((best,c)=>c[0]<best[0]?c:best)[1]
+svg+=`<text class="caption" text-anchor="${an}" font-size="${fs}" fill="var(--${ink})">${lines.map((l,j)=>`<tspan x="${sx}" y="${sy+fs*.95+j*lh}">${esc(l)}</tspan>`).join('')}</text>`
+}
+if(n.break&&!mini)svg+=`<g><title>${T('Breakpoint|Haltepunkt')}</title><circle cx="${a==31?15:a-8}" cy="${a==31?-16:-b}" r="${Math.max(6,4/z)}" stroke="var(--base)" stroke-width="2" fill="var(--red)"/></g>`
+if(select&&!S.mode)svg+=`<g data-a="next:${n.id}" style="cursor:pointer" transform="translate(${a+14+o} 0)"><title>${T('Add next step|Nächster Schritt')}</title><circle r="11" fill="var(--accent)"/><path stroke="var(--base)" stroke-width="2" d="M-5 0H5M0 -5V5"/></g>`
+svg+='</g>'
+}
+svg+='</g>'
+if(mini&&!w.nodes.length)svg+=`<text x="50%" y="50%" text-anchor="middle" fill="var(--muted)" font-size="14">${T(mini?'Empty|Leer':'Choose Start to begin|Zum Beginnen Start wählen')}</text>`
+if(groups.size&&!S.msg&&S.from==null){
+let done=T(runStates[3])
+let rows=[...groups].sort((a,b)=>a[1].priority-b[1].priority).map(([word,g])=>`<span style="display:inline-block;margin-right:16px"><strong style="color:var(--${g.ink})">${esc(word)}</strong> · ${esc(run&&word==done?g.names.length+' '+T('of|von')+' '+w.nodes.length:g.names.join(', '))}</span>`)
+svg+=`<foreignObject x="0" y="0" width="100%" height="64" pointer-events="none"><div xmlns="http://www.w3.org/1999/xhtml" style="font-size:13px;line-height:20px;padding:8px 12px;color:var(--text);background:var(--sidebar);border-bottom:1px solid var(--line);overflow:auto;max-height:64px;pointer-events:auto;overflow-wrap:anywhere">${rows.join('')}</div></foreignObject>`
+}
+return svg+'</svg>'
+}
+const visible=()=>S.mode&&R()?R().w:W()
+function fit(){
+let box=$('.stage');if(!box)return
+let [x,y,w,h]=bounds(visible());S.z=Math.max(.2,Math.min(1.15,(box.clientWidth-24)/w,(box.clientHeight-85)/h))
+let space=S.z<.72?64:0;if(space)S.z=Math.max(.18,Math.min(S.z,(box.clientHeight-85-space)/h));S.x=box.clientWidth/2-(x+w/2)*S.z;S.y=(box.clientHeight-32+space)/2-(y+h/2)*S.z
+paint()
+}
+function paint(){let g=$('#graph');if(g)g.outerHTML=diagram(visible());if($('#pct'))$('#pct').textContent=Math.round(S.z*100)+'%'}
+
+
+function actionsFor(w,i,template){
+let label=template?'Use template|Vorlage verwenden':'Actions|Aktionen'
+return `<button class="icon" data-a="${template?'template':'more'}:${i}" aria-label="${T(label)} · ${name(w)}" title="${T(label)}">${icon(template?'plus':'dots')}</button>`
+}
+function libraryRows(){
+let filter=w=>T(w.name).toLocaleLowerCase().includes(S.q.trim().toLocaleLowerCase())
+if(S.tab==1||S.tab==2){
+let runs=S.runs.filter(r=>(S.tab==2)==[3,9,10].includes(r.st)&&filter(r.w))
+return runs.map(r=>{
+let n=r.w.nodes.find(o=>o.id==r.at)
+return `<button class="line run-row" data-a="run:${r.id}">${icon('flow')}<div class="grow"><b>${name(r.w)} <span class="muted">#${r.id}</span></b><small>v${esc(r.w.v)} · ${r.done.length}/${r.w.nodes.length} ${T('steps|Schritte')} ${!S.tab||S.tab==2||!n?'':' · '+name(n)}</small></div>${state(r.st)}${icon('back')}</button>`}).join('')||empty()
+}
+let template=S.tab==3,data=template?labels.map((_,i)=>example(i)):S.items
+let html=data.map((w,i)=>{
+if(!template&&(!!w.archived!=(S.filter=='archive')||S.filter=='draft'&&!w.draft||S.filter=='pub'&&w.draft)||!filter(w))return ''
+let r=!template&&current(i),a=template?'template:'+i:'open:'+i
+let menu=actionsFor(w,i,template)
+let count=w.nodes.filter(n=>[1,2,3,4,7].includes(n.k)).length
+let stage=w.archived?'Archived|Archiviert':w.draft?'Draft|Entwurf':'Published|Veröffentlicht'
+let meta=`${template?'':`v${esc(w.v)} · ${T(stage)} · `}${count} ${T(count==1?'task|Aufgabe':'tasks|Aufgaben')}`
+let last=!template&&!r&&S.runs.find(u=>u.wi==i)
+let live=w.nodes.some(n=>n.agent==99)?status('Missing agent|Agent fehlt','red'):r?`<button class="live" data-a="run:${r.id}" aria-label="${name(w)} #${r.id} · ${T(runStates[r.st])}">${state(r.st)}</button>`:last&&!w.archived?`<button class="live muted" data-a="run:${last.id}" aria-label="${name(w)} #${last.id} · ${T(runStates[last.st])}">#${last.id} · ${T(runStates[last.st])}</button>`:''
+let title=`<button class="open-title cut" data-a="${a}" title="${name(w)}">${name(w)}</button>`
+return S.list?`<div class="line list-item"><div class="grow">${title}<small>${meta}</small></div>${live}${menu}</div>`:`<article class="card"><button class="preview" data-a="${a}" aria-label="${T(template?'Use template|Vorlage verwenden':'Open|Öffnen')} · ${name(w)}" tabindex="-1">${diagram(w,true,'lib'+i)}</button><div class="cardfoot">${title}${menu}</div><div class="meta"><span>${meta}</span>${live}</div></article>`
+}).join('')
+return html?`<div class="${S.list?'':'grid'}">${html}</div>`:empty()
+}
+function empty(){
+let filtered=S.q||S.filter!='all'&&S.tab==0
+return `<div class="empty">${icon(filtered?'search':'flow',30)}<h3>${T(filtered?'No matches|Keine Treffer':['No workflows yet|Noch keine Workflows','No active runs|Keine aktiven Läufe','No finished runs|Keine abgeschlossenen Läufe','No templates|Keine Vorlagen'][S.tab])}</h3>${filtered?B('clearfilters','Clear filters|Filter zurücksetzen'):B('tab:'+(S.tab?0:3),S.tab?'Definitions|Definitionen':'Browse templates|Vorlagen ansehen')}</div>`
+}
+function library(){
+return `<main class="page"><header><div class="title-row"><h1 class="page-title">Workflows</h1><div class="actions">${B('import','Import|Importieren')}${B('new','New workflow|Neuer Workflow','primary','plus')}</div></div>${tabs('tab',['Definitions|Definitionen','Runs|Läufe','History|Verlauf','Templates|Vorlagen'],S.tab)}</header><div class="body"><div class="bar"><div class="search">${icon('search')}<input id="query" type="search" aria-label="${T('Search workflows|Workflows suchen')}" placeholder="${T('Search workflows|Workflows suchen')}" value="${esc(S.q)}"></div><div class="grow"></div>${S.tab==0?`<select id="filter" aria-label="Filter">${['all','pub','draft','archive'].map((k,i)=>`<option value="${k}" ${S.filter==k?'selected':''}>${T(['All active|Nicht archiviert','Published|Veröffentlicht','Drafts|Entwürfe','Archived|Archiviert'][i])}</option>`).join('')}</select>`:''}${S.tab==0||S.tab==3?`<div class="seg">${I('gallery','grid','Gallery|Galerie',!S.list)}${I('list','list','List|Liste',S.list)}</div>`:''}</div><div id="rows">${libraryRows()}</div></div></main>`
+}
+
+
+const agentList=()=>S.agents.map((a,i)=>a+(i==2?T(' · Busy| · Belegt'):T(' · Available| · Verfügbar')))
+function inspect(){
+let n=visible().nodes.find(n=>n.id===S.sel),r=R()
+let head=`<div class="ins-title"><h3 class="grow">${T(S.mode?'Run details|Laufdetails':'Properties|Eigenschaften')}</h3>${I('ins','close','Close|Schließen')}</div>`
+if(S.mode&&r)return runInfo(r,n,head)
+if(!n)return head+field('Name','wname',W().name)+field('Start event|Startereignis','trigger',W().trigger,['Manual|Manuell','Ticket ready|Ticket bereit','Schedule|Zeitplan','Inbox'])+`<div class="row">${B('versions','Versions|Versionen')}${B('lanes','Lanes|Bahnen',W().lanes?'emphasised':'')}${B('export','Export')}</div>`
+let task=[1,2,3,4,7].includes(n.k)
+return head+field('Name','n_name',n.name)+field('Type|Typ','n_k',n.k,types)+([1,2].includes(n.k)?field('Agent','n_agent',n.agent==99?5:n.agent,n.agent==99?agentList().concat('Missing agent|Agent fehlt'):agentList())+field('Skill','n_skill',n.skill).replace('<input','<input list="skills"')+'<datalist id="skills">'+SKILLS.map(v=>'<option>'+v+'</option>').join('')+'</datalist>':'')+(task?field(n.k==4?'Command|Befehl':'Instructions|Anweisungen','n_prompt',n.prompt,'area')+`<div class="inspector-keys">${B('variable','Variable','','plus')}${B('expand','Edit|Bearbeiten')}${B('preview','Preview|Vorschau')}${B('test','Test')}</div>
+<details data-sec="cfg" ${S.details.cfg?'open':''}><summary>${T('Configuration|Konfiguration')}</summary>${field('Output|Ausgabe','n_out',n.out)}${field('Completion|Abschluss','n_complete',n.complete,['Result|Ergebnis','Confirmation|Bestätigung','File|Datei','Exit code'])}${n.k==4?'':field('Model|Modell','n_model',n.model,['Default|Vorgabe','Sonnet','Opus'])+B('agents','Agents|Agenten')}</details>
+<details data-sec="adv" ${S.details.adv?'open':''}><summary>${T('Advanced|Erweitert')}</summary>${field('Timeout (min)','n_limit',n.limit,'number')}${field('Retries|Wiederholungen','n_tries',n.tries,'number')}${field('Isolation','n_iso',n.iso||0,['Inherit|Erben','Worktree','Workspace|Arbeitsbereich'])}${field('Compensation|Kompensation','n_comp',n.comp||'')}</details>`:'')+`<div class="row">${W().edges.map((e,i)=>e.a==n.id?B('edge:'+i,'→ '+T(W().nodes.find(q=>q.id==e.b)?.name),'quiet'):'').join('')}</div><div class="line">${B('connect','Connect|Verbinden','','link')}${B('break','Breakpoint|Haltepunkt',n.break?'emphasised':'')}${B('delete','Delete|Löschen','quiet')}</div>`
+}
+function editor(){
+let r=R(),sim=!!S.mode
+return `<main class="editor"><div class="strip">${I('library','back','Workflows')}<button class="cut" data-a="properties" title="${name(visible())}">${name(visible())}</button><small id="version">v${visible().v} ${visible().draft?T('Draft|Entwurf'):''}</small>${sim?'':I('more:'+S.active,'dots','Actions|Aktionen')}<span class="grow"></span>${tabs('mode',['Design|Entwurf','Simulate|Simulieren','Monitor'],S.mode,'seg')}${sim?'':B('start',W().draft?'Test draft|Entwurf testen':'Run|Starten','primary','play')}</div>
+<div class="strip">${sim?runTools(r):`${I('palette','panel','Elements|Elemente',S.palette)}${I('undo','undo','Undo|Rückgängig')}${I('redo','redo','Redo|Wiederholen')}${B('layout','Layout','','flow')}${B('validate','Validate|Prüfen','','check')}${B('ai','Assistant|Assistent','','ai')}${B('save','Save|Speichern')}${B('publish','Publish|Veröffentlichen')}`}<span class="grow"></span>${I('ins','panel','Inspector|Inspektor',S.ins)}</div>
+<div class="shell ${S.session?'sessionsplit':''}">${S.palette&&!sim?`<aside class="palette"><b>${T('Elements|Elemente')}</b>${types.map((l,i)=>`<button draggable="true" data-a="add:${i}" title="${T(l)}" class="navline">${icon(marks[i],19)}<span>${T(l)}</span></button>`).join('')}<hr style="border:0;border-top:1px solid var(--line)"><button class="navline" data-a="lanes" title="${T('Lanes|Bahnen')}">${icon('list')}<span>${T('Lanes|Bahnen')}</span></button></aside>`:''}
+<section class="stage" aria-label="Canvas"><button class="skip-props button" data-a="toins">${T("Jump to inspector|Zum Inspektor")}</button>${!visible().nodes.length?`<div class="empty-canvas">${B("add:0","Add start event|Startereignis hinzufügen","","start")}</div>`:""}${diagram(visible())}<div class="floating">${I('minus','minus','Zoom −')}<span id="pct">${Math.round(S.z*100)}%</span>${I('plus','plus','Zoom +')}${I('fit','fit','Fit|Einpassen')}</div>${S.msg||S.from!=null?`<div class="message row" role="status"><span class="grow">${esc(T(S.from!=null?'Select target|Ziel auswählen':S.msg))}</span>${I('clear','close','Close|Schließen')}</div>`:''}</section>
+${S.ins?`<aside class="inspect" tabindex="-1" aria-label="${T('Inspector|Inspektor')}">${inspect()}</aside>`:''}${S.session?`<aside class="inspect sessionpane">${I('session','close','Close|Schließen')}<h3>Claude · ${esc(S.agents[visible().nodes.find(n=>n.id==S.sel)?.agent]||'Reviewer')}</h3><pre>› ${esc(T(visible().nodes.find(n=>n.id==S.sel)?.prompt))}\n\n${T('Reading|Lese')} spec.md\n${T('Checking|Prüfe')} src/main\n\nnpm run check\n✓ 24 tests</pre>${B('inbox','Inbox')}</aside>`:''}</div>${auditBanner()}</main>`
+}
+function rail(){
+let need=S.runs.filter(r=>r.st==2).length
+return `<aside class="rail ${S.forced?'forced':''}"><div class="project row">${icon('folder',18)}<b>Minimap</b></div><nav class="views">${[['workspace','Workspace|Arbeitsbereich','panel'],['sessions','All sessions|Alle Sessions','prompt'],['features','Features','grid'],['library','Workflows','flow'],['inbox','Inbox','inbox']].map(([a,l,i])=>`<div class="view-line"><button class="view-row" ${a=='library'&&S.view=='library'?'aria-current="page"':''} data-a="${a}">${icon(i)}<span class="name">${T(l)}</span>${a=='inbox'&&need?status(need+' '+T('open|offen'),'amber'):a=='library'?`<small>${S.items.length}</small>`:''}</button>${a=='library'?I('new','plus','New workflow|Neuer Workflow'):''}</div>`).join('')}</nav>
+<div class="side"><small>${T('Active runs|Aktive Läufe')}</small>${S.runs.filter(r=>![3,9,10].includes(r.st)).slice(0,4).map(r=>`<button class="navline" data-a="run:${r.id}"><div class="grow cut">${name(r.w)}<br>${state(r.st)}</div><span class="muted">#${r.id}</span></button>`).join('')||'—'}</div><div class="side grow"><small>${T('Project files|Projektdateien')}</small>${['.minimap','  agents','  workflows','.scratch','src','tests','README.md'].map((l,i)=>`<button class="navline" style="padding-left:${[1,2].includes(i)?20:5}px" data-a="${i==2?'library':i==1?'agents':'file:'+i}">${icon(i==6?'list':'folder')}${l}</button>`).join('')}</div><div class="side">${B('agents','Agents|Agenten','quiet','agent')}</div></aside>`
+}
+function render(auto=false){
+let focused=focusKey(document.activeElement)
+let scroll=$('.inspect')?.scrollTop||0,bodyScroll=$('.body')?.scrollTop||0
+document.documentElement.lang=S.lang
+app.innerHTML=`<div class="top">${I('side','panel','Sidebar|Seitenleiste',S.side)}<b class="projectname">Minimap</b><span class="branch row muted">${icon('branch',14)} main</span><span class="grow"></span>${B('lang',S.lang=='en'?'DE':'EN','quiet')}${B('panel','Prototype|Prototyp','quiet')}</div><div class="shell">${S.side?rail():''}${S.view=='library'?library():editor()}</div>${S.panel?`<aside class="drawer"><div class="row"><h3 class="grow">${T('Prototype|Prototyp')}</h3>${I('panel','close','Close|Schließen')}</div>${field('Dataset|Daten','data',['normal','stress','empty','archive','missing'].indexOf(S.data),['Minimap','Stress','Empty|Leer','Archived|Archiviert','Missing agent|Agent fehlt'])}<p>${T('Select a task, then use + to add a step. Drag the grid to pan. Simulate → Step runs one task. Changes last until reload.|Aufgabe auswählen und mit + erweitern. Am Raster ziehen, um die Ansicht zu verschieben. Simulieren → Schritt führt eine Aufgabe aus. Änderungen gelten bis zum Neuladen.')}</p>${B('reset','Reset|Zurücksetzen')}<h3>${T('Simulated writes|Simulierte Änderungen')}</h3><pre>${esc(S.logs.join('\n')||'—')}</pre></aside>`:''}`
+if($('.inspect'))$('.inspect').scrollTop=scroll;if($('.body'))$('.body').scrollTop=bodyScroll
+for(let a of ['undo','redo']){let btn=app.querySelector('[data-a="'+a+'"]');if(btn)btn.disabled=!S[a].length}
+if(auto&&S.view=='editor')fit();restoreUI(focused)
+}
+
+
+function runInfo(r,n,head){
+const active=r.w.nodes.find(o=>o.id===r.at),terminal=[3,9,10].includes(r.st)
+let actions=['','','Answer|Antworten','','Retry|Wiederholen','Reassign|Neu zuweisen','Authorize|Freigeben','Check result|Ergebnis prüfen','Raise limit|Limit erhöhen']
+let primary=r.st==3?B('report','Report|Bericht','primary'):actions[r.st]?B(r.scenario==8?'cancelrun':'respond',r.scenario==8?'Cancel run|Lauf abbrechen':actions[r.st],'primary'):''
+let title=active&&!terminal?name(active):name(r.w)
+let details=n?`<details data-sec="selected" ${S.details.selected===false?'':'open'}><summary>${name(n)}</summary>
+<div class="chosen">${T(types[n.k])} · ${n.k==2?esc(S.agents[n.agent]):n.k==3?T("You|Du"):n.k==1?"Session":"Minimap"}</div>
+${[1,2,3,4,7].includes(n.k)?`<pre>${esc(resolve(n,r.input||T(r.w.name)))}</pre>`:''}
+<div class="row">${[1,2].includes(n.k)?B('session','Open session|Session öffnen'):''}${terminal?'':B('break',n.break?'Remove breakpoint|Haltepunkt entfernen':'Breakpoint|Haltepunkt',n.break?'emphasised':'')}${r.done.includes(n.id)||r.at==n.id?B('fork','Fork here|Ab hier abzweigen'):''}</div></details>`:''
+return `<div class="runhead">${head}<div class="row"><small class="grow">#${r.id} · v${esc(r.w.v)}</small>${state(r.st)}</div><h3>${title}</h3>
+${r.decision?`<p>${esc(T(r.decision.response)+' → '+T(r.decision.destination))}</p>`:''}${r.st==0&&r.hold?`<small>${T(r.hold)}</small>`:''}
+<div class="row">${primary}${!terminal&&active&&n!==active?B('select:'+active.id,'Locate|Zeigen','quiet','fit'):''}</div></div>
+${details}
+<details data-sec="evidence" ${S.details.evidence?'open':''}><summary>${T('Run data|Laufdaten')}</summary><div class="inspector-keys">${B('timeline','Timeline|Zeitverlauf')}${B('vars','Variables|Variablen')}${B('artifacts','Artifacts|Artefakte')}${B('logs','Logs|Protokoll')}${B('report','Report|Bericht')}</div></details>
+<p class="subheading">${T('Activity|Aktivität')}</p>
+<ol class="journal">${r.history.slice(-7).reverse().map((v,i)=>`<li><small>${r.history.length-i}</small><span>${esc(T(v))}</span></li>`).join('')}</ol>
+${terminal?'':`<div class="row runfoot">${B('stop','Stop|Stoppen')}${B('cancelrun','Cancel run|Lauf abbrechen')}</div>`}`
+}
+function runTools(r){
+let t=!r.live,go=r.st==1
+return `${t?`<select id="scenario" aria-label="${T('Scenario|Szenario')}">${opt(scenarios,S.scenario)}</select><select id="speed" aria-label="Tempo">${opt(['0.5×','1×','2×','4×'],S.speed)}</select>`:''}
+${[0,1].includes(r.st)?B('play',go?'Pause':r.count||r.live?'Resume|Fortsetzen':'Start','playbtn',go?'pause':'play')+B('step','Step|Schritt','',null,r.st!==0):''}
+${t?B('restart','Reset|Zurücksetzen'):B('newrun','Restart|Neustart')}
+<span class="grow"></span>${state(r.st)}<small>${r.done.length}/${r.w.nodes.length}</small>${I('timeline','clock','Timeline|Zeitverlauf')}${I('report','list','Report|Bericht')}`
+}
+function nextVersion(w){
+if(!w.versions.length)return w.v||'0.1'
+let [major,minor]=w.versions.at(-1).v.split('.')
+return major+'.'+(Number(minor||0)+1)
+}
+function rememberText(v){return String(v??'').replaceAll('|','\uE123')}
+function auditBanner(){
+if(!S.mode||!R()||S.ins)return ''
+let r=R()
+return `<div class="audit row" role="status"><span class="grow">${esc(T(r.hold||r.history.at(-1)||''))}</span>${r.st==2?B('respond','Answer|Antworten','quiet'):''}</div>`
+}
+
+function show(key,title,body,action,label){
+let previous=S.dialog
+S.dialog=key
+let back=({blank:'new',aiNew:'new',import:'new',diff:'versions',profile:'agents',proposal:previous=='aiNew'?'aiNew':'ai',analysis:'ai'})[key]
+if((key=='proposal'||key=='analysis')&&$('#ask'))S.lastAsk=[val('ask'),val('intent')]
+let danger=action=='removeOk'||key=='stop'||key=='cancelrun'
+let backButton=back?B('modalBack:'+back,'Back|Zurück','quiet'):''
+modal.setAttribute('aria-labelledby','modal-title')
+modal.dataset.dialog=key
+modal.innerHTML=`<header class="mHeader"><h2 id="modal-title" tabindex="-1">${esc(T(title))}</h2>${I('close','close','Close|Schließen')}</header><div class="mBody">${body}</div>${action||back?`<div class="row foot">${backButton}${action?B('close',key=='cancelrun'||key=='stop'?'Keep run|Lauf behalten':'Cancel|Abbrechen','quiet')+B(action,label,danger?'danger':'primary'):''}</div>`:''}`
+let downloads=modal.querySelectorAll('a[download]')
+if(downloads.length){let foot=document.createElement('div');foot.className='row foot';foot.append(...downloads);modal.append(foot)}
+if(!modal.open)modal.showModal()
+let err=modal.querySelector('#err')
+if(err)err.setAttribute('role','alert')
+let first=modal.querySelector('#newname,#ask,#feature,#bigprompt,#sample,#cond,#answer,#reassign')||$('#modal-title')
+let scrollBody=modal.querySelector('.mBody')
+scrollBody.scrollTop=0
+let rect=first.getBoundingClientRect(),area=scrollBody.getBoundingClientRect()
+if(rect.bottom>area.bottom-4||rect.top<area.top)first=$('#modal-title')
+first.focus({preventScroll:true})
+}
+function close(){modal.close();S.dialog=''}
+modal.addEventListener('cancel',()=>{S.dialog=''})
+modal.addEventListener('keydown',e=>{
+if(e.key!='Enter'||e.isComposing)return
+if(e.target.matches('input[type=text]')||((e.ctrlKey||e.metaKey)&&e.target.matches('textarea'))){
+e.preventDefault()
+modal.querySelector('.foot .primary')?.click()
+}
+})
+function modalError(id,message){
+let el=modal.querySelector('#'+id)
+if(!el)return true
+el.setCustomValidity(T(message))
+el.reportValidity()
+el.focus()
+el.addEventListener('input',()=>el.setCustomValidity(''),{once:true})
+return true
+}
+function modalActions(key){
+let [a,p]=key.split(':')
+if(a=='modalBack'){
+dialog(p)
+if((p=='ai'||p=='aiNew')&&S.lastAsk){$('#ask').value=S.lastAsk[0];$('#intent').value=S.lastAsk[1]}
+return true
+}
+if(a=='allowAll'){
+modal.querySelectorAll('.grant').forEach(el=>el.checked=true)
+$('#err').textContent=''
+return true
+}
+if(a=='wire'&&W().edges[+p].a===W().nodes[+val('target')].id)return modalError('target','Choose a different target.|Ein anderes Ziel wählen.')
+if(a=='named'&&S.items.some((w,i)=>!(p=='rename'&&i==S.active)&&T(w.name).toLowerCase()==val('newname').toLowerCase()))return modalError('newname','This name is in use.|Dieser Name ist bereits vergeben.')
+if(a=='named'&&!val('newname'))return modalError('newname','Enter a workflow name.|Gib einen Workflow-Namen ein.')
+if((a=='generate'||a=='propose')&&!val('ask'))return modalError('ask','Describe the change.|Beschreibe die Änderung.')
+if(a=='begin'&&!val('feature'))return modalError('feature','Enter a feature name.|Gib einen Feature-Namen ein.')
+if(['pubok','begin'].includes(a)){
+let grant=modal.querySelector('.grant:not(:checked)')
+if(grant){let matching=W().nodes.filter(n=>grant.dataset.kind=='command'?n.k==4:grant.dataset.kind=='write'?n.k==2&&n.agent==2:grant.dataset.kind=='session'?[1,2].includes(n.k):[1,2,4,7].includes(n.k)).map(n=>T(n.name));$('#err').textContent=T('Required for|Erforderlich für')+' '+(matching.join(', ')||T(W().name))+' · '+grant.closest('label').textContent.trim();grant.setAttribute('aria-describedby','err');grant.focus({preventScroll:true});grant.closest('label').after($('#err'));$('#err').scrollIntoView({block:'nearest'});return true}
+}
+if(a=='resolve'){
+let r=R()
+if(r.st==2&&!val('answer'))return modalError('answer','Choose a decision.|Wähle eine Entscheidung.')
+if(r.st==7&&!$('#verified')?.checked)return modalError('verified','Check the result first.|Prüfe zuerst das Ergebnis.')
+if(r.st==5&&val('reassign')=='2')return modalError('reassign','Select an available agent.|Wähle einen verfügbaren Agenten.')
+}
+if(a=='pick'&&(+p===5||S.view!='editor'||S.mode||N()?.k!==2)){
+let external=+p===5,id=external?'external':S.agents[p].toLowerCase()
+show('profile',external?'External · Inbox|Extern · Inbox':S.agents[p],facts([
+['Inbox','agent:'+id],['Profile|Profil','.minimap/agents/'+id+'.md'],
+['Provider|Anbieter',external?'—':'Claude Code'],['Access|Zugriff',external?'Mailbox only|Nur Postfach':+p==2?'Edit|Bearbeiten':'Read only|Nur lesen'],
+['Status',external?'No native run|Kein nativer Lauf':+p==2?'Busy|Belegt':'Available|Verfügbar']]))
+return true
+}
+return false
+}
+function facts(rows){return '<dl class="mFacts">'+rows.map(([k,v])=>'<dt>'+esc(T(k))+'</dt><dd>'+esc(T(v))+'</dd>').join('')+'</dl>'}
+function hint(l){return '<p class="mHint">'+esc(T(l))+'</p>'}
+function heading(l){return '<h3>'+esc(T(l))+'</h3>'}
+function val(id){return $('#'+id)?.value.trim()||''}
+function choice(a,l,sub,i='flow'){return `<button class="line" data-a="${a}">${icon(i,20)}<div class="grow"><b>${esc(T(l))}</b><small>${esc(T(sub))}</small></div>›</button>`}
+function dialog(a,j){
+let w=W(),r=R(),n=N(),v=visible(),f=T('Feature name|Feature-Name')
+switch(a){
+case 'expand':show(a,'Instructions|Anweisungen',field('Markdown','bigprompt',T(n.prompt),'area')+'<pre id="bigpreview" aria-live="polite">'+esc(resolve(n,'Minimap'))+'</pre>','expandOk','Apply|Übernehmen');$('#bigprompt').style.height='35vh';break
+case 'new':show(a,'New workflow|Neuer Workflow',choice('blank','Blank canvas|Leere Fläche','BPMN 2.0','plus')+choice('aiNew','Create with AI|Mit KI erstellen','Simulated assistant|Simulierter Assistent','ai')+choice('tab:3','Templates|Vorlagen','5 workflows|5 Workflows','grid')+choice('import','Import|Importieren','BPMN XML','folder'));break
+case 'blank':case 'rename':case 'duplicate':show(a,a=='rename'?'Rename|Umbenennen':a=='blank'?'New workflow|Neuer Workflow':'Duplicate|Duplizieren',field('Name','newname',a=='blank'?T('My workflow|Mein Workflow'):T(w.name)+(a=='duplicate'?T(' copy| Kopie'):'')),'named:'+a,'Save|Speichern');$('#newname').select();break
+case 'more':{
+let t=S.items[j];S.menu=j
+show(a,t.name,`<div class="menuGrid">${[['rename','Rename|Umbenennen'],['duplicate','Duplicate|Duplizieren'],['versions','Versions|Versionen'],['doc','Documentation|Dokumentation'],['export','Export'],['archive',t.archived?'Restore|Wiederherstellen':'Archive|Archivieren'],['remove','Delete|Löschen']].map(([k,l])=>B('menu:'+k,l)).join('')}</div>`);break}
+case 'remove':{
+if(S.runs.some(run=>run.wi==S.active)){
+S.menu=S.active
+show(a,'Workflow in use|Workflow in Verwendung',heading(w.name)+hint('This workflow has runs. Keep it archived to preserve their history.|Zu diesem Workflow gibt es Läufe. Die Archivierung erhält ihren Verlauf.'),w.archived?null:'menu:archive','Archive|Archivieren')
+}else show(a,'Delete workflow?|Workflow löschen?',heading(w.name)+hint('This removes all versions from this prototype session.|Entfernt alle Fassungen aus dieser Prototyp-Sitzung.'),'removeOk','Delete workflow|Workflow löschen')
+break}
+case 'doc':case 'export':{
+let xml=xmlOf(w),md=`# ${T(w.name)} v${w.v}\n\n${w.nodes.map(n=>'- '+T(n.name)+' · '+T(types[n.k])+(n.k==2?' · '+S.agents[n.agent]:'')).join('\n')}`
+show(a,a=='doc'?'Documentation|Dokumentation':'BPMN XML',(a=='export'?hint('Diagram only. Agent settings, permissions and prompts are excluded.|Nur Diagramm. Agenteneinstellungen, Rechte und Prompts sind ausgeschlossen.'):'')+`<pre>${esc(a=='doc'?md:xml)}</pre>`+download(a=='doc'?md:xml,a=='doc'?'workflow.md':'workflow.bpmn'));break}
+case 'import':show(a,'Import BPMN|BPMN importieren',hint('Test files only. Imports steps and connections without execution settings.|Nur Testdateien. Importiert Schritte und Verbindungen ohne Ausführungseinstellungen.')+`<label>BPMN XML<input id="file" type="file" accept=".xml,.bpmn"></label>`+field('XML','xml',rememberText(xmlOf(example(1))),'area')+field('Local agent for imported tasks|Lokaler Agent für importierte Aufgaben','mapAgent',2,agentList())+'<p class="red" id="err"></p>','importOk','Import|Importieren');break
+case 'versions':show(a,'Versions|Versionen',(!w.versions.length?hint('No published versions yet.|Noch keine veröffentlichten Versionen.'):'')+`<div class="line">${name(w)} · ${T(w.draft?'Draft|Entwurf':'Published|Veröffentlicht')}</div>`+w.versions.map((u,i)=>choice('diff:'+i,'v'+u.v,u.nodes.length+' '+T('elements|Elemente'),'clock')).reverse().join(''));break
+case 'diff':{let u=w.versions[j];show(a,'v'+u.v+' → '+T(w.name),heading('Published version|Veröffentlichte Version')+`<div class="preview">${diagram(u,true,'old')}</div>${heading("Current workflow|Aktueller Workflow")}<div class="preview">${diagram(w,true,'new')}</div><pre>${esc(changes(u,w))}</pre>`,'restore:'+j,'Restore as draft|Als Entwurf übernehmen');break}
+case 'aiNew':case 'ai':show(a,'Workflow assistant|Workflow-Assistent',hint('Simulated preview. Review the changes before applying them.|Simulierte Vorschau. Prüfe die Änderungen vor der Übernahme.')+field('Instructions|Anweisungen','ask',a=='aiNew'?'Reproduce, fix and test a bug|Fehler nachstellen, beheben und testen':'Add a human approval|Freigabe ergänzen','area')+field('Action|Aktion','intent',0,a=='aiNew'?labels.slice(1).concat(labels[0]):['Add approval|Freigabe ergänzen','Review in parallel|Parallel prüfen','Improve layout|Layout verbessern','Explain selection|Auswahl erklären','Analyze workflow|Workflow analysieren']),a=='aiNew'?'generate':'propose','Preview|Vorschau');break
+case 'edge':{if(S.mode)return;let e=w.edges[j];show(a,'Sequence flow|Sequenzfluss',field('Condition|Bedingung','cond',e.label)+field('Target|Ziel','target',w.nodes.findIndex(n=>n.id==e.b),w.nodes.map(n=>n.name))+B('unlink:'+j,'Delete connection|Verbindung löschen'),'wire:'+j,'Apply|Übernehmen');break}
+case 'next':show(a,'Add next step|Nächster Schritt',types.map((t,i)=>i?choice('append:'+i,t,'',marks[i]):'').join(''));break
+case 'variable':show(a,'Insert variable|Variable einfügen',['feature','ticket','branch',...new Set(w.nodes.filter(x=>x!=n).map(x=>x.out))].map(l=>choice('insert:'+encodeURIComponent(l),'{{'+l+'}}','','plus')).join(''));break
+case 'preview':case 'test':show(a,n.name,field('Input|Eingabe','sample','Minimap')+`<pre id="resolved" aria-live="polite">${esc(resolve(n,'Minimap'))}</pre>`+(a=='test'?`<div id="result" role="status"></div>`:''),a=='test'?'tested':null,'Simulate task|Aufgabe simulieren');break
+case 'agents':show(a,'Agents|Agenten',agentList().concat('External · Inbox|Extern · Inbox').map((l,i)=>choice('pick:'+i,l,i==5?'Mailbox only|Nur Postfach':'agent:'+S.agents[i].toLowerCase(),'agent')).join(''));break
+case 'publish':case 'start':{
+let issues=validate(w)
+if(issues.length){problems(issues);break}
+let pub=a=='publish',draft=!pub&&w.draft
+let agents=[...new Set(w.nodes.filter(n=>n.k==2).map(n=>'agent:'+S.agents[n.agent].toLowerCase()))]
+let commands=w.nodes.filter(n=>n.k==4).map(n=>T(n.prompt)||T(n.name))
+let sessions=w.nodes.some(n=>n.k==1||n.k==2)
+let grants=['Read project files|Projektdateien lesen',...(sessions?['Start sessions|Sessions starten']:[]),...(w.nodes.some(n=>n.k==2&&n.agent==2)?['Edit files in the worktree|Dateien im Worktree bearbeiten']:[]),...(commands.length?['Run listed commands|Aufgeführte Befehle ausführen']:[])]
+let summary=facts([['Workflow',T(w.name)+' · '+(pub&&w.versions.length?'v'+w.v+' → ':'')+'v'+(pub?nextVersion(w):w.v)],['Trigger|Auslöser',pub?['Manual|Manuell','Ticket ready|Ticket bereit','Schedule|Zeitplan','Inbox'][w.trigger]:'Manual|Manuell'],['Agents|Agenten',agents.join(', ')||'—']])
+let settings=pub?'':field(f,'feature',T(w.name))+(draft?'<input id="policy" type="hidden" value="3">':field('Mode|Modus','policy',0,['Guided|Geführt','Automatic|Automatisch','Unattended|Unbeaufsichtigt','Simulation']))+`<div id="scenarioWrap" ${draft?'':'hidden'}>${field('Scenario|Szenario','scenarioStart',S.scenario,scenarios)}</div>`
+let details=commands.length?heading('Commands|Befehle')+'<pre>'+esc(commands.join('\n'))+'</pre>':''
+let info=pub?hint('Saves an immutable version. Starting a run requires separate permissions.|Speichert eine unveränderliche Version. Berechtigungen werden beim Start separat geprüft.'):hint('Prototype only. No sessions start and no files change.|Nur im Prototyp. Es starten keine Sessions und Dateien bleiben unverändert.')
+let permissions=pub?heading('Required for a run|Für einen Lauf erforderlich')+hint(grants.map(T).join(' · ')):draft?'':`<section id="runGrants"><div class="row"><h3 class="grow">${T('Permissions for this run|Rechte für diesen Lauf')}</h3>${B('allowAll','Allow all|Alle erlauben','quiet')}</div>${grants.map(l=>`<label class="mCheck"><input class="grant" data-kind="${l.startsWith('Run ')?'command':l.startsWith('Edit ')?'write':l.startsWith('Start ')?'session':'read'}" type="checkbox"> ${T(l)}</label>`).join('')}<p class="red" id="err"></p></section>`
+show(a,pub?'Publish version|Version veröffentlichen':draft?'Simulate draft|Entwurf simulieren':'Start workflow|Workflow starten',summary+info+settings+details+permissions,pub?'pubok':'begin',pub?'Publish|Veröffentlichen':draft?'Simulate|Simulieren':'Start|Starten')
+if(!pub&&!draft)$('#runGrants').onchange=()=>{$('#err').textContent=''}
+if(!pub&&!draft)$('#policy').onchange=()=>{
+$('#err').textContent='';let sim=val('policy')=='3'
+$('#runGrants').hidden=sim;$('#scenarioWrap').hidden=!sim
+$('#runGrants').querySelectorAll('input').forEach(el=>el.classList.toggle('grant',!sim))
+modal.querySelector('.foot .primary').textContent=T(sim?'Simulate|Simulieren':'Start|Starten')
+}
+break}
+case 'inbox':case 'sessions':case 'workspace':case 'features':{
+let data=S.runs.filter(u=>a=='inbox'?u.st==2:a=='features'||u.st<3)
+show(a,T(({inbox:'Inbox',features:'Features',sessions:'Sessions',workspace:'Workspace|Arbeitsbereich'})[a]),data.map(u=>choice((a=='inbox'?'answer':a=='features'?'run':'split')+':'+u.id,T(u.w.name)+' #'+u.id,runStates[u.st],a=='inbox'?'inbox':'flow')).join('')||hint('No entries|Keine Einträge'));break}
+case 'file':show(a,['.minimap','agents','workflows','.scratch','src','tests','README.md'][j],`<pre>${['.minimap/agents\n.minimap/workflows','.minimap/agents','workflows','.scratch/workflows/spec.md','main/\nrenderer/\nshared/','unit/\ne2e/','# Minimap'][j]}</pre>`);break
+case 'respond':{
+let task=r.w.nodes.find(o=>o.id==r.at)
+let context=facts([['Workflow',T(r.w.name)+' · #'+r.id],['Task|Aufgabe',task?T(task.name):'—'],['Input|Eingabe',r.input||T(r.w.name)]])
+let body={
+2:()=>heading('Accept the proposed result?|Vorgeschlagenes Ergebnis übernehmen?')+'<label>'+T('Decision|Entscheidung')+'<select id="answer"><option value="">'+T('Choose…|Auswählen…')+'</option>'+opt(['Approve|Freigeben','Request changes|Überarbeiten'],-1)+'</select></label>'+field('Comment (optional)|Kommentar (optional)','comment','','area'),
+4:()=>'<pre>npm test · exit 1</pre>',
+5:()=>facts([['Assigned agent|Zugewiesener Agent',S.agents[task?.agent]??'—']])+field('Replacement agent|Ersatzagent','reassign',task?.agent==3?0:3,agentList()),
+6:()=>facts([['Write access|Schreibzugriff','Revoked|Entzogen'],['Scope|Umfang','Worktree workflow-'+r.id]]),
+7:()=>'<label class="mCheck"><input id="verified" type="checkbox">'+T('I verified that the task completed successfully.|Ich habe den erfolgreichen Abschluss geprüft.')+'</label>',
+8:()=>facts([['Time limit|Zeitlimit','30 → 60 min']])
+}
+if(!body[r.st])break
+show(a,runStates[r.st],context+(r.st==2?promptEvidence(r,task):r.st==7?facts([['Last checkpoint|Letzter Prüfpunkt',r.done.length?runNode(r,r.done.at(-1)).name:'Start'],['Session','workflow-'+r.id+' · '+T('Ended|Beendet')],['Result|Ergebnis',task.out+' · '+T('Saved before interruption|Vor Unterbrechung gespeichert')]]):'')+body[r.st](),'resolve',({2:'Send decision|Entscheidung senden',4:'Retry task|Aufgabe wiederholen',5:'Reassign|Neu zuweisen',6:'Allow writing|Schreiben erlauben',7:'Confirm result|Ergebnis bestätigen',8:'Raise limit|Limit erhöhen'})[r.st])
+if(r.st==2)$('#answer').onchange=()=>{modal.querySelector('.foot .primary').textContent=T(val('answer')=='1'?'Request changes|Überarbeitung anfordern':val('answer')=='0'?'Approve result|Ergebnis freigeben':'Send decision|Entscheidung senden')}
+if(r.st==5)$('#reassign').options[2].disabled=true
+break}
+case 'timeline':case 'vars':case 'logs':case 'artifacts':case 'report':{
+let lines=r.history.map((l,i)=>`${i+1}   ${T(l)}`).join('\n'),art=r.done.map(id=>r.w.nodes.find(n=>n.id==id)).filter(n=>[1,2].includes(n?.k)).map(n=>n.out+'.md').join('\n')||'—'
+let info={workflow:T(r.w.name),version:r.w.v,run:r.id,status:T(runStates[r.st]),input:r.input||T(r.w.name),steps:r.done.length,artifacts:art,history:r.history.map(T)}
+info.agents=[...new Set(r.w.nodes.filter(n=>n.k==2).map(n=>S.agents[n.agent]))]
+info.worktree='workflow-'+r.id
+info.estimatedSeconds=r.done.length*12
+let details=[['Status',info.status],['Input|Eingabe',info.input],['Completed steps|Erledigte Schritte',info.steps+'/'+r.w.nodes.length],['Agents|Agenten',info.agents.join(', ')||'—'],['Worktree',info.worktree],['Estimated duration|Geschätzte Dauer',info.estimatedSeconds+' s']]
+let title=info.workflow+' #'+r.id+' · v'+info.version
+let doc='# '+title+'\n\n'+details.map(([k,v])=>'- '+T(k)+' · '+v).join('\n')+'\n\n## '+T('Timeline|Zeitverlauf')+'\n'+lines+'\n\n## '+T('Artifacts|Artefakte')+'\n'+art
+let content={
+timeline:'<ol class="mHistory">'+r.history.map(l=>'<li>'+esc(T(l))+'</li>').join('')+'</ol>',
+logs:'<pre>'+esc(lines)+'</pre>',
+vars:'<pre>'+esc(JSON.stringify({feature:info.input,branch:'main',...r.vars},null,2))+'</pre>',
+artifacts:art=='—'?hint('No artifacts yet.|Noch keine Artefakte.'):'<pre>'+esc(art)+'</pre>',
+report:facts(details)+heading('Artifacts|Artefakte')+'<pre>'+esc(art)+'</pre>'+heading('Timeline|Zeitverlauf')+'<pre>'+esc(lines)+'</pre>'+download(doc,'report.md')+download(JSON.stringify(info,null,2),'report.json')
+}
+show(a,({timeline:'Timeline|Zeitverlauf',vars:'Variables|Variablen',logs:'Logs|Protokoll',artifacts:'Artifacts|Artefakte',report:'Run report|Laufbericht'})[a],hint(title)+content[a]);break}
+case 'stop':case 'cancelrun':{
+let stop=a=='stop'
+show(a,stop?'Stop run?|Lauf stoppen?':'Cancel run?|Lauf abbrechen?',facts([['Workflow',T(r.w.name)+' · #'+r.id],['Completed steps|Erledigte Schritte',r.done.length]])+hint('This ends the run. Completed work is preserved.|Der Lauf endet. Erledigte Arbeit bleibt erhalten.')+(stop?'':'<label class="mCheck"><input type="checkbox" id="comp">'+T('Remove temporary worktree|Temporären Worktree entfernen')+'</label>'+hint('Removing the worktree discards uncommitted changes.|Beim Entfernen gehen nicht eingecheckte Änderungen verloren.')), 'endrun:'+a,stop?'Stop run|Lauf stoppen':'Cancel run|Lauf abbrechen')
+break}
+}
+}
+function resolve(n,input){return T(n.prompt).replace(/\{\{([^}]+)\}\}/g,(_,k)=>k=='feature'?input:k=='branch'?'main':k=='ticket'?'#42':k+'.md')}
+function download(data,f){return `<a class="button" download="${f}" href="data:text/plain;charset=utf-8,${encodeURIComponent(data)}">↓ ${f}</a>`}
+
+function changes(u,w){
+let lines=[],moved=0
+let labels={name:'Name',k:'Type|Typ',agent:'Agent',skill:'Skill',prompt:'Instructions|Anweisungen',out:'Output|Ausgabe',complete:'Completion|Abschluss',limit:'Timeout',tries:'Retries|Versuche',model:'Model|Modell',iso:'Isolation',comp:'Compensation|Kompensation',break:'Breakpoint|Haltepunkt'}
+let fmt=(key,v)=>T(({k:types,agent:S.agents,complete:['Result|Ergebnis','Confirmation|Bestätigung','File|Datei','Exit code'],model:['Default|Vorgabe','Sonnet','Opus']})[key]?.[v]??v??'—')
+if(u.name!=w.name)lines.push(`${T(u.name)} → ${T(w.name)}`)
+if(u.trigger!=w.trigger)lines.push('Δ '+T('Start event|Startereignis'))
+for(let n of w.nodes){
+let m=u.nodes.find(o=>o.id==n.id)
+if(!m){lines.push('+ '+T(n.name)+' · '+T(types[n.k]));continue}
+if(n.x!=m.x||n.y!=m.y)moved++
+for(let key of Object.keys(labels))if(m[key]!==n[key])lines.push(`${T(n.name)} · ${T(labels[key])}\n  ${fmt(key,m[key])} → ${fmt(key,n[key])}`)
+}
+for(let n of u.nodes)if(!w.nodes.some(o=>o.id==n.id))lines.push('− '+T(n.name))
+for(let [x,y,mark] of [[u,w,'−'],[w,u,'+']]){
+let nodeName=id=>T(x.nodes.find(n=>n.id==id)?.name)
+for(let e of x.edges)if(!y.edges.some(o=>e.a===o.a&&e.b===o.b&&e.label===o.label))lines.push(`${mark} ${nodeName(e.a)} → ${nodeName(e.b)} ${T(e.label)}`)
+}
+if(moved||u.lanes!=w.lanes)lines.push('Δ Layout')
+return lines.join('\n')||T('No changes|Keine Änderungen')
+}
+const kinds=['startEvent','userTask','serviceTask','userTask','serviceTask','exclusiveGateway','parallelGateway','subProcess','endEvent']
+
+function xmlOf(w){return `<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:mm="urn:minimap:demo" targetNamespace="urn:minimap">
+<process id="Process_1" name="${name(w)}">
+${w.nodes.map(n=>`  <${kinds[n.k]} id="N${n.id}" name="${name(n)}" mm:type="${n.k}" mm:x="${n.x}" mm:y="${n.y}"/>`).join('\n')}
+${w.edges.map((e,i)=>`  <sequenceFlow id="F${i}" sourceRef="N${e.a}" targetRef="N${e.b}" name="${esc(T(e.label))}"/>`).join('\n')}
+</process></definitions>`}
+
+
+function focusKey(el){
+if(!el||!app.contains(el))return ''
+if(el.id)return '#'+CSS.escape(el.id)
+if(el.dataset.node)return `[data-node="${el.dataset.node}"]`
+if(el.dataset.a)return `[data-a="${CSS.escape(el.dataset.a)}"]`
+return ''
+}
+function restoreUI(focused){
+if(modal.open)return
+let next=S.nextFocus||focused
+S.nextFocus=''
+let el=next&&app.querySelector(next)
+if(el&&el.getBoundingClientRect().width){el.focus({preventScroll:true});if(el.matches(".open-title"))el.scrollIntoView({block:"nearest"})}
+}
+function promptEvidence(r,task){
+let work=r.done.map(id=>r.w.nodes.find(o=>o.id==id)).filter(n=>n&&[1,2,4,7].includes(n.k)).at(-1)
+let target=r.w.edges.find(e=>e.a==r.at)?.b
+let options=r.w.nodes.find(n=>n.id===target)?.k==5?r.w.edges.filter(e=>e.a==target).map(e=>e.b):[target,work?.id]
+let step=id=>r.w.nodes.find(n=>n.id==id)?.name||'—'
+let summary=work&&r.w.i==0&&task.id==3?'<details><summary>spec.md · '+T('Review changes|Änderungen ansehen')+'</summary><p>'+T('Build the feature in an isolated worktree. Run npm run check and request an independent review before merging.|Feature im eigenen Worktree umsetzen. Vor dem Zusammenführen npm run check ausführen und unabhängig prüfen lassen.')+'</p></details>':''
+return summary+facts([['Previous result|Letztes Ergebnis',work?T(work.name)+' · '+(work.out||'result'):'—'],['Request|Auftrag',resolve(task,r.input||T(r.w.name))],['Approve →|Freigeben →',step(options[0])],['Revise →|Überarbeiten →',step(options[1])]])
+}
+function restartDialog(r){
+show('newrun','Restart workflow?|Workflow neu starten?',facts([['Workflow',T(r.w.name)+' · v'+r.w.v],['Source run|Bisheriger Lauf','#'+r.id+' · '+T(runStates[r.st])],['New run|Neuer Lauf','#'+(Math.max(42,...S.runs.map(o=>o.id))+1)],['Input|Eingabe',r.input||T(r.w.name)]])+hint('The new run starts at the beginning. Earlier work and history stay in the original run.|Der neue Lauf beginnt von vorn. Arbeit und Verlauf bleiben im ursprünglichen Lauf erhalten.')+`<label class="mCheck"><input id="restartConsent" type="checkbox">${T('I reviewed the source version and authorize this simulated restart.|Ich habe die Fassung geprüft und gebe den simulierten Neustart frei.')}</label>`,'confirmRestart','Start new run|Neuen Lauf starten')
+}
+function refreshDraft(){
+if(!W()||S.mode)return
+let version=$('#version')
+if(version)version.textContent='v'+W().v+' '+T('Draft|Entwurf')
+let run=app.querySelector('button[data-a="start"]')
+if(run)run.innerHTML=icon('play')+T('Test draft|Entwurf testen')
+for(let a of ['undo','redo']){let btn=app.querySelector('[data-a="'+a+'"]');if(btn)btn.disabled=!S[a].length}
+}
+function validate(w){
+let errs=[],start=w.nodes.find(n=>n.k==0),seen=new Set(),ends=w.nodes.filter(n=>n.k==8)
+if(!start||!ends.length)errs.push(['Start and end required|Start und Ende erforderlich'])
+if(w.nodes.filter(n=>n.k==0).length>1)errs.push(['Use one start event|Nur ein Startereignis verwenden'])
+if(!T(w.name).trim())errs.push(['Name the workflow|Workflow benennen'])
+let pending=start?[start.id]:[]
+while(pending.length){
+let id=pending.pop()
+if(seen.has(id))continue
+seen.add(id)
+pending.push(...w.edges.filter(e=>e.a==id).map(e=>e.b))
+}
+if(ends.length&&start&&!ends.some(n=>seen.has(n.id)))errs.push(['No path to end|Kein Weg zum Ende'])
+for(let n of w.nodes){
+let out=w.edges.filter(e=>e.a==n.id)
+if(!seen.has(n.id))errs.push(['Unreachable|Nicht erreichbar',n.id])
+if(!out.length&&n.k!=8)errs.push(['Missing connection|Verbindung fehlt',n.id])
+if(n.k==8&&out.length)errs.push(['End has outgoing flow|Ende mit ausgehender Verbindung',n.id])
+if(n.k!=6&&n.k!=5&&out.length>1)errs.push(['Use a gateway to branch|Zum Verzweigen ein Gateway verwenden',n.id])
+if(n.k==5&&(out.length<2||out.some(e=>!T(e.label).trim())))errs.push(['Missing condition|Bedingung fehlt',n.id])
+if(n.k==2&&!S.agents[n.agent])errs.push(['Agent unavailable|Agent fehlt',n.id])
+if(!T(n.name).trim())errs.push(['Missing name|Name fehlt',n.id])
+if(n.tries<0||n.limit<=0)errs.push(['Check timeout and retries|Zeitlimit und Versuche prüfen',n.id])
+let keys=[...T(n.prompt).matchAll(/\{\{([^{}]+)\}\}/g)].map(m=>m[1])
+if(keys.some(k=>!['feature','branch','ticket','pr','owner',...w.nodes.filter(o=>o.id!=n.id).map(o=>T(o.out))].includes(k)))errs.push(['Unknown variable|Unbekannte Variable',n.id])
+}
+return errs
+}
+
+function problems(arr){
+show('validate','Validation|Prüfung',arr.length?arr.map(([msg,id])=>choice(id==null?'close':'select:'+id,msg,W().nodes.find(n=>n.id==id)?.name||'','gate')).join(''):`<p class="row">${icon('check')}${T('Valid|Gültig')}</p>`)
+}
+function checkpoint(){S.sim=null;S.msg='';S.undo.push(snapshot(W()));S.redo=[];W().draft=true;refreshDraft()}
+function loadUndo(back){
+let from=back?S.undo:S.redo,to=back?S.redo:S.undo
+if(!from.length)return
+to.push(snapshot(W()));Object.assign(W(),from.pop());S.sel=null;S.sim=null
+}
+function openEditor(i){
+S.scenario=0;S.active=i;S.view='editor';S.mode=0;S.sel=null;S.from=null;S.run=null;S.session=false;S.msg='';S.side=false;S.ins=innerWidth>580;S.undo=[];S.redo=[];S.edge=null;S.details={};render(true)
+if(S.ins&&S.z<.6){S.ins=false;render(true)}
+}
+function create(w){w.archived=false;w.draft=true;w.versions=[];w.v='0.1';S.sim=null;S.items.unshift(w);S.runs.forEach(r=>r.wi++);openEditor(0)}
+function add(k,point,after){
+checkpoint();let w=W(),ref=N(),id=Math.max(-1,...w.nodes.map(n=>n.id))+1
+let n=node(id,k,types[k],point?.x??(ref?ref.x+196:80+w.nodes.length*190),point?.y??(ref?ref.y:130))
+if(after&&ref){
+let e=w.edges.find(e=>e.a==ref.id)
+if(e&&ref.k!=5&&ref.k!=6){let b=w.nodes.find(n=>n.id==e.b);n.x=(ref.x+b.x)/2;n.y=(ref.y+b.y)/2+135;e.a=id}
+while(w.nodes.some(m=>Math.abs(n.x-m.x)<155&&Math.abs(n.y-m.y)<84))n.y+=120
+w.edges.push({a:ref.id,b:id,label:''})
+}
+w.nodes.push(n);S.sel=id;S.ins=true;S.nextFocus='#n_name';render(!point)
+}
+function layout(w){
+w.nodes.forEach((n,j)=>{let r=Math.floor(j/4);n.x=100+(r%2?3-j%4:j%4)*205;n.y=100+r*160})
+}
+function choose(id){
+if(S.from!=null&&S.from!=id){if(W().edges.some(e=>e.a==S.from&&e.b==id)){S.msg='Already connected|Bereits verbunden';S.from=null;render();return}checkpoint();W().edges.push({a:S.from,b:id,label:''});S.from=null}
+let refit=!S.ins;S.sel=id;S.ins=true;render(refit)
+}
+function parseImport(){
+let doc=new DOMParser().parseFromString(val('xml'),'application/xml'),els=[...doc.getElementsByTagNameNS('*','process')]
+let fail=()=>$('#err').textContent=T('Unsupported or invalid XML|Nicht unterstütztes oder ungültiges XML')
+if(doc.querySelector('parsererror')||els.length!=1)return fail()
+let all=[...els[0].children],nodes=all.filter(el=>kinds.includes(el.localName)),flows=all.filter(el=>el.localName=='sequenceFlow')
+if(new Set(nodes.map(n=>n.id)).size!==nodes.length||nodes.some(n=>!n.id||n.children.length||!Number.isFinite(Number(n.getAttribute('mm:x')))||!Number.isFinite(Number(n.getAttribute('mm:y'))))||!nodes.length||nodes.length+flows.length!=all.length)return fail()
+let w=example(0);w.i=-1;w.name=rememberText(els[0].getAttribute('name'))||'Import'
+let id=v=>nodes.findIndex(n=>n.id==v)
+w.nodes=nodes.map((el,j)=>{let k=el.hasAttribute('mm:type')?+el.getAttribute('mm:type'):kinds.indexOf(el.localName);if(!types[k])k=4;return {...node(j,k,rememberText(el.getAttribute('name'))||types[k],Number(el.getAttribute('mm:x')),Number(el.getAttribute('mm:y'))),agent:+val('mapAgent')}})
+w.edges=flows.map(el=>({a:id(el.getAttribute('sourceRef')),b:id(el.getAttribute('targetRef')),label:rememberText(el.getAttribute('name'))||''}))
+if(w.edges.some(e=>e.a<0||e.b<0))return fail()
+if(nodes.some(n=>!n.hasAttribute('mm:x')))layout(w)
+close();create(w)
+}
+function propose(fresh){
+let i=+val('intent'),s=val('ask'),w=fresh?example((i+1)%5):copy(W())
+if(fresh&&i==0&&/review|prüfung/i.test(s))w=example(2)
+if(!fresh&&/layout/i.test(s))i=2
+if(!fresh&&i>=3)return show('analysis','Assistant|Assistent',`<p>${i==3?name(N()||w)+' · '+T(types[N()?.k]||'Workflow'):T('Check retries and permissions before publishing.|Wiederholungen und Rechte vor Veröffentlichung prüfen.')}</p><pre>${esc(w.nodes.map(n=>T(n.name)).join(' → '))}</pre>`)
+if(!fresh&&i<2){
+let e=w.edges.find(e=>e.a==S.sel)||w.edges.find(e=>w.nodes.find(n=>n.id==e.b)?.k==8)
+if(!e)return show('analysis','Assistant|Assistent',hint('Connect a step before inserting an approval or review.|Vor dem Einfügen einer Freigabe oder Prüfung einen Schritt verbinden.'))
+let id=Math.max(...w.nodes.map(n=>n.id))+1,b=e.b;e.b=id
+let put=(t,l)=>{w.nodes.push(node(id++,t,l,0,0));return id-1},link=(a,b)=>w.edges.push({a,b,label:''})
+if(!i)link(put(3,'Approval|Freigabe'),b)
+else{let a=put(6,'Split|Teilen'),x=put(2,'Review'),y=put(4,'Test'),z=put(6,'Join|Sammeln');link(a,x);link(a,y);link(x,z);link(y,z);link(z,b)}
+}
+if(!fresh)layout(w)
+S.proposal=w;show('proposal','Proposed changes|Änderungsvorschlag',`<p>${esc(s)}</p><div class="preview">${diagram(w,true,'proposal')}</div><pre>${fresh?name(w):esc(changes(W(),w))}</pre>`,'applyAI:'+Number(fresh),'Accept|Annehmen')
+}
+
+function freshRun(w,wi,live,input,policy,scenario){
+let at=w.nodes.find(n=>n.k==0)?.id??w.nodes[0]?.id
+let st=live&&policy!=0?1:0
+return {wi,w,live,id:live?Math.max(42,...S.runs.map(r=>r.id))+1:'SIM',at,st,auto:!!st,done:[],history:['Start'],scenario,input,policy,vars:{},seen:[],pending:[],count:0,group:[],redoIds:[],hold:policy==0?'Guided|Geführt':'',decision:null}
+}
+function restartSnapshot(r){
+return freshRun(snapshot(r.w),r.wi,true,r.input??'',r.policy??1,r.scenario)
+}
+function start(live=false,input='',policy=1){
+let w=snapshot(W())
+if(!live&&S.scenario==3&&w.i!=2)w=snapshot(example(2))
+let r=freshRun(w,S.active,live,input,policy,S.scenario)
+if(r.at==null)return problems(validate(W()))
+if(live)S.runs.unshift(r)
+resumeRun(r)
+}
+function activeIds(r){return [r.at,...(r.group||[])]}
+function runNode(r,id){return r.w.nodes.find(o=>o.id==id)}
+function pauseAt(r,why,st=0){r.st=st;r.hold=why;r.auto=false;r.history.push(why)}
+function invalidateRun(r,from){
+let index=r.done.indexOf(from)
+let ids=index<0?[from]:r.done.splice(index)
+r.redoIds=[...new Set([...(r.redoIds||[]),...ids])]
+r.seen=r.seen.filter(id=>!ids.includes(id))
+for(let id of ids){let output=runNode(r,id)?.out;if(output)delete r.vars[output]}
+}
+function enterNode(r,target){
+r.at=target.id;r.history.push(target.name)
+if(target.break)pauseAt(r,'Breakpoint|Haltepunkt')
+else if(r.policy==0){r.st=0;r.hold='Guided|Geführt'}
+}
+function resolveRun(r,deny,comment){
+let st=r.st
+if(![2,4,5,6,7,8].includes(st))return
+r.vars??={};r.hit=true;r.st=0;r.auto=false;r.hold=''
+if(st==2){
+r.vars.answer=comment??''
+step(r,true,deny)
+return
+}
+if(st==7){r.history.push('Result confirmed|Ergebnis bestätigt');step(r);return}
+if(st==8){r.count=0;r.history.push('Limit raised|Limit erhöht')}
+if(st==5)r.history.push('Reassigned|Neu zugewiesen')
+if(st==6)r.history.push('Authorized|Freigegeben')
+pauseAt(r,'Retry pending|Wiederholung ausstehend')
+}
+function step(r,override=false,deny=false){
+if(!r||r.st>1)return
+let n=runNode(r,r.at),i=r.scenario
+r.vars??={};r.redoIds??=[];r.group??=[];r.hold=''
+if(!n)return pauseAt(r,'Missing task|Aufgabe fehlt',4)
+if(++r.count>100)return pauseAt(r,runStates[8],8)
+if(!override&&[1,2,3,4,7].includes(n.k)&&!r.seen.includes(n.id)){
+r.seen.push(n.id)
+let st=!r.hit&&i!=3&&i!=0?[0,2,4,0,5,6,7,8,2][i]:n.k==3||n.k==1||n.complete==1?2:null
+if(st){let [en,de=en]=String(n.name).split('|');r.hit=true;pauseAt(r,st==2?'Question for you · '+en+'|Frage an dich · '+de:runStates[st],st);if(i==8)r.history.push('Cancel to compensate|Abbrechen zur Kompensation');return}
+}
+let out=r.w.edges.filter(e=>e.a==n.id)
+let next=out[0]?.b
+let target=runNode(r,next)
+let decision=n.k==5?r.decision:null
+if(decision)target=runNode(r,decision.to)
+if(deny&&r.group.length){r.seen=r.seen.filter(id=>id!=n.id);if(!r.redoIds.includes(n.id))r.redoIds.push(n.id);return pauseAt(r,'Revision|Überarbeitung')}
+let gateway=override&&target?.k==5
+if(override){
+let to=gateway?r.w.edges.filter(e=>e.a==target.id)[deny?1:0]?.b:deny?r.done.at(-1):next
+let dest=runNode(r,to)
+if(!dest)return pauseAt(r,'Missing path|Pfad fehlt',4)
+let response=deny?'Changes requested|Änderungen angefordert':'Approved|Freigegeben'
+r.decision={response,destination:dest.name,to,deny}
+r.history.push(T(response)+' → '+T(dest.name))
+if(!gateway)target=dest
+}
+if(n.k!=8&&!target)return pauseAt(r,'Missing path|Pfad fehlt',4)
+if(r.group.length){
+let branch=runNode(r,r.group[0])
+if(!branch||out.length!=1||r.w.edges.filter(e=>e.a==branch.id).length!=1||!r.w.edges.some(e=>e.a==branch.id&&e.b==next)||target?.id!=next)return pauseAt(r,'Expected a shared join|Gemeinsame Zusammenführung erwartet',4)
+target=branch;r.group.shift()
+}
+if(n.k==6&&out.length>1)r.group=out.slice(1).map(e=>e.b)
+if(n.out&&![0,5,6,8].includes(n.k))r.vars[n.out]=deny?'revision':'OK'
+if(!decision?.deny){r.done=[...new Set([...r.done,n.id])];r.redoIds=r.redoIds.filter(id=>id!=n.id)}
+if(n.k==8){r.st=3;r.auto=false;r.history.push('Completed|Abgeschlossen');return}
+if(deny){invalidateRun(r,r.decision.to);if(gateway&&!r.redoIds.includes(target.id))r.redoIds.push(target.id)}
+if(decision||!override)r.decision=null
+if(r.done.includes(target.id))invalidateRun(r,target.id)
+enterNode(r,target)
+if(override){r.st=0;r.auto=false;r.hold=deny?'Revision|Überarbeitung':'Answer recorded|Antwort erfasst'}
+}
+function tick(){
+let refresh=!!S.runRefresh
+for(let r of new Set([...S.runs,S.mode==1?R():null])){
+if(!r?.auto||r.st!=1||modal.open&&r===R())continue
+step(r)
+if(r===R()&&S.mode&&S.view=='editor'){S.sel=r.at;refresh=true}
+else if(S.view=='library')refresh=true
+}
+S.runRefresh=refresh
+if(!refresh||modal.open||S.panel)return
+let el=document.activeElement
+if(el?.matches('input,textarea,select,[contenteditable=true]'))return
+let action=el?.dataset.a
+S.runRefresh=false;render()
+if(action)document.querySelector('[data-a="'+CSS.escape(action)+'"]')?.focus({preventScroll:true})
+}
+function schedule(){clearInterval(S.timer);S.timer=setInterval(tick,[3200,1600,800,400][S.speed])}
+function resumeRun(r){if(!r.live)S.sim=r;S.scenario=r.scenario;S.active=r.wi;S.view='editor';S.side=false;S.mode=r.live?2:1;S.run=r;S.sel=r.at;S.ins=true;S.session=false;S.msg='';S.from=null;render(true)}
+
+
+
+function openHashDialog(raw){
+let [key,ix]=raw.split(':'),j=Number(ix)||0
+if(['new','blank','import','aiNew','inbox','features','sessions','workspace','agents'].includes(key))return dialog(key)
+if(!W())return
+if(['report','respond','timeline','logs','vars','artifacts','stop','cancelrun','newrun'].includes(key)){
+if(!R()&&S.runs.length)resumeRun(S.runs[0])
+if(!R())return
+if(key=='respond'&&[2,4,5,6,7,8].includes(j))R().st=j
+return action(key)
+}
+if(S.mode)return
+if(['expand','test','variable','preview','next','ai','publish','start','validate','edge','proposal'].includes(key)){
+if(S.view!='editor')openEditor(S.active)
+if(!N())choose(W().nodes[1].id)
+}
+if(key=='proposal'){dialog('ai');return propose(false)}
+if(key=='validate')return problems(validate(W()))
+if(['more','rename','duplicate','remove','doc','export','versions','diff','expand','test','variable','preview','next','ai','publish','start','edge'].includes(key))dialog(key,0)
+}
+
+
+function action(key){
+let [a,p]=key.split(':'),j=+p,w=W(),r=R(),n=N()
+if(modalActions(key))return
+let auto=false
+switch(a){
+case 'clearfilters':S.filter='all';S.q='';S.nextFocus='#query';break
+case 'toins':S.ins=true;S.nextFocus='.inspect';break
+case 'newrun':return restartDialog(r)
+case 'confirmRestart':if(!$('#restartConsent').checked)return modalError('restartConsent','Confirm the source version first.|Bitte erst die Fassung bestätigen.');close();{let restart=restartSnapshot(r);S.runs.unshift(restart);return resumeRun(restart)}
+case 'close':return close()
+case 'side':S.forced=innerWidth<=850?!S.forced:false;S.side=innerWidth<=850?S.forced:!S.side;break
+case 'panel':case 'ins':case 'palette':case 'session':S[a]=!S[a];auto=a=='ins';break
+case 'clear':S.msg='';S.from=null;break
+case 'lang':S.lang=S.lang=='en'?'de':'en';break
+case 'reset':try{localStorage.removeItem('wf-list')}catch{}location.hash='';location.reload();return
+case 'list':case 'gallery':S.list=a=='list';try{localStorage.setItem('wf-list',S.list?'1':'0')}catch{}break
+case 'tab':case 'library':if(S.view=='editor'&&S.mode==1&&R()?.st==1){R().auto=false;R().st=0;R().hold=runStates[0]}if(a=='library')S.nextFocus='[data-a="open:'+S.active+'"].open-title';close();S.view='library';S.side=innerWidth>850;S.forced=false;S.tab=j||0;S.q='';S.mode=0;S.run=null;S.filter='all';S.from=null;break
+case 'template':create(example(j));return
+case 'open':S.nextFocus='[data-a=properties]';return openEditor(j)
+case 'menu':close();S.active=S.menu;if(S.view=='library'){S.undo=[];S.redo=[];}if(p=='archive'){W().archived=!W().archived;log('archive · '+T(W().name));return action('library')}return dialog(p)
+case 'removeOk':if(S.runs.some(u=>u.wi==S.active))return dialog('remove');S.items.splice(S.active,1);S.sim=null;S.runs.forEach(u=>{if(u.wi>S.active)u.wi--});S.active=0;log('− '+T(w.name));return action('library')
+case 'named':{
+let l=rememberText(val('newname'));if(!l)return
+close()
+if(p=='rename'){checkpoint();w.name=l;break}
+let u=p=='blank'?{...example(0),i:-1,nodes:[],edges:[]}:copy(w);u.name=l;u.archived=false;create(u);return}
+case 'importOk':return parseImport()
+case 'generate':case 'propose':return propose(a=='generate')
+case 'applyAI':close();if(j)return create(S.proposal);checkpoint();Object.assign(w,S.proposal,{draft:true});auto=true;break
+case 'undo':case 'redo':loadUndo(a=='undo');auto=true;break
+case 'add':case 'append':close();return add(j,null,a=='append')
+case 'select':close();S.nextFocus='[data-node="'+j+'"]';return choose(j)
+case 'properties':S.ins=true;S.sel=null;break
+case 'lanes':checkpoint();w.lanes=!w.lanes;break
+case 'delete':if(!n||S.mode)return;checkpoint();w.nodes=w.nodes.filter(m=>m!=n);w.edges=w.edges.filter(e=>e.a!=n.id&&e.b!=n.id);S.sel=null;S.from=null;break
+case 'connect':S.from=S.sel;break
+case 'wire':case 'unlink':checkpoint();if(a=='wire'){w.edges[j].b=w.nodes[+val('target')].id;w.edges[j].label=rememberText(val('cond'))}else w.edges.splice(j,1);close();break
+case 'layout':checkpoint();layout(w);auto=true;break
+case 'expandOk':checkpoint();n.prompt=rememberText(val('bigprompt'));close();break
+case 'insert':checkpoint();n.prompt+=' {{'+decodeURIComponent(p)+'}}';close();break
+case 'pick':if(n&&S.view=='editor'&&!S.mode){checkpoint();n.agent=j;close()}else return show('profile',S.agents[j]||'External',`<pre>${j==5?'Inbox':esc('agent:'+S.agents[j].toLowerCase()+'\nClaude Code · '+T(j==2?'Edit|Bearbeiten':'Read only|Nur lesen'))}</pre>`);break
+case 'tested':$('#result').innerHTML=`<p>${status('Completed|Abgeschlossen','green')} · 2.4 s · 482 tokens</p><pre>${esc(n.out)} = OK</pre>`;return
+case 'save':S.msg='Saved in prototype|Im Prototyp gespeichert';log('.minimap/workflows/'+T(w.name)+'.bpmn');break
+case 'pubok':case 'begin':{
+if(modal.querySelector('.grant:not(:checked)')){$('#err').textContent=T('Missing permission|Berechtigung fehlt');return}
+if(a=='begin'){let input=val('feature'),policy=+val('policy');S.scenario=policy==3?+val('scenarioStart'):0;close();start(!w.draft&&policy!=3,input,policy);if(R()){R().auto=true;R().st=policy==0?0:1;render(true)}return}
+close();w.draft=false;w.v=nextVersion(w);S.undo=[];S.redo=[];w.versions.push(snapshot(w));S.msg='Published|Veröffentlicht';log('.minimap/workflows/'+T(w.name)+'.bpmn · v'+w.v);break}
+case 'restore':close();checkpoint();Object.assign(w,copy(w.versions[j]),{draft:true,v:w.v});auto=true;break
+case 'validate':return problems(validate(w))
+case 'fit':return fit()
+case 'plus':case 'minus':zoom(a=='plus'?1.2:1/1.2);return
+case 'mode':S.from=null;if(j!=1&&S.mode==1&&r?.st==1){r.st=0;r.auto=false;r.hold=runStates[0]}
+if(j==0){S.mode=0;S.sel=w.nodes.some(m=>m.id==S.sel)?S.sel:null;S.session=false;break}
+if(j==2){let u=current(S.active)||S.runs.find(o=>o.wi==S.active);if(!u)return dialog('start');S.scenario=u.scenario;S.run=u;S.mode=2;S.ins=true;break}
+if(validate(w).length)return problems(validate(w))
+if(S.sim?.wi==S.active){S.mode=1;S.run=S.sim;S.sel=R().at;S.scenario=R().scenario;break}
+{let prev=S.sel;start();if(prev!=null&&R().w.nodes.some(n=>n.id==prev))S.sel=prev;break}
+case 'run':case 'answer':case 'split':close();resumeRun(S.runs.find(u=>u.id==j));if(a=='answer')return dialog('respond');if(a=='split'){S.session=true;auto=true}break
+case 'step':step(r);S.sel=r.at;break
+case 'play':if(r.st==3){start();R().st=1;R().auto=true;render(true);return}if(r.st==1){r.st=0;r.auto=false;r.hold=runStates[0]}else{r.st=1;r.auto=true;r.hold=''}break
+case 'restart':if(!r.live){let reset=freshRun(snapshot(r.w),r.wi,false,r.input,r.policy,r.scenario);return resumeRun(reset)}return restartDialog(r)
+case 'break':{let m=visible().nodes.find(o=>o.id==S.sel);if(m)m.break=!m.break;break}
+case 'fork':{let id=S.sel,old=copy(r);old.at=id;old.st=0;old.live=false;old.done=old.done.slice(0,old.done.includes(id)?old.done.indexOf(id):old.done.length);Object.assign(old,{decision:null,redoIds:[],seen:[],count:0,hold:"Checkpoint",auto:false,vars:{},history:["Checkpoint"]});old.id='SIM';old.group=[];resumeRun(old);return}
+case 'resolve':{
+let deny=val('answer')=='1',at=r.w.nodes.find(o=>o.id==r.at)
+if(r.st==5)at.agent=+val('reassign')
+resolveRun(r,deny,val('comment'));close();S.sel=r.at;break}
+case 'endrun':r.auto=false;r.hold='';r.decision=null;r.st=p=='stop'?10:9;if($('#comp')?.checked)r.history.push('Worktree removed|Worktree entfernt');r.history.push(runStates[r.st]);close();break
+default:return dialog(a,j)
+}
+render(auto)
+}
+function zoom(f){
+let b=$('.stage'),z=Math.min(2.5,Math.max(.18,S.z*f)),k=z/S.z
+S.x=b.clientWidth/2*(1-k)+S.x*k;S.y=b.clientHeight/2*(1-k)+S.y*k;S.z=z;paint()
+}
+function saveInput(el){
+let key=el.id.slice(2),n=N(),v=rememberText(el.value)
+if(!el.id.startsWith('n_')&&!['wname','trigger'].includes(el.id))return
+if(el.type=='number'||el.tagName=='SELECT')v=+v
+if(!S.editing||S.editing!=el){checkpoint();S.editing=el}
+if(el.id=='wname')W().name=v
+else if(el.id=='trigger')W().trigger=v
+else n[key]=v
+paint()
+}
+document.addEventListener('input',e=>{
+let el=e.target
+if(el.id=='bigprompt')$('#bigpreview').textContent=resolve({prompt:el.value},'Minimap');else if(el.id=='query'){S.q=el.value;$('#rows').innerHTML=libraryRows()}
+else if(el.id=='sample')$('#resolved').textContent=resolve(N(),el.value)
+else saveInput(el)
+})
+document.addEventListener('change',async e=>{
+let el=e.target
+if(el.id=='file'&&el.files[0]){let box=$('#xml');try{let xml=await el.files[0].text();if(box.isConnected)box.value=xml}catch{if(box.isConnected)$('#err').textContent=T('Cannot read this file|Datei nicht lesbar')}return}
+if(el.id=='data')dataset(['normal','stress','empty','archive','missing'][+el.value])
+else if(el.id=='filter')S.filter=el.value
+else if(el.id=='scenario'&&S.mode==1){S.scenario=+el.value;start();fit();return}
+else if(el.id=='speed'){S.speed=+el.value;schedule()}
+else if(el.id.startsWith('n_')||['trigger','wname'].includes(el.id)){S.editing=null;if(el.tagName!='SELECT'){let t=$('.strip .cut');if(t)t.textContent=T(W().name);return}}
+else return
+render()
+})
+document.addEventListener('toggle',e=>{if(e.target.dataset.sec&&e.target.isConnected)S.details[e.target.dataset.sec]=e.target.open},true)
+document.addEventListener('click',e=>{
+let a=e.target.closest('[data-a]')
+if(a){if(a.matches('button')&&a.disabled)return;return action(a.dataset.a)}
+if(e.target.closest('.stage')&&!e.target.closest('.floating,.node')&&!S.dragged){S.sel=null;S.from=null;render()}
+})
+document.addEventListener('dragstart',e=>{let b=e.target.closest('[draggable]');if(b)e.dataTransfer.setData('text/plain',b.dataset.a)})
+document.addEventListener('dragover',e=>{if(e.target.closest('.stage'))e.preventDefault()})
+document.addEventListener('drop',e=>{
+e.preventDefault();let b=e.target.closest('.stage'),k=e.dataTransfer.getData('text/plain')
+if(!b||S.mode||!/^add:\d$/.test(k))return
+let box=b.getBoundingClientRect();add(+k.slice(4),{x:(e.clientX-box.left-S.x)/S.z,y:(e.clientY-box.top-S.y)/S.z})
+})
+document.addEventListener('pointerdown',e=>{
+S.dragged=false
+if(!e.target.closest('#graph')||e.target.closest('[data-a]')||e.button!=0)return
+let g=e.target.closest('[data-node]'),n=g?visible().nodes.find(o=>o.id==g.dataset.node):null
+S.drag={x:e.clientX,y:e.clientY,n,ox:n?n.x:S.x,oy:n?n.y:S.y}
+})
+document.addEventListener('pointermove',e=>{
+let d=S.drag;if(!d)return
+let x=e.clientX-d.x,y=e.clientY-d.y
+if(!S.dragged&&Math.abs(x)+Math.abs(y)<5)return
+if(!S.dragged&&d.n&&!S.mode)checkpoint()
+S.dragged=true
+if(!d.n){S.x=d.ox+x;S.y=d.oy+y}
+else if(!S.mode){d.n.x=Math.round((d.ox+x/S.z)/8)*8;d.n.y=Math.round((d.oy+y/S.z)/8)*8}
+paint()
+})
+document.addEventListener('pointerup',()=>{let d=S.drag;S.drag=null;if(d?.n&&!S.dragged){S.nextFocus='[data-node="'+d.n.id+'"]';choose(d.n.id)}})
+document.addEventListener('pointercancel',()=>S.drag=null)
+document.addEventListener('wheel',e=>{if(e.target.closest('.stage')){e.preventDefault();zoom(e.deltaY<0?1.1:1/1.1)}},{passive:false})
+document.addEventListener('keydown',e=>{
+if(e.defaultPrevented||modal.open)return
+if(e.key=='F6'&&S.view=='editor'){e.preventDefault();if(e.target.closest('.inspect'))(app.querySelector('[data-node="'+S.sel+'"]')||app.querySelector('#graph .node'))?.focus();else action('toins');return}
+if(e.target.matches('input,textarea,select'))return
+if(['Enter',' '].includes(e.key)&&e.target.dataset.node){e.preventDefault();return choose(+e.target.dataset.node)}
+if(e.key=='Enter'&&e.target.matches('article'))return action(e.target.dataset.a)
+if(e.key=='Escape'){if(S.panel)S.panel=false;else if(S.session)S.session=false;else if(S.side&&innerWidth<=850){S.side=false;S.forced=false}else if(S.ins&&innerWidth<=600)S.ins=false;else {S.sel=null;S.from=null;S.msg=''}render()}
+if(S.view!='editor'||S.mode||S.panel)return
+let cmd=e.ctrlKey||e.metaKey,k=e.key.toLowerCase()
+if(cmd&&['s','z','y','c','v'].includes(k)){
+e.preventDefault()
+if(k=='c'&&N())S.clip=copy(N())
+else if(k=='v'&&S.clip){add(S.clip.k,null,false);Object.assign(N(),S.clip,{id:S.sel,x:N().x,y:N().y});render(true)}
+else if(!['c','v'].includes(k))action(k=='s'?'save':k=='y'||e.shiftKey?'redo':'undo')
+}
+if(k=='delete'&&S.view=='editor')action('delete')
+if(k=='+'&&N())action('next')
+})
+function init(){
+close();S.mode=0;S.side=innerWidth>850;S.forced=false;S.session=false;S.from=null;S.sel=null;
+let q=new URLSearchParams(location.hash.slice(1));S.lang=q.has('de')?'de':'en';S.panel=q.has('panel');S.list=q.has('list')
+try{S.list||=localStorage.getItem('wf-list')=='1'}catch{}
+dataset(['stress','empty','archive','missing'].find(s=>q.has(s))||'normal')
+S.tab=+q.get('tab')||0;S.q=q.get('search')||'';S.scenario=+q.get('scenario')||0;render()
+if(S.items.length&&(q.has('edit')||q.has('sim')||q.has('run'))){
+let i=+(q.get('edit')||q.get('sim')||0)
+if(S.items[i])openEditor(i);S.scenario=Math.min(8,Math.max(0,+q.get('scenario')||0))
+if(q.has('sim')){start();fit()}
+if(q.has('run')&&S.runs.some(r=>r.id==q.get('run')))action('run:'+q.get('run'))
+if(q.has('node')&&visible()?.nodes.some(n=>n.id==q.get('node')))choose(+q.get('node'))
+}
+if(q.has('dialog'))openHashDialog(q.get('dialog'))
+schedule()
+}
+window.addEventListener('hashchange',init)
+window.addEventListener('resize',()=>{if(S.view=='editor')fit();else if(S.side!=(innerWidth>850)){S.forced=false;S.side=innerWidth>850;render()}})
+init()
+
+</script></body></html>

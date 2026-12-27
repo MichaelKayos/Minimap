@@ -56,7 +56,7 @@ function setupSession(tree: PtyProcessTree = 'session') {
   const node = fakeNodePty()
   const spawn: NodePtySpawn = (...args) => Object.assign(node.spawn(...args), { pid: 500 })
   const system = fakeProcesses()
-  const port = unixPty({ error: vi.fn(), info: vi.fn() }, spawn, system.processes)
+  const port = unixPty({ error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() }, spawn, system.processes)
   const pty = port.spawn({ ...request, tree })
   const exits: PtyExit[] = []
   pty.onExit((exit) => exits.push(exit))
@@ -158,7 +158,7 @@ describe('Prozessbaum unter Unix (terminal/25)', () => {
     const node = fakeNodePty()
     const spawn: NodePtySpawn = (...args) => Object.assign(node.spawn(...args), { pid: 500 })
     const system = fakeProcesses()
-    const port = unixPty({ error: vi.fn(), info: vi.fn() }, spawn, system.processes)
+    const port = unixPty({ error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() }, spawn, system.processes)
     port.spawn({ ...request, tree: 'session' })
     port.spawn({ ...request, tree: 'descendants' })
     port.spawn({ ...request, tree: 'session' })

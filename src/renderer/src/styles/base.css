@@ -1,4 +1,4 @@
-/* Grundregeln für Seite, Schrift, Fokus und Auswahl. */
+/* Grundregeln für Seite, Schrift, Fokus, Auswahl und Scrollbalken. */
 
 body {
   margin: 0;
@@ -30,4 +30,18 @@ textarea,
 ::selection {
   color: var(--selection-text);
   background: var(--selection);
+}
+
+/*
+ * Scrollbalken überall schmal und ohne Pfeile, der Griff in `--scroll-thumb`.
+ * Nur die Standard-Eigenschaften: macOS blendet seine Balken weiter ein und
+ * aus, `::-webkit-scrollbar` täte das nicht. Die Farbe erbt; die Breite nicht,
+ * daher für jedes Element.
+ */
+:root {
+  scrollbar-color: var(--scroll-thumb) transparent;
+}
+
+:where(*) {
+  scrollbar-width: thin;
 }

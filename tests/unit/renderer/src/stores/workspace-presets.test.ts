@@ -9,6 +9,8 @@ import { useDragStore } from '@src/renderer/src/stores/drag'
 import { useShellsStore } from '@src/renderer/src/stores/shells'
 import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
 import { useViewStore } from '@src/renderer/src/stores/view'
+import { useViewPanesStore } from '@src/renderer/src/stores/view-panes'
+import { useViewOpenStore } from '@src/renderer/src/stores/view-open'
 import { sid } from '@tests/fakes/session-id'
 
 const file = (path: string): Content => ({ kind: 'file', path })
@@ -36,8 +38,9 @@ describe('Angewandte Vorlage ohne Feldgrenze', () => {
 
   it('füllt beim Öffnen zuerst einen freien Platz, statt zu teilen', async () => {
     const view = useViewStore()
+    const viewOpen = useViewOpenStore()
     await view.switchWorkspace({ ...preset(), active: 'p1' })
-    await view.open(file('zwei'))
+    await viewOpen.open(file('zwei'))
     expect(view.panes.map(({ content }) => content)).toEqual([file('eins'), file('zwei')])
     expect(view.activeFile).toBe('zwei')
   })
@@ -56,8 +59,9 @@ describe('Angewandte Vorlage ohne Feldgrenze', () => {
 
   it('teilt ein Feld der Vorlage über das Menü', async () => {
     const view = useViewStore()
+    const viewPanes = useViewPanesStore()
     await view.switchWorkspace(preset(file('zwei')))
-    view.splitPane('bottom', 'p1')
+    viewPanes.splitPane('bottom', 'p1')
     await flushPromises()
     expect(view.panes).toHaveLength(3)
     expect(view.layout?.durable).toBe(true)
@@ -88,7 +92,7 @@ describe('Verschwundene Leseansicht im Workspace (app-rahmen/59)', () => {
     expect(view.activeReading).toBeUndefined()
     expect(fakeApi().terminal.attach).not.toHaveBeenCalled()
 
-    await view.fillPane(pane, file('review.md'))
+    await useViewPanesStore().fillPane(pane, file('review.md'))
     expect(view.panes[1]).toEqual({ kind: 'pane', id: pane, content: file('review.md') })
   })
 

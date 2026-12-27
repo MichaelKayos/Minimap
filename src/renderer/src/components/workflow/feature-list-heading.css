@@ -1,9 +1,17 @@
-/* Kopf des Feature Backlogs und der Seite eines Epics: Überschrift mit der Zeile darunter. */
+/* Kopf des Feature Backlogs, der Seite eines Epics und der Kostenseiten (CostsHead.vue): Überschrift mit der Zeile darunter. */
 .heading {
   display: flex;
   flex-direction: column;
   gap: 4px;
   min-width: 0;
+}
+
+/* Die Überschrift mit dem Umschalter Features | Releases (releases/04). */
+.title-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 18px;
 }
 
 .meta {

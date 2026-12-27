@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:mm="urn:minimap:workflows:1" targetNamespace="urn:example">
+  <process id="E2E_Git_Review" name="E2E Git-Review" isExecutable="false">
+    <startEvent id="Start" mm:settings="{&quot;trigger&quot;:{&quot;kind&quot;:&quot;git&quot;}}"/>
+    <userTask id="Review" name="Review" mm:settings="{&quot;completion&quot;:&quot;confirmation&quot;}"/>
+    <endEvent id="End"/>
+    <sequenceFlow id="First" sourceRef="Start" targetRef="Review"/>
+    <sequenceFlow id="Second" sourceRef="Review" targetRef="End"/>
+  </process>
+</definitions>

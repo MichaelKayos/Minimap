@@ -6,9 +6,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { sessions } from '@src/shared/contract/sessions'
 import type { ResumeSessionResult } from '@src/shared/session'
 import { routeSessions, type SessionsDependencies } from '@src/main/ipc/routes/sessions'
-import { createWindowScopes } from '@src/main/page/window-scope'
-import type { Page } from '@src/main/ports/page'
+import { createConnectionScopes } from '@src/main/page/connection-scope'
+import type { WindowConnection as Page } from '@src/main/ports/connection'
 import { routeHarness } from '@tests/support/route-harness'
+import { fakePage, wid } from '@tests/fakes/connection'
+import type { ConnectionId } from '@src/shared/brands'
 
 const resumeSession = vi.hoisted(() => vi.fn())
 vi.mock('@src/main/sessions', async (importOriginal) => ({
@@ -16,15 +18,15 @@ vi.mock('@src/main/sessions', async (importOriginal) => ({
   resumeSession
 }))
 
-const asking = { id: 1, isDestroyed: () => false } as unknown as Page
-const other = { id: 2, isDestroyed: () => false, send: vi.fn() } as unknown as Page
+const asking = { ...fakePage(1), isClosed: () => false } as unknown as Page
+const other = { ...fakePage(2), isClosed: () => false, send: vi.fn() } as unknown as Page
 
-function setup(owner: Page | undefined, resuming: number | undefined) {
+function setup(owner: Page | undefined, resuming: ConnectionId | undefined) {
   const list = { sessionInEnvironment: vi.fn().mockResolvedValue(true), schedulePush: vi.fn() }
   const environment = { path: '/a', name: 'a' }
   const registry = { environmentOf: () => environment, focusPage: vi.fn() }
   const terminals = { terminalOwner: vi.fn(() => owner), resumingWindow: () => resuming }
-  const scopes = createWindowScopes(vi.fn())
+  const scopes = createConnectionScopes(vi.fn())
   const dependencies = { resume: {}, list, registry, scopes, terminals } as unknown as SessionsDependencies
   const route = routeHarness<Page>((router) => routeSessions(router, dependencies))
   return { list, registry, environment, scopes, terminals, call: () => route.call(sessions.resume, 's1', asking) }
@@ -88,7 +90,7 @@ describe('sessions.resume', () => {
 
   it('meldet auch ein laufendes Fortsetzen im anderen Fenster ohne Fokuswechsel', async () => {
     resumeSession.mockResolvedValue({ outcome: 'elsewhere' } satisfies ResumeSessionResult)
-    const { call, registry, list } = setup(undefined, 7)
+    const { call, registry, list } = setup(undefined, wid(7))
     expect(await call()).toEqual({ outcome: 'elsewhere' })
     expect(registry.focusPage).not.toHaveBeenCalled()
     expect(list.schedulePush).toHaveBeenCalledOnce()

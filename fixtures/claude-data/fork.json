@@ -1,0 +1,557 @@
+{
+  "_comment": "Nach dem Aufbau eines echten Fork-Transkripts (Claude Code, --fork-session), Texte erfunden: Nur kopierte assistant-Zeilen tragen requestSessionId, kopierte user-, attachment- und system-Zeilen haben dieselbe uuid wie im Ursprung, aber kein requestSessionId.",
+  "origin": [
+    {
+      "type": "derived-from",
+      "v": 1,
+      "sessionId": "00000000-0000-4000-8000-0000000000f1",
+      "sessions": [
+        {
+          "type": "claude_c",
+          "id": "00000000-0000-4000-8000-0000000000f0",
+          "via": "subprocess",
+          "started": "00000000-0000-4000-8000-0000000000f1"
+        }
+      ]
+    },
+    {
+      "type": "api-request-route",
+      "sessionId": "00000000-0000-4000-8000-0000000000f1",
+      "provider": "anthropic",
+      "credential": "login"
+    },
+    {
+      "type": "user",
+      "uuid": "00000000-0000-4000-8000-000000000901",
+      "parentUuid": null,
+      "timestamp": "2026-12-19T09:00:00.000Z",
+      "cwd": "/work/demo",
+      "message": {
+        "role": "user",
+        "content": "Erste Frage"
+      },
+      "promptSource": "sdk",
+      "sessionId": "00000000-0000-4000-8000-0000000000f1"
+    },
+    {
+      "type": "attachment",
+      "uuid": "00000000-0000-4000-8000-000000000902",
+      "parentUuid": "00000000-0000-4000-8000-000000000901",
+      "timestamp": "2026-12-19T09:00:00.100Z",
+      "cwd": "/work/demo",
+      "attachment": {
+        "type": "x"
+      },
+      "sessionId": "00000000-0000-4000-8000-0000000000f1"
+    },
+    {
+      "type": "assistant",
+      "uuid": "00000000-0000-4000-8000-000000000903",
+      "parentUuid": "00000000-0000-4000-8000-000000000902",
+      "timestamp": "2026-12-19T09:00:01.000Z",
+      "cwd": "/work/demo",
+      "effort": "medium",
+      "requestedModel": "claude-opus-5-5",
+      "message": {
+        "id": "msg_fork_c1",
+        "model": "claude-opus-5-5",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "tool_use",
+            "id": "toolu_fork_c1",
+            "name": "Bash",
+            "input": {
+              "command": "x"
+            }
+          }
+        ],
+        "usage": {
+          "input_tokens": 10,
+          "output_tokens": 5
+        }
+      },
+      "sessionId": "00000000-0000-4000-8000-0000000000f1"
+    },
+    {
+      "type": "user",
+      "uuid": "00000000-0000-4000-8000-000000000904",
+      "parentUuid": "00000000-0000-4000-8000-000000000903",
+      "timestamp": "2026-12-19T09:00:02.000Z",
+      "cwd": "/work/demo",
+      "message": {
+        "role": "user",
+        "content": [
+          {
+            "type": "tool_result",
+            "tool_use_id": "toolu_fork_c1",
+            "content": "x",
+            "is_error": true
+          }
+        ]
+      },
+      "sessionId": "00000000-0000-4000-8000-0000000000f1"
+    },
+    {
+      "type": "assistant",
+      "uuid": "00000000-0000-4000-8000-000000000905",
+      "parentUuid": "00000000-0000-4000-8000-000000000904",
+      "timestamp": "2026-12-19T09:00:03.000Z",
+      "cwd": "/work/demo",
+      "effort": "medium",
+      "requestedModel": "claude-opus-5-5",
+      "message": {
+        "id": "msg_fork_c2",
+        "model": "claude-opus-5-5",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "text",
+            "text": "Antwort"
+          }
+        ],
+        "usage": {
+          "input_tokens": 10,
+          "output_tokens": 5
+        }
+      },
+      "sessionId": "00000000-0000-4000-8000-0000000000f1"
+    },
+    {
+      "type": "system",
+      "uuid": "00000000-0000-4000-8000-000000000906",
+      "parentUuid": "00000000-0000-4000-8000-000000000905",
+      "timestamp": "2026-12-19T09:00:03.100Z",
+      "cwd": "/work/demo",
+      "subtype": "turn_duration",
+      "durationMs": 3000,
+      "sessionId": "00000000-0000-4000-8000-0000000000f1"
+    },
+    {
+      "type": "system",
+      "uuid": "00000000-0000-4000-8000-000000000907",
+      "parentUuid": "00000000-0000-4000-8000-000000000906",
+      "timestamp": "2026-12-19T09:02:00.000Z",
+      "cwd": "/work/demo",
+      "subtype": "compact_boundary",
+      "compactMetadata": {
+        "trigger": "manual"
+      },
+      "sessionId": "00000000-0000-4000-8000-0000000000f1"
+    },
+    {
+      "type": "user",
+      "uuid": "00000000-0000-4000-8000-000000000908",
+      "parentUuid": "00000000-0000-4000-8000-000000000907",
+      "timestamp": "2026-12-19T09:02:00.100Z",
+      "cwd": "/work/demo",
+      "isCompactSummary": true,
+      "message": {
+        "role": "user",
+        "content": "Zusammenfassung"
+      },
+      "sessionId": "00000000-0000-4000-8000-0000000000f1"
+    },
+    {
+      "type": "user",
+      "uuid": "00000000-0000-4000-8000-000000000909",
+      "parentUuid": "00000000-0000-4000-8000-000000000908",
+      "timestamp": "2026-12-19T09:05:00.000Z",
+      "cwd": "/work/demo",
+      "message": {
+        "role": "user",
+        "content": "Zweite Frage"
+      },
+      "promptSource": "sdk",
+      "sessionId": "00000000-0000-4000-8000-0000000000f1"
+    },
+    {
+      "type": "assistant",
+      "uuid": "00000000-0000-4000-8000-000000000910",
+      "parentUuid": "00000000-0000-4000-8000-000000000909",
+      "timestamp": "2026-12-19T09:05:01.000Z",
+      "cwd": "/work/demo",
+      "effort": "medium",
+      "requestedModel": "claude-opus-5-5",
+      "message": {
+        "id": "msg_fork_c3",
+        "model": "claude-opus-5-5",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "text",
+            "text": "Antwort"
+          }
+        ],
+        "usage": {
+          "input_tokens": 10,
+          "output_tokens": 5
+        }
+      },
+      "sessionId": "00000000-0000-4000-8000-0000000000f1"
+    },
+    {
+      "type": "system",
+      "uuid": "00000000-0000-4000-8000-000000000911",
+      "parentUuid": "00000000-0000-4000-8000-000000000910",
+      "timestamp": "2026-12-19T09:05:01.100Z",
+      "cwd": "/work/demo",
+      "subtype": "turn_duration",
+      "durationMs": 1000,
+      "sessionId": "00000000-0000-4000-8000-0000000000f1"
+    },
+    {
+      "type": "api-request-route",
+      "sessionId": "00000000-0000-4000-8000-0000000000f1",
+      "provider": "anthropic",
+      "credential": "login"
+    },
+    {
+      "type": "cost-state",
+      "sessionId": "00000000-0000-4000-8000-0000000000f1",
+      "totalCostUSD": 0.5,
+      "modelUsage": {
+        "claude-opus-5-5": {
+          "costUSD": 0.5
+        }
+      },
+      "startTime": 1797670800000,
+      "totalDuration": 300000,
+      "totalAPIDuration": 300000,
+      "totalLinesAdded": 0,
+      "totalLinesRemoved": 0,
+      "hasUnknownModelCost": false
+    }
+  ],
+  "fork": [
+    {
+      "type": "mode",
+      "sessionId": "00000000-0000-4000-8000-0000000000f2",
+      "mode": "default"
+    },
+    {
+      "type": "derived-from",
+      "v": 1,
+      "sessionId": "00000000-0000-4000-8000-0000000000f2",
+      "sessions": [
+        {
+          "type": "claude_c",
+          "id": "00000000-0000-4000-8000-0000000000f0",
+          "via": "subprocess",
+          "started": "00000000-0000-4000-8000-0000000000f1"
+        },
+        {
+          "type": "claude_c",
+          "id": "00000000-0000-4000-8000-0000000000f1",
+          "via": "fork"
+        },
+        {
+          "type": "claude_c",
+          "id": "00000000-0000-4000-8000-0000000000f0",
+          "via": "subprocess",
+          "started": "00000000-0000-4000-8000-0000000000f2"
+        }
+      ]
+    },
+    {
+      "type": "api-request-route",
+      "sessionId": "00000000-0000-4000-8000-0000000000f2",
+      "provider": "anthropic",
+      "credential": "login"
+    },
+    {
+      "type": "queue-operation",
+      "sessionId": "00000000-0000-4000-8000-0000000000f2",
+      "operation": "enqueue",
+      "timestamp": "2026-12-19T10:00:00.000Z"
+    },
+    {
+      "type": "user",
+      "uuid": "00000000-0000-4000-8000-000000000901",
+      "parentUuid": null,
+      "timestamp": "2026-12-19T09:00:00.000Z",
+      "cwd": "/work/demo",
+      "message": {
+        "role": "user",
+        "content": "Erste Frage"
+      },
+      "promptSource": "sdk",
+      "sessionId": "00000000-0000-4000-8000-0000000000f2"
+    },
+    {
+      "type": "attachment",
+      "uuid": "00000000-0000-4000-8000-000000000902",
+      "parentUuid": "00000000-0000-4000-8000-000000000901",
+      "timestamp": "2026-12-19T09:00:00.100Z",
+      "cwd": "/work/demo",
+      "attachment": {
+        "type": "x"
+      },
+      "sessionId": "00000000-0000-4000-8000-0000000000f2"
+    },
+    {
+      "type": "assistant",
+      "uuid": "00000000-0000-4000-8000-000000000903",
+      "parentUuid": "00000000-0000-4000-8000-000000000902",
+      "timestamp": "2026-12-19T09:00:01.000Z",
+      "cwd": "/work/demo",
+      "effort": "medium",
+      "requestedModel": "claude-opus-5-5",
+      "message": {
+        "id": "msg_fork_c1",
+        "model": "claude-opus-5-5",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "tool_use",
+            "id": "toolu_fork_c1",
+            "name": "Bash",
+            "input": {
+              "command": "x"
+            }
+          }
+        ],
+        "usage": {
+          "input_tokens": 10,
+          "output_tokens": 5
+        }
+      },
+      "sessionId": "00000000-0000-4000-8000-0000000000f2",
+      "requestSessionId": "00000000-0000-4000-8000-0000000000f1"
+    },
+    {
+      "type": "user",
+      "uuid": "00000000-0000-4000-8000-000000000904",
+      "parentUuid": "00000000-0000-4000-8000-000000000903",
+      "timestamp": "2026-12-19T09:00:02.000Z",
+      "cwd": "/work/demo",
+      "message": {
+        "role": "user",
+        "content": [
+          {
+            "type": "tool_result",
+            "tool_use_id": "toolu_fork_c1",
+            "content": "x",
+            "is_error": true
+          }
+        ]
+      },
+      "sessionId": "00000000-0000-4000-8000-0000000000f2"
+    },
+    {
+      "type": "assistant",
+      "uuid": "00000000-0000-4000-8000-000000000905",
+      "parentUuid": "00000000-0000-4000-8000-000000000904",
+      "timestamp": "2026-12-19T09:00:03.000Z",
+      "cwd": "/work/demo",
+      "effort": "medium",
+      "requestedModel": "claude-opus-5-5",
+      "message": {
+        "id": "msg_fork_c2",
+        "model": "claude-opus-5-5",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "text",
+            "text": "Antwort"
+          }
+        ],
+        "usage": {
+          "input_tokens": 10,
+          "output_tokens": 5
+        }
+      },
+      "sessionId": "00000000-0000-4000-8000-0000000000f2",
+      "requestSessionId": "00000000-0000-4000-8000-0000000000f1"
+    },
+    {
+      "type": "system",
+      "uuid": "00000000-0000-4000-8000-000000000906",
+      "parentUuid": "00000000-0000-4000-8000-000000000905",
+      "timestamp": "2026-12-19T09:00:03.100Z",
+      "cwd": "/work/demo",
+      "subtype": "turn_duration",
+      "durationMs": 3000,
+      "sessionId": "00000000-0000-4000-8000-0000000000f2"
+    },
+    {
+      "type": "system",
+      "uuid": "00000000-0000-4000-8000-000000000907",
+      "parentUuid": "00000000-0000-4000-8000-000000000906",
+      "timestamp": "2026-12-19T09:02:00.000Z",
+      "cwd": "/work/demo",
+      "subtype": "compact_boundary",
+      "compactMetadata": {
+        "trigger": "manual"
+      },
+      "sessionId": "00000000-0000-4000-8000-0000000000f2"
+    },
+    {
+      "type": "user",
+      "uuid": "00000000-0000-4000-8000-000000000908",
+      "parentUuid": "00000000-0000-4000-8000-000000000907",
+      "timestamp": "2026-12-19T09:02:00.100Z",
+      "cwd": "/work/demo",
+      "isCompactSummary": true,
+      "message": {
+        "role": "user",
+        "content": "Zusammenfassung"
+      },
+      "sessionId": "00000000-0000-4000-8000-0000000000f2"
+    },
+    {
+      "type": "user",
+      "uuid": "00000000-0000-4000-8000-000000000909",
+      "parentUuid": "00000000-0000-4000-8000-000000000908",
+      "timestamp": "2026-12-19T09:05:00.000Z",
+      "cwd": "/work/demo",
+      "message": {
+        "role": "user",
+        "content": "Zweite Frage"
+      },
+      "promptSource": "sdk",
+      "sessionId": "00000000-0000-4000-8000-0000000000f2"
+    },
+    {
+      "type": "assistant",
+      "uuid": "00000000-0000-4000-8000-000000000910",
+      "parentUuid": "00000000-0000-4000-8000-000000000909",
+      "timestamp": "2026-12-19T09:05:01.000Z",
+      "cwd": "/work/demo",
+      "effort": "medium",
+      "requestedModel": "claude-opus-5-5",
+      "message": {
+        "id": "msg_fork_c3",
+        "model": "claude-opus-5-5",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "text",
+            "text": "Antwort"
+          }
+        ],
+        "usage": {
+          "input_tokens": 10,
+          "output_tokens": 5
+        }
+      },
+      "sessionId": "00000000-0000-4000-8000-0000000000f2",
+      "requestSessionId": "00000000-0000-4000-8000-0000000000f1"
+    },
+    {
+      "type": "system",
+      "uuid": "00000000-0000-4000-8000-000000000911",
+      "parentUuid": "00000000-0000-4000-8000-000000000910",
+      "timestamp": "2026-12-19T09:05:01.100Z",
+      "cwd": "/work/demo",
+      "subtype": "turn_duration",
+      "durationMs": 1000,
+      "sessionId": "00000000-0000-4000-8000-0000000000f2"
+    },
+    {
+      "type": "user",
+      "uuid": "00000000-0000-4000-8000-000000000921",
+      "parentUuid": "00000000-0000-4000-8000-000000000911",
+      "timestamp": "2026-12-19T10:00:01.000Z",
+      "cwd": "/work/demo",
+      "message": {
+        "role": "user",
+        "content": "Eigene Frage"
+      },
+      "promptSource": "sdk",
+      "sessionId": "00000000-0000-4000-8000-0000000000f2"
+    },
+    {
+      "type": "attachment",
+      "uuid": "00000000-0000-4000-8000-000000000922",
+      "parentUuid": "00000000-0000-4000-8000-000000000921",
+      "timestamp": "2026-12-19T10:00:01.100Z",
+      "cwd": "/work/demo",
+      "attachment": {
+        "type": "x"
+      },
+      "sessionId": "00000000-0000-4000-8000-0000000000f2"
+    },
+    {
+      "type": "assistant",
+      "uuid": "00000000-0000-4000-8000-000000000923",
+      "parentUuid": "00000000-0000-4000-8000-000000000922",
+      "timestamp": "2026-12-19T10:00:02.000Z",
+      "cwd": "/work/demo",
+      "effort": "medium",
+      "requestedModel": "claude-opus-5-5",
+      "message": {
+        "id": "msg_fork_f1",
+        "model": "claude-opus-5-5",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "text",
+            "text": "Eigene Antwort"
+          }
+        ],
+        "usage": {
+          "input_tokens": 10,
+          "output_tokens": 5
+        }
+      },
+      "sessionId": "00000000-0000-4000-8000-0000000000f2"
+    },
+    {
+      "type": "system",
+      "uuid": "00000000-0000-4000-8000-000000000924",
+      "parentUuid": "00000000-0000-4000-8000-000000000923",
+      "timestamp": "2026-12-19T10:00:02.100Z",
+      "cwd": "/work/demo",
+      "subtype": "turn_duration",
+      "durationMs": 2000,
+      "sessionId": "00000000-0000-4000-8000-0000000000f2"
+    },
+    {
+      "type": "api-request-route",
+      "sessionId": "00000000-0000-4000-8000-0000000000f2",
+      "provider": "anthropic",
+      "credential": "login"
+    },
+    {
+      "type": "cost-state",
+      "sessionId": "00000000-0000-4000-8000-0000000000f2",
+      "totalCostUSD": 0.6,
+      "modelUsage": {
+        "claude-opus-5-5": {
+          "costUSD": 0.6
+        }
+      },
+      "startTime": 1797670800000,
+      "totalDuration": 310000,
+      "totalAPIDuration": 310000,
+      "totalLinesAdded": 0,
+      "totalLinesRemoved": 0,
+      "hasUnknownModelCost": false
+    },
+    {
+      "type": "derived-from",
+      "v": 1,
+      "sessionId": "00000000-0000-4000-8000-0000000000f2",
+      "sessions": [
+        {
+          "type": "claude_c",
+          "id": "00000000-0000-4000-8000-0000000000f0",
+          "via": "subprocess",
+          "started": "00000000-0000-4000-8000-0000000000f1"
+        },
+        {
+          "type": "claude_c",
+          "id": "00000000-0000-4000-8000-0000000000f1",
+          "via": "fork"
+        },
+        {
+          "type": "claude_c",
+          "id": "00000000-0000-4000-8000-0000000000f0",
+          "via": "subprocess",
+          "started": "00000000-0000-4000-8000-0000000000f2"
+        }
+      ]
+    }
+  ]
+}

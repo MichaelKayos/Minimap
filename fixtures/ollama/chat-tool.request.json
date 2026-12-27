@@ -1,0 +1,31 @@
+{
+  "model": "qwen3:1.7b",
+  "stream": true,
+  "think": false,
+  "messages": [
+    {
+      "role": "user",
+      "content": "Read the file README.md using the tool."
+    }
+  ],
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "read_file",
+        "description": "Read a text file in the project",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "path"
+          ]
+        }
+      }
+    }
+  ]
+}

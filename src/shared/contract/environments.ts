@@ -10,6 +10,7 @@ const recentEnvironments = schemaOf<RecentEnvironment[]>()(
       name: v.string(),
       path: v.string(),
       openedAt: v.number(),
+      sandbox: v.exactOptional(v.literal(true)),
       missing: v.exactOptional(v.literal(true))
     })
   )
@@ -44,5 +45,5 @@ export const environments = {
     out: nothing
   }),
   /** Jede neue Liste der zuletzt geöffneten Umgebungen. */
-  recentChanged: event('environments.recent-changed', recentEnvironments)
+  recentChanged: event('environments.recent-changed', recentEnvironments, { role: 'state' })
 }

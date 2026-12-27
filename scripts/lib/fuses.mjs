@@ -1,5 +1,5 @@
 // Liest die Electron-Fuses aus einem gebauten Programm und vergleicht sie mit
-// den Werten aus electron-builder.yml (technik/102). `@electron/fuses` kommt
+// den Werten aus electron-builder.yml (security/03). `@electron/fuses` kommt
 // über electron-builder ins Projekt und ist keine eigene Abhängigkeit.
 import { spawnSync } from 'node:child_process'
 import { join, resolve } from 'node:path'
@@ -14,7 +14,7 @@ const WANTED_FUSES = {
   EnableNodeCliInspectArguments: 'Disabled',
   EnableEmbeddedAsarIntegrityValidation: 'Enabled',
   OnlyLoadAppFromAsar: 'Enabled',
-  // Die Oberfläche lädt über app:// (technik/181).
+  // Die Oberfläche lädt über app:// (security/06).
   GrantFileProtocolExtraPrivileges: 'Disabled'
 }
 

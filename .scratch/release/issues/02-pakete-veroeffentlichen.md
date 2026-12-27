@@ -4,7 +4,7 @@
 
 **Type:** task
 
-**Blocked by:** 01, technik/107
+**Blocked by:** 01, security/05
 
 **Status:** needs-triage
 
@@ -17,5 +17,6 @@
 
 ## Comments
 
-- 2026-12-10, angelegt aus der Produktrecherche vom 2026-12-10, Research-ID R03. Die Entscheidung zum Signieren steht in `technik/107`.
+- 2026-12-10, angelegt aus der Produktrecherche vom 2026-12-10, Research-ID R03. Die Entscheidung zum Signieren steht in `security/05`.
 - 2026-12-12: Bauen und Hochladen der Pakete übernimmt der GitHub-Actions-Workflow aus dem Feature [Release-Workflow](../../release-workflow/spec.md); Aktualisieren aus der App das Feature [Updates](../../updates/spec.md). Die Anleitung hier nennt beides.
+- 2026-12-15: Der Release-Workflow ist entschieden ([Spezifikation](../../release-workflow/spec.md)): Pakete mit `SHA256SUMS.txt` und Herkunftsbescheinigung kommen aus [release-workflow/04](../../release-workflow/issues/04-release-entwurf.md). Vorerst kein Changelog (release-workflow/05); der Text des Releases wird im Entwurf von Hand ergänzt.

@@ -35,6 +35,20 @@ describe('Neue Dateien', () => {
     })
   })
 
+  it('schreibt Beschreibung, Typ und Status eines Bugs als Zeilen im Format des Trackers', () => {
+    const text = ticketMarkdown({
+      number: '06',
+      title: 'Absturz',
+      type: 'bug',
+      description: 'Die App stürzt ab.',
+      status: 'needs-triage',
+      criteriaHeading: 'Abnahmekriterien'
+    })
+    expect(text).toContain(
+      '# 06: Absturz\n\n**What to build:** Die App stürzt ab.\n\n**Type:** bug\n\n**Status:** needs-triage\n'
+    )
+  })
+
   it('schreibt ein Ticket, das sich selbst wieder liest', () => {
     const text = ticketMarkdown({
       number: '04',
@@ -60,7 +74,9 @@ describe('Neue Dateien', () => {
       sunset: false,
       sunsetReason: '',
       epic: '',
-      sessions: []
+      sessions: [],
+      autopilot: false,
+      fastlane: false
     })
     expect(splitMarkdown(text).body).toContain('# Mein "Feature"')
     // Die Beschreibung steht nur im Frontmatter.

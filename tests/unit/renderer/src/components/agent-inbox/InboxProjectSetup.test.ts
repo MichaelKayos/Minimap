@@ -18,13 +18,15 @@ describe('Einrichtung und Verbindung', () => {
   it('sendet nur die ausgewählten Komponenten mit dem Stand der Vorschau', async () => {
     const setup = vi.fn().mockResolvedValueOnce(preview).mockResolvedValueOnce({ state: 'done', count: 1 })
     const { wrapper } = mountWithApp(InboxProjectSetup, { api: { inboxAccess: { setup } } })
-    await wrapper.get('button').trigger('click')
+    // Den Einstieg gibt das Menü der Kopfzeile der Inbox (app-rahmen/88, InboxToolbar.test.ts).
+    await (wrapper.vm as unknown as { open(): Promise<void> }).open()
     await flushPromises()
     expect(setup).toHaveBeenCalledWith({ action: 'preview' })
     expect(wrapper.text()).toContain('Bleibt erhalten')
     await wrapper.get('[data-install]').trigger('click')
     await flushPromises()
     expect(setup).toHaveBeenLastCalledWith({ action: 'install', token, groups: ['skill'] })
+    expect(wrapper.get('[role=status]').text()).not.toBe('')
     wrapper.unmount()
   })
   it('bestätigt bei fehlendem Programm nur die Antwort des Koordinators', async () => {
@@ -64,6 +66,18 @@ describe('Einrichtung und Verbindung', () => {
     await flushPromises()
     expect(configuration).toHaveBeenLastCalledWith({ verify: true })
     expect(wrapper.text()).toContain('Coordinator verified · MCP executable found')
+    wrapper.unmount()
+  })
+  it('zeigt nur die MCP-Konfiguration; die Liste „Zugriffe“ bleibt in den Inbox-Einstellungen (mcp-server/09, Q28)', async () => {
+    const configuration = vi.fn().mockResolvedValue({
+      value: { configuration: '{}', environment: 'Test', version: 2, verified: false, installed: true }
+    })
+    const list = vi.fn().mockResolvedValue({ value: { grants: [], trust: 'approval' } })
+    const { wrapper } = mountWithApp(InboxConnections, { api: { inboxAccess: { configuration, list } } })
+    await flushPromises()
+    expect(wrapper.text()).toContain('MCP-Konfiguration')
+    expect(wrapper.text()).not.toContain('Zugriffe')
+    expect(list).not.toHaveBeenCalled()
     wrapper.unmount()
   })
 })

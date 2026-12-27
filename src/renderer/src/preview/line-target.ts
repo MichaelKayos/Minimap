@@ -7,6 +7,13 @@ import { lineCount } from './line-count'
 
 /** Zeile und Spalte, ab 1, etwa aus `pfad:42:7` im Terminal. Ohne Spalte der Anfang der Zeile. */
 export interface LineTarget {
+  /** Originalauswahl aus der Vorschau, UTF-16, Ende exklusiv. */
+  offsets?: { start: number; end: number }
+  endLine?: number
+  heading?: string
+  background?: boolean
+  /** Ein Link innerhalb derselben Datei zählt erst, wenn die Überschrift gefunden ist. */
+  withinDocument?: boolean
   line: number
   column?: number | undefined
 }
@@ -76,6 +83,23 @@ export interface CaretSpot {
   left: number | undefined
 }
 
+/** Rollt die Vorschau so, dass die Marke im oberen Drittel steht; gemessen wird hier, gerechnet in `jumpScroll`. */
+export function scrollToCaret(spot: CaretSpot, area: HTMLElement | null | undefined, view: HTMLElement | null): void {
+  const field = area?.getBoundingClientRect()
+  if (!field || !view) return
+  const frame = view.getBoundingClientRect()
+  const scroll = jumpScroll(spot, field, {
+    top: frame.top,
+    left: frame.left,
+    scrollTop: view.scrollTop,
+    scrollLeft: view.scrollLeft,
+    width: view.clientWidth,
+    height: view.clientHeight
+  })
+  view.scrollTop = scroll.top
+  view.scrollLeft = scroll.left
+}
+
 /** Die linke obere Ecke im Fenster, wie `getBoundingClientRect` sie misst. */
 interface Corner {
   top: number
@@ -104,4 +128,58 @@ export function jumpScroll(spot: CaretSpot, field: Corner, scroller: ScrollerMet
     scrollLeft: scroller.scrollLeft,
     covered: left
   })
+}
+
+/** Wie die Datei sich gerade zeigt (`fileViewOf`), soweit ein Sprung sie umschaltet. */
+interface JumpView {
+  isMarkdown: boolean
+  isHtml: boolean
+  asMarkdown: boolean
+  markdownSource: boolean
+  /** Große Dokumente haben eine eigene, abschnittsweise Navigation. */
+  paged: unknown
+}
+
+/**
+ * Was ein Sprung an der Ansicht umschaltet (infrastructure/27, aus `use-preview-jump.ts`): Eine
+ * Überschrift zeigt Markdown gelesen, eine Zeile Markdown als Quelltext und HTML als Code; große
+ * Dokumente nicht. Wechselt ein Link in derselben Datei dafür in den Quelltext, zählt er im
+ * Verlauf (`remember`). Hat ein Ziel beides, gilt die Zeile.
+ */
+export function jumpViewChange(
+  target: LineTarget,
+  view: JumpView
+): { mode?: 'read' | 'source'; showSource?: true; remember: boolean } {
+  const reading = !!target.heading && view.isMarkdown && !view.asMarkdown
+  const heading = reading ? { mode: 'read' as const } : {}
+  if (target.endLine === undefined || view.paged) return { ...heading, remember: false }
+  // Erst gelesen, zeigt Markdown keinen Quelltext mehr.
+  const toSource = view.isMarkdown && (reading || !view.markdownSource)
+  return {
+    ...(toSource ? { mode: 'source' as const } : heading),
+    ...(view.isHtml ? { showSource: true as const } : {}),
+    remember: toSource && !!target.withinDocument
+  }
+}
+
+/** Ist der Sprung dran? Er gilt dieser Datei (`path`), sobald ihre Vorschau steht. */
+export function jumpDue<Jump extends { path: string }>(
+  target: Jump | undefined,
+  path: string,
+  previewShown: boolean
+): target is Jump {
+  return target?.path === path && previewShown
+}
+
+/**
+ * Nach dem Umschalten: Eine Überschrift wartet auf das gerenderte Markdown (`pending`), ein neuer
+ * Sprung (`current`) ersetzt diesen.
+ */
+export function jumpStillDue(
+  target: LineTarget,
+  current: LineTarget | undefined,
+  view: { asMarkdown: boolean; pending: boolean }
+): boolean {
+  if (target.heading && view.asMarkdown && view.pending) return false
+  return current === target
 }

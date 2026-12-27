@@ -1,14 +1,15 @@
 /** Je Fenster höchstens eine laufende Dateiliste für die Suche. */
 import type { AbsolutePath } from '../../shared/brands'
-import type { Page } from '../ports/page'
+import type { Connection } from '../ports/connection'
 import { search as contract } from '../../shared/contract/search'
 import { publish } from '../page/publish'
 import type { FileSearchChunk } from '../../shared/explorer'
 import { timeOperation } from '../../shared/util/timing'
+import { createMarkdownSearch } from './markdown-index'
 import { listFiles } from './file-list'
 import type { Logger } from '../ports/logger'
 import type { Disposable } from '../ports/disposable'
-import { WindowPart, type ScopeOf } from '../page/window-scope'
+import { WindowPart, type ScopeOf } from '../page/connection-scope'
 import type { EnvironmentFiles } from '../ports/environment-files'
 
 /** Die laufende Dateiliste eines Fensters. Sie endet mit ihm. */
@@ -21,11 +22,11 @@ class SearchOfWindow implements Disposable {
   }
 }
 
-/** Die Dateiliste der Suche je Fenster: Der Zusammenbau baut das einmal, so teilen zwei Zusammenbauten keinen Teil (technik/177). */
+/** Die Dateiliste der Suche je Fenster: Der Zusammenbau baut das einmal, so teilen zwei Zusammenbauten keinen Teil (architecture/99). */
 export function createFileSearch() {
   const searches = new WindowPart<SearchOfWindow>()
 
-  function stopFileSearch(contents: Page, scopeOf: ScopeOf): void {
+  function stopFileSearch(contents: Connection, scopeOf: ScopeOf): void {
     searches.find(scopeOf(contents))?.dispose()
   }
 
@@ -34,7 +35,7 @@ export function createFileSearch() {
     files: EnvironmentFiles,
     environmentPath: AbsolutePath,
     searchId: number,
-    contents: Page,
+    contents: Connection,
     scopeOf: ScopeOf,
     log: Pick<Logger, 'error'>
   ): void {
@@ -54,7 +55,7 @@ export function createFileSearch() {
       })
   }
 
-  return { stopFileSearch, startFileSearch }
+  return { stopFileSearch, startFileSearch, markdownOf: createMarkdownSearch() }
 }
 
 export type FileSearch = ReturnType<typeof createFileSearch>

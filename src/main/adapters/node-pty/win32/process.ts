@@ -6,6 +6,14 @@ import { bundledConpty } from './conpty'
 import { OUTPUT_BATCH_MS } from '../../../../shared/terminal/terminal-output'
 import { fatalExit, ptyHost, type PtyMessage, type PtyRequest } from './host'
 import { loadProcessJobs } from './job-object'
+import { readEnv } from '../../../../shared/env-catalog'
+
+declare global {
+  interface ImportMetaEnv {
+    /** Nur im E2E-Bau gesetzt, auf `on` (tests/e2e/build/electron.vite.config.ts). */
+    MINIMAP_E2E_SEAMS?: string | undefined
+  }
+}
 
 /**
  * Der Helfer für alle Terminals unter Windows (`pty.ts`). Er läuft ab
@@ -25,10 +33,14 @@ if (port) {
   )
   const require = createRequire(import.meta.url)
   const packageFile = require.resolve('node-pty/package.json')
+  // Nur im E2E-Bau: Ein Fall prüft das fehlende ConPTY, ohne die Datei umzubenennen, die
+  // parallele Läufe und andere Arbeitskopien mitbenutzen (reliability/15).
+  const hiddenForTest =
+    import.meta.env.MINIMAP_E2E_SEAMS === 'on' && readEnv(process.env).values.MINIMAP_E2E_HIDE_CONPTY
   // node-pty braucht beide Dateien: conpty.dll startet OpenConsole.exe daneben.
   const conpty = () => {
     const { dll, console } = bundledConpty(packageFile, process.arch)
-    const missing = [dll, console].find((file) => !existsSync(file))
+    const missing = hiddenForTest ? console : [dll, console].find((file) => !existsSync(file))
     return { present: !missing, path: missing ?? dll }
   }
   const nodePty = String((require(packageFile) as { version?: unknown }).version)

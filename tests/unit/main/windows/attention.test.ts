@@ -57,7 +57,7 @@ describe('Inbox-Aufmerksamkeit im Fenster', () => {
     const setBaseTitle = vi.fn()
     const dock = vi.fn()
     const effects = { dock, log: { info: vi.fn() } }
-    const { showAttention, showInboxAttention } = createAttention({ setBaseTitle })
+    const { showAttention, showPluginAttention } = createAttention({ setBaseTitle })
     const window = () => ({
       getTitle: () => 'Projekt',
       setTitle: vi.fn(),
@@ -69,8 +69,8 @@ describe('Inbox-Aufmerksamkeit im Fenster', () => {
     })
     const main = window()
     const other = window()
-    showInboxAttention('darwin', 1, main, 'Projekt', 'C:/projekt', ['Frage'], effects)
-    showInboxAttention('darwin', 2, other, 'Projekt', 'C:/projekt', ['Frage'], effects)
+    showPluginAttention('darwin', 1, main, 'Projekt', 'C:/projekt', ['Frage'], effects)
+    showPluginAttention('darwin', 2, other, 'Projekt', 'C:/projekt', ['Frage'], effects)
     expect(dock).toHaveBeenLastCalledWith('1', false)
     showAttention('darwin', 1, main, 'Projekt', [session('a', 'needs-you')], effects)
     expect(setBaseTitle).toHaveBeenLastCalledWith(1, main, '(2) Projekt – Minimap')

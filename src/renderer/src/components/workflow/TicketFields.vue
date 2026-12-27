@@ -56,7 +56,7 @@ const showToken = computed(() => !!props.ticket.status && statusLabel(props.tick
 /** Die Statuszeile ohne das Wort vorn, falls dahinter ein Kommentar steht. */
 const statusComment = computed(() => statusCommentOf(props.ticket.statusText))
 
-const blockers = computed(() => (props.readOnly ? [] : openBlockers(props.ticket, board.tickets)))
+const blockers = computed(() => (props.readOnly ? [] : openBlockers(props.ticket, board.tickets, board.doneInMain)))
 const linked = computed(() =>
   props.ticket.sessions.map((id) => ({
     id,

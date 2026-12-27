@@ -1,0 +1,19 @@
+{
+  "id": "menue-zaehler",
+  "name": "Menü-Zähler",
+  "version": "1.0.0",
+  "minAppVersion": "0.1.0",
+  "renderer": "dist/renderer.js",
+  "contributes": {
+    "commands": {
+      "zaehlen": { "title": "count", "menu": "view", "keys": "Mod+Alt+K", "overview": { "area": "general", "before": "key-overview" } },
+      "leeren": { "title": "clear", "menu": "file", "section": "zaehler", "before": "open-folder" },
+      "zeigen": { "title": "show", "keys": { "darwin": "Command+Alt+J", "other": "Control+Alt+J" }, "overview": { "area": "view" } }
+    },
+    "status": { "words": ["counted", "cleared"] }
+  },
+  "messages": {
+    "en": { "count": "Count", "clear": "Clear count", "show": "Show count", "counted": "counted", "cleared": "cleared" },
+    "de": { "count": "Zählen", "clear": "Zählung leeren", "counted": "gezählt" }
+  }
+}

@@ -24,12 +24,11 @@ export const dialogs = {
     detail: (reason: string, logFolder: string) => `${reason}\n\nProtokoll: ${logFolder}`
   },
   quit: {
-    inboxClosing: (count: number) =>
-      count === 1 ? '1 Inbox-Turn wird beendet.' : `${count} Inbox-Turns werden beendet.`,
-    inboxQuit: (count: number) =>
-      count === 1
-        ? '1 Inbox-Turn wird beendet. Minimap beenden?'
-        : `${count} Inbox-Turns werden beendet. Minimap beenden?`,
+    nativeClosing: (count: number) =>
+      count === 1 ? '1 Agenten-Auftrag wird unterbrochen.' : count + ' Agenten-Aufträge werden unterbrochen.',
+    keepTerminals: 'Terminal-Sessions weiterlaufen lassen',
+    nativeDetail:
+      'Nur Terminal-Sessions können im Hintergrund weiterlaufen. Die Verläufe der Agenten-Sessions bleiben gespeichert.',
     stillRunning: (count: number) =>
       count === 1 ? 'Minimap beenden? 1 Session arbeitet noch.' : `Minimap beenden? ${count} Sessions arbeiten noch.`,
     stillRunningDetail:
@@ -43,6 +42,8 @@ export const dialogs = {
     stopFailedItem: (title: string, reason: string) => `„${title}“: ${reason}`,
     staysOpen: 'Minimap bleibt offen.'
   },
+  /** Vor dem Abschalten einer Erweiterung mit laufender Arbeit (erweiterungen/08): Knopf und Frage mit „?“. */
+  switchOff: (name: string) => `${name} abschalten`,
   // Shells, in denen ein Programm läuft, enden mit dem Fenster und mit der App (terminal/44).
   shells: {
     closing: (count: number) =>
@@ -71,6 +72,7 @@ export const dialogs = {
     notSaved: 'Die Liste der Ordner ließ sich nicht speichern.'
   },
   entryMenu: {
+    openInStudio: 'Im Studio öffnen',
     insert: 'In Session einfügen',
     /** Mit dem Namen der aktiven Session, in die eingefügt wird (app-rahmen/39). */
     insertInto: (title: string) => `In „${title}“ einfügen`,
@@ -81,6 +83,7 @@ export const dialogs = {
     terminalHere: 'Terminal hier öffnen',
     /** Steht die Datei schon in einem Feld, macht dieser Eintrag es aktiv; die beiden „daneben“-Einträge sind dann aus (app-rahmen/39). */
     activatePane: 'Feld aktivieren',
+    reload: 'Neu laden',
     openBeside: 'Rechts daneben öffnen',
     openBelow: 'Darunter öffnen',
     openDefault: 'Im Standardprogramm öffnen',

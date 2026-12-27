@@ -1,0 +1,1 @@
+{ "id": "menue", "name": "X", "version": "1.0.0", "minAppVersion": "0.1.0", "contributes": { "status": { "words": ["counted"] } }, "messages": { "en": { "count": "Count" } } }

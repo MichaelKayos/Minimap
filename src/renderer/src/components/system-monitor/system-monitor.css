@@ -1,0 +1,160 @@
+/* Die Seite „Systemmonitor“ (SystemMonitorPage.vue): Tabelle der Prozesse wie die Übersichtstabellen, Zahlen rechtsbündig. */
+.intro {
+  margin: 0;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+/* Die Ressourcen (systemmonitor/04): je Wert eine Kachel, Name klein darüber; ohne Farbe für „hoch“ (Q27). */
+.resources {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 8px;
+  width: 100%;
+  margin: 6px 0 0;
+}
+
+.resource {
+  min-width: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+}
+
+.resource dt {
+  color: var(--muted);
+  font-size: var(--text-s);
+}
+
+.resource dd {
+  margin: 2px 0 0;
+  font-size: var(--text-m);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.body:focus-visible {
+  outline: 2px solid var(--line-accent);
+  outline-offset: -2px;
+}
+
+.monitor-table {
+  width: 100%;
+  table-layout: fixed;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  border-collapse: separate;
+  border-spacing: 0;
+  background: var(--surface);
+}
+
+th,
+td {
+  box-sizing: border-box;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: middle;
+  text-align: start;
+}
+
+/* Kopf der Tabelle und Zeile des Ordners (systemmonitor/02) sehen gleich aus. */
+thead th,
+.folder {
+  color: var(--muted);
+  background: var(--inset);
+  font-size: var(--text-s);
+  font-weight: 600;
+}
+
+thead th:first-child {
+  border-start-start-radius: var(--radius-m);
+}
+
+thead th:last-child {
+  border-start-end-radius: var(--radius-m);
+}
+
+/* Die letzte Zeile jeder Gruppe ohne Linie; die Zeile im Kopf hat nur Zellen mit `scope="col"`. */
+tr:last-child > td,
+tr:last-child > [scope='row'] {
+  border-bottom: 0;
+}
+
+.name {
+  font-weight: 400;
+}
+
+.name .truncate {
+  display: block;
+}
+
+.number {
+  width: 7rem;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.history {
+  width: 8rem;
+}
+
+/* Die Linie in der Farbe des Textes daneben: eine Form, keine Bewertung (Q27). */
+.history svg {
+  display: block;
+  width: 100%;
+  height: 16px;
+  overflow: visible;
+}
+
+.history polyline {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.3;
+  vector-effect: non-scaling-stroke;
+}
+
+/* Die Terminals (SystemMonitorTerminals.vue, systemmonitor/02): je Ordner eine Zeile, darunter Terminal und Prozesse. */
+.section-title {
+  margin: 24px 0 8px;
+  font-size: var(--text-m);
+  font-weight: 600;
+}
+
+.section-title.first {
+  margin-top: 8px;
+}
+
+.terminals-none {
+  margin: 0;
+  color: var(--muted);
+}
+
+.terminal .name {
+  font-weight: 600;
+}
+
+.name.child {
+  padding-inline-start: 28px;
+}
+
+.terminal-end {
+  text-align: end;
+}
+
+.terminal-end .note {
+  margin-inline-end: 12px;
+  color: var(--muted);
+}
+
+/* „Nicht von Minimap“ (SystemMonitorOutside.vue, systemmonitor/03): eine Zeile Claude Code als Schätzung. */
+.outside-word {
+  color: var(--muted);
+}
+
+.outside-note {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: var(--text-s);
+}

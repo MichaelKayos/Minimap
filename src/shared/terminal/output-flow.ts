@@ -1,5 +1,5 @@
 /**
- * Flusskontrolle für die Ausgabe einer Shell (terminal/42, Research
+ * Flusskontrolle für die Ausgabe eines Terminals jeder Art (terminal/42, seit terminal/78 nicht nur Shells; Research
  * „Terminals einbetten“ Nr. 5, wie VS Code): Das Fenster bestätigt, wie viele
  * Zeichen sein Terminal verarbeitet hat. Liegen mehr als `high` unbestätigt
  * unterwegs, liest der Hauptprozess nicht mehr aus der PTY; unter `low` liest

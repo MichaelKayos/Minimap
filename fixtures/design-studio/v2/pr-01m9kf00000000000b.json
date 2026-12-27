@@ -1,0 +1,9 @@
+{
+  "schema_version": 2,
+  "id": "pr-01m9kf00000000000b",
+  "name": "Kundenportal",
+  "created_at": "2026-12-18T09:05:00Z",
+  "kind": "design-system",
+  "source": { "kind": "file", "path": ".minimap/studio/design-systems/ds-01m9ka00000000000a/preview.html" },
+  "design_system": { "id": "ds-01m9ka00000000000a", "guidance_hash": null }
+}

@@ -59,7 +59,8 @@ export const session: Pick<
       clarify: 'This session asks you for the missing details and does not implement the ticket.',
       human: 'This session assists you; you implement the ticket yourself.',
       build: 'This session implements the ticket and checks the acceptance criteria.',
-      review: 'This session reviews what was implemented, then closes the ticket or sends it back.'
+      review:
+        'The session checks the criteria and evidence and gives a verdict. You decide whether to close the ticket.'
     }
   },
   // Status as words; the tracker value is in the tooltip and the details.
@@ -135,6 +136,7 @@ export const session: Pick<
   change: {
     stage: (column) => `move to "${column}"`,
     criterion: (label, checked) => (checked ? `check criterion "${label}"` : `uncheck criterion "${label}"`),
+    criterionPlan: (label) => `edit check plan for "${label}"`,
     addCriterion: (label) => `add criterion "${label}"`,
     removeCriterion: (label) => `remove criterion "${label}"`,
     resolve: 'close the ticket',

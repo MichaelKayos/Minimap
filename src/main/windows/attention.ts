@@ -25,11 +25,12 @@ export function attentionOf(
   previous: ReadonlySet<string> | undefined,
   sessions: readonly Session[],
   focused: boolean,
-  inbox: readonly string[] = []
+  /** Was in Erweiterungen wartet (`showPluginAttention`). */
+  plugin: readonly string[] = []
 ): Attention {
   const waiting = new Set<string>([
     ...sessions.filter((session) => !session.archived && session.status === 'needs-you').map(({ id }) => id),
-    ...inbox
+    ...plugin
   ])
   const added = !!previous && [...waiting].some((id) => !previous.has(id))
   return { waiting, alert: added && !focused }

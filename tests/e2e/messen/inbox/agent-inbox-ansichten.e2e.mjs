@@ -1,8 +1,15 @@
 import { expect, find, inPage, switchTo, test, waitUntil } from '../../support/harness.mjs'
 import { host } from '../../support/driver.mjs'
-import { nordlicht } from '../../fake/support/nordlicht.mjs'
-import { capture } from '../../fake/support/shared.mjs'
-import { inboxFixture, owner, qaAgent, openInbox, deliverySnapshot } from '../../fake/support/inbox-fixture.mjs'
+import { nordlicht } from '../../support/nordlicht.mjs'
+import { shotTo } from '../../support/shared.mjs'
+import {
+  inboxFixture,
+  owner,
+  qaAgent,
+  openInboxForMeasure,
+  deliverySnapshot,
+  showInbox
+} from '../../support/inbox-fixture.mjs'
 
 const review = 'agent:inbox-ansicht-review'
 const build = 'agent:inbox-ansicht-build'
@@ -56,7 +63,7 @@ async function example(files) {
 async function shot(name, width) {
   const directory = process.env.MINIMAP_E2E_ARTIFACTS
   if (!directory) throw new Error('Das Verzeichnis für die Prüfbilder fehlt.')
-  await capture('inbox-' + name + '-' + width, directory, width, 900)
+  await shotTo(directory, 'inbox-' + name + '-' + width, width, 900)
   await host.viewport.set(width, 900)
 }
 
@@ -69,7 +76,7 @@ async function desktop(width, questionId) {
   await find('.chat-item*=Knopf und Dialog').click()
   await expect(find(`[data-inbox-message="${questionId}"] .inbox-question`)).toBeVisible()
   await shot('nachrichten', width)
-  await find('.inbox .heading .button').click()
+  await find('.inbox [data-inbox-create]').click()
   await expect(find('.new-inbox-chat textarea')).toBeFocused()
   await shot('neu', width)
   await find('.new-inbox-chat textarea').press('Escape')
@@ -80,14 +87,16 @@ async function desktop(width, questionId) {
   await tab('agents').click()
   await expect(find('.agent-directory tbody tr')).toBeVisible()
   await shot('agenten', width)
-  await find('.inbox .heading .button').click()
+  await find('.inbox [data-inbox-create]').click()
   await expect(find('.profile-dialog [name=agent-name]')).toBeFocused()
   await shot('profil', width)
   await find('.profile-dialog [name=agent-name]').press('Escape')
   await expect(find('.profile-dialog')).not.toBeVisible()
+  // Der Reiter „Einstellungen“ öffnet die Seite Einstellungen bei Inbox › Nachrichten (app-rahmen/87).
   await tab('settings').click()
-  await expect(find('.settings-inner')).toBeVisible()
+  await expect(find('.settings-page[data-section="inbox-messages"] [data-setting="density"]')).toBeVisible()
   await shot('einstellungen', width)
+  await showInbox()
 }
 
 nordlicht(({ openProject }) => {
@@ -97,7 +106,7 @@ nordlicht(({ openProject }) => {
     try {
       const { task, questionId } = await example(files)
       const projectWindow = await openProject()
-      await openInbox()
+      await openInboxForMeasure()
       // Die manuelle Aktivierung liefert eine sichtbare Zustellung ohne Modellaufruf.
       const job = await files.message(task, 'Bitte prüfe die Änderungen unter Windows.', { to: [review] })
       await waitUntil(async () => (await deliverySnapshot()).deliveries.some((row) => row.messageId === job), {
@@ -154,16 +163,14 @@ async function navigationExample(files, width) {
   return { title, question, history }
 }
 
+// Die Dichte über „Ansicht und Filter“; die Seite Einstellungen hat dieselbe Zeile (app-rahmen/87).
 async function changeDensity(mode) {
-  await tab('settings').click()
-  const section = find('.settings-content > select')
-  await expect(find('.settings-inner')).toBeVisible()
-  if (await section.isVisible()) await section.selectOption('general')
-  else await find('[data-section=general]').click()
-  const button = find('[data-density="' + mode + '"]')
+  await find('.view-options').click()
+  const button = find('.inbox-options-dialog [data-density="' + mode + '"]')
   await button.click()
   await expect(button).toHaveAttribute('aria-pressed', 'true')
-  await tab('messages').click()
+  await find('.view-done').click()
+  await expect(find('.inbox-options-dialog')).not.toBeVisible()
 }
 
 async function restorePosition(selector, offset, threadId = '') {
@@ -189,7 +196,7 @@ async function restorePosition(selector, offset, threadId = '') {
       }, threadId)
     )
     .toBe(offset)
-  await tab('settings').click()
+  await tab('jobs').click()
   await expect(pane).not.toBeAttached()
   await tab('messages').click()
   await expect(pane).toBeVisible()

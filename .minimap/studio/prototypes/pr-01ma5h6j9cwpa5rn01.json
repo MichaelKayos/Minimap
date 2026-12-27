@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "id": "pr-01ma5h6j9cwpa5rn01",
+  "name": "popup-miniatur",
+  "created_at": "2026-12-18T21:33:46.673Z",
+  "source": {
+    "kind": "file",
+    "path": ".scratch/app-rahmen/prototype/popup-miniatur/clickdummy.html"
+  }
+}

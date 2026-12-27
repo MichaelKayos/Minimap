@@ -2,7 +2,7 @@
  * Abfragen über den Zustand von `nextAccess` (`session-access.ts`): ob die App
  * eine Session gerade fortsetzt, beendet oder wer in sie schreibt.
  */
-import type { SessionId } from '../brands'
+import type { ConnectionId, SessionId } from '../brands'
 import { endingOf } from '../terminal/terminal-lifecycle'
 import type { SessionAccess } from './session-access'
 
@@ -16,7 +16,7 @@ export function isResuming(state: SessionAccess, sessionId: SessionId): boolean 
 }
 
 /** Das Fenster, das die Session fortsetzt und noch nicht angehängt hat; nicht, wenn seine Seite weg ist. */
-export function resumingOwner(state: SessionAccess, sessionId: SessionId): number | undefined {
+export function resumingOwner(state: SessionAccess, sessionId: SessionId): ConnectionId | undefined {
   const resume = state.resuming[sessionId]
   return resume?.abandoned ? undefined : resume?.owner
 }

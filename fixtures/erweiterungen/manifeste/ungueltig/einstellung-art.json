@@ -1,0 +1,8 @@
+{
+  "id": "art",
+  "name": "X",
+  "version": "1.0.0",
+  "minAppVersion": "0.1.0",
+  "settings": { "farbe": { "type": "color", "default": "#fff", "title": "color" } },
+  "messages": { "en": { "color": "Color" } }
+}

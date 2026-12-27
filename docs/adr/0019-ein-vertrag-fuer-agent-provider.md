@@ -1,5 +1,7 @@
 # Ein Vertrag für Agent-Provider
 
+Fortgeschrieben durch [ADR 0020](0020-agent-provider.md) für die Aufteilung des Session-Ports und die Reihenfolge der Codex-Integration.
+
 Entscheidung aus [Agent Inbox Q33 und Q34](../../.scratch/agent-inbox/spec.md) und dem [Spike](../../.scratch/agent-inbox/research/agent-inbox/spike-03.md). Ergänzt [ADR 0007](0007-claude-einmal-ueber-die-login-shell-aufloesen.md) zur Auflösung von `claude` und [ADR 0015](0015-hauptprozess-als-duenne-schicht.md) zu den Ports des Hauptprozesses.
 
 - **Sessions** sind langlebig, sichtbar und übernehmbar. Der Provider startet, setzt fort, übernimmt, listet, stoppt und entfernt sie und liefert ihren Verlauf. Claude nutzt dafür die vorhandenen CLI- und Datenadapter. Die bisherigen Wege für Start-Rückfragen, Status und Verlauf bleiben an der Oberfläche erhalten.

@@ -6,14 +6,15 @@ import type {
   InboxSetupCommand
 } from '../../../shared/agent-inbox/project-setup'
 import type { AppFiles } from '../../host'
-import type { AppData } from '../../ports/app-data'
+import type { InboxProfile } from '../../ports/inbox-profile'
 import type { GitFiles } from '../../ports/git-files'
 import type { HostPlatform } from '../../ports/host-platform'
 import type { EnvironmentFiles } from '../../ports/environment-files'
 import type { InboxAccessDecision, InboxAccessResult } from '../../../shared/agent-inbox/access'
 import { inboxAccess } from '../../../shared/contract/inbox-access'
+import { inboxServerEntry } from '../../../shared/mcp/inbox-server'
 import type { AppRouter } from '../sender'
-import type { Page } from '../../ports/page'
+import type { Connection } from '../../ports/connection'
 import type { WindowRegistry } from '../../ports/window-registry'
 
 interface AccessParts {
@@ -24,18 +25,18 @@ interface AccessParts {
   gitFiles?: GitFiles
   platform?: Pick<HostPlatform, 'id'>
   files?: EnvironmentFiles
-  appData?: AppData
+  inboxProfile?: InboxProfile
 }
 
 const unavailable = { reason: 'unavailable' } as const
 const info = v.object({ value: v.object({ version: v.literal(2), registration_required: v.literal(true) }) })
 
-async function setup(parts: AccessParts, sender: Page, command: InboxSetupCommand): Promise<InboxSetupResult> {
-  const { files, appData, inboxCoordinator, registry } = parts
+async function setup(parts: AccessParts, sender: Connection, command: InboxSetupCommand): Promise<InboxSetupResult> {
+  const { files, inboxProfile, inboxCoordinator, registry } = parts
   const context = registry.environmentOf(sender)?.path
-  if (!context || !files || !appData || !inboxCoordinator) return unavailable
-  const live = () => !sender.isDestroyed() && registry.environmentOf(sender)?.path === context
-  const result = await inboxCoordinator.run(context, (root) => projectSetup(files, appData, root, command, live))
+  if (!context || !files || !inboxProfile || !inboxCoordinator) return unavailable
+  const live = () => !sender.isClosed() && registry.environmentOf(sender)?.path === context
+  const result = await inboxCoordinator.run(context, (root) => projectSetup(files, inboxProfile, root, command, live))
   if (!live()) return unavailable
   if ('reason' in result) {
     if (result.reason === 'stale' || result.reason === 'failed') return { reason: result.reason }
@@ -44,20 +45,29 @@ async function setup(parts: AccessParts, sender: Page, command: InboxSetupComman
   return result
 }
 
-async function configuration(parts: AccessParts, sender: Page, verify: boolean): Promise<InboxConfigurationResult> {
+/** Der Eintrag für Clients: das Inbox-Programm mit dem Aufruf aus dem Weg `minimap.inbox` des Katalogs (cli-aufrufe/06). */
+function clientServer(appFiles: AppFiles, system: HostPlatform['id'], context: string) {
+  const program = system === 'win32' ? 'minimap-inbox.exe' : 'minimap-inbox'
+  const command = appFiles.info().packaged
+    ? appFiles.bundled('..', 'bin', program)
+    : appFiles.bundled('artifacts', 'inbox', program)
+  return inboxServerEntry(command, context)
+}
+
+async function configuration(
+  parts: AccessParts,
+  sender: Connection,
+  verify: boolean
+): Promise<InboxConfigurationResult> {
   const { registry, inboxCoordinator, appFiles, platform, gitFiles } = parts
   const context = registry.environmentOf(sender)?.path
   if (!context || !inboxCoordinator || !appFiles || !platform || !gitFiles) return unavailable
   const resolved = await inboxCoordinator.resolve(context)
   if ('reason' in resolved) return unavailable
-  const program = platform.id === 'win32' ? 'minimap-inbox.exe' : 'minimap-inbox'
-  const command = appFiles.info().packaged
-    ? appFiles.bundled('..', 'bin', program)
-    : appFiles.bundled('artifacts', 'inbox', program)
-  const installed = (await gitFiles.kind(command)) === 'file'
-  const config = {
-    mcpServers: { 'minimap-inbox': { command, args: ['inbox', '--environment', resolved.value.context] } }
-  }
+  const server = clientServer(appFiles, platform.id, resolved.value.context)
+  if (!server) return unavailable
+  const installed = (await gitFiles.kind(server.command)) === 'file'
+  const config = { mcpServers: { 'minimap-inbox': server } }
   if (verify) {
     const connection = await inboxCoordinator.connect(context)
     if ('reason' in connection) return unavailable
@@ -69,7 +79,7 @@ async function configuration(parts: AccessParts, sender: Page, verify: boolean):
       connection.value.close()
     }
   }
-  if (sender.isDestroyed() || registry.environmentOf(sender)?.path !== context) return unavailable
+  if (sender.isClosed() || registry.environmentOf(sender)?.path !== context) return unavailable
   return {
     value: {
       version: 2,
@@ -83,7 +93,7 @@ async function configuration(parts: AccessParts, sender: Page, verify: boolean):
 
 // Der Renderer übermittelt weder Stamm noch Identität. Nach der Git-Prüfung erneut ans Fenster binden.
 export function routeInboxAccess(router: AppRouter, parts: AccessParts) {
-  async function apply(sender: Page, decision?: InboxAccessDecision): Promise<InboxAccessResult> {
+  async function apply(sender: Connection, decision?: InboxAccessDecision): Promise<InboxAccessResult> {
     const context = parts.registry.environmentOf(sender)?.path
     if (!context || !parts.inboxAccess) return { reason: 'unavailable' }
     return parts.inboxAccess.review(context, () => parts.registry.environmentOf(sender)?.path === context, decision)

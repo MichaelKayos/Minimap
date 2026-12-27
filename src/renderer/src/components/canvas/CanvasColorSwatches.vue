@@ -10,7 +10,7 @@ defineProps<{ value: string | undefined }>()
 const emit = defineEmits<{ pick: [color: string | undefined] }>()
 
 const t = useMessages()
-const texts = computed(() => t.value.files.canvas.edit)
+const texts = computed(() => t.value.canvas.edit)
 const PRESETS = COLOR_PRESETS
 </script>
 

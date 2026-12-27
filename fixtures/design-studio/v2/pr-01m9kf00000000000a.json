@@ -1,0 +1,13 @@
+{
+  "schema_version": 2,
+  "id": "pr-01m9kf00000000000a",
+  "name": "Kundenliste mit Designsystem",
+  "created_at": "2026-12-18T09:00:00Z",
+  "kind": "prototype",
+  "source": { "kind": "file", "path": ".scratch/kunden/prototype/kundenliste/clickdummy.html" },
+  "design_system": {
+    "id": "ds-01m9ka00000000000a",
+    "guidance_hash": "9f2c4e1a7b3d5f60819a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f70"
+  },
+  "reviewer_hint": "von Hand"
+}

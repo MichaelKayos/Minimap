@@ -1,7 +1,7 @@
 Minimap hat {{project}} eben für die Arbeit mit Agenten und dem Workflow-Board eingerichtet. Hilf mir, die Einrichtung zu prüfen und zu vervollständigen.
 
 1. Lies `.minimap/setup.json`, um zu sehen, welche Dateien angelegt, ergänzt oder unverändert gelassen wurden. Lies dann die Agenten-Datei aus `agentFile`, `GLOSSARY.md`, `docs/agents/issue-tracker.md`, `docs/agents/triage-labels.md`, `docs/agents/domain.md`, `.minimap/workflow.json` und `.minimap/templates/`. Sieh dich im Projekt selbst um (README, Build-Dateien, Aufbau des Codes).
-2. Befrage mich, immer nur eine Frage auf einmal, und warte jeweils auf die Antwort. Schlag zu jeder Frage zuerst eine Antwort aus dem vor, was du gefunden hast, damit ich nur bestätige oder korrigiere. Weiß ich es nicht, notiere es als offen und mach weiter:
+2. Befrage mich, {{baustein:eine-frage}}, und warte jeweils auf die Antwort. Schlag zu jeder Frage zuerst eine Antwort aus dem vor, was du gefunden hast, damit ich nur bestätige oder korrigiere. Weiß ich es nicht, notiere es als offen und mach weiter:
    - Was ist das Projekt, wer nutzt es, und worauf kommt es an?
    - Mit welchen Befehlen wird es gebaut, getestet und geprüft?
    - Welche Fachbegriffe sollen Agenten verwenden, welche vermeiden?

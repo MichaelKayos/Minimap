@@ -1,10 +1,9 @@
 import { flushPromises, type VueWrapper } from '@vue/test-utils'
 import { afterEach, describe, expect, it } from 'vitest'
-import { mountWithApp } from '@tests/unit/mount'
+import { mountDialog as mountSessionDialog } from './new-session-dialog-fakes'
 import { feature, snapshot, ticket } from '@tests/unit/builders'
 import type { DialogPreset } from '@src/renderer/src/sessions/dialog-preset'
 import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
-import NewSessionDialog from '@src/renderer/src/components/dialogs/NewSessionDialog.vue'
 
 let mounted: VueWrapper | undefined
 afterEach(() => {
@@ -20,19 +19,7 @@ const tickets = [
 
 /** Der Dialog mit einem Board aus zwei Features; `withBoard: false` ohne Feature. */
 async function mountDialog(preset?: DialogPreset, withBoard = true) {
-  const { wrapper, pinia } = mountWithApp(NewSessionDialog, {
-    props: { preset },
-    attach: true,
-    api: {
-      newSession: {
-        form: () => Promise.resolve({ choices: { folder: '' } }),
-        folders: () => Promise.resolve({ folders: ['src'], truncated: false }),
-        claudeDefaults: () => Promise.resolve({}),
-        resetChoices: () => Promise.resolve()
-      },
-      app: { environment: () => Promise.resolve({ name: 'Projekt' }) as never }
-    }
-  })
+  const { wrapper, pinia } = await mountSessionDialog(preset)
   mounted = wrapper
   useWorkflowStateStore(pinia).snapshot = snapshot(withBoard ? { features, tickets } : { features: [] })
   await flushPromises()

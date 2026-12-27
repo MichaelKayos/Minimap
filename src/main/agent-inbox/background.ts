@@ -1,36 +1,45 @@
 import type { InboxCoordinator } from './coordinator'
-import * as v from 'valibot'
 import type { AbsolutePath } from '../../shared/brands'
 import type { Disposable } from '../ports/disposable'
-import { APP_FILES, type AppData } from '../ports/app-data'
-import type { InboxTray } from '../ports/inbox-tray'
+import type { InboxProfile } from '../ports/inbox-profile'
 import type { InboxDelivery } from './delivery-service'
 
+/** Die Einträge der Inbox im Hintergrund: Zähler für die Zeile mit dem Status. */
+export interface AppTrayInbox {
+  roots: number
+  running: number
+  paused: number
+}
+
+/**
+ * Der Platz der Inbox im Tray der App (ADR 0025, app-rahmen/78): Sie liefert
+ * Status und Notstopp zu, `undefined` nimmt beides weg. Ohne Symbol im
+ * Statusbereich (`available`) läuft keine Inbox im Hintergrund.
+ */
+export interface InboxTraySlot {
+  available(): boolean
+  inbox(entries: (AppTrayInbox & { emergency(): Promise<boolean> }) | undefined): void
+}
 interface Parts {
-  data: AppData
+  data: InboxProfile
   delivery: Pick<InboxDelivery, 'subscribe' | 'read' | 'emergency' | 'runningCount'>
-  tray: InboxTray | undefined
-  open(): void
-  quit(): void
+  tray: InboxTraySlot
 }
 type Retained = { subscription: Disposable; paused: boolean }
 type Status = 'on' | 'off' | 'unavailable'
 
 // Kein Start aus einer gespeicherten Pfadliste. Erst die aktuell bestätigte
 // Umgebung liefert ihre lokale Inbox-ID, auch bei mehreren Worktree-Fenstern.
-export function createInboxBackground({ data, delivery, tray, open, quit }: Parts) {
+export function createInboxBackground({ data, delivery, tray }: Parts) {
   const entries = new Map<string, Retained>()
   const blocked = new Set<string>()
-  let status: ReturnType<InboxTray>
+  /** Fenster, die fragten, bevor das Symbol stand (Linux, DBus): `trayArrived` fragt für sie erneut. */
+  const waiting = new Map<AbsolutePath, { coordinator: InboxCoordinator; live: () => boolean }>()
   let closed = false
   function redraw() {
-    if (!entries.size) {
-      status?.dispose()
-      status = undefined
-      return
-    }
+    if (!entries.size) return tray.inbox(undefined)
     const paused = [...entries.values()].filter((entry) => entry.paused).length
-    status?.update({ roots: entries.size, running: delivery.runningCount(), paused })
+    tray.inbox({ roots: entries.size, running: delivery.runningCount(), paused, emergency })
   }
   async function emergency() {
     if (closed) return false
@@ -60,14 +69,9 @@ export function createInboxBackground({ data, delivery, tray, open, quit }: Part
       redraw()
     })
   }
-  function saved(id: string) {
-    const record = data.readChecked(APP_FILES.inboxBackground)
-    if (!record.ok) return undefined
-    if (record.value === undefined) return false
-    return v.is(v.literal(true), record.value[id])
-  }
+  const saved = (id: string) => data.background(id)
   function apply(root: AbsolutePath, id: string, enabled?: boolean): Status {
-    if (closed || !tray) return 'unavailable'
+    if (closed || !tray.available()) return 'unavailable'
     if (enabled === false) {
       blocked.add(id)
       detach(id)
@@ -76,12 +80,8 @@ export function createInboxBackground({ data, delivery, tray, open, quit }: Part
       const previous = saved(id)
       if (previous === undefined) return 'unavailable'
       const requested = enabled ?? (previous && !blocked.has(id))
-      if (requested) {
-        status ??= tray({ open, emergency, quit })
-        if (!status) return 'unavailable'
-      }
       if (requested !== previous && enabled !== undefined) {
-        data.setKey(APP_FILES.inboxBackground, id, requested)
+        if (!data.setBackground(id, requested)) return 'unavailable'
         if (saved(id) !== requested) {
           detach(id)
           return 'unavailable'
@@ -102,19 +102,30 @@ export function createInboxBackground({ data, delivery, tray, open, quit }: Part
     live: () => boolean,
     enabled?: boolean
   ): Promise<Status> {
-    if (closed || !tray) return 'unavailable'
+    if (closed) return 'unavailable'
+    if (!tray.available()) {
+      if (enabled === undefined) waiting.set(context, { coordinator, live })
+      return 'unavailable'
+    }
     const result = await coordinator.run(context, async ({ root, id }) =>
       live() ? apply(root, id, enabled) : ('unavailable' as const)
     )
     return typeof result === 'string' ? result : 'unavailable'
   }
+  /** Das Symbol steht jetzt (app-rahmen/81): die frühen Anfragen offener Fenster erneut stellen. */
+  function trayArrived() {
+    const early = [...waiting]
+    waiting.clear()
+    for (const [context, { coordinator, live }] of early) if (live()) void change(coordinator, context, live)
+  }
   function dispose() {
     closed = true
+    waiting.clear()
     for (const entry of entries.values()) entry.subscription.dispose()
     entries.clear()
     redraw()
   }
-  return { apply, change, active: () => entries.size > 0, dispose }
+  return { apply, change, trayArrived, active: () => entries.size > 0, dispose }
 }
 
 export type InboxBackground = ReturnType<typeof createInboxBackground>

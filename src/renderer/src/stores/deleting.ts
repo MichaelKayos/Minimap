@@ -20,6 +20,7 @@ import { useEntryMenuStore } from './entry-menu'
 import { useLeaveGuardsStore } from './leave-guards'
 import { useNoticesStore } from './notices'
 import { useViewStore } from './view'
+import { useViewPanesStore } from './view-panes'
 
 /** Ein Löschen, von der Rückfrage bis zum Ergebnis. Der Explorer setzt danach Fokus und Auswahl. */
 interface DeleteRun {
@@ -30,7 +31,7 @@ interface DeleteRun {
 
 const nameOf = (path: string): string => path.slice(path.lastIndexOf('/') + 1)
 
-/** Warum ein Eintrag blieb, aus dem Grund des Datei-Ports (technik/164). */
+/** Warum ein Eintrag blieb, aus dem Grund des Datei-Ports (reliability/09). */
 function failureText({ reason, leftAs }: Extract<DeleteOutcome, { result: 'failed' }>): string {
   const text = m().failures.file
   const problem = fileReasonText(reason, text)
@@ -43,6 +44,7 @@ const isGone = (outcome: DeleteOutcome): boolean => outcome.result === 'deleted'
 export const useDeletingStore = defineStore('deleting', () => {
   const editing = useEditingStore()
   const mainView = useViewStore()
+  const mainViewPanes = useViewPanesStore()
   const guards = useLeaveGuardsStore()
   const notices = useNoticesStore()
   const entryMenu = useEntryMenuStore()
@@ -157,7 +159,7 @@ export const useDeletingStore = defineStore('deleting', () => {
     }
     reportFailures(failures)
     if (deleted.length) {
-      mainView.closeDeletedFiles((path) => deleted.some((target) => isWithin(path, target)))
+      mainViewPanes.closeDeletedFiles((path) => deleted.some((target) => isWithin(path, target)))
     }
   }
 

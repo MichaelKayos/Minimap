@@ -8,6 +8,10 @@ import { useSessionsStore } from '../../stores/sessions'
 import AppIcon from '../ui/AppIcon.vue'
 import ErrorDetails from '../ui/ErrorDetails.vue'
 import LoadingNotice from '../ui/LoadingNotice.vue'
+import SessionFilters from './SessionFilters.vue'
+import { useSessionFilters } from '../../stores/session-filters'
+import { sortedSessions } from '../../sessions/session-identity'
+import NativeHistoryNotice from './NativeHistoryNotice.vue'
 
 /**
  * Die Seite einer Liste von Sessions, gemeinsam für „Archiv“ und „Beendet“: Kopf
@@ -25,8 +29,12 @@ defineEmits<{ back: [] }>()
 defineSlots<{ default(props: { session: Session }): unknown }>()
 
 const store = useSessionsStore()
+const filters = useSessionFilters()
+const rows = computed(() =>
+  sortedSessions((props.sessions ?? []).filter(filters.acceptsIdentity), filters.group, (row) => row)
+)
 const t = useMessages()
-const state = computed(() => listState(!!store.failure, props.sessions))
+const state = computed(() => listState(!!store.failure && !props.sessions?.length, props.sessions))
 </script>
 
 <template>
@@ -41,16 +49,19 @@ const state = computed(() => listState(!!store.failure, props.sessions))
         <AppIcon name="back" /> {{ t.sessionDialogs.lists.grid }}
       </button>
       <h1 class="page-title">{{ title }}</h1>
+      <SessionFilters grouping />
     </header>
     <div class="body">
+      <NativeHistoryNotice />
       <div v-if="store.failure" class="notice" role="alert">
         {{ t.sessionDialogs.lists.loadFailed(store.failure.text) }}
         <ErrorDetails :error="store.failure" />
       </div>
-      <LoadingNotice v-else-if="state === 'loading'" class="notice" :label="t.sessionDialogs.lists.loading" />
+      <LoadingNotice v-if="state === 'loading'" class="notice" :label="t.sessionDialogs.lists.loading" />
       <p v-else-if="state === 'empty'" class="notice">{{ empty }}</p>
+      <p v-else-if="!rows.length" class="notice">{{ t.sessionFilters.noMatches }}</p>
       <ul v-else>
-        <li v-for="session in sessions" :key="session.id">
+        <li v-for="session in rows" :key="session.id">
           <slot :session="session" />
         </li>
       </ul>

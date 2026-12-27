@@ -10,6 +10,7 @@ import {
   templateIdOf,
   templatesFor,
   templateTarget,
+  ticketEntry,
   type SessionTemplate,
   type TemplateEntry,
   type TemplateOrigin
@@ -100,6 +101,42 @@ describe('Vorlagen-Datei lesen', () => {
     expect(parseTemplate('ohne-name', 'repo', '---\nentries: [ticket]\n---\nText')?.name).toBe('ohne-name')
   })
 
+  it('liest optionale provider- und model-Felder und ignoriert unbekannte Werte still', () => {
+    const valid = parseTemplate(
+      'gemini-review',
+      'repo',
+      '---\nname: "Gemini Review"\nentries: [ticket]\nprovider: "gemini"\nmodel: "gemini-4-neon-high"\n---\n\nPrüfen.\n'
+    )
+    expect(valid).toMatchObject({
+      id: 'gemini-review',
+      provider: 'gemini',
+      model: 'gemini-4-neon-high',
+      prompt: 'Prüfen.'
+    })
+
+    const claudeAlias = parseTemplate(
+      'claude-opus',
+      'local',
+      '---\nname: "Claude Opus"\nentries: [ticket]\nprovider: claude\nmodel: opus\n---\n\nLos.\n'
+    )
+    expect(claudeAlias).toMatchObject({ provider: 'claude', model: 'opus' })
+
+    const invalid = parseTemplate(
+      'ungueltig',
+      'repo',
+      '---\nname: "Fremd"\nentries: [ticket]\nprovider: "openai"\nmodel: "kein gueltiges modell"\n---\n\nBleibt gültig.\n'
+    )
+    expect(invalid).toEqual({
+      id: 'ungueltig',
+      origin: 'repo',
+      name: 'Fremd',
+      description: '',
+      entries: ['ticket'],
+      defaults: [],
+      prompt: 'Bleibt gültig.'
+    })
+  })
+
   it('weist ungültige Dateien ab', () => {
     // Ohne Frontmatter.
     expect(parseTemplate('a', 'repo', 'Nur ein Prompt')).toBeUndefined()
@@ -146,6 +183,31 @@ describe('Vorlagen-Datei schreiben', () => {
     const stay = serializeTemplate({ ...content, target: '' })
     expect(stay).toContain('target: ""\n')
     expect(parseTemplate('a', 'local', stay)?.target).toBe('')
+  })
+
+  it('schreibt provider und model nur wenn gesetzt und liest sie unverändert zurück', () => {
+    const withProvider = {
+      name: 'Gemini',
+      description: 'Mit Modell',
+      entries: ['ticket'] as TemplateEntry[],
+      defaults: [] as TemplateEntry[],
+      provider: 'gemini' as const,
+      model: 'gemini-4-neon-high',
+      prompt: 'Prüfen'
+    }
+    const text = serializeTemplate(withProvider)
+    expect(text).toContain('provider: "gemini"\nmodel: "gemini-4-neon-high"\n')
+    expect(parseTemplate('g', 'repo', text)).toEqual({ id: 'g', origin: 'repo', ...withProvider })
+
+    const withoutProvider = serializeTemplate({
+      name: 'Ohne',
+      description: '',
+      entries: ['ticket'],
+      defaults: [],
+      prompt: 'Hallo'
+    })
+    expect(withoutProvider).not.toContain('provider:')
+    expect(withoutProvider).not.toContain('model:')
   })
 
   it('schreibt Standard nur für angebotene Einstiege', () => {
@@ -231,6 +293,28 @@ describe('Standard je Einstieg', () => {
     )
     expect(read).toMatchObject({ entries: ['ticket', 'session'], defaults: ['session'], prompt: '/grilling {{file}}' })
     expect(serializeTemplate(read!)).toContain('entries:\n  - ticket\n  - session\ndefault:\n  - session\n')
+  })
+
+  it('liest und schreibt die Einstiege des Autopiloten, zuletzt in der Folge', () => {
+    const read = parseTemplate(
+      'auto',
+      'repo',
+      '---\nentries:\n  - auto-bug-ticket\n  - auto-ticket\n  - ticket\ndefault: [auto-ticket]\n---\n\n/implement-ticket {{file}}\n'
+    )
+    expect(read).toMatchObject({
+      entries: ['ticket', 'auto-ticket', 'auto-bug-ticket'],
+      defaults: ['auto-ticket'],
+      prompt: '/implement-ticket {{file}}'
+    })
+    expect(serializeTemplate(read!)).toContain(
+      'entries:\n  - ticket\n  - auto-ticket\n  - auto-bug-ticket\ndefault:\n  - auto-ticket\n'
+    )
+  })
+
+  it('der Einstieg einer Ticket-Karte ist nie einer des Autopiloten', () => {
+    expect(ticketEntry({ type: 'task' })).toBe('ticket')
+    expect(ticketEntry({ type: 'bug' })).toBe('bug-ticket')
+    expect(ticketEntry({ type: 'research' })).toBe('ticket')
   })
 
   it('zählt den Standard einer verdeckten Repo-Vorlage nicht', () => {

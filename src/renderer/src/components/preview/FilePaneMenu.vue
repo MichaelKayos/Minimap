@@ -5,18 +5,24 @@ import { useMessages } from '../../composables/use-i18n'
 import { useEntryMenuStore } from '../../stores/entry-menu'
 import { fileMention } from '../../terminal/mention'
 import MovePaneDialog from '../frame/MovePaneDialog.vue'
+import MoveToTabMenu from '../frame/MoveToTabMenu.vue'
 import AppIcon from '../ui/AppIcon.vue'
 
 const props = defineProps<{ path: string; pane: PaneId }>()
+const emit = defineEmits<{ reload: [] }>()
 const t = useMessages()
 const menu = useEntryMenuStore()
 const button = useTemplateRef('button')
 const moving = ref(false)
+/** „In Tab verschieben …“ zeigt seine Ziele an ⋯ (app-rahmen/100). */
+const tabMoving = ref(false)
 
 function open(): void {
   menu.showEntryMenu(props.path, fileMention(props.path), false, {
     pane: props.pane,
-    movePane: () => (moving.value = true)
+    movePane: () => (moving.value = true),
+    moveToTab: () => (tabMoving.value = true),
+    reload: () => emit('reload')
   })
 }
 
@@ -30,13 +36,14 @@ function closeMove(): void {
   <button
     ref="button"
     type="button"
-    class="button more"
+    class="button quiet square more"
     :title="t.files.preview.more"
     :aria-label="t.files.preview.more"
     aria-haspopup="menu"
     @click="open"
   >
     <AppIcon name="more" />
+    <MoveToTabMenu v-if="tabMoving" :pane="pane" :anchor="button" @close="tabMoving = false" />
     <Teleport v-if="moving" to="body">
       <MovePaneDialog :pane="pane" @close="closeMove" />
     </Teleport>

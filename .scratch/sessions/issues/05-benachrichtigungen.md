@@ -14,7 +14,7 @@ Map: [Session-App](../specs/session-app-map.md)
 
 ## Question
 
-Soll die App Bescheid geben, wenn eine Session auf dich wartet, und wenn ja, wie? Der Status kommt laut [Technik festlegen](../../technik/issues/01-technik-festlegen.md) alle 2 Sekunden aus `claude agents --json`, ohne Hooks.
+Soll die App Bescheid geben, wenn eine Session auf dich wartet, und wenn ja, wie? Der Status kommt laut [Technik festlegen](../../architecture/issues/01-technik-festlegen.md) alle 2 Sekunden aus `claude agents --json`, ohne Hooks.
 
 Zu klären:
 - Welche Übergänge lösen etwas aus (wartet auf Erlaubnis, wartet auf Eingabe, beendet)?

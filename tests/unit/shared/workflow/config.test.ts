@@ -51,7 +51,7 @@ describe('normalizeConfig: kaputter Inhalt', () => {
       { epics: [{ id: 'a', title: 'A', description: 5 }, { id: 'b', title: 6 }, null, 'x'] },
       config
     )
-    expect(changed.epics).toEqual([{ id: 'a', title: 'A', description: '' }])
+    expect(changed.epics).toEqual([{ id: 'a', title: 'A', description: '', features: [] }])
   })
 })
 
@@ -207,8 +207,8 @@ describe('normalizeConfig: Epics (workflow-board/48)', () => {
       { id: 'welt_2', title: 'Welt' }
     ]
     expect(normalizeConfig({ epics }, config).epics).toEqual([
-      { id: 'farm-und-wirtschaft', title: 'Farm und Wirtschaft', description: 'Felder, Tiere, Handel.' },
-      { id: 'welt_2', title: 'Welt', description: '' }
+      { id: 'farm-und-wirtschaft', title: 'Farm und Wirtschaft', description: 'Felder, Tiere, Handel.', features: [] },
+      { id: 'welt_2', title: 'Welt', description: '', features: [] }
     ])
     expect(config.epics).toEqual([])
   })
@@ -240,15 +240,64 @@ describe('normalizeConfig: Epics (workflow-board/48)', () => {
     expect(normalizeConfig({ epics }, config).epics.at(-1)).toEqual({
       id: 'letztes',
       title: 'Letztes',
-      description: ''
+      description: '',
+      features: []
     })
   })
 
   it('nimmt ohne Liste die Vorgabe, eine leere Liste bleibt leer', () => {
-    const fallback = { ...config, epics: [{ id: 'a', title: 'A', description: '' }] }
+    const fallback = { ...config, epics: [{ id: 'a', title: 'A', description: '', features: [] }] }
     expect(normalizeConfig({ epics: 'keine Liste' }, fallback).epics).toEqual(fallback.epics)
     expect(normalizeConfig({}, fallback).epics).toEqual(fallback.epics)
     expect(normalizeConfig({ epics: [] }, fallback).epics).toEqual([])
+  })
+})
+
+describe('normalizeConfig: Prioritätslisten (workflow-board/60)', () => {
+  it('liest features je Epic und looseFeatures in ihrer Reihenfolge', () => {
+    const read = normalizeConfig(
+      { epics: [{ id: 'welt', title: 'Welt', features: ['karte', 'dorf'] }], looseFeatures: ['notizen', 'ideen'] },
+      config
+    )
+    expect(read.epics[0]!.features).toEqual(['karte', 'dorf'])
+    expect(read.looseFeatures).toEqual(['notizen', 'ideen'])
+    expect(config.looseFeatures).toEqual([])
+  })
+
+  it('lässt ungültige und doppelte Einträge weg; eine kaputte Liste ist leer, das Epic bleibt', () => {
+    const read = normalizeConfig(
+      {
+        epics: [
+          { id: 'welt', title: 'Welt', features: ['karte', 5, '', 'karte', null, 'dorf'] },
+          { id: 'farm', title: 'Farm', features: 'keine Liste' }
+        ],
+        looseFeatures: [{ id: 'x' }, 'ideen', 'ideen']
+      },
+      config
+    )
+    expect(read.epics.map(({ id, features }) => [id, features])).toEqual([
+      ['welt', ['karte', 'dorf']],
+      ['farm', []]
+    ])
+    expect(read.looseFeatures).toEqual(['ideen'])
+  })
+
+  it('nimmt ohne Liste looseFeatures die Vorgabe, eine leere Liste bleibt leer', () => {
+    const fallback = { ...config, looseFeatures: ['a'] }
+    expect(normalizeConfig({}, fallback).looseFeatures).toEqual(['a'])
+    expect(normalizeConfig({ looseFeatures: 'a' }, fallback).looseFeatures).toEqual(['a'])
+    expect(normalizeConfig({ looseFeatures: [] }, fallback).looseFeatures).toEqual([])
+  })
+
+  it('behält unbekannte Schlüssel eines Epics neben features, und features gilt als bekannt', () => {
+    const previous = {
+      epics: [{ id: 'welt', title: 'Welt', features: ['alt'], farbe: 'grün' }],
+      looseFeatures: ['alt'],
+      fremd: 1
+    }
+    const written = withUnknownKeys({ epics: [{ id: 'welt', title: 'Welt' }] }, previous)
+    // Eine geleerte Liste kommt nicht aus dem bisherigen Stand zurück.
+    expect(written).toEqual({ epics: [{ id: 'welt', title: 'Welt', farbe: 'grün' }], fremd: 1 })
   })
 })
 

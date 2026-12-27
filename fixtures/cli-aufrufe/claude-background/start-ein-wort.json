@@ -1,0 +1,13 @@
+[
+  {
+    "launcher": "run",
+    "args": [
+      "--bg",
+      "--name=-n",
+      "--",
+      "-mcp "
+    ],
+    "env": {},
+    "cwd": "/projekt"
+  }
+]

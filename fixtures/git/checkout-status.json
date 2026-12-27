@@ -76,8 +76,10 @@
   ],
   "versions": [
     { "output": "git version 2.48.1.windows.1\n", "suffices": true },
-    { "output": "git version 2.39.5 (Apple Git-154)\n", "suffices": true },
-    { "output": "git version 2.17.0\n", "suffices": true },
+    { "output": "git version 2.45.0\n", "suffices": true },
+    { "output": "git version 2.44.9\n", "suffices": false },
+    { "output": "git version 2.39.5 (Apple Git-154)\n", "suffices": false },
+    { "output": "git version 2.17.0\n", "suffices": false },
     { "output": "git version 2.16.4\n", "suffices": false },
     { "output": "git version 1.9.1\n", "suffices": false },
     { "output": "git version 3.0.0\n", "suffices": true },

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+/** Die Migration der Inbox von V1 auf V2. Den Einstieg gibt das Menü der Kopfzeile (app-rahmen/88, Entscheidung 13). */
 import { ref, computed } from 'vue'
 import type { MigrationResult } from '../../../../shared/agent-inbox/migration'
 import { useMessages } from '../../composables/use-i18n'
@@ -20,11 +21,13 @@ async function run(action: 'preview' | 'abort' | 'confirm') {
   result.value = await memory.migrate(action === 'preview' ? { action } : { action, token: token! })
   busy.value = false
 }
+defineExpose({ open: () => run('preview') })
 </script>
 <template>
-  <button class="button" data-preview-migration :disabled="busy" @click="run('preview')">{{ words.migrate }}</button>
-  <p v-if="result && 'reason' in result" role="alert">{{ words.errors[result.reason] }}</p>
-  <p v-else-if="result?.state === 'migrated'" role="status">{{ words.migrated }}</p>
+  <span v-if="result && 'reason' in result" class="migration-notice" role="alert">{{
+    words.errors[result.reason]
+  }}</span>
+  <span v-else-if="result?.state === 'migrated'" class="migration-notice" role="status">{{ words.migrated }}</span>
   <ModalDialog
     v-if="preview"
     class="modal-dialog migration"
@@ -60,6 +63,10 @@ async function run(action: 'preview' | 'abort' | 'confirm') {
   </ModalDialog>
 </template>
 <style scoped>
+.migration-notice {
+  color: var(--muted);
+  font-size: var(--text-m);
+}
 .migration {
   padding: 18px;
   width: min(460px, calc(100vw - 24px));

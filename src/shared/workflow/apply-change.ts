@@ -1,10 +1,11 @@
 /**
- * Was eine Änderung an einem Ticket bewirkt, als reine Funktion (technik/76).
+ * Was eine Änderung an einem Ticket bewirkt, als reine Funktion (architecture/42).
  * Der Hauptprozess (`main/workflow/write-ticket.ts`) fragt mit `factsNeeded`, welche
  * Fakten über die Umgebung eine Änderung braucht, holt sie, ruft
  * `applyTicketChange` und schreibt das Ergebnis. Fixtures je Art der Änderung
  * liegen unter `fixtures/workflow-changes/` im Wurzelordner.
  */
+import { reviewWrite, type ReviewChange } from './review-write'
 import type { Language } from '../i18n'
 import { canMove, closeRefusal, isArchived, isClosed, isOpenWork, moveRefusal } from './board'
 import { TICKET_ASSETS } from './images'
@@ -19,11 +20,12 @@ import {
   restoreTicket,
   reviveTicket,
   setCriterion,
+  setCriterionPlan,
   setField,
   sunsetTicket
 } from './markdown'
-import { ticketMarkdown } from './new-markdown'
-import type { Ticket, TicketChange, TicketImage, TicketWriteResult, WorkflowConfig } from './model'
+import { ticketMarkdown, type NewCriterion } from './new-markdown'
+import type { Ticket, BoardTicketChange, TicketImage, TicketWriteResult, WorkflowConfig } from './model'
 import { pathProblem, relativePath } from './paths'
 import { bugCriteria, fileHeadings, reviveNotes, screenshotAlts } from './prompt'
 
@@ -35,7 +37,11 @@ const MAX_REFERENCES = 200
  * Features und `revive` beim Wiederbeleben mit Zurücksetzen der Tickets
  * (`date`: der Tag für den Vermerk).
  */
-export type Change = TicketChange | { kind: 'wontfix'; note: string } | { kind: 'revive'; date: string }
+export type Change =
+  | BoardTicketChange
+  | ReviewChange
+  | { kind: 'wontfix'; note: string }
+  | { kind: 'revive'; date: string }
 
 type RefusalReason = Extract<TicketWriteResult, { kind: 'refused' }>['reason']
 
@@ -44,12 +50,14 @@ type Applied = { text: string } | { refused: RefusalReason }
 /**
  * Was eine Änderung über die Umgebung wissen muss. `reference`: der geprüfte
  * Pfad einer neuen Referenz, `null`, wenn er nach draußen zeigt.
- * `boardTickets`: alle Tickets des Boards. `featureSunset`: Ist das Feature
- * des Tickets eingestellt?
+ * `boardTickets`: alle Tickets des Boards, `boardDoneInMain` dazu
+ * `WorkflowSnapshot.doneInMain` für die Blocker (Q58). `featureSunset`: Ist
+ * das Feature des Tickets eingestellt?
  */
 export interface ChangeFacts {
   reference?: string | null | undefined
   boardTickets?: readonly Ticket[] | undefined
+  boardDoneInMain?: readonly string[] | undefined
   featureSunset?: boolean | undefined
 }
 
@@ -62,6 +70,8 @@ export function factsNeeded(change: Change): { reference?: string; board?: true;
   switch (change.kind) {
     case 'addReference':
       return pathProblem(change.path) ? {} : { reference: change.path }
+    case 'review':
+      return { board: true, sunset: true }
     case 'resolve':
       return { board: true }
     case 'status':
@@ -69,6 +79,7 @@ export function factsNeeded(change: Change): { reference?: string; board?: true;
     case 'addCriterion':
     case 'archive':
     case 'criterion':
+    case 'criterionPlan':
     case 'linkSession':
     case 'unlinkSession':
     case 'removeCriterion':
@@ -145,7 +156,8 @@ function resolveIfAllowed({ ticket, text, facts }: ChangeContext): Applied {
   const tickets = facts.boardTickets ?? []
   const refusal = closeRefusal(
     ticket,
-    tickets.map((one) => (one.path === ticket.path ? ticket : one))
+    tickets.map((one) => (one.path === ticket.path ? ticket : one)),
+    facts.boardDoneInMain ?? []
   )
   if (refusal) return { refused: refusal }
   return { text: resolveTicket(text, statusOf(ticket)) }
@@ -194,10 +206,13 @@ const changeHandlers: ChangeHandlers = {
   stage: (context, { stage }) => moveToStage(context, stage),
   criterion: ({ ticket, text }, change) =>
     withCriterion(ticket, change, (index) => setCriterion(text, index, change.checked)),
-  addCriterion: ({ text, language }, { label }) => ({
-    text: addCriterion(text, label, fileHeadings[language].criteria)
+  criterionPlan: ({ ticket, text }, change) =>
+    withCriterion(ticket, change, (index) => setCriterionPlan(text, index, change.plan)),
+  addCriterion: ({ text, language }, { label, plan }) => ({
+    text: addCriterion(text, label, fileHeadings[language].criteria, plan)
   }),
   removeCriterion: ({ ticket, text }, change) => withCriterion(ticket, change, (index) => removeCriterion(text, index)),
+  review: reviewWrite,
   resolve: resolveIfAllowed,
   reopen: ({ ticket, text }) => ({ text: isClosed(ticket) ? reopenTicket(text, ticket.resolvedFrom) : text }),
   addReference: (context, { path }) => addReference(context, path),
@@ -226,11 +241,12 @@ export function applyTicketChange(
 
 /** Was ein neues Ticket mitbringt. `bug`: die Angaben eines Bugs, je ein Abschnitt; `images` nur dazu. */
 export interface NewTicket {
-  feature: string
+  /** Der Ordnername; `null`: ohne Feature, dann im Feature „Ohne Feature“ (`ensureWithoutFeature`). */
+  feature: string | null
   title: string
   type: string
   description: string
-  criteria?: readonly string[] | undefined
+  criteria?: readonly NewCriterion[] | undefined
   bug?: { actual: string; expected: string; steps: string } | undefined
   images?: readonly TicketImage[] | undefined
 }

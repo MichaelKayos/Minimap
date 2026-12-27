@@ -1,0 +1,13 @@
+[
+  {
+    "launcher": "print",
+    "args": [
+      "-p"
+    ],
+    "env": {
+      "CLAUDE_CONFIG_DIR": "/konten/arbeit"
+    },
+    "stdin": "<prompt>",
+    "cwd": "/repo"
+  }
+]

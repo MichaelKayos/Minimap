@@ -1,0 +1,10 @@
+We are working on the epic "Konto". Read CLAUDE.md and docs/agents/issue-tracker.md first.
+
+Description: Alles rund ums Konto.
+
+These features belong to the epic, each with its tickets under <folder>/issues/:
+- Anmeldung: .scratch/anmeldung/spec.md
+
+A feature belongs to the epic through the line epic: "konto" in the frontmatter of its spec.md.
+
+Wait for my next message.

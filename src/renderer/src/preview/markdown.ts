@@ -1,57 +1,22 @@
 /**
  * Stellt Markdown dar. Der Inhalt ist nicht vertrauenswürdig: HTML darin
- * erscheint als Text, Bilder lädt die App nicht, und nur Adressen aus dem Netz
+ * erscheint als Text, Bilder bleiben inaktive Platzhalter, und nur Adressen aus dem Netz
  * bleiben Ziel eines Links. Mermaid-Blöcke werden zu Diagrammen.
  */
-import MarkdownIt from 'markdown-it'
-import { messagesFor, type Language } from '../../../shared/i18n'
-import type { FilesMessages } from '../../../shared/i18n/de/files'
-import { type Diagram, isDiagram, renderDiagram } from './diagram'
+import type MarkdownIt from 'markdown-it'
+import type { Token } from 'markdown-it'
+import { files as de } from '../../../shared/i18n/de/files'
+import { files as en } from '../../../shared/i18n/en/files'
+import type { Language } from '../../../shared/i18n/language'
+import { isDiagram, renderDiagram } from './diagram'
+import { documentHeader } from './document-header'
 import { renderProperties, splitFrontmatter } from './frontmatter'
 import { highlighterFor } from './highlight'
 import { languageOfAlias } from './language'
 import { lineDigits } from './line-count'
-
-const isWebAddress = (address: string): boolean => /^https?:\/\//i.test(address)
-
-const markdown = new MarkdownIt({ html: false })
-
-/** Was die Regeln beim Darstellen brauchen: die Texte der Oberfläche. */
-type RenderEnv = {
-  texts: FilesMessages['markdown']
-}
-
-markdown.renderer.rules['link_open'] = (tokens, index, options, _env, renderer) => {
-  const token = tokens[index]!
-  const target = String(token.attrGet('href') ?? '')
-  token.attrs = (token.attrs ?? []).filter(([name]) => name !== 'href' && name !== 'title')
-  if (isWebAddress(target)) token.attrPush(['href', target])
-  // Das wirkliche Ziel, nicht ein Titel aus der Datei.
-  token.attrPush(['title', target])
-  return renderer.renderToken(tokens, index, options)
-}
-
-markdown.renderer.rules['image'] = (tokens, index, options, env, renderer) => {
-  const { texts } = env as RenderEnv
-  const token = tokens[index]!
-  const alt = renderer.renderInlineAsText(token.children ?? [], options, env)
-  const source = String(token.attrGet('src') ?? '')
-  // Eingebettete Daten sind als Text nur lang.
-  const shown = source.startsWith('data:') ? texts.embedded : source
-  return `<span class="image-note" title="${markdown.utils.escapeHtml(shown)}">${texts.image(markdown.utils.escapeHtml(alt || shown))}</span>`
-}
-
-const defaultFence = markdown.renderer.rules['fence']!
-
-// Ein Diagramm erscheint als Bild. Kann Pele es nicht zeichnen, bleibt der Code
-// stehen, darunter der Grund.
-markdown.renderer.rules['fence'] = (tokens, index, options, env, renderer) => {
-  const diagram = (tokens[index]!.meta as { diagram?: Diagram } | null)?.diagram
-  if (diagram && 'svg' in diagram) return `<figure class="diagram">${diagram.svg}</figure>\n`
-  const code = defaultFence(tokens, index, options, env, renderer)
-  if (!diagram) return code
-  return `${code}<p class="diagram-error">${(env as RenderEnv).texts.diagramFailed(markdown.utils.escapeHtml(diagram.error))}</p>\n`
-}
+import { typesetter } from './markdown-math'
+import { isWebAddress, markdown, type RenderEnv } from './markdown-base'
+import { markBlocks } from './markdown-blocks'
 
 /** Die Sprache eines Code-Blocks: das erste Wort hinter dem Zaun. */
 const fenceLanguage = (info: string): string | undefined => languageOfAlias(info.trim().split(/\s+/)[0] ?? '')
@@ -59,47 +24,57 @@ const fenceLanguage = (info: string): string | undefined => languageOfAlias(info
 interface MarkdownOptions {
   /** Ein Kopf aus YAML am Anfang zeigt die Eigenschaften der Datei. */
   frontmatter?: boolean
+  deferDiagrams?: boolean
   /** Für Text, den die Darstellung selbst einfügt. Ohne Angabe Deutsch. */
   language?: Language
 }
 
-/** Nachrichten werden ohne Diagramme oder nachladende Syntaxhervorhebung dargestellt. */
-export function renderMessageMarkdown(source: string, language: Language): string {
-  return markdown.render(source, { texts: messagesFor(language).files.markdown } satisfies RenderEnv)
+/** Der erste reguläre Auftrag lädt die Erweiterungen. Gleichzeitige Aufträge teilen einen Parser. */
+function lazyDocumentParser() {
+  let loaded: Promise<InstanceType<typeof MarkdownIt>> | undefined
+  return () => (loaded ??= import('./markdown-extensions').then((module) => module.documentParser(markdown)))
 }
 
-/** Nur Überschriften auf erster Dokumentebene zählen, nie Zitate oder Codeblöcke. */
-export function handoffSections(source: string) {
-  const lines = source.split(/\r?\n/)
-  const tokens = markdown.parse(source, {})
-  const sections: { title: string; body: string }[] = []
-  let title = ''
-  let start = 0
-  function finish(end: number) {
-    const body = lines.slice(start, end).join('\n')
-    if (title || body.trim()) sections.push({ title, body })
-  }
-  for (const [index, token] of tokens.entries()) {
-    if (token.type !== 'heading_open' || token.tag !== 'h2' || token.level !== 0 || !token.map) continue
-    finish(token.map[0])
-    title = tokens[index + 1]?.content ?? ''
-    start = token.map[1]
-  }
-  finish(lines.length)
-  return sections
+const loadParser = lazyDocumentParser()
+
+/** Nur diese Texte statt des ganzen Katalogs: Der Arbeits-Thread lädt sonst alles mit (performance/09). */
+const markdownTexts: Record<Language, RenderEnv['texts']> = { de: de.markdown, en: en.markdown }
+
+export function renderMarkdownFile(source: string, language: Language, deferDiagrams = false) {
+  return renderDocument(source, { frontmatter: true, language, deferDiagrams }, true)
 }
 
 export async function renderMarkdown(source: string, options: MarkdownOptions = {}): Promise<string> {
-  const texts = messagesFor(options.language ?? 'de').files.markdown
+  return (await renderDocument(source, options, false)).html
+}
+
+async function renderDocument(source: string, options: MarkdownOptions, withBlocks: boolean) {
+  const texts = markdownTexts[options.language ?? 'de']
   const head = options.frontmatter ? splitFrontmatter(source) : undefined
-  if (!head) return renderBody(source, texts)
+  const body = head?.body ?? source
+  const parser = await loadParser()
+  const tokens = parser.parse(body, { texts } satisfies RenderEnv)
+  const blocks = withBlocks ? markBlocks(tokens, source, body, parser.utils.unescapeAll) : []
+  if (withBlocks) {
+    if (!source.trim()) {
+      return {
+        html: `<p class="empty-document">${texts.emptyDocument} <span class="empty-hint">${texts.emptyHint}</span></p>`,
+        blocks
+      }
+    }
+    const header = documentHeader(tokens, head, { escape: markdown.utils.escapeHtml, isWebAddress, texts })
+    const title = header.titleTokens.length ? await renderBody(header.titleTokens, texts) : ''
+    return { html: title + header.html + (await renderBody(tokens, texts, options.deferDiagrams)), blocks }
+  }
+  const html = await renderBody(tokens, texts)
+  if (!head) return { html, blocks }
   // Was die App nicht versteht, zeigt sie als YAML, statt es zu verlieren.
   const properties = head.properties
     ? head.properties.length
       ? renderProperties(head.properties, { escape: markdown.utils.escapeHtml, isWebAddress, texts })
       : ''
-    : await renderBody(yamlFence(head.yaml), texts)
-  return properties + (await renderBody(head.body, texts))
+    : await renderBody(markdown.parse(yamlFence(head.yaml), { texts }), texts)
+  return { html: properties + html, blocks }
 }
 
 /** Ein Code-Block, dessen Zaun länger ist als jede Folge von Backticks im Text. */
@@ -109,16 +84,15 @@ function yamlFence(yaml: string): string {
   return `${fence}yaml\n${yaml}\n${fence}\n`
 }
 
-async function renderBody(source: string, texts: RenderEnv['texts']): Promise<string> {
-  const env: RenderEnv = { texts }
-  const tokens = markdown.parse(source, env)
+async function renderBody(tokens: Token[], texts: RenderEnv['texts'], deferDiagrams = false): Promise<string> {
+  const env: RenderEnv = { texts, math: await typesetter(tokens) }
   // Die Sprachen laden nach, darstellen muss markdown-it in einem Zug. Ohne
   // bekannte Sprache bleibt der Code ohne Farben, ist aber in Zeilen geteilt.
   const highlighters = new Map<string, Awaited<ReturnType<typeof highlighterFor>>>()
   for (const token of tokens) {
-    if (token.type !== 'fence') continue
-    if (isDiagram(token.info)) {
-      const diagram = await renderDiagram(token.content)
+    if (token.type !== 'fence' && token.type !== 'code_block') continue
+    if (!deferDiagrams && isDiagram(token.info)) {
+      const diagram = await renderDiagram(token.content, token.meta?.['blockId'] !== undefined)
       token.meta = { ...token.meta, diagram }
       if ('svg' in diagram) continue
     }
@@ -127,10 +101,11 @@ async function renderBody(source: string, texts: RenderEnv['texts']): Promise<st
       highlighters.set(language, await highlighterFor(language || undefined))
     }
   }
-  return markdown.renderer.render(
+  const parser = await loadParser()
+  return parser.renderer.render(
     tokens,
     {
-      ...markdown.options,
+      ...parser.options,
       highlight: (code, info) => {
         // Leer heißt: markdown-it maskiert den Text selbst.
         if (!code) return ''

@@ -1,0 +1,32 @@
+[
+  {
+    "actionId": "proposal",
+    "action": "file",
+    "target": "patch-target.txt",
+    "status": "running",
+    "provenance": "proposal",
+    "diff": {
+      "base": "HEAD",
+      "coverage": "partial",
+      "text": "+ready"
+    }
+  },
+  {
+    "actionId": "command",
+    "action": "command",
+    "target": "npm test",
+    "status": "failed",
+    "provenance": "observed",
+    "output": {
+      "text": "sample",
+      "truncated": true
+    },
+    "exitCode": 7
+  },
+  {
+    "actionId": "declined",
+    "action": "command",
+    "status": "declined",
+    "provenance": "provider"
+  }
+]

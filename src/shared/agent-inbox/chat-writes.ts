@@ -1,12 +1,13 @@
 import * as v from 'valibot'
 import { schemaOf } from '../contract/define'
 import { FILE_REASONS, type Refused } from '../file-problem'
-import { inboxIdSchema, messageSchema, threadSchema } from './model'
+import { inboxIdSchema, messageSchema, prioritySchema, threadSchema } from './model'
 
 export const authoredMessageKinds = ['message', 'question', 'assignment', 'handoff'] as const
 const composeFields = {
   idempotencyKey: v.optional(inboxIdSchema),
   continuation: messageSchema.entries.continuation,
+  priority: v.optional(prioritySchema),
   body: messageSchema.entries.body,
   to: messageSchema.entries.to,
   kind: v.picklist(authoredMessageKinds),
@@ -50,6 +51,8 @@ const chatWriteReasonSchema = v.picklist([
   'unsafe-reference',
   'archived',
   'not-archived',
+  // Der Lauf, der fragte, ist zu Ende: Die Antwort käme bei niemandem an (agent-inbox/13).
+  'run-ended',
   'unavailable'
 ])
 type ChatWriteRefusal = Refused<v.InferOutput<typeof chatWriteReasonSchema>>

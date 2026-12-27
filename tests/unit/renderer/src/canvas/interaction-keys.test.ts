@@ -1,15 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { doubleClickAddsText, isTypingTarget, keyBelongsHere } from '@src/renderer/src/canvas/interaction'
-
-describe('isTypingTarget', () => {
-  it('erkennt Eingabefelder und bearbeitbare Elemente', () => {
-    for (const tag of ['INPUT', 'TEXTAREA', 'SELECT']) expect(isTypingTarget({ tagName: tag })).toBe(true)
-    expect(isTypingTarget({ tagName: 'DIV', isContentEditable: true })).toBe(true)
-    expect(isTypingTarget({ tagName: 'BUTTON' })).toBe(false)
-    expect(isTypingTarget(null)).toBe(false)
-    expect(isTypingTarget({})).toBe(false)
-  })
-})
+import { doubleClickAddsText, keyBelongsHere } from '@src/renderer/src/canvas/interaction'
 
 describe('keyBelongsHere', () => {
   const scope = document.createElement('div')

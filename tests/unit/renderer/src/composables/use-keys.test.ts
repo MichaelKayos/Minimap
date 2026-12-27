@@ -23,7 +23,13 @@ function inScope(run: () => void): void {
   scope.run(run)
 }
 
-const NAMES: Record<string, string> = { Left: 'ArrowLeft', Right: 'ArrowRight', Up: 'ArrowUp', Down: 'ArrowDown' }
+const NAMES: Record<string, string> = {
+  Left: 'ArrowLeft',
+  Right: 'ArrowRight',
+  Up: 'ArrowUp',
+  Down: 'ArrowDown',
+  Esc: 'Escape'
+}
 
 /** Das Ereignis, das die Taste aus dem Register auf diesem System schickt. */
 function pressOf(accelerator: string, target: EventTarget = document.body): KeyboardEvent {

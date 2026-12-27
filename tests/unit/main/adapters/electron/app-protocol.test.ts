@@ -22,7 +22,7 @@ const directives = (policy: string) =>
 const DEV_ONLY_DIFFERENCES: Record<string, string> = {}
 const fileOf = (url: string) => appFileOf(url, root, 'posix')
 
-describe('Schema app:// der Oberfläche (technik/181)', () => {
+describe('Schema app:// der Oberfläche (security/06)', () => {
   it('liefert Dateien aus dem Ordner der Oberfläche', () => {
     expect(fileOf('app://minimap/index.html')).toBe(posix.join(root, 'index.html'))
     expect(fileOf('app://minimap/assets/index-abc.js?v=1#x')).toBe(posix.join(root, 'assets/index-abc.js'))
@@ -73,5 +73,9 @@ describe('Schema app:// der Oberfläche (technik/181)', () => {
     // http/https nur, damit der Wächter im Hauptprozess einen Link sieht (`preview-frame-guard.ts`).
     expect(APP_CONTENT_SECURITY_POLICY).toContain('frame-src minimap-preview: http: https:')
     expect(APP_CONTENT_SECURITY_POLICY).toContain("default-src 'self'")
+  })
+
+  it('Skripte nur von der App und aus den Bündeln der Nutzer-Erweiterungen, ohne inline und eval (erweiterungen/10)', () => {
+    expect(directives(APP_CONTENT_SECURITY_POLICY)['script-src']).toBe("'self' minimap-extension:")
   })
 })

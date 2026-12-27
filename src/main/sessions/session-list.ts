@@ -8,8 +8,9 @@
  * ist, steht in `src/shared/sessions/session-list.ts`; hier bleibt das Lesen.
  * Den Stand des SDK hält session-inventory.ts.
  */
+import { DEFAULT_PROVIDER_ID } from '../../shared/agent-provider'
 import type { AbsolutePath, SessionId } from '../../shared/brands'
-import type { Session, SessionOverview } from '../../shared/session'
+import type { Session, SessionOverview, SessionOverviews } from '../../shared/session'
 import { continuationsAmong, continuedInFrom } from '../../shared/sessions/continuations'
 import {
   isArchived,
@@ -22,6 +23,7 @@ import {
 import { withStartedFrom, type StartCandidate, type StartedFromPairs } from '../../shared/sessions/started-from'
 import { inEnvironment, worktreeRootOf } from '../../shared/git/worktrees'
 import { pathPlatform } from '../adapters/platform'
+import { cwdMatches } from '../../shared/path-containment'
 import type { DesktopArchive, LocatedSession, TranscriptIndex, TranscriptSummary } from '../ports/claude-data'
 import type { ActivityWatch } from './activity'
 
@@ -34,9 +36,16 @@ export interface EnvironmentFolders {
   roots: readonly string[]
   /** Die entfernten Worktrees (worktree-management/11): Ihre Sessions gehören weiter dazu, als „Worktree entfernt“. */
   removed?: readonly string[]
-  /** Inbox-Sessions gehen weder als Inventar noch als Live-Status in die Ansicht ein. */
-  inboxSessionIds?: ReadonlySet<SessionId>
+  /** Sessions der Erweiterungen und native: weder als Inventar noch als Live-Status in der Ansicht. */
+  hiddenSessionIds?: ReadonlySet<SessionId>
 }
+
+/** Die Umgebung mit den Ordnern ihrer Worktrees, wie die Liste und `session.*` sie zuordnen. */
+export const environmentFolders = (
+  path: AbsolutePath,
+  rootsOf: (path: AbsolutePath) => readonly string[],
+  removedOf: (path: AbsolutePath) => readonly string[]
+): EnvironmentFolders => ({ path, roots: rootsOf(path), removed: removedOf(path) })
 
 /** Die Ordner, deren Sessions zur Umgebung gehören: die Worktrees und die entfernten. */
 const allRoots = ({ roots, removed = [] }: EnvironmentFolders): readonly string[] => [...roots, ...removed]
@@ -49,7 +58,7 @@ export const inRemoved = (cwd: string, { roots, removed = [] }: EnvironmentFolde
 
 /** Die Sessions im Ordner der Umgebung und ihren Worktrees, auch die laufenden ohne Transkript. */
 function sessionsInside(environment: EnvironmentFolders, all: LocatedSession[], activity: ActivityWatch) {
-  const hidden = environment.inboxSessionIds
+  const hidden = environment.hiddenSessionIds
   const background = activity.inBackground()
   return listedInside(
     environment.path,
@@ -60,6 +69,25 @@ function sessionsInside(environment: EnvironmentFolders, all: LocatedSession[], 
   )
 }
 
+/** Liegt der Arbeitsordner im Ordner der Umgebung, in einem ihrer Worktrees oder einem entfernten? */
+const cwdInside = (environment: EnvironmentFolders, cwd: string): boolean =>
+  inEnvironment(environment.path, cwd, allRoots(environment), pathPlatform)
+
+/**
+ * Die Umgebung zu einem Arbeitsordner, nach derselben Regel wie die Liste (session-ereignisse/01, `session.*`): von
+ * den Umgebungen, in deren Ordner oder Worktree er liegt, die mit dem tiefsten solchen Ordner, gleich in welcher
+ * Reihenfolge die Fenster offen sind. Ausgeblendete Sessions zählen hier nicht, es geht nur um den Ordner.
+ */
+export function environmentOfCwd(cwd: string, environments: readonly EnvironmentFolders[]): AbsolutePath | undefined {
+  let best: { path: AbsolutePath; folder: string } | undefined
+  for (const environment of environments) {
+    const folder = worktreeRootOf(cwd, [environment.path, ...allRoots(environment)], pathPlatform)
+    if (folder !== undefined && (!best || cwdMatches(best.folder, folder, pathPlatform)))
+      best = { path: environment.path, folder }
+  }
+  return best?.path
+}
+
 /** Steht die Session (mit Transkript oder nur laufend) im Ordner der Umgebung oder einem ihrer Worktrees? */
 export function isSessionInside(
   environment: EnvironmentFolders,
@@ -67,13 +95,12 @@ export function isSessionInside(
   all: LocatedSession[],
   activity: Pick<ActivityWatch, 'inBackground'>
 ): boolean {
-  if (environment.inboxSessionIds?.has(sessionId)) return false
-  const roots = allRoots(environment)
+  if (environment.hiddenSessionIds?.has(sessionId)) return false
   const recorded = all.filter((info) => info.sessionId === sessionId)
   // Ein vorhandenes Transkript hat auch dann Vorrang, wenn sein Ordner außerhalb liegt.
-  if (recorded.length) return recorded.some(({ cwd }) => inEnvironment(environment.path, cwd, roots, pathPlatform))
+  if (recorded.length) return recorded.some(({ cwd }) => cwdInside(environment, cwd))
   const background = activity.inBackground().filter(([id]) => id === sessionId)
-  return listedInside(environment.path, [], background, pathPlatform, roots).length > 0
+  return listedInside(environment.path, [], background, pathPlatform, allRoots(environment)).length > 0
 }
 
 /**
@@ -113,7 +140,7 @@ async function currentSessions(
 ): Promise<CurrentSessions> {
   const inside = sessionsInside(environment, all, activity)
   const shown = inside.map((info) => info.sessionId)
-  const visible = (id: SessionId): boolean => !environment.inboxSessionIds?.has(id)
+  const visible = (id: SessionId): boolean => !environment.hiddenSessionIds?.has(id)
   const neighbours = transcripts.neighboursOf(shown).filter(visible)
   /** Nach der kurzen ID eines Jobs die Sessions, unter denen er lief. */
   const jobRounds = new Map<string, SessionId[]>()
@@ -164,6 +191,16 @@ export async function overviewOf(
   return overviewFrom(inside.map((info) => activity.activityOf(info.sessionId).status))
 }
 
+/** Die Übersicht je Umgebung, nach ihrem Pfad. */
+export async function overviewsOf(
+  environments: readonly { path: AbsolutePath }[],
+  foldersOf: (path: AbsolutePath) => Promise<EnvironmentFolders>,
+  ...stand: [LocatedSession[], TranscriptIndex, DesktopArchive, ActivityWatch]
+): Promise<SessionOverviews> {
+  const read = environments.map(async ({ path }) => [path, await overviewOf(await foldersOf(path), ...stand)] as const)
+  return Object.fromEntries(await Promise.all(read))
+}
+
 /** Was eine Kachel aus den Transkripten unter allen IDs der Session zeigt (`summaryAcrossIds`). */
 async function summaryOfIds(
   ids: SessionId[],
@@ -208,6 +245,7 @@ export async function sessionsOf(
       const live = activity.activityOf(info.sessionId)
       return {
         id: info.sessionId,
+        providerId: info.providerId ?? DEFAULT_PROVIDER_ID,
         cwd: info.cwd,
         worktree: worktreeRootOf(info.cwd, environment.roots, pathPlatform),
         worktreeRemoved: inRemoved(info.cwd, environment),

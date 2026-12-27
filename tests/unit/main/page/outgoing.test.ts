@@ -4,7 +4,7 @@ import { checkOutgoing, outgoingCheckOf } from '@src/main/page/outgoing'
 
 const wrong = '300' as unknown
 
-describe('Art der Prüfung je Build (technik/171)', () => {
+describe('Art der Prüfung je Build (testing/29)', () => {
   it('wirft in Vitest, protokolliert im Entwicklungs- und E2E-Build, prüft im ausgelieferten nicht', () => {
     expect(outgoingCheckOf({ MODE: 'test', DEV: true })).toBe('throw')
     expect(outgoingCheckOf({ MODE: 'development', DEV: true })).toBe('log')

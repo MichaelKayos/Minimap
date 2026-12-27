@@ -1,0 +1,140 @@
+{
+  "id": "wf-sequenz",
+  "name": "Änderung prüfen",
+  "version": "3",
+  "settings": {
+    "description": "Prüft eine Änderung: Plan, Review und Feinschliff.",
+    "startFields": [
+      {
+        "name": "ticket",
+        "type": "file",
+        "required": true
+      },
+      {
+        "name": "tiefe",
+        "type": "number",
+        "default": 2
+      }
+    ],
+    "rights": "edit",
+    "isolation": "worktree",
+    "budget": {
+      "cost": 5,
+      "tokens": 100000
+    },
+    "model": "sonnet"
+  },
+  "nodes": [
+    {
+      "id": "s",
+      "kind": "start",
+      "x": 0,
+      "y": 0,
+      "width": 100,
+      "height": 60
+    },
+    {
+      "id": "plan",
+      "kind": "prompt",
+      "x": 0,
+      "y": 0,
+      "width": 100,
+      "height": 60,
+      "name": "Plan schreiben",
+      "settings": {
+        "completion": "confirmation",
+        "prompt": "Lies das Ticket {{start.ticket}} und schreib einen Plan.",
+        "model": "opus",
+        "effort": "high",
+        "skill": "tdd",
+        "file": "docs/architecture.md",
+        "outputs": [
+          {
+            "name": "plan",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "review",
+      "kind": "agent",
+      "x": 0,
+      "y": 0,
+      "width": 100,
+      "height": 60,
+      "name": "Review",
+      "settings": {
+        "completion": "result",
+        "prompt": "Prüfe den Plan.",
+        "rights": "read-only",
+        "isolation": "worktree",
+        "budget": {
+          "tokens": 20000
+        },
+        "inputs": [
+          {
+            "name": "plan",
+            "type": "string",
+            "binding": "plan.plan"
+          }
+        ]
+      },
+      "agentId": "agent:reviewer"
+    },
+    {
+      "id": "polish",
+      "kind": "prompt",
+      "x": 0,
+      "y": 0,
+      "width": 100,
+      "height": 60,
+      "settings": {
+        "completion": "confirmation",
+        "prompt": "Glätte den Text."
+      },
+      "laneId": "team"
+    },
+    {
+      "id": "e",
+      "kind": "end",
+      "x": 0,
+      "y": 0,
+      "width": 100,
+      "height": 60
+    }
+  ],
+  "lanes": [
+    {
+      "id": "team",
+      "name": "Team",
+      "x": 0,
+      "y": 0,
+      "width": 100,
+      "height": 60,
+      "suggestedAgentId": "agent:schreiber"
+    }
+  ],
+  "flows": [
+    {
+      "id": "f0",
+      "sourceId": "s",
+      "targetId": "plan"
+    },
+    {
+      "id": "f1",
+      "sourceId": "plan",
+      "targetId": "review"
+    },
+    {
+      "id": "f2",
+      "sourceId": "review",
+      "targetId": "polish"
+    },
+    {
+      "id": "f3",
+      "sourceId": "polish",
+      "targetId": "e"
+    }
+  ]
+}

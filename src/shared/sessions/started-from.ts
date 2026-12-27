@@ -1,5 +1,5 @@
 /**
- * „Gestartet aus“, der reine Teil (technik/78): welche Session eine andere mit
+ * „Gestartet aus“, der reine Teil (architecture/44): welche Session eine andere mit
  * `claude --bg` gestartet hat, aus dem, was die Transkripte nennen. Das
  * Transkript der startenden Session nennt die ersten acht Ziffern der ID der
  * gestarteten (`backgrounded · b2818665`). Lesen, Speichern und die Suche im

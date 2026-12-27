@@ -9,6 +9,8 @@ import {
   worktreeField,
   type WorktreeChoice
 } from '../../sessions/worktree-choice'
+import { useWorkflowStateStore } from '../../stores/workflow-state'
+import { useSessionsStore } from '../../stores/sessions'
 import { useWorktreesStore } from '../../stores/worktrees'
 
 /**
@@ -23,7 +25,11 @@ const props = defineProps<{ info: WorktreeForm | undefined }>()
 
 const t = useMessages()
 const worktrees = useWorktreesStore()
-const field = computed(() => worktreeField(props.info, worktrees.worktrees))
+const workflow = useWorkflowStateStore()
+const sessions = useSessionsStore()
+const field = computed(() =>
+  worktreeField(props.info, worktrees.worktrees, workflow.ticketProgressOf, sessions.sessions ?? [])
+)
 const warnDirty = computed(() => dirtyWarning(worktreeChoice.value, props.info))
 const newWorktree = computed(() => (worktreeChoice.value === NEW_WORKTREE ? props.info?.names : undefined))
 </script>
@@ -39,7 +45,7 @@ const newWorktree = computed(() => (worktreeChoice.value === NEW_WORKTREE ? prop
     >
       <option v-if="field.unavailable" :value="NO_WORKTREE">{{ field.unavailable }}</option>
       <template v-else>
-        <option :value="NO_WORKTREE">{{ t.sessionDialogs.newSession.worktree.none }}</option>
+        <option :value="NO_WORKTREE">{{ field.none }}</option>
         <option :value="NEW_WORKTREE" :disabled="!field.canCreate">
           {{ t.sessionDialogs.newSession.worktree.new }}
         </option>

@@ -1,0 +1,20 @@
+Role:
+Arbeite an der gestellten Frage.
+
+Vorlage: Antworte knapp.
+
+Allowed recipients: human:owner, agent:architekt, agent:tester, agent:pruefer
+
+Assignment from human:owner:
+Prüfe die Anmeldung.
+References: .scratch/anmeldung/issues/01-login.md, konto
+
+History:
+human:owner
+Erste Frage.
+
+agent:architekt
+Ich sehe nach.
+
+human:owner
+Prüfe die Anmeldung.

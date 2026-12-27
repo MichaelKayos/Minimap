@@ -1,9 +1,8 @@
 <script setup lang="ts">
-/** Der Kopf der Seite eines Epics: der Weg zurück, Titel, Beschreibung, Stand und die Aktionen. */
+/** Der Kopf der Seite eines Epics: Titel, Beschreibung, Stand und die Aktionen; zurück geht über die Kopfzeile der Seitenleiste (app-rahmen/66). */
 import type { EpicCard } from '../../../../shared/workflow/backlog'
 import { useMessages } from '../../composables/use-i18n'
 import { useWorkflowDialogsStore } from '../../stores/workflow-dialogs'
-import { useWorkflowNavigationStore } from '../../stores/workflow-navigation'
 import { useWorkflowStateStore } from '../../stores/workflow-state'
 import AppIcon from '../ui/AppIcon.vue'
 import EpicChips from './EpicChips.vue'
@@ -12,7 +11,6 @@ import EpicStand from './EpicStand.vue'
 defineProps<{ card: EpicCard; configureTitle: string | undefined }>()
 
 const board = useWorkflowStateStore()
-const navigation = useWorkflowNavigationStore()
 const workflowDialogs = useWorkflowDialogsStore()
 const t = useMessages()
 
@@ -30,14 +28,6 @@ function assignInto(id: string): void {
 
 <template>
   <header>
-    <button
-      type="button"
-      class="button quiet back back-link"
-      :title="t.workflow.board.backTitle"
-      @click="navigation.showFeatures()"
-    >
-      <AppIcon name="back" /> {{ t.workflow.board.back }}
-    </button>
     <div class="title-row">
       <div class="heading">
         <div class="name-line">

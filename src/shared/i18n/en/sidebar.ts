@@ -1,5 +1,6 @@
 import type { SidebarMessages } from '../de/sidebar'
 import { branchKept, removalFailed } from './worktree-removal'
+import { pageContext } from './page-context'
 
 const removalLabels = {
   folder: 'Folder',
@@ -22,6 +23,8 @@ const heldFailed = {
 export const sidebar: SidebarMessages = {
   label: 'Sidebar',
   rightLabel: 'Right sidebar',
+  rightDraft: 'Draft',
+  rightLabelDraft: 'Right sidebar · draft present',
   toRightSidebar: 'Move to right sidebar',
   inRightSidebar: 'In right sidebar',
   toWorkspace: 'Move to workspace',
@@ -29,6 +32,7 @@ export const sidebar: SidebarMessages = {
   dropWorkspace: 'Drop in workspace',
   clearRightSidebar: 'Clear right sidebar',
   dropRightSidebar: 'Drop in right sidebar',
+  pageContext,
   emptyActions: {
     label: 'Open in right sidebar',
     runningSession: 'Open running session',
@@ -36,11 +40,44 @@ export const sidebar: SidebarMessages = {
     noSessions: 'No running sessions available.',
     noTerminals: 'No terminals available.'
   },
-  tabs: { sessions: 'Work', explorer: 'Files', worktrees: 'Worktrees' },
+  /** Das Ribbon links der Seitenleiste (app-rahmen/65): Bereiche, Einstellungen, Ein- und Ausklappen. */
+  ribbon: {
+    warning: 'Review',
+    imports: 'Import & Sync',
+    label: 'Areas',
+    areaLabel: (name: string, count: string) => `${name}, ${count}`,
+    mapGap: 'No function in the product model is linked to this item yet.',
+    mapBack: 'Back to project map',
+    mapFeatures: 'Features on the map',
+    mapDays: 'History in days',
+    mapAll: 'Use 0 for the entire history.',
+    mapEmpty: 'No features in this project.',
+    mapUnavailable: 'This item is no longer available.',
+    areas: {
+      workspace: 'Workspace',
+      sessions: 'Sessions',
+      features: 'Feature Backlog',
+      workflows: 'Workflows',
+      explorer: 'Files',
+      workContexts: 'Work Contexts',
+      projectMap: 'Project map'
+    },
+    settings: 'Settings',
+    expand: 'Expand bar',
+    collapse: 'Collapse bar',
+    menu: {
+      label: 'Customize bar',
+      hide: 'Hide',
+      up: 'Move up',
+      down: 'Move down',
+      show: (name) => `Show ${name}`,
+      reset: 'Reset'
+    },
+    features: (count) => (count === 1 ? '1 feature' : `${count} features`)
+  },
   sessions: 'Sessions',
   worktreeList: {
     label: 'Worktrees',
-    count: (count) => (count === 1 ? '1 worktree' : `${count} worktrees`),
     mainFolder: 'Main folder',
     mainLabel: (branch, sessions) =>
       `Main folder${branch ? `, ${branch}` : ''}, ${sessions === 1 ? '1 session' : `${sessions} sessions`}`,
@@ -51,11 +88,13 @@ export const sidebar: SidebarMessages = {
     more: (count) => `+${count}`,
     moreLabel: (count) => (count === 1 ? '1 more session' : `${count} more sessions`),
     actions: (name) => `Actions for ${name}`,
-    cleanUp: 'Clean up',
     held: {
       sessions: (count) => (count === 1 ? '1 session running' : `${count} sessions running`),
       terminals: (count) => (count === 1 ? '1 terminal open' : `${count} terminals open`)
     },
+    tools: 'Tools',
+    trail: 'Way back',
+    stepChanged: (name, step) => `${name}: ${step ?? 'no step'}`,
     menu: {
       openFolder: { darwin: 'Open in Finder', win32: 'Open in Explorer', linux: 'Open in file manager' },
       openTerminal: 'Open in terminal',
@@ -142,10 +181,22 @@ export const sidebar: SidebarMessages = {
       }
     }
   },
+  /** Die Listen unter Workspace und Feature Backlog (app-rahmen/70); leer ohne Hinweissatz. */
+  lists: {
+    workspaces: 'Workspaces',
+    unsaved: 'unsaved',
+    panes: 'Panes of the layout',
+    noPanes: 'No panes',
+    features: 'Features',
+    noFeatures: 'No features',
+    tickets: (count: number) => (count === 1 ? '1 ticket' : `${count} tickets`)
+  },
+  /** Die Kopfzeile je Bereich (app-rahmen/66): Mit offenem Eintrag führt der Name zurück zur Übersicht. */
+  heading: {
+    backTo: (area: string) => `Back to ${area}`
+  },
   nav: {
-    label: 'Views',
     allSessions: 'All sessions',
-    features: 'Feature Backlog',
     newSessionWithOptions: 'New session with options …',
     newFeature: 'New feature …'
   },
@@ -163,6 +214,7 @@ export const sidebar: SidebarMessages = {
   subagents: (count) => (count === 1 ? '1 subagent' : `${count} subagents`),
   /** After the title of a session that already stands in a pane of the arrangement (app-rahmen/39). */
   inField: 'in a pane',
+  place: (feature: string, ticket?: string) => (ticket ? `${feature} › ${ticket}` : feature),
   archiving: 'archiving …',
   resuming: 'resuming …',
   cannotOpen: 'Can’t open: Minimap doesn’t know yet where the session runs.',
@@ -174,6 +226,7 @@ export const sidebar: SidebarMessages = {
     beside: 'Open beside',
     rename: 'Rename …',
     archive: 'Archive',
+    unarchive: 'Restore',
     archiveAll: (count) => (count === 1 ? 'Archive 1 session' : `Archive all ${count}`),
     openTicket: 'Open ticket',
     link: 'Link …',

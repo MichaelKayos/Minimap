@@ -4,12 +4,14 @@
  * Ereignisse wie `focus`, `close`, `closed` oder `destroyed` löst der Test mit
  * `emit` aus. `destroy()` ahmt nach, wie Electron ein Fenster beendet.
  *
- * Wo `BrowserWindow` oder `WebContents` erwartet wird, gibt `asWindow` und
- * `asContents` das Fake mit dem richtigen Typ weiter.
+ * Wo `BrowserWindow` erwartet wird, gibt `asWindow` das Fake mit dem richtigen
+ * Typ weiter. Wo die Seite eines Fensters als Verbindung erwartet wird, gibt
+ * `asContents` die Hülle des Adapters um das Fake (architecture/112).
  */
 import { EventEmitter } from 'node:events'
-import type { BrowserWindow, Rectangle, WebContents } from 'electron'
+import type { BrowserWindow, Rectangle } from 'electron'
 import { vi } from 'vitest'
+import { pageOf, type ElectronPage, type PageContents } from '@src/main/adapters/electron/window-connection'
 
 export interface FakeWebContents extends EventEmitter {
   id: number
@@ -39,6 +41,8 @@ export interface FakeWindow extends EventEmitter {
   focused: boolean
   maximized: boolean
   destroyed: boolean
+  /** Sichtbar, bis `hide` es verbirgt; `show` zeigt es wieder. */
+  visible: boolean
   isDestroyed(): boolean
   isFocused(): boolean
   isMaximized(): boolean
@@ -50,6 +54,10 @@ export interface FakeWindow extends EventEmitter {
   /** Wie Electron: setzt den Fokus und meldet `focus`. */
   focus: ReturnType<typeof vi.fn<() => void>>
   show: ReturnType<typeof vi.fn<() => void>>
+  hide: ReturnType<typeof vi.fn<() => void>>
+  isVisible(): boolean
+  isFullScreen(): boolean
+  setFullScreen: ReturnType<typeof vi.fn<(flag: boolean) => void>>
   /** Wie Electron: meldet `close`, dann `closed`, und das Fenster ist zerstört. */
   close: ReturnType<typeof vi.fn<() => void>>
   /** Zerstört das Fenster ohne `close`. */
@@ -104,6 +112,7 @@ export function createFakeWindow(
     focused: false,
     maximized: false,
     destroyed: false,
+    visible: true,
     ...fields,
     bounds,
     normalBounds: fields.normalBounds ?? bounds,
@@ -123,7 +132,16 @@ export function createFakeWindow(
       window.focused = true
       window.emit('focus')
     }),
-    show: vi.fn(),
+    show: vi.fn(() => {
+      window.visible = true
+    }),
+    hide: vi.fn(() => {
+      window.visible = false
+      window.focused = false
+    }),
+    isVisible: () => window.visible,
+    isFullScreen: () => false,
+    setFullScreen: vi.fn(),
     close: vi.fn(() => {
       window.emit('close')
       window.destroy()
@@ -145,5 +163,5 @@ export function createFakeWindow(
 /** Das Fake dort, wo ein `BrowserWindow` erwartet wird. */
 export const asWindow = (window: FakeWindow): BrowserWindow => window as unknown as BrowserWindow
 
-/** Das Fake dort, wo ein `WebContents` erwartet wird. */
-export const asContents = (contents: FakeWebContents): WebContents => contents as unknown as WebContents
+/** Das Fake als Verbindung des Fensters, wie der Adapter sie aus `WebContents` macht (architecture/112). */
+export const asContents = (contents: FakeWebContents): ElectronPage => pageOf(contents as unknown as PageContents)

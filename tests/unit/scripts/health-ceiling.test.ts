@@ -1,4 +1,4 @@
-// Der Deckel für Komplexität und CRAP (codebase-quality/62): das Urteil mit erfundenen Zahlen, ohne fallow.
+// Der Deckel für Komplexität und CRAP (quality/25): das Urteil mit erfundenen Zahlen, ohne fallow.
 import { describe, expect, it } from 'vitest'
 import { judgeHealth } from '../../../scripts/lib/health-ceiling.mjs'
 

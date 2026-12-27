@@ -4,7 +4,9 @@
  */
 import * as v from 'valibot'
 import { none, request, schemaOf } from './define'
-import { terminalText } from './values'
+import { PREVIEW_IMAGE_BYTES } from '../explorer'
+import { sniffImageType } from '../workflow/images'
+import { bytes, terminalText } from './values'
 
 /**
  * Was Strg+V im Terminal einfügt. Ein Bild liest Claude Code selbst
@@ -26,6 +28,14 @@ const clipboardPaste = schemaOf<ClipboardPaste>()(
 )
 
 export const clipboard = {
+  writeImage: request('clipboard.write-image', {
+    in: v.pipe(
+      bytes,
+      v.check((data) => data.byteLength <= PREVIEW_IMAGE_BYTES && sniffImageType(data) === 'image/png')
+    ),
+    out: v.object({ ok: v.boolean() }),
+    reads: true
+  }),
   readText: request('clipboard.read-text', { in: none, out: v.string(), reads: true }),
   readPaste: request('clipboard.read-paste', { in: none, out: clipboardPaste, reads: true }),
   /** `ok`: Es steht in der Zwischenablage. Ohne Fokus oder bei einem Fehler des Systems ist es `false`. */

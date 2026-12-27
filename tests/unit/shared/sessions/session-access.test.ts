@@ -9,6 +9,7 @@ import {
   type SessionAccess
 } from '@src/shared/sessions/session-access'
 import { isChanging, writersOf } from '@src/shared/sessions/session-access-queries'
+import { wid } from '@tests/fakes/connection'
 import { sid } from '@tests/fakes/session-id'
 import type { SessionId } from '@src/shared/brands'
 
@@ -61,7 +62,7 @@ describe('Beenden während der letzten Prüfung (sessions/61)', () => {
     const sessionId = sid('beenden')
     const attachId = attachIdFrom('kurz')!
     const events: AccessEvent[] = [
-      { type: 'attach-begin', attempt: 1, sessionId, owner: 1 },
+      { type: 'attach-begin', attempt: 1, sessionId, owner: wid(1) },
       { type: 'looked-up', attempt: 1, generation: 1, attachId },
       { type: 'stop-begin', sessionId }
     ]
@@ -72,7 +73,7 @@ describe('Beenden während der letzten Prüfung (sessions/61)', () => {
 
 describe('Abfragen', () => {
   it('nennt eine Session im Wandel, solange sie fortgesetzt oder beendet wird', () => {
-    const resuming = nextAccess(noAccess, { type: 'resume-begin', resume: 1, sessionId: sid('s'), owner: 1 }).state
+    const resuming = nextAccess(noAccess, { type: 'resume-begin', resume: 1, sessionId: sid('s'), owner: wid(1) }).state
     expect(isChanging(resuming, sid('s'))).toBe(true)
     const stopping = nextAccess(noAccess, { type: 'stop-begin', sessionId: sid('s') }).state
     expect(isChanging(stopping, sid('s'))).toBe(true)
@@ -100,12 +101,12 @@ describe('nach /clear: Die Reihenfolge von terminal.detach und terminal.attach s
   /** Der Wechsel aus dem Hauptprozess, dann das Anhängen der neuen ID (`terminal.attach`) bis zur Prüfung. */
   const rest: AccessEvent[] = [
     terminal({ type: 'cleared', sessionId: sid('alt'), movedTo: sid('neu') }),
-    { type: 'attach-begin', attempt: 1, sessionId: sid('neu'), owner: 1, environment: '/u' },
+    { type: 'attach-begin', attempt: 1, sessionId: sid('neu'), owner: wid(1), environment: '/u' },
     { type: 'looked-up', attempt: 1, generation: 1, attachId: attachIdFrom('k')! },
     { type: 'checked', attempt: 1, generation: 1 }
   ]
   /** Die Kachel der alten ID baut ab (`terminal.detach`). */
-  const detach = terminal({ type: 'detach', sessionId: sid('alt'), owner: 1, movedTo: sid('neu') })
+  const detach = terminal({ type: 'detach', sessionId: sid('alt'), owner: wid(1), movedTo: sid('neu') })
 
   /** Was der Hauptprozess auf `ready` sofort tut: die PTY der neuen ID starten. */
   const onReady = (effect: AccessEffect): AccessEvent[] =>
@@ -144,7 +145,7 @@ describe('nach /clear: Die Reihenfolge von terminal.detach und terminal.attach s
 
   it.each(rest.map((_, at) => at).concat(rest.length))('die Kachel meldet sich nach %i weiteren Ereignissen', (at) => {
     const opened = [
-      terminal({ type: 'attach', sessionId: sid('alt'), attachId: attachIdFrom('k')!, owner: 1, size }),
+      terminal({ type: 'attach', sessionId: sid('alt'), attachId: attachIdFrom('k')!, owner: wid(1), size }),
       terminal({ type: 'started', pty: 1 })
     ]
     const { state, effects } = run([...opened, ...rest.slice(0, at), detach, ...rest.slice(at)])

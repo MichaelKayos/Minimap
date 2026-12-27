@@ -1,4 +1,5 @@
-import { fileWatcher } from '../adapters/chokidar/file-watcher'
+import { jsonInbox } from '../adapters/app-data/inbox-profile'
+import { fileWatcher, realPathOf } from '../adapters/chokidar/file-watcher'
 import { managedInboxTools } from '../../shared/agent-provider'
 import {
   createInboxAccess,
@@ -9,6 +10,8 @@ import {
   inboxMcpTools
 } from '../agent-inbox'
 import { createAppData } from '../adapters/app-data'
+// Direkt, nicht über den Einstieg des Ordners: Das Bündel der stdio-Inbox zieht sonst die Umgebungen mit.
+import { createWatchHubs } from '../environment/watch-hub'
 import { inboxHost } from '../adapters/app-data/inbox-host'
 import { clientIdentity, provisionInboxIdentity } from '../adapters/app-data/inbox-identity'
 import { environmentFiles as files } from '../adapters/node-files/text-files'
@@ -16,12 +19,14 @@ import { nodeGitFiles as gitFiles } from '../adapters/node-files/git-files'
 import { platform } from '../adapters/platform'
 import { serveInbox } from '../adapters/inbox-stdio/transport'
 import { readLaunch, standaloneGit } from '../adapters/inbox-stdio/launch'
+import { standaloneGitInbox } from '../ipc/plugins/git-inbox'
 
 export async function runInboxStdio(): Promise<boolean> {
   const launch = await readLaunch(platform.id)
   if (!launch) return false
   const { file, root, client, turn } = launch
-  const { listWorktrees, trackedInbox } = standaloneGit(platform.id)
+  // Dieselbe Gruppe `inbox` des Ports `Git` wie in der App, über ein eigenes `git` (architecture/134).
+  const { listWorktrees, trackedInbox } = standaloneGitInbox(standaloneGit(platform.id))
   const coordinator = createInboxCoordinator({
     host: inboxHost(file),
     desktop: false,
@@ -32,10 +37,19 @@ export async function runInboxStdio(): Promise<boolean> {
     writer: createInboxThreadWriter(files)
   })
   try {
-    const data = createAppData(file)
+    const data = jsonInbox(createAppData(file))
     const access = createInboxAccess(data, coordinator)
     const claims = createInboxClaims(coordinator)
-    coordinator.onCommand(createInboxMcp({ coordinator, access, claims, files, data, watcher: fileWatcher }).handle)
+    coordinator.onCommand(
+      createInboxMcp({
+        coordinator,
+        access,
+        claims,
+        files,
+        data,
+        watcher: createWatchHubs({ watcher: fileWatcher, realpath: realPathOf })
+      }).handle
+    )
     const resolved = await coordinator.resolve(root)
     if ('reason' in resolved) return false
     const { id } = resolved.value

@@ -1,0 +1,11 @@
+{
+  "id": "mit-aktivierung",
+  "name": "Mit Aktivierung",
+  "version": "0.1.0",
+  "minAppVersion": "0.1.0",
+  "main": "dist/main.js",
+  "uses": ["zaehler"],
+  "events": { "gezaehlt": { "title": "gezaehlt", "payload": {} } },
+  "activation": { "events": ["ticket.moved", "ext.zaehler.gezaehlt", "ext.mit-aktivierung.gezaehlt"] },
+  "messages": { "en": { "gezaehlt": "Counted" } }
+}

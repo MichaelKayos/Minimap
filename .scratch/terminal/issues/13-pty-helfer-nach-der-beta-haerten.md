@@ -12,7 +12,7 @@
 6. **Liste je Helfer** (B8): Die Zuordnung der Terminals gehört zur Instanz des Helfers.
 7. **Rückfall** (B10): Auch `OpenConsole.exe` prüfen. Den Rückfall einmal echt auslösen (DLL im Paket umbenennen).
 
-**Blocked by:** technik/24
+**Blocked by:** quality/04
 
 **Status:** resolved
 

@@ -2,20 +2,26 @@ node_modules
 out/
 out-e2e/
 out-e2e-real/
+out-e2e-impact/
 dist/
+# Bündel der Fixtures gehören ins Repository (erweiterungen/10, 11)
+!fixtures/**/dist/
 artifacts/
 # Von npm test erzeugt (Vitest-Coverage für fallow)
 coverage/
+# Blob-Berichte der Teile aus npm run test:shard (testarchitektur/72)
+.vitest/
 .DS_Store
 *.tsbuildinfo
+.tsbuildinfo/
+.fallow/
 
 # Geheimnisse und lokale Einstellungen
 .env
 .env.*
 .claude/settings.local.json
 
-# Protokolle
-*.log
+# Protokolle gehören nach artifacts/logs/ (ENVIRONMENT.md). Bewusst kein *.log: Ein verirrtes soll in git status auffallen.
 
 # Von scripts/package/licenses.mjs erzeugt
 build/licenses/

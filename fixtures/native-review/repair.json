@@ -1,0 +1,12 @@
+{
+ "entry":"src/login.ts",
+ "base":"e9c2a3",
+ "version":"c85da9",
+ "before":"// local edit\nexport function authenticated(active: boolean) {\n  return !active\n}\n",
+ "after":"// local edit\nexport function authenticated(active: boolean) {\n  return active\n}\n",
+ "patch":"@@ -3 +3 @@\n-  return !active\n+  return active",
+ "runs":[
+   {"status":"failed","output":"FAIL login.test.ts\nExpected true, received false","exitCode":1},
+   {"status":"completed","output":"PASS login.test.ts\n1 passed","exitCode":0}
+ ]
+}

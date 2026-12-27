@@ -4,8 +4,8 @@
  * Conductor und worktrunk: Syntax von `.gitignore`, kopiert wird nur, was ein
  * Muster trifft und ignoriert ist; Getracktes nie.
  *
- * Welche Dateien ignoriert sind, sagt Git (`ls-files --others --ignored
- * --exclude-standard --directory -z`, ADR 0016): einzelne Dateien und ganz
+ * Welche Dateien ignoriert sind, sagt Git
+ * (`ls-files --others --ignored --exclude-standard --directory -z`, ADR 0016): einzelne Dateien und ganz
  * ignorierte Ordner (`name/`). In einen solchen Ordner greift ein Muster nur,
  * wenn es den Ordner selbst trifft, wenn sein Anfang den Ordner nennt (etwa
  * `vendor` vor `**` und `config.json`) oder, bei Mustern mit `**` vorn und

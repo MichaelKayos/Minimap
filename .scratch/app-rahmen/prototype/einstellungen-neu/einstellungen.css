@@ -1,0 +1,542 @@
+/*
+ * Die neue Seite Einstellungen (app-rahmen/83): ein Abschnitt zur Zeit, linierte Zeilen wie in den Inbox-Einstellungen,
+ * Gliederung mit Filter in der Seitenleiste. Beim Bau ersetzt die Datei `components/settings/settings.css`.
+ */
+
+/* Die Seite füllt den Hauptbereich; Kopf und Inhalt rollen nicht getrennt. */
+.settings-draft {
+  container: settings / inline-size;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+  overflow: auto;
+}
+
+.settings-draft-inner {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: calc(640px + 2 * var(--page-inline));
+  padding: 24px var(--page-inline) 48px;
+}
+
+.settings-draft-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin-bottom: 8px;
+}
+
+.settings-draft-head h1 {
+  margin: 0;
+  font-size: var(--text-l);
+  font-weight: 700;
+}
+
+/* Der Titel bekommt den Fokus nur als Ansage beim Wechsel; er ist kein Bedienelement. */
+.settings-draft-head h1:focus {
+  outline: none;
+}
+
+.settings-draft-head .parent {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.settings-draft-head .parent::after {
+  content: ' /';
+}
+
+.settings-draft-head .scope {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: var(--text-s);
+}
+
+/* Ohne Gliederung (Seitenleiste zu, schmales Fenster) wählt ein Auswahlfeld den Abschnitt. */
+.settings-draft-pick {
+  display: none;
+  width: 100%;
+  margin-bottom: 16px;
+}
+
+.settings-draft[data-outline='hidden'] .settings-draft-pick {
+  display: block;
+}
+
+/* Zwischenüberschrift in einem Abschnitt; mehr Luft darüber als darunter. */
+.settings-draft h2,
+.settings-draft .inbox-settings-heading {
+  margin: 28px 0 0;
+  padding: 0 0 8px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  color: var(--text);
+  font-size: var(--text-base);
+  font-weight: 600;
+}
+
+.settings-draft h3 {
+  margin: 24px 0 6px;
+  color: var(--text);
+  font-size: var(--text-base);
+  font-weight: 600;
+}
+
+/* Die Zeile: Beschriftung links, Bedienelement rechts, Linie zur nächsten. */
+.settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 24px;
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.settings-row[data-flash] {
+  background: var(--accent-bg);
+}
+
+.settings-row-label {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.settings-row-scope {
+  color: var(--muted);
+  font-size: var(--text-s);
+}
+
+.settings-row-control {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-shrink: 0;
+  max-width: 60%;
+}
+
+.settings-row-control select {
+  width: 200px;
+  max-width: 100%;
+  margin: 0;
+}
+
+.settings-row-control input[type='number'] {
+  width: 120px;
+}
+
+.settings-row-control .state {
+  color: var(--muted);
+  font-size: var(--text-s);
+}
+
+/* Ein ungültiger Wert: roter Rahmen, der Bereich als Wort davor; geschrieben wird nichts (Critique Runde 2, F3). */
+.settings-row-control .state.error {
+  color: var(--red);
+}
+
+.settings-draft input[aria-invalid='true'] {
+  border-color: var(--red);
+}
+
+/* Die gemeinsame Zeile für die eingebetteten Abschnitte der Inbox und der Anbieter. */
+.settings-draft .control-row,
+.settings-draft .preference,
+.settings-draft .row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 24px;
+  box-sizing: border-box;
+  min-height: 44px;
+  margin: 0;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.settings-draft .control-row + .control-row {
+  border-top: 0;
+}
+
+.settings-draft details > summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+  font-weight: 600;
+  list-style: none;
+  cursor: pointer;
+}
+
+.settings-draft details > summary::-webkit-details-marker {
+  display: none;
+}
+
+/* Ein gezeichneter Winkel statt des Dreiecks des Browsers; zeigt nach unten, wenn offen. */
+.settings-draft details > summary::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-right: 1.5px solid var(--muted);
+  border-bottom: 1.5px solid var(--muted);
+  transform: rotate(-45deg);
+  transition: transform 120ms ease-out;
+}
+
+.settings-draft details[open] > summary::before {
+  transform: rotate(45deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .settings-draft details > summary::before {
+    transition: none;
+  }
+}
+
+.settings-draft .empty,
+.settings-draft .settings-empty {
+  margin: 12px 0 0;
+  color: var(--muted);
+}
+
+/* Rückfrage in der Zeile beim Abschalten (Entscheidung 4). */
+.settings-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 6px 0;
+  padding: 10px 12px;
+  background: var(--inset);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-m);
+}
+
+.settings-confirm > span {
+  flex: 1;
+  min-width: 12em;
+}
+
+
+/* Rechts in einer Unterüberschrift: Aktion, dann die Geltung. */
+.settings-draft h2 .heading-end {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+/* Die Geltung einer ganzen Unterüberschrift, rechts in ihr. */
+.settings-draft h2 .scope {
+  color: var(--muted);
+  font-size: var(--text-s);
+  font-weight: 400;
+}
+
+@container settings (max-width: 520px) {
+  .settings-row,
+  .settings-draft .control-row,
+  .settings-draft .preference,
+  .settings-draft .row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .settings-row-control {
+    justify-content: flex-start;
+    max-width: none;
+  }
+
+  /* Ein Haken allein bleibt neben seiner Beschriftung. */
+  .settings-row:has(> .settings-row-control > input[type='checkbox']:only-child),
+  .settings-row:has(> .settings-row-control > .state + input[type='checkbox']:last-child) {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .settings-row-control select {
+    width: 100%;
+  }
+
+  .settings-draft-head .scope {
+    margin-left: 0;
+  }
+}
+
+/* Ohne Gliederung: der Filter über dem Auswahlfeld (Critique Runde 2, F7). */
+.settings-draft-filter.settings-outline {
+  padding: 0 0 8px;
+}
+
+/* Gliederung in der Seitenleiste: Filterfeld, Gruppen, Unterpunkte der gezeigten Gruppe. */
+.settings-outline {
+  display: grid;
+  gap: 8px;
+  padding: 0 8px 12px;
+}
+
+.settings-outline input[type='search'] {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
+}
+
+.settings-outline ul {
+  display: grid;
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.settings-outline ul ul {
+  margin: 1px 0 4px;
+}
+
+.settings-outline button {
+  display: flex;
+  width: 100%;
+  margin: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  align-items: baseline;
+  gap: 8px;
+  min-height: 30px;
+  box-sizing: border-box;
+  padding: 5px 8px;
+  color: var(--muted);
+  border-radius: var(--radius-m);
+  text-decoration: none;
+}
+
+.settings-outline ul ul button {
+  padding-left: 22px;
+}
+
+.settings-outline button:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.settings-outline button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.settings-outline button[aria-current] {
+  background: var(--selected);
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* Die Gruppe mit gezeigtem Unterpunkt: Text hell, ohne Fläche. */
+.settings-outline button.open {
+  color: var(--text);
+}
+
+.settings-outline button.hit {
+  display: grid;
+  gap: 1px;
+}
+
+.settings-outline .hit-section {
+  color: var(--muted);
+  font-size: var(--text-s);
+  font-weight: 400;
+}
+
+.settings-outline .no-hits {
+  margin: 4px 8px;
+  color: var(--muted);
+}
+
+.settings-row-control .up {
+  transform: rotate(180deg);
+}
+
+.settings-draft h2.with-action {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 4px;
+}
+
+/* Die echte Lesedarstellung in Zeilen. */
+.settings-draft .settings-reader.choices {
+  display: block;
+}
+
+.settings-draft .settings-reader.choices label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 24px;
+  box-sizing: border-box;
+  min-height: 44px;
+  margin: 0;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.settings-draft .settings-reader.choices select,
+.settings-draft .settings-reader.choices input[type='range'] {
+  width: 200px;
+  max-width: 60%;
+}
+
+/* Haken rechts wie in jeder Zeile. */
+.settings-draft .settings-reader.choices .metadata {
+  flex-direction: row-reverse;
+  justify-content: space-between;
+}
+
+/* Workflow › Board und Vorlagen: die Teile des Dialogs auf der Seite (Entscheidung 11). */
+.settings-workflow .group,
+.settings-templates .group {
+  padding: 0;
+  border: 0;
+}
+
+.settings-workflow .root-input {
+  width: 100%;
+  font-family: var(--font-mono);
+}
+
+.settings-workflow .add-column {
+  align-self: flex-start;
+  margin: 8px 0 0;
+}
+
+/* Hinweissätze der Teile (Entscheidung 8); beim Bau entfallen sie in den Teilen. */
+.settings-workflow .hint,
+.settings-workflow small[id$='-hint'],
+.settings-workflow .toggle-hint,
+.settings-templates .templates-intro,
+.settings-templates .list-note,
+.settings-templates .prompt-hint,
+.settings-templates .note.quiet,
+.settings-templates .seed-text,
+.settings-templates label > span > small {
+  display: none;
+}
+
+
+.settings-templates .seed {
+  padding: 0;
+  border: 0;
+}
+
+/* Vorlagen stellen Liste und Entwurf nebeneinander: Der Inhalt nimmt die Breite des alten Dialogs (F14). */
+.settings-draft[data-section='workflow-templates'] .settings-draft-inner {
+  max-width: calc(860px + 2 * var(--page-inline));
+}
+
+.settings-templates .config-templates {
+  padding: 0;
+}
+
+/*
+ * Autopilot und Workflow in der Zeilenform der Seite (Critique Runde 2, F4 und F5): ein Feld ist eine Zeile,
+ * Beschriftung links, Bedienelement rechts, Haken rechts. Beim Bau übernehmen die Teile `SettingsRow`.
+ */
+.settings-draft .settings-autopilot {
+  width: auto;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.settings-autopilot .group,
+.settings-workflow .group {
+  gap: 0;
+  padding: 0;
+  border: 0;
+}
+
+.settings-autopilot :is(.pair, .triple) {
+  display: contents;
+}
+
+/* Die Überschriften der Teile mit dem Abstand der Seite (die Dialogregel setzt ihn auf 0). */
+.settings-autopilot .group h2,
+.settings-workflow .group h2 {
+  margin: 28px 0 0;
+}
+
+.settings-autopilot .field,
+.settings-workflow .group > .field {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 24px;
+  box-sizing: border-box;
+  min-height: 44px;
+  margin: 0;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.settings-autopilot .field > :is(select, input),
+.settings-workflow .group > .field > :is(select, input) {
+  width: 200px;
+  max-width: 60%;
+  margin: 0;
+}
+
+.settings-workflow .toggle-row {
+  flex-direction: row;
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 6px 0;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+}
+
+.settings-workflow .toggle-row .toggle {
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  width: 100%;
+}
+
+.settings-workflow .mapping {
+  padding: 8px 0;
+}
+
+/* „Ordner gefunden“ nicht unter 12 px (F13). */
+.settings-workflow small.root-state {
+  font-size: var(--text-s);
+}
+
+@container settings (max-width: 520px) {
+  .settings-autopilot .field,
+  .settings-workflow .group > .field {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .settings-autopilot .field > :is(select, input),
+  .settings-workflow .group > .field > :is(select, input) {
+    width: 100%;
+    max-width: none;
+  }
+}
+
+/* Austausch und globale Vorlagen der Inbox in Allgemein (Entscheidung 14): die Überschrift steht auf der Seite. */
+.settings-exchange .inbox-settings-heading {
+  display: none;
+}

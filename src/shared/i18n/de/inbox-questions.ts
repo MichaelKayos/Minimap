@@ -29,5 +29,6 @@ export const questions = {
   inform: 'Absender informieren',
   failed: 'gescheitert',
   uncertain: 'unklar',
+  runEnded: 'Nicht zugestellt: Der Lauf ist zu Ende.',
   addressedTo: 'An'
 }

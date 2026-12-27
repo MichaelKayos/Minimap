@@ -7,12 +7,12 @@
  * Angesagt wird nur das Scheitern, über den Live-Bereich (`stores/startup.ts`).
  */
 import { computed } from 'vue'
-import { useMessages } from '../../composables/use-i18n'
+import { useStartMessages } from '../../composables/use-start-i18n'
 import { useStartupStore } from '../../stores/startup'
 import AppIcon from '../ui/AppIcon.vue'
 
 const startup = useStartupStore()
-const t = useMessages()
+const t = useStartMessages()
 /** Die Warnung, solange nicht gerade neu geprüft wird. */
 const warning = computed(() => startup.claudeUnavailable && !startup.checking)
 /** Das Erste, was noch läuft; mehrere nacheinander, nie zugleich. */

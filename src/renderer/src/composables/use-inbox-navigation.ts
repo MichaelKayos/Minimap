@@ -196,19 +196,3 @@ export function useInboxNavigation(root: Ref<HTMLElement | null>, conversation: 
     details
   }
 }
-
-export function inboxShortcut(event: KeyboardEvent): string | undefined {
-  if (event.defaultPrevented || event.isComposing || event.altKey || event.shiftKey) return
-  const target = event.target
-  if (
-    !(target instanceof HTMLElement) ||
-    target.closest('dialog,input,textarea,select,[contenteditable=true],[role=menu]')
-  )
-    return
-  if (event.ctrlKey || event.metaKey) {
-    const key = event.key.toLowerCase()
-    if (key === 'n' || key === 'f') return key
-    return
-  }
-  if (['ArrowDown', 'ArrowUp', 'j', 'k', 'Escape', 'End'].includes(event.key)) return event.key
-}

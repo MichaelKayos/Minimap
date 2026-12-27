@@ -1,0 +1,11 @@
+{
+  "args": [
+    "conversations",
+    "list",
+    "--limit",
+    "1"
+  ],
+  "options": {
+    "timeoutMs": 10000
+  }
+}

@@ -6,7 +6,7 @@
 <title>Clickdummy Agent Inbox</title>
 <style>
 /* Rahmen, Tokens, Knöpfe, Seitenleiste, Kacheln, Dialoge, Kontextmenü und Prototyp-Leiste unverändert aus
-   .scratch/always-on-agents/prototype/autopilot/clickdummy.html (dort mit Quelle je Block aus src/renderer/src/). */
+   .scratch/autopilot-dialog/prototype/autopilot/clickdummy.html (dort mit Quelle je Block aus src/renderer/src/). */
 @font-face {
   font-family: "Cascadia Mono";
   src: url("../../../../src/renderer/src/assets/fonts/CascadiaMono.woff2") format("woff2");
@@ -1694,7 +1694,7 @@ function stopDialog() {
   frame('Turn stoppen?', esc(nameOf(S.dialogArg.r)), '<div class="fields"></div>', `<button type="button" class="button" data-act="back-delivery">Abbrechen</button><button type="button" class="button danger" data-act="stop-ok">Stoppen</button>`, 'narrow')
 }
 
-/* Autopilot, vereinfacht aus .scratch/always-on-agents/prototype/autopilot/ (Journey G). */
+/* Autopilot, vereinfacht aus .scratch/autopilot-dialog/prototype/autopilot/ (Journey G). */
 function autopilotDialog() {
   const waiting = S.orch === 'waiting'
   const row = (id, title, word, cls, extra, after) => `<li class="ap-row"><span class="ticket-id">${id}</span><span class="ticket-title">${esc(title)}</span><span class="right">${extra || ''}${word ? `<span class="dword ${cls}">${word}</span>` : ''}${after || ''}</span></li>`

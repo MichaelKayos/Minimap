@@ -65,7 +65,7 @@ describe('saveProblemText', () => {
   ])('%s', (reason, expected) => expect(saveProblemText(reason, text)).toBe(expected))
 })
 
-describe('sameListing (technik/155)', () => {
+describe('sameListing (testing/26)', () => {
   const file = (name: string): ExplorerEntry => ({ name, kind: 'file' })
   const folder = (name: string): ExplorerEntry => ({ name, kind: 'folder' })
   const listing = (entries?: ExplorerEntry[], folderName = 'docs', revision = 1): ExplorerListing =>

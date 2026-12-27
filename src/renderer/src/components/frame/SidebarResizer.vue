@@ -27,6 +27,8 @@ let startWidth = 0
 let moved = false
 
 const max = computed(() => (props.right ? sidebar.rightMax : maxWidthFor(sidebar.windowWidth)))
+const min = MIN_WIDTH
+const controls = computed(() => (props.right ? 'environment-right-sidebar' : 'environment-explorer'))
 
 function start(event: PointerEvent): void {
   if (event.button !== 0 || !event.isPrimary) return
@@ -38,7 +40,7 @@ function start(event: PointerEvent): void {
 }
 
 const widthAt = (event: PointerEvent): number =>
-  Math.min(max.value, Math.max(MIN_WIDTH, startWidth + (event.clientX - startX) * (props.right ? -1 : 1)))
+  Math.min(max.value, Math.max(min, startWidth + (event.clientX - startX) * (props.right ? -1 : 1)))
 
 function move(event: PointerEvent): void {
   if (!dragging.value || (!moved && event.clientX === startX)) return
@@ -58,7 +60,9 @@ function end(event?: PointerEvent): void {
 function onKeydown(event: KeyboardEvent): void {
   const next = stepWidth(panel.value.shown, event.key, event.shiftKey, sidebar.windowWidth, {
     side: props.right ? 'right' : 'left',
-    max: max.value
+    max: max.value,
+    min: min,
+    reset: DEFAULT_WIDTH
   })
   if (next === undefined) return
   event.preventDefault()
@@ -80,11 +84,11 @@ onBeforeUnmount(() => end())
     role="separator"
     tabindex="0"
     aria-orientation="vertical"
-    :aria-controls="right ? 'environment-right-sidebar' : 'environment-explorer'"
+    :aria-controls="controls"
     :aria-label="label"
     :title="title"
     :aria-valuenow="panel.shown"
-    :aria-valuemin="MIN_WIDTH"
+    :aria-valuemin="min"
     :aria-valuemax="max"
     :aria-valuetext="valueText(panel.shown)"
     @pointerdown="start"

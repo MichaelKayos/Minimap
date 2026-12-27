@@ -1,0 +1,22 @@
+[
+  {
+    "launcher": "run",
+    "args": [
+      "--bg",
+      "--mcp-config",
+      "/d/ext.json",
+      "--strict-mcp-config",
+      "--allowedTools",
+      "mcp__extensions__scaffold_extension",
+      "mcp__extensions__validate_manifest",
+      "mcp__extensions__build_extension",
+      "mcp__extensions__reload_extension",
+      "mcp__extensions__extension_status",
+      "mcp__extensions__describe_api",
+      "mcp__extensions__list_events",
+      "mcp__extensions__events_since"
+    ],
+    "env": {},
+    "cwd": "/projekt"
+  }
+]

@@ -2,6 +2,8 @@
  * Drei-Wege-Zusammenführung zweier Canvas-Stände pro `id`:
  * `base` (zuletzt gelesen), `mine` (eigene Änderungen), `theirs` (neu von der Platte).
  */
+import { isRecord } from '../util/as-object'
+import { BOARD_LISTS } from './minimap-extension'
 import type { CanvasDoc, CanvasEdge, CanvasNode } from './model'
 
 export interface MergeConflict {
@@ -127,7 +129,39 @@ export function mergeCanvas(
   const doc: CanvasDoc = { ...merged, nodes, edges }
   // metadata immer je Feld: löscht theirs es und ändert mine es, gewinnt die Änderung.
   const meta = mergeRecord(base.metadata, mine.metadata, theirs.metadata).value
-  if (meta) doc.metadata = meta
+  if (meta) doc.metadata = mergeExtension(meta, base.metadata, mine.metadata, theirs.metadata)
   else delete doc.metadata
   return { doc, conflicts }
+}
+
+type Meta = CanvasDoc['metadata']
+/** Die Erweiterung eines Stands; fehlt sie, gilt sie als leer, damit ein Strich der anderen Seite bleibt. */
+const extensionOf = (meta: Meta): Rec => (isRecord(meta?.['minimap']) ? meta['minimap'] : {})
+const hasId = (x: unknown): x is { id: string } => isRecord(x) && typeof x['id'] === 'string'
+const asList = (list: unknown): unknown[] => (Array.isArray(list) ? list : [])
+
+/**
+ * `metadata.minimap` (whiteboard-canvas/03, Entscheidung 35): Haben beide Seiten die Erweiterung
+ * geändert, je Eintrag statt im Ganzen, und Listen wie `strokes` je Element über ihre `id`. So bleibt
+ * ein Strich, den die andere Seite inzwischen gezeichnet hat. Einträge ohne `id` nimmt `theirs` mit.
+ * Konflikte darin gewinnt still `theirs`.
+ */
+function mergeExtension(meta: NonNullable<Meta>, base: Meta, mine: Meta, theirs: Meta): NonNullable<Meta> {
+  const [b, m, t] = [extensionOf(base), extensionOf(mine), extensionOf(theirs)]
+  if (sameValue(m, b) || sameValue(t, b) || sameValue(m, t)) return meta
+  const merged: Rec = { ...mergeRecord<Rec>(b, m, t).value }
+  for (const key of BOARD_LISTS) {
+    if (!Array.isArray(m[key]) && !Array.isArray(t[key])) continue
+    const ids = (list: unknown) => asList(list).filter(hasId)
+    const list = [
+      ...mergeList(ids(b[key]), ids(m[key]), ids(t[key]), 'node', []),
+      ...asList(t[key]).filter((x) => !hasId(x))
+    ]
+    if (list.length > 0) merged[key] = list
+    else delete merged[key]
+  }
+  const out: Rec = { ...meta }
+  if (Object.keys(merged).some((k) => k !== 'version')) out['minimap'] = merged
+  else delete out['minimap']
+  return out
 }

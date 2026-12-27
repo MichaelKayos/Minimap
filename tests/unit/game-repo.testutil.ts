@@ -9,13 +9,13 @@ import type { Feature, Ticket, WorkflowEpic } from '../../src/shared/workflow/mo
 import { feature, ticket } from './builders'
 
 export const gameEpics: WorkflowEpic[] = [
-  { id: 'farm', title: 'Farm und Wirtschaft', description: 'Felder, Tiere und Handel.' },
-  { id: 'welt', title: 'Welt', description: 'Karte, Dorf und Wege.' },
-  { id: 'figuren', title: 'Figuren', description: '' },
-  { id: 'steuerung', title: 'Steuerung', description: 'Gamepad, Tastatur und Zuschauer.' },
-  { id: 'darstellung', title: 'Darstellung', description: 'Kamera und Licht.' },
-  { id: 'werkzeuge', title: 'Werkzeuge', description: 'Editor und Debug-Ansichten.' },
-  { id: 'spaeter', title: 'Später', description: 'Noch nichts zugeordnet.' }
+  { id: 'farm', title: 'Farm und Wirtschaft', description: 'Felder, Tiere und Handel.', features: [] },
+  { id: 'welt', title: 'Welt', description: 'Karte, Dorf und Wege.', features: [] },
+  { id: 'figuren', title: 'Figuren', description: '', features: [] },
+  { id: 'steuerung', title: 'Steuerung', description: 'Gamepad, Tastatur und Zuschauer.', features: [] },
+  { id: 'darstellung', title: 'Darstellung', description: 'Kamera und Licht.', features: [] },
+  { id: 'werkzeuge', title: 'Werkzeuge', description: 'Editor und Debug-Ansichten.', features: [] },
+  { id: 'spaeter', title: 'Später', description: 'Noch nichts zugeordnet.', features: [] }
 ]
 
 const of = (epic: string, ...ids: string[]): Feature[] =>

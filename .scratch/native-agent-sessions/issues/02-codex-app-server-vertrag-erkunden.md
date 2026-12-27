@@ -1,0 +1,30 @@
+# 02: Codex App Server für native Sessions erproben
+
+**What to build:** Mit bestätigtem SIWC-Pfad und einem wegwerfbaren lokalen Testordner den App-Server-Vertrag für einen interaktiven Lese- und Code-Auftrag prüfen. Die Ergebnisse dienen dem gemeinsamen Laufzeitvertrag.
+
+**Type:** research
+
+**Blocked by:** 01
+
+**Status:** claimed
+
+Nur den dokumentierten lokalen App-Server-Pfad und das bestätigte Abo-Konto verwenden. Die Probe erstellt bereinigte Protokoll-Fixtures, keine Produktionsintegration. [App-Server-Protokoll](https://learn.chatgpt.com/docs/app-server) · [SIWC-Vorschaugrenzen](https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations) · [Entwicklerablauf](../code-work.md)
+
+## Abnahmekriterien
+
+- [ ] Ein Probeablauf hält Initialisierung, Thread-Start, Antwort-Deltas und bestätigtes Turn-Ende fest. Erfolg, Fehler, Unterbrechung und Prozessabbruch lassen sich unterscheiden. Ein frisch verbundener Client kann einen gespeicherten Thread im selben geprüften Arbeitsordner fortsetzen, ohne die vorige Nachricht erneut zu senden.
+- [ ] Die Probe prüft Token-Erneuerung mit dem dokumentierten Wechsel des App-Server-Prozesses. Sie belegt, was wieder anbindbar ist, was ausdrücklich fortgesetzt werden kann und welcher laufende Zustand beim Prozessverlust ungewiss bleibt. Ablauf, Widerruf und fehlerhafte Erneuerung führen zu einem sichtbaren Fehler ohne automatische Wiederholung oder Wechsel auf API-Abrechnung.
+- [ ] Dokumentiert sind die tatsächlich gelieferten Modell- und Aufwandsoptionen, der Effekt eines Wechsels beim nächsten Turn und die wirksame Konfiguration eines aktiven Turns. Für geforderte Fähigkeiten wie Strukturfragen, Dateireferenzen, Anhänge und Skills ist je Laufzeit und Plattform festgehalten, ob das Protokoll sie tatsächlich trägt, ob der Nachweis offen ist oder ob sie entfallen.
+- [ ] In einem temporären Repo werden Lesegrenze und wirksames Schreibprofil mit harmlosen Beispieldateien geprüft. Datei- und Testbefehlsfreigabe sind eigene Anfragen. Ablehnung, verlorene und doppelte Antwort sowie Abbruch der Freigabe führen nachweislich nicht zur betreffenden Aktion. Tatsächlicher Dateieffekt, dokumentierte Diff-Quelle und Exit-Code aus der Prozessausgabe sind von Agententext getrennt.
+- [ ] Die bereinigten Ereignis-Fixtures und eine Fähigkeitsmatrix unter `research/codex-subscription/` enthalten je Testplattform einen Befund für Lesen, Wiederaufnahme und Code-Arbeit. Unbekannte oder nicht durchsetzbare Rechtsschranken sperren den Code-Pfad. Bestätigte einzelne Lesefähigkeiten dürfen nur im dafür qualifizierten Umfang übernommen werden. Keine Credentials oder personenbezogenen Werte sind enthalten.
+
+## Comments
+
+- 11. Dezember 2026: Windows-Probe gestartet, nachdem 01 den SIWC-Abo-Pfad auf Windows x64 bestätigt hatte. Die Probe wartet auf eine neue Browser-Freigabe. Die erneuerbare Anmeldung aus 01 war widerrufen. [Versuch und Nachweise](../research/codex-subscription/app-server.md).
+- 11. Dezember 2026: Windows-Liveprobe teilweise bestätigt. Textstream, Erneuerung mit Wiederaufnahme desselben Threads, bestätigte Dateiänderung, beobachteter Diff und Abbruch einer offenen Dateifreigabe sind belegt. Interaktive Befehlsbewilligung, isolierte Rechteprüfung und wirksamer Skill-Aufruf bleiben offen. [Ergebnismatrix](../research/codex-subscription/app-server.md#windows-ergebnis).
+- 11. Dezember 2026: Windows-Nachlauf bestätigt Unterbrechen während des Modell-Streams, dokumentierten Skill-Aufruf mit Kontroll-Thread und Dateischreibgrenzen für den lokalen `command/exec`-Pfad mit `unelevated`. Die Befehlsanfrage wurde dem richtigen Turn zugeordnet und abgelehnt. Annahme mit Prozessnachweis und Schreibgrenzen für Agentenwerkzeuge bleiben offen. [Nachlauf](../research/codex-subscription/app-server.md#windows-nachlauf).
+- 11. Dezember 2026: Die Agenten-Shell schrieb nur im Arbeitsordner mit Schreibprofil. In den beiden gesperrten Fällen meldete die Prozessausgabe Zugriff verweigert. `apply_patch` schrieb im Arbeitsordner mit Schreibprofil, die negativen Fälle blieben ohne Werkzeugbeleg. Bei der Befehlsfreigabe entsprach die Befehlsanzeige weiterhin keiner zugelassenen Form. Die Ausführung nach Bewilligung bleibt offen. [Nachlauf für Agentenwerkzeuge](../research/codex-subscription/app-server.md#windows-nachlauf-für-agentenwerkzeuge).
+- 11. Dezember 2026: Die Probe decodiert nun den maskierten PowerShell-Pfad. Die lokale Reproduktion und der SIWC-Nachlauf bestätigen die Ausführung nach einmaliger Bewilligung anhand des Prozessmarkers, die Ablehnung im Kontrolllauf sowie ausdrückliche `apply_patch`-Ablehnungen bei `readOnly` und außerhalb des Projekts. Die Positivkontrollen für Shell und Patch schrieben im Arbeitsordner mit `workspaceWrite`. [SIWC-Nachlauf](../research/codex-subscription/app-server.md#siwc-nachlauf-nach-der-korrektur).
+- 12. Dezember 2026: Im Live-Lauf blieben eine verlorene, nicht zugestellte Freigabeantwort ohne Befehlsausführung und ein Prozessabbruch während des Streams ohne Abschlussereignis. Beide Threads ließen sich nach dem Neustart wieder anbinden. Der Fall der doppelten Freigabeantwort erreichte das Zeitlimit. Die Prüfung des natürlichen Tokenablaufs läuft weiter. [Laufzeitprüfung](../research/codex-subscription/app-server.md#siwc-laufzeitprüfung-unter-windows).
+- 12. Dezember 2026: Der gezielte SIWC-Nachlauf bestätigt je eine Ausführung bei einfacher und doppelt gesendeter Freigabe. Die doppelte Antwort verwendete dieselbe Anfrage-ID und wurde erst nach `serverRequest/resolved` gesendet. Der neue Test des natürlichen Tokenablaufs läuft und speichert das bereinigte Endergebnis lokal. [Laufzeitprüfung](../research/codex-subscription/app-server.md#siwc-laufzeitprüfung-unter-windows).
+- 12. Dezember 2026: Die offene Freigabe überdauerte die berechnete Tokenlaufzeit. Der Turn scheiterte danach mit `other`, der abgelehnte Befehl lief kein Mal. Nach Erneuerung und Neustart gelang ein neuer Auftrag im selben Thread. Die genaue Fehlerursache bleibt offen. [Laufzeitprüfung](../research/codex-subscription/app-server.md#siwc-laufzeitprüfung-unter-windows).

@@ -1,6 +1,6 @@
-// Festes Fenstermaß der E2E-Suite (technik/191): `launch` in `harness.mjs` setzt es für jede App.
+// Festes Fenstermaß der E2E-Suite (testing/31): `launch` in `harness.mjs` setzt es für jede App.
 
-/** Das Maß der Fenster in der CI (technik/191); lokal unter xvfb wäre es größer. */
+/** Das Maß der Fenster in der CI (testing/31); lokal unter xvfb wäre es größer. */
 const windowSize = { width: 1024, height: 684 }
 
 /**

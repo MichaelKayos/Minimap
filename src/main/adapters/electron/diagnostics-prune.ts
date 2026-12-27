@@ -20,14 +20,14 @@ export async function pruneRecordings(folder: string, keep: number): Promise<voi
 
 /**
  * Die Unterordner von Crashpad, in denen Berichte liegen. Ohne Hochladen bleiben
- * sie in `pending`. Linux (gemessen, technik/188): `pending/`, `completed/` mit
+ * sie in `pending`. Linux (gemessen, reliability/12): `pending/`, `completed/` mit
  * `<Kennung>.dmp` und `.meta`. macOS (aus der Crashpad-Doku, Beleg über die CI):
  * dieselben Ordner, `.dmp` ohne `.meta` (die Angaben stehen in erweiterten
  * Dateiattributen). Windows (aus der Doku, Beleg über die CI): `reports/` mit
  * `.dmp`; die Angaben aller Berichte stehen in der einen Datei `metadata` im
  * Ordner von Crashpad, sie bleibt immer stehen. `new/` (Bericht im Entstehen)
- * rührt das Aufräumen nie an. Eine Kopie steht im E2E-Fall
- * `tests/e2e/fake/24-absturzberichte.e2e.mjs`; sie ändert sich mit.
+ * rührt das Aufräumen nie an. Eine Kopie steht in der E2E-Eigenschaft
+ * `tests/e2e/eigenschaften/nach-einem-absturz.e2e.mjs`; sie ändert sich mit.
  */
 const CRASH_REPORT_FOLDERS = ['pending', 'completed', 'reports']
 

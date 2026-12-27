@@ -3,7 +3,7 @@ import { useMessages } from '../../composables/use-i18n'
 import AppIcon from '../ui/AppIcon.vue'
 
 /**
- * Der Name eines Worktrees mit Zeichen, auf Kachel und Kopfzeile gleich
+ * Der Name eines Worktrees mit Zeichen, auf Kachel und in der Fußzeile gleich
  * (worktree-management/08). Vorgelesen als „Worktree board-12“: Das Zeichen sagt es nur dem Auge.
  */
 defineProps<{ name: string }>()

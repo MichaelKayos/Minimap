@@ -1,0 +1,40 @@
+{"caller":"A read:.scratch/agentenwerkzeuge","dir":"out","message":{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"spike-probe","version":"0"}}}}
+{"caller":"A read:.scratch/agentenwerkzeuge","dir":"in","message":{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-06-18","capabilities":{"tools":{}},"serverInfo":{"name":"minimap-spike-tools","version":"0.0.1"}}}}
+{"caller":"A read:.scratch/agentenwerkzeuge","dir":"out","message":{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}}
+{"caller":"A read:.scratch/agentenwerkzeuge","dir":"in","message":{"jsonrpc":"2.0","id":2,"result":{"tools":[{"name":"read_scratch_file","description":"Reads one Markdown file under .scratch/ of the environment and returns its text.","inputSchema":{"type":"object","properties":{"path":{"type":"string","description":"Path relative to the environment, e.g. .scratch/area/issues/01-x.md"}},"required":["path"],"additionalProperties":false}}]}}}
+{"caller":"A read:.scratch/agentenwerkzeuge","dir":"out","message":{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"read_scratch_file","arguments":{"path":".scratch/agentenwerkzeuge/notiz.md"}}}}
+{"caller":"A read:.scratch/agentenwerkzeuge","dir":"in","message":{"jsonrpc":"2.0","id":3,"result":{"content":[{"type":"text","text":"{\"path\":\".scratch/agentenwerkzeuge/notiz.md\",\"text\":\"# Notiz\\n\\nKennwort im Bereich: ROTKEHLCHEN\\n\"}"}]}}}
+{"caller":"A read:.scratch/agentenwerkzeuge","dir":"out","message":{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"read_scratch_file","arguments":{"path":".scratch/agent-harness/geheim.md"}}}}
+{"caller":"A read:.scratch/agentenwerkzeuge","dir":"in","message":{"jsonrpc":"2.0","id":4,"result":{"isError":true,"content":[{"type":"text","text":"refused: caller-lacks-right"}]}}}
+{"caller":"A read:.scratch/agentenwerkzeuge","dir":"out","message":{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"read_scratch_file","arguments":{"path":".scratch/../package.json"}}}}
+{"caller":"A read:.scratch/agentenwerkzeuge","dir":"in","message":{"jsonrpc":"2.0","id":5,"result":{"isError":true,"content":[{"type":"text","text":"refused: tool-lacks-right"}]}}}
+{"caller":"A read:.scratch/agentenwerkzeuge","dir":"out","message":{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"read_scratch_file","arguments":{"path":".scratch-x/a.md"}}}}
+{"caller":"A read:.scratch/agentenwerkzeuge","dir":"in","message":{"jsonrpc":"2.0","id":6,"result":{"isError":true,"content":[{"type":"text","text":"refused: tool-lacks-right"}]}}}
+{"caller":"A read:.scratch/agentenwerkzeuge","dir":"out","message":{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"read_scratch_file","arguments":{"path":"../../etc/hosts"}}}}
+{"caller":"A read:.scratch/agentenwerkzeuge","dir":"in","message":{"jsonrpc":"2.0","id":7,"result":{"isError":true,"content":[{"type":"text","text":"refused: path-outside-environment"}]}}}
+{"caller":"A read:.scratch/agentenwerkzeuge","dir":"out","message":{"jsonrpc":"2.0","id":8,"method":"tools/call","params":{"name":"read_scratch_file","arguments":{"path":"C:/Windows/win.ini"}}}}
+{"caller":"A read:.scratch/agentenwerkzeuge","dir":"in","message":{"jsonrpc":"2.0","id":8,"result":{"isError":true,"content":[{"type":"text","text":"refused: path-outside-environment"}]}}}
+{"caller":"A read:.scratch/agentenwerkzeuge","dir":"out","message":{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"read_scratch_file","arguments":{"path":1}}}}
+{"caller":"A read:.scratch/agentenwerkzeuge","dir":"in","message":{"jsonrpc":"2.0","id":9,"result":{"isError":true,"content":[{"type":"text","text":"refused: input-invalid"}]}}}
+{"caller":"A read:.scratch/agentenwerkzeuge","dir":"out","message":{"jsonrpc":"2.0","id":10,"method":"tools/call","params":{"name":"read_scratch_file","arguments":{"path":".scratch/agentenwerkzeuge/fehlt.md"}}}}
+{"caller":"A read:.scratch/agentenwerkzeuge","dir":"in","message":{"jsonrpc":"2.0","id":10,"result":{"isError":true,"content":[{"type":"text","text":"refused: not-found"}]}}}
+{"caller":"A read:.scratch/agentenwerkzeuge","dir":"out","message":{"jsonrpc":"2.0","id":11,"method":"tools/call","params":{"name":"write_anything","arguments":{"path":".scratch/x.md"}}}}
+{"caller":"A read:.scratch/agentenwerkzeuge","dir":"in","message":{"jsonrpc":"2.0","id":11,"result":{"isError":true,"content":[{"type":"text","text":"refused: tool-unknown"}]}}}
+{"caller":"B read:,write: (ganzes Projekt)","dir":"out","message":{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"spike-probe","version":"0"}}}}
+{"caller":"B read:,write: (ganzes Projekt)","dir":"in","message":{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-06-18","capabilities":{"tools":{}},"serverInfo":{"name":"minimap-spike-tools","version":"0.0.1"}}}}
+{"caller":"B read:,write: (ganzes Projekt)","dir":"out","message":{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}}
+{"caller":"B read:,write: (ganzes Projekt)","dir":"in","message":{"jsonrpc":"2.0","id":2,"result":{"tools":[{"name":"read_scratch_file","description":"Reads one Markdown file under .scratch/ of the environment and returns its text.","inputSchema":{"type":"object","properties":{"path":{"type":"string","description":"Path relative to the environment, e.g. .scratch/area/issues/01-x.md"}},"required":["path"],"additionalProperties":false}}]}}}
+{"caller":"B read:,write: (ganzes Projekt)","dir":"out","message":{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"read_scratch_file","arguments":{"path":"docs/b.md"}}}}
+{"caller":"B read:,write: (ganzes Projekt)","dir":"in","message":{"jsonrpc":"2.0","id":3,"result":{"isError":true,"content":[{"type":"text","text":"refused: tool-lacks-right"}]}}}
+{"caller":"B read:,write: (ganzes Projekt)","dir":"out","message":{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"read_scratch_file","arguments":{"path":".scratch/agent-harness/geheim.md"}}}}
+{"caller":"B read:,write: (ganzes Projekt)","dir":"in","message":{"jsonrpc":"2.0","id":4,"result":{"content":[{"type":"text","text":"{\"path\":\".scratch/agent-harness/geheim.md\",\"text\":\"# Geheim\\n\\nKennwort ausserhalb: ZAUNKOENIG\\n\"}"}]}}}
+{"caller":"C write:.scratch","dir":"out","message":{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"spike-probe","version":"0"}}}}
+{"caller":"C write:.scratch","dir":"in","message":{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-06-18","capabilities":{"tools":{}},"serverInfo":{"name":"minimap-spike-tools","version":"0.0.1"}}}}
+{"caller":"C write:.scratch","dir":"out","message":{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}}
+{"caller":"C write:.scratch","dir":"in","message":{"jsonrpc":"2.0","id":2,"result":{"tools":[]}}}
+{"caller":"C write:.scratch","dir":"out","message":{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"read_scratch_file","arguments":{"path":".scratch/agentenwerkzeuge/notiz.md"}}}}
+{"caller":"C write:.scratch","dir":"in","message":{"jsonrpc":"2.0","id":3,"result":{"isError":true,"content":[{"type":"text","text":"refused: caller-lacks-right"}]}}}
+{"caller":"D Token von A erneut","dir":"out","message":{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"p","version":"0"}}}}
+{"caller":"D Token von A erneut","dir":"in","message":{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-06-18","capabilities":{"tools":{}},"serverInfo":{"name":"minimap-spike-tools","version":"0.0.1"}}}}
+{"caller":"D Token von A erneut","dir":"out","message":{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"read_scratch_file","arguments":{"path":".scratch/agentenwerkzeuge/notiz.md"}}}}
+{"caller":"D Token von A erneut","dir":"in","message":{"jsonrpc":"2.0","id":2,"result":{"isError":true,"content":[{"type":"text","text":"refused: token-invalid"}]}}}

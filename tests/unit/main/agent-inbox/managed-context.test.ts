@@ -11,7 +11,8 @@ it('bindet den verwalteten Kontext an sichtbare Nachrichten und erhält Elternna
     schemaVersion: 2,
     replyTo: original.id,
     body: 'Prüfen. ' + 'X'.repeat(59000),
-    context: { artifacts: ['src/app.ts'] }
+    context: { artifacts: ['src/app.ts'] },
+    priority: 'urgent'
   })
   const scan = snapshot([original, other, long, recent, assignment])
   const thread = scan.threads[0]!
@@ -26,6 +27,7 @@ it('bindet den verwalteten Kontext an sichtbare Nachrichten und erhält Elternna
   expect(prompt).toContain(original.body)
   expect(prompt).toContain(recent.body)
   expect(prompt).toContain('src/app.ts')
+  expect(prompt).toContain('"priority":"urgent"')
   expect(prompt).toContain(assignment.id)
   expect(prompt).toContain(assignment.threadId)
 })

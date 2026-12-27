@@ -3,14 +3,14 @@ import { computed } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
 import type { Build } from '../../sessions/start-steps'
 import { shortModel } from '../../sessions/model-name'
-import { hasId, isSettled, type RasterTile, type TileSession } from '../../sessions/raster-tiles'
-import { canOpen, hasFailed, isStarting, startStatusText, startTitle } from '../../sessions/session-facts'
+import { isSettled, type RasterTile, type TileSession } from '../../sessions/raster-tiles'
+import { hasFailed, isStarting, openable, startStatusText, startTitle } from '../../sessions/session-facts'
 import { endingStatus, sessionStatusTitle, statusClass } from '../../sessions/status'
 import { tileWorktree } from '../../sessions/worktree-facts'
 import { contextLine, type SessionOverviewRow as OverviewRow } from '../../sessions/overview-rows'
 import { useNoticesStore } from '../../stores/notices'
 import { useTerminalsStore } from '../../stores/terminals'
-import { useViewStore } from '../../stores/view'
+import { useViewPanesStore } from '../../stores/view-panes'
 import OverviewTableHead from './OverviewTableHead.vue'
 import SessionOverviewRow from './SessionOverviewRow.vue'
 
@@ -19,7 +19,7 @@ const emit = defineEmits<{ open: [tile: RasterTile] }>()
 const t = useMessages()
 const words = computed(() => t.value.environment.view.sessionsLayout)
 const terminalStore = useTerminalsStore()
-const view = useViewStore()
+const viewPanes = useViewPanesStore()
 const notices = useNoticesStore()
 
 type RowStatus = Pick<OverviewRow, 'status' | 'statusTitle' | 'statusClass' | 'busy' | 'failed' | 'dot'>
@@ -55,9 +55,9 @@ const rows = computed(() =>
       session,
       title: startTitle(session, build, provisional),
       ...statusOf(session, build),
-      openable: provisional || canOpen(session) || (hasId(session) && terminalStore.openIds.includes(session.id)),
+      openable: provisional || openable(session, terminalStore.openIds),
       menu: isSettled(session, provisional) ? session : undefined,
-      inWorkspace: !!session.id && view.sessionsInArrangement.has(session.id),
+      inWorkspace: !!session.id && viewPanes.sessionsInArrangement.has(session.id),
       worktree,
       model,
       context: contextLine(worktree, model),

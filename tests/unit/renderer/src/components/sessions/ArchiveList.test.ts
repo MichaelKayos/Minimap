@@ -7,6 +7,11 @@ import { readableError } from '@src/renderer/src/errors/readable-error'
 import { useSessionsStore } from '@src/renderer/src/stores/sessions'
 import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
 import ArchiveList from '@src/renderer/src/components/sessions/ArchiveList.vue'
+import { flushPromises } from '@vue/test-utils'
+import { native } from '@src/shared/contract/native'
+import { useNoticesStore } from '@src/renderer/src/stores/notices'
+
+const AGENT = 'c80d23f9-41e1-46e6-9375-bdf46fff93be'
 
 const archived = (id: string, fields: Parameters<typeof session>[0] = {}) =>
   session({ id, title: `Session ${id}`, archived: true, location: 'nowhere', lastActivity: Date.now(), ...fields })
@@ -60,5 +65,28 @@ describe('ArchiveList', () => {
     const { wrapper } = mountList([])
     await wrapper.get('button.back').trigger('click')
     expect(wrapper.emitted('back')).toHaveLength(1)
+  })
+
+  // native-agent-sessions/81: Agenten-Sessions kommen aus dem Archiv zurück; ihr Verlauf bleibt löschbar.
+  it('bietet an einer archivierten Agenten-Session Wiederherstellen und Verlauf lokal löschen', async () => {
+    const { wrapper, api, store } = mountList([
+      archived(AGENT, { kind: 'native', status: 'ended' }),
+      archived('terminal', { status: 'ended' })
+    ])
+    const calls: string[] = []
+    api.answer(native.unarchive, (id) => (calls.push(id), { reason: 'storage' as const }))
+    const labels = wrapper.findAll('button').map((button) => button.text())
+    expect(labels.filter((text) => text === 'Wiederherstellen')).toHaveLength(1)
+    expect(labels.filter((text) => text === 'Verlauf lokal löschen')).toHaveLength(1)
+    await wrapper
+      .findAll('button')
+      .find((button) => button.text() === 'Wiederherstellen')!
+      .trigger('click')
+    await flushPromises()
+    expect(calls).toEqual([AGENT])
+    expect(useNoticesStore().items.map(({ text }) => text)).toEqual([
+      'Die Aktion ist fehlgeschlagen. Versuche es erneut.'
+    ])
+    expect(store.archived).toHaveLength(2)
   })
 })

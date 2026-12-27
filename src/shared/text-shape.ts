@@ -1,6 +1,6 @@
 /**
  * Textform (Zeilenenden und BOM) und Kennzeichen (Hash) einer Datei, an einer
- * Stelle (technik/77). Die App kennt drei Regeln für die Textform; sie
+ * Stelle (architecture/43). Die App kennt drei Regeln für die Textform; sie
  * widersprechen sich in Einzelheiten und bleiben darum als benannte Varianten
  * nebeneinander, mit unverändertem Verhalten:
  *
@@ -77,10 +77,17 @@ export const editorShape: ShapeRule = {
  * `current` sind ihre Bytes; ohne sie (eine neue Datei) LF ohne BOM. In die
  * Datei gehen die Bytes des Ergebnisses in UTF-8 (`writeText`).
  */
-export function encodeLike(text: string, current: Uint8Array | undefined): string {
-  const shape = current
-    ? editorShape.shapeOf(new TextDecoder('utf-8', { ignoreBOM: true }).decode(current))
-    : { bom: false, eol: '\n' as const }
+export function encodeLike(text: string, current: Uint8Array | undefined, keepLineEndings = false): string {
+  const original = current ? new TextDecoder('utf-8', { ignoreBOM: true }).decode(current) : ''
+  const shape = editorShape.shapeOf(original)
+  // Beim Abhaken und Rückgängigmachen bleiben auch gemischte Zeilenenden erhalten.
+  // Ändert sich die Zeilenzahl, gilt wie bisher das erste Zeilenende für den ganzen Text.
+  if (keepLineEndings && original.includes('\r')) {
+    const endings = original.match(/\r\n?|\n/g) ?? []
+    let index = 0
+    const body = toLf(text).replace(/\n/g, () => endings[index++] ?? shape.eol)
+    if (index === endings.length) return (shape.bom ? BOM : '') + body
+  }
   return editorShape.reshape(text, shape)
 }
 
@@ -107,7 +114,7 @@ export type Sha1OfBytes = (bytes: Uint8Array) => string
 /**
  * SHA-256 eines Textes in UTF-8, hex: das Kennzeichen in `setup.json`
  * (`setupHash`) und heute die `version` des Node-Adapters zum Datei-Port.
- * Workflow, Canvas und Einrichtung vergleichen nur diese `version` (technik/109).
+ * Workflow, Canvas und Einrichtung vergleichen nur diese `version` (architecture/52).
  */
 export type Sha256OfText = (text: string) => string
 

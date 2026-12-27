@@ -6,13 +6,13 @@ import type { WorkflowConfigState } from '@src/shared/workflow/model'
 export type FakeContents = {
   name: string
   destroyed: boolean
-  isDestroyed: () => boolean
+  isClosed: () => boolean
   send: ReturnType<typeof vi.fn>
 }
 export type FakeWindow = { environment: { path: string }; contents: FakeContents }
 
 export function contentsOf(name: string): FakeContents {
-  const contents: FakeContents = { name, destroyed: false, isDestroyed: () => contents.destroyed, send: vi.fn() }
+  const contents: FakeContents = { name, destroyed: false, isClosed: () => contents.destroyed, send: vi.fn() }
   return contents
 }
 export const windowOf = (path: string, contents: FakeContents): FakeWindow => ({ environment: { path }, contents })
@@ -41,3 +41,10 @@ export const saved = { kind: 'saved', template: { id: 'a', origin: 'local', ...c
 export const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 5))
 export const sentTo = (contents: FakeContents, entry: { channel: string }): unknown[] =>
   contents.send.mock.calls.filter(([channel]) => channel === entry.channel).map(([, value]) => value)
+
+/** Was `readTemplateLists` liefert: je Vorlage ihre ID und ihre Einstiege (always-on-agents/05). */
+export const templateLists = (repo: Record<string, string[]>, local: Record<string, string[]> = {}) => ({
+  repo: Object.entries(repo).map(([id, entries]) => ({ id, entries })),
+  local: Object.entries(local).map(([id, entries]) => ({ id, entries })),
+  invalid: []
+})

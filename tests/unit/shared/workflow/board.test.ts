@@ -6,6 +6,7 @@ import {
   columnOf,
   countTickets,
   isOpenWork,
+  nextStart,
   matchesFeature,
   nextNumber,
   openBlockers,
@@ -41,9 +42,9 @@ describe('Blockaden und Zähler', () => {
     ticket('01', { feature: 'anderes', path: 'x/anderes/issues/01-a.md' })
   ]
   it('zeigt offene und fehlende Abhängigkeiten im selben Feature', () => {
-    expect(openBlockers(tickets[1]!, tickets)).toEqual([])
-    expect(openBlockers(tickets[2]!, tickets).map(({ number }) => number)).toEqual(['02'])
-    expect(openBlockers(tickets[3]!, tickets)).toEqual([
+    expect(openBlockers(tickets[1]!, tickets, [])).toEqual([])
+    expect(openBlockers(tickets[2]!, tickets, []).map(({ number }) => number)).toEqual(['02'])
+    expect(openBlockers(tickets[3]!, tickets, [])).toEqual([
       { id: '09', feature: 'f', number: '09', elsewhere: false, ticket: undefined }
     ])
   })
@@ -52,39 +53,39 @@ describe('Blockaden und Zähler', () => {
     const fertig = ticket('03', { feature: 'sessions', path: '.scratch/sessions/issues/03-s.md', status: 'resolved' })
     const all = [fremd, fertig, ticket('28')]
     const waiting = ticket('12', { blockedBy: ['sessions/28', 'sessions/03', 'fehlt/01', 'f/28'] })
-    const blockers = openBlockers(waiting, all)
+    const blockers = openBlockers(waiting, all, [])
     expect(blockers.map(({ id, ticket: found }) => [id, found?.path])).toEqual([
       ['sessions/28', '.scratch/sessions/issues/28-s.md'],
       ['fehlt/01', undefined],
       ['f/28', '.scratch/f/issues/28-t.md']
     ])
     expect(blockers.map(blockerLabel)).toEqual(['sessions #28', 'fehlt #01', '#28'])
-    expect(canStartSession(waiting, all)).toBe(false)
-    expect(countTickets([waiting], all).blocked).toBe(1)
-    expect(openBlockers(ticket('12', { blockedBy: ['sessions/03'] }), all)).toEqual([])
+    expect(canStartSession(waiting, all, [])).toBe(false)
+    expect(countTickets([waiting], all, []).blocked).toBe(1)
+    expect(openBlockers(ticket('12', { blockedBy: ['sessions/03'] }), all, [])).toEqual([])
     expect(
-      closeRefusal(ticket('12', { criteria: [{ checked: true, label: 'a' }], blockedBy: ['sessions/28'] }), all)
+      closeRefusal(ticket('12', { criteria: [{ checked: true, label: 'a' }], blockedBy: ['sessions/28'] }), all, [])
     ).toBe('blocked')
   })
   it('zählt blockierte zu den offenen', () => {
-    expect(countTickets(tickets.slice(0, 4))).toEqual({ open: 3, blocked: 2, closed: 1, archived: 0 })
+    expect(countTickets(tickets.slice(0, 4), tickets, [])).toEqual({ open: 3, blocked: 2, closed: 1, archived: 0 })
   })
   it('schließt nur mit allen Kriterien und ohne Blockade', () => {
     const done = [{ checked: true, label: 'a' }]
-    expect(closeRefusal(ticket('05'), tickets)).toBe('criteria')
-    expect(closeRefusal(ticket('05', { criteria: [...done, { checked: false, label: 'b' }] }), tickets)).toBe(
+    expect(closeRefusal(ticket('05'), tickets, [])).toBe('criteria')
+    expect(closeRefusal(ticket('05', { criteria: [...done, { checked: false, label: 'b' }] }), tickets, [])).toBe(
       'criteria'
     )
-    expect(closeRefusal(ticket('05', { criteria: done, blockedBy: ['02'] }), tickets)).toBe('blocked')
-    expect(closeRefusal(ticket('05', { criteria: done }), tickets)).toBeUndefined()
-    expect(closeRefusal(tickets[0]!, tickets)).toBe('closed')
+    expect(closeRefusal(ticket('05', { criteria: done, blockedBy: ['02'] }), tickets, [])).toBe('blocked')
+    expect(closeRefusal(ticket('05', { criteria: done }), tickets, [])).toBeUndefined()
+    expect(closeRefusal(tickets[0]!, tickets, [])).toBe('closed')
   })
   it('bewegt und startet nur offene Tickets', () => {
     expect(canMove(ticket('05'), 'build', config)).toBe(true)
     expect(canMove(ticket('05'), 'closed', config)).toBe(false)
     expect(canMove(tickets[0]!, 'build', config)).toBe(false)
-    expect(canStartSession(tickets[2]!, tickets)).toBe(false)
-    expect(canStartSession(ticket('05', { status: 'wontfix' }), tickets)).toBe(false)
+    expect(canStartSession(tickets[2]!, tickets, [])).toBe(false)
+    expect(canStartSession(ticket('05', { status: 'wontfix' }), tickets, [])).toBe(false)
   })
   it('vergibt die nächste Nummer', () => {
     expect(nextNumber([])).toBe('01')
@@ -186,12 +187,40 @@ describe('Archiv', () => {
     const waiting = ticket('03', { blockedBy: ['01'] })
     const stuck = ticket('04', { blockedBy: ['02'] })
     const all = [done, dropped, waiting, stuck]
-    expect(countTickets(all)).toEqual({ open: 2, blocked: 1, closed: 0, archived: 2 })
-    expect(openBlockers(waiting, all)).toEqual([])
-    expect(openBlockers(stuck, all).map(({ number }) => number)).toEqual(['02'])
+    expect(countTickets(all, all, [])).toEqual({ open: 2, blocked: 1, closed: 0, archived: 2 })
+    expect(openBlockers(waiting, all, [])).toEqual([])
+    expect(openBlockers(stuck, all, []).map(({ number }) => number)).toEqual(['02'])
     expect(canMove(dropped, 'build', config)).toBe(false)
-    expect(canStartSession(dropped, all)).toBe(false)
-    expect(closeRefusal(dropped, all)).toBe('closed')
+    expect(canStartSession(dropped, all, [])).toBe(false)
+    expect(closeRefusal(dropped, all, [])).toBe('closed')
     expect(all.filter(isOpenWork).map(({ number }) => number)).toEqual(['03', '04'])
+  })
+})
+
+describe('Eine Blocker-Regel: erledigt ist nur, was es im Hauptordner ist (Q58)', () => {
+  const criteria = [{ checked: true, label: 'a' }]
+  // `02` ist nur in seinem ungemergten Worktree resolved, `03` im Hauptordner, im Worktree noch offen.
+  const onlyInWorktree = ticket('02', { status: 'resolved', worktree: '/wt/f-02' })
+  const doneInMainOnly = ticket('03', { stage: 'build', worktree: '/wt/f-03' })
+  const waiting = ticket('05', { blockedBy: ['02'], criteria })
+  const free = ticket('06', { blockedBy: ['03'], criteria })
+  const all = [onlyInWorktree, doneInMainOnly, waiting, free]
+  const doneInMain = [doneInMainOnly.path]
+  const none = (): undefined => undefined
+
+  it('zählt einen Blocker, der nur in seinem Worktree resolved ist, als offen', () => {
+    expect(openBlockers(waiting, all, doneInMain).map(({ number }) => number)).toEqual(['02'])
+    expect(countTickets([waiting], all, doneInMain).blocked).toBe(1)
+    expect(canStartSession(waiting, all, doneInMain)).toBe(false)
+    expect(nextStart(waiting, all, doneInMain, config, none)).toMatchObject({ canStart: false, reason: 'blocked' })
+    expect(closeRefusal(waiting, all, doneInMain)).toBe('blocked')
+  })
+
+  it('zählt einen Blocker, der im Hauptordner resolved ist, als erledigt, auch wenn sein Worktree offen ist', () => {
+    expect(openBlockers(free, all, doneInMain)).toEqual([])
+    expect(countTickets([free], all, doneInMain).blocked).toBe(0)
+    expect(canStartSession(free, all, doneInMain)).toBe(true)
+    expect(nextStart(free, all, doneInMain, config, none)).toMatchObject({ canStart: true })
+    expect(closeRefusal(free, all, doneInMain)).toBeUndefined()
   })
 })

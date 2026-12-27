@@ -3,7 +3,7 @@
  * Erklärung einer Phase, eine Änderung in Worten. Aus dem Katalog der Sprache.
  */
 import type { SessionPhase } from '../../../shared/workflow/board'
-import type { TicketChange } from '../../../shared/workflow/model'
+import type { BoardTicketChange } from '../../../shared/workflow/model'
 import { m } from '../composables/use-i18n'
 
 /** Das Statuswort eines Tickets („ungeklärt“), sonst der Tracker-Wert selbst. */
@@ -28,13 +28,15 @@ export function phaseExplain(phase: SessionPhase): string {
 }
 
 /** Die Änderung in Worten, für Hinweise zu nicht Gespeichertem. */
-export function describeChange(change: TicketChange, columnTitle: (id: string) => string): string {
+export function describeChange(change: BoardTicketChange, columnTitle: (id: string) => string): string {
   const text = m().workflow.change
   switch (change.kind) {
     case 'stage':
       return text.stage(columnTitle(change.stage))
     case 'criterion':
       return text.criterion(change.label, change.checked)
+    case 'criterionPlan':
+      return text.criterionPlan(change.label)
     case 'addCriterion':
       return text.addCriterion(change.label)
     case 'removeCriterion':

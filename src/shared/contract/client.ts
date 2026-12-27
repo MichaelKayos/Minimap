@@ -14,11 +14,15 @@ import { byKey } from './by-key'
 import { nameOf, type ApiOf, type Entry } from './define'
 import { contract, contractEntries, type ContractApi, type MinimapApi } from './index'
 import { leaveListener } from './leave'
+import type { Listen } from './listen'
+import { eventsApi } from './events/subscribe'
 
 /**
  * Was die Oberfläche vom Weg zum Hauptprozess braucht. Jeder Transport hält
  * diese Zusagen; die Konformitätssuite (`tests/unit/shared/contract/transport-conformance.ts`)
  * prüft sie für jeden.
+ * Heute: Electron (`preload/electron-transport.ts`) und Rahmen über einen Strom
+ * (`./frame-transport.ts`, architecture/114).
  *
  * - **Anmelden:** Eine Anmeldung mit `on` gilt, sobald `on` zurückkehrt, oder,
  *   gibt es ein `Promise` zurück, sobald dieses erfüllt ist. Ab dann kommt jedes
@@ -46,9 +50,6 @@ export interface Transport {
   /** Was beim Laden des Fensters schon feststeht. */
   readonly boot: { readonly host: HostInfo; readonly language: Language }
 }
-
-/** Meldet einen Abonnenten für einen Ereigniskanal an und gibt das Abmelden zurück. */
-export type Listen = (channel: string, listener: (value: unknown) => void) => () => void
 
 /** Der Weg, den die API nimmt: Anfragen und Nachrichten erst, wenn alle Anmeldungen gelten. */
 interface Connection extends Pick<Transport, 'invoke' | 'send'> {
@@ -190,8 +191,11 @@ export function createApi(transport: Transport): ClientApi {
   const built: Record<string, unknown> = {}
   for (const [name, area] of Object.entries(contract)) built[name] = apiOf(area, connection, listen)
   const areas = built as ContractApi
+  const eventsArea = built['events'] as ApiOf<typeof contract.events>
   return {
     ...areas,
+    // Die Ereignisse des Katalogs nach Namen, nicht als `on…` je Eintrag (erweiterungen/14).
+    events: eventsApi(listen, eventsArea),
     app: {
       ...areas.app,
       // Wer das Fenster schließen will, wartet auf die Antwort. Ist die Oberfläche

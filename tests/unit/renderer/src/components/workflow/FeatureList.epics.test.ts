@@ -1,5 +1,8 @@
+import { pullRequests } from '@src/shared/contract/pull-requests'
 import { flushPromises, type VueWrapper } from '@vue/test-utils'
 import { afterEach, describe, expect, it } from 'vitest'
+import { entryPath } from '@src/shared/brands'
+import { contract } from '@src/shared/contract'
 import { defaultConfig } from '@src/shared/workflow/config'
 import { settingDefaults } from '@src/shared/settings'
 import type { FakeApiOverrides } from '@tests/unit/fake-api'
@@ -30,7 +33,7 @@ afterEach(() => {
 async function mountList(environmentPath: string | undefined = 'C:/a', api: FakeApiOverrides = {}) {
   const result = mountWithApp(FeatureList, { attach: true, props: { environmentPath }, api })
   mounted.push(result.wrapper)
-  // Den Einstellungen folgt die App für das ganze Fenster (technik/179).
+  // Den Einstellungen folgt die App für das ganze Fenster (architecture/100).
   useSettingsStore().follow()
   const workflow = useWorkflowStateStore()
   workflow.config = { ...defaultConfig(titles, 'a', 'b', 'c'), epics: gameEpics }
@@ -55,13 +58,15 @@ describe('FeatureList mit Epics: Bedienung', () => {
     expect(wrapper.find('button.epic-card').exists()).toBe(false)
   })
 
-  it('führt vom Epic mit dem Weg „Feature Backlog“ zurück nach oben', async () => {
+  it('das Epic hat keinen eigenen Weg zurück; die Kopfzeile der Seitenleiste führt nach oben (app-rahmen/66)', async () => {
     const { wrapper, workflow } = await mountList()
     useWorkflowNavigationStore().showEpic('welt')
     await flushPromises()
-    const back = wrapper.get('button.back')
-    expect(back.text()).toBe('Feature Backlog')
-    await back.trigger('click')
+    expect(wrapper.find('button.back').exists()).toBe(false)
+    expect(wrapper.find('.back-link').exists()).toBe(false)
+    // Der Name „Feature Backlog“ in der Kopfzeile ruft dasselbe wie „Gehe zu“ (`showFeatures`).
+    useWorkflowNavigationStore().showFeatures()
+    await flushPromises()
     expect(workflow.epicId).toBeUndefined()
     expect(wrapper.get('h1').text()).toBe('Feature Backlog')
     expect(cards(wrapper)).toHaveLength(8)
@@ -93,7 +98,7 @@ describe('FeatureList mit Epics: Bedienung', () => {
     expect(wrapper.get('#section-epics .count').text()).toBe('8')
     expect(toggle(wrapper, 'loose').attributes('aria-expanded')).toBe('true')
 
-    // Gemerkt im Hauptprozess (technik/144): dieselbe Umgebung bleibt neu geöffnet eingeklappt, eine andere beginnt offen.
+    // Gemerkt im Hauptprozess (user-interface/07): dieselbe Umgebung bleibt neu geöffnet eingeklappt, eine andere beginnt offen.
     expect(api.settings.set).toHaveBeenLastCalledWith({ key: 'backlogCollapsed', value: { 'C:/a': ['epics'] } })
     const remembered = {
       settings: {
@@ -142,20 +147,98 @@ describe('Board aus einem Epic', () => {
     return { ...result, workflow }
   }
 
-  it('hat aus einem Epic geöffnet „← <Epic>“ als Rückweg, sonst „← Feature Backlog“', async () => {
-    const { wrapper, workflow } = mountBoard()
+  it('hat keinen eigenen Rückweg, weder ins Epic noch ins Feature Backlog (app-rahmen/66, Entscheidung 17)', async () => {
+    const { wrapper } = mountBoard()
     useWorkflowNavigationStore().showEpic('steuerung')
     useWorkflowNavigationStore().showBoard('gamepad')
     await flushPromises()
-    const back = wrapper.get('button.back')
-    expect(back.text()).toBe('Steuerung')
-    await back.trigger('click')
-    expect(workflow.view).toBe('features')
-    expect(workflow.epicId).toBe('steuerung')
+    // Das Epic bleibt bekannt: Zurück der Titelzeile führt dorthin.
+    expect(useWorkflowNavigationStore().backEpic?.id).toBe('steuerung')
+    expect(wrapper.find('button.back').exists()).toBe(false)
+    expect(wrapper.find('.back-link').exists()).toBe(false)
+    expect(wrapper.get('section.board-page').classes()).not.toContain('has-back')
 
     useWorkflowNavigationStore().showFeatures()
     useWorkflowNavigationStore().showBoard('ideen')
     await flushPromises()
-    expect(wrapper.get('button.back').text()).toBe('Feature Backlog')
+    expect(wrapper.find('.back-link').exists()).toBe(false)
   })
+})
+
+it('wählt im Backlog ein ganzes Epic, lässt einzelne Tickets weg und übernimmt spätere Zugänge nicht', async () => {
+  const { wrapper, api, workflow } = await mountList()
+  api.answer(contract.workContexts.list, () => ({ value: [] }))
+  await wrapper.get('[data-work-package]').trigger('click')
+  const group = wrapper.get('.package-panel .group')
+  const epic = group.get<HTMLInputElement>('label > input')
+  await epic.setValue(true)
+  const tickets = group.findAll<HTMLInputElement>('details input')
+  expect(tickets.length).toBeGreaterThan(1)
+  expect(tickets.every((item) => item.element.checked)).toBe(true)
+  await tickets[0]!.setValue(false)
+  expect(epic.element.indeterminate).toBe(true)
+  const first = workflow.tickets[0]!
+  workflow.snapshot = snapshot({
+    features: gameFeatures,
+    tickets: [
+      ...gameTickets,
+      { ...first, title: 'Später', path: entryPath('.scratch', first.feature, 'issues', '999-neu.md') }
+    ]
+  })
+  await flushPromises()
+  expect(wrapper.findAll<HTMLInputElement>('details input').filter((item) => item.element.checked)).toHaveLength(
+    tickets.length - 1
+  )
+})
+
+it('speichert nach fehlgeschlagenem Git-Versuch die Auswahl und öffnet keinen weiteren Stand', async () => {
+  const { wrapper, api } = await mountList()
+  const id = crypto.randomUUID()
+  const projectId = crypto.randomUUID()
+  api.answer(contract.workContexts.list, () => ({ value: [] }))
+  api.answer(contract.newSession.packageWorktree, () => ({ ok: false }))
+  await wrapper.get('[data-work-package]').trigger('click')
+  await wrapper.get('.package-panel input[type="text"]').setValue('Ernte')
+  await wrapper.get('.package-panel .feature input').setValue(true)
+  await wrapper.get('.package-panel .toolbar button:last-child').trigger('click')
+  await flushPromises()
+  expect(wrapper.get('.package-panel [role="alert"]').text()).toContain('Speichern fehlgeschlagen')
+  expect(api.workContexts.create).not.toHaveBeenCalled()
+  api.answer(contract.newSession.packageWorktree, () => ({
+    ok: true,
+    path: '/repo.worktrees/package-ernte',
+    branch: 'minimap/package/ernte',
+    base: 'main'
+  }))
+  api.answer(pullRequests.create, (input) => ({
+    value: {
+      ...input,
+      id: 'ernte',
+      worktree: '/repo.worktrees/package-ernte',
+      favorite: false,
+      blockers: [],
+      stage: 'ideation',
+      platform: null,
+      assignees: [],
+      closed: false,
+      merged: false,
+      local: true,
+      approval: null,
+      notes: []
+    }
+  }))
+  api.answer(contract.workContexts.create, ({ title, entries }) => ({
+    value: { id, projectId, title, entries, revision: 1, created: 1, updated: 1, conflicts: [] }
+  }))
+  api.answer(contract.workContexts.assign, () => ({ value: true }))
+  api.answer(contract.workContexts.assignments, () => ({ value: [] }))
+  api.answer(contract.workContexts.links, () => ({ value: [] }))
+  api.answer(contract.workContexts.link, ({ link }) => ({
+    value: { ...link, id: crypto.randomUUID(), here: true, status: 'current', created: 1 }
+  }))
+  await wrapper.get('.package-panel code + button').trigger('click')
+  await flushPromises()
+  expect(wrapper.get('.package-panel [role="status"]').text()).toContain('Arbeitspaket gespeichert')
+  expect(api.workContexts.create).toHaveBeenCalledTimes(1)
+  expect(api.workContexts.link).toHaveBeenCalledTimes(1)
 })

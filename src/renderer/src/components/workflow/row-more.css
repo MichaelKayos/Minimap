@@ -1,6 +1,7 @@
 /*
- * Der ⋯-Knopf neben einer Zeile des Boards (`EpicRow`, `FeatureRows`): neben
- * der Zeile, nicht darin (kein Knopf im Knopf). Die Höhe setzt die Komponente.
+ * Der ⋯-Knopf und links davon der Schalter „Autopilot“ (workflow-board/62)
+ * neben einer Zeile des Boards (`EpicRow`, `FeatureRows`): neben der Zeile,
+ * nicht darin (kein Knopf im Knopf). Die Höhe setzt die Komponente.
  */
 .row-more {
   position: absolute;
@@ -21,4 +22,9 @@
 .row-more.open {
   color: var(--text);
   background: var(--selected);
+}
+
+.row-switch {
+  position: absolute;
+  right: 44px;
 }

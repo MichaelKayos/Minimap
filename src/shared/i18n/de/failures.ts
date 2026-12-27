@@ -3,6 +3,7 @@
  * Hauptprozess baut, vor allem `Failure.message`. Ausgaben von `claude` und
  * Meldungen eines `Error` hängt der Aufrufer roh an.
  */
+import { callRefusals, sessionRefusals } from './call-refusals'
 import type { HostApp } from '../../session'
 
 const hostApps: Record<HostApp, string> = {
@@ -11,7 +12,18 @@ const hostApps: Record<HostApp, string> = {
 }
 
 export const failures = {
+  /** Warum ein Lauf gar nicht erst begann, als Wort (cli-aufrufe/53). */
+  refusals: { ...callRefusals, ...sessionRefusals },
+  profileFileType: 'Unerwarteter Dateityp im Profil.',
+  providerRegistry: {
+    chat: 'Die Chat-Instanz fehlt.',
+    background: 'Die Hintergrundinstanz fehlt.',
+    invalid: 'Eine Anbieterinstanz ist ungültig oder doppelt registriert.'
+  },
   common: {
+    launchDenied: 'Die Startfreigabe gilt nicht mehr.',
+    signedOut: 'Nicht angemeldet. Melde das Konto unter Einstellungen → Konten an.',
+    accountUnread: 'Die Sessions dieses Kontos sind gerade nicht lesbar.',
     removingWorktree: 'Der Worktree ist zum Entfernen reserviert. Die Session kann dort nicht starten.',
     /** Ein Fehler ohne Text. */
     unknown: 'Unbekannter Fehler.',
@@ -21,6 +33,7 @@ export const failures = {
     details: 'Details',
     unexpectedId: (id: string) => `Unerwartete ID: ${id}`,
     notInBackground: 'Die Session läuft nicht im Hintergrund.',
+    executionDenied: 'Die lokalen Regeln dieses Ordners erlauben diese Ausführung nicht.',
     noEnvironment: 'Dieses Fenster zeigt keinen Ordner.',
     /** `command` ist der Befehl, etwa `claude --bg`. */
     commandFailed: (command: string, exitCode: number | null) =>
@@ -54,9 +67,12 @@ export const failures = {
   },
   newSession: {
     workspaceTrust: 'Claude Code verlangt eine Bestätigung für diesen Ordner.',
+    unclear:
+      'Claude Code meldete keine eindeutige Startkennung. Prüfe laufende Sessions. Die Arbeitskopie bleibt vorsorglich belegt.',
     bypassDisclaimer: 'Claude Code verlangt eine Bestätigung, bevor es ohne jede Rückfrage arbeitet.',
     bypassDeclined:
       'Der Hinweis zu bypassPermissions ist nicht bestätigt. Ohne Bestätigung startet Claude Code keine Session ohne Rückfragen.',
+    promptTooLong: 'Der Startprompt ist zu lang. Kürze ihn und starte erneut.',
     endedInTerminal: (command: string, exitCode: number | null) =>
       `„${command}“ hat ohne neue Session aufgehört (Exit-Code ${exitCode}).`,
     notAFolder: (folder: string) => `Der Startordner „${folder}“ liegt nicht im geöffneten Ordner.`,
@@ -158,7 +174,7 @@ export const failures = {
     changed: 'Die Datei wurde außerhalb geändert.',
     tooLarge: 'Die Datei wäre größer als 1 MB. So große Dateien bearbeitet die App nicht.'
   },
-  /** Warum eine Datei der Umgebung nicht ging, je Grund des Datei-Ports (`fileProblemText`, technik/164). */
+  /** Warum eine Datei der Umgebung nicht ging, je Grund des Datei-Ports (`fileProblemText`, reliability/09). */
   file: {
     missing: 'Den Eintrag oder seinen Ordner gibt es nicht.',
     notAFile: 'Dort liegt etwas anderes, etwa ein Ordner statt einer Datei.',
@@ -183,6 +199,9 @@ export const failures = {
     tooManyArguments: 'mehr als ein Argument',
     expected: (path: string | undefined, expected: string) => `${path ?? 'Eingabe'}: erwartet ${expected}`,
     unknownSender: (channel: string) => `Unbekannter Absender für ${channel}.`,
+    refusedClient: (channel: string, kind: string) => `${channel} ist für die Verbindung ${kind} nicht freigegeben.`,
+    unknownChannel: (channel: string) => `Kein Handler für ${channel}.`,
+    connectionClosed: 'Die Verbindung zum Kern ist geschlossen.',
     messageFailed: 'Das hat nicht geklappt. Genaueres steht im Protokoll.'
   }
 }

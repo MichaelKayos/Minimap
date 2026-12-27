@@ -15,8 +15,11 @@ import {
 import { keyLabel } from '../../../../shared/command-keys'
 import { menuEntries, uiCommands, type UiCommandId } from '../../../../shared/commands'
 import type { Messages } from '../../../../shared/i18n'
+import { corePlugins } from '../../../../shared/plugins'
+import { iconsOf } from '../../../../shared/plugins/registry'
 import { queryPieces } from '../../explorer/fuzzy'
-import type { SearchHit, SearchIcon, SearchSource } from '../app-search'
+import type { SearchIcon } from '../../../../shared/search-icon'
+import type { SearchHit, SearchSource } from '../app-search'
 import { rankByMatch } from '../match'
 
 /** Der Stand, nach dem Befehle frei sind; erst beim Suchen gelesen. */
@@ -28,6 +31,10 @@ export interface ActionState {
   fileOpen: boolean
   /** Die Befehle der Oberfläche, die sich von hier starten lassen, mit ihrem Handler. */
   ui: Partial<Record<UiCommandId, () => void>>
+  /** Die Befehle der Erweiterungen, die gerade nicht laufen (`stoppedCommands`, erweiterungen/07). */
+  stopped?: ReadonlySet<string>
+  /** Befehle und Seiten der Nutzer-Erweiterungen, die laufen (erweiterungen/10), mit Titel aus ihrem Katalog. */
+  extensions?: readonly { id: string; title: string; run(): void }[]
 }
 
 interface ActionSourceInput {
@@ -43,8 +50,9 @@ interface ActionSourceInput {
 /** „Datei suchen …“ ist die Suche selbst. Sprache und Häkchen nimmt `app.runCommand` nicht (`isRunnable`). */
 const NOT_HERE: ReadonlySet<AppMenuCommandId> = new Set(['file-search'])
 
-/** „Speichern“ nur mit offener Datei, „Startseite“ nur außerhalb von ihr (Klickdummy). */
-function meaningful(id: AppMenuCommandId, { state, fileOpen }: ActionState): boolean {
+/** „Speichern“ nur mit offener Datei, „Startseite“ nur außerhalb von ihr (Klickdummy), keine abgeschaltete Erweiterung. */
+function meaningful(id: AppMenuCommandId, { state, fileOpen, stopped }: ActionState): boolean {
+  if (stopped?.has(id)) return false
   if (id === 'save') return fileOpen
   if (id === 'start-page') return state.inEnvironment
   return true
@@ -56,6 +64,8 @@ const QUICK: readonly string[] = ['new-session', 'new-terminal', 'open-folder', 
 const START_QUICK: readonly string[] = ['open-folder']
 
 const ICONS: Partial<Record<AppMenuCommandId | UiCommandId, SearchIcon>> = {
+  // Die Symbole der Befehle der Kern-Erweiterungen (erweiterungen/03).
+  ...iconsOf(corePlugins),
   'new-session': 'plus',
   'new-session-dialog': 'plus',
   'new-terminal': 'terminalPlus',
@@ -71,18 +81,29 @@ const ICONS: Partial<Record<AppMenuCommandId | UiCommandId, SearchIcon>> = {
   'go-features': 'board',
   'go-explorer': 'folder',
   'go-sessions': 'app',
+  'go-workspace': 'layers',
+  'go-workflows': 'play',
+  'go-workContexts': 'layers',
+  'go-worktrees': 'branch',
+  'go-projectMap': 'cards',
+  'go-settings': 'settings',
   'go-splitRight': 'panel',
   'go-splitDown': 'panel',
   'go-maximize': 'panel',
   'go-closePane': 'close',
+  'go-newTab': 'plus',
+  'go-closeTab': 'close',
   about: 'app',
   'log-folder': 'folder',
+  'restart-without-extensions': 'play',
   'diagnostics-start': 'play',
   'diagnostics-stop': 'stop',
   'diagnostics-folder': 'folder',
   'diagnostics-crash-folder': 'folder',
   'diagnostics-devtools': 'code',
-  'workspace-switcher': 'cards'
+  'workspace-switcher': 'cards',
+  // Kein Symbol einer Tastatur im Satz: die Übersicht als Liste.
+  'key-overview': 'list'
 }
 
 interface Action {
@@ -107,7 +128,13 @@ function actionsOf(input: ActionState, run: ActionSourceInput['run']): Action[] 
     const entry = menuEntries({ [id]: uiCommands[id] }, messages, undefined, state.host)[0]
     return entry ? [{ id, title: entry.label, keys: entry.keys, run: handler }] : []
   })
-  return [...menu, ...own]
+  const extensions = (input.extensions ?? []).map(({ id, title, run: start }) => ({
+    id,
+    title,
+    keys: undefined,
+    run: start
+  }))
+  return [...menu, ...own, ...extensions]
 }
 
 export function actionSource(input: ActionSourceInput): Omit<SearchSource, 'search'> & {

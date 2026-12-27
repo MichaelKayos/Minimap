@@ -5,13 +5,16 @@ import { promisify } from 'node:util'
 import electron from 'electron'
 import { build } from 'electron-vite'
 import { afterAll, beforeAll, describe, it } from 'vitest'
+import { skipAllIf } from '@tests/support/skip'
 import { windowsCases } from '@tests/pty/windows-cases'
 
 // Ein Bau nur des Hauptprozesses mit seinem echten ?modulePath, ohne App-Fenster.
 // Alle Fälle nacheinander in derselben Electron-Instanz, je Fall ein eigener Arbeitsordner.
-const suite = describe.skipIf(process.platform !== 'win32')('PtyPort-Konformität: ConPTY unter Windows', () => {
+const suite = describe('PtyPort-Konformität: ConPTY unter Windows', () => {
+  const skipped = skipAllIf(process.platform !== 'win32', 'nur unter Windows: echtes ConPTY in Electron')
   let directory: string
   beforeAll(async () => {
+    if (skipped) return
     await mkdir('artifacts', { recursive: true })
     directory = await mkdtemp(resolve('artifacts/pty-'))
     await build({

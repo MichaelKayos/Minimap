@@ -1,12 +1,12 @@
 # Tauri readiness: review and refactoring plan
 
-Corrections of 2026-12-08 (counts and claims re-checked against the code, ticket `technik/108`): see [foundation-review.md](foundation-review.md), section 8.
+Corrections of 2026-12-08 (counts and claims re-checked against the code, ticket `architecture/51`): see [foundation-review.md](foundation-review.md), section 8.
 
 Status: second review, 2026-12-08, against commit `f29752e`. It replaces the first version from the same morning, which was written before the in-app quit question (`app-rahmen/27`), the codebase-quality module splits and the E2E rework were merged. Six reviewers checked every item of the first version against the code and against primary sources for the Tauri ecosystem.
 
 It builds on [spec.md](spec.md) (target architecture, phases 0–7) and does not replace it. [ADR 0001](../adr/0001-electron-statt-tauri.md) (Electron instead of Tauri) still stands. This plan does **not** decide on a migration. It lists what to do now, inside Electron, so that a later move to Rust + Tauri 2 is a backend swap rather than a rewrite. Every ticket improves the Electron app on its own; none contains Tauri or Rust code.
 
-The tickets are in `.scratch/technik/issues/` (47–91); the plan with the waves is [.scratch/technik/specs/tauri-readiness.md](../../.scratch/technik/specs/tauri-readiness.md). Ticket numbers below are `technik/NN`.
+The tickets are in `.scratch/technik/issues/` (47–91); the plan with the waves is [.scratch/architecture/specs/tauri-readiness.md](../../.scratch/architecture/specs/tauri-readiness.md). Ticket numbers below are `technik/NN`.
 
 ## 1. Verdict
 
@@ -41,7 +41,7 @@ Effort: S < 1 day, M a few days. Each row names its ticket. "Changed" says what 
 
 | Ticket | Change | Changed versus the first version |
 |---|---|---|
-| 47 | Copy in `TakeOverHint.vue` through `api.clipboard.writeText`; remove the page's last permission (`clipboard-sanitized-write`). | `api.clipboard.writeText` already exists (technik/32). Only one `navigator.clipboard` call is left. |
+| 47 | Copy in `TakeOverHint.vue` through `api.clipboard.writeText`; remove the page's last permission (`clipboard-sanitized-write`). | `api.clipboard.writeText` already exists (security/02). Only one `navigator.clipboard` call is left. |
 | 48 | `app.openExternal({url})` instead of four `window.open` calls; the window-open handler denies everything. | Line references corrected. |
 | 49 | In-app question instead of `window.confirm` when leaving a canvas. | Follows ADR 0011. |
 | 50 | Lint: no `window.open`, `window.confirm`, `navigator.clipboard`, `electron` or `node:*` in the renderer; no Node globals. | Found a lint bug: the renderer block's `no-restricted-properties` replaces the `process.platform` rule for renderer files. |
@@ -171,7 +171,7 @@ Tauri uses WKWebView on macOS and WebKitGTK on Linux. A Chromium runtime (`tauri
 | 86 | Color picker fallback without CSS anchor positioning (Safari supports it fully only from 27; WebKitGTK status unknown). |
 | 82, 85 | A `vi`-free fake transport and a `dev:web` smoke test in Chromium and Playwright WebKit. |
 
-Stand technik/145 (2026-12-09). Chromium-spezifisch oder neu in WebKit, unter WebKit zu prüfen:
+Stand user-interface/08 (2026-12-09). Chromium-spezifisch oder neu in WebKit, unter WebKit zu prüfen:
 
 - CSS Anchor Positioning (`anchor-name`, `anchor()`, `position-try-fallbacks`): in `workflow/ConfigColorPicker.vue` und `workflow/TicketStatusMenu.vue`. Beide setzen ohne Unterstützung (`CSS.supports('anchor-name', '--a')` ist false) die Position in px über `anchor-placement.ts`; `tests/lint/anker-mit-rueckfall.test.ts` lässt keine Datei mit Anker-CSS (`anchor(`, `anchor-name`, `position-anchor`, `position-area`) ohne Aufruf des Helfers zu (Textprüfung je Datei, Kommentare ausgenommen). Der Rauchtest in `tests/web/smoke.web.mjs` öffnet das Statusmenü in Chromium und Playwright-WebKit; Playwright-WebKit kennt `anchor-name`, daher erzwingt der Test den Rückfall dort mit überschriebenem `CSS.supports`. Geprüft ist damit die Lage des Menüs im Rückfall, nur unter Playwright-WebKit auf Linux; Safari, WKWebView und WebKitGTK sind nicht geprüft.
 - `popover="auto"` (`ConfigColorPicker.vue`), `scrollbar-color` (`App.vue`, `EnvironmentView.vue`), `text-wrap: pretty` (`ReadingView.vue`), `inert` (`TitleBar.vue`, `TerminalPane.vue`, `EnvironmentView.vue`), `dvh` (`FileSearch.vue`), `overflow: clip` (`App.vue`, `EnvironmentView.vue`).
@@ -193,7 +193,7 @@ Migration-time notes, no ticket: the meta CSP `default-src 'self'` (`index.html:
 | 85 | `dev:web` smoke with static fixture data. | **Scope cut.** A fake backend rich enough to replace E2E would be a second implementation of main that drifts. Browser mode is a WebKit smoke and a visual dev target, not an E2E replacement. |
 | 88 | CI runs only the `fake` E2E stage; add `real`, `sprache`, `englisch`. | New. |
 
-Linux CI is `technik/39` (existing). Note that it covers Electron on Linux, which is Chromium, not WebKitGTK.
+Linux CI is `infrastructure/08` (existing). Note that it covers Electron on Linux, which is Chromium, not WebKitGTK.
 
 ## 4. Order
 

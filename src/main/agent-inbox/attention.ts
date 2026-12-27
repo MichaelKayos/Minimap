@@ -39,13 +39,14 @@ export function watchInboxAttention(
   function receive(snapshot: InboxSnapshot): void {
     if (inboxSnapshot && snapshot.revision < inboxSnapshot.revision) return
     inboxSnapshot = snapshot
-    inbox.reminders?.reconcile(root, snapshot)
+    inbox.reminders?.reconcile(root, snapshot, deliverySnapshot)
     notify()
   }
   const watched = inbox.subscribe(root, receive)
   const questions = autopilot?.follow(root)
   const deliveries = delivery.subscribe(root, (state) => {
     deliverySnapshot = state
+    if (inboxSnapshot) inbox.reminders?.reconcile(root, inboxSnapshot, state)
     notify()
   })
   void watched

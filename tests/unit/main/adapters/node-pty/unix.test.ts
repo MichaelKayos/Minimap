@@ -6,7 +6,7 @@ import { fakeNodePty, request } from './unix-fakes'
 
 function setup(options?: Parameters<typeof fakeNodePty>[0]) {
   const node = fakeNodePty(options)
-  const log = { error: vi.fn(), info: vi.fn() }
+  const log = { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() }
   const port = unixPty(log, node.spawn)
   const pty = port.spawn(request)
   const exits: PtyExit[] = []
@@ -158,7 +158,7 @@ describe('PTY unter Unix (node-pty)', () => {
 
 describe('Zusagen des PTY-Ports unter Unix', () => {
   it('spawn wirft nie: scheitert node-pty, ist started false und das Ende open-failed', async () => {
-    const log = { error: vi.fn(), info: vi.fn() }
+    const log = { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() }
     const port = unixPty(log, () => {
       throw new Error('EACCES')
     })
@@ -199,7 +199,7 @@ describe('Zusagen des PTY-Ports unter Unix', () => {
 
   it('shutdown: jedes lebende Terminal endet genau einmal mit host-lost, SIGHUP geht an den Prozess', () => {
     const nodes: ReturnType<typeof fakeNodePty>[] = []
-    const log = { error: vi.fn(), info: vi.fn() }
+    const log = { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() }
     const port = unixPty(log, (...args) => {
       const node = fakeNodePty()
       nodes.push(node)

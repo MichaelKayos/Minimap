@@ -40,6 +40,7 @@ describe('Agentenverzeichnis', () => {
     expect(wrapper.findAll('tbody tr')).toHaveLength(1)
     await wrapper.get('tbody button').trigger('click')
     expect(wrapper.get('.agent-detail').text()).toContain('Nur Postfach')
+    expect(wrapper.find('[data-agent-pause]').exists()).toBe(false)
     await wrapper.get('.agent-detail .primary').trigger('click')
     expect(wrapper.emitted('write')).toEqual([['agent:builder']])
     expect(useInboxDelivery(pinia).snapshot.deliveries).toHaveLength(0)
@@ -56,6 +57,37 @@ describe('Agentenverzeichnis', () => {
     expect(wrapper.findAll('[data-state=paused]')).toHaveLength(1)
     expect(wrapper.get('[data-state=paused]').element.closest('tr')?.textContent).toContain('tester')
   })
+  it('pausiert und setzt einen Agenten im Profil fort (app-rahmen/88); ein temporäres Postfach hat keine', async () => {
+    const manageChain = vi.fn().mockResolvedValue({ ok: true })
+    const { wrapper, pinia } = mountWithApp(InboxDirectory, {
+      attach: true,
+      api: {
+        inbox: { manageChain },
+        inboxAccess: { list: vi.fn().mockResolvedValue({ value: { trust: 'approval', grants: [] } }) }
+      }
+    })
+    mounted = wrapper
+    useInboxStore(pinia).snapshot = snapshot([message(1)])
+    const delivery = useInboxDelivery(pinia)
+    await flushPromises()
+    const open = async (name: string) => {
+      await wrapper
+        .findAll('tbody button')
+        .find((button) => button.text().includes(name))!
+        .trigger('click')
+    }
+    await open('tester')
+    await wrapper.get('[data-agent-pause]').trigger('click')
+    await flushPromises()
+    expect(manageChain).toHaveBeenLastCalledWith({ action: 'agent', recipient: 'tester', paused: true })
+    delivery.snapshot = { ...delivery.snapshot, pausedAgents: ['tester'] }
+    await flushPromises()
+    expect(wrapper.get('.agent-detail dd').text()).toBe('Pausiert')
+    expect(wrapper.get('[data-agent-pause]').text()).toBe('Fortsetzen')
+    await wrapper.get('[data-agent-pause]').trigger('click')
+    await flushPromises()
+    expect(manageChain).toHaveBeenLastCalledWith({ action: 'agent', recipient: 'tester', paused: false })
+  })
   it('trennt Verfügbarkeit, lokale Zeichen und gewünschte Rechte', () => {
     const agent = snapshot([message(1)]).profiles[0]!
     expect(displayState(agent, false, false, false)).toBe('available')
@@ -65,11 +97,22 @@ describe('Agentenverzeichnis', () => {
     expect(displayState({ ...agent, activation: 'manual' }, false, false, false)).toBe('manual')
     expect(displayState({ ...agent, activation: 'disabled' }, false, false, false)).toBe('disabled')
     expect(agentMark('builder', true)).toEqual({ symbol: '◆', accent: 'neutral' })
-    expect(Object.keys(profilePresets)).toHaveLength(7)
+    expect(profilePresets.chiefOfStaff).toEqual(['chief-of-staff', 'coordination'])
+    expect(profilePresets.orchestrator).toEqual(['orchestrator', 'coordination'])
     expect(
       (
-        ['architecture', 'review', 'test', 'implementation', 'research', 'documentation', 'coordination'] as const
-      ).filter((key) => presetRights(key) === 'edit')
+        [
+          'architecture',
+          'review',
+          'test',
+          'implementation',
+          'research',
+          'documentation',
+          'coordination',
+          'chiefOfStaff',
+          'orchestrator'
+        ] as const
+      ).filter((key) => presetRights(key) === 'workspace')
     ).toEqual(['implementation', 'documentation'])
   })
   it('Strg+F fokussiert auf dem Reiter „Agenten“ das eigene Suchfeld, solange die Inbox vorn liegt (suche/07)', async () => {
@@ -86,7 +129,7 @@ describe('Agentenverzeichnis', () => {
       return event
     }
     expect(ctrlF().defaultPrevented).toBe(false)
-    await useViewStore(pinia).navigate([{ type: 'park' }, { type: 'page', kind: 'inbox' }])
+    await useViewStore(pinia).navigate({ type: 'page', kind: 'inbox' })
     expect(ctrlF().defaultPrevented).toBe(true)
     await flushPromises()
     expect(document.activeElement).toBe(search.element)

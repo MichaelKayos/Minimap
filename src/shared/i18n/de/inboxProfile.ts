@@ -1,8 +1,11 @@
+/** Die beiden Vorgaben der Rollenwahl liest die Inbox aus dem Kern (`agentDefaults`, erweiterungen/26). */
+import { agentDefaults } from './agentDefaults'
+import { inboxProfileLink } from './inbox-profile-link'
 export const inboxProfile = {
+  ...inboxProfileLink,
   reviewRoles: 'Rollen prüfen',
   waitingRoles: (count: number) =>
     count === 1 ? 'Eine Rolle wartet auf Freigabe.' : count + ' Rollen warten auf Freigabe.',
-  roles: 'Rollenfreigaben',
   reviewHint: 'Geänderte Rollen und Anbieter unter Kommunikation für die Ausführung freigeben.',
   reviewed: 'Keine ungeprüften Rollen.',
   reviewFailed: 'Rollen konnten nicht bestätigt werden. Bitte neu laden.',
@@ -11,7 +14,6 @@ export const inboxProfile = {
   includeOpen: 'Diese Rechte auch für offene Aufträge übernehmen',
   approveRole: 'Rolle freigeben',
   none: 'Keine Vorlage',
-  external: 'Extern · MCP',
   mailbox: 'Nur Postfach',
   continue: 'Profil bearbeiten',
   advanced: 'Modell und Vorlage',
@@ -55,6 +57,8 @@ export const inboxProfile = {
     mailbox: 'Nur Postfach'
   },
   presets: {
+    chiefOfStaff: [agentDefaults.chiefOfStaff.title, agentDefaults.chiefOfStaff.instructions],
+    orchestrator: [agentDefaults.orchestrator.title, agentDefaults.orchestrator.instructions],
     architecture: ['Architektur', 'Entwirf eine Lösung und benenne offene Entscheidungen.'],
     review: ['Review', 'Prüfe die Änderungen und veröffentliche das Ergebnis.'],
     test: ['Test', 'Prüfe die Abnahmekriterien und melde reproduzierbare Fehler.'],
@@ -70,7 +74,6 @@ export const inboxProfile = {
   description: 'Beschreibung',
   prompt: 'Rollenprompt',
   provider: 'Anbieter',
-  claude: 'Claude Code',
   providerModel: (provider: string, model: string) => `${provider} · ${model}`,
   model: 'Modell',
   effort: 'Aufwand',
@@ -82,7 +85,7 @@ export const inboxProfile = {
   targets: 'Darf schreiben an',
   models: { default: 'Standard', fable: 'Fable 5.2', opus: 'Opus 5.5', sonnet: 'Sonnet 5.5', haiku: 'Haiku 5.5' },
   efforts: { default: 'Standard', low: 'Niedrig', medium: 'Mittel', high: 'Hoch', xhigh: 'Sehr hoch', max: 'Maximal' },
-  capabilities: { 'read-only': 'nur lesen', edit: 'bearbeiten', full: 'eigene Einstellungen' },
+  capabilities: { 'read-only': 'nur lesen', workspace: 'bearbeiten', full: 'eigene Einstellungen' },
   edit: 'Bearbeiten',
   openFile: 'Datei öffnen',
   save: 'Speichern',

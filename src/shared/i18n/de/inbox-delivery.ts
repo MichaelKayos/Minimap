@@ -1,3 +1,5 @@
+import { callRefusals } from './call-refusals'
+
 export const delivery = {
   status: {
     queued: 'wartet',
@@ -9,19 +11,25 @@ export const delivery = {
     blocked: 'angehalten',
     canceled: 'abgebrochen'
   },
+  stuck: 'hängt',
   reasons: {
     'file-approval': 'Lokale Datei · Bestätigung erforderlich',
     claimed: 'Übernommen',
     received: 'Empfang bestätigt',
     mailbox: 'Nur Postfach',
+    'recipient-busy': 'Agent durch anderen Auftrag belegt',
+    resolved: 'Ende bestätigt',
 
-    'not-installed': 'Claude Code fehlt',
-    'signed-out': 'Nicht angemeldet',
+    ...callRefusals,
+    'signed-out': 'Abgemeldet',
     offline: 'Offline',
-    'rate-limited': 'Rate limit',
+    'rate-limited': 'Limit erreicht',
     'session-not-found': 'Session nicht gefunden',
+    'session-busy': 'Session belegt',
     'permission-required': 'Freigabe nötig',
     'permission-contact-unavailable': 'Freigabe nötig',
+    'model-missing': 'Modell fehlt',
+    'model-without-tools': 'Modell ohne Werkzeuge',
     'invalid-result': 'Ungültiges Ergebnis',
     'invalid-input': 'Ungültige Eingabe',
     timeout: 'Zeitgrenze erreicht',
@@ -48,6 +56,8 @@ export const delivery = {
     'journal-unavailable': 'Journal nicht verfügbar'
   },
   actions: { run: 'Ausführen', retry: 'Erneut ausführen', stop: 'Stoppen', cancel: 'Abbrechen' },
+  decide: 'Klären',
+  openBlocker: 'Zum belegenden Auftrag',
   stopping: 'Stoppt …',
   title: 'Zustellung',
   from: (kind: string, name: string, time: string) => `${kind} von ${name} · ${time}`,
@@ -59,27 +69,11 @@ export const delivery = {
   close: 'Schließen',
   commandFailed: 'Aktion fehlgeschlagen',
   settings: {
-    title: 'Inbox-Einstellungen',
-    subtitle: 'Minimap · lokal',
-    pause: 'Alle Inbox-Turns anhalten',
     paused: 'Inbox angehalten',
     limits: 'Grenzen',
-    provider: 'Provider',
-    claude: 'Claude Code',
-    auth: {
-      'signed-in': 'angemeldet',
-      'signed-out': 'nicht angemeldet',
-      unavailable: 'nicht verfügbar',
-      unknown: 'unbekannt'
-    },
-    checking: 'wird geprüft …',
-    discard: 'Verwerfen',
-    apply: 'Übernehmen',
-    agents: 'Starts je Agent',
-    optional: 'Optionale Grenzen · 0 = unbegrenzt',
-    emergency: 'Notstopp in allen Umgebungen',
+    emergency: 'Notstopp in allen Ordnern',
     stopDetail:
-      'Laufende Turns stoppen und neue Starts in allen geöffneten Umgebungen pausieren. Externe Agenten können weiterarbeiten.',
+      'Laufende Turns stoppen und neue Starts in allen geöffneten Ordnern pausieren. Externe Agenten können weiterarbeiten.',
     uncertain: 'Stopp nicht bestätigt',
     fields: {
       hourly: 'Starts pro Stunde',
@@ -90,7 +84,8 @@ export const delivery = {
       activations: 'Aktivierungen je Kette',
       delegations: 'Weitergaben je Kette',
       turnMinutes: 'Minuten je Turn',
-      chainMinutes: 'Minuten je Kette'
+      chainMinutes: 'Minuten je Kette',
+      stuckMinutes: 'Hängt nach Minuten'
     }
   },
   chain: {

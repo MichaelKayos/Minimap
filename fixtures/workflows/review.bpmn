@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"
+    xmlns:d="http://www.omg.org/spec/BPMN/20100524/DI"
+    xmlns:c="http://www.omg.org/spec/DD/20100524/DC"
+    xmlns:i="http://www.omg.org/spec/DD/20100524/DI"
+    id="Example" targetNamespace="urn:example">
+  <process id="Review" name="Review" isExecutable="false">
+    <startEvent id="Start"><outgoing>Next</outgoing></startEvent>
+    <userTask id="Check" name="Check"><incoming>Next</incoming></userTask>
+    <sequenceFlow id="Next" sourceRef="Start" targetRef="Check"/>
+  </process>
+  <d:BPMNDiagram id="Diagram">
+    <d:BPMNPlane id="Plane" bpmnElement="Review">
+      <d:BPMNShape id="StartShape" bpmnElement="Start"><c:Bounds x="0" y="12" width="36" height="36"/></d:BPMNShape>
+      <d:BPMNShape id="CheckShape" bpmnElement="Check"><c:Bounds x="100.5" y="0" width="110" height="60"/></d:BPMNShape>
+      <d:BPMNEdge id="NextEdge" bpmnElement="Next">
+        <i:waypoint x="36" y="30"/>
+        <i:waypoint x="100.5" y="30"/>
+      </d:BPMNEdge>
+    </d:BPMNPlane>
+  </d:BPMNDiagram>
+</definitions>

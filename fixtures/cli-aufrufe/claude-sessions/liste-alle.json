@@ -1,0 +1,12 @@
+[
+  {
+    "launcher": "run",
+    "args": [
+      "agents",
+      "--json",
+      "--all"
+    ],
+    "env": {},
+    "cwd": null
+  }
+]

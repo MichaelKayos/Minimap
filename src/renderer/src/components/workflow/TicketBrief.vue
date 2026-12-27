@@ -37,7 +37,7 @@ let renderer: ReturnType<typeof createRenderer> | undefined
 
 function render(): void {
   if (renderer && texts.value.length)
-    renderer.render({ kind: 'markdowns', texts: texts.value, uiLanguage: currentLanguage() })
+    renderer.render({ kind: 'markdowns', profile: 'ticket', texts: texts.value, uiLanguage: currentLanguage() })
 }
 
 onMounted(() => {

@@ -1,7 +1,7 @@
 Minimap has just set up {{project}} for working with agents and its workflow board. Help me check and complete the setup.
 
 1. Read `.minimap/setup.json` to see which files were created, extended or left as they were, then read the agent file named in `agentFile`, `GLOSSARY.md`, `docs/agents/issue-tracker.md`, `docs/agents/triage-labels.md`, `docs/agents/domain.md`, `.minimap/workflow.json` and `.minimap/templates/`. Look around the project itself (README, build files, source layout).
-2. Interview me, one question at a time, and wait for each answer. For each question, first propose an answer from what you found, so I only confirm or correct it. If I don't know, note it as open and move on:
+2. Interview me, {{baustein:eine-frage}}, and wait for each answer. For each question, first propose an answer from what you found, so I only confirm or correct it. If I don't know, note it as open and move on:
    - What is the project, who uses it, and what matters most?
    - Which commands build, test and check it?
    - Which terms of the domain should agents use, and which should they avoid?

@@ -1,6 +1,6 @@
 # Selbst aktualisieren mit electron-updater; macOS nur Hinweis bis zur Developer ID
 
-Entscheidung aus dem [Grilling Updates](../../.scratch/updates/issues/01-grilling-updates.md), 2026-12-12. Berührt [technik/107](../../.scratch/technik/issues/107-entscheidung-signieren-vor-veroeffentlichung.md) (Signieren), entscheidet es aber nicht.
+Entscheidung aus dem [Grilling Updates](../../.scratch/updates/issues/01-grilling-updates.md), 2026-12-12. Berührt [security/05](../../.scratch/security/issues/05-entscheidung-signieren-vor-veroeffentlichung.md) (Signieren), entscheidet es aber nicht.
 
 - Minimap aktualisiert sich mit `electron-updater` über den GitHub-Provider aus den Releases von `MichaelKayos/Minimap`. Jedes Release trägt `latest*.yml` und Blockmaps; der Download wird über SHA512 geprüft. Die Bibliothek steckt hinter einem Port im Hauptprozess (siehe [ADR 0015](0015-hauptprozess-als-duenne-schicht.md)).
 - Ziele: Windows ein NSIS-Installer pro Benutzer (One-Click, ohne Administratorrechte, damit Updates ohne UAC-Abfrage laufen), macOS eine `.zip`, Linux das AppImage. Ein `dir`-Paket, `.deb` oder `.rpm` aktualisiert sich nicht.

@@ -1,0 +1,285 @@
+{
+  "lines": {
+    "prompt": "{\"type\": \"user\", \"isSidechain\": false, \"cwd\": \"/beispiel/nordlicht\", \"message\": {\"role\": \"user\", \"content\": \"Plane die Migration.\"}}",
+    "text": "{\"type\": \"assistant\", \"isSidechain\": false, \"cwd\": \"/beispiel/nordlicht\", \"message\": {\"id\": \"msg_1\", \"role\": \"assistant\", \"model\": \"claude-opus-5-6\", \"content\": [{\"type\": \"text\", \"text\": \"Eine Vorgabe fehlt.\"}]}}",
+    "question": "{\"type\": \"assistant\", \"isSidechain\": false, \"cwd\": \"/beispiel/nordlicht\", \"message\": {\"id\": \"msg_1\", \"role\": \"assistant\", \"model\": \"claude-opus-5-6\", \"content\": [{\"type\": \"tool_use\", \"id\": \"toolu_frage\", \"name\": \"AskUserQuestion\", \"input\": {\"questions\": [{\"question\": \"Welchen Steuersatz bekommen Rechnungen ohne Angabe?\", \"header\": \"Steuersatz\", \"multiSelect\": false, \"options\": [{\"label\": \"19 %\", \"description\": \"Der Regelsatz\"}, {\"label\": \"7 %\", \"description\": \"\"}, {\"label\": \"Rechnungen auslassen\"}]}]}}]}}",
+    "twoQuestions": "{\"type\": \"assistant\", \"isSidechain\": false, \"cwd\": \"/beispiel/nordlicht\", \"message\": {\"id\": \"msg_1\", \"role\": \"assistant\", \"model\": \"claude-opus-5-6\", \"content\": [{\"type\": \"tool_use\", \"id\": \"toolu_frage\", \"name\": \"AskUserQuestion\", \"input\": {\"questions\": [{\"question\": \"Welchen Steuersatz bekommen Rechnungen ohne Angabe?\", \"header\": \"Steuersatz\", \"multiSelect\": false, \"options\": [{\"label\": \"19 %\", \"description\": \"Der Regelsatz\"}, {\"label\": \"7 %\", \"description\": \"\"}, {\"label\": \"Rechnungen auslassen\"}]}, {\"question\": \"Wann läuft die Migration?\", \"header\": \"Zeitpunkt\", \"multiSelect\": false, \"options\": [{\"label\": \"Nachts\"}, {\"label\": \"Sofort\"}]}]}}]}}",
+    "secondCall": "{\"type\": \"assistant\", \"isSidechain\": false, \"cwd\": \"/beispiel/nordlicht\", \"message\": {\"id\": \"msg_1\", \"role\": \"assistant\", \"model\": \"claude-opus-5-6\", \"content\": [{\"type\": \"tool_use\", \"id\": \"toolu_frage_2\", \"name\": \"AskUserQuestion\", \"input\": {\"questions\": [{\"question\": \"Wann läuft die Migration?\", \"header\": \"Zeitpunkt\", \"multiSelect\": false, \"options\": [{\"label\": \"Nachts\"}, {\"label\": \"Sofort\"}]}]}}]}}",
+    "parallelTool": "{\"type\": \"assistant\", \"isSidechain\": false, \"cwd\": \"/beispiel/nordlicht\", \"message\": {\"id\": \"msg_1\", \"role\": \"assistant\", \"model\": \"claude-opus-5-6\", \"content\": [{\"type\": \"tool_use\", \"id\": \"toolu_lesen\", \"name\": \"Read\", \"input\": {\"file_path\": \"/beispiel/nordlicht/a.sql\"}}]}}",
+    "parallelResult": "{\"type\": \"user\", \"isSidechain\": false, \"cwd\": \"/beispiel/nordlicht\", \"message\": {\"role\": \"user\", \"content\": [{\"type\": \"tool_result\", \"tool_use_id\": \"toolu_lesen\", \"content\": \"x\"}]}}",
+    "answer": "{\"type\": \"user\", \"isSidechain\": false, \"cwd\": \"/beispiel/nordlicht\", \"message\": {\"role\": \"user\", \"content\": [{\"type\": \"tool_result\", \"tool_use_id\": \"toolu_frage\", \"content\": \"Der Nutzer wählte: 19 %\"}]}}",
+    "rejected": "{\"type\": \"user\", \"isSidechain\": false, \"cwd\": \"/beispiel/nordlicht\", \"message\": {\"role\": \"user\", \"content\": [{\"type\": \"tool_result\", \"tool_use_id\": \"toolu_frage\", \"content\": \"Abgelehnt\", \"is_error\": true}]}}",
+    "interrupted": "{\"type\": \"user\", \"isSidechain\": false, \"cwd\": \"/beispiel/nordlicht\", \"message\": {\"role\": \"user\", \"content\": [{\"type\": \"text\", \"text\": \"[Request interrupted by user for tool use]\"}]}}",
+    "nextPrompt": "{\"type\": \"user\", \"isSidechain\": false, \"cwd\": \"/beispiel/nordlicht\", \"message\": {\"role\": \"user\", \"content\": \"Mach ohne die Frage weiter.\"}}",
+    "nextReply": "{\"type\": \"assistant\", \"isSidechain\": false, \"cwd\": \"/beispiel/nordlicht\", \"message\": {\"id\": \"msg_2\", \"role\": \"assistant\", \"model\": \"claude-opus-5-6\", \"content\": [{\"type\": \"tool_use\", \"id\": \"toolu_bash\", \"name\": \"Bash\", \"input\": {\"command\": \"ls\"}}]}}",
+    "image": "{\"type\": \"user\", \"isSidechain\": false, \"cwd\": \"/beispiel/nordlicht\", \"message\": {\"role\": \"user\", \"content\": [{\"type\": \"image\", \"source\": {\"type\": \"base64\", \"media_type\": \"image/png\", \"data\": \"\"}}]}}",
+    "reminder": "{\"type\": \"user\", \"isSidechain\": false, \"cwd\": \"/beispiel/nordlicht\", \"message\": {\"role\": \"user\", \"content\": [{\"type\": \"text\", \"text\": \"<system-reminder>Notiz</system-reminder>\"}]}}",
+    "queued": "{\"type\": \"queue-operation\", \"operation\": \"enqueue\", \"content\": \"später\"}",
+    "continued": "{\"type\": \"continued-in\", \"continuedInSessionId\": \"00000000-0000-4000-8000-000000000002\"}",
+    "sidechainQuestion": "{\"type\": \"assistant\", \"isSidechain\": true, \"cwd\": \"/beispiel/nordlicht\", \"message\": {\"id\": \"msg_s\", \"role\": \"assistant\", \"model\": \"claude-opus-5-6\", \"content\": [{\"type\": \"tool_use\", \"id\": \"toolu_sub\", \"name\": \"AskUserQuestion\", \"input\": {\"questions\": [{\"question\": \"Welchen Steuersatz bekommen Rechnungen ohne Angabe?\", \"header\": \"Steuersatz\", \"multiSelect\": false, \"options\": [{\"label\": \"19 %\", \"description\": \"Der Regelsatz\"}, {\"label\": \"7 %\", \"description\": \"\"}, {\"label\": \"Rechnungen auslassen\"}]}]}}]}}",
+    "sidechainReply": "{\"type\": \"assistant\", \"isSidechain\": true, \"cwd\": \"/beispiel/nordlicht\", \"message\": {\"id\": \"msg_s2\", \"role\": \"assistant\", \"model\": \"claude-opus-5-6\", \"content\": [{\"type\": \"text\", \"text\": \"Subagent arbeitet.\"}]}}",
+    "unknownShape": "{\"type\": \"assistant\", \"isSidechain\": false, \"cwd\": \"/beispiel/nordlicht\", \"message\": {\"id\": \"msg_1\", \"role\": \"assistant\", \"model\": \"claude-opus-5-6\", \"content\": [{\"type\": \"tool_use\", \"id\": \"toolu_frage\", \"name\": \"AskUserQuestion\", \"input\": {\"questions\": \"Welcher Steuersatz?\"}}]}}",
+    "withoutId": "{\"type\": \"assistant\", \"isSidechain\": false, \"cwd\": \"/beispiel/nordlicht\", \"message\": {\"id\": \"msg_1\", \"role\": \"assistant\", \"model\": \"claude-opus-5-6\", \"content\": [{\"type\": \"tool_use\", \"name\": \"AskUserQuestion\", \"input\": {\"questions\": [{\"question\": \"Welchen Steuersatz bekommen Rechnungen ohne Angabe?\", \"header\": \"Steuersatz\", \"multiSelect\": false, \"options\": [{\"label\": \"19 %\", \"description\": \"Der Regelsatz\"}, {\"label\": \"7 %\", \"description\": \"\"}, {\"label\": \"Rechnungen auslassen\"}]}]}}]}}"
+  },
+  "cases": [
+    {
+      "name": "offen: die Frage ist das Letzte im Verlauf",
+      "lines": [
+        "prompt",
+        "text",
+        "question"
+      ],
+      "open": [
+        {
+          "question": "Welchen Steuersatz bekommen Rechnungen ohne Angabe?",
+          "options": [
+            {
+              "label": "19 %",
+              "description": "Der Regelsatz"
+            },
+            {
+              "label": "7 %"
+            },
+            {
+              "label": "Rechnungen auslassen"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "offen: mehrere Fragen in einem Aufruf",
+      "lines": [
+        "prompt",
+        "twoQuestions"
+      ],
+      "open": [
+        {
+          "question": "Welchen Steuersatz bekommen Rechnungen ohne Angabe?",
+          "options": [
+            {
+              "label": "19 %",
+              "description": "Der Regelsatz"
+            },
+            {
+              "label": "7 %"
+            },
+            {
+              "label": "Rechnungen auslassen"
+            }
+          ]
+        },
+        {
+          "question": "Wann läuft die Migration?",
+          "options": [
+            {
+              "label": "Nachts"
+            },
+            {
+              "label": "Sofort"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "offen: zwei Aufrufe derselben Antwort",
+      "lines": [
+        "prompt",
+        "question",
+        "secondCall"
+      ],
+      "open": [
+        {
+          "question": "Welchen Steuersatz bekommen Rechnungen ohne Angabe?",
+          "options": [
+            {
+              "label": "19 %",
+              "description": "Der Regelsatz"
+            },
+            {
+              "label": "7 %"
+            },
+            {
+              "label": "Rechnungen auslassen"
+            }
+          ]
+        },
+        {
+          "question": "Wann läuft die Migration?",
+          "options": [
+            {
+              "label": "Nachts"
+            },
+            {
+              "label": "Sofort"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "offen: ein Werkzeug derselben Antwort ist schon fertig",
+      "lines": [
+        "prompt",
+        "question",
+        "parallelTool",
+        "parallelResult"
+      ],
+      "open": [
+        {
+          "question": "Welchen Steuersatz bekommen Rechnungen ohne Angabe?",
+          "options": [
+            {
+              "label": "19 %",
+              "description": "Der Regelsatz"
+            },
+            {
+              "label": "7 %"
+            },
+            {
+              "label": "Rechnungen auslassen"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "offen: danach nur Subagents, Hinweise und Wartendes",
+      "lines": [
+        "prompt",
+        "question",
+        "sidechainReply",
+        "reminder",
+        "queued"
+      ],
+      "open": [
+        {
+          "question": "Welchen Steuersatz bekommen Rechnungen ohne Angabe?",
+          "options": [
+            {
+              "label": "19 %",
+              "description": "Der Regelsatz"
+            },
+            {
+              "label": "7 %"
+            },
+            {
+              "label": "Rechnungen auslassen"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "offen: nur der zweite von zwei Aufrufen",
+      "lines": [
+        "prompt",
+        "question",
+        "secondCall",
+        "answer"
+      ],
+      "open": [
+        {
+          "question": "Wann läuft die Migration?",
+          "options": [
+            {
+              "label": "Nachts"
+            },
+            {
+              "label": "Sofort"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "zu: beantwortet",
+      "lines": [
+        "prompt",
+        "question",
+        "answer"
+      ],
+      "open": []
+    },
+    {
+      "name": "zu: abgelehnt und abgebrochen",
+      "lines": [
+        "prompt",
+        "question",
+        "rejected",
+        "interrupted"
+      ],
+      "open": []
+    },
+    {
+      "name": "zu: abgebrochen ohne Ergebnis",
+      "lines": [
+        "prompt",
+        "question",
+        "interrupted"
+      ],
+      "open": []
+    },
+    {
+      "name": "zu: danach eine neue Nachricht",
+      "lines": [
+        "prompt",
+        "question",
+        "nextPrompt"
+      ],
+      "open": []
+    },
+    {
+      "name": "zu: danach nur ein Bild",
+      "lines": [
+        "prompt",
+        "question",
+        "image"
+      ],
+      "open": []
+    },
+    {
+      "name": "zu: danach eine neue Antwort",
+      "lines": [
+        "prompt",
+        "question",
+        "nextReply"
+      ],
+      "open": []
+    },
+    {
+      "name": "zu: in einer anderen Session fortgesetzt",
+      "lines": [
+        "prompt",
+        "question",
+        "continued"
+      ],
+      "open": []
+    },
+    {
+      "name": "keine: Frage eines Subagents",
+      "lines": [
+        "prompt",
+        "sidechainQuestion"
+      ],
+      "open": []
+    },
+    {
+      "name": "keine: Eingabe in unbekannter Form",
+      "lines": [
+        "prompt",
+        "unknownShape"
+      ],
+      "open": []
+    },
+    {
+      "name": "keine: Aufruf ohne Kennung",
+      "lines": [
+        "prompt",
+        "withoutId"
+      ],
+      "open": []
+    }
+  ]
+}

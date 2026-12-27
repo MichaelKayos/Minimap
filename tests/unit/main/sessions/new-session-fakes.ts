@@ -2,16 +2,17 @@
 import { absolutePath, type SessionId } from '@src/shared/brands'
 import { basename } from 'node:path'
 import { vi } from 'vitest'
-import type { Page } from '@src/main/ports/page'
+import type { WindowConnection as Page } from '@src/main/ports/connection'
 import { claudeCli } from '@src/main/adapters/claude-cli'
 import { claudeData } from '@src/main/adapters/claude-data'
 import { environmentFiles } from '@src/main/adapters/node-files/text-files'
 import { type NewSessionDependencies } from '@src/main/sessions/new-session'
 import { createTerminals } from '@src/main/terminal/terminals'
 import { fakePtyPort } from '../../../fakes/pty'
-import { createWindowScopes } from '@src/main/page/window-scope'
+import { createConnectionScopes } from '@src/main/page/connection-scope'
 import type { ClaudeProcess } from '@src/main/ports/claude-cli'
 import { fakeFileWatcher } from '../../../fakes/file-watcher'
+import { cliCallsOn } from '@tests/fakes/cli-calls'
 
 /** Der Ordner dieser Datei: eine Umgebung, die es gibt. */
 export const folder = absolutePath(import.meta.dirname)
@@ -21,11 +22,11 @@ let lastPageId = 0
 export const pageId = (): number => ++lastPageId
 
 /** Die Bereiche der Fenster, wie der Zusammenbau sie reicht. */
-const scopes = createWindowScopes(vi.fn())
+const scopes = createConnectionScopes(vi.fn())
 
 /** Der Zugang zu den Sessions, einer für alle Fälle wie im Zusammenbau (sessions/48). */
 export const terminals = createTerminals({
-  attachSession: (id) => ({ file: 'claude', args: ['attach', id], env: {}, startMarker: null }),
+  attachSession: ({ attachId }) => ({ file: 'claude', args: ['attach', attachId!], env: {}, startMarker: null }),
   pty: fakePtyPort().port,
   log: { info: vi.fn() },
   scopeOf: scopes.scopeOf
@@ -90,8 +91,8 @@ export function dependencies(
   }
   return {
     platform: { id: host },
-    cli: claudeCli({ runClaude }),
-    data: claudeData(places, { error: vi.fn(), info: vi.fn() }, fakeFileWatcher()),
+    cli: claudeCli(cliCallsOn({ runClaude })),
+    data: claudeData(places, { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() }, fakeFileWatcher()),
     files: environmentFiles,
     sessionIdOf,
     terminals,

@@ -13,7 +13,7 @@ interface Property {
   value: PropertyValue
 }
 
-interface Frontmatter {
+export interface Frontmatter {
   /** Der YAML-Text zwischen den Linien. */
   yaml: string
   /** Undefiniert: Der Kopf geht über das einfache YAML hinaus. */
@@ -166,9 +166,10 @@ function stripComment(text: string): string {
 
 // --- Darstellung ---
 
-type Kind = 'text' | 'list' | 'tags' | 'number' | 'checkbox' | 'date' | 'link'
+type Kind = 'status' | 'text' | 'list' | 'tags' | 'number' | 'checkbox' | 'date' | 'link'
 
 const ICONS: Record<Kind, string> = {
+  status: 'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0ZM6 10l3 3 5-6',
   text: 'M4 5h12M4 10h12M4 15h8',
   list: 'M7 5h9M7 10h9M7 15h9M3.5 5h.01M3.5 10h.01M3.5 15h.01',
   tags: 'M3.5 10.5V4a.5.5 0 0 1 .5-.5h6.5l6 6-7 7-6-6Zm3.5-4h.01',
@@ -192,15 +193,38 @@ function kindOf({ key, value }: Property, isLink: (text: string) => boolean): Ki
   return 'text'
 }
 
+interface RawYaml {
+  label: string
+  yaml: string
+}
+
+export function renderRawYaml(raw: RawYaml, escape: (text: string) => string, open: boolean): string {
+  return (
+    '<details class="raw-yaml"' +
+    (open ? ' open' : '') +
+    '><summary>' +
+    escape(raw.label) +
+    '</summary><pre><code>' +
+    escape(raw.yaml) +
+    '</code></pre></details>'
+  )
+}
+
 interface PropertyHtml {
+  raw?: RawYaml
   escape: (text: string) => string
   isWebAddress: (address: string) => boolean
   /** Überschrift und „Leer“ in der Sprache der Oberfläche. Die Schlüssel bleiben, wie sie in der Datei stehen. */
   texts: { properties: string; empty: string }
 }
 
+function displayedKind(property: Property, isWebAddress: PropertyHtml['isWebAddress'], raw: RawYaml | undefined): Kind {
+  const type = kindOf(property, isWebAddress)
+  return raw && type === 'text' && /^status$/i.test(property.key) ? 'status' : type
+}
+
 /** Die Eigenschaften als HTML; alles aus der Datei ist maskiert. */
-export function renderProperties(properties: Property[], { escape, isWebAddress, texts }: PropertyHtml): string {
+export function renderProperties(properties: Property[], { escape, isWebAddress, texts, raw }: PropertyHtml): string {
   const link = (address: string): string =>
     `<a href="${escape(address)}" title="${escape(address)}">${escape(address)}</a>`
   const pill = (text: string, tag: boolean): string =>
@@ -208,7 +232,7 @@ export function renderProperties(properties: Property[], { escape, isWebAddress,
   const empty = `<span class="property-empty">${escape(texts.empty)}</span>`
 
   const rows = properties.map((property) => {
-    const kind = kindOf(property, isWebAddress)
+    const kind = displayedKind(property, isWebAddress, raw)
     const { value } = property
     let shown: string
     if (value === null || value === '' || (Array.isArray(value) && !value.length)) {
@@ -229,13 +253,15 @@ export function renderProperties(properties: Property[], { escape, isWebAddress,
     }
     return (
       `<div class="property" data-kind="${kind}">` +
-      `<div class="property-key"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="${ICONS[kind]}"/></svg>` +
+      `<div class="property-key"><svg class="line-icon small" viewBox="0 0 20 20" aria-hidden="true"><path d="${ICONS[kind]}"/></svg>` +
       `<span>${escape(property.key)}</span></div>` +
       `<div class="property-value">${shown}</div></div>`
     )
   })
   return (
     `<details class="properties" open><summary>${escape(texts.properties)}</summary>` +
-    `<div class="property-list">${rows.join('')}</div></details>\n`
+    `<div class="property-list">${rows.join('')}</div>` +
+    (raw ? renderRawYaml(raw, escape, false) : '') +
+    '</details>\n'
   )
 }

@@ -1,4 +1,4 @@
-import { computed, nextTick, ref, watch, type ShallowRef } from 'vue'
+import { computed, nextTick, ref, watch, type ComputedRef, type ShallowRef } from 'vue'
 import type { VueFlowInstance } from '@xyflow/vue'
 import {
   addNode,
@@ -10,27 +10,32 @@ import {
   type Patch
 } from '../../../shared/canvas/edit'
 import type { CanvasEdge, CanvasNode } from '../../../shared/canvas/model'
+import { STICKY_KIND, withItemEntry } from '../../../shared/canvas/minimap-extension'
+import { hasEditableText, ticketExtension } from '../../../shared/canvas/source-ref'
 import type { CanvasFilePreview } from '../../../shared/contract/canvas'
 import { createPendingFileFixes } from '../canvas/file-fix'
 import {
   FILE_NODE_SIZE,
   GROUP_NODE_SIZE,
   LINK_NODE_SIZE,
+  STICKY_COLOR,
+  STICKY_NODE_SIZE,
   TEXT_NODE_SIZE,
   centeredBox,
   deleteSelection,
+  doubleClickAddsText,
   fileValueFor,
+  moveSelection,
   vaultFrom
 } from '../canvas/interaction'
+import { useWorkflowStateStore } from '../stores/workflow-state'
 import type { createCanvasDocument } from './use-canvas-document'
 import type { TextEdit } from './use-text-edit'
 
 interface CanvasEditingDeps {
   canvas: ReturnType<typeof createCanvasDocument>
-  flow: Pick<
-    VueFlowInstance,
-    'getSelectedNodes' | 'getSelectedEdges' | 'getNode' | 'addSelectedNodes' | 'screenToFlowPosition'
-  >
+  flow: Pick<VueFlowInstance, 'getNode' | 'addSelectedNodes' | 'screenToFlowPosition'>
+  selected: ComputedRef<{ nodes: string[]; edges: string[] }>
   clearSelection: () => void
   /** Die Fläche, in deren Mitte neue Knoten entstehen. */
   surface: () => HTMLElement | undefined
@@ -41,17 +46,16 @@ interface CanvasEditingDeps {
 /**
  * Die Auswahl einer Canvas und was Leisten und Doppelklick an ihr ändern:
  * Felder und Stil der gewählten Knoten und Kanten, Löschen und neue Knoten
- * (Text, Gruppe, Link, Datei aus der Dateisuche).
+ * (Text, Gruppe, Link, Datei aus der Dateisuche; ein Ticket daraus als Ticketkarte, whiteboard-canvas/04).
  */
-export function useCanvasEditing({ canvas, flow, clearSelection, surface, files, edit }: CanvasEditingDeps) {
-  const selectedNodeIds = computed(() => flow.getSelectedNodes.value.map((n) => n.id))
-  const selectedEdgeIds = computed(() => flow.getSelectedEdges.value.map((e) => e.id))
+export function useCanvasEditing({ canvas, flow, selected, clearSelection, surface, files, edit }: CanvasEditingDeps) {
+  const backlog = useWorkflowStateStore()
   const selectedNodes = computed<CanvasNode[]>(() => {
-    const ids = new Set(selectedNodeIds.value)
+    const ids = new Set(selected.value.nodes)
     return (canvas.doc.value?.nodes ?? []).filter((n) => ids.has(n.id))
   })
   const selectedEdges = computed<CanvasEdge[]>(() => {
-    const ids = new Set(selectedEdgeIds.value)
+    const ids = new Set(selected.value.edges)
     return (canvas.doc.value?.edges ?? []).filter((e) => ids.has(e.id))
   })
   const selection = computed(() => ({
@@ -102,6 +106,16 @@ export function useCanvasEditing({ canvas, flow, clearSelection, surface, files,
     if (id !== undefined) edit.begin(id)
   }
 
+  /**
+   * Eine Haftnotiz (whiteboard-canvas/03): ein gelber Textknoten mit `minimap.kind`, ohne die App eine
+   * farbige Textkarte. Sie entsteht in der Mitte der Fläche und wird gleich bearbeitet.
+   */
+  async function addSticky(): Promise<void> {
+    const box = centeredBox(STICKY_NODE_SIZE, centerOfSurface())
+    const id = await insert(withItemEntry({ type: 'text', text: '', ...box, color: STICKY_COLOR }, 'kind', STICKY_KIND))
+    if (id !== undefined) edit.begin(id)
+  }
+
   function addGroup(): void {
     void insert({ type: 'group', ...centeredBox(GROUP_NODE_SIZE, centerOfSurface()) })
   }
@@ -132,7 +146,10 @@ export function useCanvasEditing({ canvas, flow, clearSelection, surface, files,
     const file = fileValueFor(picked, vault)
     const undoGroup = `file:${++fileCounter}`
     // Anlegen und Berichtigen des Pfads sind ein Schritt: Rückgängig ließe sonst den Pfad ab der Umgebung stehen.
-    const id = await insert({ type: 'file', file, ...centeredBox(FILE_NODE_SIZE, centerOfSurface()) }, { undoGroup })
+    // Ein Ticket des Backlogs wird zur Ticketkarte; gespeichert wird nur die Art, nie Titel oder Status.
+    const ticket = backlog.tickets.some((one) => one.path === picked) ? { minimap: ticketExtension() } : {}
+    const box = centeredBox(FILE_NODE_SIZE, centerOfSurface())
+    const id = await insert({ type: 'file', file, ...box, ...ticket }, { undoGroup })
     if (id !== undefined && vault === undefined) fileFixes.add(id, picked, undoGroup)
   }
   watch(files, () => {
@@ -162,6 +179,22 @@ export function useCanvasEditing({ canvas, flow, clearSelection, surface, files,
     const id = selection.value.edges[0]
     if (id !== undefined) canvas.apply((d) => flipEdge(d, id))
   }
+  /** Doppelklick auf die leere Fläche legt einen Textknoten an der Mausposition an. */
+  function onDoubleClick(event: MouseEvent): void {
+    if (!doubleClickAddsText(canvas.canEdit.value, event.target)) return
+    void addText(flow.screenToFlowPosition({ x: event.clientX, y: event.clientY }))
+  }
+  /** Doppelklick auf einen Textknoten bearbeitet seinen Text. */
+  function onNodeDoubleClick({ node }: { node: { id: string; type?: string | undefined } }): void {
+    const found = canvas.doc.value?.nodes.find((one) => one.id === node.id)
+    if (canvas.canEdit.value && found && hasEditableText(found)) edit.begin(node.id)
+  }
+  /** Pfeiltasten: Aufeinanderfolgende Schritte auf derselben Auswahl sind ein Schritt im Verlauf. */
+  function moveBy(dx: number, dy: number): void {
+    const chosen = selection.value
+    const undoGroup = `arrows:${[...chosen.nodes].sort().join(',')}`
+    canvas.apply((d) => moveSelection(d, chosen, dx, dy), { undoGroup })
+  }
 
   return {
     selectedNodes,
@@ -170,6 +203,7 @@ export function useCanvasEditing({ canvas, flow, clearSelection, surface, files,
     hasSelection,
     remove,
     addText,
+    addSticky,
     addGroup,
     addLink,
     searching,
@@ -178,6 +212,9 @@ export function useCanvasEditing({ canvas, flow, clearSelection, surface, files,
     onNodeStyle,
     onEdgeFields,
     onEdgeStyle,
-    onFlip
+    onFlip,
+    moveBy,
+    onDoubleClick,
+    onNodeDoubleClick
   }
 }

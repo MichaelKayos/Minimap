@@ -1,0 +1,35 @@
+{
+  "comment": "Wies der Remote einen Push ab (`pushRejected`)? `output`: Ausgabe von `git push --porcelain` im Terminal, mit `\\r\\n`. Aufgezeichnet mit Git 2.48 gegen ein lokales Bare-Repo.",
+  "cases": [
+    {
+      "name": "abgewiesen, Remote hat neue Commits (fetch first)",
+      "output": "To /tmp/origin.git\r\n!\trefs/heads/main:refs/heads/main\t[rejected] (fetch first)\r\nDone\r\nerror: failed to push some refs to '/tmp/origin.git'\r\n",
+      "expected": true
+    },
+    {
+      "name": "abgewiesen, nicht vorspulbar",
+      "output": "To github.com:a/b.git\r\n!\trefs/heads/main:refs/heads/main\t[rejected] (non-fast-forward)\r\nDone\r\n",
+      "expected": true
+    },
+    {
+      "name": "Force Push mit veraltetem Stand (stale info)",
+      "output": "To github.com:a/b.git\r\n!\trefs/heads/main:refs/heads/main\t[rejected] (stale info)\r\nDone\r\n",
+      "expected": true
+    },
+    {
+      "name": "vom Remote verweigert (Hook), kein Fall für Force Push",
+      "output": "To github.com:a/b.git\r\n!\trefs/heads/main:refs/heads/main\t[remote rejected] (protected branch hook declined)\r\nDone\r\n",
+      "expected": false
+    },
+    {
+      "name": "gelungen",
+      "output": "To github.com:a/b.git\r\n \trefs/heads/main:refs/heads/main\t1a2b3c4..5d6e7f8\r\nDone\r\n",
+      "expected": false
+    },
+    {
+      "name": "Netzfehler ohne Zeile",
+      "output": "fatal: unable to access 'https://github.com/a/b.git/': Could not resolve host: github.com\r\n",
+      "expected": false
+    }
+  ]
+}

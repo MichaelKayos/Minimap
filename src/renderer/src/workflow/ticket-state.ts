@@ -29,3 +29,6 @@ const order: readonly [TicketStateWord, (facts: TicketStateFacts) => boolean][] 
 export function ticketStateWord(facts: TicketStateFacts): TicketStateWord {
   return order.find(([, applies]) => applies(facts))?.[0] ?? 'none'
 }
+
+/** Die Klasse des Pfeils am Start: Nur der Bau eines fertig beschriebenen Tickets (`cardState`) trägt den Akzent. */
+export const startArrowClass = (accent: boolean): string => (accent ? 'state-button accent' : 'state-button')

@@ -9,7 +9,7 @@ import type { PendingLink } from '../../../shared/contract/workflow'
 import type { Messages } from '../../../shared/i18n'
 import type { Session } from '../../../shared/session'
 import { isArchived, isClosed, ticketOfSession, type NextStart } from '../../../shared/workflow/board'
-import type { Criterion, Feature, Ticket, TicketChange } from '../../../shared/workflow/model'
+import type { Criterion, Feature, Ticket, BoardTicketChange } from '../../../shared/workflow/model'
 import { pathProblem, relativePath } from '../../../shared/workflow/paths'
 import { ticketStateWord, type TicketStateWord } from './ticket-state'
 import type { SessionId } from '../../../shared/brands'
@@ -24,7 +24,7 @@ type WorkflowText = Messages['workflow']
  */
 export interface PendingChange {
   path: string
-  change: TicketChange
+  change: BoardTicketChange
   reason: 'changed' | 'failed'
   /** Was die Änderung war, in Worten: „Kriterium „b“ abhaken“. */
   description: string
@@ -214,4 +214,19 @@ export function sessionTicket(
 /** Der Name eines Features, sonst seine ID. */
 export function featureTitle(features: readonly Feature[], id: string): string {
   return features.find((feature) => feature.id === id)?.title ?? id
+}
+
+/**
+ * Was „Datei öffnen“ eines Tickets zeigt (worktree-management/23): Gilt die Fassung
+ * aus einem Worktree, die Kopie nur lesend in einem eigenen Feld, mit dem Worktree
+ * im Titel; welcher Ordner gilt, bestimmt der Hauptprozess beim Lesen, nicht die
+ * Seite. Sonst die Datei.
+ */
+export function ticketFileTarget(ticket: {
+  path: string
+  worktree?: string | undefined
+}): { kind: 'ticketCopy'; path: string; worktree: string } | { kind: 'file'; path: string } {
+  return ticket.worktree
+    ? { kind: 'ticketCopy', path: ticket.path, worktree: ticket.worktree }
+    : { kind: 'file', path: ticket.path }
 }

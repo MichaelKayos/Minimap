@@ -10,7 +10,6 @@ const stubs = {
   FeatureList: { emits: ['back'], template: '<section class="feature-list-stub" @click="$emit(\'back\')" />' },
   WorkflowBoard: { template: '<section class="board-stub" />' },
   TicketDetails: { template: '<aside class="details-stub" />' },
-  WorkflowConfigDialog: true,
   NewFeatureDialog: true,
   NewTicketDialog: { props: { bug: Boolean }, template: '<dialog class="new-ticket-stub" :data-bug="bug" />' },
   SunsetFeatureDialog: true,

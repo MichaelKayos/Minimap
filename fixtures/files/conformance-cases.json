@@ -1,5 +1,5 @@
 {
-  "$comment": "Fälle für jeden Adapter des Datei-Ports (technik/112), ausgeführt von `tests/files/conformance.ts`. Die Umgebung ist `env`, daneben liegt `out` (draußen); Pfade im Baum sind relativ zum Temp-Ordner. Ein Knoten: `file` mit `text` oder `bytes` (und `mode`, oktal), `folder`, `link` mit `to` (`type: file` für einen Verweis auf eine Datei). `tree`: Name aus `trees` oder eine Liste. `steps`: Aufrufe der Reihe nach, `call` ist die Methode, `args` stehen nach der Umgebung, `result` ist das Ergebnis als JSON (`{ \"bytes\": [...] }` für Bytes, `null` für kein Ergebnis); Listen von Einträgen sind nach `name` sortiert. `$v` im Ergebnis bindet einen Wert oder verlangt denselben, `!$v` einen anderen, in `args` steht `$v` für den gebundenen Wert: So bleibt die `version` undurchsichtig. `change` ersetzt das zweite Argument von `update` (`append` hängt an, `none` ändert nichts), `changeCalls` zählt seine Aufrufe. `after`: der ganze Baum danach (ohne Angabe: unverändert; `env` und `out` selbst stehen nie darin, ein Ordner nur, wenn er leer ist). `skipOn`: Systeme, auf denen der Fall nicht gilt (Rechte). Fälle mit Verweisen auf Dateien lässt der Läufer aus, wenn sich solche Verweise nicht anlegen lassen.",
+  "$comment": "Fälle für jeden Adapter des Datei-Ports (architecture/55), ausgeführt von `tests/files/conformance.ts`. Die Umgebung ist `env`, daneben liegt `out` (draußen); Pfade im Baum sind relativ zum Temp-Ordner. Ein Knoten: `file` mit `text` oder `bytes` (und `mode`, oktal), `folder`, `link` mit `to` (`type: file` für einen Verweis auf eine Datei). `tree`: Name aus `trees` oder eine Liste. `steps`: Aufrufe der Reihe nach, `call` ist die Methode, `args` stehen nach der Umgebung, `result` ist das Ergebnis als JSON (`{ \"bytes\": [...] }` für Bytes, `null` für kein Ergebnis); Listen von Einträgen sind nach `name` sortiert. `$v` im Ergebnis bindet einen Wert oder verlangt denselben, `!$v` einen anderen, in `args` steht `$v` für den gebundenen Wert: So bleibt die `version` undurchsichtig. `change` ersetzt das zweite Argument von `update` (`append` hängt an, `none` ändert nichts), `changeCalls` zählt seine Aufrufe. `after`: der ganze Baum danach (ohne Angabe: unverändert; `env` und `out` selbst stehen nie darin, ein Ordner nur, wenn er leer ist). `skipOn`: Systeme, auf denen der Fall nicht gilt (Rechte). Fälle mit Verweisen auf Dateien lässt der Läufer aus, wenn sich solche Verweise nicht anlegen lassen.",
   "trees": {
     "basic": [
       { "path": "env/a.md", "kind": "file", "text": "eins" },
@@ -254,7 +254,7 @@
       "steps": [{ "call": "update", "args": ["lesen.md"], "change": { "append": "x" }, "changeCalls": 0, "result": { "reason": "read-only" } }]
     },
     {
-      "name": "update mit expect ändert nur den gelesenen Stand; sonst changed, ohne change aufzurufen (technik/166)",
+      "name": "update mit expect ändert nur den gelesenen Stand; sonst changed, ohne change aufzurufen (architecture/90)",
       "tree": [
         { "path": "env/a.md", "kind": "file", "text": "eins" },
         { "path": "out/secret.txt", "kind": "file", "text": "geheim" }
@@ -272,7 +272,7 @@
       ]
     },
     {
-      "name": "update mit create legt eine fehlende Datei an, nie in einem fehlenden Ordner oder draußen (technik/166)",
+      "name": "update mit create legt eine fehlende Datei an, nie in einem fehlenden Ordner oder draußen (architecture/90)",
       "tree": [
         { "path": "env/a.md", "kind": "file", "text": "eins" },
         { "path": "out/secret.txt", "kind": "file", "text": "geheim" }
@@ -294,7 +294,7 @@
       ]
     },
     {
-      "name": "update mit expect absent legt nur an, was fehlt; sonst exists (technik/166)",
+      "name": "update mit expect absent legt nur an, was fehlt; sonst exists (architecture/90)",
       "tree": [{ "path": "env/a.md", "kind": "file", "text": "eins" }],
       "steps": [
         { "call": "update", "args": ["neu.md", null, { "expect": "absent" }], "change": { "append": "eins" }, "changeCalls": 1, "result": { "text": "eins", "version": "$v", "written": true } },
@@ -366,6 +366,36 @@
         { "path": "env/y", "kind": "folder" },
         { "path": "env/y/z", "kind": "folder" }
       ]
+    },
+    {
+      "name": "removeEmptyFolder löscht nur einen leeren Ordner; einen vollen meldet es, eine Datei ebenso",
+      "tree": [
+        { "path": "env/a.md", "kind": "file", "text": "eins" },
+        { "path": "env/leer", "kind": "folder" },
+        { "path": "env/voll/b.md", "kind": "file", "text": "b" },
+        { "path": "out/leer", "kind": "folder" }
+      ],
+      "steps": [
+        { "call": "removeEmptyFolder", "args": ["leer"], "result": "removed" },
+        { "call": "removeEmptyFolder", "args": ["leer"], "result": { "reason": "missing" } },
+        { "call": "removeEmptyFolder", "args": ["voll"], "result": { "reason": "exists" } },
+        { "call": "removeEmptyFolder", "args": ["voll/b.md"], "result": { "reason": "not-a-file" } },
+        { "call": "removeEmptyFolder", "args": ["../out/leer"], "result": { "reason": "outside" } }
+      ],
+      "after": [
+        { "path": "env/a.md", "kind": "file", "text": "eins" },
+        { "path": "env/voll/b.md", "kind": "file", "text": "b" },
+        { "path": "out/leer", "kind": "folder" }
+      ]
+    },
+    {
+      "name": "removeEmptyFolder löscht keinen Verweis auf einen leeren Ordner",
+      "tree": [
+        { "path": "env/a.md", "kind": "file", "text": "eins" },
+        { "path": "env/verweis", "kind": "link", "to": "out/leer", "type": "dir" },
+        { "path": "out/leer", "kind": "folder" }
+      ],
+      "steps": [{ "call": "removeEmptyFolder", "args": ["verweis"], "result": { "reason": "not-a-file" } }]
     },
     {
       "name": "remove löscht eine Datei und meldet eine fehlende; ein Ordner mit `recursive`",
@@ -514,11 +544,11 @@
       "name": "stat: Eintrag mit Art und Rechten; identity bleibt, stamp ändert sich mit dem Inhalt",
       "tree": "basic",
       "steps": [
-        { "call": "stat", "args": ["a.md"], "result": { "kind": "file", "identity": "$i", "stamp": "$s", "executable": false, "writable": true } },
-        { "call": "stat", "args": ["a.md"], "result": { "kind": "file", "identity": "$i", "stamp": "$s", "executable": false, "writable": true } },
+        { "call": "stat", "args": ["a.md"], "result": { "kind": "file", "identity": "$i", "stamp": "$s", "modifiedAt": "$mtime", "executable": false, "writable": true } },
+        { "call": "stat", "args": ["a.md"], "result": { "kind": "file", "identity": "$i", "stamp": "$s", "modifiedAt": "$mtime", "executable": false, "writable": true } },
         { "call": "writeText", "args": ["a.md", "eins und mehr", "any"], "result": { "version": "$v" } },
-        { "call": "stat", "args": ["a.md"], "result": { "kind": "file", "identity": "$j", "stamp": "!$s", "executable": false, "writable": true } },
-        { "call": "stat", "args": ["ordner"], "result": { "kind": "folder", "identity": "!$i", "stamp": "$o", "executable": "$e", "writable": "$w" } },
+        { "call": "stat", "args": ["a.md"], "result": { "kind": "file", "identity": "$j", "stamp": "!$s", "modifiedAt": "$written", "executable": false, "writable": true } },
+        { "call": "stat", "args": ["ordner"], "result": { "kind": "folder", "identity": "!$i", "stamp": "$o", "modifiedAt": "$directory", "executable": "$e", "writable": "$w" } },
         { "call": "stat", "args": ["fehlt"], "result": { "reason": "missing" } },
         { "call": "stat", "args": ["../out"], "result": { "reason": "outside" } }
       ],
@@ -539,8 +569,8 @@
       "tree": "rights",
       "skipOn": ["win32"],
       "steps": [
-        { "call": "stat", "args": ["run.sh"], "result": { "kind": "file", "identity": "$a", "stamp": "$b", "executable": true, "writable": true } },
-        { "call": "stat", "args": ["lesen.md"], "result": { "kind": "file", "identity": "$c", "stamp": "$d", "executable": false, "writable": false } }
+        { "call": "stat", "args": ["run.sh"], "result": { "kind": "file", "identity": "$a", "stamp": "$b", "modifiedAt": "$run", "executable": true, "writable": true } },
+        { "call": "stat", "args": ["lesen.md"], "result": { "kind": "file", "identity": "$c", "stamp": "$d", "modifiedAt": "$read", "executable": false, "writable": false } }
       ]
     },
     {

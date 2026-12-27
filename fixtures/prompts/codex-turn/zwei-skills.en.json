@@ -1,0 +1,24 @@
+[
+  {
+    "type": "text",
+    "text": "{\"kind\":\"file\",\"entry\":\"README.md\",\"text\":\"# Projekt\\n\"}\n"
+  },
+  {
+    "type": "text",
+    "text": "{\"kind\":\"lines\",\"entry\":\"src/a.ts\",\"from\":1,\"to\":1,\"text\":\"const a = 1\\n\"}\n"
+  },
+  {
+    "type": "text",
+    "text": "$review $plan Erst /plan, dann /other\tund a/plan."
+  },
+  {
+    "type": "skill",
+    "name": "review",
+    "path": "C:/code/.agents/skills/review/SKILL.md"
+  },
+  {
+    "type": "skill",
+    "name": "plan",
+    "path": "C:/code/.agents/skills/plan/SKILL.md"
+  }
+]

@@ -1,0 +1,9 @@
+oldPath	newPath	oldRef	newRef	status	title
+.scratch/always-on-agents/issues/01-clickdummy-autopilot.md	.scratch/autopilot-dialog/issues/01-clickdummy-autopilot.md	always-on-agents/01	autopilot-dialog/01	resolved	01: Clickdummy: Knopf und Dialog „Autopilot“
+.scratch/always-on-agents/issues/06-kennzeichnung-automatisch.md	.scratch/autopilot-dialog/issues/02-kennzeichnung-automatisch.md	always-on-agents/06	autopilot-dialog/02	ready-for-agent	06: Kennzeichnung „automatisch“
+.scratch/always-on-agents/issues/07-verlauf-der-laeufe.md	.scratch/autopilot-dialog/issues/03-verlauf-der-laeufe.md	always-on-agents/07	autopilot-dialog/03	ready-for-agent	07: Verlauf der Läufe
+.scratch/always-on-agents/issues/08-knopf-und-dialog-autopilot.md	.scratch/autopilot-dialog/issues/04-knopf-und-dialog-autopilot.md	always-on-agents/08	autopilot-dialog/04	ready-for-agent	08: Knopf und Dialog „Autopilot“
+.scratch/always-on-agents/issues/15-aufraeumen-im-verlauf.md	.scratch/autopilot-dialog/issues/05-aufraeumen-im-verlauf.md	always-on-agents/15	autopilot-dialog/05	ready-for-agent	15: Aufräumen im Verlauf
+.scratch/always-on-agents/issues/09-autopilot-ohne-fenster.md	.scratch/autopilot-ohne-fenster/issues/01-autopilot-ohne-fenster.md	always-on-agents/09	autopilot-ohne-fenster/01	needs-triage	09: Autopilot ohne offenes Fenster
+.scratch/always-on-agents/prototype/autopilot/README.md	.scratch/autopilot-dialog/prototype/autopilot/README.md				
+.scratch/always-on-agents/prototype/autopilot/clickdummy.html	.scratch/autopilot-dialog/prototype/autopilot/clickdummy.html				

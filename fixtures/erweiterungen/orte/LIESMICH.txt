@@ -1,0 +1,9 @@
+Orte der Nutzer-Erweiterungen (erweiterungen/10, Q16). nutzerdaten/ steht für userData/extensions/, ordner/ für einen Ordner mit .minimap/extensions/. Je Unterordner eine Erweiterung:
+- zaehler: gültig, mit Renderer-Bündel (Befehl, Seite, Einstellung)
+- doppelt: in beiden Orten; die Kopie der Nutzerdaten gewinnt
+- inbox: Kennung einer Kern-Erweiterung, reserviert
+- zu-neu: minAppVersion neuer als die App
+- kaputt: extension.json ist kein JSON
+- falscher-name: id im Manifest passt nicht zum Ordner
+- ohne-manifest: kein extension.json
+- nur-im-ordner: nur im Ordner, startet ohne Vertrauen nicht (erweiterungen/11)
