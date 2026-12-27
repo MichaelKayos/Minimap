@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Backlog: Clickdummy</title>
+<style>
+:root{color-scheme:dark;--base:#111419;--surface:#1a1f27;--line:#2b333e;--text:#ebeff5;--muted:#a4afbf;--accent:#b7ceff;--selected:#23344e;--amber:#f0bf78;--primary:#c3d6ff;--on:#17233a;
+--open:#7fd19b;--draft:#a4afbf;--merged:#c6a4f5;--closed:#f08f8f;
+--idea:#a4afbf;--design:#e3a8d5;--refinement:#c0b5aa;--development:#76cdc6;--review:#9dbdf5}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:var(--base);color:var(--text);font:16px/1.4 Inter,system-ui,sans-serif;overflow:hidden}
+.app{height:100dvh;max-width:560px;margin:auto;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
+button,select{font:inherit;color:inherit;margin:0}
+button{border:0;background:none;padding:0;text-align:start}
+svg{display:block;flex:none;width:20px;height:20px;fill:none;stroke:currentcolor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+header{display:flex;align-items:center;min-height:56px;padding:4px 8px 4px 16px}
+header h1{font-size:18px;line-height:1.25;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+header small{display:block;color:var(--muted);font-size:13px}
+.grow{flex:1}
+.icon{width:44px;height:44px;display:grid;place-items:center;flex:none;color:var(--muted)}
+.icon:disabled{opacity:.35}
+.bar{display:flex;gap:5px;padding:4px 10px 8px;overflow-x:auto;scrollbar-width:none;flex:none}
+.chip{position:relative;display:inline-flex;align-items:center;gap:3px;min-height:44px;padding:0 8px;border:1px solid var(--line);border-radius:99px;font-size:14px;white-space:nowrap;flex:none}
+.chip svg{width:16px;height:16px;color:var(--muted)}
+.chip select{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:16px}
+.chip.on,.chip[aria-pressed=true]{background:var(--selected);border-color:transparent}
+.chip b{color:var(--amber)}
+main{position:relative;flex:1;overflow-y:auto;padding:0 8px 96px;overscroll-behavior:contain}
+.row{position:relative;display:flex;align-items:flex-start;border-radius:12px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+.row.lift{visibility:hidden}
+.moving .row{transition:transform .18s ease-out}
+.slot{position:absolute;right:8px;border:1px dashed var(--accent);border-radius:12px;opacity:.7;transition:top .18s ease-out,left .18s ease-out}
+.fold{position:relative;z-index:1;width:24px;height:44px;display:grid;place-items:center;flex:none;color:var(--muted)}
+.fold::before{content:'';position:absolute;inset:0 -10px}.flat .fold{width:8px}
+.fold svg{width:18px;height:18px}.fold[aria-expanded=true] svg{transform:rotate(90deg)}
+.open{flex:1;padding:10px 0;display:flex;gap:8px;min-height:44px;cursor:pointer}
+.open>svg{margin-top:1px}
+.title{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-weight:600}
+.meta{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;margin-top:3px;color:var(--muted);font-size:14px}
+.badge{padding:0 8px;border-radius:99px;font-size:12px;line-height:20px;font-weight:600;color:var(--c);background:color-mix(in srgb,var(--c) 16%,var(--base))}
+.why{display:flex;gap:6px;align-items:flex-start;margin-top:3px;font-size:14px;color:var(--muted)}
+.why svg{width:16px;height:16px;margin-top:2px}.why.you{color:var(--amber)}
+[hidden]{display:none!important}
+.target{display:flex;align-items:center;gap:8px;margin:6px 0 2px 8px;font-size:14px;font-weight:600;color:var(--muted)}.target svg{width:16px;height:16px}
+.row.epic{margin-top:6px}.row.epic .title{color:var(--muted);font-size:14px}.row.epic .open{padding:11px 0}
+.row.quiet{width:100%;min-height:44px;padding:0 0 0 42px;color:var(--accent);font-size:14px;align-items:center}
+.fact{display:flex;justify-content:space-between;padding:6px 0;color:var(--muted)}.fact b{color:var(--text)}
+.empty{padding:48px 24px;text-align:center;color:var(--muted)}
+.veil{position:fixed;inset:0;background:#0009;display:flex;align-items:flex-end;justify-content:center;z-index:5}
+.sheet{width:100%;max-width:560px;max-height:80dvh;overflow:auto;background:var(--surface);border-radius:20px 20px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
+.sheet h2{font-size:16px;margin:0 0 8px;overflow-wrap:anywhere}
+.sheet p{margin:4px 0 12px;color:var(--muted);font-size:15px}
+.item{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;font-size:16px;overflow-wrap:anywhere}
+.item>svg{color:var(--muted)}
+hr{border:0;border-top:1px solid var(--line);margin:6px 0}
+.btn{display:block;width:100%;min-height:48px;padding:0 16px;border-radius:99px;text-align:center;font-weight:600;border:1px solid var(--line);margin-top:8px}
+.btn.main{background:var(--primary);color:var(--on);border-color:transparent}
+.toast{position:fixed;z-index:4;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom));width:min(calc(100% - 24px),536px);display:flex;align-items:center;gap:8px;min-height:52px;padding:4px 6px 4px 16px;background:var(--surface);border:1px solid var(--line);border-radius:16px;font-size:15px}
+.toast button{min-height:44px;padding:0 12px;color:var(--accent);font-weight:600}
+.ghost{position:fixed;z-index:6;pointer-events:none;transition:margin-left .15s}
+.ghost .row{background:var(--surface);box-shadow:0 0 0 1px var(--accent),0 10px 28px #000a}
+.ghost.in{margin-left:22px}.ghost.in .row{margin-right:22px}
+.hint{position:absolute;z-index:1;right:12px;bottom:calc(100% - 11px)}
+.hint span{display:block;padding:0 10px;border-radius:99px;background:var(--primary);color:var(--on);font-size:13px;line-height:22px;font-weight:600}
+.mark{position:fixed;z-index:5;pointer-events:none;border-radius:12px}
+.row.into{background:var(--selected)}
+@media (prefers-reduced-motion:reduce){.ghost,.moving .row,.slot{transition:none}}
+main.detail{padding:0 16px 32px}.detail h2{font-size:16px;margin:20px 0 4px}.detail p{margin:4px 0;color:var(--muted)}
+.box{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px;margin-top:8px}
+.box .why{margin:0;font-size:16px;font-weight:600}
+</style></head><body>
+<div class="app" id="app"></div><div id="over"></div>
+<script>
+/* LOGIK */
+const pulls0=()=>[
+ {id:'372',on:'357',n:372,t:'Remote Control: Minimap vom Handy aus steuern',st:'draft',s:'development',age:5,auto:'Chat arbeitet',tk:'112 von 131'},
+ {id:'384',on:'372',n:384,t:'Minimap als Server ohne Fenster',st:'open',s:'review',age:130,wait:130,need:'Fertig zum Übernehmen',base:'feature/idee-bis-backlog',parent:'372',tk:'14 von 14'},
+ {id:'387',on:'383',n:387,t:'Feature-Backlog und Planung',st:'draft',s:'design',age:1500,parent:'372',tk:'keine'},
+ {id:'385',on:'387',n:385,t:'PRs im Chatbaum anlegen und von PRs abzweigen',st:'draft',s:'design',age:2900,parent:'387',blocked:'Blockiert durch #387',tk:'keine'},
+ {id:'369',n:369,t:'Zielarchitektur: Umbau der Module',st:'draft',s:'development',age:22,wait:22,need:'Prüfung fehlgeschlagen',tk:'31 von 58'},
+ {id:'379',on:'357',n:379,t:'Whiteboards: Bibliothek und Editor',st:'draft',s:'refinement',age:1700,wait:4300,need:'Wartet auf deine Antwort',ask:'Sollen Vorlagen je Projekt oder für alle Projekte gelten?',tk:'3 von 9'},
+ {id:'380',on:'357',n:380,t:'Releases: Nachschliff',st:'open',s:'review',age:400,wait:400,need:'Konflikt lösen',tk:'6 von 6'},
+ {id:'395',on:'369',n:395,t:'Minimap Agenten',st:'draft',s:'refinement',age:60,auto:'Wartet auf Autopilot',tk:'0 von 12'},
+ {id:'110',n:110,t:'Ideen für das Eingabefeld',st:'local',s:'idea',age:20000,tk:'keine'},
+ {id:'357',on:'369',n:357,t:'App-Rahmen als Hülle',st:'draft',s:'development',age:2600,tk:'40 von 44'},
+ {id:'383',on:'384',n:383,t:'Watcher für Dateien',st:'draft',s:'refinement',age:3100,tk:'0 von 7'},
+ {id:'381',n:381,t:'Größe der erzeugten Dateien prüfen',st:'merged',s:'review',age:300,done:1,tk:'2 von 2'},
+ {id:'350',n:350,t:'Alter Entwurf der Startseite',st:'closed',s:'design',age:9000,done:1,tk:'keine'}
+];
+const feats0=()=>{const F=(id,parent,t,open,refs=[],more={})=>[{id,kind:'feature',parent,t,open,age:more.age??9e4,...more},...refs.map(n=>({id:'x'+n,kind:'pr',ref:String(n),parent:id}))];
+ const E=(id,t,more={})=>({id,kind:'epic',t,...more}),Q=(parent,...names)=>names.map((t,i)=>({id:parent+'-'+i,kind:'feature',parent,t,open:3+i*4,age:9e4+i*2e3,quiet:1}));
+ return [E('all','Übergreifend',{fix:1}),{id:'x369',kind:'pr',ref:'369',parent:'all',wide:17},{id:'x357',kind:'pr',ref:'357',parent:'all',wide:10},
+ E('ad','Agentic Development'),...F('rc','ad','Remote Control',62,[372,384,387,385,383],{human:7,ready:103}),...F('se','ad','Sessions',29,[],{age:75,chat:'Chat wartet auf deine Antwort',wait:75,ready:18}),...F('na','ad','Native Agent Sessions',64,[],{age:35,auto:'Autopilot arbeitet',ready:47}),...Q('ad','Worktree Management','Kosten','Terminal','Skills'),
+ E('au','Autopilot'),...F('ag','au','Agenten und Rollen',38,[395],{ready:12}),...Q('au','Always-on Agents','Wächter'),
+ E('re','Releasing and publishing'),...F('rl','re','Releases',21,[380],{ready:9}),...Q('re','Pakete','Updater'),
+ E('wb','Whiteboards'),...F('wh','wb','Whiteboards',17,[379],{ready:6}),...Q('wb','Canvas','Bibliothek'),
+ E('it','Integrations'),...Q('it','Azure DevOps','GitHub','MCP-Server','Jira','Browser','E-Mail'),
+ E('no','Ohne Epic',{fix:2}),...F('um','no','User Manuals',8,[],{age:210,auto:'Chat arbeitet',ready:2}),...Q('no','Forschung','Demos','Glossar')]};
+let pulls=pulls0();
+const get=id=>pulls.find(p=>p.id===id);
+const live=()=>pulls.filter(p=>!p.done);
+/** Unter wem er steht: von Hand (`parent`) oder nach Git unter dem offenen PR, in dessen Branch er geht (`on`). */
+let byGit=false;
+const above=p=>(byGit?p.on:p.parent)??null;
+const kids=id=>live().filter(p=>above(p)===id&&(!p.quiet||ui.more.has(id))).sort((a,b)=>(a.fix??0)-(b.fix??0));
+const under=(id,top)=>{for(let p=get(id);p;p=get(above(p)))if(p.id===top)return true;return false};
+const subtree=id=>live().filter(p=>under(p.id,id));
+const newest=id=>Math.min(...subtree(id).filter(p=>p.kind!=='epic').map(p=>p.age));
+const siblings=(id,sort)=>sort==='mine'?kids(id):kids(id).sort((a,b)=>(a.fix??0)-(b.fix??0)||newest(a.id)-newest(b.id));
+/** Setzt `id` vor, hinter oder unter `at`; ohne `at` auf die oberste Ebene. */
+function move(id,at,how){
+ if(at&&under(at,id))return false;
+ const p=get(id),target=at&&get(at);
+ pulls=pulls.filter(q=>q!==p);
+ if(!target){delete p.parent;pulls.unshift(p);return true}
+ if(how==='into'){p.parent=at;pulls.push(p);return true}
+ if(target.parent)p.parent=target.parent;else delete p.parent;
+ pulls.splice(pulls.indexOf(target)+(how==='after'?1:0),0,p);return true}
+/** Gemergt: Seine Kinder rücken eine Ebene nach oben. */
+function finish(id){const p=get(id);for(const k of live()){if(k.parent===id){if(p.parent)k.parent=p.parent;else delete k.parent}if(k.on===id){if(p.on)k.on=p.on;else delete k.on}}
+ Object.assign(p,{done:1,st:'merged',age:0});delete p.need;delete p.parent}
+/** Alle offenen in der Folge, in der sie dastehen, auch zugeklappte. */
+const walk=(sort,id=null)=>siblings(id,sort).flatMap(p=>[p,...walk(sort,p.id)]);
+const shape=()=>walk('mine').map(p=>p.id+'<'+(p.parent??'')).join();
+/* ENDE LOGIK */
+const svg=d=>`<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+const I={open:svg('<circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M13 6h3a2 2 0 0 1 2 2v7M6 9v12"/>'),
+draft:svg('<circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M18 6V5M18 11v-1M6 9v12"/>'),
+local:svg('<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>'),
+merged:svg('<circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M6 21V9a9 9 0 0 0 9 9"/>'),
+closed:svg('<circle cx="6" cy="6" r="3"/><path d="M6 9v12M21 3l-6 6M21 9l-6-6M18 11.5V15"/><circle cx="18" cy="18" r="3"/>'),
+shutAll:svg('<path d="m7 20 5-5 5 5M7 4l5 5 5-5"/>'),openAll:svg('<path d="m7 15 5 5 5-5M7 9l5-5 5 5"/>'),
+right:svg('<path d="m9 18 6-6-6-6"/>'),down:svg('<path d="m6 9 6 6 6-6"/>'),back:svg('<path d="m15 18-6-6 6-6"/>'),
+more:svg('<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/>'),sync:svg('<path d="M3 12a9 9 0 0 1 15-6.7L21 8M21 3v5h-5M21 12a9 9 0 0 1-15 6.7L3 16M3 21v-5h5"/>'),
+idea:svg('<path d="M15 14c.2-1 .7-1.7 1.5-2.5A6 6 0 1 0 7.500 11.500C8.300 12.300 8.800 13 9 14M9 18h6M10 22h4"/>'),
+you:svg('<circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/>'),lock:svg('<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>'),
+work:svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),chat:svg('<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>'),
+top:svg('<path d="M5 3h14M12 21V8M6 14l6-6 6 6"/>'),into:svg('<path d="M4 4v7a4 4 0 0 0 4 4h12M15 10l5 5-5 5"/>'),out:svg('<path d="M20 20v-7a4 4 0 0 0-4-4H4M9 14 4 9l5-5"/>'),web:svg('<path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>')};
+const stages={idea:'Idee',design:'Design',refinement:'Refinement',development:'Entwicklung',review:'Review'};
+const states={open:'Offen',draft:'Entwurf',local:'Nur auf dem Rechner',merged:'Übernommen',closed:'Geschlossen'};
+const sorts={activity:'Letzte Aktivität',mine:'Meine Reihenfolge',git:'Nach Aufbau'};
+const ago=m=>m<1?'gerade eben':m<60?`vor ${m} min`:m<1440?`vor ${Math.round(m/60)} h`:m<2880?'gestern':`vor ${Math.round(m/1440)} Tagen`;
+const fresh=(tab,shut)=>({tab,sort:'activity',you:false,show:'all',shut:new Set(shut),gitShut:new Set(),more:new Set(),at:null,own:false});
+const uis={prs:fresh('prs',[]),features:fresh('features',['rc','ag','rl','wh','it'])},world={prs:pulls,features:feats0()};
+let ui=uis.prs,origin=null;
+function go(tab){world[ui.tab]=pulls;ui=uis[tab];pulls=world[tab];byGit=false}
+/** Was ein Feature aus seinen PRs weiß. */
+function gather(){const by=id=>world.prs.find(p=>p.id===id);
+ for(const n of pulls)if(n.kind==='pr'){const {t,n:nr,st,s,age,need,blocked,auto,wait,done}=by(n.ref);Object.assign(n,{t,n:nr,st,s,age,need,blocked,auto,wait,done})}
+ for(const f of pulls)if(f.kind==='feature'){const own=pulls.filter(p=>p.parent===f.id&&p.kind==='pr'&&!p.done),you=own.filter(p=>p.need);f.prs=own.length;
+  if(own.length)f.age=Math.min(...own.map(p=>p.age));
+  f.need=you.length?`${you.length} ${you.length>1?'brauchen':'braucht'} dich`:f.chat;if(you.length)f.wait=Math.max(...you.map(p=>p.wait))}}
+const $=q=>document.querySelector(q),app=$('#app'),over=$('#over');
+const shutNow=()=>byGit?ui.gitShut:ui.shut;
+const flat=()=>ui.you||ui.show!=='all';
+const waiting=()=>live().filter(p=>p.need&&p.kind!=='pr');
+const icon=p=>`<span role="img" aria-label="${states[p.st]}" style="flex:none;color:var(--${p.st==='local'?'draft':p.st})">${I[p.st]}</span>`;
+const badge=p=>`<span class="badge" style="--c:var(--${p.s})">${stages[p.s]}</span>`;
+function why(p,shut){
+ const hidden=shut?subtree(p.id).filter(k=>k.id!==p.id&&k.need&&(k.kind!=='pr'||k.wide)).length:0;
+ if(hidden)return `<span class="why you">${I.you}${p.need?p.need+' · ':''}${hidden} darunter ${hidden>1?'brauchen':'braucht'} dich</span>`;
+ return p.need?`<span class="why you">${I.you}${p.need}</span>`:p.blocked?`<span class="why">${I.lock}${p.blocked}</span>`:p.auto?`<span class="why">${I.work}${p.auto}</span>`:''}
+const count=(n,one,many)=>`${n} ${n===1?one:many}`;
+function rowF(p,depth,tree){
+ const has=tree&&(kids(p.id).length||p.kind==='epic'),shut=has&&ui.shut.has(p.id),pad=Math.min(depth,3)*18,epic=p.kind==='epic',pr=p.kind==='pr';
+ const all=epic?live().filter(k=>k.parent===p.id&&k.kind==='feature').length:0,quiet=epic&&!shut&&tree?live().filter(k=>k.parent===p.id&&k.quiet).length:0;
+ const meta=epic?(shut?`<span>${all?count(all,'Feature','Features'):kids(p.id).length+' in Arbeit'}</span>`:''):pr?`<span>#${p.n}</span>${badge(p)}<span>${p.wide?p.wide+' Features':ago(p.age)}</span>`:`${p.prs?`<span>${p.prs} in Arbeit</span>`:''}<span>${p.open} offen</span>${p.quiet?'':`<span>${ago(p.age)}</span>`}`;
+ return `<div class="row ${epic?'epic':''}" data-id="${p.id}" style="padding-left:${pad}px;">
+ ${has?`<button class="fold" data-fold="${p.id}" aria-expanded="${!shut}" aria-label="${p.t} auf- oder zuklappen">${I.right}</button>`:'<span class="fold"></span>'}
+ <div class="open" role="button" tabindex="0" ${epic?`data-fold="${p.id}"`:`data-open="${p.id}"`}>${pr?icon(p):''}<span class="grow"><span class="title">${p.t}</span>
+ ${meta?`<span class="meta">${meta}</span>`:''}${epic&&!shut?'':why(p,shut)}</span></div>
+ ${pr||p.fix?'':`<button class="icon" data-more="${p.id}" aria-label="Aktionen für ${p.t}">${I.more}</button>`}</div>`}
+const rest=p=>{const n=p.kind==='epic'&&!ui.shut.has(p.id)?live().filter(k=>k.parent===p.id&&k.quiet).length:0;
+ return n?`<button class="row quiet" data-id="q:${p.id}" data-rest="${p.id}">${ui.more.has(p.id)?'Weniger anzeigen':n+' weitere anzeigen'}</button>`:''};
+function row(p,depth,tree){
+ if(p.kind)return rowF(p,depth,tree);
+ const has=tree&&kids(p.id).length,shut=has&&shutNow().has(p.id),up=!tree&&get(above(p)),pad=byGit?Math.min(depth,4)*14:Math.min(depth,3)*18;
+ return `<div class="row" data-id="${p.id}" style="padding-left:${pad}px;">
+ ${has?`<button class="fold" data-fold="${p.id}" aria-expanded="${!shut}" aria-label="Untergeordnete zeigen">${I.right}</button>`:'<span class="fold"></span>'}
+ <div class="open" role="button" tabindex="0" data-open="${p.id}">${icon(p)}<span class="grow"><span class="title">${p.t}</span>
+ <span class="meta"><span>${p.st==='local'?'ohne Nummer':'#'+p.n}</span>${badge(p)}<span>${byGit?'auf '+(p.on?'#'+get(p.on).n:'main'):ago(p.age)}</span>${shut?`<span>${subtree(p.id).length-1} darunter</span>`:''}</span>
+ ${up&&!byGit?`<span class="why">${I.into}<span class="grow title" style="font-weight:400">unter ${up.t}</span></span>`:''}${why(p,shut)}</span></div>
+ <button class="icon" data-more="${p.id}" aria-label="Aktionen für ${p.t}">${I.more}</button></div>`}
+const branch=(id,depth)=>siblings(id,ui.sort).map(p=>row(p,depth,true)+(shutNow().has(p.id)?'':branch(p.id,depth+1))+rest(p)).join('');
+function rows(){
+ if(!flat())return (byGit?`<h2 class="target">${I.merged}main</h2>`:'')+branch(null,0);
+ let list=ui.show==='done'?pulls.filter(p=>p.done).sort((a,b)=>a.age-b.age):live().filter(p=>(!ui.you||p.need)&&p.kind!=='pr'&&p.kind!=='epic'&&(ui.show==='all'||p.s===ui.show));
+ if(ui.you)list.sort((a,b)=>b.wait-a.wait);else if(ui.show!=='done'&&ui.sort!=='mine')list.sort((a,b)=>a.age-b.age);
+ return list.map(p=>row(p,0,false)).join('')||'<p class="empty">Hier ist gerade nichts.</p>'}
+const short={activity:'Aktivität',mine:'Eigene',git:'Aufbau'};
+const pick=(id,label,options,value,on)=>`<span class="chip ${on?'on':''}">${short[value]??options[value]}${I.down}<select id="${id}" aria-label="${label}">${Object.entries(options).map(([k,v])=>`<option value="${k}" ${k===value?'selected':''}>${v}</option>`).join('')}</select></span>`;
+function draw(){
+ byGit=ui.sort==='git'&&!ui.at;const features=ui.tab==='features';if(features)gather();
+ if(ui.at)return detail(get(ui.at));
+ const at=$('main')?.scrollTop??0,n=waiting().length;if(!n)ui.you=false;
+ app.innerHTML=`<header><div class="grow"><h1>Minimap</h1><small>Backlog · Abgeglichen vor 2 min</small></div><button class="icon" id="foldall" ${flat()||!tops().length?'disabled':''} aria-label="${allShut()?'Wieder aufklappen':'Alles zuklappen'}">${allShut()?I.openAll:I.shutAll}</button><button class="icon" aria-label="Abgleichen">${I.sync}</button><button class="icon" aria-label="Neue Idee">${I.idea}</button></header>
+ <div class="bar">${pick('view','Ansicht',{prs:'Arbeit',features:'Features'},ui.tab,true)}${pick('sort','Sortierung',features?{activity:sorts.activity,mine:sorts.mine}:sorts,ui.sort,false)}${n&&ui.show!=='done'?`<button class="chip" id="you" aria-pressed="${ui.you}">Braucht dich <b>${n}</b></button>`:''}${features?'':pick('show','Zeigen',{all:'Alle',...stages,done:'Erledigt'},ui.show,ui.show!=='all')}</div><main class="${flat()?'flat':''}">${rows()}</main>`;
+ $('main').scrollTop=at;
+ $('#sort').onchange=e=>{close();ui.sort=e.target.value;byGit=false;if(ui.sort==='mine')adopt();draw()};
+ $('#foldall').onclick=foldAll;
+ $('#view').onchange=e=>{close();go(e.target.value);draw();$('main').scrollTop=0};
+ if($('#show'))$('#show').onchange=e=>{close();ui.show=e.target.value;if(ui.show==='done')ui.you=false;draw()};
+ if($('#you'))$('#you').onclick=()=>{ui.you=!ui.you;draw()}}
+function detailF(p){
+ const own=pulls.filter(k=>k.parent===p.id&&k.kind==='pr'&&!k.done),you=own.filter(k=>k.need),line=(a,b)=>`<div class="fact"><span>${a}</span><b>${b}</b></div>`;
+ const link=k=>`<button class="item" data-open="${k.id}">${icon(k)}<span class="grow">${k.t}${k.need?`<span class="why you">${I.you}${k.need}</span>`:''}</span></button>`;
+ app.innerHTML=`<header style="padding-left:4px"><button class="icon" id="back" aria-label="Zurück">${I.back}</button><div class="grow"><h1 style="white-space:normal;overflow-wrap:anywhere">${p.t}</h1><small>Feature · ${get(p.parent).t}</small></div><button class="icon" data-more="${p.id}" aria-label="Aktionen">${I.more}</button></header>
+ <main class="detail">${p.chat?`<div class="box"><span class="why you">${I.you}${p.chat}</span><button class="btn main" id="act">Antworten</button></div>`:''}
+ ${you.length?`<h2>Braucht dich</h2>${you.map(link).join('')}`:''}
+ ${own.length>you.length?`<h2>${you.length?'Außerdem in Arbeit':'In Arbeit'}</h2>${own.filter(k=>!k.need).map(link).join('')}`:''}
+ <h2>Chats</h2><p>${p.auto??'Die letzten Chats zu diesem Feature'}</p>
+ <h2>Tickets</h2>${line('Offen',p.open)}${line('Gebaut, zur Prüfung',p.ready??0)}${line('Warten auf einen Menschen',p.human??0)}
+ <h2>Betroffen von</h2>${pulls.filter(k=>k.wide&&!k.done).map(link).join('')}<h2>Beschreibung</h2><p>Hier steht der Anfang der Beschreibung.</p></main>`;
+ $('#back').onclick=()=>{ui.at=null;draw()};if($('#act'))$('#act').onclick=()=>say('Im Clickdummy passiert hier nichts.')}
+function detail(p){
+ if(p.kind){return detailF(p)}
+ const up=p.parent&&get(p.parent),down=p.done?[]:kids(p.id),merge=p.need==='Fertig zum Übernehmen';
+ const act={'Fertig zum Übernehmen':'Übernehmen','Prüfung fehlgeschlagen':'Im Chat beheben','Konflikt lösen':'Im Chat beheben','Wartet auf deine Antwort':'Antworten'}[p.need];
+ app.innerHTML=`<header style="padding-left:4px"><button class="icon" id="back" aria-label="Zurück">${I.back}</button><div class="grow"><h1 style="white-space:normal;overflow-wrap:anywhere">${p.t}</h1><small>${states[p.st]} · ${p.st==='local'?'ohne Nummer':'#'+p.n} · ${stages[p.s]}</small></div><button class="icon" data-more="${p.id}" aria-label="Aktionen">${I.more}</button></header>
+ <main class="detail">${p.need?`<div class="box"><span class="why you">${I.you}${p.need}</span>${p.ask?`<p>${p.ask}</p>`:''}<button class="btn main" id="act">${act}</button></div>`:why(p,false)}
+ <h2>Chats</h2><p>Der letzte Chat zu dieser Arbeit</p>
+ ${up?`<h2>Übergeordnet</h2><button class="item" data-open="${up.id}">${icon(up)}${up.t}</button>`:''}
+ ${down.length?`<h2>Untergeordnet</h2>${down.map(k=>`<button class="item" data-open="${k.id}">${icon(k)}${k.t}</button>`).join('')}`:''}
+ <h2>Tickets</h2><p>${p.tk}</p><h2>Beschreibung</h2><p>Hier steht der Anfang der Beschreibung.</p><h2>Details</h2><p>Prüfungen: ${p.need==='Prüfung fehlgeschlagen'?'fehlgeschlagen':'bestanden'} · geht in ${p.on?'#'+get(p.on).n:'main'}</p></main>`;
+ $('#back').onclick=()=>{ui.at=null;if(origin){go(origin);origin=null}draw()};
+ if($('#act'))$('#act').onclick=()=>merge?askMerge(p):say('Im Clickdummy passiert hier nichts.')}
+const close=()=>{over.innerHTML=''};
+function sheet(html,wire){over.innerHTML=`<div class="veil"><div class="sheet" role="dialog" aria-modal="true">${html}<button class="btn" id="shut">Abbrechen</button></div></div>`;
+ $('.veil').onclick=e=>{if(e.target.className==='veil'||e.target.id==='shut')close()};wire()}
+/* Die eigene Reihenfolge beginnt mit dem, was gerade zu sehen ist. */
+function adopt(){if(ui.own)return;ui.own=true;const seen=walk('activity');pulls=[...seen,...pulls.filter(p=>!seen.includes(p))]}
+/* Alles zuklappen; noch einmal getippt steht alles wieder so da wie davor. */
+const folds=()=>live().filter(p=>p.kind==='epic'||kids(p.id).length).map(p=>p.id);
+const tops=()=>kids(null).filter(p=>p.kind==='epic'||kids(p.id).length);
+const allShut=()=>tops().length>0&&tops().every(p=>shutNow().has(p.id));
+function foldAll(){const now=byGit?'gitShut':'shut',old=byGit?'gitBack':'back';
+ if(allShut())ui[now]=new Set(ui[old]??folds().filter(id=>get(id).kind==='feature'));else{ui[old]=new Set(ui[now]);ui[now]=new Set(folds())}
+ close();draw();$('main').scrollTop=0}
+let timer;
+function say(text,back){close();clearTimeout(timer);over.innerHTML=`<div class="toast" role="status"><span class="grow">${text}</span>${back?'<button id="undo">Rückgängig</button>':''}</div>`;
+ if(back)$('#undo').onclick=()=>{pulls=back.pulls;ui.sort=back.sort;ui.own=back.own;close();draw()};
+ const own=$('.toast');timer=setTimeout(()=>own.remove(),6000)}
+const keep=()=>({pulls:pulls.map(p=>({...p})),sort:ui.sort,own:ui.own});
+function change(text,work){const before=keep();if(work()===false)return say('Das geht nicht: Er stünde unter sich selbst.');draw();say(text,before)}
+function askMerge(p){sheet(`<h2>#${p.n} übernehmen?</h2><p>„${p.t}“ geht in <b>${p.base}</b>, nicht direkt in main. Alle Prüfungen bestanden, kein Konflikt.</p><button class="btn main" id="go">Jetzt übernehmen</button>`,()=>{$('#go').onclick=()=>{ui.at=null;change('Übernommen. Du findest es unter „Erledigt“.',()=>finish(p.id))}})}
+function menuF(p){const epic=p.kind==='epic';
+ sheet(`<h2>${p.t}</h2>${epic?'':`<button class="item" data-k="chat">${I.chat}Chat beginnen</button>`}<button class="item" data-k="top">${I.top}Nach ganz oben</button>`,()=>over.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{
+  if(b.dataset.k==='chat')return say('Im Clickdummy passiert hier nichts.');
+  const before=keep();adopt();const first=siblings(p.parent??null,'mine').find(k=>k.kind===p.kind&&!k.fix);if(first===p){pulls=before.pulls;ui.own=before.own;close();return say('Steht schon ganz oben.')}
+  move(p.id,first.id,'before');ui.sort='mine';ui.at=null;draw();say(ranked,before)}))}
+const ranked='Rangfolge geändert. Gilt auch am Rechner und für den Autopiloten.';
+function menu(p){
+ if(p.kind)return menuF(p);
+ const it=(k,i,t)=>`<button class="item" data-k="${k}">${I[i]}${t}</button>`;
+ const auto=p.auto==='Wartet auf Autopilot'?'Vom Autopiloten zurücknehmen':!p.done&&!p.need&&!p.auto&&!p.blocked&&p.tk!=='keine'?'An Autopilot geben':'';
+ sheet(`<h2>${p.t}</h2>${p.done?'':it('chat','chat','Chat öffnen')}${auto?it('auto','work',auto):''}
+ ${p.done||byGit?'':`<hr>${ui.sort==='mine'?it('top','top','Nach ganz oben'):''}${it('into','into','Unterordnen …')}${p.parent?it('out','out','Herauslösen'):''}`}${p.st==='local'?'':`<hr>${it('web','web','Auf GitHub ansehen')}`}`,()=>{
+ over.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{const k=b.dataset.k;
+  if(k==='into')return choose(p);
+  if(k==='top'){const first=kids(p.parent??null)[0];return first!==p?change('Steht jetzt ganz oben.',()=>move(p.id,first.id,'before')):say('Steht schon ganz oben.')}
+  if(k==='out')return change('Herausgelöst.',()=>move(p.id));
+  say('Im Clickdummy passiert hier nichts.')})})}
+function choose(p){const list=live().filter(q=>!under(q.id,p.id)&&q.id!==p.parent);
+ sheet(`<h2>Unterordnen unter …</h2>${list.map(q=>`<button class="item" data-to="${q.id}">${icon(q)}${q.t}</button>`).join('')}`,()=>over.querySelectorAll('[data-to]').forEach(b=>b.onclick=()=>nest(p.id,b.dataset.to)))}
+function nest(id,to){ui.shut.delete(to);change(`Steht jetzt unter „${get(to).t}“.`,()=>move(id,to,'into'))}
+let spent=false;
+app.addEventListener('click',e=>{if(spent){spent=false;return}
+ const b=e.target.closest('[data-fold],[data-more],[data-open],[data-rest]');if(!b)return;
+ const {fold,more,open,rest:hid}=b.dataset;
+ if(hid){ui.more.has(hid)?ui.more.delete(hid):ui.more.add(hid);return draw()}
+ if(open&&get(open)?.kind==='pr'){const {ref}=get(open);origin='features';go('prs');ui.at=ref;draw();$('main').scrollTop=0;return}
+ if(fold){shutNow().has(fold)?shutNow().delete(fold):shutNow().add(fold);draw()}else if(more)menu(get(more));else{ui.at=open;draw();$('main').scrollTop=0}});
+app.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset.open&&e.target.tagName!=='BUTTON'){ui.at=e.target.dataset.open;draw()}});
+/* Ziehen: Langer Druck hebt die Karte an. Immer ist eine Luecke offen, in die sie faellt; wer ueber der Mitte einer
+   Zeile kurz stillhaelt, ordnet unter. Gerechnet wird mit den Plaetzen beim Anheben, nie mit den rutschenden Zeilen. */
+const STILL=10,DWELL=500;
+let press,hold;
+const rowOf=id=>app.querySelector(`.row[data-id="${id}"]`);
+const depthOf=id=>{let n=0;for(let p=get(id);p?.parent;p=get(p.parent))n++;return n};
+function drop(){if(!hold)return;const h=hold;hold=null;cancelAnimationFrame(h.frame);clearTimeout(h.wait);h.ghost.remove();return h}
+app.addEventListener('pointerdown',e=>{spent=false;const r=e.target.closest('.row');if(!r||flat()||ui.at||e.button||e.target.closest('button'))return;
+ const now={x:e.clientX,y:e.clientY};now.t=setTimeout(()=>lift(r,now),450);press=now});
+function lift(r,{x,y}){press=null;spent=true;close();
+ if(byGit)return say('Diese Ordnung ergibt sich daraus, was worauf aufbaut. Ziehen geht in den anderen Sortierungen.');
+ const p=get(r.dataset.id);if(p.kind==='pr')return say('Das ordnest du in der Ansicht „Arbeit“.');if(p.fix)return say('Diese Gruppe hat einen festen Platz.');
+ const box=r.getBoundingClientRect(),more=subtree(p.id).length-1,m=$('main');
+ const ghost=document.createElement('div'),slot=document.createElement('div'),card=r.cloneNode(true);ghost.className='ghost';slot.className='slot';
+ ghost.style.cssText=`left:${box.left}px;width:${box.width}px`;ghost.innerHTML='<div class="hint"></div>';card.removeAttribute('data-id');
+ if(more&&!shutNow().has(p.id))(card.querySelector('.meta')??card.querySelector('.title')).insertAdjacentHTML(p.kind==='epic'?'afterend':'beforeend',`<span class="${p.kind==='epic'?'meta':''}">+ ${more} darunter</span>`);
+ ghost.append(card);document.body.append(ghost);
+ /* Die Plaetze ohne die gezogenen Zeilen, dicht untereinander. */
+ const all=[...m.querySelectorAll('.row')],base=m.getBoundingClientRect().top-m.scrollTop;let at=all[0].getBoundingClientRect().top-base;
+ const rows=[];for(const el of all){const b=el.getBoundingClientRect(),id=el.dataset.id;if(under(id,p.id)||id==='q:'+p.id){el.classList.add('lift');continue}
+  rows.push({id,el,top:at,h:b.height,was:b.top-base});at+=b.height}
+ hold={id:p.id,ghost,slot,rows,end:at,home:rows.findIndex(o=>o.was>box.top-base),size:box.height,x,y,grip:y-box.top};
+ slot.style.height=box.height-6+'px';m.append(slot);track();void m.offsetHeight;m.classList.add('moving');
+ const roll=()=>{if(!hold)return;const b=m.getBoundingClientRect(),d=hold.y<b.top+40?-6:hold.y>b.bottom-40?6:0;if(d){m.scrollTop+=d;track()}hold.frame=requestAnimationFrame(roll)};roll()}
+/** Wohin die Luecke `g` fuehrt: zwischen zwei Ebenen entscheidet, von welcher Seite die Karte kommt. */
+function gapAt(h,g,c){const prev=h.rows[g-1],next=h.rows[g],line=next?next.top:h.end;
+ if(!prev)return {to:next.id,how:'before'};
+ if(!next)return c<line||!depthOf(prev.id)?{to:prev.id,how:'after'}:{to:kids(null).filter(p=>p.id!==h.id).at(-1).id,how:'last'};
+ return depthOf(next.id)<depthOf(prev.id)&&c<line?{to:prev.id,how:'after'}:{to:next.id,how:'before'}}
+/** Features bleiben in ihrem Epic, Epics unter Epics: Nur dort oeffnen sich Luecken. */
+function ranks(h){const me=get(h.id),own=h.rows.flatMap((o,g)=>{const p=get(o.id);return p&&p.kind===me.kind&&!p.fix&&p.parent===me.parent?[{g,to:o.id,how:'before'}]:[]}),last=own.at(-1);
+ if(!last)return [{g:h.home<0?h.rows.length:h.home}];
+ let g=last.g+1;while(g<h.rows.length&&(under(h.rows[g].id,last.to)||h.rows[g].id==='q:'+last.to))g++;
+ return [...own,{g,to:last.to,how:'after'}]}
+function trackF(){const h=hold,m=$('main');h.ghost.style.top=h.y-h.grip+'px';
+ const c=h.y-h.grip-m.getBoundingClientRect().top+m.scrollTop,edges=[...h.rows.map(o=>o.top),h.end];
+ const best=ranks(h).reduce((a,b)=>Math.abs(edges[b.g]-c)<Math.abs(edges[a.g]-c)?b:a);h.to=best.to;h.how=best.how;
+ h.rows.forEach((o,i)=>{o.el.style.transform=`translateY(${o.top-o.was+(i>=best.g?h.size:0)}px)`});
+ h.slot.style.top=edges[best.g]+3+'px';h.slot.style.left=8+Math.min(depthOf(h.id),3)*18+'px'}
+function track(){if(ui.tab==='features')return trackF();const h=hold,m=$('main');h.ghost.style.top=h.y-h.grip+'px';if(!h.rows.length)return;
+ const c=h.y-h.grip-m.getBoundingClientRect().top+m.scrollTop,over=h.rows.findIndex(o=>c>=o.top&&c<o.top+o.h),row=h.rows[over],q=row?(c-row.top)/row.h:0;
+ const edges=[...h.rows.map(o=>o.top),h.end];let g=0;edges.forEach((e,i)=>{if(Math.abs(e-c)<Math.abs(edges[g]-c))g=i});
+ const stay=h.into===over&&row&&q>.12&&q<.88;
+ if(!stay){h.into=undefined;
+  if(row&&q>.25&&q<.75){if(h.aim!==over||Math.abs(h.y-h.from)>STILL){h.aim=over;h.from=h.y;clearTimeout(h.wait);h.wait=setTimeout(()=>{h.into=over;track()},DWELL)}}
+  else{h.aim=undefined;clearTimeout(h.wait)}}
+ const spot=h.into!==undefined?{to:row.id,how:'into'}:gapAt(h,g,c);if(h.into!==undefined)g=over+1;
+ h.to=spot.to;h.how=spot.how;
+ const parent=spot.how==='into'?spot.to:spot.how==='last'?null:get(spot.to).parent??null,own=get(h.id).parent??null,level=parent?depthOf(parent)+1:0;
+ h.rows.forEach((o,i)=>{o.el.style.transform=`translateY(${o.top-o.was+(i>=g?h.size:0)}px)`;o.el.classList.toggle('into',i===h.into)});
+ h.slot.style.top=edges[g]+3+'px';h.slot.style.left=8+Math.min(level,3)*18+'px';
+ h.ghost.classList.toggle('in',h.into!==undefined);
+ h.ghost.querySelector('.hint').innerHTML=parent===own?'':`<span>${parent?'Unterordnen':'Herauslösen'}</span>`}
+function settle(h){if(!h.how)return draw();
+ if(h.how==='into'){if((get(h.id).parent??null)===h.to)return draw();return nest(h.id,h.to)}
+ const before=keep(),was=ui.sort;adopt();const old=shape();move(h.id,h.to,h.how==='last'?'after':h.how);
+ if(shape()===old){pulls=before.pulls;ui.own=before.own;return draw()}
+ ui.sort='mine';draw();say(ui.tab==='features'?ranked:was==='mine'?'Reihenfolge geändert.':'Geändert. Du siehst jetzt „Meine Reihenfolge“.',before)}
+document.addEventListener('pointermove',e=>{if(press&&Math.hypot(e.clientX-press.x,e.clientY-press.y)>8){clearTimeout(press.t);press=null}if(hold){hold.x=e.clientX;hold.y=e.clientY;track()}});
+document.addEventListener('touchmove',e=>{if(hold&&e.cancelable)e.preventDefault()},{passive:false});
+document.addEventListener('pointerup',()=>{clearTimeout(press?.t);press=null;const h=drop();if(h)settle(h)});
+document.addEventListener('pointercancel',()=>{clearTimeout(press?.t);press=null;if(drop())draw()});
+document.addEventListener('contextmenu',e=>{if(e.target.closest('.row'))e.preventDefault()});
+draw();
+</script></body></html>
